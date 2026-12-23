@@ -37,7 +37,17 @@ La tăierea conică, profilul de sus și cel de jos sunt amândouă desenate, li
 
 <Image src={wire4} alt="Un poanson pătrat jos și rotund sus" />
 
-Limitele de cursă ale axelor U și V nu se verifică.
+### Ajunge mașina până acolo?
+
+Pagina **Fir** arată unghiul cel mai mare al firului și cât se deplasează U și V pentru el. În **Setări mașină**, la electroeroziune, poți pune ce are mașina ta:
+
+- înălțimea ghidajului de sus deasupra mesei și a celui de jos sub ea (la Sodick: TABLE TO UPPER și TABLE TO LOWER),
+- cursa U și V pe fiecare parte,
+- unghiul cel mai mare pe care îl permit ghidajele și duzele.
+
+O înclinare care cere mai mult primește o atenționare pe linia ei, la fel și un ghidaj de sus pus mai jos decât fața de sus a piesei. În simulare firul este atunci desenat de la un ghidaj la celălalt, cu câte un inel la fiecare. Fără cele două înălțimi, cursa se estimează pentru ghidaje cât se poate de aproape de piesă (cu 0,8 inci mai mult decât grosimea ei), iar pagina spune acest lucru.
+
+În program: `(CUTSIGHT GUIDES U120 L27 T35 A30)`.
 
 ## Timpul
 

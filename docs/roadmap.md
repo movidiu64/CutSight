@@ -61,7 +61,7 @@ Order: 3-axis milling first, then wire EDM in 2 and 4 axes, then turning. Small 
 - ✅ Charmilles twist (G32 with C, K, X, Y) and U / V on the secondary plane (R).
 - ✅ Independent U/V (G74) and two shapes in one program (G141 / G142, `XY : XY`), run together move by move.
 - ✅ Ruled surface between the lower and upper contours, in the stock and when measuring it.
-- Still to do: upper and lower guide planes, with the travel limits of U / V.
+- ✅ Upper and lower guide, with a warning where a taper needs more than the travel of U / V or the largest angle (Machine setup, or a CUTSIGHT GUIDES comment).
 - The exact taper codes and plane parameters will be checked against the machine's own code manual.
 
 ## F7 – Turning (lathe)

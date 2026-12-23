@@ -68,6 +68,16 @@ public partial class ViewerControl
                     : T($"{name}  Z{L(face.Z)} (other face) · cut {L(face.Length)}");
             FacesText.Text = Face(T("Upper"), p.Upper) + Environment.NewLine + Face(T("Lower"), p.Lower);
         }
+        var lean = WireLean.Find(_toolpath);
+        WireLeanText.Visibility = lean is null ? Visibility.Collapsed : Visibility.Visible;
+        if (lean is not null)
+        {
+            string largest = T($"Largest angle {lean.Angle.Value:0.##}° (line {lean.Angle.Line + 1})");
+            string travel = $"U {L(lean.U.Value)} · V {L(lean.V.Value)} {UnitName}";
+            WireLeanText.Text = largest + Environment.NewLine + (lean.Estimated
+                ? T($"{travel}, estimated: set the guides in Machine setup")
+                : T($"{travel}, with {L(lean.Span)} {UnitName} between the guides"));
+        }
         WireContours.ItemsSource = contours.Select(c => new
         {
             c.Number,

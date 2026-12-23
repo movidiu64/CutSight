@@ -1,5 +1,6 @@
 using CutSight.Core.GCode;
 using CutSight.Core.Geometry;
+using CutSight.Core.Wire;
 
 namespace CutSight.Core.Toolpaths;
 
@@ -101,6 +102,9 @@ public sealed class Toolpath
 
     /// <summary>What the program's CUTSIGHT comments set (stock, tools, offsets …), or null when it has none.</summary>
     public GCode.ProgramSettings? Settings { get; init; }
+
+    /// <summary>The guides and the travel of the wire machine, as set for this program.</summary>
+    public WireMachine WireMachine { get; init; } = new();
 
     /// <summary>The program split into tool runs, in order (a tool used twice appears twice).</summary>
     public IReadOnlyList<Operation> Operations { get; }

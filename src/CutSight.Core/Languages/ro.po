@@ -2712,8 +2712,8 @@ msgstr "Linii după sfârșitul programului, care nu se execută niciodată (nu 
 
 # ---- ProgramSettings.cs
 
-msgid "it starts with none of STOCK, T1, G54 … G59, G54.1 P1, WIRE, RATE, CONTROL"
-msgstr "nu începe cu STOCK, T1, G54 … G59, G54.1 P1, WIRE, RATE sau CONTROL"
+msgid "it starts with none of STOCK, T1, G54 … G59, G54.1 P1, WIRE, GUIDES, RATE, CONTROL"
+msgstr "nu începe cu niciunul dintre STOCK, T1, G54 … G59, G54.1 P1, WIRE, GUIDES, RATE, CONTROL"
 
 msgid "the controls are {0}"
 msgstr "comenzile sunt {0}"
@@ -2762,6 +2762,21 @@ msgstr "joc {0:0.###} mm"
 
 msgid "part height {0:0.###} mm where the program sets none"
 msgstr "înălțimea piesei {0:0.###} mm unde programul nu o dă"
+
+msgid "the guides take U (table to upper guide), L (table to lower guide), T (travel of U and V to each side) and A (largest angle), e.g. GUIDES U120 L27 T35 A30"
+msgstr "ghidajele primesc U (de la masă la ghidajul de sus), L (de la masă la cel de jos), T (cursa U și V pe fiecare parte) și A (unghiul cel mai mare), de exemplu GUIDES U120 L27 T35 A30"
+
+msgid "upper guide {0:0.###} mm above the table"
+msgstr "ghidajul de sus la {0:0.###} mm deasupra mesei"
+
+msgid "lower guide {0:0.###} mm below it"
+msgstr "ghidajul de jos la {0:0.###} mm sub masă"
+
+msgid "U / V travel {0:0.###} mm to each side"
+msgstr "cursa U / V {0:0.###} mm pe fiecare parte"
+
+msgid "wire up to {0:0.###}°"
+msgstr "firul până la {0:0.###}°"
 
 msgid "a work offset takes X, Y and Z once, e.g. G55 X100 Y0 Z0 or G54.1 P2 X100"
 msgstr "o origine de piesă primește X, Y și Z câte o dată, de exemplu G55 X100 Y0 Z0 sau G54.1 P2 X100"
@@ -2853,6 +2868,9 @@ msgstr "piesa {0} {1}"
 
 msgid "Taper"
 msgstr "Conicitate"
+
+msgid "U / V travel"
+msgstr "Cursa U / V"
 
 msgid "Cut length"
 msgstr "Lungime tăiată"
@@ -3623,6 +3641,15 @@ msgstr "{0}  Z{1} (cealaltă față) · tăiat {2}"
 msgid "Lower"
 msgstr "Jos"
 
+msgid "Largest angle {0:0.##}° (line {1})"
+msgstr "Unghiul cel mai mare {0:0.##}° (linia {1})"
+
+msgid "{0}, estimated: set the guides in Machine setup"
+msgstr "{0}, estimat: pune ghidajele în Setări mașină"
+
+msgid "{0}, with {1} {2} between the guides"
+msgstr "{0}, cu {1} {2} între ghidaje"
+
 msgid "Yes"
 msgstr "Da"
 
@@ -4078,6 +4105,30 @@ msgstr "Viteze cunoscute, dacă sunt. P3 F2: media la 3 treceri. C001 F2.5 (Fanu
 msgid "Several can be given: P1 F4  P2 F2.5  P3 F2. Contours and conditions that are not here use the feed above."
 msgstr "Pot fi mai multe: P1 F4  P2 F2.5  P3 F2. Contururile și condițiile care nu sunt aici folosesc avansul de mai sus."
 
+msgid "Guides of the wire, in mm from the table. With the travel of U / V and the largest angle, a warning shows where a taper needs more."
+msgstr "Ghidajele firului, în mm de la masă. Cu cursa U / V și unghiul cel mai mare, o atenționare arată unde o înclinare cere mai mult."
+
+msgid "Up to the upper guide (mm)"
+msgstr "Sus, la ghidajul de sus (mm)"
+
+msgid "Down to the lower guide (mm)"
+msgstr "Jos, la ghidajul de jos (mm)"
+
+msgid "TABLE TO UPPER on Sodick"
+msgstr "TABLE TO UPPER la Sodick"
+
+msgid "TABLE TO LOWER on Sodick, without a sign"
+msgstr "TABLE TO LOWER la Sodick, fără semn"
+
+msgid "U / V travel, each side (mm)"
+msgstr "Cursa U / V, pe o parte (mm)"
+
+msgid "Largest angle (°)"
+msgstr "Unghiul cel mai mare (°)"
+
+msgid "What the guides and nozzles of the machine take"
+msgstr "Cât permit ghidajele și duzele mașinii"
+
 msgid "Clear all"
 msgstr "Șterge tot"
 
@@ -4340,6 +4391,9 @@ msgstr "Scrie un diametru și un avans mai mari decât 0 și un joc care nu este
 
 msgid "Known speeds: write P and the number of passes, or a condition, each with its feed, e.g. P3 F2  C001 F2.5."
 msgstr "Viteze cunoscute: scrie P și numărul de treceri, sau o condiție, fiecare cu avansul ei, de exemplu P3 F2  C001 F2.5."
+
+msgid "Guides: enter positive numbers, an angle under 90°, or leave the box blank."
+msgstr "Ghidaje: scrie numere pozitive, un unghi sub 90° sau lasă câmpul gol."
 
 msgid "Tool 0 (no tool change before these moves)"
 msgstr "Scula 0 (nu există schimb de sculă înainte de aceste mișcări)"
@@ -4649,6 +4703,20 @@ msgstr "Raza de colț R{0:0.###} nu încape între aceste mișcări pe {1}; col�
 
 msgid "U / V change during an arc (G02 / G03): on the other face the wire is drawn straight between the two points."
 msgstr "U / V se schimbă în timpul unui arc (G02 / G03): pe cealaltă față firul este desenat drept între cele două puncte."
+
+# ---- WireLean.cs
+
+msgid "The upper guide is set {0:0.###} {1} above the table, but the part goes up to {2:0.###} {3}."
+msgstr "Ghidajul de sus este pus la {0:0.###} {1} deasupra mesei, dar piesa ajunge până la {2:0.###} {3}."
+
+msgid "The wire leans {0:0.##}° here, more than the {1:0.##}° set for the machine (lines over it: {2}, from line {3})."
+msgstr "Firul se înclină aici cu {0:0.##}°, mai mult decât cele {1:0.##}° puse pentru mașină (linii care depășesc: {2}, de la linia {3})."
+
+msgid "{0} needs about {1:0.###} {2} here, more than the {3:0.###} {4} it travels to each side (lines over it: {5}, from line {6}). Estimated for guides {7:0.###} {8} apart: set their heights in Machine setup."
+msgstr "{0} are nevoie aici de aproximativ {1:0.###} {2}, mai mult decât cursa de {3:0.###} {4} pe fiecare parte (linii care depășesc: {5}, de la linia {6}). Estimat pentru ghidaje aflate la {7:0.###} {8} unul de altul: pune înălțimile lor în Setări mașină."
+
+msgid "{0} needs {1:0.###} {2} here, more than the {3:0.###} {4} it travels to each side (lines over it: {5}, from line {6})."
+msgstr "{0} are nevoie aici de {1:0.###} {2}, mai mult decât cursa de {3:0.###} {4} pe fiecare parte (linii care depășesc: {5}, de la linia {6})."
 
 # ---- WirePasses.cs
 

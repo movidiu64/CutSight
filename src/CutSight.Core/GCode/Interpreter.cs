@@ -71,6 +71,9 @@ public sealed record InterpreterOptions
     /// </summary>
     public IReadOnlyDictionary<string, double> WireRates { get; init; } = new Dictionary<string, double>();
 
+    /// <summary>Where the guides of the wire are, and how far U and V and the angle go.</summary>
+    public Wire.WireMachine WireMachine { get; init; } = new();
+
     /// <summary>Tool table: overrides what is read from the program's comments.</summary>
     public IReadOnlyDictionary<int, ToolDefinition> Tools { get; init; } = new Dictionary<int, ToolDefinition>();
 
@@ -764,6 +767,7 @@ public sealed partial class Interpreter
             }
             // Passes on the wrong side and the like are shown at once; the rest of the notes come with Analyze.
             state.Diagnostics.AddRange(Wire.WirePasses.Find(toolpath).SelectMany(s => s.Notes).Where(n => n.Severity == DiagnosticSeverity.Warning));
+            state.Diagnostics.AddRange(Wire.WireLean.Check(toolpath).ToList());
         }
 
         Toolpath Finished() => new(toolCentre, state.Diagnostics, ownLines, _options.RapidFeedRate, state.Moves, tools, state.ToolChanges, state.Wire, state.Dwells)
@@ -771,6 +775,7 @@ public sealed partial class Interpreter
             InchUnits = inch,
             Blank = state.Blank,
             Settings = settings,
+            WireMachine = _options.WireMachine,
             Dialect = _dialect,
             TaperPath = taperPath,
             Modes = state.Modes.Count == state.Moves.Count ? state.Modes : [],

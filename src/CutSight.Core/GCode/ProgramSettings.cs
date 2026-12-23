@@ -20,7 +20,7 @@ public sealed class ProgramSettings
     private static readonly Regex Comment = new(
         @"\(\s*CUTSIGHT\b[\s:]*(?<text>[^()]*)\)?|(?:;|\*\s*-)\s*CUTSIGHT\b[\s:]*(?<text>.*)$", Options);
 
-    private static readonly Regex Entry = new(@"^(?<key>STOCK|CONTROL|WIRE|RATE|G\s*(?:5[4-9]|154|54\.1)\s*(?:P\s*(?<p>\d+))?|T\s*(?<t>\d+))(?![\w.])\s*[:=]?\s*(?<rest>.*)$", Options);
+    private static readonly Regex Entry = new(@"^(?<key>STOCK|CONTROL|WIRE|GUIDES|RATE|G\s*(?:5[4-9]|154|54\.1)\s*(?:P\s*(?<p>\d+))?|T\s*(?<t>\d+))(?![\w.])\s*[:=]?\s*(?<rest>.*)$", Options);
     private static readonly Regex Word = new(@"\G\s*(?<letter>[A-Z])\s*=?\s*(?<value>[+-]?(?:\d+(?:[.,]\d*)?|[.,]\d+))", Options);
 
     private readonly Dictionary<int, Vec3> _workOffsets = [];
@@ -41,6 +41,9 @@ public sealed class ProgramSettings
     public double? WireDiameter { get; private set; }
     public double? WireGap { get; private set; }
     public double? PartHeight { get; private set; }
+
+    /// <summary>The guides of the wire, the travel of U / V and the largest angle.</summary>
+    public Wire.WireMachine WireMachine { get; private set; } = new();
 
     /// <summary>Wire cutting speeds by condition, mm/min.</summary>
     public IReadOnlyDictionary<string, double> WireRates => _wireRates;
@@ -77,7 +80,7 @@ public sealed class ProgramSettings
         {
             var entry = Entry.Match(text);
             if (!entry.Success)
-                settings.Refuse(line, text, "it starts with none of STOCK, T1, G54 … G59, G54.1 P1, WIRE, RATE, CONTROL");
+                settings.Refuse(line, text, "it starts with none of STOCK, T1, G54 … G59, G54.1 P1, WIRE, GUIDES, RATE, CONTROL");
             else if (entry.Groups["key"].Value.Equals("CONTROL", StringComparison.OrdinalIgnoreCase))
                 settings.ReadControl(line, text, entry.Groups["rest"].Value);
             else
@@ -101,6 +104,7 @@ public sealed class ProgramSettings
         {
             WireDiameter = WireDiameter ?? options.WireDiameter,
             WireGap = WireGap ?? options.WireGap,
+            WireMachine = WireMachine.Or(options.WireMachine),
             WireRates = Merged(options.WireRates, _wireRates),
             WorkOffsets = Merged(options.WorkOffsets, _workOffsets),
             Tools = Merged(options.Tools, _tools),
@@ -228,6 +232,25 @@ public sealed class ProgramSettings
             if (d is not null) parts.Add($"wire Ø{d:0.###} mm");
             if (gap is not null) parts.Add($"gap {gap:0.###} mm");
             if (height is not null) parts.Add($"part height {height:0.###} mm where the program sets none");
+            Used(line, parts.Aggregate((all, part) => $"{all}, {part}"));
+        }
+        else if (key == "GUIDES")
+        {
+            // A is in degrees, whatever the units.
+            var (upper, lower, travel, angle) = (One('U'), One('L'), One('T'), One('A') / scale);
+            if (words.Count == 0 || !Only("ULTA") || words.DistinctBy(w => w.Letter).Count() != words.Count
+                || upper <= 0 || lower < 0 || travel <= 0 || angle is <= 0 or >= 90)
+            {
+                Refuse(line, text, "the guides take U (table to upper guide), L (table to lower guide), T (travel of U and V to each side) and A (largest angle), e.g. GUIDES U120 L27 T35 A30");
+                return;
+            }
+            Given(line, key);
+            WireMachine = new Wire.WireMachine(upper, lower, travel, angle).Or(WireMachine);
+            var parts = new List<LocalText>();
+            if (upper is not null) parts.Add($"upper guide {upper:0.###} mm above the table");
+            if (lower is not null) parts.Add($"lower guide {lower:0.###} mm below it");
+            if (travel is not null) parts.Add($"U / V travel {travel:0.###} mm to each side");
+            if (angle is not null) parts.Add($"wire up to {angle:0.###}°");
             Used(line, parts.Aggregate((all, part) => $"{all}, {part}"));
         }
         else

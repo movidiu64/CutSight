@@ -602,6 +602,11 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
         WireFeedBox.Text = _settings.WireFeedRate.ToString(CultureInfo.InvariantCulture);
         WireAverageCheck.IsChecked = !_settings.WireFeedPerPass;
         WireRatesBox.Text = WireRates.Format(_settings.WireRates ?? []);
+        var machine = _settings.WireMachine ?? new();
+        UpperGuideBox.Text = machine.UpperGuide?.ToString(CultureInfo.InvariantCulture) ?? "";
+        LowerGuideBox.Text = machine.LowerGuide?.ToString(CultureInfo.InvariantCulture) ?? "";
+        WireTravelBox.Text = machine.Travel?.ToString(CultureInfo.InvariantCulture) ?? "";
+        WireAngleBox.Text = machine.MaxAngle?.ToString(CultureInfo.InvariantCulture) ?? "";
         CornersStraightRadio.IsChecked = _settings.StraightOutsideCorners;
         CornersArcRadio.IsChecked = !_settings.StraightOutsideCorners;
         HaasDiameterCheck.IsChecked = _settings.HaasDiameterOffsets;
@@ -617,7 +622,7 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
         WireGapBox.Text = "0";
         WireFeedBox.Text = "3";
         WireAverageCheck.IsChecked = true;
-        WireRatesBox.Text = "";
+        WireRatesBox.Text = UpperGuideBox.Text = LowerGuideBox.Text = WireTravelBox.Text = WireAngleBox.Text = "";
     }
 
     private void SetupApply_Click(object sender, RoutedEventArgs e)
@@ -663,6 +668,22 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
             SetupError.Visibility = Visibility.Visible;
             return;
         }
+        bool guidesRead = true;
+        double? Guide(TextBox box, bool zero = false)
+        {
+            if (string.IsNullOrWhiteSpace(box.Text))
+                return null;
+            guidesRead &= ReadWire(box, out double value) && (value > 0 || (zero && value == 0));
+            return value;
+        }
+        var machine = new WireMachine(Guide(UpperGuideBox), Guide(LowerGuideBox, zero: true), Guide(WireTravelBox), Guide(WireAngleBox));
+        if (!guidesRead || machine.MaxAngle >= 90)
+        {
+            SetupError.Text = T("Guides: enter positive numbers, an angle under 90°, or leave the box blank.");
+            SetupError.Visibility = Visibility.Visible;
+            return;
+        }
+        _settings.WireMachine = machine == new WireMachine() ? null : machine;
         _settings.WireFeedPerPass = WireAverageCheck.IsChecked != true;
         _settings.WireRates = rates.Count == 0 ? null : new Dictionary<string, double>(rates);
         _settings.WireDiameter = automatic ? null : diameter;
@@ -1472,6 +1493,7 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
         WireFeedRate = _settings.WireFeedRate,
         WireFeedIsAverage = !_settings.WireFeedPerPass,
         WireRates = _settings.WireRates ?? [],
+        WireMachine = _settings.WireMachine ?? new(),
         Tools = new Dictionary<int, ToolDefinition>(_toolTable.Tools),
         SubprogramSource = SubprogramFiles(path),
         NamedSubprogramSource = NamedSubprogramFiles(path),
