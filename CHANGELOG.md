@@ -5,6 +5,9 @@ a new major version may need changes on your side, minor versions add features, 
 
 ## [Unreleased]
 
+### Fixed
+- AI programs get a picture of the window also while Notepad++ is minimised.
+
 ## [0.4.0] - 2026-12-23
 
 ### Added

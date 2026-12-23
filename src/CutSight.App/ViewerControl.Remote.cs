@@ -370,7 +370,9 @@ public partial class ViewerControl
             $"Seen from turn {_camera.Yaw / degree:0.#}°, tilt {_camera.Pitch / degree:0.#}°; stock {(StockCheck.IsChecked == true ? "shown" : "hidden")}."));
     }
 
-    private static RemoteAnswer NotDrawn => RemoteAnswer.Fail("The 3D view of CutSight has no room on the screen, so there is no picture.");
+    private RemoteAnswer NotDrawn => RemoteAnswer.Fail(View.ActualWidth < 1 || View.ActualHeight < 1
+        ? "The 3D view of CutSight has no room in its window, so there is no picture. Make the window or the panel of Notepad++ larger."
+        : "The graphics card did not draw the 3D view, so there is no picture. Bring CutSight to the front and try again.");
 
     private RemoteAnswer PictureForTool(bool view)
     {

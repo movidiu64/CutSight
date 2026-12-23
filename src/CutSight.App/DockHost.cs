@@ -14,7 +14,7 @@ namespace CutSight.App;
 internal sealed class DockHost
 {
     private const int WS_CHILD = 0x40000000, WS_VISIBLE = 0x10000000, WS_CLIPCHILDREN = 0x02000000, WS_CLIPSIBLINGS = 0x04000000;
-    private const uint SWP_NOZORDER = 0x0004, SWP_NOACTIVATE = 0x0010;
+    private const uint SWP_NOSIZE = 0x0001, SWP_NOZORDER = 0x0004, SWP_NOACTIVATE = 0x0010;
 
     private readonly IntPtr _parent;
     private readonly HwndSource _source;
@@ -26,6 +26,7 @@ internal sealed class DockHost
         _parent = parent;
         _viewer = viewer;
         GetClientRect(parent, out var rc);
+        bool room = rc.Right > rc.Left && rc.Bottom > rc.Top; // none while Notepad++ is minimised
 
         var parameters = new HwndSourceParameters("CutSight")
         {
@@ -33,8 +34,8 @@ internal sealed class DockHost
             WindowStyle = WS_CHILD | WS_VISIBLE | WS_CLIPCHILDREN | WS_CLIPSIBLINGS,
             PositionX = 0,
             PositionY = 0,
-            Width = Math.Max(1, rc.Right - rc.Left),
-            Height = Math.Max(1, rc.Bottom - rc.Top),
+            Width = room ? rc.Right - rc.Left : 1000,
+            Height = room ? rc.Bottom - rc.Top : 700,
         };
         _source = new HwndSource(parameters)
         {
@@ -60,13 +61,25 @@ internal sealed class DockHost
         _watch.Start();
     }
 
-    private const int WM_SHOWWINDOW = 0x0018, WM_WINDOWPOSCHANGED = 0x0047;
+    private const int WM_SHOWWINDOW = 0x0018, WM_WINDOWPOSCHANGING = 0x0046, WM_WINDOWPOSCHANGED = 0x0047;
 
-    /// <summary>Shown again or moved by the panel: repaint everything, not only what WPF thinks changed.</summary>
+    /// <summary>
+    /// Shown again or moved by the panel: repaint everything, not only what WPF thinks changed. Minimised, Notepad++ gives
+    /// its panels no size; the viewer keeps its own then, so that it can still be drawn for a picture.
+    /// </summary>
     private IntPtr RepaintHook(IntPtr hwnd, int message, IntPtr wParam, IntPtr lParam, ref bool handled)
     {
         if (message is WM_SHOWWINDOW or WM_WINDOWPOSCHANGED)
             InvalidateRect(hwnd, IntPtr.Zero, false);
+        if (message == WM_WINDOWPOSCHANGING)
+        {
+            var asked = Marshal.PtrToStructure<WINDOWPOS>(lParam);
+            if ((asked.Flags & SWP_NOSIZE) == 0 && (asked.Width <= 0 || asked.Height <= 0))
+            {
+                asked.Flags |= SWP_NOSIZE;
+                Marshal.StructureToPtr(asked, lParam, false);
+            }
+        }
         return IntPtr.Zero;
     }
 
@@ -103,6 +116,14 @@ internal sealed class DockHost
     private struct RECT
     {
         public int Left, Top, Right, Bottom;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct WINDOWPOS
+    {
+        public IntPtr Window, After;
+        public int X, Y, Width, Height;
+        public uint Flags;
     }
 
     [DllImport("user32.dll")]
