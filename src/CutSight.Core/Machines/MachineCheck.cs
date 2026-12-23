@@ -21,8 +21,14 @@ public sealed record AxisUse(char Axis, double Needs, AxisTravel Travel, int Low
 /// X and Y were also compared with the limits in machine coordinates. Otherwise only the lengths were: a program that
 /// fits by its size can still run into a limit, depending on where its zero is.
 /// </param>
-/// <param name="Messages">What does not fit, by line.</param>
-public sealed record MachineFit(MachineProfile Machine, IReadOnlyList<AxisUse> Axes, bool AtItsPlace, IReadOnlyList<Diagnostic> Messages);
+/// <param name="Tilted">The travels were not compared: the program tilts its working plane.</param>
+/// <param name="Travel">What does not fit the travels.</param>
+/// <param name="Speeds">What does not fit the spindle speed or the feed.</param>
+public sealed record MachineFit(MachineProfile Machine, IReadOnlyList<AxisUse> Axes, bool AtItsPlace, bool Tilted,
+    IReadOnlyList<Diagnostic> Travel, IReadOnlyList<Diagnostic> Speeds)
+{
+    public IEnumerable<Diagnostic> Messages => Travel.Concat(Speeds);
+}
 
 /// <summary>Whether a program fits the machine: its travels, the spindle speed and the feed.</summary>
 public static class MachineCheck
@@ -34,14 +40,17 @@ public static class MachineCheck
     {
         if (toolpath.Machine is not { } machine || toolpath.Moves.Count == 0)
             return null;
-        var messages = new List<Diagnostic>();
+        var travels = new List<Diagnostic>();
+        var speeds = new List<Diagnostic>();
+        var messages = travels;
         string unit = toolpath.InchUnits ? "in" : "mm";
         double scale = toolpath.InchUnits ? 1 / 25.4 : 1;
         void Warn(int line, LocalText text) => messages.Add(new Diagnostic(line, DiagnosticSeverity.Warning, text, DiagnosticKind.Check));
 
         var axes = new List<AxisUse>();
         bool atItsPlace = false;
-        if (toolpath.Moves.Any(m => m.Frame is not null))
+        bool tilted = toolpath.Moves.Any(m => m.Frame is not null);
+        if (tilted)
         {
             // The head or the table is tilted: X, Y and Z of the part are not those of the machine.
             messages.Add(new Diagnostic(toolpath.Moves.First(m => m.Frame is not null).Line, DiagnosticSeverity.Info,
@@ -79,6 +88,11 @@ public static class MachineCheck
             }
         }
 
+        if (axes.Count > 0 && !atItsPlace)
+            messages.Add(new Diagnostic(toolpath.Moves[0].Line, DiagnosticSeverity.Info,
+                $"Compared with {machine.Name} by size only: where the zero of the program is on the machine is not known. For its limits too, write the travels as limits (-762..0) in Machines and G54 in Machine setup.",
+                DiagnosticKind.Assumption));
+        messages = speeds;
         if (!machine.Wire)
         {
             if (machine.Spindle is double fastest && Over(m => m.SpindleSpeed, fastest) is var (speed, speedAt, speedLines))
@@ -86,11 +100,7 @@ public static class MachineCheck
             if (machine.Feed is double most && Over(m => m.IsRapid ? 0 : m.Feed, most) is var (feed, feedAt, feedLines))
                 Warn(feedAt, $"The feed of {feed * scale:0.###} {unit}/min is more than the {most * scale:0.###} {unit}/min of {machine.Name} (lines over it: {feedLines}).");
         }
-        if (axes.Count > 0 && !atItsPlace)
-            messages.Add(new Diagnostic(toolpath.Moves[0].Line, DiagnosticSeverity.Info,
-                $"Compared with {machine.Name} by size only: where the zero of the program is on the machine is not known. For its limits too, write the travels as limits (-762..0) in Machines and G54 in Machine setup.",
-                DiagnosticKind.Assumption));
-        return new MachineFit(machine, axes, atItsPlace, messages);
+        return new MachineFit(machine, axes, atItsPlace, tilted, travels, speeds);
 
         (double Most, int Line, int Lines)? Over(Func<Move, double> value, double limit)
         {

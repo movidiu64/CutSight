@@ -1,0 +1,276 @@
+using CutSight.Core.GCode;
+using CutSight.Core.Machines;
+using CutSight.Core.Machining;
+using CutSight.Core.Toolpaths;
+using CutSight.Core.Wire;
+
+namespace CutSight.Core.Analysis;
+
+/// <summary>How a check of a program went.</summary>
+public enum CheckState
+{
+    /// <summary>Checked, nothing found.</summary>
+    InOrder,
+
+    /// <summary>Checked and nothing found, but with a value that is assumed or without a part of it: the note says which.</summary>
+    Limited,
+
+    /// <summary>Something was found, at least a warning.</summary>
+    Warning,
+
+    /// <summary>Something was found, an error among it.</summary>
+    Error,
+
+    /// <summary>Not checked: the note says why.</summary>
+    NotChecked,
+
+    /// <summary>Still being worked out.</summary>
+    Running,
+}
+
+/// <summary>One check of a program and how it went.</summary>
+/// <param name="Note">What was found, with which data it was checked, or what was missing for it.</param>
+/// <param name="Lines">The lines with the problems, or those that the note is about, in their order.</param>
+public sealed record ProgramCheck(LocalText Name, CheckState State, LocalText? Note, IReadOnlyList<int> Lines)
+{
+    public ProgramCheck(LocalText name, CheckState state, LocalText? note = null, int? line = null)
+        : this(name, state, note, line is { } at ? [at] : [])
+    {
+    }
+
+    internal ProgramCheck(LocalText name, Finding finding)
+        : this(name, finding.State, finding.Note, [.. (finding.Lines ?? []).Distinct().Order()])
+    {
+    }
+
+    public int? Line => Lines.Count > 0 ? Lines[0] : null;
+}
+
+/// <summary>How a check went, before it has its name.</summary>
+internal readonly record struct Finding(CheckState State, LocalText? Note = null, IEnumerable<int>? Lines = null);
+
+/// <summary>What the checks need beside the program.</summary>
+public sealed record CheckInput
+{
+    /// <summary>The finished run of the stock; null when there is none (yet).</summary>
+    public StockRun? Stock { get; init; }
+
+    /// <summary>The run is on its way.</summary>
+    public bool StockRunning { get; init; }
+
+    /// <summary>The stock is a guess from the path.</summary>
+    public bool StockEstimated { get; init; }
+
+    /// <summary>A fixture was chosen, whether it could be read or not.</summary>
+    public bool FixtureChosen { get; init; }
+
+    /// <summary>What the check of the fixture found; null when it is on its way or the fixture could not be read.</summary>
+    public IReadOnlyList<FixtureHit>? FixtureHits { get; init; }
+
+    /// <summary>The check of the fixture is on its way.</summary>
+    public bool FixtureRunning { get; init; }
+}
+
+/// <summary>
+/// The short list of what was checked for a program and what was not, and why. It makes no checks of its own: it says how
+/// those of the interpreter, the stock, the fixture, the machine and the wire went. No message is not the same as checked.
+/// </summary>
+public static class ProgramChecks
+{
+    public static IReadOnlyList<ProgramCheck> Find(Toolpath toolpath, CheckInput input)
+    {
+        var checks = new List<ProgramCheck>();
+        if (toolpath.LineCount == 0)
+            return checks;
+        checks.Add(Reading(toolpath));
+        if (toolpath.Moves.Count == 0)
+            return checks;
+        // A run of the program before an edit says nothing about this one.
+        var run = ReferenceEquals(input.Stock?.Toolpath, toolpath) ? input.Stock : null;
+        if (toolpath.IsWireEdm)
+        {
+            checks.Add(Passes(toolpath));
+            if (toolpath.ProgrammedMoves.Any(m => m.Leans))
+                checks.Add(Lean(toolpath));
+            // A wire cuts right through, so that the size of the stock does not matter.
+            checks.Add(InStock("Rapid moves through the stock", toolpath, run, input, r => Rapids(r, input with { StockEstimated = false })));
+        }
+        else
+        {
+            checks.Add(Tools(toolpath));
+            checks.Add(InStock("Rapid moves through the stock", toolpath, run, input, r => Rapids(r, input)));
+            checks.Add(InStock("Shank against the stock", toolpath, run, input, r => Reach(r, CollisionKind.Shank, input)));
+            checks.Add(InStock("Holder against the stock", toolpath, run, input, r => Reach(r, CollisionKind.Holder, input)));
+            checks.Add(Fixture(toolpath, input));
+            checks.Add(InStock("Spindle turning (M03, S)", toolpath, run, input, Spindle));
+            checks.Add(InStock("Operations that cut nothing", toolpath, run, input, r => Found(CutCheck.Heights(r, input.StockEstimated)) ?? Estimated(input)));
+        }
+        checks.AddRange(Machine(toolpath));
+        // After a line that was not understood the rest may be wrong too: nothing below is in order for the whole program.
+        return checks[0].State != CheckState.Error ? checks
+            : [.. checks.Select(c => c.State == CheckState.InOrder ? c with { State = CheckState.Limited, Note = "only for what could be read of the program" } : c)];
+    }
+
+    private static ProgramCheck Reading(Toolpath toolpath)
+    {
+        LocalText name = "Reading the program";
+        if (Found(toolpath.Diagnostics.Where(d => d.Severity == DiagnosticSeverity.Error)) is { } errors)
+            return new(name, errors);
+        var lines = toolpath.Diagnostics.Where(d => d.Kind == DiagnosticKind.NotSimulated).Select(d => d.Line).Distinct().ToList();
+        return lines.Count == 0 ? new(name, CheckState.InOrder)
+            : new(name, new Finding(CheckState.Limited, $"codes not simulated on {lines.Count} {lines.Count:line|lines}: see Messages", lines));
+    }
+
+    private static ProgramCheck Tools(Toolpath toolpath)
+    {
+        LocalText name = "Tool sizes";
+        var unknown = toolpath.Moves.Where(m => !m.IsRapid && !m.NotCutting && !toolpath.Tools.ContainsKey(m.Tool)).DistinctBy(m => m.Tool).ToList();
+        return unknown.Count == 0 ? new(name, CheckState.InOrder)
+            : new(name, new Finding(CheckState.Limited, unknown is [{ Tool: 0 }] ? "not given in the program, assumed" : (LocalText)$"not given for {Numbers(unknown.Select(m => m.Tool))}, assumed", unknown.Select(m => m.Line)));
+    }
+
+    /// <summary>A check that needs the stock to be cut.</summary>
+    private static ProgramCheck InStock(LocalText name, Toolpath toolpath, StockRun? run, CheckInput input, Func<StockRun, Finding> check)
+    {
+        if (run is null)
+            return input.StockRunning ? new(name, CheckState.Running) : new(name, CheckState.NotChecked, "the stock is off or not set");
+        return new(name, check(run));
+    }
+
+    private static Finding Rapids(StockRun run, CheckInput input) =>
+        Hits(run, CollisionKind.Rapid) ?? Estimated(input, "no contact");
+
+    private static Finding Reach(StockRun run, CollisionKind kind, CheckInput input)
+    {
+        bool holder = kind == CollisionKind.Holder;
+        var assumed = run.Toolpath.Moves.Where(m => !m.IsRapid && !m.NotCutting && !LengthKnown(m.Tool)).DistinctBy(m => m.Tool).ToList();
+        if (Hits(run, kind, c => !LengthKnown(c.Tool)) is { } hits)
+            return hits;
+        if (assumed.Count == 0)
+            return Estimated(input, holder ? "no contact, stick-out given for all tools" : "no contact, flute length given for all tools");
+        string tools = Numbers(assumed.Select(m => m.Tool));
+        return new(CheckState.Limited, holder ? (LocalText)$"no contact, but stick-out assumed for {tools}" : $"no contact, but flute length assumed for {tools}", assumed.Select(m => m.Line));
+
+        bool LengthKnown(int tool) => run.Toolpath.Tools.GetValueOrDefault(tool) is { } known && (holder ? known.StickOut : known.FluteLength) > 0;
+    }
+
+    private static Finding? Hits(StockRun run, CollisionKind kind, Func<Collision, bool>? assumed = null)
+    {
+        var hits = run.Collisions.Where(c => c.Kind == kind).ToList();
+        if (hits.Count == 0)
+            return null;
+        // With lengths that are only assumed it may well be all right: a warning, as in the messages.
+        return Problem(assumed is null || hits.Exists(c => !assumed(c)), hits.Select(c => c.Line));
+    }
+
+    private static Finding Estimated(CheckInput input, LocalText? inOrder = null) =>
+        input.StockEstimated ? new(CheckState.Limited, "nothing found, but with a stock estimated from the path") : new(CheckState.InOrder, inOrder);
+
+    private static Finding Spindle(StockRun run)
+    {
+        if (run.Toolpath.Modes.Count != run.Toolpath.ProgrammedMoves.Count)
+            return new(CheckState.NotChecked, "not known for this program");
+        var found = CutCheck.Spindle(run);
+        return Found(found) ?? (found.Count > 0 ? new Finding(CheckState.NotChecked, "the program never starts it", [found[0].Line]) : new Finding(CheckState.InOrder));
+    }
+
+    private static ProgramCheck Fixture(Toolpath toolpath, CheckInput input)
+    {
+        LocalText name = "Tool and holder against the fixture";
+        if (!input.FixtureChosen)
+            return new(name, CheckState.NotChecked, "no fixture chosen (Stock setup)");
+        if (input.FixtureRunning)
+            return new(name, CheckState.Running);
+        if (input.FixtureHits is not { } hits)
+            return new(name, CheckState.NotChecked, "the fixture could not be read");
+        if (hits.Count > 0)
+            return new(name, Problem(true, hits.Select(h => h.Line)));
+        var assumed = toolpath.Moves.Where(m => !m.IsRapid && !m.NotCutting && !(toolpath.Tools.GetValueOrDefault(m.Tool) is { StickOut: > 0 })).DistinctBy(m => m.Tool).ToList();
+        return assumed.Count == 0 ? new(name, CheckState.InOrder, "no contact, stick-out given for all tools")
+            : new(name, new Finding(CheckState.Limited, $"no contact, but stick-out assumed for {Numbers(assumed.Select(m => m.Tool))}", assumed.Select(m => m.Line)));
+    }
+
+    private static ProgramCheck Passes(Toolpath toolpath)
+    {
+        LocalText name = "Passes, offsets and start holes";
+        var shapes = WirePasses.Find(toolpath);
+        if (shapes.Count == 0)
+            return new(name, CheckState.NotChecked, "no contour found");
+        return Found(shapes.SelectMany(s => s.Notes)) is { } found ? new(name, found) : new(name, CheckState.InOrder);
+    }
+
+    private static ProgramCheck Lean(Toolpath toolpath)
+    {
+        LocalText name = "Lean of the wire, U and V";
+        if (Found(WireLean.Check(toolpath)) is { } found)
+            return new(name, found);
+        var machine = toolpath.WireMachine;
+        if (WireLean.Find(toolpath) is not { } lean)
+            return new(name, CheckState.NotChecked, "the heights of the two faces are not known (TP, TN)");
+        if (machine.MaxAngle is null && machine.Travel is null)
+            return new(name, CheckState.NotChecked, "the travel of U / V and the largest angle are not set (Machines)", lean.Angle.Line);
+        if (machine.Travel is null)
+            return new(name, CheckState.Limited, "the angle only: the travel of U / V is not set (Machines)", lean.Angle.Line);
+        if (machine.MaxAngle is null)
+            return new(name, CheckState.Limited, "U / V only: the largest angle is not set (Machines)", lean.Angle.Line);
+        return lean.Estimated ? new(name, CheckState.Limited, "with estimated heights of the guides (Machines)", lean.Angle.Line) : new(name, CheckState.InOrder);
+    }
+
+    private static IEnumerable<ProgramCheck> Machine(Toolpath toolpath)
+    {
+        LocalText travel = "Travel of the machine", speeds = "Spindle speed and feed of the machine";
+        if (MachineCheck.Find(toolpath) is not { } fit)
+        {
+            yield return new(travel, CheckState.NotChecked, "no machine chosen (Machines)");
+            yield break;
+        }
+        var machine = fit.Machine;
+        string unknown = string.Join(", ", new[] { ("X", machine.X), ("Y", machine.Y), ("Z", machine.Z) }.Where(a => a.Item2 is null).Select(a => a.Item1));
+        if (Found(fit.Travel) is { } outside)
+            yield return new(travel, outside);
+        else if (fit.Tilted)
+            yield return new(travel, CheckState.NotChecked, "the program tilts its working plane");
+        else if (fit.Axes.Count == 0)
+            yield return new(travel, CheckState.NotChecked, $"not known for {machine.Name}");
+        else if (unknown.Length > 0)
+            yield return new(travel, CheckState.Limited, $"without {unknown}: not known for {machine.Name}");
+        else if (!fit.AtItsPlace)
+            yield return new(travel, CheckState.Limited, "by size only: where the zero is on the machine is not known");
+        else
+            yield return machine.Wire ? new(travel, CheckState.InOrder, $"with the data of {machine.Name}") : new(travel, CheckState.Limited, $"with the data of {machine.Name}, Z by its length only");
+
+        if (machine.Wire)
+            yield break;
+        if (Found(fit.Speeds) is { } above)
+            yield return new(speeds, above);
+        else if (machine.Spindle is null && machine.Feed is null)
+            yield return new(speeds, CheckState.NotChecked, $"not known for {machine.Name}");
+        else if (machine.Spindle is null || machine.Feed is null)
+            yield return new(speeds, CheckState.Limited, machine.Feed is null ? "the speed only: the highest feed is not set (Machines)" : "the feed only: the highest speed is not set (Machines)");
+        else
+            yield return new(speeds, CheckState.InOrder, $"with the data of {machine.Name}");
+    }
+
+    /// <summary>What was found, when there is a warning or an error in it.</summary>
+    private static Finding? Found(IEnumerable<Diagnostic> messages)
+    {
+        var problems = messages.Where(d => d.Severity != DiagnosticSeverity.Info).ToList();
+        if (problems.Count == 0)
+            return null;
+        return Problem(problems.Exists(d => d.Severity == DiagnosticSeverity.Error), problems.Select(d => d.Line));
+    }
+
+    private static Finding Problem(bool error, IEnumerable<int> at)
+    {
+        var lines = at.Distinct().ToList();
+        return new(error ? CheckState.Error : CheckState.Warning,
+            lines is [int only] ? $"line {only + 1}" : (LocalText)$"{lines.Count} {lines.Count:line|lines}, from line {lines.Min() + 1}", lines);
+    }
+
+    /// <summary>T1, T2, T5 and how many more.</summary>
+    private static string Numbers(IEnumerable<int> tools)
+    {
+        var all = tools.Order().ToList();
+        return string.Join(", ", all.Take(4).Select(t => $"T{t}")) + (all.Count > 4 ? $" + {all.Count - 4}" : "");
+    }
+}

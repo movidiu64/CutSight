@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text.RegularExpressions;
+using CutSight.Core.Analysis;
 using CutSight.Core.GCode;
 using CutSight.Core.Geometry;
 using CutSight.Core.Machining;
@@ -33,6 +34,9 @@ public sealed record SetupSheetSource(string Name, Toolpath Toolpath, ToolpathTi
     public double? WireDiameter { get; init; }
 
     public IReadOnlyList<Diagnostic> Messages { get; init; } = [];
+
+    /// <summary>What was checked and what was not.</summary>
+    public IReadOnlyList<ProgramCheck> Checks { get; init; } = [];
 
     public IReadOnlyList<KeptDimension> Dimensions { get; init; } = [];
 
@@ -103,6 +107,7 @@ public sealed partial class SetupSheet
             sheet.Operations();
         }
         sheet.Dimensions();
+        sheet.Checks();
         sheet.Problems();
         sheet.Notes();
         sheet.Footers();
@@ -619,6 +624,27 @@ public sealed partial class SetupSheet
                     kept.Nominal?.Text ?? "", new Cell(deviation, colour, colour is not null), "",
                 ]);
             }));
+    }
+
+    private void Checks()
+    {
+        if (_source.Checks.Count == 0)
+            return;
+        Section(T("What was checked"));
+        Table([new(T("Check"), 170), new(T("Result"), 90), new(T("Note"), 60, 0, true)], _source.Checks.Select(c =>
+            ((PdfColour?)null, (IReadOnlyList<Cell>)
+            [
+                c.Name.Local,
+                c.State switch
+                {
+                    CheckState.InOrder => new Cell(T("In order"), Good, true),
+                    CheckState.Limited => new Cell(T("Nothing found"), Quiet, true),
+                    CheckState.Warning => new Cell(T("Warning"), Warn, true),
+                    CheckState.Error => new Cell(T("Error"), Bad, true),
+                    _ => new Cell(T("Not checked"), Warn, true),
+                },
+                c.Note?.Local ?? "",
+            ])));
     }
 
     private void Problems()

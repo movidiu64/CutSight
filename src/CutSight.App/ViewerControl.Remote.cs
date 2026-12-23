@@ -9,6 +9,7 @@ using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using CutSight.App.Rendering;
+using CutSight.Core.Analysis;
 using CutSight.Core.GCode;
 using CutSight.Core.Geometry;
 using CutSight.Core.Remote;
@@ -199,6 +200,22 @@ public partial class ViewerControl
             ["warnings"] = messages.Count(m => m.Severity == DiagnosticSeverity.Warning),
             ["info"] = messages.Count(m => m.Severity == DiagnosticSeverity.Info),
         };
+        // In English, as the messages for the tools.
+        status["checks"] = new JsonArray([.. ProgramChecks.Find(_toolpath, ChecksInput()).Select(c => new JsonObject
+        {
+            ["check"] = c.Name.English,
+            ["result"] = c.State switch
+            {
+                CheckState.InOrder => "in order",
+                CheckState.Limited => "nothing found, with something assumed or left out",
+                CheckState.Warning => "warnings",
+                CheckState.Error => "errors",
+                CheckState.Running => "running",
+                _ => "not checked",
+            },
+            ["note"] = c.Note?.English,
+            ["lines"] = new JsonArray([.. c.Lines.Take(20).Select(l => JsonValue.Create(l + 1))]),
+        })]);
         if (_stock is { } stock)
         {
             var box = Box(stock.Min, stock.Max);

@@ -25,7 +25,7 @@ An AI program on the same computer, such as Claude Desktop or Claude Code, can u
 
 | Tool | What it does |
 |---|---|
-| `status` | The open program, how it was read, sizes, time, number of messages, the stock, where the simulation is |
+| `status` | The open program, how it was read, sizes, time, number of messages, what was checked and what was not, the stock, where the simulation is |
 | `open_program` | Opens an NC program of this computer, and starts CutSight if it is not open |
 | `messages` | Errors, warnings, assumptions and codes not simulated, with their lines |
 | `program_lines` | The text of the program, also what is not saved yet in Notepad++ |

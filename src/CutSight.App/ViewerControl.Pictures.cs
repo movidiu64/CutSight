@@ -148,7 +148,8 @@ public partial class ViewerControl
             for (int i = 0; i < 100 && _parseCancel is not null; i++)
                 await Task.Delay(50);
             await Task.Delay(50);
-            if (_path != program || OperationsList.Items.Count != _toolpath.Operations.Count || _currentOperation >= _toolpath.Operations.Count)
+            if (_path != program || OperationsList.Items.Count != _toolpath.Operations.Count || _currentOperation >= _toolpath.Operations.Count
+                || Math.Abs(TimeSlider.Value - (_simActive ? _simTime : 0)) > 1e-3) // the bar as the clock says
                 throw new InvalidOperationException($"{Path.GetFileName(program)} is not shown after the program before it");
         }
     }

@@ -1,6 +1,7 @@
 using System.IO.Compression;
 using System.Text;
 using System.Text.RegularExpressions;
+using CutSight.Core.Analysis;
 using CutSight.Core.Export;
 using CutSight.Core.GCode;
 using CutSight.Core.Geometry;
@@ -101,6 +102,17 @@ public class SetupSheetTests
         Assert.DoesNotContain("Only to know", texts);
         Assert.Contains("30.05", texts);
         Assert.Contains("+0.05", texts);
+    }
+
+    [Fact]
+    public void Says_what_was_checked_and_what_was_not()
+    {
+        var texts = Sheet(Milling, s => s with
+        {
+            Checks = [new("Tool sizes", CheckState.InOrder), new("Travel of the machine", CheckState.NotChecked, "no machine chosen (Machines)")],
+        });
+        Assert.All(["What was checked", "Tool sizes", "In order", "Travel of the machine", "Not checked", "no machine chosen (Machines)"], text => Assert.Contains(text, texts));
+        Assert.DoesNotContain("What was checked", Sheet(Milling));
     }
 
     [Fact]
