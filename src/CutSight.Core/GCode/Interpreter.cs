@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using System.Globalization;
 using System.Text.RegularExpressions;
 using CutSight.Core.Geometry;
@@ -214,6 +215,9 @@ public sealed partial class Interpreter
         if (machineControl)
             _dialect = ControlCatalog.All[_options.MillingMachine!.Control!].Dialect;
         state.ReturnToInitial = !_dialect.LinuxCnc; // LinuxCNC starts with G99, the others with G98
+        state.Order = _dialect.HeidenhainCycles ? FrameOrder.AsProgrammed
+            : _dialect.PhilipsCycles ? FrameOrder.MirrorScaleTurn
+            : FrameOrder.ScaleTurnMirror;
         _numbersWithoutPointAreIncrements = _dialect.CharmillesWire ? CharmillesImplicitPoint(lines) : _dialect.NumbersWithoutPointAreIncrements;
         if (klartext is not null || !ReferenceEquals(_dialect, _options.Dialect))
         {
@@ -1359,7 +1363,11 @@ public sealed partial class Interpreter
                 words.TryGetValue('X', out var gx) ? Length(gx, s) : p.X,
                 words.TryGetValue('Y', out var gy) ? Length(gy, s) : p.Y,
                 words.TryGetValue('Z', out var gz) ? Length(gz, s) : p.Z);
-            s.G92Shift += p - given;
+            // The machine stays where it is. The wire's mirror and rotation go about this point from now on.
+            var shown = s.Transform.Apply(p) + s.Shift;
+            s.G92Point = given;
+            s.UpdateTransform(rebase: false);
+            s.G92Shift += shown - s.Transform.Apply(given) - s.Shift;
             if (_dialect.HaasRules == true && s.LocalShift != Vec3.Zero)
             {
                 // Haas: a G92 sets the G52 shift to zero (with Setting 33 FANUC or HAAS); the
@@ -1369,8 +1377,7 @@ public sealed partial class Interpreter
                 s.InfoOnce("haas-g92-g52", line, "G92 sets the G52 shift to zero (Haas).");
             }
             s.UpdateShift();
-            s.G92Point = given;
-            s.UpdateTransform(rebase: false); // G92 has already assigned the new coordinates
+            s.Position = given;
             hasAxes = cycleBlock = false;
         }
         else if (gCodes.Contains(921))
@@ -1689,9 +1696,9 @@ public sealed partial class Interpreter
         if (gCodes.Remove(540))
         {
             // Datum shift (cycle 7): the given axes, absolute from the preset or added with G91.
-            var l = s.LocalShift;
-            s.LocalShift = new Vec3(At('X', l.X), At('Y', l.Y), At('Z', l.Z));
-            s.UpdateShift();
+            var l = s.HhShift;
+            s.HhShift = new Vec3(At('X', l.X), At('Y', l.Y), At('Z', l.Z));
+            s.Build(FramePart.Shift, s.HhShift != Vec3.Zero, line);
             skip = true;
         }
         if (gCodes.Remove(530))
@@ -1718,7 +1725,7 @@ public sealed partial class Interpreter
             s.MirrorY = words.ContainsKey('Y');
             s.MirrorZ = words.ContainsKey('Z');
             s.MirrorAt = Vec3.Zero;
-            s.UpdateTransform();
+            s.Build(FramePart.Mirror, s.MirrorX || s.MirrorY || s.MirrorZ, line);
             skip = true;
         }
         if (gCodes.Remove(730))
@@ -1728,7 +1735,7 @@ public sealed partial class Interpreter
             s.RotationCentre = Vec3.Zero;
             s.RotationPlane = Plane.XY;
             s.RotationDegrees = Absolute('H') ? h : s.RotationDegrees + h;
-            s.UpdateTransform();
+            s.Build(FramePart.Turn, Math.Abs(s.RotationDegrees % 360) > 1e-12, line);
             words.Remove('H');
             skip = true;
         }
@@ -1738,7 +1745,7 @@ public sealed partial class Interpreter
             double f = words.TryGetValue('F', out var fw) && fw.Value > 0 ? fw.Value : 1;
             s.ScaleCentre = Vec3.Zero;
             s.ScaleFactors = new Vec3(f, f, f);
-            s.UpdateTransform();
+            s.Build(FramePart.Scale, Math.Abs(f - 1) > 1e-12, line);
             words.Remove('F');
             skip = true;
         }
@@ -2114,6 +2121,8 @@ public sealed partial class Interpreter
         {
             s.RotationPlane = Plane.XY;
             s.UpdateTransform();
+            if ((s.MirrorX != s.MirrorY) != s.ExchangeXY && Math.Abs(s.RotationDegrees % 360) > 1e-12)
+                s.InfoOnce("wire-mirror-turn", line, "Mirror (G05, G06, G08) and rotation (G26) together: the manuals do not say which comes first. The figure is drawn mirrored first and then turned by RA as written.");
         }
         if (Take(300))
         {
@@ -3072,17 +3081,21 @@ public sealed partial class Interpreter
         }
         if (gCodes.Contains(680))
         {
-            s.RotationCentre = Centre();
+            // Fanuc B-64604EN-2 §6.12: under G51 the centre is scaled too, the angle is not.
+            s.RotationCentre = s.Scaled(Centre());
             s.RotationPlane = s.Plane;
             double r = words.TryGetValue('R', out var rw) ? Angle(rw) : 0;
             s.RotationDegrees = s.Absolute ? r : s.RotationDegrees + r;
             if (!words.ContainsKey('R'))
                 s.WarnOnce("g68-r", line, "G68 without R: the machine takes the angle from a parameter; 0° is used.");
             s.UpdateTransform();
+            MirroredTurn(line, s);
             return true;
         }
         if (gCodes.Contains(510) && !s.IsWire)
         {
+            if (_dialect.HaasRules != true && Math.Abs(s.RotationDegrees % 360) > 1e-12)
+                s.WarnOnce("g51-order", line, "G51 while rotation (G68) is on: give the scaling first, then the rotation, and cancel them the other way round.");
             s.ScaleCentre = Centre();
             double all = words.TryGetValue('P', out var pw) ? Factor(pw) : 1;
             double F(char letter) => words.TryGetValue(letter, out var w) ? Factor(w) : all;
@@ -3105,6 +3118,7 @@ public sealed partial class Interpreter
         {
             // The given axes are mirrored about the given coordinates (Haas: X0. about the work zero).
             // Fanuc B-64604EN §15.1: mirror first, then scaling, then rotation, so not inside those.
+            // With one axis mirrored the rotation goes the other way: the whole figure is mirrored, rotation and all.
             if (gCodes.Contains(511) && (s.ScaleFactors != new Vec3(1, 1, 1) || Math.Abs(s.RotationDegrees % 360) > 1e-12))
                 s.WarnOnce("g51.1-order", line, "G51.1 / G50.1 while scaling (G51) or rotation (G68) is on: give the mirror first and cancel it last.");
             var at = Centre();
@@ -3112,6 +3126,7 @@ public sealed partial class Interpreter
             if (words.ContainsKey('Y')) { s.MirrorY = true; s.MirrorAt = s.MirrorAt with { Y = at.Y }; }
             if (words.ContainsKey('Z')) { s.MirrorZ = true; s.MirrorAt = s.MirrorAt with { Z = at.Z }; }
             s.UpdateTransform();
+            MirroredTurn(line, s);
             return true;
         }
         if (gCodes.Contains(501) || gCodes.Contains(1000))
@@ -3124,6 +3139,13 @@ public sealed partial class Interpreter
             return true;
         }
         return false;
+    }
+
+    /// <summary>Haas: the manual does not speak of G101 together with G68, so what is taken is said.</summary>
+    private void MirroredTurn(int line, State s)
+    {
+        if (_dialect.HaasRules == true && s.Transform.PlaneDeterminant(s.RotationPlane) < 0 && Math.Abs(s.RotationDegrees % 360) > 1e-12)
+            s.InfoOnce("haas-mirror-turn", line, "G101 and G68 together: the whole figure is mirrored, so it turns the other way (as on Fanuc; the Haas manual does not say it).");
     }
 
     /// <summary>The head goes up to its home: a rapid in Z to above the highest Z of the program.</summary>
@@ -3527,34 +3549,14 @@ public sealed partial class Interpreter
         {
             // Changing the frame must not move the tool. Express the physical position in
             // the new frame before resolving omitted axes, incremental targets and arc centres.
-            var mirrorAt = IsWire ? G92Point : MirrorAt;
             var t = Affine3.Identity;
             var inverse = Affine3.Identity;
-            void Append(Affine3 step, Affine3 undo)
+            foreach (var part in PartsInOrder())
             {
-                t = t.Then(step);
-                inverse = undo.Then(inverse);
-            }
-            if (ExchangeXY)
-            {
-                var exchange = Affine3.ExchangeXY(G92Point);
-                Append(exchange, exchange);
-            }
-            if (MirrorX || MirrorY || MirrorZ)
-            {
-                var mirror = Affine3.Scaling(new Vec3(MirrorX ? -1 : 1, MirrorY ? -1 : 1, MirrorZ ? -1 : 1), mirrorAt);
-                Append(mirror, mirror);
-            }
-            if (ScaleFactors != new Vec3(1, 1, 1))
-            {
-                var reciprocal = new Vec3(1 / ScaleFactors.X, 1 / ScaleFactors.Y, 1 / ScaleFactors.Z);
-                Append(Affine3.Scaling(ScaleFactors, ScaleCentre), Affine3.Scaling(reciprocal, ScaleCentre));
-            }
-            if (Math.Abs(RotationDegrees % 360) > 1e-12)
-            {
-                var centre = IsWire ? G92Point : RotationCentre;
-                Append(Affine3.Rotation(RotationDegrees, centre, RotationPlane),
-                    Affine3.Rotation(-RotationDegrees, centre, RotationPlane));
+                if (StepOf(part) is not { } map)
+                    continue;
+                t = t.Then(map.Step);
+                inverse = map.Undo.Then(inverse);
             }
             if (rebase && t != Transform)
             {
@@ -3567,13 +3569,73 @@ public sealed partial class Interpreter
 
         private Affine3 _inverse = Affine3.Identity;
 
-        /// <summary>A new local datum shift that leaves the tool where it is, also with rotation, mirror or scaling on.</summary>
+        /// <summary>How the control puts mirror, scaling and rotation together.</summary>
+        public FrameOrder Order { get; set; }
+
+        /// <summary>Heidenhain: the transformations that are on, in the order they were programmed.</summary>
+        public ImmutableArray<FramePart> Built { get; set; } = [];
+
+        /// <summary>Heidenhain: the datum shift as it was written (cycle 7); <see cref="LocalShift"/> is where it leads.</summary>
+        public Vec3 HhShift { get; set; }
+
+        /// <summary>The parts in the order they work on a programmed point.</summary>
+        private IEnumerable<FramePart> PartsInOrder() => (IsWire ? FrameOrder.MirrorScaleTurn : Order) switch
+        {
+            FrameOrder.ScaleTurnMirror => [FramePart.Scale, FramePart.Turn, FramePart.Mirror],
+            FrameOrder.AsProgrammed => Built.Reverse().Where(p => p != FramePart.Shift),
+            _ => [FramePart.Exchange, FramePart.Mirror, FramePart.Scale, FramePart.Turn],
+        };
+
+        /// <summary>What a part does to a point, and the way back; null when it is off.</summary>
+        private (Affine3 Step, Affine3 Undo)? StepOf(FramePart part)
+        {
+            switch (part)
+            {
+                case FramePart.Exchange when ExchangeXY:
+                    var exchange = Affine3.ExchangeXY(G92Point);
+                    return (exchange, exchange);
+                case FramePart.Mirror when MirrorX || MirrorY || MirrorZ:
+                    var mirror = Affine3.Scaling(new Vec3(MirrorX ? -1 : 1, MirrorY ? -1 : 1, MirrorZ ? -1 : 1), IsWire ? G92Point : MirrorAt);
+                    return (mirror, mirror);
+                case FramePart.Scale when ScaleFactors != new Vec3(1, 1, 1):
+                    var reciprocal = new Vec3(1 / ScaleFactors.X, 1 / ScaleFactors.Y, 1 / ScaleFactors.Z);
+                    return (Affine3.Scaling(ScaleFactors, ScaleCentre), Affine3.Scaling(reciprocal, ScaleCentre));
+                case FramePart.Turn when Math.Abs(RotationDegrees % 360) > 1e-12:
+                    var centre = IsWire ? G92Point : RotationCentre;
+                    return (Affine3.Rotation(RotationDegrees, centre, RotationPlane), Affine3.Rotation(-RotationDegrees, centre, RotationPlane));
+                default:
+                    return null;
+            }
+        }
+
+        /// <summary>A point as the scaling in force moves it.</summary>
+        public Vec3 Scaled(Vec3 point) => StepOf(FramePart.Scale)?.Step.Apply(point) ?? point;
+
+        /// <summary>
+        /// Heidenhain: a transformation was given or reset. Each one stands in the coordinates of those programmed before it
+        /// (TNC 640 ISO manual 9/2016, p. 122–123), the datum shift too: after a rotation it goes along the turned axes.
+        /// </summary>
+        public void Build(FramePart part, bool isOn, int line)
+        {
+            int at = Built.IndexOf(part);
+            if (isOn && at >= 0 && at < Built.Length - 1)
+                InfoOnce("hh-frame-order", line, "A transformation (cycle 7, 8, 10, 11) is changed while one programmed after it is on: it is taken to keep its place in the order. Resetting them in reverse order first leaves no doubt.");
+            if (isOn && at < 0)
+                Built = Built.Add(part);
+            else if (!isOn && at >= 0)
+                Built = Built.RemoveAt(at);
+            UpdateTransform();
+            var shift = HhShift;
+            for (int i = Built.IndexOf(FramePart.Shift) - 1; i >= 0; i--)
+                shift = StepOf(Built[i])?.Step.Apply(shift) ?? shift; // all of them are about the datum
+            ShiftDatum(shift);
+        }
+
+        /// <summary>A new local datum shift that leaves the tool where it is.</summary>
         public void ShiftDatum(Vec3 shift)
         {
-            var shown = Transform.Apply(Position) + Shift;
             LocalShift = shift;
             UpdateShift();
-            Position = _inverse.Apply(shown - Shift);
         }
         public bool Absolute { get; set; } = true;
         public bool ArcCenterAbsolute { get; set; }
@@ -3992,7 +4054,7 @@ public sealed partial class Interpreter
             var external = WorkTable.GetValueOrDefault(0);
             var work = WorkTable.TryGetValue(WorkCode, out var w) ? w - g54 : Vec3.Zero;
             var shift = work + external - (_drawnExternal ?? external) + LocalShift + G92Shift;
-            Position -= shift - Shift;
+            Position = Transform.IsIdentity ? Position - (shift - Shift) : _inverse.Apply(Transform.Apply(Position) - (shift - Shift));
             Shift = shift;
         }
 

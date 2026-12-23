@@ -36,7 +36,9 @@ public class RandomProgramTests
         for (int number = 0; number < Parts; number++)
         {
             var random = new RandomParts(number);
-            var steps = random.Mill(frames: control != "linuxcnc", corners: control is not ("linuxcnc" or "philips-432"));
+            // Fanuc: a mirror turns the rotation round (B-64604EN §15.1). Philips: scale and mirror, then the rotation (9.6.3).
+            string? order = control switch { "linuxcnc" => null, "philips-432" => "DTSM", "heidenhain-iso" => "*", _ => "DMTS" };
+            var steps = random.Mill(frames: control != "linuxcnc", corners: control is not ("linuxcnc" or "philips-432"), order, centers: control == "fanuc");
             PartWriter writer = control switch
             {
                 "fanuc" => new FanucWriter(),

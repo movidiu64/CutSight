@@ -38,7 +38,7 @@ Klartext: HEIDENHAIN TNC 640 User's Manual, HEIDENHAIN Conversational Programmin
 | G24 | Chamfer R between two lines, F for the chamfer only (p. 150) | Simulated | ✅ |
 | G25 | Rounding arc R between two elements, F for the arc only (p. 151) | Simulated between lines and arcs | ✅ |
 | G26 / G27 | Tangential approach / departure with R, after the first / last compensated block (p. 139) | Simulated: the tool centre on an arc of radius R that touches the contour at its first / last point, a straight line tangent to it from the start / to the end point (R taken as the tool centre's radius) | ⚠️ |
-| G28 | Mirror image | Simulated about the datum | ✅ |
+| G28 | Mirror image | Simulated about the datum; mirror, shift, rotation and scaling in the order they are programmed: each one stands in the coordinates of those before it (9/2016, p. 122–123); one that is changed under a later one keeps its place (an assumption, with a note) | ✅ |
 | G29 | Pole = last programmed position (p. 152, 161) | Simulated | ✅ |
 | G30 / G31 | Blank form min / max point (p. 87), BLK FORM 0.1 / 0.2 in Klartext | The automatic stock when the program cuts into it; one far larger than the cuts (4 times both ways) is cut down to them; plain numbers only (no Q), no cylinder | ✅ |
 | G36 | Spindle orientation | Accepted | ✅ |
@@ -49,7 +49,7 @@ Klartext: HEIDENHAIN TNC 640 User's Manual, HEIDENHAIN Conversational Programmin
 | G43 / G44 | Paraxial compensation, longer / shorter path for G07 | Left out | ❌ |
 | G51 | Prepare the next tool (T) | Left out (no scaling, as on Fanuc) | ✅ |
 | G53 | Datum shift from the datum table | Left out (table not known) | ❌ |
-| G54 | Datum shift in the program (X Y Z) | Simulated, G91 adds | ✅ |
+| G54 | Datum shift in the program (X Y Z) | Simulated, G91 adds; after a rotation it goes along the turned axes | ✅ |
 | G55 | Touch probe: reference plane | Left out with a message | ❌ |
 | G62 | Tolerance | Accepted | ✅ |
 | G70 / G71 | Inch / mm, at the start | Simulated | ✅ |

@@ -93,24 +93,24 @@ internal class FanucWriter : PartWriter
     {
         if (_frame.Turn != 0)
             Add("G69");
-        if (_frame.MirrorX || _frame.MirrorY)
-            Mirror(_frame, on: false);
         if (_frame.Scale != 1)
             Add("G50");
+        if (_frame.MirrorX || _frame.MirrorY)
+            Mirror(_frame, on: false);
         Add($"G52 {XY(at.Shift)}");
-        if (at.Turn != 0)
-            Add($"G68 X0. Y0. R{N(at.Turn)}");
         if (at.MirrorX || at.MirrorY)
             Mirror(at, on: true);
         if (at.Scale != 1)
-            Add($"G51 X0. Y0. Z0. P{Factor(at.Scale)}");
+            Add($"G51 {XY(at.ScaleAbout)} Z0. P{Factor(at.Scale)}");
+        if (at.Turn != 0)
+            Add($"G68 {XY(at.TurnAbout)} R{N(at.Turn)}");
         _frame = at;
     }
 
     protected virtual string Factor(double scale) => $"{scale * 1000:0}"; // no point: alarm PS0007
 
     protected virtual void Mirror(Placement at, bool on) =>
-        Add((on ? "G51.1" : "G50.1") + (at.MirrorX ? " X0." : "") + (at.MirrorY ? " Y0." : ""));
+        Add((on ? "G51.1" : "G50.1") + (at.MirrorX ? $" X{N(at.MirrorAbout.X)}" : "") + (at.MirrorY ? $" Y{N(at.MirrorAbout.Y)}" : ""));
 
     protected virtual string Compensation(Outline shape)
     {
@@ -279,13 +279,18 @@ internal class HeidenhainIsoWriter : PartWriter
     protected override void Frame(Placement at)
     {
         string axes = (at.MirrorX ? " X" : "") + (at.MirrorY ? " Y" : "");
-        Add("G28 *", "G72 F1 *", "G73 G90 H+0 *", $"G54 G90 {XY(at.Shift)} *");
-        if (at.Turn != 0)
-            Add($"G73 G90 H{V(at.Turn)} *");
-        if (axes != "")
-            Add($"G28{axes} *");
-        if (at.Scale != 1)
-            Add($"G72 F{N(at.Scale)} *");
+        Add("G28 *", "G72 F1 *", "G73 G90 H+0 *", "G54 G90 X+0 Y+0 *");
+        foreach (char part in at.Order)
+        {
+            if (part == 'D' && at.Shift != default)
+                Add($"G54 G90 {XY(at.Shift)} *");
+            if (part == 'T' && at.Turn != 0)
+                Add($"G73 G90 H{V(at.Turn)} *");
+            if (part == 'M' && axes != "")
+                Add($"G28{axes} *");
+            if (part == 'S' && at.Scale != 1)
+                Add($"G72 F{N(at.Scale)} *");
+        }
     }
 
     protected override void Contour(Step.Contour s)
@@ -353,13 +358,18 @@ internal sealed class KlartextWriter : HeidenhainIsoWriter
     {
         string axes = (at.MirrorX ? " X" : "") + (at.MirrorY ? " Y" : "");
         Add("CYCL DEF 8.0 MIRROR IMAGE", "CYCL DEF 8.1", "CYCL DEF 11.0 SCALING", "CYCL DEF 11.1 SCL 1", "CYCL DEF 10.0 ROTATION", "CYCL DEF 10.1 ROT+0",
-            "CYCL DEF 7.0 DATUM SHIFT", $"CYCL DEF 7.1 X{V(at.Shift.X)}", $"CYCL DEF 7.2 Y{V(at.Shift.Y)}");
-        if (at.Turn != 0)
-            Add("CYCL DEF 10.0 ROTATION", $"CYCL DEF 10.1 ROT{V(at.Turn)}");
-        if (axes != "")
-            Add("CYCL DEF 8.0 MIRROR IMAGE", $"CYCL DEF 8.1{axes}");
-        if (at.Scale != 1)
-            Add("CYCL DEF 11.0 SCALING", $"CYCL DEF 11.1 SCL {N(at.Scale)}");
+            "CYCL DEF 7.0 DATUM SHIFT", "CYCL DEF 7.1 X+0", "CYCL DEF 7.2 Y+0");
+        foreach (char part in at.Order)
+        {
+            if (part == 'D' && at.Shift != default)
+                Add("CYCL DEF 7.0 DATUM SHIFT", $"CYCL DEF 7.1 X{V(at.Shift.X)}", $"CYCL DEF 7.2 Y{V(at.Shift.Y)}");
+            if (part == 'T' && at.Turn != 0)
+                Add("CYCL DEF 10.0 ROTATION", $"CYCL DEF 10.1 ROT{V(at.Turn)}");
+            if (part == 'M' && axes != "")
+                Add("CYCL DEF 8.0 MIRROR IMAGE", $"CYCL DEF 8.1{axes}");
+            if (part == 'S' && at.Scale != 1)
+                Add("CYCL DEF 11.0 SCALING", $"CYCL DEF 11.1 SCL {N(at.Scale)}");
+        }
     }
 
     protected override void Contour(Step.Contour s)

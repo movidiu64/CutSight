@@ -130,12 +130,14 @@ public sealed partial class Interpreter
         var mirror = (s.MirrorX, s.MirrorY, s.MirrorZ, s.MirrorAt);
         var turned = (s.ScaleFactors, s.ScaleCentre, s.RotationDegrees, s.RotationCentre, s.RotationPlane);
         var (shift, pole, planePole) = (s.LocalShift, s.HhPole, s.HhPlanePole);
+        var (built, written) = (s.Built, s.HhShift);
         var path = (s.HhLastArc, s.HhTangent, s.HhPolar);
         var parameters = withParameters ? new Dictionary<int, double>(s.Q) : null;
         return () =>
         {
             (s.MirrorX, s.MirrorY, s.MirrorZ, s.MirrorAt) = mirror;
             (s.ScaleFactors, s.ScaleCentre, s.RotationDegrees, s.RotationCentre, s.RotationPlane) = turned;
+            (s.Built, s.HhShift) = (built, written);
             s.UpdateTransform(rebase: false);
             s.LocalShift = shift;
             s.UpdateShift();

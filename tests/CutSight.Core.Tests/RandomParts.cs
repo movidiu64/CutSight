@@ -49,13 +49,40 @@ internal sealed record Placement(P2 Shift = default, double Turn = 0, bool Mirro
 {
     public static readonly Placement None = new();
 
+    /// <summary>
+    /// D the shift of the datum, T the turn, S the scale, M the mirror: each one stands in the coordinates of those before it,
+    /// so the last one works on a point first.
+    /// </summary>
+    public string Order { get; init; } = "DTSM";
+
+    /// <summary>What each one goes about, as it is written. The scale moves the centre of the turn too (Fanuc B-64604EN-2 §6.12), and the mirror both.</summary>
+    public P2 TurnAbout { get; init; }
+    public P2 ScaleAbout { get; init; }
+    public P2 MirrorAbout { get; init; }
+
     public bool SwapsSides => MirrorX != MirrorY;
 
-    public P2 Of(P2 p)
+    public P2 Of(P2 p) => Order.Reverse().Aggregate(p, Step);
+
+    /// <summary>What the scale makes of a point.</summary>
+    public P2 Scaled(P2 p) => ScaleAbout + (p - ScaleAbout) * Scale;
+
+    private P2 Step(P2 p, char part)
     {
-        double x = (MirrorX ? -p.X : p.X) * Scale, y = (MirrorY ? -p.Y : p.Y) * Scale;
-        var (sin, cos) = Math.SinCos(Turn * Math.PI / 180);
-        return new P2(x * cos - y * sin + Shift.X, x * sin + y * cos + Shift.Y);
+        switch (part)
+        {
+            case 'D':
+                return p + Shift;
+            case 'M':
+                return new P2(MirrorX ? 2 * MirrorAbout.X - p.X : p.X, MirrorY ? 2 * MirrorAbout.Y - p.Y : p.Y);
+            case 'S':
+                return Scaled(p);
+            default:
+                var (sin, cos) = Math.SinCos(Turn * Math.PI / 180);
+                var center = Scaled(TurnAbout);
+                var arm = p - center;
+                return center + new P2(arm.X * cos - arm.Y * sin, arm.X * sin + arm.Y * cos);
+        }
     }
 }
 
@@ -100,7 +127,9 @@ internal sealed class RandomParts(int seed)
     /// <summary>A part to be milled.</summary>
     /// <param name="frames">What the control can do: 0 only a shift and a turn, 1 also mirror and scale.</param>
     /// <param name="corners">The control has corner rounds and chamfers on a line.</param>
-    public List<Step> Mill(bool frames, bool corners)
+    /// <param name="order">How the control puts shift, turn, scale and mirror together (<see cref="Placement.Order"/>); * as they are programmed, null not at all.</param>
+    /// <param name="centers">They go about points given with them, not about the datum.</param>
+    public List<Step> Mill(bool frames, bool corners, string? order = null, bool centers = false)
     {
         var steps = new List<Step>();
         Cuts(steps, corners);
@@ -119,6 +148,20 @@ internal sealed class RandomParts(int seed)
             Cuts(steps, corners);
             steps.Add(new Step.Contour(Shape(Radius, Point()), -2, 300));
             steps.Add(new Step.Holes([.. Enumerable.Range(0, _random.Next(2, 5)).Select(_ => Point())], Number(-20, -4), Chance(0.5), Chance(0.5) ? Number(3, 8) : null, 120));
+            steps.Add(new Step.Frame(Placement.None));
+        }
+        for (int block = 0; block < 3 && order is not null; block++)
+        {
+            // All together, with one axis mirrored or both.
+            steps.Add(new Step.Frame(new Placement(Rounded(Point() * 0.5), Number(-180, 180), block != 1, block != 0, Number(0.5, 1.8))
+            {
+                Order = order == "*" ? new string([.. "DTSM".OrderBy(_ => _random.Next())]) : order,
+                TurnAbout = centers ? Rounded(Point() * 0.3) : default,
+                ScaleAbout = centers ? Rounded(Point() * 0.3) : default,
+                MirrorAbout = centers ? Rounded(Point() * 0.3) : default,
+            }));
+            Cuts(steps, corners);
+            steps.Add(new Step.Contour(Shape(Radius, Point()), -2, 300));
             steps.Add(new Step.Frame(Placement.None));
         }
         return steps;

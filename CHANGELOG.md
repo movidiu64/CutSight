@@ -12,6 +12,9 @@ a new major version may need changes on your side, minor versions add features, 
 - A warning when the jaws of the vise stand beside the stock, or hold less than half of what they could: a wrong `C`.
 
 ### Fixed
+- Mirror and rotation together (G51.1 or G101 with G68) drew the figure turned to the wrong side: with one axis mirrored the rotation goes the other way (Fanuc B-64604EN §15.1). With scaling on (G51), the centre of G68 is scaled too.
+- Heidenhain: datum shift, mirror, rotation and scaling (cycles 7, 8, 10, 11; G54, G28, G73, G72) work on each other in the order they are programmed, as the manual says. A shift after a rotation goes along the turned axes, and a rotation after a mirror is mirrored too; before, the order was always the same.
+- A new work offset or G92 while the axes are turned, mirrored or scaled: an axis left out in the next block stays where the machine stands.
 - LinuxCNC, compared with its own interpreter: drilling cycles without G98 or G99 go back to R after each hole, as LinuxCNC does, not to the height they began at, with a note to write the one you want; G98 after G99 goes up on the way to the next hole; with G91 and G99 the holes of a series no longer climb from line to line; holes repeated round a circle (`G91 G81 ^60 L6`) are on the circle; `EXISTS[#1]` is read.
 - LinuxCNC, G41 / G42: the lead-in, the first corner, a turn straight back and an outside corner before a G0 are where LinuxCNC's own interpreter has them, up to a cutter radius away from what was shown before; the lead-in may be an arc; a D below zero (`G41.1 D-6`) is the other side; a lead-in that is not longer than the radius is an error, as on the machine.
 - `G10 L13` (wear) counts also when the radius itself comes from a tool comment or the setup; before, it was left out without a word.

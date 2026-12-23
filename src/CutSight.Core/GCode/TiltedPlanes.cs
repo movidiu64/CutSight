@@ -142,6 +142,7 @@ public sealed partial class Interpreter
             _untilted ??= Restore();
             (MirrorX, MirrorY, MirrorZ, ExchangeXY) = (false, false, false, false);
             (ScaleFactors, RotationDegrees, LocalShift) = (new Vec3(1, 1, 1), 0, Vec3.Zero);
+            (Built, HhShift) = ([], Vec3.Zero);
             UpdateTransform(rebase: false);
             UpdateShift();
             Tilt = new TiltedPlane(Moved(Shift * -1).Then(plane));
@@ -188,10 +189,12 @@ public sealed partial class Interpreter
         {
             var saved = (MirrorX, MirrorY, MirrorZ, ExchangeXY, ScaleFactors, RotationDegrees, LocalShift);
             var centres = (MirrorAt, ScaleCentre, RotationCentre, RotationPlane);
+            var (built, shift) = (Built, HhShift);
             return () =>
             {
                 (MirrorX, MirrorY, MirrorZ, ExchangeXY, ScaleFactors, RotationDegrees, LocalShift) = saved;
                 (MirrorAt, ScaleCentre, RotationCentre, RotationPlane) = centres;
+                (Built, HhShift) = (built, shift);
                 UpdateTransform(rebase: false);
                 UpdateShift();
             };

@@ -19,7 +19,7 @@ machine practice. None is the full LN2W programming manual: rows they do not cov
 | T84 / T85, T90 / T91 | High / low flushing, cut / thread the wire (p. 58) | Moves before T91 do not cut | ✅ |
 | G50 / G51 / G52 A… | Taper off / upper guide left / right seen in the direction of travel, angle A per side; it sets in during the move to the first surface, G50 brings the wire upright on the next X / Y move; size held at TP, the other end at TN (p. 65–70) | Simulated (upper and lower profile drawn and measured, walls lean) | ✅ |
 | G01 with R | Corner round at the end of the move (p. 56); with taper the same radius on both faces, where G02 / G03 open into a cone (p. 75, Mk25 p. 5-5) | Simulated | ✅ |
-| G26 RA / G27 | Rotation about the G92 point, counter-clockwise positive / cancel (p. 57) | Simulated | ✅ |
+| G26 RA / G27 | Rotation about the G92 point, counter-clockwise positive / cancel (p. 57) | Simulated; with a mirror on, the figure is mirrored first and then turned as written (an assumption, with a note) | ✅ |
 | G05 / G06 / G08 / G09 | Mirror X / Y, axis exchange, cancel; with a mirror G41 / G42 swap by themselves, the taper side does not (Mk25 p. 10-10–10-12) | Simulated | ✅ |
 | M98 P L, M99, M199, Q routines | Subprogram at N P, L times; return; end of a Q routine (p. 56–59) | Simulated | ✅ |
 | G30 | Return to the last G92 location (p. 58) | Simulated (a rapid move) | ✅ |

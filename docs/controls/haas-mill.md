@@ -43,7 +43,7 @@ see [fanuc-mill.md](fanuc-mill.md). Rows marked 🔸 are known only from how pro
 | G92 | Work coordinate shift (p. 367) | Simulated | ✅ |
 | G93 / G94 / G95 | Inverse time / per minute / per revolution (p. 368) | Simulated: G95 times the spindle speed S, G93 from each move's length | ✅ |
 | G98 / G99 | Cycle return level (p. 369–370) | Simulated | ✅ |
-| G100 / G101 | Mirror off / on (p. 371) | Simulated | ✅ |
+| G100 / G101 | Mirror off / on (p. 371) | Simulated; together with G68 the whole figure is mirrored, so it turns the other way, as on Fanuc (an assumption, with a note) | ✅ |
 | G103 | Limit block buffering (p. 372) | Accepted | ✅ |
 | G107 | Cylindrical mapping (p. 373) | Not simulated | ❌ |
 | G110–G129 | Work offsets #7–#26 (p. 374) | Simulated (= G154 P1–P20) | ✅ |
