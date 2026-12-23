@@ -65,9 +65,9 @@ public sealed class ProgramSettings
 
     /// <summary>
     /// Takes the settings out of a program's lines (their comments are emptied, so nothing else reads them), or
-    /// null when there are none. <paramref name="isInch"/> tells the units once the control is known.
+    /// null when there are none. <paramref name="about"/> tells, once the control is known, the units and whether it is a lathe.
     /// </summary>
-    internal static ProgramSettings? Take(string[] lines, Func<ProgramSettings, bool> isInch)
+    internal static ProgramSettings? Take(string[] lines, Func<ProgramSettings, (bool Inch, bool Lathe)> about)
     {
         var found = new List<(int Line, string Text)>();
         for (int i = 0; i < lines.Length; i++)
@@ -98,7 +98,8 @@ public sealed class ProgramSettings
             else
                 entries.Add((line, text, entry));
         }
-        double scale = isInch(settings) ? 25.4 : 1;
+        (bool inch, settings._lathe) = about(settings);
+        double scale = inch ? 25.4 : 1;
         foreach (var (line, text, entry) in entries)
             settings.Read(line, text, entry, scale);
         return settings;
@@ -182,6 +183,9 @@ public sealed class ProgramSettings
 
     private int _machineLine;
 
+    /// <summary>The tools are those of a lathe.</summary>
+    private bool _lathe;
+
     /// <summary>What to say about the machine that the program names.</summary>
     internal Diagnostic? MachineMessage(InterpreterOptions options)
     {
@@ -198,9 +202,11 @@ public sealed class ProgramSettings
         if (entry.Groups["t"].Success)
         {
             if (!int.TryParse(entry.Groups["t"].Value, out int number)
-                || ToolDefinition.FromComment(number, rest.Replace(',', '.'), scale) is not { } tool)
+                || (_lathe ? ToolDefinition.FromTurningComment(number, rest.Replace(',', '.'), scale) : null)
+                    is var turning && (turning ?? ToolDefinition.FromComment(number, rest.Replace(',', '.'), scale)) is not { } tool)
             {
-                Refuse(line, text, "a tool needs at least its diameter, e.g. T1 D10 FL30 SO45 (R = corner radius; BALL, DRILL …)");
+                Refuse(line, text, _lathe ? "a lathe tool needs its insert, e.g. T1 CNMG120408, T2 GROOVE W3 R0.2, T3 THREAD 60DEG or T4 R0.8 TIP3; a drill its diameter, e.g. T5 D8.5 DRILL"
+                    : (LocalText)"a tool needs at least its diameter, e.g. T1 D10 FL30 SO45 (R = corner radius; BALL, DRILL …)");
                 return;
             }
             if (tool.Holder is null && rest.Contains("HOLDER", StringComparison.OrdinalIgnoreCase))
@@ -210,7 +216,7 @@ public sealed class ProgramSettings
             }
             Given(line, $"T{number}");
             _tools[number] = tool;
-            Used(line, tool.Holder is null
+            Used(line, tool.Turning is { } insert ? (LocalText)$"T{number} {insert.Describe(scale > 1)}" : tool.Holder is null
                 ? (LocalText)$"T{number} Ø{tool.Diameter:0.###} mm {tool.ShapeName}"
                 : $"T{number} Ø{tool.Diameter:0.###} mm {tool.ShapeName}, holder {tool.Holder}");
             return;

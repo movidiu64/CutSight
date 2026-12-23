@@ -425,6 +425,10 @@
                                     <MenuItem Style="{StaticResource BarMenuItem}" Header="MAHO Philips 432" local:BarMenu.Icon="{StaticResource IconMill}" IsCheckable="True" Tag="philips-432" Click="ControlMenuItem_Click" />
                                     <MenuItem Style="{StaticResource BarMenuItem}" Header="LinuxCNC" local:BarMenu.Icon="{StaticResource IconMill}" IsCheckable="True" Tag="linuxcnc" Click="ControlMenuItem_Click" />
                                     <Separator Style="{StaticResource BarMenuSeparator}" />
+                                    <MenuItem Style="{StaticResource BarMenuHeader}" Header="{l:T 'Turning'}" />
+                                    <MenuItem Style="{StaticResource BarMenuItem}" Header="{l:T 'Fanuc lathe'}" local:BarMenu.Icon="{StaticResource IconLathe}" local:BarMenu.Detail="{l:T 'G code systems A and B; X is a diameter'}" IsCheckable="True" Tag="fanuc-lathe" Click="ControlMenuItem_Click" />
+                                    <MenuItem Style="{StaticResource BarMenuItem}" Header="{l:T 'Haas lathe'}" local:BarMenu.Icon="{StaticResource IconLathe}" IsCheckable="True" Tag="haas-lathe" Click="ControlMenuItem_Click" />
+                                    <Separator Style="{StaticResource BarMenuSeparator}" />
                                     <MenuItem Style="{StaticResource BarMenuHeader}" Header="{l:T 'Wire EDM'}" />
                                     <MenuItem Style="{StaticResource BarMenuItem}" Header="Sodick" local:BarMenu.Icon="{StaticResource IconWire}" IsCheckable="True" Tag="sodick-wire" Click="ControlMenuItem_Click" />
                                     <MenuItem Style="{StaticResource BarMenuItem}" Header="Charmilles Robofil, ISO" local:BarMenu.Icon="{StaticResource IconWire}" local:BarMenu.Detail="2020 / 4020 / 6020" IsCheckable="True" Tag="charmilles-wire" Click="ControlMenuItem_Click" />
@@ -1280,6 +1284,29 @@
                         <StackPanel Width="260">
                             <TextBlock x:Name="ToolEditTitle" Text="T1" FontWeight="SemiBold" />
                             <TextBlock x:Name="ToolEditSource" FontSize="11" Opacity="0.75" TextWrapping="Wrap" Margin="0,2,0,8" />
+                            <StackPanel x:Name="LatheToolFields" Visibility="Collapsed">
+                                <TextBlock Text="{l:T 'Insert or tool'}" />
+                                <TextBox x:Name="ToolEditInsert" Margin="0,2" CharacterCasing="Upper" />
+                                <TextBlock Text="{l:T 'For example (click to take it). R is the nose radius, W a width, ID a tool that works inside, TIP the direction of the tip as on the control.'}"
+                                           FontSize="11" Opacity="0.75" TextWrapping="Wrap" Margin="0,4,0,4" />
+                                <WrapPanel Button.Click="LatheToolExample_Click">
+                                    <WrapPanel.Resources>
+                                        <Style TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+                                            <Setter Property="Margin" Value="0,0,4,4" />
+                                            <Setter Property="Padding" Value="6,1" />
+                                            <Setter Property="FontSize" Value="11" />
+                                        </Style>
+                                    </WrapPanel.Resources>
+                                    <Button Content="CNMG120408" />
+                                    <Button Content="ID CCMT09T304" />
+                                    <Button Content="GROOVE W3 R0.2" />
+                                    <Button Content="THREAD 60DEG" />
+                                    <Button Content="INSERT 35DEG R0.4" />
+                                    <Button Content="DRILL D10" />
+                                </WrapPanel>
+                                <TextBlock Text="{l:T 'It is written in the program, in a CUTSIGHT comment.'}" FontSize="11" Opacity="0.6" TextWrapping="Wrap" Margin="0,6,0,0" />
+                            </StackPanel>
+                            <StackPanel x:Name="MillToolFields">
                             <Grid>
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="110" />
@@ -1320,6 +1347,7 @@
                                       ToolTip="{l:T 'Apply puts the values in a CUTSIGHT comment at the top of the program, or changes the one that is there. After that a number can be changed right in the text. Undo in Notepad++ takes it back; without Notepad++ the file itself is changed. Off: the values are kept in the viewer, for every program without such a comment.'}">
                                 <TextBlock Text="{l:T 'Write it in the program'}" TextWrapping="Wrap" />
                             </CheckBox>
+                            </StackPanel>
                             <TextBlock x:Name="ToolEditError" Foreground="#FF6B6B" FontSize="11" TextWrapping="Wrap" Margin="0,6,0,0"
                                        Visibility="Collapsed" />
                             <TextBlock x:Name="ToolEditTable" Text="{l:T 'Saved in the tool table by T number; it wins over the program\'s comment, for every program.'}"

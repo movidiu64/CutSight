@@ -42,7 +42,7 @@ public partial class ViewerControl
         return max > min ? (min, max) : null;
     }
 
-    private (float Yaw, float Pitch)? _cubeView;
+    private (float Yaw, float Pitch, bool Lathe)? _cubeView;
     private static readonly Dictionary<string, System.Windows.Media.Brush> CubeBrushes = new();
     private Point? _cubeDown;
     private Point _cubeLast;
@@ -74,22 +74,24 @@ public partial class ViewerControl
     /// </summary>
     private void DrawViewCube()
     {
-        var orientation = (_camera.Yaw, _camera.Pitch);
+        var orientation = (_camera.Yaw, _camera.Pitch, _camera.Lathe);
         if (_cubeView == orientation)
             return;
         _cubeView = orientation;
         ViewCube.Children.Clear();
-        var right = _camera.Right;
-        var up = _camera.Up;
-        var eye = -_camera.Forward;
+        // The cube is drawn in the camera's own axes: its front is where the operator stands, also at a lathe.
+        var right = _camera.FromProgram(_camera.Right);
+        var up = _camera.FromProgram(_camera.Up);
+        var eye = -_camera.FromProgram(_camera.Forward);
         const double c = CubeSize / 2;
         Point Screen(Vector3 v) => new(c + CubeScale * Vector3.Dot(v, right), c - CubeScale * Vector3.Dot(v, up));
         float a = CubeBevel;
 
         // The axes at the cube's lower corner, behind it (X red, Y green, Z blue).
-        var corner = new Vector3(-1.05f, -1.05f, -1.05f);
-        foreach (var (axis, colour) in new[] { (Vector3.UnitX, "#E05050"), (Vector3.UnitY, "#50C060"), (Vector3.UnitZ, "#4A7FE0") })
+        var corner = _camera.FromProgram(new Vector3(-1.05f, -1.05f, -1.05f));
+        foreach (var (programAxis, colour) in new[] { (Vector3.UnitX, "#E05050"), (Vector3.UnitY, "#50C060"), (Vector3.UnitZ, "#4A7FE0") })
         {
+            var axis = _camera.FromProgram(programAxis);
             var p0 = Screen(corner);
             var p1 = Screen(corner + axis * 2.6f);
             ViewCube.Children.Add(new System.Windows.Shapes.Line

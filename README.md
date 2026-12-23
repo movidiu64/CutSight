@@ -72,9 +72,10 @@ CutSight speaks English and Romanian. It follows the language of Windows; **Sett
 - 🎬 **Tool simulation**: a 3D tool and holder run along the path at a chosen speed; step move by move, scrub the whole program on a bar that shows its operations, and let the Notepad++ caret follow the tool. Holders of your own (`D32 L50 D50 L30`), checked against stock and fixture, with every hit in red on the path, the clamp, the tool and the time bar; a double click on an operation shows only its path.
 - ⌨️ **Viewer keys**: Space play/pause, ← → step, Home/End, Esc stop, F fit, 1–4 views, + / − speed, C path colours (motion, feed, tool), M stock (material removal), D measure, I fold the information panel, O fold the operations panel.
 - 🧭 **3D backplot**: rapids dashed, feed moves and arcs in their own colours, orbit/pan/zoom, standard views, fit.
-- 🎛️ **Control found from the program**: Heidenhain ISO and Klartext (.h), MAHO Philips 432, LinuxCNC, Haas, Sodick, Charmilles or Fanuc wire, or Fanuc / Haas when nothing tells them apart. The control's button in the bar shows what was found and lets you choose another one; the choice is kept for that file and the Notepad++ tips follow it.
+- 🎛️ **Control found from the program**: Heidenhain ISO and Klartext (.h), MAHO Philips 432, LinuxCNC, Haas, Fanuc and Haas lathes, Sodick, Charmilles or Fanuc wire, or Fanuc / Haas when nothing tells them apart. The control's button in the bar shows what was found and lets you choose another one; the choice is kept for that file and the Notepad++ tips follow it.
 - 📐 **Real G-code interpretation**: modal state, G17/G18/G19 arcs with I/J/K or R (including R < 0), helices, G90/G91, G90.1/G91.1, G20/G21, Fanuc numbers without a decimal point (optional).
 - 🛠️ **Cutter radius compensation**: G41/G42 computed with look-ahead, so you see the real tool-centre path next to the programmed contour, and get an error where the tool does not fit. The radius comes from G10 L12 or the tool comment, e.g. `(T1 D10 FLAT END MILL)`.
+- 🌀 **Turning**: Fanuc and Haas lathe programs with X as a diameter, G96 and feed per turn, the cycles G70–G76, G90, G92 and G94, drilling on the axis, corners and angles, and G41 / G42 with the nose radius of the insert, taken from its code (`CNMG120408`) in a comment.
 - 🧵 **Wire passes**: each contour with its roughing, finishing passes and tabs, how much every pass takes and leaves, shown or hidden one by one, with the stock after any of them.
 - 📏 **Measuring**: points, lines and arcs of the program as in CAD, walls and pockets of the stock; dimensions kept in the view with their nominal (`30 ±0.02`, `30 H7`) and deviation, measured again as the program is edited.
 - 🏭 **Machines**: your machines saved by name, or [templates](docs/machines.md) with the values their makers publish. A program that needs more travel, spindle speed or feed, or for wire more U / V or angle, gets a warning with its line.
@@ -99,9 +100,11 @@ How far each control is checked. Every code is listed, with its source, in [docs
 
 | Control | Confirmed | Simulated | ✅ | ⚠️ | 🔸 | ❔ | ❌ |
 |---|---|---|---|---|---|---|---|
+| [Haas lathes (NGC)](docs/controls/haas-lathe.md) | **97 %** | 94 % | 28 | 2 | 0 | 0 | 2 |
 | [Haas mills (NGC)](docs/controls/haas-mill.md) | **93 %** | 84 % | 40 | 6 | 0 | 0 | 9 |
 | [MAHO / Philips 432](docs/controls/philips-432.md) | **93 %** | 88 % | 33 | 5 | 0 | 0 | 5 |
 | [HEIDENHAIN TNC 640, ISO and Klartext](docs/controls/heidenhain-iso.md) | **91 %** | 84 % | 86 | 13 | 3 | 1 | 19 |
+| [Fanuc lathes (0i-F)](docs/controls/fanuc-lathe.md) | **90 %** | 91 % | 34 | 7 | 1 | 0 | 4 |
 | [LinuxCNC](docs/controls/linuxcnc.md) | **88 %** | 86 % | 39 | 10 | 0 | 1 | 8 |
 | [Sodick wire EDM, LN2W](docs/controls/sodick-wire.md) | **81 %** | 92 % | 26 | 5 | 0 | 4 | 3 |
 | [Charmilles Robofil wire EDM, ISO](docs/controls/charmilles-wire.md) | **73 %** | 92 % | 14 | 4 | 0 | 4 | 2 |

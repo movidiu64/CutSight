@@ -52,8 +52,9 @@ public partial class ViewerControl
         };
         if (m.Frame is not null)
             plane += " " + T("tilted");
-        string position = $"X{L(p.X),9} Y{L(p.Y),9}" + (_toolpath.IsWireEdm ? "" : $" Z{L(p.Z),9}");
-        string feed = m.IsRapid ? "F " + T("rapid") : $"F{(_toolpath.InchUnits ? m.Feed / 25.4 : m.Feed):0.##}";
+        string position = m.Turning is not null ? $"X{L(2 * p.X),9} Z{L(p.Z),9}"
+            : $"X{L(p.X),9} Y{L(p.Y),9}" + (_toolpath.IsWireEdm ? "" : $" Z{L(p.Z),9}");
+        string feed = m.IsRapid ? "F " + T("rapid") : FeedOf(m);
         if (_toolpath.Wire is { } heights && (heights.TableToProgram ?? heights.TableToNext) is not null)
             plane = $"TP {Height(heights.TableToProgram)} TN {Height(heights.TableToNext)}";
         var set = mode?.SetAt ?? StateLines.None;
@@ -78,12 +79,17 @@ public partial class ViewerControl
         }
         else
         {
-            parts.Add(("  ", $"T{m.Tool} Ø{(_toolpath.InchUnits ? tool.Diameter / 25.4 : tool.Diameter).ToString(_toolpath.InchUnits ? "0.####" : "0.###", CultureInfo.InvariantCulture)}", set.Tool));
+            if (m.Turning is { } turning)
+                parts.Add(("  ", $"T{m.Tool:00}{turning.Offset:00} {ToolSize(tool)}", set.Tool));
+            else
+                parts.Add(("  ", $"T{m.Tool} Ø{(_toolpath.InchUnits ? tool.Diameter / 25.4 : tool.Diameter).ToString(_toolpath.InchUnits ? "0.####" : "0.###", CultureInfo.InvariantCulture)}", set.Tool));
             if (mode?.Length is int l)
                 parts.Add((" ", $"H{l}", set.Length));
-            if (mode?.Offset is int d)
+            if (mode?.Offset is int d && m.Turning is null)
                 parts.Add((" ", $"D{d}", set.Offset));
-            if (m.SpindleSpeed > 0)
+            if (m.Turning is { SurfaceSpeed: > 0 } constant)
+                parts.Add(("  ", $"G96 S{Surface(constant.SurfaceSpeed):0} · {Lathe.SpindleAt(constant, m.SpindleSpeed, p.X):0} {T("rpm")}", set.Speed));
+            else if (m.SpindleSpeed > 0)
                 parts.Add(("  ", $"S{m.SpindleSpeed:0}", set.Speed));
             if (mode is not null)
                 parts.Add((" ", mode.Spindle switch { SpindleTurn.Clockwise => "M03", SpindleTurn.CounterClockwise => "M04", _ => "M05" }, set.Spindle));
@@ -93,10 +99,12 @@ public partial class ViewerControl
         parts.Add(("  ", compText, set.Compensation));
         if (mode is not null)
         {
-            parts.Add(("  ", mode.Incremental ? "G91" : "G90", set.Distance));
-            parts.Add((" ", mode.WorkName, set.Work));
+            if (m.Turning is null)
+                parts.Add(("  ", mode.Incremental ? "G91" : "G90", set.Distance));
+            parts.Add((m.Turning is null ? " " : "  ", mode.WorkName, set.Work));
         }
-        parts.Add((mode is null ? "  " : " ", plane, _toolpath.IsWireEdm ? -1 : set.Plane));
+        if (m.Turning is null)
+            parts.Add((mode is null ? "  " : " ", plane, _toolpath.IsWireEdm ? -1 : set.Plane));
         if (mode is { Cycle: > 0 })
             parts.Add((" ", mode.CycleName, set.Motion));
         ShowReadout(parts);
@@ -105,8 +113,23 @@ public partial class ViewerControl
             + T("Motion, position, feed, tool, compensation, then the modes in force (distance mode, work offset, plane, cycle).")
             + Environment.NewLine + T("Click a code to go to the line that set it.")
             + (_toolpath.IsWireEdm ? Environment.NewLine + T("U V: how far the wire is on the other face (TN) from X Y on the program plane (TP).") : "")
+            + (m.Turning is null ? "" : Environment.NewLine + T("X is a diameter. The speed in turns per minute is that of this diameter."))
             + (m.Frame is null ? "" : Environment.NewLine + T("Tilted plane: the position is on the part, not in the coordinates of the plane."));
     }
+
+    /// <summary>The feed as the program writes it: on a lathe usually per turn.</summary>
+    private string FeedOf(Move m)
+    {
+        double unit = _toolpath.InchUnits ? 1 / 25.4 : 1;
+        return m.Turning is { FeedPerTurn: > 0 } turning ? FormattableString.Invariant($"F{turning.FeedPerTurn * unit:0.####} {(_toolpath.InchUnits ? "in" : "mm")}/{T("turn")}")
+            : FormattableString.Invariant($"F{m.Feed * unit:0.##}");
+    }
+
+    /// <summary>A cutting speed in the units of the program: m/min, or feet a minute.</summary>
+    private double Surface(double speed) => _toolpath.InchUnits ? speed / 0.3048 : speed;
+
+    /// <summary>The size of a tool in a word or two: its diameter, or what the insert of a lathe tool is.</summary>
+    private string ToolSize(ToolDefinition tool) => tool.Turning is { } insert ? insert.Describe(_toolpath.InchUnits).Local : $"Ø{L(tool.Diameter)}";
 
     // The readout as pairs of runs, a space and a part. They stay while it changes, many times a second when it plays.
     private readonly List<(Run Space, Run Part)> _readout = [];

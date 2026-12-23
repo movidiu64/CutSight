@@ -6,6 +6,11 @@ a new major version may need changes on your side, minor versions add features, 
 ## [Unreleased]
 
 ### Added
+- Lathe programs, for Fanuc (G code systems A and B) and Haas. X is read and shown as a diameter, the view is that of the operator with Z to the right, and the time follows G96, G50 S and the feed per turn.
+  - The cycles G70–G76 (roughing with pockets, facing, pattern, grooves, deep holes, threads), G90, G92, G94 and the drilling cycles, chamfers and rounds (`,C ,R`, I, K), lines given by their angle (`,A`), macros and subprograms.
+  - G41 / G42 with the nose radius: the path of the tip is drawn beside the programmed one. The radius and the direction of the tip come from G10, from the code of the insert in the comment of the tool (`CNMG120408`), or from `(CUTSIGHT T1 CNMG120408)`. What is not said is worked out or assumed, and a message says so.
+  - The tool is drawn with its insert. The pencil of an operation writes the insert in the program: `GROOVE W3 R0.2`, `THREAD 60DEG`, `R0.8 TIP3` …
+  - The control is found by itself, or chosen in the menu of the control. Driven tools with C and Y are left out with a message.
 - A click on a surface of the cut stock goes to the line of the program that cut it, also in Notepad++, and names its tool: a floor, a wall, a hole, the wall that a wire leaves. A paused simulation goes back to the moment when the tool was there. On the blank it says that no move cut it. A click on a line of the path still goes to that line; lines behind a solid stock no longer take the click.
 - For AI programs: `settings_help` explains the `CUTSIGHT` comments, with their letters, units and examples, so that they are not guessed.
 - AI programs can change lines of the program in Notepad++, if you allow it: **Settings → AI programs → Let them also change the program in Notepad++**, off at first. One Undo takes a change back, the file is not saved, and nothing changes when the lines are not what the AI read.

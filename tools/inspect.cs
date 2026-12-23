@@ -94,7 +94,7 @@ if (path.Blank is { } blank)
     Console.WriteLine($"blank        {Box(blank)}");
 Console.WriteLine($"feed, rapid  {path.Statistics.FeedLength:0.0} mm, {path.Statistics.RapidLength:0.0} mm; {path.Statistics.EstimatedTime:hh\\:mm\\:ss} without acceleration");
 foreach (var tool in path.Tools.Values.OrderBy(t => t.Number))
-    Console.WriteLine($"tool         T{tool.Number} {tool.Shape} D{tool.Diameter:0.###} R{tool.CornerRadius:0.###} {tool.Description}");
+    Console.WriteLine($"tool         T{tool.Number} {(tool.Turning is { } insert ? insert.Describe(path.InchUnits) : $"{tool.Shape} D{tool.Diameter:0.###} R{tool.CornerRadius:0.###}")} {tool.Description}");
 foreach (var op in path.Operations)
     Console.WriteLine($"operation    {op.Number}: T{op.Tool} from line {op.StartLine + 1}, feed {op.FeedLength:0.0} mm, rapid {op.RapidLength:0.0} mm");
 

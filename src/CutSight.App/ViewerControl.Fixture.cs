@@ -31,13 +31,13 @@ public partial class ViewerControl
     private SimpleFixture OwnFixture => new(_settings.Vise,
         [.. (_settings.Clamps ?? []).Where(c => c is { Length: 6 }).Select(c => new StockBox(new Vec3(c[0], c[1], c[2]), new Vec3(c[3], c[4], c[5]))).Where(c => c.IsValid)]);
 
-    private bool FixtureFromProgram => _toolpath.Settings?.Fixture.IsEmpty == false;
+    private bool FixtureFromProgram => _toolpath.Settings?.Fixture.IsEmpty == false && !_toolpath.IsTurning;
 
-    /// <summary>The vise and the clamps that hold for this program. On a wire machine only those that the program gives.</summary>
-    private SimpleFixture Clamping => FixtureFromProgram ? _toolpath.Settings!.Fixture : _toolpath.IsWireEdm ? SimpleFixture.None : OwnFixture;
+    /// <summary>The vise and the clamps that hold for this program. On a wire machine only those that the program gives, on a lathe none.</summary>
+    private SimpleFixture Clamping => FixtureFromProgram ? _toolpath.Settings!.Fixture : _toolpath.IsWireEdm || _toolpath.IsTurning ? SimpleFixture.None : OwnFixture;
 
     /// <summary>The STL that holds for this program: one with a fixture of its own needs no other.</summary>
-    private string? FixtureStlPath => FixtureFromProgram ? null : _settings.FixtureStl;
+    private string? FixtureStlPath => FixtureFromProgram || _toolpath.IsTurning ? null : _settings.FixtureStl;
 
     private bool HasFixture => !Clamping.IsEmpty || !string.IsNullOrEmpty(FixtureStlPath);
 

@@ -185,8 +185,13 @@ public sealed class Toolpath
     public IReadOnlyDictionary<int, ToolDefinition> Tools { get; }
 
     /// <summary>The tool to draw for a move: the known one, or a flat end mill guessed from the compensation radius.</summary>
-    public ToolDefinition ToolFor(Move move) =>
-        Tools.TryGetValue(move.Tool, out var tool) ? tool : ToolDefinition.Default(move.Tool, move.CompensationRadius * 2);
+    public ToolDefinition ToolFor(Move move)
+    {
+        if (!Tools.TryGetValue(move.Tool, out var tool))
+            return ToolDefinition.Default(move.Tool, move.CompensationRadius * 2);
+        // The same lathe tool with another offset can be programmed at another corner of it (both sides of a grooving blade).
+        return tool.Turning is { } insert && move.Turning?.Tip is int tip && insert.Tip != tip ? tool with { Turning = insert with { Tip = tip } } : tool;
+    }
 
     /// <summary>The path as written in the program (the part contour where G41/G42 is active).</summary>
     public IReadOnlyList<Move> ProgrammedMoves { get; }

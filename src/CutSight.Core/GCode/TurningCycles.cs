@@ -128,7 +128,8 @@ internal static class TurningCycles
     /// the last one ends in B. The figure is cut with the allowances left on; one with pockets (type II) pocket by pocket,
     /// the nearest to the start first.
     /// </summary>
-    public static (List<CycleStep> Steps, FigureFault Faults) Remove(IReadOnlyList<Move> figure, bool facing, bool typeTwo, double depth, double escape, double allowanceX, double allowanceZ)
+    public static (List<CycleStep> Steps, FigureFault Faults) Remove(IReadOnlyList<Move> figure, bool facing, bool typeTwo, double depth, double escape, double allowanceX, double allowanceZ,
+        bool departs = false)
     {
         var a = figure[0].Start;
         var a1 = figure[0].End;
@@ -145,7 +146,7 @@ internal static class TurningCycles
             pieces.Add(new Piece(frame.To(m.Start + allowance), frame.To(m.End + allowance), frame.To(m.Center + allowance), frame.Flips ? -turn : turn));
         }
         var start = pieces[0].From;
-        var faults = Check(pieces, start, typeTwo);
+        var faults = Check(pieces, start, typeTwo, departs);
         if ((faults & FigureFault.Pocket) != 0)
             typeTwo = true; // the control stops there; drawn as it could be cut
 
@@ -295,7 +296,7 @@ internal static class TurningCycles
         return (steps, faults);
     }
 
-    private static FigureFault Check(List<Piece> pieces, Point2 start, bool typeTwo)
+    private static FigureFault Check(List<Piece> pieces, Point2 start, bool typeTwo, bool departs)
     {
         const double small = 0.005; // what rounding leaves (parameters 5145 / 5146 allow a little too)
         var faults = FigureFault.None;
@@ -305,7 +306,7 @@ internal static class TurningCycles
             foreach (double t in pieces[i].Turns())
             {
                 var p = pieces[i].At(t);
-                if (p.C > lowestC + small)
+                if (p.C > lowestC + small && !(departs && i == pieces.Count - 1)) // the tip goes back to the programmed point there
                     faults |= FigureFault.BackAlongCut;
                 if (p.D < highestD - small && !typeTwo)
                     faults |= FigureFault.Pocket;

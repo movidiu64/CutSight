@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
 using System.Text.RegularExpressions;
 using CutSight.Core.Geometry;
@@ -144,6 +145,8 @@ public sealed partial class Interpreter
     private readonly InterpreterOptions _given;
 
     /// <summary>The options given, with what the program's CUTSIGHT comments say in their place.</summary>
+    private static readonly Dictionary<int, ToolDefinition> NoTools = [];
+    private static readonly Dictionary<int, Vec3> NoOffsets = [];
     private InterpreterOptions _options;
 
     /// <summary>The options' dialect, or (when that is the generic one) the one the program shows it is written in.</summary>
@@ -179,10 +182,10 @@ public sealed partial class Interpreter
         var settings = ProgramSettings.Take(lines, s =>
         {
             if (HeidenhainKlartext.StartLine(lines) is int start)
-                return KlartextInch.IsMatch(lines[start]);
+                return (KlartextInch.IsMatch(lines[start]), false);
             var options = s.Apply(_given);
             var dialect = ReferenceEquals(options.Dialect, Dialect.Generic) ? Dialect.Detect(lines) : options.Dialect;
-            return FirstUnitsAreInch(lines, dialect.UnitsG70G71 ? UnitsCodeG7 : UnitsCode);
+            return (FirstUnitsAreInch(lines, dialect.UnitsG70G71 ? UnitsCodeG7 : UnitsCode), dialect.Turning || options.Machine == MachineKind.Lathe);
         });
         _options = settings?.Apply(_given) ?? _given;
         var state = new State(_options) { Settings = settings };
@@ -243,6 +246,9 @@ public sealed partial class Interpreter
 
         if (_dialect.Turning)
         {
+            // The tools and offsets set in the viewer are those of the mill.
+            _options = _options with { Tools = settings?.Tools ?? NoTools, WorkOffsets = settings?.WorkOffsets ?? NoOffsets };
+            state.Use(_options);
             _feedModeSaid = lines.Any(l => FeedModeCode.IsMatch(CodeOf(l)));
             StartLathe(lines, inch, state);
         }
@@ -758,7 +764,7 @@ public sealed partial class Interpreter
             if (!tips.TryGetValue(move.Tool, out int guessed))
             {
                 tips[move.Tool] = guessed = TurningPath.TipOf(state.Moves.Where(m => m.Tool == move.Tool));
-                state.Info(move.Line, $"The tip direction of T{move.Tool:00} is not given: {guessed} is assumed, from the side of the path the part is on. Write another in a comment, such as (CUTSIGHT TOOL T{move.Tool} R0.8 TIP3).");
+                state.Info(move.Line, $"The tip direction of T{move.Tool:00} is not given: {guessed} is assumed, from the side of the path the part is on. Write another in a comment, such as (CUTSIGHT T{move.Tool} R0.8 TIP3).");
             }
             return guessed;
         }
@@ -777,7 +783,7 @@ public sealed partial class Interpreter
         var machine = state.IsWire ? _options.WireEdmMachine : _dialect.Turning ? null : _options.MillingMachine;
         double rapid = machine?.Rapid ?? _options.RapidFeedRate;
         var rapidSpeeds = new Vec3(rapid, rapid, machine?.RapidZ ?? rapid);
-        var rapids = state.IsWire ? RapidShape.Straight : machine?.Rapids ?? RapidPath.Of(_dialect);
+        var rapids = state.IsWire || _dialect.Turning ? RapidShape.Straight : machine?.Rapids ?? RapidPath.Of(_dialect);
         if (rapids == RapidShape.EachAxis && rapid > 0)
             toolCentre = BendRapids(toolCentre, state, machine!, rapidSpeeds);
         var taperPath = state.Wire is { TableToProgram: double tpz, TableToNext: double tnz }
@@ -788,6 +794,8 @@ public sealed partial class Interpreter
             foreach (var (number, tool) in _options.Tools)
                 tools[number] = tool;
         }
+        if (_dialect.Turning)
+            TurningPath.Complete(tools, state.Moves, tips, state.Diagnostics);
         if (state.Wire is not null && state.WireOffsetsOnMachine)
         {
             // Charmilles, Fanuc: one wire for the whole program, its offset the same for every D the program does not set.
@@ -3436,12 +3444,20 @@ public sealed partial class Interpreter
 
         private readonly HashSet<string> _warned = new();
 
-        private readonly InterpreterOptions _options;
+        private InterpreterOptions _options;
 
         public State(InterpreterOptions options)
         {
-            _options = options;
+            Use(options);
             Position = options.InitialPosition ?? Vec3.Zero;
+        }
+
+        /// <summary>Takes the options over, before the first block.</summary>
+        [MemberNotNull(nameof(_options))]
+        public void Use(InterpreterOptions options)
+        {
+            _options = options;
+            WorkTable.Clear();
             foreach (var (code, offset) in options.WorkOffsets)
                 WorkTable[code] = offset;
         }

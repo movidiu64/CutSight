@@ -81,6 +81,8 @@ public static class PathTransform
         // Away from any place of the program, so that a first move to X0 Y0 is a move in both.
         var start = new Vec3(-1234.5, -2345.6, 987.6);
         var path = ProgramEdit.Read(before, options with { InitialPosition = start });
+        if (path.IsTurning)
+            return ProgramEdit.Refuse(program, ProgramEdit.NotForLathes);
         var writer = new Writer([.. before], map, degrees, path, klartext);
         LocalText? refusal = klartext ? writer.Klartext() : writer.Iso();
         if (refusal is not null)

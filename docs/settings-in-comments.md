@@ -25,12 +25,13 @@ In Heidenhain programs, where a comment starts with a semicolon:
 | `CLAMP X-20 Y10 Z-20 X15 Y40 Z12` | A clamp, from two opposite corners; a line for each. Round, as a bolt: `CLAMP D20 X-10 Y25 Z0 Z30` |
 | `T1 D10 R1 FL30 SO45` | A tool: diameter, corner radius, flute length, stick-out; `BALL`, `DRILL`, `SPOT`, `CHAMFER` as in CAM tool comments |
 | `T1 D10 FL30 SO45 HOLDER D32 L50 D50 L30` | The same with its holder: a diameter and a length for each step, from the tool up. Without it, a collet chuck sized after the tool |
+| `T1 CNMG120408`, `T2 GROOVE W3 R0.2`, `T3 THREAD 60DEG`, `T4 ID CCMT09T304` | A lathe tool: the code of its insert (ISO, or ANSI as `CNMG-432`), a grooving tool with its width, a threading tool with its angle. `R0.8` is the nose radius where no code gives it, `INSERT 35DEG` the angle of the corner, `ID` a tool that works inside, `FACE` a grooving tool for the face, `TIP3` the direction of the tip as on the control (3 outside and 2 inside, both towards the chuck). Drills as on a mill: `T5 D8.5 DRILL` |
 | `G55 X100 Y0 Z0`, `G54.1 P2 X50` | A work offset; an axis left out is 0. Only the differences to G54 matter |
 | `WIRE D0.25 G0.02 H40 F2` | Wire EDM: wire diameter, gap on each side, height of the part (only where the program sets none), average speed of a contour with all its passes (its length counted once), for the time where the program gives no F; any of them |
 | `GUIDES U120 L27 T35 A30` | Wire EDM: from the table up to the upper guide and down to the lower one, travel of U and V to each side, largest angle of the wire in degrees; any of them. A taper that needs more gets a warning |
 | `RATE C001 F2.5 C002 F6` | Wire EDM: the speed each cutting condition reaches (mm/min, or inches), for the time where the program gives no F; `S1 F2.5` on Fanuc. `RATE P3 F2`: a contour with 3 passes takes its length, counted once, at 2 mm/min for all of them together |
 | `MACHINE Haas VF-2` | The machine, by the name it has under **Machines** in the viewer or among the [templates](machines.md): its travels, spindle, feed and guides are checked, its rapids run as set there, and its control is used unless `CONTROL` is given |
-| `CONTROL haas` | The control: `fanuc`, `fanuc-increments`, `haas`, `heidenhain-iso`, `philips-432`, `linuxcnc`, `sodick-wire`, `charmilles-wire`, `fanuc-wire` |
+| `CONTROL haas` | The control: `fanuc`, `fanuc-increments`, `haas`, `heidenhain-iso`, `philips-432`, `linuxcnc`, `fanuc-lathe`, `haas-lathe`, `sodick-wire`, `charmilles-wire`, `fanuc-wire` |
 
 - Positions are in program coordinates and in the units of the program (mm, or inches with G20 / G70 / INCH).
 - The stock of a comment also wins over the blank of the program (BLK FORM, G30 / G31, G99).

@@ -98,6 +98,10 @@ public static class ProgramChecks
             // A wire cuts right through, so that the size of the stock does not matter.
             checks.Add(InStock("Rapid moves through the stock", toolpath, run, input, r => Rapids(r, input with { StockEstimated = false })));
         }
+        else if (toolpath.IsTurning)
+        {
+            checks.Add(Tools(toolpath));
+        }
         else
         {
             checks.Add(Tools(toolpath));
@@ -109,7 +113,8 @@ public static class ProgramChecks
             checks.Add(InStock("Tool length (G43, H)", toolpath, run, input, Length));
             checks.Add(InStock("Operations that cut nothing", toolpath, run, input, r => Found(CutCheck.Heights(r, input.StockEstimated)) ?? Estimated(input)));
         }
-        checks.AddRange(Machine(toolpath));
+        if (!toolpath.IsTurning)
+            checks.AddRange(Machine(toolpath));
         // After a line that was not understood the rest may be wrong too: nothing below is in order for the whole program.
         return checks[0].State != CheckState.Error ? checks
             : [.. checks.Select(c => c.State == CheckState.InOrder ? c with { State = CheckState.Limited, Note = "only for what could be read of the program" } : c)];
@@ -128,7 +133,8 @@ public static class ProgramChecks
     private static ProgramCheck Tools(Toolpath toolpath)
     {
         LocalText name = "Tool sizes";
-        var unknown = toolpath.Moves.Where(m => !m.IsRapid && !m.NotCutting && !toolpath.Tools.ContainsKey(m.Tool)).DistinctBy(m => m.Tool).ToList();
+        var unknown = toolpath.Moves.Where(m => !m.IsRapid && !m.NotCutting && (toolpath.Tools.GetValueOrDefault(m.Tool) is not { } known || (toolpath.IsTurning && known is { Description: "assumed" } or { Turning.ShapeUnknown: true })))
+            .DistinctBy(m => m.Tool).ToList();
         return unknown.Count == 0 ? new(name, CheckState.InOrder)
             : new(name, new Finding(CheckState.Limited, unknown is [{ Tool: 0 }] ? "not given in the program, assumed" : (LocalText)$"not given for {Numbers(unknown.Select(m => m.Tool))}, assumed", unknown.Select(m => m.Line)));
     }

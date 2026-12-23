@@ -38,6 +38,9 @@ public static class ArcForm
         if (path.IsWireEdm)
             return ProgramEdit.Refuse(program, "Arcs of wire EDM programs are not converted: R is a corner there on some controls.");
 
+        if (path.IsTurning)
+            return ProgramEdit.Refuse(program, ProgramEdit.NotForLathes);
+
         var moves = path.ProgrammedMoves.Where(m => m.IsArc).GroupBy(m => m.Line).ToDictionary(g => g.Key, g => g.ToList());
         var notes = new List<EditNote>();
         string[] after = [.. before];

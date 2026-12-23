@@ -779,6 +779,14 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
             ? _toolpath.ToolFor(_toolpath.Moves[row.Operation.FirstMove])
             : ToolDefinition.Default(number, 10);
 
+        LatheToolFields.Visibility = _toolpath.IsTurning ? Visibility.Visible : Visibility.Collapsed;
+        MillToolFields.Visibility = _toolpath.IsTurning ? Visibility.Collapsed : Visibility.Visible;
+        if (_toolpath.IsTurning)
+        {
+            EditLatheTool(number, tool, inComment, button);
+            return;
+        }
+        ToolEditTable.Visibility = WritesInProgram ? Visibility.Collapsed : Visibility.Visible;
         ToolEditTitle.Text = number == 0 ? T("Tool 0 (no tool change before these moves)") : $"T{number}";
         ToolEditSource.Text = inComment ? T($"From the program's CUTSIGHT comment, which wins over the tool table: {tool.Description}")
             : inTable ? T("From the tool table.")
@@ -818,8 +826,48 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
         ToolEditAngle.IsEnabled = shape == ToolShape.Drill;
     }
 
+    /// <summary>A lathe tool is written as a comment says it; its place is in the program, as the tool table is that of the mill.</summary>
+    private void EditLatheTool(int number, ToolDefinition tool, bool inComment, Button button)
+    {
+        ToolEditTitle.Text = $"T{number:00}";
+        ToolEditSource.Text = inComment ? T($"From the program's CUTSIGHT comment: {tool.Description}")
+            : tool.Description is "assumed" ? T("Nothing in the program says what this tool is.")
+            : T($"From the program comment: {tool.Description}");
+        string written = SettingsComments.For(tool, _toolpath.InchUnits).Text;
+        ToolEditInsert.Text = tool.Description is "assumed" ? "" : written[(written.IndexOf(' ') + 1)..];
+        ToolEditReset.Visibility = inComment ? Visibility.Visible : Visibility.Collapsed;
+        ToolEditReset.Content = T("Remove the comment");
+        ToolEditReset.ToolTip = T("Take the CUTSIGHT comment of this tool out of the program");
+        ToolEditError.Visibility = ToolEditTable.Visibility = Visibility.Collapsed;
+        ToolPopup.PlacementTarget = button;
+        ToolPopup.IsOpen = true;
+        ToolEditInsert.Focus();
+        ToolEditInsert.SelectAll();
+    }
+
+    private void LatheToolExample_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is not Button { Content: string example })
+            return;
+        ToolEditInsert.Text = example;
+        ToolEditInsert.Focus();
+        ToolEditInsert.CaretIndex = example.Length;
+    }
+
     private void ToolEditSave_Click(object sender, RoutedEventArgs e)
     {
+        if (_toolpath.IsTurning)
+        {
+            string insert = ToolEditInsert.Text.Trim().ToUpperInvariant();
+            if (insert.AsSpan().IndexOfAny('(', ')') >= 0 || (ToolDefinition.FromTurningComment(_editedTool, insert) ?? ToolDefinition.FromComment(_editedTool, insert)) is null)
+            {
+                ShowToolError("Not read as a lathe tool. Write the code of its insert, or one of the examples with your sizes.");
+                return;
+            }
+            ToolPopup.IsOpen = false;
+            WriteSettings([new($"T{_editedTool}", $"T{_editedTool} {insert}")], $"T{_editedTool}");
+            return;
+        }
         static bool Read(TextBox box, out double value) =>
             double.TryParse(box.Text.Replace(',', '.'), NumberStyles.Float, CultureInfo.InvariantCulture, out value)
             && double.IsFinite(value); // "NaN" and "Infinity" parse, but are no size
@@ -1044,9 +1092,9 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
         _stockMessages = [];
         _stockContacts = [];
         ShowContacts();
-        _stock = StockIsManual ? ManualStock() : AutomaticStock();
+        _stock = _toolpath.IsTurning ? null : StockIsManual ? ManualStock() : AutomaticStock(); // the turned part is not cut yet
         RefreshSection();
-        if (StockIsManual && _stock is null && StockCheck.IsChecked == true)
+        if (StockIsManual && !_toolpath.IsTurning && _stock is null && StockCheck.IsChecked == true)
             _stockMessages = [new Diagnostic(0, DiagnosticSeverity.Error, "Manual stock unavailable. Check Stock setup. Material removal and stock collisions were not evaluated.")];
         if (StockCheck.IsChecked == true && _stock is not null)
             RunStock(_toolpath, _stock);
@@ -1587,6 +1635,7 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
         UpdateClock();
         if (newFile)
             _fitPending = FitTarget.Toolpath;
+        UseViewOf(toolpath);
 
         FileTitle.Text = path is null ? T("Untitled") : Path.GetFileName(path);
         FileTitle.ToolTip = path;
@@ -1604,6 +1653,18 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
         if (resume)
             ApplySimulation();
         View.InvalidateVisual();
+    }
+
+    /// <summary>
+    /// A lathe is seen as its operator sees it, straight on the plane of the moves. What only a mill or a wire machine has is off.
+    /// </summary>
+    private void UseViewOf(Toolpath toolpath)
+    {
+        StockCheck.IsEnabled = StockSetupButton.IsEnabled = CompareButton.IsEnabled = !toolpath.IsTurning;
+        if (_camera.Lathe == toolpath.IsTurning)
+            return;
+        _camera.Lathe = toolpath.IsTurning;
+        SetView(toolpath.IsTurning ? StandardView.Front : StandardView.Isometric);
     }
 
     private long? _editorRevision;
@@ -1681,7 +1742,8 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
             T($"{t.LineCount:N0} {t.LineCount:line|lines} · {t.Moves.Count:N0} {t.Moves.Count:move|moves}") + (t.InchUnits ? " · " + T("inch (G20)") : ""),
             T($"Feed {s.FeedLength * k:0.#} {u} · rapid {s.RapidLength * k:0.#} {u}"),
             T($"Estimated time {ToolpathTimeline.FormatDuration(s.EstimatedTime)} (no acceleration)"),
-            t.Bounds.IsEmpty ? T("No motion") : T($"Size X {(size.X * k).ToString(f, c)} · Y {(size.Y * k).ToString(f, c)} · Z {(size.Z * k).ToString(f, c)} {u}"),
+            t.Bounds.IsEmpty ? T("No motion") : t.IsTurning ? T($"Size Ø {(2 * t.Bounds.Max.X * k).ToString(f, c)} · Z {(size.Z * k).ToString(f, c)} {u}")
+                : T($"Size X {(size.X * k).ToString(f, c)} · Y {(size.Y * k).ToString(f, c)} · Z {(size.Z * k).ToString(f, c)} {u}"),
             T($"{errors} {errors:error|errors} · {warnings} {warnings:warning|warnings}"))
             + (DescribeMachine(t) is { } machine ? Environment.NewLine + machine : "");
     }
@@ -1723,11 +1785,10 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
                 ? ""
                 : string.Format(CultureInfo.InvariantCulture, "  {0} R{1} {2}",
                     m.Compensation == CutterCompensation.Left ? "G41" : "G42", L(m.CompensationRadius),
-                    programmed ? T("(programmed contour; the tool runs beside it)") : T("(tool centre)"));
-            string P(Vec3 v) => $"({L(v.X)}, {L(v.Y)}, {L(v.Z)})";
-            double feed = _toolpath.InchUnits ? m.Feed / 25.4 : m.Feed;
+                    programmed ? T("(programmed contour; the tool runs beside it)") : _toolpath.IsTurning ? T("(tool tip)") : T("(tool centre)"));
+            string P(Vec3 v) => _toolpath.IsTurning ? $"(X{L(2 * v.X)}, Z{L(v.Z)})" : $"({L(v.X)}, {L(v.Y)}, {L(v.Z)})";
             string tool = _toolpath.IsWireEdm ? _toolpath.WireRegister(m.Tool) : $"T{m.Tool}";
-            string speed = m.IsRapid ? "" : FormattableString.Invariant($"  F{feed:0.###}");
+            string speed = m.IsRapid ? "" : "  " + (_toolpath.IsTurning ? FeedOf(m) : FormattableString.Invariant($"F{(_toolpath.InchUnits ? m.Feed / 25.4 : m.Feed):0.###}"));
             LocalText kind = m.Kind switch
             {
                 MoveKind.Rapid => "Rapid",
@@ -1743,7 +1804,7 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
                 var (radius, endRadius) = ArcMath.Radii(m);
                 var (u, v, _) = ArcMath.InPlane(m.Center, m);
                 string axes = m.Plane.ToString();
-                string centre = $"{axes[0]}{L(u)} {axes[1]}{L(v)}";
+                string centre = _toolpath.IsTurning ? $"X{L(2 * m.Center.X)} Z{L(m.Center.Z)}" : $"{axes[0]}{L(u)} {axes[1]}{L(v)}";
                 double angle = Math.Abs(ArcMath.Sweep(m)) * 180 / Math.PI;
                 string sweep = angle.ToString("0.###", CultureInfo.InvariantCulture);
                 string geometry = $"{direction} {axes}  R{L(radius)}  Ø{L(2 * radius)}  {sweep}°  {T("Length")} {L(m.Length)} {UnitName}";
@@ -2524,6 +2585,7 @@ internal sealed class OperationRow
             ? $"{wireRegister}  {T("offset")} {(tool.WireOffset is double offset ? (offset * k).ToString(inch ? "0.######" : "0.#####", CultureInfo.InvariantCulture) : "?")}{unit}"
             : tool is null
             ? (operation.Tool == 0 ? T("No tool set") : number)
+            : tool.Turning is { } insert ? $"{number}  {insert.Describe(inch).Local}"
             : string.Format(CultureInfo.InvariantCulture, "{0}  Ø{1}{2} {3}{4}", number, (tool.Diameter * k).ToString(sizeFormat, CultureInfo.InvariantCulture), unit,
                 tool.ShapeName.Local,
                 tool.Shape == ToolShape.Drill ? string.Format(CultureInfo.InvariantCulture, " {0:0.#}°", tool.EffectivePointAngle)

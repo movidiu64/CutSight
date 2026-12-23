@@ -313,7 +313,9 @@ public partial class ViewerControl
         status["file"] = await FileForTool();
         var messages = AllMessages().ToList();
         status["control"] = ControlChoice.ReadAs(_toolpath);
-        status["kind"] = _toolpath.IsWireEdm ? "wire EDM" : "mill";
+        status["kind"] = _toolpath.IsWireEdm ? "wire EDM" : _toolpath.IsTurning ? "lathe" : "mill";
+        if (_toolpath.IsTurning)
+            status["coordinates"] = "In mm; x is a radius, though the program writes X as a diameter. The turned part is not cut yet: only the path is shown.";
         status["programUnits"] = _toolpath.InchUnits ? "inch" : "mm";
         status["lines"] = _toolpath.LineCount;
         status["moves"] = _toolpath.Moves.Count;

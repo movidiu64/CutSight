@@ -32,12 +32,13 @@ public class SettingsHelpTests
     [Fact]
     public void Every_example_is_read_without_a_warning()
     {
-        var examples = SettingsHelp.Rows.SelectMany(r => SettingsHelp.Quoted().Matches(r.Row).Select(m => m.Groups[1].Value))
-            .Where(e => e.Contains(' ') && ProgramSettings.KeyOf(e) is not null).ToList();
+        var examples = SettingsHelp.Rows.SelectMany(r => SettingsHelp.Quoted().Matches(r.Row).Select(m => (Text: m.Groups[1].Value, Lathe: r.Row.Contains("A lathe tool"))))
+            .Where(e => e.Text.Contains(' ') && ProgramSettings.KeyOf(e.Text) is not null).ToList();
         Assert.True(examples.Count >= SettingsHelp.Rows.Count);
         Assert.All(examples, e =>
         {
-            var path = Interpreter.Run($"G21\n(CUTSIGHT {e})\nG0 X0 Y0 Z5\nM30", new InterpreterOptions { Machines = MachineTemplates.All });
+            var path = Interpreter.Run($"G21\n(CUTSIGHT {e.Text})\nG0 X0 Z5\nM30",
+                new InterpreterOptions { Machines = MachineTemplates.All, Dialect = e.Lathe ? Dialect.FanucLathe : Dialect.Generic });
             Assert.Contains(path.Diagnostics, d => d.Line == 1 && d.Text.English.Contains("From the CUTSIGHT comment"));
             Assert.DoesNotContain(path.Diagnostics, d => d.Line == 1 && d.Severity != DiagnosticSeverity.Info);
         });

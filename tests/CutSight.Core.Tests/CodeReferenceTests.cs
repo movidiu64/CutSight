@@ -59,4 +59,18 @@ public class CodeReferenceTests
         var back = Assert.IsType<DiagnosticsMessage>(BridgeProtocol.Parse(BridgeProtocol.Serialize(sent)));
         Assert.Equal("Label \"L\" ț", back.Codes!["G98"]);
     }
+
+    [Fact]
+    public void On_a_lathe_G90_is_a_cycle_and_not_the_kind_of_positions()
+    {
+        var fanuc = CodeReference.For(Dialect.FanucLathe, wire: false);
+        Assert.StartsWith("Turning cycle", fanuc["G90"].English);
+        Assert.Contains("System B", fanuc["G91"].English);
+        Assert.StartsWith("Roughing along Z", fanuc["G71"].English);
+        var haas = CodeReference.For(Dialect.HaasLathe, wire: false);
+        Assert.Contains("D depth", haas["G71"].English);
+        Assert.StartsWith("Turning cycle", haas["G90"].English);
+        Assert.Contains("Skip", haas["G31"].English); // not in its own table
+        Assert.False(haas.ContainsKey("G91"));
+    }
 }

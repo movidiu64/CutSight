@@ -21,7 +21,7 @@ public sealed partial class Interpreter
         [220, 230, 250, 260, 610, 620, 630, 640, 690, 130, 131, 150, 402, 501, 502, 270, 290, 80, 90, 51];
 
     /// <summary>What only a control or a machine with driven tools runs: its moves are left out.</summary>
-    private static readonly HashSet<int> DrivenToolCodes = [170, 190, 71, 1070, 120, 121, 1120, 681, 432, 434, 435];
+    private static readonly HashSet<int> DrivenToolCodes = [170, 190, 71, 1070, 120, 121, 1120, 1130, 681, 432, 434, 435, 1950, 1960, 2410, 2420, 2430, 2450, 2460, 2490];
 
     private static readonly Regex XWord = new(@"(?<![A-Z])X\s*([+-]?(?:\d+\.?\d*|\.\d+))", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
 
@@ -169,7 +169,7 @@ public sealed partial class Interpreter
                 return nose;
             }
             WarnOnce($"nose-missing-{Tool}", line,
-                $"The nose radius of T{Tool:00} is not known, so the programmed path is shown without G41 / G42. Write it in a comment, such as (CUTSIGHT TOOL T{Tool} CNMG120408) or (CUTSIGHT TOOL T{Tool} R0.8 TIP3).");
+                $"The nose radius of T{Tool:00} is not known, so the programmed path is shown without G41 / G42. Write it in a comment, such as (CUTSIGHT T{Tool} CNMG120408) or (CUTSIGHT T{Tool} R0.8 TIP3).");
             return 0;
         }
     }
@@ -219,7 +219,7 @@ public sealed partial class Interpreter
             foreach (Match m in ZWord.Matches(code))
                 furthest = Math.Max(furthest, Value(m.Groups[1].Value));
         }
-        var system = SystemOf(lines);
+        var system = _dialect.HaasRules == true ? null : SystemOf(lines); // Haas has only A
         s.Lathe = new LatheState { SystemB = system?.B == true, Haas = _dialect.HaasRules == true, HomeX = highest + 25, HomeZ = furthest + 50 };
         if (system is (true, int at, string code2))
             s.Info(at, $"Read in G code system B, because of {code2}: G90 / G91 are absolute and incremental, G94 / G95 the feed, G77, G78 and G79 the cycles.");
@@ -282,6 +282,8 @@ public sealed partial class Interpreter
     private void TurningCodes(Block block, List<int> gCodes, List<int> mCodes, Dictionary<char, Word> words, int line, State s)
     {
         var lathe = s.Lathe!;
+        if (lathe.Haas && (mCodes.Contains(23) || mCodes.Contains(24)))
+            lathe.RunOut = mCodes.Contains(24) ? 0 : 1; // the run-out of threads off and on
         if (lathe.SystemB)
         {
             for (int i = 0; i < gCodes.Count; i++)
@@ -339,6 +341,13 @@ public sealed partial class Interpreter
                         lathe.CycleX = lathe.CycleZ = null; // the values of G90, G92 and G94 are cleared (§4.1.6)
                     once = g;
                     break;
+                case 400 or 410 or 420 when lathe.Figure is { Code: not 700 } rough && !lathe.Haas:
+                    if (g != 400)
+                    {
+                        s.WarnOnce("nose-in-figure", line, $"{FormatG(g)} between the blocks of the figure: {FormatG(rough.Code)} roughs without it, as when bit 2 of parameter 5106 is 1; " +
+                            $"else the control stops here (alarm PS0325). Written before {FormatG(rough.Code)}, with G40 after the figure, it is always used.");
+                    }
+                    break;
                 case 400: s.Compensation = CutterCompensation.Off; break;
                 case 410: s.Compensation = CutterCompensation.Left; break;
                 case 420: s.Compensation = CutterCompensation.Right; break;
@@ -367,13 +376,13 @@ public sealed partial class Interpreter
                     s.WarnOnce("g68-lathe", line, "G68 (mirror image for a double turret, or a balanced cut) is not simulated: the path is drawn as programmed.");
                     break;
                 case 360 or 370 or 361 or 371 or 372:
-                    s.InfoOnce("g36", line, $"{FormatG(g)} (automatic tool offset) is left out: its result is only on the machine.");
+                    s.InfoOnce("g36", line, $"G{g / 10} (automatic tool offset) is left out: its result is only on the machine.");
                     driven = true;
                     break;
                 default:
                     if (TurningDrills.Contains(g))
                         StartDrill(g, s);
-                    else if (DrivenToolCodes.Contains(g))
+                    else if (DrivenToolCodes.Contains(g) || (g == 950 && lathe.Haas))
                         driven |= Driven(FormatG(g));
                     else if (!TurningAccepted.Contains(g) && !AcceptedCodes.Contains(g))
                         s.WarnOnce($"unknown-g{g}", line, $"Unknown G-code {FormatG(g)}.");
@@ -381,7 +390,7 @@ public sealed partial class Interpreter
             }
         }
 
-        bool Driven(LocalText what)
+        bool Driven(string what)
         {
             s.WarnOnce("driven-tools", line, $"{what}: driven tools and the C and Y axes of a lathe are not simulated yet; the block is left out.");
             return true;
@@ -413,7 +422,7 @@ public sealed partial class Interpreter
         if (words.TryGetValue('F', out var f))
         {
             s.Feed = s.Inch ? f.Value * 25.4 : f.Value;
-            if (!gCodes.Contains(980) && !gCodes.Contains(990) && !_feedModeSaid && lathe.Mode is not (Threading or ThreadCycle) && once != 760)
+            if (!gCodes.Contains(980) && !gCodes.Contains(990) && !_feedModeSaid && lathe.Mode is not (Threading or ThreadCycle) && once != 760 && !lathe.Haas)
                 s.InfoOnce("feed-mode", line, "No G98 or G99 in the program: F is read as mm per revolution (G99), what a lathe starts with; parameter 3402 can change it.");
         }
 
@@ -892,8 +901,14 @@ public sealed partial class Interpreter
         (s.Compensation, s.Cycle) = (compensation, cycle);
     }
 
-    private static void RunOutNote(int line, State s) =>
-        s.InfoOnce("run-out", line, $"The thread runs out at 45° over {s.Lathe!.RunOut:0.#} × its lead: assumed, the control has it in parameter 5130 (G76 P sets it).");
+    private static void RunOutNote(int line, State s)
+    {
+        if (s.Lathe!.RunOut <= 0)
+            return;
+        s.InfoOnce("run-out", line, s.Lathe.Haas
+            ? (LocalText)"The thread runs out at 45° over its lead, as settings 95 and 96 have it at first (M24 switches it off)."
+            : $"The thread runs out at 45° over {s.Lathe.RunOut:0.#} × its lead: assumed, the control has it in parameter 5130 (G76 P sets it).");
+    }
 
     // ---------------------------------------------------------------- G70–G76
 
@@ -994,6 +1009,7 @@ public sealed partial class Interpreter
         if (s.Corners.Keys.Any(k => k >= figure.FirstMove))
             CutTurningCorners(s, figure.FirstMove);
         var shape = s.Moves.GetRange(figure.FirstMove, s.Moves.Count - figure.FirstMove);
+        bool departs = shape[^1].Compensation == CutterCompensation.Off && shape.Exists(m => m.Compensation != CutterCompensation.Off); // G40 in the last block
         RemoveMoves(figure.FirstMove, s);
         if (shape.Exists(m => m.Compensation != CutterCompensation.Off && m.CompensationRadius > 0))
             shape = TurningPath.Compensate(shape, s.Diagnostics, _options.OutsideCorners == OutsideCorners.Straight,
@@ -1017,7 +1033,9 @@ public sealed partial class Interpreter
             return;
         }
         if (lathe.Escape is null)
-            s.InfoOnce("g71-escape", figure.Line, $"{g} without the escape R: 0.5 mm is assumed, the control has it in parameter 5133.");
+            s.InfoOnce("g71-escape", figure.Line, lathe.Haas
+                ? (LocalText)$"{g} without the escape R: 0.5 mm is assumed, the control has it in setting 287."
+                : $"{g} without the escape R: 0.5 mm is assumed, the control has it in parameter 5133.");
         bool facing = figure.Code == 720;
         double into = facing ? shape[0].End.Z - shape[0].Start.Z : shape[0].End.X - shape[0].Start.X;
         if (Math.Abs(into) < 1e-9)
@@ -1030,7 +1048,7 @@ public sealed partial class Interpreter
         double left = facing ? figure.AllowanceZ : figure.AllowanceX;
         if (left * into > 1e-9)
             s.Warning(figure.Line, $"{g}: the sign of the allowance {(facing ? 'W' : 'U')} takes the roughing deeper than the figure, not less deep: the part would be cut too small.");
-        var (steps, faults) = TurningCycles.Remove(shape, facing, figure.TypeTwo, lathe.CutDepth.Value, lathe.Escape ?? 0.5, figure.AllowanceX, figure.AllowanceZ);
+        var (steps, faults) = TurningCycles.Remove(shape, facing, figure.TypeTwo, lathe.CutDepth.Value, lathe.Escape ?? 0.5, figure.AllowanceX, figure.AllowanceZ, departs);
         if ((faults & FigureFault.BackAlongCut) != 0)
             s.Error(figure.Line, $"{g}: the figure turns back in {(facing ? 'X' : 'Z')}, the control stops (alarm PS0064).");
         if ((faults & FigureFault.Pocket) != 0)
@@ -1187,16 +1205,25 @@ public sealed partial class Interpreter
         double peck = words.TryGetValue('Q', out var q) && lathe.Mode is not (840 or 880 or 1840) ? Math.Abs(FromThousandths(q, s)) : 0;
         double way = Math.Abs(end - rLevel);
         int down = end < rLevel ? -1 : 1;
-        double small = Math.Min(_dialect.PeckClearance, peck / 2);
         bool full = lathe.Mode is 836 or 876 || lathe.Haas;
-        if (peck > 1e-6)
+        // Haas: the first peck I gets smaller by J each time, down to K.
+        double less = 0, least = peck;
+        bool shrinking = lathe.Haas && lathe.Mode == 830 && peck <= 0 && words.ContainsKey('I');
+        if (shrinking)
         {
-            for (double depth = peck; depth < way - 1e-6; depth += peck)
+            double Peck(char letter) => words.TryGetValue(letter, out var w) ? Math.Abs(Length(w, s)) : 0;
+            (peck, less, least) = (Peck('I'), Peck('J'), Peck('K'));
+        }
+        if (peck > 1e-3)
+        {
+            double next = peck;
+            for (double depth = peck; depth < way - 1e-6; depth += next)
             {
+                next = Math.Max(next - less, Math.Max(least, 0.01));
                 steps.Add(CycleStep.Feed(At(rLevel + down * depth)));
                 if (full)
                     steps.Add(CycleStep.Rapid(At(rLevel)));
-                steps.Add(CycleStep.Rapid(At(rLevel + down * (depth - small))));
+                steps.Add(CycleStep.Rapid(At(rLevel + down * (depth - Math.Min(_dialect.PeckClearance, next / 2)))));
             }
         }
         steps.Add(CycleStep.Feed(At(end)));
@@ -1204,7 +1231,7 @@ public sealed partial class Interpreter
         steps.Add(feedOut ? CycleStep.Feed(At(rLevel)) : CycleStep.Rapid(At(rLevel)));
         if (!lathe.ReturnToR)
             steps.Add(CycleStep.Rapid(At(start)));
-        int repeats = words.TryGetValue('K', out var k) || words.TryGetValue('L', out k) ? Math.Clamp((int)Math.Round(k.Value), 0, 9999) : 1;
+        int repeats = (!shrinking && words.TryGetValue('K', out var k)) || words.TryGetValue('L', out k) ? Math.Clamp((int)Math.Round(k.Value), 0, 9999) : 1;
         if (repeats > 0)
             RunSteps(steps, lathe.Mode, line, s);
         if (words.TryGetValue('P', out var dwell) && dwell.Value > 0)

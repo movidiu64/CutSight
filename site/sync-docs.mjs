@@ -12,6 +12,8 @@ const write = (file, text) => {
 const controls = {
   'fanuc-mill': 'Fanuc milling',
   'haas-mill': 'Haas milling',
+  'fanuc-lathe': 'Fanuc lathes',
+  'haas-lathe': 'Haas lathes',
   'heidenhain-iso': 'Heidenhain TNC 640',
   'philips-432': 'MAHO / Philips 432',
   linuxcnc: 'LinuxCNC',

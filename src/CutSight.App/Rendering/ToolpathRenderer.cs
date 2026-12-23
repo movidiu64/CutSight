@@ -510,7 +510,7 @@ internal sealed partial class ToolpathRenderer : IDisposable
         else
             LocalBounds = (ToLocal(bounds.Min), ToLocal(bounds.Max));
 
-        BuildGrid(bounds);
+        BuildGrid(bounds, toolpath.IsTurning);
         BuildAxes(bounds);
         _highlight.Clear();
         _highlightPoints.Clear();
@@ -633,6 +633,7 @@ internal sealed partial class ToolpathRenderer : IDisposable
                     var tool = toolpath.Tools.GetValueOrDefault(number);
                     string label = tool is null ? $"T{number}"
                         : tool.Shape == ToolShape.Wire ? T($"{toolpath.WireRegister(number)} kerf {Size(2 * tool.CuttingRadius)}")
+                        : tool.Turning is { } insert ? $"T{number} {insert.Describe(toolpath.InchUnits).Local}"
                         : $"T{number} Ø{Size(tool.Diameter)} {tool.ShapeName.Local}";
                     legend.Add(new LegendEntry(colour, label));
                 }
@@ -643,7 +644,7 @@ internal sealed partial class ToolpathRenderer : IDisposable
                 legend.Add(new LegendEntry(LinearColor, T("Linear")));
                 legend.Add(new LegendEntry(ArcColor, T("Arc")));
                 if (toolpath.HasCompensation)
-                    legend.Add(new LegendEntry(ContourColor, Mode != PathMode.Programmed ? T("Programmed") : toolpath.IsWireEdm ? T("Wire centre") : T("Tool centre")));
+                    legend.Add(new LegendEntry(ContourColor, Mode != PathMode.Programmed ? T("Programmed") : toolpath.IsWireEdm ? T("Wire centre") : toolpath.IsTurning ? T("Tool tip") : T("Tool centre")));
                 if (HasFaces && Faces == WireFaces.Both)
                     legend.Add(new LegendEntry(TaperColor, _programIsUpper ? T("Lower profile") : T("Upper profile")));
                 break;
@@ -1071,9 +1072,13 @@ internal sealed partial class ToolpathRenderer : IDisposable
         return (p - (a + ab * t)).Length;
     }
 
-    private void BuildGrid(Bounds3 bounds)
+    /// <param name="turning">On a lathe the grid lies in the plane of the moves, Z and X, with the axis of the part through it.</param>
+    private void BuildGrid(Bounds3 bounds, bool turning)
     {
         _grid.Clear();
+        if (turning && !bounds.IsEmpty)
+            bounds = new Bounds3(new Vec3(bounds.Min.Z, Math.Min(bounds.Min.X, -bounds.Max.X), 0), new Vec3(bounds.Max.Z, bounds.Max.X, 0));
+        Vector3 At(double x, double y) => ToLocal(turning ? new Vec3(y, 0, x) : new Vec3(x, y, 0));
         var min = bounds.IsEmpty ? new Vec3(-50, -50, 0) : bounds.Min;
         var max = bounds.IsEmpty ? new Vec3(50, 50, 0) : bounds.Max;
         double size = Math.Max(Math.Max(max.X - min.X, max.Y - min.Y), 10);
@@ -1089,12 +1094,12 @@ internal sealed partial class ToolpathRenderer : IDisposable
         for (double x = x0; x <= x1 + step / 2; x += step)
         {
             var color = Math.Abs(Math.IEEERemainder(x, step * 5)) < step / 2 ? GridMajorColor : GridColor;
-            _grid.AddLine(ToLocal(new Vec3(x, y0, 0)), ToLocal(new Vec3(x, y1, 0)), color);
+            _grid.AddLine(At(x, y0), At(x, y1), color);
         }
         for (double y = y0; y <= y1 + step / 2; y += step)
         {
             var color = Math.Abs(Math.IEEERemainder(y, step * 5)) < step / 2 ? GridMajorColor : GridColor;
-            _grid.AddLine(ToLocal(new Vec3(x0, y, 0)), ToLocal(new Vec3(x1, y, 0)), color);
+            _grid.AddLine(At(x0, y), At(x1, y), color);
         }
     }
 

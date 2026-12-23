@@ -215,7 +215,7 @@ public class TurningTests
     [Fact]
     public void Drilling_cycles_take_R_from_the_start_point_or_as_a_position()
     {
-        const string start = "T0101\nG97 S1000 M3\nG0 X0 Z10.\n";
+        const string start = "(T0101 DRILL D10)\nT0101\nG97 S1000 M3\nG0 X0 Z10.\n";
         List<(double, double)> peck = [(4, 0), (-4, 0), (-3.5, 0), (-10, 0), (4, 0), (10, 0), (10, 20)];
         var path = Run(start + "G83 Z-10. R-6. Q8000 F0.1\nG80\nG0 X40.\n");
         NoErrors(path);
@@ -350,5 +350,120 @@ public class TurningTests
         Assert.Null(TurningTool.FromComment("FACE AND TURN"));
         Assert.Null(TurningTool.FromComment("PROGRAM 120408"));
         Assert.Equal(ToolShape.Drill, ToolDefinition.FromTurningComment(5, "DRILL D8")!.Shape);
+    }
+
+    [Theory]
+    [InlineData("CNMG120408", 3)]
+    [InlineData("DNMG150604", 3)]
+    [InlineData("VNMG160404 TIP4", 4)]
+    [InlineData("BORING CCMT09T304", 2)]
+    [InlineData("SNMG120408", 3)]
+    [InlineData("RCMT0803M0", 3)]
+    [InlineData("DCMT11T304 TIP8", 8)]
+    [InlineData("DCMT11T304 TIP7", 7)]
+    [InlineData("INSERT 35DEG R0.4 TIP1", 1)]
+    [InlineData("GROOVE W3 R0.2", 3)]
+    [InlineData("GROOVE W3", 3)]
+    [InlineData("ID GROOVE W2 R0.1", 2)]
+    [InlineData("FACE GROOVE W4 R0.4", 3)]
+    [InlineData("THREAD 60DEG", 8)]
+    [InlineData("THREAD 55DEG ID R0.1", 6)]
+    public void The_outline_of_an_insert_is_convex_and_touches_the_lines_through_the_tip(string comment, int tip)
+    {
+        var tool = TurningTool.FromComment(comment)!;
+        Assert.Equal(tip, tool.Tip ?? TurningOutline.DefaultTip(tool));
+        var shape = TurningOutline.Insert(tool);
+        // Convex: every corner turns the same way.
+        var turns = shape.Select((p, i) =>
+        {
+            var (q, r) = (shape[(i + 1) % shape.Count], shape[(i + 2) % shape.Count]);
+            return (q.Z - p.Z) * (r.R - q.R) - (q.R - p.R) * (r.Z - q.Z);
+        }).Where(t => Math.Abs(t) > 1e-9).Select(Math.Sign).Distinct();
+        Assert.Single(turns);
+        double left = shape.Min(p => p.Z), right = shape.Max(p => p.Z), low = shape.Min(p => p.R), high = shape.Max(p => p.R);
+        if (tip is 1 or 2 or 6)
+            Assert.Equal(0, high, 2);
+        if (tip is 3 or 4 or 8)
+            Assert.Equal(0, low, 2);
+        if (tip is 2 or 3 or 7 && tool.Angle != 90) // a square insert leans over its nose
+            Assert.Equal(0, left, 2);
+        if (tip is 1 or 4)
+            Assert.Equal(0, right, 2);
+        // Written as a comment it is read again as the same tool.
+        Assert.Equal(tool, TurningTool.FromComment(tool.ToComment(v => v.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture))));
+    }
+
+    [Fact]
+    public void Tools_come_from_CUTSIGHT_comments_and_what_is_missing_is_told()
+    {
+        var path = Run("(CUTSIGHT T1 CNMG120408)\n(CUTSIGHT T2 GROOVE W4 R0.2)\nT0101\nG97 S500 M3\nG0 X40. Z2.\nG1 Z-20. F0.2\nG0 X50.\nT0202\nG0 X42. Z-15.\nG1 X30. F0.1\nG0 X50.\n"
+            + "T0303\nG0 X0 Z5.\nG1 Z-10. F0.1\nG0 Z5.\nT0404\nG0 X30. Z2.\nG1 Z-5. F0.1\n");
+        Assert.Equal((0.8, 80.0), (path.Tools[1].Turning!.NoseRadius, path.Tools[1].Turning!.Angle));
+        Assert.Equal(4, path.Tools[2].Turning!.Width);
+        Assert.Equal(ToolShape.Drill, path.Tools[3].Shape);
+        Tells(path, DiagnosticSeverity.Warning, "T03 works on the axis");
+        Tells(path, DiagnosticSeverity.Info, "insert of T04 is not known");
+        Tells(Run("(CUTSIGHT T1 SHARP)\nT0101\nG0 X40. Z2.\nG1 Z-5. F0.1\n"), DiagnosticSeverity.Warning, "a lathe tool needs its insert");
+    }
+
+    [Fact]
+    public void The_tools_and_offsets_of_the_mill_are_not_those_of_a_lathe()
+    {
+        var options = new InterpreterOptions { Tools = new Dictionary<int, ToolDefinition> { [1] = ToolDefinition.Default(1, 20) }, WorkOffsets = new Dictionary<int, Vec3> { [54] = new(100, 50, 10) } };
+        var path = Interpreter.Run("(T0101 CNMG120408)\nG54\nT0101\nG97 S500 M3\nG0 X40. Z2.\nG1 Z-20. F0.2\n", options);
+        Assert.Equal((-20, 20), At(path.Moves[^1].End));
+        Assert.Equal(ToolShape.Turning, path.Tools[1].Shape);
+    }
+
+    [Fact]
+    public void New_block_numbers_keep_the_figure_of_a_cycle()
+    {
+        string program = "T0101\nG97 S1000 M3\nG0 X42. Z2.\n" + Shaft + "G70 P10 Q20\nM30\n";
+        var options = new InterpreterOptions { Dialect = Dialect.FanucLathe };
+        var edit = Editing.Renumber.Run(program, new Editing.RenumberOptions(Start: 100, Step: 5), options);
+        Assert.Null(edit.Refusal);
+        string after = edit.Apply();
+        Assert.Contains("G71 P125 Q140 U1. W0.2", after, StringComparison.Ordinal);
+        Assert.Contains("G70 P125 Q140", after, StringComparison.Ordinal);
+        Assert.NotNull(Editing.UnitForm.ToInch(program, options).Refusal);
+        Assert.NotNull(Editing.PathTransform.Mirror(program, true, options).Refusal);
+        Assert.NotNull(Editing.OriginShift.Run(program, new Vec3(0, 0, 5), options).Refusal);
+        Assert.NotNull(Editing.ArcForm.ToRadius(program, options).Refusal);
+    }
+
+    [Fact]
+    public void Haas_pecks_get_smaller_and_its_R_is_a_position()
+    {
+        var path = Run("(T101 DRILL D8)\nT101\nG97 S1000 M3\nG0 X0 Z10.\nG83 Z-12. R2. I6. J2. K3. F0.1\n", Dialect.HaasLathe);
+        NoErrors(path);
+        // From Z2: 6 deep, then 4, then 3 (not 2), then the rest.
+        Assert.Equal([-4, -8, -11, -12], path.Moves.Where(m => m.Kind == MoveKind.Linear).Select(m => At(m.End).Z));
+        Assert.Equal([10, 2, -4, 2, -3.5, -8, 2, -7.5, -11, 2, -10.5, -12, 2, 10], Ends(path).Select(e => e.Z));
+    }
+
+    [Fact]
+    public void Nose_compensation_inside_the_figure_is_for_roughing_only_on_Haas()
+    {
+        const string figure = "G0 X42. Z2.\nG71 {0}\nN1 G0 G42 X13.\nG1 X20. Z-1.5 F0.1\nZ-20.\nX40. Z-30.\nZ-35.\nN2 G40 X42.\n";
+        var fanuc = Run("G10 P1 R0.8 Q3\nT0101\nG97 S1000 M3\n" + figure.Replace("{0}", "U2. R0.5\nG71 P1 Q2 U0.4 W0.1 F0.2"));
+        Assert.DoesNotContain(fanuc.Diagnostics, d => d.Severity == DiagnosticSeverity.Error);
+        Tells(fanuc, DiagnosticSeverity.Warning, "PS0325");
+        Assert.DoesNotContain(fanuc.Moves, m => m.End.Z < -35.0001);
+
+        // The tip goes back to the programmed point with G40: not a figure that turns back.
+        var haas = Run("T101 (CNMG120408)\nG97 S1000 M3\n" + figure.Replace("{0}", "P1 Q2 U0.4 W0.1 D2. F0.2"), Dialect.HaasLathe);
+        NoErrors(haas);
+        Assert.Contains(haas.Moves, m => m.End.Z < -35.5);
+    }
+
+    [Theory]
+    [InlineData("", "FFR")] // in, along to the run-out and out of the thread
+    [InlineData("M24\n", "FR")]
+    public void M24_leaves_out_the_run_out_of_threads_on_Haas(string code, string kinds)
+    {
+        var path = Run("(T101 THREAD 60DEG)\nT101\nG97 S1000 M3\n" + code + "G0 X24. Z5.\nG92 X19. Z-20. F1.5\nG0 X50.\n", Dialect.HaasLathe);
+        NoErrors(path);
+        Assert.Contains(kinds, Kinds(path.Moves));
+        Assert.Equal(code.Length == 0, path.Diagnostics.Any(d => d.Message.Contains("settings 95 and 96")));
     }
 }

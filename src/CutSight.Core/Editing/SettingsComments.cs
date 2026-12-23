@@ -243,9 +243,11 @@ public static class SettingsComments
         return texts;
     }
 
-    /// <summary>A milling tool: its lengths only where they are known.</summary>
+    /// <summary>A tool: its lengths only where they are known; one of a lathe by its insert.</summary>
     public static SettingText For(ToolDefinition tool, bool inch)
     {
+        if (tool.Turning is { } insert)
+            return new($"T{tool.Number}", $"T{tool.Number} {insert.ToComment(v => N(v, inch))}");
         string text = $"T{tool.Number} D{N(tool.Diameter, inch)}" + tool.Shape switch
         {
             ToolShape.Ball => " BALL",
@@ -318,7 +320,7 @@ public static class SettingsComments
         if (settings.Count == 0)
             return ProgramEdit.Refuse(program, "There are no CUTSIGHT comments in this template.");
         bool from = Regex.IsMatch(template, @"^\s*G20\b", Options | RegexOptions.Multiline);
-        if (from != inch && ProgramSettings.Take(ProgramEdit.Split(template), _ => from) is { } read)
+        if (from != inch && ProgramSettings.Take(ProgramEdit.Split(template), _ => (from, dialect.Turning)) is { } read)
             settings = All(read, inch);
         return Set(program, dialect, settings);
     }

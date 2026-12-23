@@ -53,6 +53,8 @@ export default defineConfig({
           { slug: 'controls' },
           { slug: 'controls/fanuc-mill' },
           { slug: 'controls/haas-mill' },
+          { slug: 'controls/fanuc-lathe' },
+          { slug: 'controls/haas-lathe' },
           { slug: 'controls/heidenhain-iso' },
           { slug: 'controls/philips-432' },
           { slug: 'controls/linuxcnc' },

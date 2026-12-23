@@ -69,7 +69,8 @@ inline const char* SettingTip(std::string_view line, size_t position) {
             if (starts("G5")) return "G54 ... G59, G54.1 P - A work offset: G55 X100 Y0 Z0";
             if (starts("T"))
                 return "T - A tool: D diameter, R corner radius, FL flute length, SO stick-out, BALL / DRILL / SPOT / CHAMFER\n"
-                       "HOLDER D32 L50 D50 L30 - its holder: diameter and length of each step, from the tool up";
+                       "HOLDER D32 L50 D50 L30 - its holder: diameter and length of each step, from the tool up\n"
+                       "On a lathe the insert: T1 CNMG120408, GROOVE W3 R0.2, THREAD 60DEG, R0.8 TIP3, ID for one that works inside";
             return nullptr;
         }
         open = close < text.size() ? text.find_first_of("(;", close) : std::string_view::npos;
