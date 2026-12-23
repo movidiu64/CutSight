@@ -1706,6 +1706,9 @@ msgstr "G87: Z{0:0.###} nu este deasupra nivelului R{1:0.###} (alezarea din spat
 msgid "Hole bottom Z{0:0.###} is not below the R level R{1:0.###}."
 msgstr "Fundul găurii Z{0:0.###} nu este sub nivelul R{1:0.###}."
 
+msgid "No G98 or G99 before this cycle: G99 is assumed, back to R after each hole, as LinuxCNC starts. The machine may have G98 from its settings or from the program before; write the one you want."
+msgstr "Niciun G98 sau G99 înaintea acestui ciclu: se presupune G99, revenire la R după fiecare gaură, așa cum pornește LinuxCNC. Mașina poate avea G98 din setările ei sau din programul de dinainte; scrie-l pe cel dorit."
+
 msgid "{0} (bolt hole pattern) without an active drilling cycle; nothing is drilled."
 msgstr "{0} (model de găuri) fără un ciclu de găurire activ; nu se găurește nimic."
 
@@ -4062,8 +4065,11 @@ msgstr "Suport: diametrul și lungimea fiecărei trepte, de la sculă în sus"
 msgid "Diameter and length of each step from the tool up, e.g. D32 L50 D50 L30. Empty = a collet chuck sized after the tool"
 msgstr "Diametrul și lungimea fiecărei trepte, de la sculă în sus, de exemplu D32 L50 D50 L30. Gol = un suport cu bucșă elastică, pe măsura sculei"
 
-msgid "In one line, as the program has it: a code or words can be typed here too"
-msgstr "Într-un rând, ca în program: aici se poate scrie și direct un cod sau cuvinte"
+msgid "In one line, as in the program"
+msgstr "Într-un rând, ca în program"
+
+msgid "A code or words can be typed or pasted here too: DNMG150608 DDJNR2525M15, GROOVE W3, D10 R1"
+msgstr "Aici se poate scrie sau lipi și un cod ori cuvinte: DNMG150608 DDJNR2525M15, GROOVE W3, D10 R1"
 
 msgid "Save the tool"
 msgstr "Salvează scula"
@@ -4083,7 +4089,7 @@ msgid "In this program"
 msgstr "În acest program"
 
 msgid "not known"
-msgstr "necunoscută"
+msgstr "nu se știe"
 
 msgid "Saved"
 msgstr "Salvate"
@@ -4163,8 +4169,8 @@ msgstr "Cât iese bara din ce o ține, de la vârf"
 msgid "How far the blade stands out of its shank"
 msgstr "Cât iese lama din coada ei"
 
-msgid "It cuts {0} wide."
-msgstr "Taie lat de {0}."
+msgid "The cut is {0} {1} wide."
+msgstr "Tăietura are lățimea de {0} {1}."
 
 msgid "A {0} insert does not go into the holder {1}."
 msgstr "Plăcuța {0} nu intră în suportul {1}."
@@ -4477,14 +4483,14 @@ msgstr "Un burghiu care lucrează în afara axei are nevoie de sculă antrenată
 
 # ---- TurningOutline.cs
 
+msgid "Only for facing: along the axis its other edge rubs."
+msgstr "Numai pentru strunjire frontală: de-a lungul axei freacă cealaltă muchie."
+
 msgid "It cuts a square shoulder."
 msgstr "Taie un umăr drept."
 
 msgid "No square shoulder: its edge leaves a slope of {0:0.#}°."
 msgstr "Fără umăr drept: muchia lasă o pantă de {0:0.#}°."
-
-msgid "{0} Only for facing: along the axis its other edge rubs."
-msgstr "{0} Numai pentru strunjire frontală: de-a lungul axei freacă cealaltă muchie."
 
 msgid "{0} Behind it the contour can go down by {1:0.#}° at most."
 msgstr "{0} În spatele lui conturul poate coborî cu cel mult {1:0.#}°."
@@ -7331,8 +7337,11 @@ msgstr "acceptat: traseul este desenat exact"
 msgid "Lathe cycles (*G*)"
 msgstr "Cicluri de strung (*G*)"
 
-msgid "Peck drilling with Q; back 0.254 mm, or to R and down to 0.254 mm above the last depth (*G*)"
-msgstr "Găurire cu pasul Q; înapoi 0.254 mm, sau la R și în jos până la 0.254 mm deasupra ultimei adâncimi (*G*)"
+msgid "Peck drilling with Q; back 0.254 mm, or to R and down to 0.254 mm above the last depth (*G*); newer versions 1 mm (*rs274*)"
+msgstr "Găurire cu pasul Q; înapoi 0.254 mm, sau la R și în jos până la 0.254 mm deasupra ultimei adâncimi (*G*); versiunile mai noi 1 mm (*rs274*)"
+
+msgid "simulated with 0.254 mm"
+msgstr "simulat cu 0.254 mm"
 
 msgid "Tapping, left and right hand, out at feed (*G*)"
 msgstr "Filetare pe stânga și pe dreapta, ieșire în avans (*G*)"
@@ -7370,8 +7379,11 @@ msgstr "Viteză de așchiere constantă și rot/min (*G*)"
 msgid "G96 is left out with a warning"
 msgstr "G96 se ignoră, cu o atenționare"
 
-msgid "Cycles: back to the first level or to R (*G*)"
-msgstr "Cicluri: revenire la primul nivel sau la R (*G*)"
+msgid "Cycles: back to the first level or to R (*G*). G99 when the program has neither (*rs274*)"
+msgstr "Cicluri: revenire la primul nivel sau la R (*G*). G99 când programul nu are niciunul (*rs274*)"
+
+msgid "simulated, with a note when the program has neither: the machine may have G98 from its settings or from the program before"
+msgstr "simulat, cu o notă când programul nu are niciunul: mașina poate avea G98 din setările ei sau din programul de dinainte"
 
 msgid "Stops (*M*)"
 msgstr "Opriri (*M*)"

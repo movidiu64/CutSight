@@ -1,0 +1,44 @@
+checked      no, only recorded from CutSight: it shows a change, not that the moves are right
+control      Fanuc lathe
+info         line 3 [Assumption]: From the CUTSIGHT comment: stock Ø44 × 41 mm with a hole Ø20, Z-40 to Z1.
+info         line 4 [Assumption]: From the CUTSIGHT comment: T1 55° insert, R0.8.
+info         line 5 [Assumption]: From the CUTSIGHT comment: T2 55° insert, R0.4.
+info         line 11 [Assumption]: Nose radius 0.8 for T01 taken from the CUTSIGHT comment.
+info         line 21 [Assumption]: Nose radius 0.4 for T02 taken from the CUTSIGHT comment.
+info         line 11 [Assumption]: The tip direction of T01 is not given: 3 is assumed, from the side of the path the part is on. Write another in a comment, such as (CUTSIGHT T1 R0.8 TIP3).
+programmed:
+   10 G0 (55, 0, 55) -> (25, 0, 5) G96 V200 max 2500 T1
+   11 G0 (25, 0, 5) -> (10, 0, 2) G96 V200 max 2500 T1 Right r0.8
+   12 G1 (10, 0, 2) -> (10, 0, -10) F500 G96 V200 max 2500 f0.2 T1 Right r0.8
+   13 G1 (10, 0, -10) -> (15, 0, -10) F480.6144 G96 V200 max 2500 f0.2 T1 Right r0.8
+   14 G1 (15, 0, -10) -> (15, 0, -20) F424.4132 G96 V200 max 2500 f0.2 T1 Right r0.8
+   15 G2 (15, 0, -20) -> (20, 0, -25) centre (20, 0, -20) ZX F378.5883 G96 V200 max 2500 f0.2 T1 Right r0.8
+   16 G1 (20, 0, -25) -> (25, 0, -25) F282.9421 G96 V200 max 2500 f0.2 T1 Right r0.8
+   17 G0 (25, 0, -25) -> (30, 0, 5) G96 V200 max 2500 T1
+   20 G0 (30, 0, 5) -> (8, 0, 5) S1200 T2
+   21 G0 (8, 0, 5) -> (15, 0, 2) S1200 T2 Left r0.4
+   22 G1 (15, 0, 2) -> (15, 0, -10) F120 S1200 f0.1 T2 Left r0.4
+   23 G1 (15, 0, -10) -> (12, 0, -10) F120 S1200 f0.1 T2 Left r0.4
+   24 G1 (12, 0, -10) -> (12, 0, -20) F120 S1200 f0.1 T2 Left r0.4
+   25 G1 (12, 0, -20) -> (9, 0, -20) F120 S1200 f0.1 T2 Left r0.4
+   26 G0 (9, 0, -20) -> (9, 0, 5) S1200 T2
+   27 G0 (9, 0, 5) -> (55, 0, 55) S1200 T2
+centre:
+   10 G0 (55, 0, 55) -> (25, 0, 5) G96 V200 max 2500 T1
+   11 G0 (25, 0, 5) -> (10, 0, 1.2) G96 V200 max 2500 T1 Right r0.8
+   12 G1 (10, 0, 1.2) -> (10, 0, -10) F500 G96 V200 max 2500 f0.2 T1 Right r0.8
+   13 G1 (10, 0, -10) -> (14.2, 0, -10) F480.6144 G96 V200 max 2500 f0.2 T1 Right r0.8
+   13 G3 (14.2, 0, -10) -> (15, 0, -10.8) centre (14.2, 0, -10.8) ZX F480.6144 G96 V200 max 2500 f0.2 T1 Right r0.8 CornerArc
+   14 G1 (15, 0, -10.8) -> (15, 0, -20.8) F424.4132 G96 V200 max 2500 f0.2 T1 Right r0.8
+   15 G2 (15, 0, -20.8) -> (19.2, 0, -25) centre (19.2, 0, -20.8) ZX F378.5883 G96 V200 max 2500 f0.2 T1 Right r0.8
+   16 G1 (19.2, 0, -25) -> (24.2, 0, -25) F282.9421 G96 V200 max 2500 f0.2 T1 Right r0.8
+   17 G0 (24.2, 0, -25) -> (30, 0, 5) G96 V200 max 2500 T1
+   20 G0 (30, 0, 5) -> (8, 0, 5) S1200 T2
+   21 G0 (8, 0, 5) -> (15, 0, 1.6) S1200 T2 Left r0.4
+   22 G1 (15, 0, 1.6) -> (15, 0, -10) F120 S1200 f0.1 T2 Left r0.4
+   23 G1 (15, 0, -10) -> (12.4, 0, -10) F120 S1200 f0.1 T2 Left r0.4
+   23 G2 (12.4, 0, -10) -> (12, 0, -10.4) centre (12.4, 0, -10.4) ZX F120 S1200 f0.1 T2 Left r0.4 CornerArc
+   24 G1 (12, 0, -10.4) -> (12, 0, -20) F120 S1200 f0.1 T2 Left r0.4
+   25 G1 (12, 0, -20) -> (9.4, 0, -20) F120 S1200 f0.1 T2 Left r0.4
+   26 G0 (9.4, 0, -20) -> (9, 0, 5) S1200 T2
+   27 G0 (9, 0, 5) -> (55, 0, 55) S1200 T2

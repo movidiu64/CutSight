@@ -309,6 +309,7 @@ public sealed partial class Interpreter
     /// <summary>Polar coordinates @ (distance) and ^ (angle) from X0 Y0, as X and Y words; with G91 they add to the point's own.</summary>
     private void LinuxCncPolar(Dictionary<char, Word> words, int line, State s)
     {
+        s.LinuxCncPolarStep = null;
         bool hasRadius = words.Remove('@', out var radius), hasAngle = words.Remove('^', out var angle);
         if (!hasRadius && !hasAngle)
             return;
@@ -317,13 +318,25 @@ public sealed partial class Interpreter
             s.Error(line, "Polar coordinates (@ and ^) work in the XY plane, without X and Y in the block; they are left out.");
             return;
         }
+        if (!s.Absolute)
+        {
+            var step = (Radius: hasRadius ? Length(radius, s) : 0, Angle: hasAngle ? angle.Value : 0);
+            s.LinuxCncPolarStep = step;
+            PutPolar(words, step.Radius, step.Angle, s);
+            return;
+        }
         var from = s.Position;
-        double r = Math.Sqrt(from.X * from.X + from.Y * from.Y), a = Math.Atan2(from.Y, from.X) * 180 / Math.PI;
-        if (hasRadius)
-            r = s.Absolute ? Length(radius, s) : r + Length(radius, s);
-        if (hasAngle)
-            a = s.Absolute ? angle.Value : a + angle.Value;
-        PutPoint(words, new Vec3(r * Math.Cos(a * Math.PI / 180), r * Math.Sin(a * Math.PI / 180), from.Z), s);
+        double r = hasRadius ? Length(radius, s) : Math.Sqrt(from.X * from.X + from.Y * from.Y);
+        double a = hasAngle ? angle.Value * Math.PI / 180 : Math.Atan2(from.Y, from.X);
+        PutPoint(words, new Vec3(r * Math.Cos(a), r * Math.Sin(a), from.Z), s);
+    }
+
+    /// <summary>The point that is this much farther from X0 Y0 and turned by this angle from where the tool is, as X and Y words.</summary>
+    private static void PutPolar(Dictionary<char, Word> words, double farther, double degrees, State s)
+    {
+        var from = s.Position;
+        double r = Math.Sqrt(from.X * from.X + from.Y * from.Y) + farther, a = Math.Atan2(from.Y, from.X) + degrees * Math.PI / 180;
+        PutPoint(words, new Vec3(r * Math.Cos(a), r * Math.Sin(a), from.Z), s);
     }
 
     /// <summary>Writes a point (mm) as the block's X and Y words.</summary>
@@ -484,13 +497,13 @@ public sealed partial class Interpreter
             s.Error(line, $"{FormatG(code)} needs {(p.Cycle.R is null ? "R" : "Z")}: LinuxCNC stops with an error; the hole is left out.");
             return false;
         }
-        if (!s.Absolute)
-        {
-            level += s.Position.Z;
-            depth += level;
-        }
         if (s.Cycle == 0)
             s.CycleInitialZ = s.Position.Z;
+        if (!s.Absolute)
+        {
+            level += s.CycleInitialZ; // not from R, where G99 leaves the tool between the holes
+            depth += level;
+        }
         (s.Cycle, s.CycleR, s.CycleBottom) = (code, level, depth);
         if (s.Position.Z < level - 1e-9)
             AddLinear(MoveKind.Rapid, s.Position with { Z = level }, line, s); // below R: up first

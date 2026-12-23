@@ -220,6 +220,14 @@ public partial class ToolCard : UserControl
         };
     }
 
+    /// <summary>Only when another one is chosen: they would flicker at every key.</summary>
+    private void ShowTypes()
+    {
+        var types = Types();
+        if (TypeList.ItemsSource is not List<ToolType> shown || !shown.Select(t => (t.Name, t.Chosen)).SequenceEqual(types.Select(t => (t.Name, t.Chosen))))
+            TypeList.ItemsSource = types;
+    }
+
     private void Type_Click(object sender, RoutedEventArgs e)
     {
         if (sender is not RadioButton { DataContext: ToolType type })
@@ -245,7 +253,7 @@ public partial class ToolCard : UserControl
             _wrong.Clear();
             ErrorText.Visibility = Visibility.Collapsed;
         }
-        TypeList.ItemsSource = Types();
+        ShowTypes();
         var turning = tool.Turning;
         bool insert = turning?.Kind == TurningToolKind.Insert, groove = turning?.Kind == TurningToolKind.Groove, thread = turning?.Kind == TurningToolKind.Thread;
         bool wire = tool.Shape == ToolShape.Wire, mill = turning is null && !wire, bar = turning is not null && TurningOutline.IsBar(turning);
@@ -295,7 +303,7 @@ public partial class ToolCard : UserControl
         Fill(WireBox, _inch ? [0.004, 0.006, 0.008, 0.01, 0.012] : [0.1, 0.15, 0.2, 0.25, 0.3, 0.35], tool.Diameter / Unit);
         Put(GapBox, tool.WireGap / Unit);
         PutText(CodeBox, SavedTool.Write(tool, _inch));
-        AbilitiesText.Text = turning is null ? wire ? T($"It cuts {N(2 * tool.CuttingRadius)} wide.") : "" : TurningOutline.Abilities(turning)?.Local ?? "";
+        AbilitiesText.Text = turning is null ? wire ? T($"The cut is {N(2 * tool.CuttingRadius)} {(_inch ? "in" : "mm")} wide.") : "" : TurningOutline.Abilities(turning)?.Local ?? "";
         if (turning?.HolderDoesNotFit == true)
             AbilitiesText.Text = T($"A {turning.Code} insert does not go into the holder {turning.Holder}.") + " " + AbilitiesText.Text;
         AbilitiesText.Visibility = Shown(AbilitiesText.Text.Length > 0);

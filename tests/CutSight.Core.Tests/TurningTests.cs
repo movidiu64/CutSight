@@ -50,6 +50,14 @@ public class TurningTests
     }
 
     [Fact]
+    public void A_round_takes_the_time_of_the_diameters_that_it_passes()
+    {
+        // A quarter from Ø30 to Ø40 about a centre at Ø40: its mean radius is 20 - 5 x 2 / pi, and at 200 m/min and 0.2 mm the feed is 40000 / (2 pi r).
+        var path = Run("G50 S5000\nT0101\nG96 S200 M3\nG0 X30. Z2.\nG1 Z-20. F0.2\nG2 X40. Z-25. R5.\n");
+        Assert.Equal(40000 / (2 * Math.PI * (20 - 10 / Math.PI)), path.Moves[^1].Feed, 0);
+    }
+
+    [Fact]
     public void Facing_takes_the_time_of_a_spindle_that_speeds_up()
     {
         // From Ø40 to the centre at 0.1 mm per turn: 200 turns. The speed is limited to 1000 below Ø20 (62.83 m/min): 100 turns in 0.1 min;

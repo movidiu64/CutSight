@@ -59,9 +59,10 @@ public static class TurningOutline
     {
         if (BackClearance(tool) is not double back || ApproachAngle(tool) is not double approach)
             return null;
+        if (back <= 0)
+            return "Only for facing: along the axis its other edge rubs.";
         LocalText shoulder = approach >= 90 ? "It cuts a square shoulder." : (LocalText)$"No square shoulder: its edge leaves a slope of {approach:0.#}°.";
-        return back <= 0 ? (LocalText)$"{shoulder} Only for facing: along the axis its other edge rubs."
-            : $"{shoulder} Behind it the contour can go down by {back:0.#}° at most.";
+        return $"{shoulder} Behind it the contour can go down by {back:0.#}° at most.";
     }
 
     public static IReadOnlyList<TurnPoint> Insert(TurningTool tool)

@@ -10,6 +10,8 @@
 //   --check            also run Messages -> Analyze
 //   --moves [A-B]      the moves of the tool centre, of all lines or of lines A to B (as shown in the editor)
 //   --programmed       with --moves: the path as programmed, before compensation
+//   --csv FILE         all moves as a table, arcs as arcs (centre and plane): as programmed, of the tool centre, of the other face
+//   --json FILE        the same with the messages; - instead of FILE prints only that
 //   --png FILE         a picture of the path; --view top (default), front, right, iso or lathe (Z to the right, X up; the default for a lathe)
 //
 // The exit code is 1 when the program has errors, 2 when it could not be read.
@@ -18,13 +20,14 @@ using System.Globalization;
 using System.IO.Compression;
 using CutSight.Core.Analysis;
 using CutSight.Core.Editing;
+using CutSight.Core.Export;
 using CutSight.Core.GCode;
 using CutSight.Core.Geometry;
 using CutSight.Core.Toolpaths;
 
 CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
 
-string? file = null, control = null, png = null, view = null;
+string? file = null, control = null, png = null, view = null, csv = null, json = null;
 bool check = false, moves = false, programmed = false;
 int from = 1, to = int.MaxValue;
 for (int i = 0; i < args.Length; i++)
@@ -36,6 +39,8 @@ for (int i = 0; i < args.Length; i++)
         {
             case "--control": control = Next(); break;
             case "--png": png = Next(); break;
+            case "--csv": csv = Next(); break;
+            case "--json": json = Next(); break;
             case "--view": view = Next(); break;
             case "--check": check = true; break;
             case "--programmed": programmed = true; break;
@@ -61,7 +66,7 @@ for (int i = 0; i < args.Length; i++)
     }
 }
 if (file is null)
-    return Fail("usage: dotnet run tools/inspect.cs -- program.nc [--control ID] [--check] [--moves [A-B]] [--programmed] [--png FILE] [--view top|front|right|iso|lathe]");
+    return Fail("usage: dotnet run tools/inspect.cs -- program.nc [--control ID] [--check] [--moves [A-B]] [--programmed] [--csv FILE] [--json FILE] [--png FILE] [--view top|front|right|iso|lathe]");
 if (!File.Exists(file))
     return Fail($"{file}: no such file");
 if (view is not (null or "top" or "front" or "right" or "iso" or "lathe"))
@@ -86,6 +91,15 @@ var path = Interpreter.Run(text, new InterpreterOptions
     NamedSubprogramSource = name => Beside([name]),
 });
 
+if (csv == "-" || json == "-")
+{
+    if (csv == "-")
+        MoveList.WriteCsv(Console.Out, path);
+    else
+        MoveList.WriteJson(Console.OpenStandardOutput(), path);
+    return path.Diagnostics.Any(d => d.Severity == DiagnosticSeverity.Error) ? 1 : 0;
+}
+
 view ??= path.IsTurning ? "lathe" : "top";
 Console.WriteLine($"control      {path.Dialect.Name}{(path.IsWireEdm ? ", wire EDM" : path.IsTurning ? ", X as a radius" : "")}{(path.InchUnits ? ", inch (shown in mm)" : "")}");
 Console.WriteLine($"lines        {path.LineCount}, {path.ProgrammedMoves.Count} moves programmed, {path.Moves.Count} of the tool centre");
@@ -108,13 +122,20 @@ if (moves)
     {
         if (m.Line + 1 < from || m.Line + 1 > to)
             continue;
-        string kind = m.Kind switch { MoveKind.Rapid => "G0", MoveKind.Linear => "G1", MoveKind.ArcClockwise => "G2", _ => "G3" };
-        string arc = m.IsArc ? $" centre {Point(m.Center)} {m.Plane}" : "";
-        string other = m.Other is { } o ? $" other face {Point(o.Start)} -> {Point(o.End)}" : m.Taper != 0 ? $" taper {m.Taper:0.###}" : "";
-        Console.WriteLine($"{m.Line + 1,5} {kind} {Point(m.Start)} -> {Point(m.End)}{arc}{other} F{m.Feed:0.###} T{m.Tool}"
-            + (m.Compensation == CutterCompensation.Off ? "" : $" {m.Compensation} r{m.CompensationRadius:0.###}")
-            + (m.IsCorner ? $" {m.Source}" : "") + (m.NotCutting ? " not cutting" : "") + (m.Frame is null ? "" : " tilted"));
+        Console.WriteLine(MoveList.Text(m));
     }
+}
+if (csv is not null)
+{
+    using var writer = new StreamWriter(csv);
+    MoveList.WriteCsv(writer, path);
+    Console.WriteLine($"table        {csv}");
+}
+if (json is not null)
+{
+    using var stream = File.Create(json);
+    MoveList.WriteJson(stream, path);
+    Console.WriteLine($"json         {json}");
 }
 if (png is not null)
 {
@@ -132,8 +153,6 @@ static int Fail(string message)
 }
 
 static string N(double v) => (Math.Abs(v) < 5e-5 ? 0 : v).ToString("0.####");
-
-static string Point(Vec3 p) => $"({N(p.X)}, {N(p.Y)}, {N(p.Z)})";
 
 static string Box(Bounds3 b) => b.IsEmpty ? "nothing" : $"X {N(b.Min.X)}..{N(b.Max.X)}  Y {N(b.Min.Y)}..{N(b.Max.Y)}  Z {N(b.Min.Z)}..{N(b.Max.Z)}";
 

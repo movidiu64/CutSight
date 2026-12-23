@@ -1,0 +1,27 @@
+checked      no, only recorded from CutSight: it shows a change, not that the moves are right
+control      Generic ISO / Fanuc
+warning      line 4 [General]: G20 / G21 belong in a block of their own (only G17–G19, G90, G91 may join them): with moves or other codes in it the machine may behave unexpectedly.
+info         line 8 [Assumption]: G43 / G44: the path shows the tool tip. The right length is assumed in the H register: the values in the control are not known here.
+programmed:
+    7 G0 (0, 0, 75) -> (10, 10, 75) S6000 T2
+    8 G0 (10, 10, 75) -> (10, 10, 25) S6000 T2
+    9 G0 (10, 10, 25) -> (10, 10, 2) S6000 T2
+   16 G1 (10, 10, 2) -> (10, 10, -1.5) F300 S6000 T2
+   17 G1 (10, 10, -1.5) -> (30, 10, -1.5) F800 S6000 T2
+   18 G1 (30, 10, -1.5) -> (30, 10, -3) F300 S6000 T2
+   19 G1 (30, 10, -3) -> (10, 10, -3) F800 S6000 T2
+   20 G0 (10, 10, -3) -> (10, 10, 2) S6000 T2
+   21 G0 (10, 10, 2) -> (10, 25, 2) S6000 T2
+   16 G1 (10, 25, 2) -> (10, 25, -1.5) F300 S6000 T2
+   17 G1 (10, 25, -1.5) -> (30, 25, -1.5) F800 S6000 T2
+   18 G1 (30, 25, -1.5) -> (30, 25, -3) F300 S6000 T2
+   19 G1 (30, 25, -3) -> (10, 25, -3) F800 S6000 T2
+   20 G0 (10, 25, -3) -> (10, 25, 2) S6000 T2
+   21 G0 (10, 25, 2) -> (10, 40, 2) S6000 T2
+   16 G1 (10, 40, 2) -> (10, 40, -1.5) F300 S6000 T2
+   17 G1 (10, 40, -1.5) -> (30, 40, -1.5) F800 S6000 T2
+   18 G1 (30, 40, -1.5) -> (30, 40, -3) F300 S6000 T2
+   19 G1 (30, 40, -3) -> (10, 40, -3) F800 S6000 T2
+   20 G0 (10, 40, -3) -> (10, 40, 2) S6000 T2
+   21 G0 (10, 40, 2) -> (10, 55, 2) S6000 T2
+   11 G0 (10, 55, 2) -> (10, 55, 50) S6000 T2

@@ -137,6 +137,15 @@ public class LatheToolTests
     }
 
     [Fact]
+    public void What_an_insert_reaches_is_said_in_words()
+    {
+        Assert.Equal("It cuts a square shoulder. Behind it the contour can go down by 32° at most.", TurningOutline.Abilities(Tool("DNMG150608 DDJNR2525M15"))!.ToString());
+        Assert.StartsWith("No square shoulder: its edge leaves a slope of 45°.", TurningOutline.Abilities(Tool("SNMG120408 PSSNR2525M12"))!.ToString(), StringComparison.Ordinal);
+        Assert.StartsWith("Only for facing", TurningOutline.Abilities(Tool("CNMG120408 PCKNR2525M12"))!.ToString(), StringComparison.Ordinal);
+        Assert.Null(TurningOutline.Abilities(Tool("GROOVE W3")));
+    }
+
+    [Fact]
     public void An_insert_that_does_not_go_into_its_holder_is_told()
     {
         Assert.False(Tool("DNMG150608 DDJNR2525M15").HolderDoesNotFit);

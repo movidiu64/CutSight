@@ -138,11 +138,11 @@ public sealed partial class Interpreter
         }
 
         /// <summary>The feed of a move of a lathe in mm/min: per revolution, times a speed that follows the diameter with G96.</summary>
-        private double TurningFeed(TurningMotion motion, Vec3 start, Vec3 end, int line)
+        private double TurningFeed(TurningMotion motion, MoveKind kind, Vec3 start, Vec3 end, Vec3 centre, int line)
         {
             if (motion.FeedPerTurn <= 0 && !motion.IsThread)
                 return Feed;
-            double feed = CutSight.Core.Toolpaths.Lathe.MinuteFeed(motion.IsThread ? motion with { FeedPerTurn = motion.Lead } : motion, Spindle, start.X, end.X);
+            double feed = CutSight.Core.Toolpaths.Lathe.MinuteFeed(motion.IsThread ? motion with { FeedPerTurn = motion.Lead } : motion, Spindle, kind, start, end, centre);
             if (feed <= 0 && Feed > 0)
             {
                 WarnOnce("g95-speed", line, "Feed per revolution (G99) without a spindle speed (S): the machine does not move; the feed is read as mm/min.");

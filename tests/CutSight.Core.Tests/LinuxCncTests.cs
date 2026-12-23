@@ -74,6 +74,8 @@ public class LinuxCncTests
         Assert.Contains("#<depth> has no value", Errors("G0 X#<depth>"));
         Assert.Equal(1, Value("#<_depth> + 1 - EXISTS[#<depth>]"));
         Assert.Equal(1, Value("EXISTS[#<depth>]", "#<depth> = 3"));
+        Assert.Equal(1, Value("EXISTS[#7]")); // a number is there, with a value or not
+        Assert.Equal(0, Value("EXISTS[#9999]"));
     }
 
     [Fact]
@@ -222,6 +224,34 @@ public class LinuxCncTests
     }
 
     [Fact]
+    public void Without_g98_or_g99_a_cycle_goes_back_to_r()
+    {
+        const string holes = "G0 X0 Y0 Z20\nF100\nG81 X10 Z-5 R2\nX20\nG80";
+        var path = Clean(holes);
+        Assert.Equal(2, path.Moves[^1].End.Z);
+        Assert.Contains(path.Diagnostics, d => d.Line == 2 && d.Kind == DiagnosticKind.Assumption && d.Message.Contains("G99 is assumed"));
+        var given = Clean("G98\n" + holes);
+        Assert.Equal(20, given.Moves[^1].End.Z);
+        Assert.DoesNotContain(given.Diagnostics, d => d.Message.Contains("G99 is assumed"));
+    }
+
+    [Fact]
+    public void G98_after_g99_goes_up_on_the_way_to_the_next_hole()
+    {
+        var path = Clean("G0 X0 Y0 Z20\nF100\nG99 G81 X10 Z-5 R2\nG98 X30\nG80");
+        var way = path.Moves.Where(m => m.Line == 3).ToList();
+        At(30, 0, 20, way[0].End);
+        At(30, 0, 2, way[1].End);
+    }
+
+    [Fact]
+    public void With_g91_and_g99_r_counts_from_where_the_cycles_began()
+    {
+        var path = Clean("G90 G0 X0 Y0 Z10\nF100\nG91 G99 G81 X5 Z-3 R-8\nX5 Z-3 R-8\nG80");
+        Assert.Equal([-1, -1], path.Moves.Where(m => !m.IsRapid).Select(m => m.End.Z)); // both from Z10
+    }
+
+    [Fact]
     public void Cycle_values_stay_until_another_code()
     {
         var path = Clean("G0 X0 Y0 Z20\nF100\nG99 G81 X10 Y0 Z-5 R2\nX20\nX30 Z-8\nG98 X40\nG80");
@@ -294,6 +324,17 @@ public class LinuxCncTests
         var path = Clean("G0 Z5\nG0 @10 ^30\nG1 ^90 F100\nG91 @5 ^90");
         At(0, 10, 5, path.Moves[^2].End);
         At(-15, 0, 5, path.Moves[^1].End);
+    }
+
+    [Fact]
+    public void Polar_repeats_of_a_cycle_go_round_the_circle()
+    {
+        var path = Clean("G90 G0 X10 Y0 Z5\nF100\nG91 G98 G81 ^90 Z-3 R-3 L3\nG80");
+        var holes = path.Moves.Where(m => !m.IsRapid).ToList();
+        Assert.Equal(3, holes.Count);
+        At(0, 10, -1, holes[0].End);
+        At(-10, 0, -1, holes[1].End);
+        At(0, -10, -1, holes[2].End);
     }
 
     [Fact]

@@ -20,6 +20,8 @@ While working on something, run only its tests:
 dotnet test tests/CutSight.Core.Tests -c Release --filter "FullyQualifiedName~HeidenhainPattern"
 ```
 
+- `ExpectedMovesTests` failed: it shows the moves that changed. If they were meant to, renew the files and check them again:
+  [tests/programs](../../../tests/programs/README.md).
 - `BridgeServerTests.Viewer_accepts_a_new_editor_after_a_disconnect` sometimes times out on Linux, on `main` too. The
   script says `known` when it is the only one that failed. Any other failure is real.
 - The branch part compares with `origin/main`: `git fetch origin main` first, with the whole history (`--unshallow`).

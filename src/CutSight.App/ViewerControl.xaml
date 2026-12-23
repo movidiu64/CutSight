@@ -1285,7 +1285,9 @@
                 <!-- The tools: opened from the menu, or from the pencil of an operation. -->
                 <Popup x:Name="ToolPopup" StaysOpen="False" AllowsTransparency="True">
                     <Border Style="{StaticResource BarCard}">
-                        <local:ToolCard x:Name="ToolCard" />
+                        <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto">
+                            <local:ToolCard x:Name="ToolCard" />
+                        </ScrollViewer>
                     </Border>
                 </Popup>
 

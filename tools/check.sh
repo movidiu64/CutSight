@@ -27,12 +27,12 @@ branch() {
   [ -z "$bad" ] || fail "commits not under the maintainer's name:"$'\n'"$bad"
   bad=$(git log --format='%h %(trailers:key=Co-Authored-By,key=Claude-Session,separator=%x20)' "$base..HEAD" | grep -iE 'claude|anthropic')
   [ -z "$bad" ] || fail "commit messages with Claude lines:"$'\n'"$bad"
-  # Only the kinds of files the project is made of. New programs belong in samples/.
+  # Only the kinds of files the project is made of. New programs belong in samples/ or tests/programs/.
   bad=$({ git diff --name-only --diff-filter=AR "$base"; git ls-files --others --exclude-standard; } | sort -u \
-    | grep -vE '\.(cs|cpp|h|rc|xaml|csproj|sln|props|json|po|md|txt|yml|sh|py|svg|ico|png)$|(^|/)(LICENSE|CMakeLists\.txt|\.git[a-z]+)$|^samples/|^site/.*\.(mdx|astro|css|ts|mjs|webp)$')
+    | grep -vE '\.(cs|cpp|h|rc|xaml|csproj|sln|props|json|po|md|txt|yml|sh|py|svg|ico|png)$|(^|/)(LICENSE|CMakeLists\.txt|\.git[a-z]+)$|^samples/|^tests/programs/|^site/.*\.(mdx|astro|css|ts|mjs|webp)$')
   [ -z "$bad" ] || fail "files that do not belong in the repository:"$'\n'"$bad"
-  bad=$({ git diff --name-only --diff-filter=AR "$base"; git ls-files --others --exclude-standard; } | sort -u | grep '^samples/')
-  [ -z "$bad" ] || say look "new samples: is their geometry invented?"$'\n'"$bad"
+  bad=$({ git diff --name-only --diff-filter=AR "$base"; git ls-files --others --exclude-standard; } | sort -u | grep -E '^(samples|tests/programs)/' | grep -vE '\.(txt|md)$')
+  [ -z "$bad" ] || say look "new programs: is their geometry invented?"$'\n'"$bad"
   if ! git diff --quiet "$base" -- src && git diff --quiet "$base" -- CHANGELOG.md; then
     say look "src changed, CHANGELOG.md did not: is there nothing the user sees?"
   fi

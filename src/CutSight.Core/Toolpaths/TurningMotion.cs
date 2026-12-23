@@ -55,13 +55,22 @@ public static class Lathe
     /// <summary>
     /// The feed in mm/min that gives a move the time it takes: with G96 the speed changes along it, and with it a feed per turn.
     /// </summary>
-    public static double MinuteFeed(TurningMotion motion, double speed, double fromRadius, double toRadius)
+    public static double MinuteFeed(TurningMotion motion, double speed, MoveKind kind, Vec3 start, Vec3 end, Vec3 centre)
     {
+        double turn = 0, from = Math.Atan2(start.X - centre.X, start.Z - centre.Z), round = Vec3.Distance(start, centre);
+        if (kind is MoveKind.ArcClockwise or MoveKind.ArcCounterClockwise)
+        {
+            // With X up and Z to the right, clockwise is where the angle gets smaller.
+            turn = Math.Atan2(end.X - centre.X, end.Z - centre.Z) - from;
+            turn = kind == MoveKind.ArcClockwise ? (turn >= -1e-9 ? turn - 2 * Math.PI : turn) : turn <= 1e-9 ? turn + 2 * Math.PI : turn;
+        }
+        double RadiusAt(double part) => turn == 0 ? start.X + (end.X - start.X) * part : centre.X + round * Math.Sin(from + turn * part);
+
         const int steps = 16;
         double turns = 0; // the mean of one over the speed
         for (int i = 0; i < steps; i++)
         {
-            double n = SpindleAt(motion, speed, fromRadius + (toRadius - fromRadius) * (i + 0.5) / steps);
+            double n = SpindleAt(motion, speed, RadiusAt((i + 0.5) / steps));
             if (n <= 0)
                 return 0;
             turns += 1 / n / steps;
