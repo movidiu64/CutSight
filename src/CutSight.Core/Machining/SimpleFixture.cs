@@ -15,6 +15,26 @@ public sealed record Vise(bool AlongX, double Top, double Width, double Thicknes
 {
     public bool IsValid => double.IsFinite(Top) && Width > 0 && Thickness > 0;
 
+    /// <summary>
+    /// What to say when the jaws stand beside the stock, or hold less than half of what they could: a wrong place of their middle.
+    /// A stock longer than the jaws is normal. Null when they hold it, or stand under it (<see cref="Jaws"/>).
+    /// </summary>
+    public LocalText? Misplaced(StockBox stock)
+    {
+        if (Jaws(stock) is not [var jaw, _])
+            return null;
+        var (from, to, min, max) = AlongX ? (jaw.Min.Y, jaw.Max.Y, stock.Min.Y, stock.Max.Y) : (jaw.Min.X, jaw.Max.X, stock.Min.X, stock.Max.X);
+        string axis = AlongX ? "Y" : "X";
+        double held = Math.Min(to, max) - Math.Max(from, min), could = Math.Min(Width, max - min);
+        // A round stock touches a jaw only at its middle.
+        double touch = (min + max) / 2;
+        if (held <= 1e-6 || (stock.Shape == StockShape.Cylinder && (touch < from || touch > to)))
+            return $"The jaws of the vise do not touch the stock: they go from {axis}{from:0.###} to {axis}{to:0.###} mm, the stock from {axis}{min:0.###} to {axis}{max:0.###} mm. Is the middle of the jaws right (C in the VISE comment)?";
+        return held < could / 2
+            ? (LocalText)$"The jaws of the vise hold only {held:0.###} mm of the stock, and could hold {could:0.###} mm: they go from {axis}{from:0.###} to {axis}{to:0.###} mm. Is the middle of the jaws right (C in the VISE comment)?"
+            : null;
+    }
+
     /// <summary>The two jaws on a stock; none when their top is not above its bottom.</summary>
     public IReadOnlyList<StockBox> Jaws(StockBox stock)
     {

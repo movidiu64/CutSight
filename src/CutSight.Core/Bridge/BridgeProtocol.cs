@@ -35,7 +35,8 @@ public sealed record OpenMessage(string Path) : BridgeMessage;
 /// One line for each: its zero-based number, a tab, the new text, with \r where that goes on a further line. The number
 /// alone, without a tab: the line is taken away.
 /// </param>
-public sealed record EditMessage(string Path, string Text, long Revision) : BridgeMessage
+/// <param name="Answer">The editor answers with an <see cref="EditedMessage"/>, and shows no window when it does nothing.</param>
+public sealed record EditMessage(string Path, string Text, long Revision, bool Answer = false) : BridgeMessage
 {
     public static EditMessage For(string path, IReadOnlyDictionary<int, string> lines, long revision) =>
         new(path, string.Concat(lines.OrderBy(l => l.Key).Select(l => FormattableString.Invariant($"{l.Key}\t{l.Value}\n"))), revision);
@@ -44,6 +45,14 @@ public sealed record EditMessage(string Path, string Text, long Revision) : Brid
         new(path, string.Concat(edit.Lines.Keys.Union(edit.Removed).Order().Select(l => edit.Removed.Contains(l)
             ? FormattableString.Invariant($"{l}\n") : FormattableString.Invariant($"{l}\t{edit.Lines[l].Replace('\n', '\r')}\n"))), revision);
 }
+
+/// <summary>
+/// What came of an <see cref="EditMessage"/> that asked for an answer (editor → viewer). When it was done, the changed document
+/// was sent before this.
+/// </summary>
+/// <param name="Revision">That of the edit.</param>
+/// <param name="Problem">Why nothing was done: "changed", "front" (another tab), "readonly", "characters" (the file cannot hold them); empty when it was done.</param>
+public sealed record EditedMessage(long Revision, string Problem = "") : BridgeMessage;
 
 /// <summary>The lines of the operation the tool or the caret is in, both included (viewer → editor); -1 for none.</summary>
 /// <param name="Colour">The operation's colour in the viewer, 0xRRGGBB.</param>
@@ -114,6 +123,12 @@ public static class BridgeProtocol
                     w.WriteString("path", m.Path);
                     w.WriteNumber("revision", m.Revision);
                     w.WriteString("text", m.Text);
+                    if (m.Answer) w.WriteBoolean("answer", true);
+                    break;
+                case EditedMessage m:
+                    w.WriteString("type", "edited");
+                    w.WriteNumber("revision", m.Revision);
+                    w.WriteString("problem", m.Problem);
                     break;
                 case OperationMessage m:
                     w.WriteString("type", "operation");
@@ -176,7 +191,9 @@ public static class BridgeProtocol
                 "goto" => new GotoMessage(GetInt(root, "line"),
                     root.TryGetProperty("follow", out var follow) && follow.ValueKind == JsonValueKind.True),
                 "open" => new OpenMessage(GetString(root, "path")),
-                "edit" => new EditMessage(GetString(root, "path"), GetString(root, "text"), Revision(root)),
+                "edit" => new EditMessage(GetString(root, "path"), GetString(root, "text"), Revision(root),
+                    root.TryGetProperty("answer", out var answer) && answer.ValueKind == JsonValueKind.True),
+                "edited" => new EditedMessage(Revision(root), GetString(root, "problem")),
                 "operation" => new OperationMessage(GetString(root, "path"), GetInt(root, "first"), GetInt(root, "last"),
                     GetInt(root, "colour"), GetString(root, "text"), Revision(root)),
                 "diagnostics" when root.TryGetProperty("items", out var items) && items.ValueKind == JsonValueKind.Array

@@ -118,6 +118,18 @@ public class RemoteTests
     }
 
     [Fact(Timeout = Limit)]
+    public async Task The_comments_are_explained_without_a_viewer()
+    {
+        await using var asker = new Asker(new ToolHost(new RemoteClient(NewPipe()), new Version(1, 0, 0), () => true, () => Assert.Fail("started")));
+        await StartAsync(asker);
+        var vise = (await asker.AskAsync("tools/call", """{"name":"settings_help","arguments":{"word":"vise"}}"""))["result"]!;
+        Assert.Contains("VISE Y Z-12", (string?)vise["content"]![0]!["text"]);
+        var none = (await asker.AskAsync("tools/call", """{"name":"settings_help","arguments":{"word":"tailstock"}}"""))["result"]!;
+        Assert.True((bool?)none["isError"]);
+        Assert.Contains("STOCK, VISE", (string?)none["content"]![0]!["text"]);
+    }
+
+    [Fact(Timeout = Limit)]
     public async Task Nothing_is_done_until_the_user_allows_it()
     {
         string pipe = NewPipe();

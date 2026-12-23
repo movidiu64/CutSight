@@ -114,6 +114,10 @@ public partial class ViewerControl
             notes.Add(new Diagnostic(0, DiagnosticSeverity.Warning, _stock is null ? "The vise is not checked: it is placed by the stock, and there is none."
                 : (LocalText)$"The vise is not checked: the top of its jaws, Z{vise.Top:0.###} mm, is not above the bottom of the stock, Z{_stock.Min.Z:0.###} mm."));
         }
+        else if (_stock is not null && clamping.Vise?.Misplaced(_stock) is { } misplaced)
+        {
+            notes.Add(new Diagnostic(0, DiagnosticSeverity.Warning, misplaced));
+        }
         _fixtureMessages = notes;
         ShowMessages();
         if (_fixture is null)

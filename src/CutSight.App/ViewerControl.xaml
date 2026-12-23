@@ -527,7 +527,12 @@
                             <CheckBox x:Name="AllowToolsCheck" Click="AllowTools_Click">
                                 <TextBlock Text="{l:T 'Let AI programs of this computer use CutSight'}" TextWrapping="Wrap" />
                             </CheckBox>
-                            <TextBlock Text="{l:T 'Claude, for example, can then open a program, move the simulation, read the program and its messages, and take pictures of this window. It cannot change a program. What it reads goes to its AI service. CutSight itself opens nothing to the network.'}"
+                            <TextBlock Text="{l:T 'Claude, for example, can then open a program, move the simulation, read the program and its messages, and take pictures of this window. What it reads goes to its AI service. CutSight itself opens nothing to the network.'}"
+                                       FontSize="11" Opacity="0.7" TextWrapping="Wrap" Margin="0,3,0,6" />
+                            <CheckBox x:Name="AllowToolEditsCheck" Click="AllowToolEdits_Click">
+                                <TextBlock Text="{l:T 'Let them also change the program in Notepad++'}" TextWrapping="Wrap" />
+                            </CheckBox>
+                            <TextBlock Text="{l:T 'The lines change in the tab that is open, and one Undo takes a change back. The file stays as it is until you save it. Check each change before you run the program.'}"
                                        FontSize="11" Opacity="0.7" TextWrapping="Wrap" Margin="0,3,0,6" />
                             <Button x:Name="CopyToolsButton" Content="{l:T 'Copy the connection'}" Click="CopyTools_Click" HorizontalAlignment="Left" Padding="8,3"
                                     ToolTip="{l:T 'The entry for the MCP settings of the AI program'}" />

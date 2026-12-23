@@ -1781,10 +1781,14 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
                 break;
             case DocumentMessage document:
                 _selectedLast = -1;
+                _documentCame?.Invoke(document.Path);
                 _editorRevision = document.Revision;
                 _lastSent = null;
                 _lastOperation = null;
                 Load(document.Text, string.IsNullOrEmpty(document.Path) ? null : document.Path, document.TooLarge);
+                break;
+            case EditedMessage edited:
+                _editAnswered?.Invoke(edited);
                 break;
             case SelectionMessage selection:
                 _highlightLine = selection.First;

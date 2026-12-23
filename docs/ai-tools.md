@@ -20,15 +20,18 @@ An AI program on the same computer, such as Claude Desktop or Claude Code, can u
 
    If the file has an `mcpServers` part already, add only the `"cutsight"` entry to it.
 3. Start the AI program again.
+4. Only if you want the AI to change programs too: **Let them also change the program in Notepad++**, under the first setting. It is off until you tick it, and works at once.
 
 ## What it can do
 
 | Tool | What it does |
 |---|---|
-| `status` | The open program, how it was read, sizes, time, number of messages, what was checked and what was not, the stock, where the simulation is |
-| `open_program` | Opens an NC program of this computer, and starts CutSight if it is not open |
+| `status` | The open program, how it was read, sizes, time, number of messages, what was checked and what was not, the stock, where the simulation is; whether the text is the one of Notepad++, and whether the file on the disk is the same |
+| `open_program` | Opens an NC program of this computer, and starts CutSight if it is not open. With Notepad++, it answers for the text in its tab, also when the file was changed since |
 | `messages` | Errors, warnings, assumptions and codes not simulated, with their lines |
 | `program_lines` | The text of the program, also what is not saved yet in Notepad++ |
+| `settings_help` | The [`CUTSIGHT` comments](settings-in-comments.md) for stock, vise, tools and so on, with their letters, units and examples; all, or one such as `VISE` |
+| `edit_lines` | Replaces, adds or takes away lines of the open program, in Notepad++. Off until you allow it (step 4) |
 | `operations` | The operations with tool, lines, time and lengths |
 | `simulate` | Puts the tool at a line, a time, the start or the end, or one move further or back |
 | `show` | The view (top, front, …), direction, zoom, stock on or off, a section across X, Y or Z, the path of one operation only |
@@ -42,14 +45,17 @@ Lines are counted from 1 and lengths are millimetres, also for inch programs.
 
 ## What it cannot do
 
-- It cannot change a program or write a file. Changes stay with you, in Notepad++.
+- It cannot write a file, nor save one. That stays with you, in Notepad++.
+- It cannot change a program unless you allow it. Then `edit_lines` changes lines in the Notepad++ tab that is in front, and one Undo takes back the whole change. It has to name the old text of the lines too. When that is not what they say, when you typed something meanwhile, when the file is read-only or when Notepad++ is not there, nothing changes and the AI is told why.
 - `open_program` takes only files that are NC programs by their name (`.nc`, `.iso`, `.h`, …, or a number such as `O1001`), on a drive of this computer. `compare` takes `.stl` files too.
 - Nothing listens on the network. The AI program starts `CutSight.exe --mcp` itself and talks to it directly; that process reaches the window through a named pipe that only programs of the same Windows user can open.
 
 **What it reads leaves the computer if the AI does.** CutSight sends nothing by itself, but an AI program passes messages, lines and pictures on to its service. Leave this off for programs that must not get there.
 
+**Read each change before the program runs.** An AI can write a wrong number as easily as a right one, and one Undo is all it takes to be back.
+
 A simulation is not a proof. What an AI says about a program needs the same check at the machine as before.
 
 ## For developers
 
-`CutSight.exe --mcp` → `ToolHost` (the protocol, with the official C# SDK) → `RemoteClient` ══ pipe `CutSight.Remote.v1.<session id>` ══ `RemoteServer` in the viewer → `ViewerControl.Remote.cs`. The tools are described in `ViewerTools`. On the pipe there is one connection for each tool, with one line of JSON each way: `{"tool":"simulate","arguments":{"line":12}}`, answered by `{"text":"…","picture":"<PNG, base64>","failed":true}`, the last two only when they apply. With several viewers open, the first one answers.
+`CutSight.exe --mcp` → `ToolHost` (the protocol, with the official C# SDK) → `RemoteClient` ══ pipe `CutSight.Remote.v1.<session id>` ══ `RemoteServer` in the viewer → `ViewerControl.Remote.cs`. The tools are described in `ViewerTools`. `settings_help` is answered by `ToolHost` itself, with the text of [settings-in-comments.md](settings-in-comments.md) (`SettingsHelp`). On the pipe there is one connection for each tool, with one line of JSON each way: `{"tool":"simulate","arguments":{"line":12}}`, answered by `{"text":"…","picture":"<PNG, base64>","failed":true}`, the last two only when they apply. With several viewers open, the first one answers.

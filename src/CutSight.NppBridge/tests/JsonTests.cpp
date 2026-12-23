@@ -86,6 +86,10 @@ int main() {
     CHECK(edit && edit->lines.size() == 2 && edit->lines[1].first == 12 && edit->lines[1].second == "");
     edit = ReadEdit(R"({"type":"edit","path":"a.nc","revision":7,"text":"1\tO1\r(A)\n4\n9\tX\n"})");
     CHECK(edit && edit->lines.size() == 3 && edit->lines[0].second == "O1\r(A)" && !edit->lines[1].second && edit->lines[2].first == 9);
+    CHECK(edit && !edit->answer);
+    edit = ReadEdit(R"({"type":"edit","path":"a.nc","revision":7,"text":"4\n","answer":true})");
+    CHECK(edit && edit->answer);
+    CHECK(Edited(7, "readonly") == R"({"type":"edited","revision":7,"problem":"readonly"})");
     CHECK(!ReadEdit(R"({"type":"edit","path":"a.nc","revision":7,"text":"3a\n"})"));
     CHECK(!ReadEdit(R"({"type":"edit","path":"a.nc","revision":7,"text":"3\ta\n3\tb\n"})"));
     CHECK(!ReadEdit(R"({"type":"edit","path":"a.nc","revision":7,"text":"3\ta"})"));
