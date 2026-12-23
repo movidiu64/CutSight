@@ -1,0 +1,162 @@
+using System.IO;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
+using CutSight.Core.Remote;
+using CutSight.Core.Updates;
+
+namespace CutSight.App;
+
+/// <summary>
+/// Pictures of the bar, the panels, the menus and the cards, without the 3D view: they need no graphics card, so a change
+/// of the interface can be looked at from a build machine, and a mistake in the XAML shows there.
+/// </summary>
+public partial class ViewerControl
+{
+    internal static async void SavePictures(string? file, string folder, string? language)
+    {
+        int result = 1;
+        try
+        {
+            Directory.CreateDirectory(folder);
+            var viewer = new ViewerControl(file, new ViewerSettings { Temporary = true, Language = language, ShowStock = true });
+            ((Panel)viewer.View.Parent).Children.Remove(viewer.View); // nothing is drawn in it here
+            var window = new Window { Width = 1500, Height = 900, Content = viewer, WindowStartupLocation = WindowStartupLocation.CenterScreen };
+            window.Show();
+            await viewer.SavePictures(folder);
+            window.Close();
+            await viewer.DisposeAsync();
+            result = 0;
+        }
+        catch (Exception ex)
+        {
+            await File.WriteAllTextAsync(Path.Combine(folder, "error.txt"), ex.ToString());
+        }
+        Application.Current.Shutdown(result);
+    }
+
+    private async Task SavePictures(string folder)
+    {
+        for (int i = 0; i < 100 && (_parseCancel is not null || (_stock is not null && _finalStock is null)); i++)
+            await Task.Delay(100);
+        await Task.Delay(500);
+        // A line is chosen only by the user or the editor: otherwise the caret jumps in Notepad++ while typing.
+        if (_highlightLine >= 0 || DiagnosticsList.SelectedItem is not null)
+            throw new InvalidOperationException($"line {_highlightLine + 1} was chosen by itself");
+        DrawViewCube();
+        await Save(this, "viewer");
+
+        foreach (var (name, button) in new (string, ButtonBase)[]
+            { ("file", FileMenuButton), ("edit", EditMenuButton), ("display", DisplayMenuButton), ("control", ControlMenuButton) })
+        {
+            var menu = button.ContextMenu;
+            menu.PlacementTarget = button;
+            menu.IsOpen = true;
+            await Save(menu, "menu-" + name);
+            menu.IsOpen = false;
+        }
+        foreach (var (name, popup) in new[] { ("settings", SettingsPopup), ("stock", StockPopup), ("machine", SetupPopup), ("dxf", DxfPopup) })
+        {
+            popup.IsOpen = true;
+            await Save((FrameworkElement)popup.Child, "card-" + name);
+            if (popup.Child is Decorator { Child: ScrollViewer { ScrollableHeight: > 0 } scroll })
+            {
+                scroll.ScrollToEnd();
+                await Save((FrameworkElement)popup.Child, "card-" + name + "-end");
+            }
+            popup.IsOpen = false;
+        }
+        // The longest texts of an update, and a download half way.
+        _update = new Release("", new Version(9, 9, 9), "", DateTimeOffset.Now, "", []);
+        Fail("The folder of CutSight cannot be written without administrator rights. Download the version from its page and copy it there.");
+        ShowUpdate();
+        UpdateProgress.Visibility = Visibility.Visible;
+        UpdateProgress.Value = 0.5;
+        SettingsPopup.IsOpen = true;
+        await Save((FrameworkElement)SettingsPopup.Child, "card-settings-update");
+        SettingsScroll.ScrollToEnd();
+        await Save((FrameworkElement)SettingsPopup.Child, "card-settings-update-end");
+        SettingsPopup.IsOpen = false;
+        if (_toolpath.IsWireEdm)
+        {
+            WireToggle.IsChecked = true;
+            Wire_Click(this, new RoutedEventArgs());
+            await Save(InfoPanel, "panel-wire");
+        }
+        MeasureButton.IsChecked = true;
+        MeasureButton_Click(this, new RoutedEventArgs());
+        await Save(InfoPanel, "panel-measure");
+        foreach (var tool in Enum.GetValues<EditTool>())
+        {
+            EditCard.Open(tool);
+            UpdateEditCard();
+            await Task.Delay(1500);
+            await Save(EditCard, "edit-" + tool.ToString().ToLowerInvariant());
+        }
+        EditCard.Close();
+        await File.WriteAllTextAsync(Path.Combine(folder, "tools.txt"), await TryTools());
+        _settings.InterfaceScale = 1.3;
+        ApplyScale();
+        await Save(this, "viewer-130");
+
+        async Task Save(FrameworkElement what, string name)
+        {
+            await Task.Delay(300);
+            what.UpdateLayout();
+            if (what.ActualWidth == 0 || what.ActualHeight == 0)
+                throw new InvalidOperationException($"{name} has no size");
+            await File.WriteAllBytesAsync(Path.Combine(folder, name + ".png"), Png(PictureOf(what)));
+        }
+    }
+
+    /// <summary>What the tools for AI programs answer about this program; they have no 3D view here to take a picture of.</summary>
+    private async Task<string> TryTools()
+    {
+        int line = _toolpath.Moves[_toolpath.Moves.Count / 2].Line + 1;
+        var answers = new System.Text.StringBuilder();
+        foreach (var (tool, arguments) in new[]
+        {
+            (ViewerTools.Status, "{}"), (ViewerTools.Messages, """{"least":"warning"}"""), (ViewerTools.Operations, "{}"),
+            (ViewerTools.Lines, """{"first":1,"last":5}"""), (ViewerTools.Simulate, $$"""{"line":{{line}}}"""),
+            (ViewerTools.Simulate, """{"to":"previous"}"""), (ViewerTools.Show, """{"view":"left","stock":true}"""), (ViewerTools.Simulate, """{"to":"off"}"""),
+        })
+        {
+            using var json = System.Text.Json.JsonDocument.Parse(arguments);
+            var answer = await RunTool(new RemoteRequest(tool, json.RootElement.Clone()));
+            if (answer.Failed)
+                throw new InvalidOperationException($"{tool} {arguments}: {answer.Text}");
+            answers.Append($"==== {tool} {arguments}\n{answer.Text}\n");
+        }
+        return answers.ToString();
+    }
+
+    /// <summary>What a control shows, without what the graphics card draws in it.</summary>
+    private static BitmapSource PictureOf(FrameworkElement what, double scale = 1)
+    {
+        double width = what.ActualWidth * scale, height = what.ActualHeight * scale;
+        // Drawn through a brush: a visual keeps its place in its parent otherwise.
+        var drawing = new DrawingVisual();
+        using (var context = drawing.RenderOpen())
+        {
+            var area = new Rect(0, 0, Math.Ceiling(width), Math.Ceiling(height));
+            context.DrawRectangle(new SolidColorBrush(Color.FromRgb(0x1E, 0x22, 0x2A)), null, area);
+            context.PushTransform(new ScaleTransform(scale, scale));
+            context.DrawRectangle(new VisualBrush(what) { Stretch = Stretch.None, AlignmentX = AlignmentX.Left, AlignmentY = AlignmentY.Top }, null,
+                new Rect(0, 0, Math.Ceiling(what.ActualWidth), Math.Ceiling(what.ActualHeight)));
+        }
+        var picture = new RenderTargetBitmap((int)Math.Ceiling(width), (int)Math.Ceiling(height), 96, 96, PixelFormats.Pbgra32);
+        picture.Render(drawing);
+        return picture;
+    }
+
+    private static byte[] Png(BitmapSource picture)
+    {
+        var encoder = new PngBitmapEncoder();
+        encoder.Frames.Add(BitmapFrame.Create(picture));
+        using var file = new MemoryStream();
+        encoder.Save(file);
+        return file.ToArray();
+    }
+}

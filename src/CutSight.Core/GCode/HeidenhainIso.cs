@@ -1,0 +1,321 @@
+using System.Globalization;
+using System.Text.RegularExpressions;
+using CutSight.Core.Geometry;
+
+namespace CutSight.Core.GCode;
+
+/// <summary>
+/// What a Heidenhain ISO program sets outside its blocks: Q parameters per line, the blank
+/// (G30 / G31, in the program's units; null when a corner is missing or not in plain numbers), labels.
+/// </summary>
+public sealed record HeidenhainSetup(
+    IReadOnlyDictionary<int, IReadOnlyDictionary<int, double>> ParametersByLine,
+    Vec3? BlankMin,
+    Vec3? BlankMax)
+{
+    /// <summary>Label number → line of its G98 L… definition.</summary>
+    public IReadOnlyDictionary<int, int> Labels { get; init; } = new Dictionary<int, int>();
+
+    /// <summary>Q n = ±Q m in a cycle definition line: set from the other parameter when the line runs.</summary>
+    public IReadOnlyDictionary<int, IReadOnlyDictionary<int, (int Source, bool Negative)>> ParameterReferences { get; init; } =
+        new Dictionary<int, IReadOnlyDictionary<int, (int Source, bool Negative)>>();
+
+    /// <summary>The contour of the SL cycles, per line: G37 (cycle 14) with labels; SEL CONTOUR and CONTOUR DEF in Klartext.</summary>
+    internal IReadOnlyDictionary<int, ContourChoice> Contours { get; init; } = new Dictionary<int, ContourChoice>();
+
+    /// <summary>Lines left out, with the reason (FN jumps, program calls…).</summary>
+    public IReadOnlyDictionary<int, LocalText> NotSimulated { get; init; } = new Dictionary<int, LocalText>();
+
+    /// <summary>Klartext: the words of a line that are incremental, whatever G90 / G91 says.</summary>
+    public IReadOnlyDictionary<int, string> IncrementalByLine { get; init; } = new Dictionary<int, string>();
+
+    /// <summary>Klartext APPR / DEP: how the contour is approached or left.</summary>
+    public IReadOnlyDictionary<int, HeidenhainLead> LeadsByLine { get; init; } = new Dictionary<int, HeidenhainLead>();
+
+    /// <summary>PLANE: the tilted working plane from this line on.</summary>
+    internal IReadOnlyDictionary<int, PlaneFunction> Planes { get; init; } = new Dictionary<int, PlaneFunction>();
+
+    /// <summary>What else the lines of a Klartext program say; null in ISO.</summary>
+    internal KlartextNotes? Klartext { get; init; }
+
+    internal HeidenhainSetup With(KlartextNotes notes)
+    {
+        var left = new Dictionary<int, LocalText>(notes.NotSimulated);
+        foreach (var (line, why) in NotSimulated)
+            left.TryAdd(line, why);
+        var contours = new Dictionary<int, ContourChoice>(notes.Contours);
+        foreach (var (line, contour) in Contours)
+            contours.TryAdd(line, contour);
+        return this with { NotSimulated = left, IncrementalByLine = notes.Incremental, LeadsByLine = notes.Leads, Contours = contours, Planes = Planes.Count > 0 ? Planes : notes.Planes, Klartext = notes };
+    }
+}
+
+/// <summary>
+/// Heidenhain ISO words the G-code lexer does not know, rewritten or taken out of the lines
+/// before they are read: the "%name G71" start and "N99999999 %name" end, the " *" block end
+/// and "~" continuation of files saved on the control, cycle names after G2xx, Q parameter
+/// assignments (Q200=2 per line; Q1 = formula and the FN functions D00–D08 and D13 as macro
+/// assignments to #100000 + n; the jumps D09–D12 as IF … GOTO to the label's block), Q in coordinates (Z-Q5), label calls (L1,2), bare mirror axes (G28 X) and
+/// the blank (G30 / G31 = BLK FORM).
+/// </summary>
+public static class HeidenhainIsoReader
+{
+    /// <summary>Q n is read as the macro variable #(QBase + n).</summary>
+    public const int QBase = 100000;
+
+    /// <summary>A label G98 L n gets the block number LabelBase + n, so FN jumps (D09–D12) can GOTO it.</summary>
+    public const int LabelBase = 900000;
+
+    /// <summary>What Q… = FMAX stands for in a cycle's feeds: the highest feed the control takes.</summary>
+    public const double MaxFeed = 99999;
+
+    /// <summary>
+    /// The key, in the line's parameters, of P0<i>n</i> of an older cycle (G83 P01 … P05): out of
+    /// the range of Q numbers, so it never changes a Q parameter.
+    /// </summary>
+    public static int OldCycleParameter(int n) => -100 - n;
+
+    private const RegexOptions Options = RegexOptions.IgnoreCase | RegexOptions.CultureInvariant;
+    private const string Number = @"[+-]?(?:\d+\.?\d*|\.\d+)";
+
+    private static readonly Regex StartOrEnd = new(@"^\s*(?:N\s*\d+\s*)?%[^\s*;]*", Options);
+    private static readonly Regex ProgramCall = new(@"%[^\s*;]+", Options);
+    private static readonly Regex Assignment = new(@"\bQ\s*(\d+)\s*=\s*(" + Number + ")", Options);
+    private static readonly Regex Formula = new(@"^\s*(N\s*\d+\s*)?Q\s*(\d+)\s*=\s*(.+?)\s*$", Options);
+    private static readonly Regex PlainNumber = new(@"^" + Number + "$", Options);
+    private static readonly Regex Fn = new(@"^\s*(N\s*\d+\s*)?D\s*(\d+)\s+Q\s*(\d+)\s+P\s*0?1\s+(\S+)(?:\s+P\s*0?2\s+(\S+))?(?:\s+P\s*0?3\s+(\S+))?\s*$", Options);
+    private static readonly Regex FnJump = new(@"^\s*(N\s*\d+\s*)?D\s*0*(9|1[012])\s+P\s*0?1\s+(\S+)\s+P\s*0?2\s+(\S+)\s+P\s*0?3\s+(\d+)\s*$", Options);
+    private static readonly Regex LeadingSequence = new(@"^\s*N\s*\d+", Options);
+    private static readonly Regex FnAny = new(@"^\s*(N\s*\d+\s*)?D\s*\d+\b", Options);
+    private static readonly Regex QOperand = new(@"^([+-]?)\s*Q\s*(\d+)$", Options);
+    private static readonly Regex QInWord = new(@"\b([XYZIJKRFHSABC])\s*([+-]?)\s*Q\s*(\d+)", Options);
+    private static readonly Regex CycleName = new(@"\b(G\s*0*2\d\d)\b((?:\s+[A-Z][A-Z_]+)+)", Options);
+    private static readonly Regex MirrorBlock = new(@"\bG\s*0*28\b", Options);
+    private static readonly Regex BareAxis = new(@"\b([XYZ])(?=\s|$)", Options);
+    private static readonly Regex LabelCall = new(@"\bL\s*(\d+)\s*,\s*(\d+)", Options);
+    private static readonly Regex LabelDefinition = new(@"\bG\s*0*98\s*L\s*(\d+)\b", Options);
+    private static readonly Regex ContourList = new(@"\bG\s*0*37\b(.*)$", Options);
+    private static readonly Regex ContourLabel = new(@"\bP\s*\d+\s+(\d+)", Options);
+    private static readonly Regex Blank = new(@"\bG\s*0*3([01])\b", Options);
+    private static readonly Regex BlankAxis = new(@"\b(I?)([XYZ])\s*(" + Number + @")(?=\s|$|I?[XYZ])", Options);
+    private static readonly Regex Incremental = new(@"\bG\s*0*91\b", Options);
+    private static readonly Regex QReference = new(@"\bQ\s*(\d+)\s*=\s*([+-]?)\s*Q\s*(\d+)", Options);
+    private static readonly Regex NamedValue = new(@"\bQ\s*(\d+)\s*=\s*(FMAX|FAUTO|FU|FZ|PREDEF)\b(\s*[+-]?[\d.]+)?", Options);
+    private static readonly Regex OldCycle = new(@"\bG\s*0*8[3-6]\b", Options);
+    private static readonly Regex OldParameter = new(@"\bP\s*0?([1-9])\s+F?\s*(" + Number + ")", Options);
+
+    public static HeidenhainSetup Read(string[] lines)
+    {
+        var parameters = new Dictionary<int, IReadOnlyDictionary<int, double>>();
+        var labels = new Dictionary<int, int>();
+        var notSimulated = new Dictionary<int, LocalText>();
+        var parameterReferences = new Dictionary<int, IReadOnlyDictionary<int, (int Source, bool Negative)>>();
+        var contours = new Dictionary<int, ContourChoice>();
+        var planes = new Dictionary<int, PlaneFunction>();
+        Vec3? min = null, max = null;
+        var c = CultureInfo.InvariantCulture;
+
+        for (int i = 0; i < lines.Length; i++)
+        {
+            try
+            {
+                var (code, comment) = Split(lines[i]);
+                code = code.Replace('~', ' ').Replace(':', ' ').TrimEnd(); // G79:G01 …: a cycle call and a move in one block
+                if (code.EndsWith('*'))
+                    code = code[..^1];
+                if (code.Contains('%'))
+                {
+                    if (StartOrEnd.IsMatch(code))
+                    {
+                        code = StartOrEnd.Replace(code, " ");
+                    }
+                    if (ProgramCall.IsMatch(code))
+                    {
+                        notSimulated[i] = "Program calls (%name) are not simulated: the called program is left out.";
+                        code = ProgramCall.Replace(code, " ");
+                    }
+                }
+
+                if (PlaneFunction.Read(code) is { } plane)
+                {
+                    planes[i] = plane;
+                    lines[i] = comment;
+                    continue;
+                }
+                var contour = ContourList.Match(code);
+                if (contour.Success)
+                {
+                    // G37 P01 1 P02 5 …: the label numbers of the subcontours.
+                    var labelNumbers = ContourLabel.Matches(contour.Groups[1].Value).Select(m => int.Parse(m.Groups[1].Value, c)).ToList();
+                    if (labelNumbers.Count > 0)
+                        contours[i] = new ContourChoice(labelNumbers);
+                    lines[i] = code[..contour.Groups[1].Index] + comment;
+                    continue;
+                }
+
+                var blank = Blank.Match(code);
+                if (blank.Success)
+                {
+                    // G30 = BLK FORM min point, G31 = max point (with G91, or IX in Klartext, from the min point).
+                    bool isMax = blank.Groups[1].Value == "1";
+                    var from = min ?? new Vec3(double.NaN, double.NaN, double.NaN);
+                    bool allIncremental = isMax && Incremental.IsMatch(code);
+                    double x = double.NaN, y = double.NaN, z = double.NaN; // a word missing, or a Q parameter: no blank
+                    foreach (Match m in BlankAxis.Matches(code))
+                    {
+                        double v = double.Parse(m.Groups[3].Value, c);
+                        bool incremental = isMax && (allIncremental || m.Groups[1].Length > 0);
+                        switch (char.ToUpperInvariant(m.Groups[2].Value[0]))
+                        {
+                            case 'X': x = incremental ? from.X + v : v; break;
+                            case 'Y': y = incremental ? from.Y + v : v; break;
+                            default: z = incremental ? from.Z + v : v; break;
+                        }
+                    }
+                    Vec3? corner = double.IsFinite(x + y + z) ? new Vec3(x, y, z) : null;
+                    if (isMax) max = corner;
+                    else min = corner;
+                    lines[i] = comment;
+                    continue;
+                }
+
+                // FN functions: D00 Q1 P01 a (P02 b): Q1 = a, a + b, a − b, a × b, a ÷ b, √a, sin, cos, √(a²+b²).
+                var fn = Fn.Match(code);
+                if (fn.Success)
+                {
+                    string a = Operand(fn.Groups[4].Value), b = fn.Groups[5].Success ? Operand(fn.Groups[5].Value) : "[0]";
+                    string? expression = int.Parse(fn.Groups[2].Value, c) switch
+                    {
+                        0 => a,
+                        1 => $"{a}+{b}",
+                        2 => $"{a}-{b}",
+                        3 => $"{a}*{b}",
+                        4 => $"{a}/{b}",
+                        5 => $"SQRT[{a}]",
+                        6 => $"SIN[{a}]",
+                        7 => $"COS[{a}]",
+                        8 => $"SQRT[{a}*{a}+{b}*{b}]",
+                        13 => $"ATAN[{a}]/[{b}]",
+                        _ => null,
+                    };
+                    if (expression is not null)
+                    {
+                        lines[i] = $"{fn.Groups[1].Value}#{QBase + int.Parse(fn.Groups[3].Value, c)}=[{expression}]" + Comment(comment);
+                        continue;
+                    }
+                }
+                // D09–D12: IF P01 = / ≠ / > / < P02, jump to label P03 (labels carry the block number LabelBase + n).
+                var jump = FnJump.Match(code);
+                if (jump.Success)
+                {
+                    string op = int.Parse(jump.Groups[2].Value, c) switch { 9 => "EQ", 10 => "NE", 11 => "GT", _ => "LT" };
+                    string a = Operand(jump.Groups[3].Value), b = Operand(jump.Groups[4].Value);
+                    int target = LabelBase + int.Parse(jump.Groups[5].Value, c);
+                    lines[i] = $"{jump.Groups[1].Value}IF[{a} {op} {b}]GOTO{target}" + Comment(comment);
+                    continue;
+                }
+                if (FnAny.IsMatch(code))
+                {
+                    notSimulated[i] = "This FN function (D…) is not simulated: the line is left out.";
+                    lines[i] = Comment(comment);
+                    continue;
+                }
+
+                // Q253=FMAX, Q207=FAUTO …: a feed by name. FAUTO is the feed of the tool call, as 0 is here.
+                code = NamedValue.Replace(code, m =>
+                {
+                    string name = m.Groups[2].Value.ToUpperInvariant();
+                    if (name is "FMAX" or "FAUTO")
+                        return $"Q{m.Groups[1].Value}={(name == "FMAX" ? MaxFeed : 0).ToString(c)}";
+                    notSimulated[i] = name == "PREDEF"
+                        ? (LocalText)$"Q{m.Groups[1].Value}=PREDEF: GLOBAL DEF is not read, the value is taken as 0."
+                        : $"Q{m.Groups[1].Value}={name}: a feed per turn or tooth is not read here; the feed in force is taken.";
+                    return $"Q{m.Groups[1].Value}=0";
+                });
+
+                // Q1 = formula on a line of its own (a plain number is kept as a parameter of the line).
+                var formula = Formula.Match(code);
+                if (formula.Success && !formula.Groups[3].Value.Contains('=') && !PlainNumber.IsMatch(formula.Groups[3].Value.Trim()))
+                {
+                    if (HeidenhainFormula.ToMacro(formula.Groups[3].Value) is not { } rhs)
+                    {
+                        notSimulated[i] = $"The formula of Q{formula.Groups[2].Value} is not simulated: the line is left out.";
+                        lines[i] = Comment(comment);
+                        continue;
+                    }
+                    lines[i] = $"{formula.Groups[1].Value}#{QBase + int.Parse(formula.Groups[2].Value, c)}=[{rhs}]" + Comment(comment);
+                    continue;
+                }
+
+                // Older cycles: G83 P01 a P02 b … (P05 F…): the values kept as the line's parameters.
+                if (OldCycle.IsMatch(code) && OldParameter.IsMatch(code))
+                {
+                    var values = new Dictionary<int, double>();
+                    foreach (Match m in OldParameter.Matches(code))
+                        values[OldCycleParameter(int.Parse(m.Groups[1].Value, c))] = double.Parse(m.Groups[2].Value, c);
+                    parameters[i] = values;
+                    lines[i] = OldParameter.Replace(code, " ") + comment;
+                    continue;
+                }
+
+                var references = new Dictionary<int, (int Source, bool Negative)>();
+                foreach (Match m in QReference.Matches(code))
+                    references[int.Parse(m.Groups[1].Value, c)] = (int.Parse(m.Groups[3].Value, c), m.Groups[2].Value == "-");
+                if (references.Count > 0)
+                {
+                    parameterReferences[i] = references;
+                    code = QReference.Replace(code, " ");
+                }
+                var found = new Dictionary<int, double>();
+                foreach (Match m in Assignment.Matches(code))
+                    found[int.Parse(m.Groups[1].Value, c)] = double.Parse(m.Groups[2].Value, c);
+                if (found.Count > 0)
+                {
+                    parameters[i] = found;
+                    code = Assignment.Replace(code, " ");
+                }
+
+                code = CycleName.Replace(code, "$1");
+                code = QInWord.Replace(code, m => $"{m.Groups[1].Value}{(m.Groups[2].Value == "-" ? "-" : "")}#{QBase + int.Parse(m.Groups[3].Value, c)}");
+                if (MirrorBlock.IsMatch(code))
+                    code = BareAxis.Replace(code, "${1}0");
+                code = LabelCall.Replace(code, "L$1 K$2");
+                var label = LabelDefinition.Match(code);
+                if (label.Success && int.Parse(label.Groups[1].Value, c) is int n && n > 0)
+                {
+                    labels.TryAdd(n, i);
+                    string number = "N" + (LabelBase + n).ToString(c) + " ";
+                    code = LeadingSequence.IsMatch(code) ? LeadingSequence.Replace(code, number.TrimEnd(), 1) : number + code;
+                }
+                lines[i] = code + comment;
+            }
+            catch (Exception ex) when (ex is OverflowException or FormatException)
+            {
+                notSimulated[i] = "A number in this line is out of range; the line is left out.";
+                lines[i] = "";
+            }
+        }
+
+        return new HeidenhainSetup(parameters, min, max) { Labels = labels, Contours = contours, Planes = planes, NotSimulated = notSimulated, ParameterReferences = parameterReferences };
+    }
+
+    /// <summary>An FN operand: a number or ±Q n.</summary>
+    private static string Operand(string text)
+    {
+        var q = QOperand.Match(text.Trim());
+        if (q.Success)
+            return $"[{(q.Groups[1].Value == "-" ? "-" : "")}#{QBase + int.Parse(q.Groups[2].Value, CultureInfo.InvariantCulture)}]";
+        return $"[{text.Trim().TrimStart('+')}]";
+    }
+
+    /// <summary>A ';' comment as a '(' comment, so it does not end a macro line early.</summary>
+    private static string Comment(string comment) =>
+        comment.Length == 0 ? "" : comment.StartsWith(';') ? " (" + comment[1..].Replace("(", "").Replace(")", "") + ")" : " " + comment;
+
+    /// <summary>The line's code and its comment (from ';': parentheses belong to Q formulas here).</summary>
+    private static (string Code, string Comment) Split(string line)
+    {
+        int cut = line.IndexOf(';');
+        return cut < 0 ? (line, "") : (line[..cut], line[cut..]);
+    }
+}

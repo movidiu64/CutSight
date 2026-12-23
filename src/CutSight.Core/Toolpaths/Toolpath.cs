@@ -1,0 +1,233 @@
+using CutSight.Core.GCode;
+using CutSight.Core.Geometry;
+
+namespace CutSight.Core.Toolpaths;
+
+/// <summary>Lengths and an estimate of the run time, without acceleration.</summary>
+public sealed record ToolpathStatistics(double FeedLength, double RapidLength, TimeSpan EstimatedTime);
+
+/// <summary>The result of interpreting a program: moves, diagnostics and an index from source lines to moves.</summary>
+public sealed class Toolpath
+{
+    private readonly Dictionary<int, List<int>> _movesByLine = new();
+    private readonly Dictionary<int, List<int>> _programmedByLine = new();
+    private readonly int[] _lastMoveForProgrammed;
+
+    internal Toolpath(IReadOnlyList<Move> moves, IReadOnlyList<Diagnostic> diagnostics, int lineCount, double rapidFeedRate,
+        IReadOnlyList<Move>? programmedMoves = null, IReadOnlyDictionary<int, ToolDefinition>? tools = null,
+        IReadOnlyList<ToolChange>? toolChanges = null, WireSetup? wire = null,
+        IReadOnlyDictionary<int, double>? dwells = null)
+    {
+        Moves = moves;
+        Tools = tools ?? new Dictionary<int, ToolDefinition>();
+        ProgrammedMoves = programmedMoves ?? moves;
+        Diagnostics = diagnostics;
+        LineCount = lineCount;
+
+        var bounds = Bounds3.Empty;
+        double feedLength = 0, rapidLength = 0, minutes = 0;
+        foreach (var move in moves)
+        {
+            if (!_movesByLine.TryGetValue(move.Line, out var list))
+                _movesByLine[move.Line] = list = new List<int>(1);
+            list.Add(move.Index);
+
+            bounds = bounds.Union(ArcMath.Bounds(move));
+            double length = move.Length;
+            if (move.IsRapid)
+            {
+                rapidLength += length;
+                if (rapidFeedRate > 0) minutes += length / rapidFeedRate;
+            }
+            else
+            {
+                feedLength += length;
+                if (move.Feed > 0) minutes += length / move.Feed;
+            }
+        }
+
+        foreach (var move in ProgrammedMoves)
+        {
+            if (!_programmedByLine.TryGetValue(move.Line, out var list))
+                _programmedByLine[move.Line] = list = new List<int>(1);
+            list.Add(move.Index);
+        }
+        _lastMoveForProgrammed = new int[ProgrammedMoves.Count];
+        Array.Fill(_lastMoveForProgrammed, -1);
+        foreach (var move in moves)
+        {
+            if (move.ProgramIndex >= 0 && move.ProgramIndex < _lastMoveForProgrammed.Length)
+                _lastMoveForProgrammed[move.ProgramIndex] = move.Index;
+        }
+
+        // One programmed move can produce several compensated moves. Pause once, after the last.
+        if (dwells is { Count: > 0 })
+        {
+            foreach (var (count, seconds) in dwells)
+            {
+                int i = count - 1;
+                while (i >= 0 && LastMoveFor(i) < 0) i--;
+                int boundary = LastMoveFor(i) + 1;
+                _pauses[boundary] = PauseBefore(boundary) + seconds;
+            }
+            minutes += _pauses.Values.Sum() / 60;
+        }
+        Operations = Operation.Find(ProgrammedMoves, moves, toolChanges ?? []);
+        Wire = wire;
+        Bounds = bounds;
+        var duration = minutes >= TimeSpan.MaxValue.TotalMinutes ? TimeSpan.MaxValue : TimeSpan.FromMinutes(minutes);
+        Statistics = new ToolpathStatistics(feedLength, rapidLength, duration);
+    }
+
+    /// <summary>For a wire EDM program: its offset registers and taper heights; null for milling.</summary>
+    public WireSetup? Wire { get; }
+
+    public bool IsWireEdm => Wire is not null;
+
+    /// <summary>A wire offset register as the control names it: H001 on Sodick, D1 on Fanuc.</summary>
+    public string WireRegister(int number) => Dialect.FanucWire || Dialect.CharmillesWire ? FormattableString.Invariant($"D{number}") : FormattableString.Invariant($"H{number:000}");
+
+    /// <summary>The dialect the program was read in: the one chosen, or the one detected.</summary>
+    public Dialect Dialect { get; init; } = Dialect.Generic;
+
+    /// <summary>The program is written in inches (its first G20 / G21 is G20). Everything here is in mm.</summary>
+    public bool InchUnits { get; init; }
+
+    /// <summary>
+    /// The blank the program gives (Heidenhain BLK FORM = G30 / G31, Philips G99), mm; null without one.
+    /// <see cref="Machining.StockBox.Automatic"/> uses it.
+    /// </summary>
+    public Bounds3? Blank { get; init; }
+
+    /// <summary>What the program's CUTSIGHT comments set (stock, tools, offsets …), or null when it has none.</summary>
+    public GCode.ProgramSettings? Settings { get; init; }
+
+    /// <summary>The program split into tool runs, in order (a tool used twice appears twice).</summary>
+    public IReadOnlyList<Operation> Operations { get; }
+
+    public static Toolpath Empty { get; } = new([], [], 0, 0);
+
+    /// <summary>The modal state of each programmed move (same index as <see cref="ProgrammedMoves"/>); empty if not known.</summary>
+    public IReadOnlyList<ModalState> Modes { get; init; } = [];
+
+    /// <summary>The modal state a programmed move runs in, or null.</summary>
+    public ModalState? ModeOf(Move programmed) =>
+        programmed.Index >= 0 && programmed.Index < Modes.Count ? Modes[programmed.Index] : null;
+
+    /// <summary>No moves, one error: what is shown when reading the program failed outright.</summary>
+    public static Toolpath Failed(LocalText message, int line = 0, int lineCount = 0) =>
+        new([], [new Diagnostic(line, DiagnosticSeverity.Error, message)], lineCount, 0);
+
+    /// <summary>
+    /// The path of the tool centre (tip), as the machine moves: with cutter radius compensation
+    /// applied. Bounds, statistics and <see cref="MovesOnLine"/> refer to these moves.
+    /// </summary>
+    public IReadOnlyList<Move> Moves { get; }
+
+    /// <summary>Tools by number, as read from the program's comments or the tool table.</summary>
+    public IReadOnlyDictionary<int, ToolDefinition> Tools { get; }
+
+    /// <summary>The tool to draw for a move: the known one, or a flat end mill guessed from the compensation radius.</summary>
+    public ToolDefinition ToolFor(Move move) =>
+        Tools.TryGetValue(move.Tool, out var tool) ? tool : ToolDefinition.Default(move.Tool, move.CompensationRadius * 2);
+
+    /// <summary>The path as written in the program (the part contour where G41/G42 is active).</summary>
+    public IReadOnlyList<Move> ProgrammedMoves { get; }
+
+    /// <summary>
+    /// Wire taper: the wire's path on the other face of the part (at TN), one entry per move of
+    /// <see cref="Moves"/> (<see cref="Move.SourceIndex"/>) plus the joins; null when the wire stands upright.
+    /// </summary>
+    public IReadOnlyList<Move>? TaperPath { get; init; }
+
+    private ILookup<int, Move>? _otherMoves;
+
+    /// <summary>The pieces of <see cref="TaperPath"/> that run with a move of <see cref="Moves"/>, in order.</summary>
+    public IEnumerable<Move> OtherMoves(int index) =>
+        (_otherMoves ??= (TaperPath ?? []).ToLookup(m => m.SourceIndex))[index];
+
+    private Vec3?[]? _otherEnds;
+
+    /// <summary>For each move, where the wire's other end is when it is done; null where the wire stood upright all along it.</summary>
+    private Vec3?[] OtherEnds()
+    {
+        if (_otherEnds is not null)
+            return _otherEnds;
+        var ends = new Vec3?[Moves.Count];
+        for (int i = 0; TaperPath is not null && i < ends.Length; i++)
+        {
+            var move = Moves[i];
+            var pieces = OtherMoves(i).ToList();
+            if (pieces.Count == 0)
+            {
+                // Nothing runs with it on the other face (a corner on this one only): the other end stands where it was.
+                if (i > 0 && ends[i - 1] is { } standing)
+                    ends[i] = standing;
+                continue;
+            }
+            bool same = pieces is [var only] && only.Kind == move.Kind && SameXY(only.Start, move.Start) && SameXY(only.End, move.End)
+                && (!move.IsArc || SameXY(only.Center, move.Center));
+            if (!same)
+                ends[i] = pieces[^1].End;
+        }
+        return _otherEnds = ends;
+
+        static bool SameXY(Vec3 a, Vec3 b) => Math.Abs(a.X - b.X) < 1e-6 && Math.Abs(a.Y - b.Y) < 1e-6;
+    }
+
+    /// <summary>Whether the wire leans at some point of a move of <see cref="Moves"/>.</summary>
+    public bool WireLeans(int index) => index >= 0 && index < Moves.Count && OtherEnds()[index] is not null;
+
+    /// <summary>
+    /// Where the wire is on the other face (TN) when a move of <see cref="Moves"/> has run a fraction of its
+    /// way; null when it stands upright. Both ends of the wire set off and arrive together; round a corner that is
+    /// only on the other face, that end goes while this one stands at the end of its move.
+    /// </summary>
+    public Vec3? OtherEnd(int index, double fraction)
+    {
+        if (!WireLeans(index))
+            return null;
+        if (fraction >= 1)
+            return OtherEnds()[index];
+        var pieces = OtherMoves(index).ToList();
+        if (pieces.Count == 0)
+            return OtherEnds()[index];
+        if (!Moves[index].IsCorner && pieces.Exists(p => !p.IsCorner))
+            pieces.RemoveAll(p => p.IsCorner);
+        double at = Math.Max(fraction, 0) * pieces.Sum(p => p.Length);
+        foreach (var piece in pieces)
+        {
+            if (at <= piece.Length && piece.Length > 0)
+                return ToolpathTimeline.PointAt(piece, at / piece.Length);
+            at -= piece.Length;
+        }
+        return pieces[^1].End;
+    }
+
+    /// <summary>True when compensation changed the path somewhere.</summary>
+    public bool HasCompensation => !ReferenceEquals(Moves, ProgrammedMoves);
+
+    public IReadOnlyList<Diagnostic> Diagnostics { get; }
+
+    /// <summary>Number of lines in the source text.</summary>
+    public int LineCount { get; }
+
+    public Bounds3 Bounds { get; }
+
+    public ToolpathStatistics Statistics { get; }
+
+    private readonly Dictionary<int, double> _pauses = new();
+    internal double PauseBefore(int index) => _pauses.GetValueOrDefault(index);
+
+    /// <summary>Indexes in <see cref="ProgrammedMoves"/> of the moves written on a line.</summary>
+    public IReadOnlyList<int> ProgrammedMovesOnLine(int line) =>
+        _programmedByLine.TryGetValue(line, out var list) ? list : [];
+
+    /// <summary>The last tool-centre move that a programmed move produced (-1 if none).</summary>
+    public int LastMoveFor(int programmedIndex) =>
+        programmedIndex >= 0 && programmedIndex < _lastMoveForProgrammed.Length ? _lastMoveForProgrammed[programmedIndex] : -1;
+
+    /// <summary>Indexes of the moves produced by a zero-based source line (empty if none).</summary>
+    public IReadOnlyList<int> MovesOnLine(int line) =>
+        _movesByLine.TryGetValue(line, out var list) ? list : [];
+}

@@ -1,0 +1,152 @@
+using System.IO;
+using System.Text.Json;
+using System.Text.Json.Serialization;
+using CutSight.App.Rendering;
+using CutSight.Core.Updates;
+
+namespace CutSight.App;
+
+/// <summary>View options kept between runs, in %APPDATA%\CutSight\viewer.json.</summary>
+internal sealed class ViewerSettings
+{
+    private static readonly JsonSerializerOptions Json = new()
+    {
+        WriteIndented = true,
+        Converters = { new JsonStringEnumConverter() },
+        NumberHandling = JsonNumberHandling.AllowNamedFloatingPointLiterals, // a NaN typed in a box must not stop the save
+    };
+
+    /// <summary>The language of the viewer (<see cref="Language.Code"/>), or null for that of Windows.</summary>
+    public string? Language { get; set; }
+
+    /// <summary>Size of the texts and buttons, 0.9 to 1.5.</summary>
+    public double InterfaceScale { get; set; } = 1;
+
+    /// <summary>The wheel turned forward zooms out, not in.</summary>
+    public bool ReverseWheel { get; set; }
+
+    /// <summary>Which versions are offered as updates.</summary>
+    public UpdateChannel UpdateChannel { get; set; }
+
+    /// <summary>Look for a newer version when the viewer starts, at most once a day.</summary>
+    public bool FindUpdates { get; set; } = true;
+
+    /// <summary>When a newer version was last looked for.</summary>
+    public DateTimeOffset? UpdatesAsked { get; set; }
+
+    /// <summary>AI programs of this computer may use the viewer (see ViewerTools).</summary>
+    public bool AllowTools { get; set; }
+
+    public PathMode PathMode { get; set; } = PathMode.Programmed;
+
+    public ColourMode ColourMode { get; set; } = ColourMode.Motion;
+
+    public bool ShowHolder { get; set; }
+
+    public bool SeeThroughTool { get; set; } = true;
+
+    public double Speed { get; set; } = 10;
+
+    public bool FollowEditor { get; set; } = true;
+
+    /// <summary>The information panel is folded to the small pill.</summary>
+    public bool InfoFolded { get; set; }
+
+    /// <summary>The operations panel is folded to the small pill.</summary>
+    public bool OpsFolded { get; set; }
+
+    public bool ShowStock { get; set; }
+
+    /// <summary>Stock opacity, 0.1 to 1 (solid).</summary>
+    public double StockOpacity { get; set; } = 1;
+
+    /// <summary>Work offsets by code (54–59): machine X, Y, Z of each zero.</summary>
+    public Dictionary<int, double[]>? WorkOffsets { get; set; }
+
+    /// <summary>In its own window: kept in front of all other windows.</summary>
+    public bool AlwaysOnTop { get; set; }
+
+    /// <summary>The control chosen for a file (its full path, upper case) when it is not found from the program.</summary>
+    public Dictionary<string, string>? ControlByFile { get; set; }
+
+    /// <summary>Files (full path, upper case) whose blank is shown whole although it is far larger than the cuts.</summary>
+    public List<string>? WholeBlankFiles { get; set; }
+
+    /// <summary>Cutter compensation: straight moves round outside corners (Fanuc) instead of arcs.</summary>
+    public bool StraightOutsideCorners { get; set; }
+
+    /// <summary>Haas Setting 40 DIAMETER: R of G10 L12 / L13 in a Haas program is a diameter.</summary>
+    public bool HaasDiameterOffsets { get; set; }
+
+    public double? WireDiameter { get; set; }
+    public double WireGap { get; set; }
+    public double WireFeedRate { get; set; } = 3;
+
+    /// <summary><see cref="WireFeedRate"/> is the speed of each pass, not the average of a contour with all its passes.</summary>
+    public bool WireFeedPerPass { get; set; }
+
+    /// <summary>Wire speeds by cutting condition (C001, S1) or, on average, by number of passes (P3), mm/min.</summary>
+    public Dictionary<string, double>? WireRates { get; set; }
+
+    /// <summary>Stock grid: cells along the longer side (see <see cref="CutSight.Core.Machining.StockGrid"/>), or 0 for what the program needs.</summary>
+    public int StockCells { get; set; }
+
+    /// <summary>Use <see cref="StockMin"/> / <see cref="StockMax"/> instead of the automatic block.</summary>
+    public bool StockManual { get; set; }
+
+    /// <summary>Stock corner X, Y, Z in program coordinates, mm.</summary>
+    public double[]? StockMin { get; set; }
+
+    public double[]? StockMax { get; set; }
+
+    /// <summary>With <see cref="StockManual"/>: a round bar instead of the block.</summary>
+    public bool StockRound { get; set; }
+
+    /// <summary>Round bar: centre X, centre Y, diameter, Z min, Z max.</summary>
+    public double[]? StockCylinder { get; set; }
+
+    /// <summary>Stock from an STL file (with <see cref="StockManual"/>).</summary>
+    public bool StockFromStl { get; set; }
+
+    public string? StockStl { get; set; }
+
+    /// <summary>Fixture (vise, clamps) as an STL in program coordinates; checked against the tool and holder.</summary>
+    public string? FixtureStl { get; set; }
+
+    private static string FilePath =>
+        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "CutSight", "viewer.json");
+
+    /// <summary>Not read from the file nor written to it (the pictures of the interface).</summary>
+    [JsonIgnore]
+    public bool Temporary { get; init; }
+
+    public static ViewerSettings Load()
+    {
+        try
+        {
+            if (File.Exists(FilePath))
+                return JsonSerializer.Deserialize<ViewerSettings>(File.ReadAllText(FilePath), Json) ?? new ViewerSettings();
+        }
+        catch (JsonException)
+        {
+            SettingsFile.KeepUnreadable(FilePath);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+        }
+        return new ViewerSettings();
+    }
+
+    public void Save()
+    {
+        if (Temporary)
+            return;
+        try
+        {
+            SettingsFile.WriteAtomically(FilePath, JsonSerializer.Serialize(this, Json));
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+        }
+    }
+}

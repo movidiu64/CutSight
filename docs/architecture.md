@@ -1,0 +1,50 @@
+# Architecture
+
+CutSight is a stand-alone viewer with a thin Notepad++ plugin, not a viewer inside Notepad++:
+
+```
+Notepad++ ── CutSight.dll (C++ plugin) ══ named pipe ══ CutSight.exe (WPF viewer)
+                                                          └─ CutSight.Core (.NET library)
+```
+
+By default the viewer is *docked*: the plugin registers a Notepad++ panel (right side) and starts `CutSight.exe --dock <panel HWND>`. The viewer then creates its WPF content in an `HwndSource` that is a child window of that panel, so it looks and behaves like part of Notepad++ while still running in its own process. The panel resizes the child asynchronously (`SWP_ASYNCWINDOWPOS`) so that a busy viewer can never block the editor; the viewer also follows the panel's size on a timer and exits when the panel or Notepad++ goes away. Without `--dock` the same control is shown in a normal window.
+
+Why a separate process:
+
+- **Crash isolation.** OpenGL drivers and a heavy simulation must never take down the editor with unsaved programs in it.
+- **Modern runtime.** Notepad++ plugins written in .NET are limited to .NET Framework and old OpenGL bindings; the viewer uses .NET 10 and OpenTK 4.
+- **Use without Notepad++.** The viewer opens files by itself; other editors can talk to it later through the same protocol.
+- **A native plugin.** The C++ plugin loads no runtime into Notepad++, needs no redistributable (static CRT) and stays small: it sends text and applies what the viewer sends back.
+
+## Parts
+
+| Project | Responsibility |
+|---|---|
+| `CutSight.Core` | Lexer, interpreter (modal state → moves), arc geometry, toolpath statistics, bridge protocol and pipe server, finding and installing updates (`Updates`), the tools for AI programs (`Remote`, see [ai-tools.md](ai-tools.md)). No UI, no OpenGL: everything is unit-tested. |
+| `CutSight.App` | `ViewerControl` (toolbar, OpenGL view via `GLWpfControl`, camera, picking, messages), hosted by `MainWindow` or `DockHost`. |
+| `CutSight.NppBridge` | Notepad++ plugin: docking panel, sends the document and caret, applies "go to line", starts the viewer. It is also a Lexilla lexer plugin (`GetLexerCount`, `GetLexerName`, `CreateLexer`) that adds the "G-code" language; its default colours are written to `plugins\Config\CutSight.xml` on first start, because Notepad++ refuses a lexer plugin whose XML is missing. |
+| `CutSight.Core.Tests` | xUnit tests, including every program in `samples/`. |
+
+## Data flow
+
+1. The plugin sends the document text (debounced, 300 ms after the last edit) and the caret line.
+2. The viewer interprets the text on a background thread. A newer document cancels the use of an older result.
+3. `Interpreter` produces a `Toolpath`: a list of `Move`s (rapid, linear, CW/CCW arc, with plane, feed, tool, compensation state and **source line**) and `Diagnostic`s.
+4. The renderer tessellates arcs within a chord tolerance (5 µm) and draws lines; each segment keeps its move index for picking.
+5. A click finds the nearest segment on screen, highlights the moves of that line and sends `goto` to the plugin.
+
+## Conventions
+
+- Units inside CutSight are millimetres and mm/min; inch programs are converted while reading.
+- Source lines are zero-based everywhere (like Scintilla) and shown one-based.
+- Coordinates are those of G54: the other work offsets (G55…, G54.1 P) are drawn where the offset table (Machine setup, or G10 L2 / L20 in the program) puts them against G54. Machine coordinates are not known.
+- Arc direction follows ISO 6983 / Fanuc in all planes: in plane coordinates (u, v) with u × v = w (G17: X,Y; G18: Z,X; G19: Y,Z) G3 is counter-clockwise seen from +w.
+- The renderer subtracts the toolpath centre before converting to float, so large machine coordinates keep their precision.
+- OpenTK matrices are row-major (row vectors, `p * View * Projection`) and are uploaded untransposed, so the shader computes `uMvp * vec4(p, 1)`.
+- What the interpreter does not simulate yet is reported as a warning, never guessed silently.
+
+## Stock
+
+`Heightmap` holds the stock of a 3-axis mill as one height per cell; a leaning wire adds one gap per column (its slanted kerf). `MaterialSimulation` cuts the moves into it and keeps states along the way, so that scrubbing back and an edit near the end do not start from the first move. `StockProbe` finds walls and floors exactly from the tool sweeps, for measuring. For drawing, `StockContour` finds the contour that the steps between cells stand for and `StockSurface` makes the triangles, in tiles, for the 3D view and for the setup sheet; `StockSection` does the same for a section.
+
+A column cut by a tilted tool (3+2) keeps its layers of material, so holes from the side and undercuts are there. Still planned: a tri-dexel model for 5-axis milling. See the [roadmap](roadmap.md).

@@ -1,0 +1,5 @@
+// CutSight Notepad++ bridge - toolbar icons (drawn by tools/make_icons.py).
+#include "resource.h"
+
+IDI_TOOLBAR_LIGHT ICON "toolbar-light.ico"
+IDI_TOOLBAR_DARK ICON "toolbar-dark.ico"

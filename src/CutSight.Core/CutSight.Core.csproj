@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <RootNamespace>CutSight.Core</RootNamespace>
+    <Description>G-code interpreter, toolpath geometry and the Notepad++ bridge protocol. No UI or OpenGL code.</Description>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="ModelContextProtocol.Core" Version="2.5.0" />
+  </ItemGroup>
+  <ItemGroup>
+    <Using Include="CutSight.Core.Languages" />
+    <InternalsVisibleTo Include="CutSight.Core.Tests" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- Translations of the texts in the code; tools/texts.cs finds what is missing. -->
+    <EmbeddedResource Include="Languages\*.po" LogicalName="CutSight.Core.Languages.%(Filename).po" />
+    <!-- The control tables are also the reference shown when hovering a code in Notepad++. -->
+    <EmbeddedResource Include="..\..\docs\controls\*.md" LogicalName="CutSight.Controls.%(Filename).md" />
+  </ItemGroup>
+</Project>

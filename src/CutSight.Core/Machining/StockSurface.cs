@@ -1,0 +1,489 @@
+using CutSight.Core.Geometry;
+
+namespace CutSight.Core.Machining;
+
+/// <summary>A corner of the stock's surface, with the operation that cut it (0 = never cut).</summary>
+/// <param name="I">The column it stands on.</param>
+/// <param name="IsTop">On the highest face of its column.</param>
+public readonly record struct SurfacePoint(float X, float Y, float Z, float NormalX, float NormalY, float NormalZ, byte Operation, int I, int J, bool IsTop);
+
+/// <summary>
+/// The surface of a stock whose columns have several layers of material (cut by tilted tools), as triangles for the
+/// 3D view. Neighbouring columns are joined face to face where their layers go on, and closed with a wall where a
+/// layer or the gap between two ends, so the surface has no holes. It is made in tiles, each on its own, so that
+/// only what a cut changed is made again.
+/// </summary>
+public sealed class StockSurface
+{
+    /// <summary>Joins to a face of the column itself (a wall) are kept as negative numbers.</summary>
+    private static int Wall(int face) => -1 - face;
+
+    private readonly Heightmap _map;
+    private readonly int _i0, _j0, _i1, _j1, _width;
+    private readonly int[] _first;              // where the faces of each column start
+    private readonly List<float> _z = [];       // the faces of a column from the bottom up: down, up, down, up …
+    private readonly List<byte> _cutBy = [];
+    private readonly float _step;               // higher between two columns: a wall
+    private readonly StockContour _contour;     // where each column is drawn
+    private readonly int[] _right, _left, _back, _front; // the face each one joins, towards +X, −X, +Y and −Y
+
+    private StockSurface(Heightmap map, int i0, int j0, int i1, int j1)
+    {
+        (_map, _i0, _j0, _i1, _j1) = (map, i0 - 1, j0 - 1, i1 + 1, j1 + 1); // one more around for the slopes at the rim
+        _width = _i1 - _i0 + 1;
+        int columns = _width * (_j1 - _j0 + 1);
+        _first = new int[columns + 1];
+        _contour = new StockContour(map, _i0, _j0, _i1, _j1);
+        _step = (float)(StockContour.WallStep * map.Cell);
+        Span<Layer> buffer = new Layer[2];
+        for (int c = 0; c < columns; c++)
+        {
+            int i = _i0 + c % _width, j = _j0 + c / _width;
+            _first[c] = _z.Count;
+            if (i < 0 || j < 0 || i >= map.Nx || j >= map.Ny)
+                continue;
+            foreach (var layer in map.Solid(i, j, buffer))
+            {
+                _z.Add(layer.Low);
+                _z.Add(layer.High);
+                _cutBy.Add(layer.LowBy);
+                _cutBy.Add(layer.HighBy);
+            }
+        }
+        _first[columns] = _z.Count;
+        (_right, _left, _back, _front) = (new int[_z.Count], new int[_z.Count], new int[_z.Count], new int[_z.Count]);
+        for (int c = 0; c < columns; c++)
+        {
+            if (c % _width < _width - 1) Join(c, c + 1, _right, _left);
+            if (c + _width < columns) Join(c, c + _width, _back, _front);
+        }
+    }
+
+    public List<SurfacePoint> Points { get; } = [];
+
+    /// <summary>Three for each triangle, counterclockwise seen from outside.</summary>
+    public List<int> Triangles { get; } = [];
+
+    /// <summary>
+    /// The surface between the columns i0…i1 and j0…j1 (the middles of the cells). −1 and Nx (Ny) stand for the empty
+    /// space beside the stock, so tiles from −1 to Nx together close it all round.
+    /// </summary>
+    public static StockSurface Tile(Heightmap map, int i0, int j0, int i1, int j1)
+    {
+        var surface = new StockSurface(map, i0, j0, i1, j1);
+        surface.Build(i0, j0, i1, j1);
+        return surface;
+    }
+
+    /// <summary>
+    /// Joins the faces of two neighbouring columns: each to one of the same kind on the other side, or two of its own
+    /// column to each other, where a layer or a gap ends. Of all ways that do not cross, the one with the shortest lines.
+    /// </summary>
+    private void Join(int a, int b, int[] ahead, int[] behind)
+    {
+        int fa = _first[a], fb = _first[b], n = _first[a + 1] - fa, m = _first[b + 1] - fb;
+        if (n == 2 && m == 2)
+        {
+            (ahead[fa], ahead[fa + 1], behind[fb], behind[fb + 1]) = (0, 1, 0, 1);
+            return;
+        }
+        if (n == 0 || m == 0)
+        {
+            for (int k = 0; k < n; k++) ahead[fa + k] = Wall(k ^ 1);
+            for (int k = 0; k < m; k++) behind[fb + k] = Wall(k ^ 1);
+            return;
+        }
+        var cost = new float[(n + 1) * (m + 1)]; // the shortest way to join what is above the first i and k faces
+        for (int i = n; i >= 0; i--)
+        {
+            for (int k = m; k >= 0; k--)
+            {
+                if (((i ^ k) & 1) != 0 || (i == n && k == m))
+                    continue;
+                cost[i * (m + 1) + k] = Math.Min(Across(i, k), Math.Min(OwnA(i, k), OwnB(i, k)));
+            }
+        }
+        float Across(int i, int k) => i < n && k < m ? Math.Abs(_z[fa + i] - _z[fb + k]) + cost[(i + 1) * (m + 1) + k + 1] : float.PositiveInfinity;
+        float OwnA(int i, int k) => i + 1 < n ? _z[fa + i + 1] - _z[fa + i] + cost[(i + 2) * (m + 1) + k] : float.PositiveInfinity;
+        float OwnB(int i, int k) => k + 1 < m ? _z[fb + k + 1] - _z[fb + k] + cost[i * (m + 1) + k + 2] : float.PositiveInfinity;
+        for (int i = 0, k = 0; i < n || k < m;)
+        {
+            float best = cost[i * (m + 1) + k];
+            if (best >= Across(i, k))
+            {
+                (ahead[fa + i], behind[fb + k]) = (k, i);
+                i++;
+                k++;
+            }
+            else if (best >= OwnA(i, k))
+            {
+                (ahead[fa + i], ahead[fa + i + 1]) = (Wall(i + 1), Wall(i));
+                i += 2;
+            }
+            else
+            {
+                (behind[fb + k], behind[fb + k + 1]) = (Wall(k + 1), Wall(k));
+                k += 2;
+            }
+        }
+    }
+
+    private void Build(int i0, int j0, int i1, int j1)
+    {
+        var points = new int[_z.Count]; // one for each face, made when first used
+        Array.Fill(points, -1);
+        var visited = new bool[4][];
+        Span<int> corner = stackalloc int[4];
+        var loop = new List<(int Corner, int Face)>();
+        for (int j = j0; j < j1; j++)
+        {
+            int flatFrom = -1; // a run of cells whose underside is the bottom of the block
+            for (int i = i0; i < i1; i++)
+            {
+                int c = (j - _j0) * _width + i - _i0;
+                (corner[0], corner[1], corner[2], corner[3]) = (c, c + 1, c + 1 + _width, c + _width); // counterclockwise from above
+                bool flat = IsBottom(corner);
+                bool alone = flat && (IsMoved(corner[0]) || IsMoved(corner[1]) || IsMoved(corner[2]) || IsMoved(corner[3]));
+                if (flat && !alone && flatFrom < 0) flatFrom = i;
+                if ((!flat || alone) && flatFrom >= 0)
+                {
+                    Bottom(flatFrom, i, j);
+                    flatFrom = -1;
+                }
+                if (alone) Bottom(i, i + 1, j); // beside a wall: up to its contour
+                if (flat && Count(corner[0]) == 2 && Count(corner[1]) == 2 && Count(corner[2]) == 2 && Count(corner[3]) == 2)
+                {
+                    Quad(Point(points, corner[0], 1), Point(points, corner[1], 1), Point(points, corner[2], 1), Point(points, corner[3], 1));
+                    continue;
+                }
+                for (int k = 0; k < 4; k++)
+                {
+                    int n = Count(corner[k]);
+                    if (visited[k] is null || visited[k].Length < n) visited[k] = new bool[Math.Max(n, 8)];
+                    else Array.Clear(visited[k]);
+                }
+                for (int k = 0; k < 4; k++)
+                {
+                    for (int face = 0; face < Count(corner[k]); face++)
+                    {
+                        if (visited[k][face])
+                            continue;
+                        bool walls = Trace(corner, k, face, visited, loop);
+                        if (flat && !walls && loop.All(l => l.Face == 0))
+                            continue; // the bottom, drawn as a run
+                        Close(corner, points, loop, walls);
+                    }
+                }
+            }
+            if (flatFrom >= 0)
+                Bottom(flatFrom, i1, j);
+        }
+    }
+
+    private int Count(int column) => _first[column + 1] - _first[column];
+
+    /// <summary>The four lowest faces lie on the bottom of the block and join each other.</summary>
+    private bool IsBottom(Span<int> corner)
+    {
+        float bottom = (float)_map.Bottom;
+        foreach (int c in corner)
+        {
+            if (Count(c) == 0 || _z[_first[c]] != bottom)
+                return false;
+        }
+        return _right[_first[corner[0]]] == 0 && _back[_first[corner[1]]] == 0 && _right[_first[corner[3]]] == 0 && _back[_first[corner[0]]] == 0;
+    }
+
+    /// <summary>
+    /// Follows the joins round a cell's four corners from a face until it comes back. An upper face goes on
+    /// counterclockwise and a lower one clockwise, so the loop turns counterclockwise seen from outside.
+    /// </summary>
+    /// <returns>Whether it has walls: joins of two faces of one column.</returns>
+    private bool Trace(Span<int> corner, int k, int face, bool[][] visited, List<(int Corner, int Face)> loop)
+    {
+        loop.Clear();
+        bool walls = false;
+        do
+        {
+            visited[k][face] = true;
+            loop.Add((k, face));
+            bool forward = (face & 1) == 1;
+            int at = _first[corner[k]] + face;
+            // Corner 0 → 1 along +X, 1 → 2 along +Y, 2 → 3 along −X, 3 → 0 along −Y.
+            int joined = (k, forward) switch
+            {
+                (0, true) or (3, false) => _right[at],
+                (1, true) or (0, false) => _back[at],
+                (2, true) or (1, false) => _left[at],
+                _ => _front[at],
+            };
+            if (joined < 0)
+            {
+                face = Wall(joined);
+                walls = true;
+            }
+            else
+            {
+                face = joined;
+                k = (k + (forward ? 1 : 3)) & 3;
+            }
+        }
+        while (!visited[k][face]);
+        return walls;
+    }
+
+    private void Close(Span<int> corner, int[] points, List<(int Corner, int Face)> loop, bool walls)
+    {
+        if (loop.Count < 3)
+            return;
+        Span<int> at = stackalloc int[loop.Count];
+        for (int n = 0; n < loop.Count; n++)
+            at[n] = Point(points, corner[loop[n].Corner], loop[n].Face);
+        if (!walls)
+        {
+            if (loop.Count == 4) Quad(at[0], at[1], at[2], at[3]);
+            return;
+        }
+
+        // The loop runs along a surface, up or down a wall, along the next surface … Three corners or more of one
+        // surface close a piece of it on their own; only the ends of such a run belong to the walls.
+        bool IsWall(int n) => loop[n % loop.Count].Corner == loop[(n + 1) % loop.Count].Corner;
+        int start = 0;
+        while (!IsWall(start + loop.Count - 1))
+            start++;
+        Span<int> ring = stackalloc int[loop.Count];
+        int count = 0;
+        for (int n = start; n < start + loop.Count;)
+        {
+            int last = n;
+            while (!IsWall(last))
+                last++;
+            int from = at[n % loop.Count], to = at[last % loop.Count];
+            if (last - n == 3)
+            {
+                Quad(from, at[(n + 1) % loop.Count], at[(n + 2) % loop.Count], to);
+            }
+            else
+            {
+                for (int k = n + 1; k < last; k++)
+                    Face(from, at[k % loop.Count], at[(k + 1) % loop.Count]);
+            }
+            ring[count++] = from;
+            if (last > n) ring[count++] = to;
+            n = last + 1;
+        }
+        if (count < 3)
+            return;
+        byte operation = CutWall(corner, loop);
+        if (count <= 4)
+        {
+            for (int n = 1; n + 1 < count; n++)
+                WallFace(Points[ring[0]], Points[ring[n]], Points[ring[n + 1]], operation, onTop: false);
+            return;
+        }
+        double x = 0, y = 0, z = 0;
+        foreach (int p in ring[..count])
+            (x, y, z) = (x + Points[p].X, y + Points[p].Y, z + Points[p].Z);
+        var middle = Points[ring[0]] with { X = (float)(x / count), Y = (float)(y / count), Z = (float)(z / count), NormalX = 0, NormalY = 0, NormalZ = 0 };
+        for (int n = 0; n < count; n++)
+            WallFace(middle, Points[ring[n]], Points[ring[(n + 1) % count]], operation, onTop: false);
+    }
+
+    /// <summary>The operation that made a wall: none on the outside of the stock, otherwise the one that cut the gap or took the column beside it.</summary>
+    private byte CutWall(Span<int> corner, List<(int Corner, int Face)> loop)
+    {
+        byte taken = 0;
+        foreach (int c in corner)
+        {
+            if (Count(c) > 0)
+                continue;
+            int i = _i0 + c % _width, j = _j0 + c / _width;
+            if (i < 0 || j < 0 || i >= _map.Nx || j >= _map.Ny || !_map.Stock.ContainsXY(_map.CellX(i), _map.CellY(j)))
+                return 0;
+            taken = _map.CutBy(i, j);
+        }
+        foreach (var (k, face) in loop)
+        {
+            if (taken == 0) taken = _cutBy[_first[corner[k]] + face];
+        }
+        return taken;
+    }
+
+    /// <summary>
+    /// The normal to light a wall with. The grid makes steps of it; the side of a hole or of a round bar is lit as the
+    /// round it stands for, from the material around it.
+    /// </summary>
+    private Vec3 Normal(double x, double y, double z, Vec3 flat)
+    {
+        var stock = _map.Stock;
+        if (stock.Shape == StockShape.Cylinder)
+        {
+            double rx = x - stock.CentreX, ry = y - stock.CentreY, r = Math.Sqrt(rx * rx + ry * ry);
+            if (r > stock.Diameter / 2 - 2 * _map.Cell)
+                return new Vec3(rx / r, ry / r, 0);
+        }
+        int ci = (int)Math.Floor((x - stock.Min.X) / _map.Cell), cj = (int)Math.Floor((y - stock.Min.Y) / _map.Cell);
+        const int around = 3;
+        if (Math.Abs(flat.Z) > 0.7 || ci < around || cj < around || ci >= _map.Nx - around || cj >= _map.Ny - around)
+            return flat;
+        double sx = 0, sy = 0;
+        for (int j = cj - around; j <= cj + around; j++)
+        {
+            for (int i = ci - around; i <= ci + around; i++)
+            {
+                if (_map.SolidAt(i, j, z))
+                {
+                    sx -= i - ci;
+                    sy -= j - cj;
+                }
+            }
+        }
+        double length = Math.Sqrt(sx * sx + sy * sy);
+        return length > 1 && sx * flat.X + sy * flat.Y > 0 ? new Vec3(sx / length, sy / length, 0) : flat;
+    }
+
+    private int Point(int[] points, int column, int face)
+    {
+        ref int at = ref points[_first[column] + face];
+        if (at < 0)
+        {
+            at = Points.Count;
+            Points.Add(Make(column, face));
+        }
+        return at;
+    }
+
+    /// <summary>Where a column is drawn: over the middle of its cell, or on the contour of a wall.</summary>
+    private ContourPoint Place(int column) => _contour.At(_i0 + column % _width, _j0 + column / _width);
+
+    private bool IsMoved(int column)
+    {
+        var place = Place(column);
+        return place.X != (float)_map.CellX(_i0 + column % _width) || place.Y != (float)_map.CellY(_j0 + column / _width);
+    }
+
+    /// <summary>A corner of a face, with the slope towards the faces it joins.</summary>
+    private SurfacePoint Make(int column, int face)
+    {
+        int at = _first[column] + face, i = _i0 + column % _width, j = _j0 + column / _width;
+        float gx = Slope(_left[at], column - 1, _right[at], column + 1), gy = Slope(_front[at], column - _width, _back[at], column + _width);
+        float up = (face & 1) == 1 ? 1 : -1, length = MathF.Sqrt(gx * gx + gy * gy + 1);
+        var place = Place(column);
+        // Moved to a wall, it stays on the slope it was on.
+        float moved = gx * (place.X - (float)_map.CellX(i)) + gy * (place.Y - (float)_map.CellY(j));
+        float z = Math.Clamp(_z[at] + Math.Clamp(moved, -2 * _step, 2 * _step), (float)_map.Bottom, (float)_map.Top);
+        return new SurfacePoint(place.X, place.Y, z, -gx * up / length, -gy * up / length, up / length,
+            _cutBy[at], i, j, face == Count(column) - 1);
+
+        // The mean of both sides. A side that ends, or steps up or down where the other does not, is not this surface.
+        float Slope(int before, int columnBefore, int after, int columnAfter)
+        {
+            float a = before >= 0 ? _z[at] - _z[_first[columnBefore] + before] : float.NaN;
+            float b = after >= 0 ? _z[_first[columnAfter] + after] - _z[at] : float.NaN;
+            float cell = (float)_map.Cell;
+            bool wallA = !(Math.Abs(a) <= _step), wallB = !(Math.Abs(b) <= _step);
+            if (wallA && wallB)
+            {
+                if (!(a * b > 0))
+                    return 0;
+                if (Math.Max(Math.Abs(a), Math.Abs(b)) > StockContour.WallOverSlope * Math.Min(Math.Abs(a), Math.Abs(b)))
+                    return (Math.Abs(a) < Math.Abs(b) ? a : b) / cell; // a steep slope that ends at a wall
+            }
+            return wallA ? b / cell : wallB ? a / cell : (a + b) / (2 * cell);
+        }
+    }
+
+    private void Quad(int a, int b, int c, int d)
+    {
+        // Along the flatter of the two diagonals, so that an edge that runs aslant over the grid stays an edge.
+        if (Math.Abs(Points[a].Z - Points[c].Z) <= Math.Abs(Points[b].Z - Points[d].Z))
+        {
+            Face(a, b, c);
+            Face(a, c, d);
+        }
+        else
+        {
+            Face(a, b, d);
+            Face(b, c, d);
+        }
+    }
+
+    /// <summary>A triangle of a surface; where it steps from one height to another it is a wall, made by the tool that went deepest beside it.</summary>
+    private void Face(int a, int b, int c)
+    {
+        var (pa, pb, pc) = (Points[a], Points[b], Points[c]);
+        var (low, high) = (pa, pa);
+        foreach (var p in (ReadOnlySpan<SurfacePoint>)[pb, pc])
+        {
+            if (p.Z < low.Z) low = p;
+            if (p.Z > high.Z) high = p;
+        }
+        if (high.Z - low.Z <= _step || Math.Abs(Flat(pa, pb, pc).Z) > 0.5)
+        {
+            Triangle(a, b, c);
+            return;
+        }
+        WallFace(pa, pb, pc, pa.NormalZ > 0 ? low.Operation : high.Operation, onTop: true); // from below, deepest is highest
+    }
+
+    /// <summary>A triangle with corners of its own, lit as the wall it is a part of.</summary>
+    /// <param name="onTop">Between the tops of columns: the corners that are on top stay so.</param>
+    private void WallFace(in SurfacePoint a, in SurfacePoint b, in SurfacePoint c, byte operation, bool onTop)
+    {
+        var flat = Flat(a, b, c);
+        bool isLine = flat.Length < 0.5; // no area, but without it the edges beside it would not meet
+        int start = Points.Count;
+        Vec3? around = null;
+        foreach (var p in (ReadOnlySpan<SurfacePoint>)[a, b, c])
+        {
+            Vec3 normal;
+            if (isLine)
+            {
+                Points.Add(p with { NormalX = 1, NormalY = 0, NormalZ = 0, Operation = operation, IsTop = onTop && p.IsTop });
+                continue;
+            }
+            var place = Place((p.J - _j0) * _width + p.I - _i0);
+            var (wallX, wallY) = place.Facing(flat.X, flat.Y);
+            if (place.IsWall && wallX * flat.X + wallY * flat.Y > 0.3)
+                normal = new Vec3(wallX, wallY, 0);
+            else if (p.NormalX * flat.X + p.NormalY * flat.Y + p.NormalZ * flat.Z > 0.5)
+                normal = new Vec3(p.NormalX, p.NormalY, p.NormalZ);
+            else
+                normal = around ??= Normal((a.X + b.X + c.X) / 3, (a.Y + b.Y + c.Y) / 3, (a.Z + b.Z + c.Z) / 3, flat);
+            Points.Add(p with
+            {
+                NormalX = (float)normal.X, NormalY = (float)normal.Y, NormalZ = (float)normal.Z,
+                Operation = operation, IsTop = onTop && p.IsTop,
+            });
+        }
+        Triangle(start, start + 1, start + 2);
+    }
+
+    /// <summary>The direction a triangle faces, or nothing when it has no area.</summary>
+    private static Vec3 Flat(in SurfacePoint a, in SurfacePoint b, in SurfacePoint c)
+    {
+        double ux = b.X - a.X, uy = b.Y - a.Y, uz = b.Z - a.Z, vx = c.X - a.X, vy = c.Y - a.Y, vz = c.Z - a.Z;
+        var normal = new Vec3(uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx);
+        return normal.Length > 1e-12 ? normal * (1 / normal.Length) : Vec3.Zero;
+    }
+
+    private void Triangle(int a, int b, int c)
+    {
+        Triangles.Add(a);
+        Triangles.Add(b);
+        Triangles.Add(c);
+    }
+
+    /// <summary>The underside of a run of cells, on the bottom of the block.</summary>
+    private void Bottom(int from, int to, int j)
+    {
+        int start = Points.Count;
+        foreach (var (i, row) in new[] { (from, j), (from, j + 1), (to, j + 1), (to, j) })
+        {
+            var place = Place((row - _j0) * _width + i - _i0);
+            Points.Add(new SurfacePoint(place.X, place.Y, (float)_map.Bottom, 0, 0, -1, 0, i, row, false));
+        }
+        Triangle(start, start + 1, start + 2);
+        Triangle(start, start + 2, start + 3);
+    }
+}

@@ -1,0 +1,120 @@
+// CutSight Notepad++ bridge - the texts of the plugin in the language of the viewer (platform independent).
+// Copyright (C) 2026 Ovidiu (movidiu64). GPL-3.0-only.
+#pragma once
+
+#include <string>
+#include <string_view>
+
+#include "Json.h"
+
+namespace cutsight {
+
+// The language chosen in the viewer (its settings file, as JSON), or that of Windows when none is.
+inline bool SpeaksRomanian(std::string_view viewerSettings, bool windowsIsRomanian) {
+    const auto language = json::GetString(viewerSettings, "Language").value_or("");
+    return language == "ro" || (language != "en" && windowsIsRomanian);
+}
+
+// The Romanian text for an English one of the plugin, as UTF-8, or null. The texts of the viewer, with those of
+// the codes of each control, come from ro.po in CutSight.Core; these are only the plugin's own.
+inline const char* Romanian(std::string_view english) {
+    struct Entry { const char* english; const char* romanian; };
+    static constexpr Entry texts[] = {
+        // Menu
+        {"CutSight viewer", "Fereastra CutSight"},
+        {"Send current document", "Trimite documentul curent"},
+        {"Live sync", "Trimite la fiecare modificare"},
+        {"Dock viewer next to the text", "Fereastra lângă text"},
+        {"About CutSight", "Despre CutSight"},
+
+        // Messages
+        {"The program has changed since the preview was made, or another one is in front. Nothing was edited.",
+         "Programul s-a schimbat de când s-a făcut previzualizarea sau în față este altul. Nu s-a modificat nimic."},
+        {"This file is read-only in Notepad++. Nothing was edited.",
+         "Fișierul este numai pentru citire în Notepad++. Nu s-a modificat nimic."},
+        {"Starting the CutSight viewer…", "Pornește fereastra CutSight…"},
+        {"The CutSight viewer is not running: click CutSight to start it.",
+         "Fereastra CutSight nu este pornită: apasă pe CutSight ca să pornească."},
+        {"CutSight.exe was not found. Looked in:", "CutSight.exe nu a fost găsit. S-a căutat în:"},
+        {"Copy the viewer folder next to the plugin, or set its path in",
+         "Copiază folderul viewer lângă plugin sau scrie calea lui în"},
+        {"Close the CutSight window; the CutSight button will then open it docked next to the text.",
+         "Închide fereastra CutSight; butonul CutSight o deschide apoi lângă text."},
+        {"The CutSight viewer is not running. Open it with the CutSight button first.",
+         "Fereastra CutSight nu este pornită. Deschide-o întâi cu butonul CutSight."},
+        {"G-code simulator for 3-axis milling and 2/4-axis wire EDM.\n"
+         "This plugin links Notepad++ to the CutSight viewer.\n\n"
+         "Free software under the GNU GPL v3.",
+         "Simulator de cod G pentru frezare în 3 axe și electroeroziune cu fir în 2/4 axe.\n"
+         "Acest plugin leagă Notepad++ de fereastra CutSight.\n\n"
+         "Program liber, sub licența GNU GPL v3."},
+
+        // Tips of the CUTSIGHT comments (CodeTip.h)
+        {"CUTSIGHT - A setting for the viewer: STOCK, T1, G54, WIRE, RATE or CONTROL",
+         "CUTSIGHT - O setare pentru CutSight: STOCK, T1, G54, WIRE, RATE sau CONTROL"},
+        {"STOCK - Two corners: X0 Y0 Z-20 X100 Y80 Z0. A round bar: D60 L40 (top at Z0) or D60 Z-40 Z0",
+         "STOCK - Semifabricatul, două colțuri: X0 Y0 Z-20 X100 Y80 Z0. O bară rotundă: D60 L40 (fața de sus la Z0) "
+         "sau D60 Z-40 Z0"},
+        {"WIRE - D wire diameter, G gap on each side, H part height: WIRE D0.25 G0.02 H40",
+         "WIRE - D diametrul firului, G jocul pe fiecare parte, H înălțimea piesei: WIRE D0.25 G0.02 H40"},
+        {"RATE - Cutting speed of a condition: RATE C001 F2.5, or of a contour with 3 passes: RATE P3 F2",
+         "RATE - Viteza de tăiere a unei condiții: RATE C001 F2.5, sau a unui contur cu 3 treceri: RATE P3 F2"},
+        {"CONTROL - The control the program is for: CONTROL haas",
+         "CONTROL - Comanda pentru care este programul: CONTROL haas"},
+        {"G54 ... G59, G54.1 P - A work offset: G55 X100 Y0 Z0",
+         "G54 ... G59, G54.1 P - O origine a piesei: G55 X100 Y0 Z0"},
+        {"T - A tool: D diameter, R corner radius, FL flute length, SO stick-out, BALL / DRILL / SPOT / CHAMFER\n"
+         "HOLDER D32 L50 D50 L30 - its holder: diameter and length of each step, from the tool up",
+         "T - O sculă: D diametrul, R raza la colț, FL lungimea tăișului, SO ieșirea din suport, "
+         "BALL / DRILL / SPOT / CHAMFER\n"
+         "HOLDER D32 L50 D50 L30 - suportul ei: diametrul și lungimea fiecărei trepte, de la sculă în sus"},
+
+        // The short list of codes (CodeTip.h)
+        {"G00 - Rapid positioning", "G00 - Mișcare rapidă"},
+        {"G01 - Linear interpolation", "G01 - Linie dreaptă în avans"},
+        {"G02 - Clockwise arc", "G02 - Arc în sens orar"},
+        {"G03 - Counter-clockwise arc", "G03 - Arc în sens antiorar"},
+        {"G04 - Dwell", "G04 - Pauză"},
+        {"G17 - XY plane", "G17 - Planul XY"},
+        {"G18 - XZ plane", "G18 - Planul XZ"},
+        {"G19 - YZ plane", "G19 - Planul YZ"},
+        {"G20 - Inches", "G20 - Inch"},
+        {"G21 - Millimetres", "G21 - Milimetri"},
+        {"G40 - Cancel cutter compensation", "G40 - Compensarea razei oprită"},
+        {"G41 - Cutter compensation left", "G41 - Compensarea razei la stânga"},
+        {"G42 - Cutter compensation right", "G42 - Compensarea razei la dreapta"},
+        {"G43 - Tool length compensation", "G43 - Compensarea lungimii sculei"},
+        {"G54 - First work coordinate system", "G54 - Prima origine a piesei"},
+        {"G80 - Cancel canned cycle", "G80 - Ciclu fix oprit"},
+        {"G81 - Drilling cycle", "G81 - Ciclu de găurire"},
+        {"G83 - Peck drilling", "G83 - Găurire cu retrageri"},
+        {"G90 - Absolute positions", "G90 - Poziții absolute"},
+        {"G91 - Incremental positions", "G91 - Poziții incrementale"},
+        {"M00 - Program stop", "M00 - Oprirea programului"},
+        {"M01 - Optional stop", "M01 - Oprire opțională"},
+        {"M02 - Program end", "M02 - Sfârșitul programului"},
+        {"M03 - Spindle clockwise", "M03 - Arbore în sens orar"},
+        {"M04 - Spindle counter-clockwise", "M04 - Arbore în sens antiorar"},
+        {"M05 - Stop spindle", "M05 - Oprirea arborelui"},
+        {"M06 - Tool change", "M06 - Schimb de sculă"},
+        {"M08 - Coolant on", "M08 - Răcire pornită"},
+        {"M09 - Coolant off", "M09 - Răcire oprită"},
+        {"M30 - End and reset program", "M30 - Sfârșitul programului, cu întoarcere la început"},
+    };
+    for (auto& text : texts)
+        if (english == text.english) return text.romanian;
+    return nullptr;
+}
+
+// The Romanian s and t with a comma below are in no ANSI code page. With a cedilla they are in the one of
+// Romanian Windows, and Windows writes them as plain s and t in the others.
+inline void LettersForAnsi(std::wstring& text) {
+    for (wchar_t& c : text) {
+        if (c == 0x0218) c = 0x015E;
+        else if (c == 0x0219) c = 0x015F;
+        else if (c == 0x021A) c = 0x0162;
+        else if (c == 0x021B) c = 0x0163;
+    }
+}
+
+}  // namespace cutsight

@@ -1,0 +1,300 @@
+using System.Globalization;
+using System.Text.RegularExpressions;
+using CutSight.Core.Geometry;
+using CutSight.Core.Machining;
+using CutSight.Core.Toolpaths;
+
+namespace CutSight.Core.GCode;
+
+/// <summary>
+/// What the simulation needs and the program does not carry, written in the program in comments that start
+/// with CUTSIGHT: <c>(CUTSIGHT STOCK X0 Y0 Z-20 X100 Y80 Z0)</c>, <c>; CUTSIGHT T1 D10 FL30</c>. They hold for that
+/// program and win over the viewer's settings. Numbers are in the program's units. Any other comment is never read as one.
+/// </summary>
+public sealed class ProgramSettings
+{
+    private const RegexOptions Options = RegexOptions.IgnoreCase | RegexOptions.CultureInvariant;
+    private const string Keyword = "CUTSIGHT";
+
+    /// <summary>In parentheses, after a semicolon, or in a Klartext structure line (<c>* - CUTSIGHT …</c>).</summary>
+    private static readonly Regex Comment = new(
+        @"\(\s*CUTSIGHT\b[\s:]*(?<text>[^()]*)\)?|(?:;|\*\s*-)\s*CUTSIGHT\b[\s:]*(?<text>.*)$", Options);
+
+    private static readonly Regex Entry = new(@"^(?<key>STOCK|CONTROL|WIRE|RATE|G\s*(?:5[4-9]|154|54\.1)\s*(?:P\s*(?<p>\d+))?|T\s*(?<t>\d+))(?![\w.])\s*[:=]?\s*(?<rest>.*)$", Options);
+    private static readonly Regex Word = new(@"\G\s*(?<letter>[A-Z])\s*=?\s*(?<value>[+-]?(?:\d+(?:[.,]\d*)?|[.,]\d+))", Options);
+
+    private readonly Dictionary<int, Vec3> _workOffsets = [];
+    private readonly Dictionary<int, ToolDefinition> _tools = [];
+    private readonly Dictionary<string, double> _wireRates = [];
+    private readonly HashSet<string> _given = [];
+
+    /// <summary>What was taken over, and what could not be read, for the message list.</summary>
+    internal List<Diagnostic> Messages { get; } = [];
+
+    /// <summary>The raw material, in program coordinates (mm).</summary>
+    public StockBox? Stock { get; private set; }
+
+    /// <summary>The control's id in <see cref="ControlCatalog"/>.</summary>
+    public string? Control { get; private set; }
+
+    /// <summary>Wire diameter, radial gap and part height, mm.</summary>
+    public double? WireDiameter { get; private set; }
+    public double? WireGap { get; private set; }
+    public double? PartHeight { get; private set; }
+
+    /// <summary>Wire cutting speeds by condition, mm/min.</summary>
+    public IReadOnlyDictionary<string, double> WireRates => _wireRates;
+
+    /// <summary>Work offsets by code, as in <see cref="InterpreterOptions.WorkOffsets"/>.</summary>
+    public IReadOnlyDictionary<int, Vec3> WorkOffsets => _workOffsets;
+
+    public IReadOnlyDictionary<int, ToolDefinition> Tools => _tools;
+
+    /// <summary>
+    /// Takes the settings out of a program's lines (their comments are emptied, so nothing else reads them), or
+    /// null when there are none. <paramref name="isInch"/> tells the units once the control is known.
+    /// </summary>
+    internal static ProgramSettings? Take(string[] lines, Func<ProgramSettings, bool> isInch)
+    {
+        var found = new List<(int Line, string Text)>();
+        for (int i = 0; i < lines.Length; i++)
+        {
+            if (!lines[i].Contains(Keyword, StringComparison.OrdinalIgnoreCase))
+                continue;
+            int line = i;
+            lines[i] = Comment.Replace(lines[i], m =>
+            {
+                found.Add((line, m.Groups["text"].Value.Trim()));
+                return "";
+            });
+        }
+        if (found.Count == 0)
+            return null;
+
+        var settings = new ProgramSettings();
+        var entries = new List<(int Line, string Text, Match Entry)>();
+        foreach (var (line, text) in found)
+        {
+            var entry = Entry.Match(text);
+            if (!entry.Success)
+                settings.Refuse(line, text, "it starts with none of STOCK, T1, G54 … G59, G54.1 P1, WIRE, RATE, CONTROL");
+            else if (entry.Groups["key"].Value.Equals("CONTROL", StringComparison.OrdinalIgnoreCase))
+                settings.ReadControl(line, text, entry.Groups["rest"].Value);
+            else
+                entries.Add((line, text, entry));
+        }
+        double scale = isInch(settings) ? 25.4 : 1;
+        foreach (var (line, text, entry) in entries)
+            settings.Read(line, text, entry, scale);
+        return settings;
+    }
+
+    /// <summary>The options with these settings in the place of the viewer's.</summary>
+    internal InterpreterOptions Apply(InterpreterOptions options)
+    {
+        if (Control is not null)
+        {
+            var (dialect, machine) = ControlCatalog.All[Control];
+            options = options with { Dialect = dialect, Machine = machine };
+        }
+        return options with
+        {
+            WireDiameter = WireDiameter ?? options.WireDiameter,
+            WireGap = WireGap ?? options.WireGap,
+            WireRates = Merged(options.WireRates, _wireRates),
+            WorkOffsets = Merged(options.WorkOffsets, _workOffsets),
+            Tools = Merged(options.Tools, _tools),
+        };
+    }
+
+    /// <summary>A wire program's heights, with the part height given here where the program sets none.</summary>
+    internal WireSetup WithHeight(WireSetup setup)
+    {
+        if (PartHeight is not double height || setup.Thickness is not null)
+            return setup;
+        double bottom = setup.TableToProgram ?? 0;
+        return setup with { TableToProgram = bottom, TableToNext = bottom + height };
+    }
+
+    /// <summary>The comment that gives a stock, ready to paste into a program of this control and these units.</summary>
+    public static string? StockComment(StockBox stock, Dialect dialect, bool inch)
+    {
+        string N(double mm) => (inch ? mm / 25.4 : mm).ToString(inch ? "0.####" : "0.###", CultureInfo.InvariantCulture);
+        string text;
+        if (stock.Shape == StockShape.Box)
+            text = $"X{N(stock.Min.X)} Y{N(stock.Min.Y)} Z{N(stock.Min.Z)} X{N(stock.Max.X)} Y{N(stock.Max.Y)} Z{N(stock.Max.Z)}";
+        else if (stock.Shape == StockShape.Cylinder)
+            text = $"D{N(stock.Diameter)} X{N(stock.CentreX)} Y{N(stock.CentreY)} Z{N(stock.Min.Z)} Z{N(stock.Max.Z)}";
+        else
+            return null; // an STL has no place in a comment
+        text = $"{Keyword} STOCK {text}";
+        return dialect.HeidenhainCycles ? "; " + text : $"({text})";
+    }
+
+    private static Dictionary<TKey, T> Merged<TKey, T>(IReadOnlyDictionary<TKey, T> own, Dictionary<TKey, T> over) where TKey : notnull
+    {
+        var all = new Dictionary<TKey, T>(own);
+        foreach (var (key, value) in over)
+            all[key] = value;
+        return all;
+    }
+
+    private void ReadControl(int line, string text, string name)
+    {
+        if (ControlCatalog.Find(name) is not { } id)
+        {
+            Refuse(line, text, $"the controls are {string.Join(", ", ControlCatalog.All.Keys)}");
+            return;
+        }
+        Given(line, "CONTROL");
+        Control = id;
+        Used(line, $"the program is read for {id}");
+    }
+
+    private void Read(int line, string text, Match entry, double scale)
+    {
+        string key = entry.Groups["key"].Value.ToUpperInvariant(), rest = entry.Groups["rest"].Value.Trim();
+        if (entry.Groups["t"].Success)
+        {
+            if (!int.TryParse(entry.Groups["t"].Value, out int number)
+                || ToolDefinition.FromComment(number, rest.Replace(',', '.'), scale) is not { } tool)
+            {
+                Refuse(line, text, "a tool needs at least its diameter, e.g. T1 D10 FL30 SO45 (R = corner radius; BALL, DRILL …)");
+                return;
+            }
+            if (tool.Holder is null && rest.Contains("HOLDER", StringComparison.OrdinalIgnoreCase))
+            {
+                Refuse(line, text, "a holder is written with a diameter and a length for each step, from the tool up, e.g. HOLDER D32 L50 D50 L30");
+                return;
+            }
+            Given(line, $"T{number}");
+            _tools[number] = tool;
+            Used(line, tool.Holder is null
+                ? (LocalText)$"T{number} Ø{tool.Diameter:0.###} mm {tool.ShapeName}"
+                : $"T{number} Ø{tool.Diameter:0.###} mm {tool.ShapeName}, holder {tool.Holder}");
+            return;
+        }
+
+        if (key == "RATE")
+        {
+            if (Wire.WireRates.Parse(rest, scale) is not { Count: > 0 } rates)
+            {
+                Refuse(line, text, "it takes conditions, each with its cutting speed, e.g. RATE C001 F2.5 C002 F6 (S1 F2.5 on Fanuc), or RATE P3 F2: the average of a contour with 3 passes");
+                return;
+            }
+            foreach (var (condition, rate) in rates)
+            {
+                Given(line, condition);
+                _wireRates[condition] = rate;
+            }
+            string speeds = string.Join(", ", rates.Select(r => FormattableString.Invariant($"{r.Key} {r.Value:0.####} mm/min")));
+            Used(line, $"wire speed {speeds}");
+            return;
+        }
+
+        if (Words(rest) is not { } words)
+        {
+            Refuse(line, text, "after the first word only letters with numbers are read, e.g. X10 Y-5");
+            return;
+        }
+        double[] All(char letter) => words.Where(w => w.Letter == letter).Select(w => w.Value * scale).ToArray();
+        double? One(char letter) => All(letter) is [var value] ? value : null;
+        bool Only(string letters) => words.All(w => letters.Contains(w.Letter));
+
+        if (key == "STOCK")
+        {
+            if (StockFrom() is not { IsValid: true } stock)
+            {
+                Refuse(line, text, "a block needs two corners (X0 Y0 Z-20 X100 Y80 Z0), a round bar its diameter and length (D60 L40, top at Z0; or D60 Z-40 Z0; X Y = centre)");
+                return;
+            }
+            Given(line, key);
+            Stock = stock;
+            Used(line, stock.Shape == StockShape.Cylinder
+                ? (LocalText)$"stock Ø{stock.Diameter:0.###} × {stock.Size.Z:0.###} mm, Z{stock.Min.Z:0.###} to Z{stock.Max.Z:0.###}"
+                : $"stock {stock.Size.X:0.###} × {stock.Size.Y:0.###} × {stock.Size.Z:0.###} mm, from X{stock.Min.X:0.###} Y{stock.Min.Y:0.###} Z{stock.Min.Z:0.###}");
+        }
+        else if (key == "WIRE")
+        {
+            var (d, gap, height) = (One('D'), One('G'), One('H'));
+            if (words.Count == 0 || !Only("DGH") || words.DistinctBy(w => w.Letter).Count() != words.Count || d <= 0 || gap < 0 || height <= 0)
+            {
+                Refuse(line, text, "the wire takes D (diameter), G (gap on each side) and H (part height), e.g. WIRE D0.25 G0.02 H40");
+                return;
+            }
+            Given(line, key);
+            (WireDiameter, WireGap, PartHeight) = (d ?? WireDiameter, gap ?? WireGap, height ?? PartHeight);
+            var parts = new List<LocalText>();
+            if (d is not null) parts.Add($"wire Ø{d:0.###} mm");
+            if (gap is not null) parts.Add($"gap {gap:0.###} mm");
+            if (height is not null) parts.Add($"part height {height:0.###} mm where the program sets none");
+            Used(line, parts.Aggregate((all, part) => $"{all}, {part}"));
+        }
+        else
+        {
+            bool numbered = !Regex.IsMatch(key, @"^G\s*5[4-9]\s*$");
+            int p = 0;
+            if ((numbered && (!int.TryParse(entry.Groups["p"].Value, out p) || p is < 1 or > 999))
+                || words.Count == 0 || !Only("XYZ") || words.DistinctBy(w => w.Letter).Count() != words.Count)
+            {
+                Refuse(line, text, "a work offset takes X, Y and Z once, e.g. G55 X100 Y0 Z0 or G54.1 P2 X100");
+                return;
+            }
+            int code = numbered ? 1000 + p : int.Parse(Regex.Match(key, @"\d+").Value, CultureInfo.InvariantCulture);
+            string name = numbered ? $"G54.1 P{p}" : $"G{code}";
+            Given(line, name);
+            var offset = new Vec3(One('X') ?? 0, One('Y') ?? 0, One('Z') ?? 0);
+            _workOffsets[code] = offset;
+            Used(line, $"{name} at X{offset.X:0.###} Y{offset.Y:0.###} Z{offset.Z:0.###} mm");
+        }
+
+        StockBox? StockFrom()
+        {
+            double[] x = All('X'), y = All('Y'), z = All('Z');
+            if (One('D') is double diameter)
+            {
+                if (!Only("DLXYZ") || x.Length > 1 || y.Length > 1 || diameter <= 0)
+                    return null;
+                var (bottom, top) = (z, One('L')) switch
+                {
+                    ([var a, var b], null) => (Math.Min(a, b), Math.Max(a, b)),
+                    ([], double length) => (-length, 0.0),
+                    ([var a], double length) => (a - length, a), // Z is the top
+                    _ => (0.0, 0.0),
+                };
+                return StockBox.Cylinder(One('X') ?? 0, One('Y') ?? 0, diameter, bottom, top);
+            }
+            if (!Only("XYZ") || x.Length != 2 || y.Length != 2 || z.Length != 2)
+                return null;
+            return new StockBox(new Vec3(x.Min(), y.Min(), z.Min()), new Vec3(x.Max(), y.Max(), z.Max()));
+        }
+    }
+
+    /// <summary>The words of a comment, or null when something in it is not one.</summary>
+    private static List<(char Letter, double Value)>? Words(string text)
+    {
+        var words = new List<(char, double)>();
+        int at = 0;
+        while (Word.Match(text, at) is { Success: true } m)
+        {
+            if (!double.TryParse(m.Groups["value"].Value.Replace(',', '.'), NumberStyles.Float, CultureInfo.InvariantCulture, out double value)
+                || Math.Abs(value) > 1e6)
+                return null;
+            words.Add((char.ToUpperInvariant(m.Groups["letter"].Value[0]), value));
+            at = m.Index + m.Length;
+        }
+        return text[at..].Trim().Length == 0 ? words : null;
+    }
+
+    private void Given(int line, string what)
+    {
+        if (!_given.Add(what))
+            Messages.Add(new Diagnostic(line, DiagnosticSeverity.Warning, $"{Keyword} comment: {what} is given more than once; the last one counts."));
+    }
+
+    private void Used(int line, LocalText what) =>
+        Messages.Add(new Diagnostic(line, DiagnosticSeverity.Info, $"From the {Keyword} comment: {what}.", DiagnosticKind.Assumption));
+
+    private void Refuse(int line, string text, LocalText why) =>
+        Messages.Add(new Diagnostic(line, DiagnosticSeverity.Warning, $"{Keyword} comment \"{text}\" is not read: {why}."));
+}

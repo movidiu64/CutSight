@@ -1,0 +1,162 @@
+# HEIDENHAIN TNC 640 – ISO and Klartext programs
+
+Source: HEIDENHAIN TNC 640 ISO Programming User's Manual, NC software 34059x-09, 10/2018 (ID 892909-27),
+content.heidenhain.de; also the 9/2016 edition (NC software 34059x-07, ID 892909-25) for G80 and M89.
+Milling cycles and patterns from the iTNC 530 ISO Programming manual (NC software 340 49x-01, chapter 8) and the TNC 410
+manual, and the TNC 640's own Cycle Programming manual (NC software 34059x-04, 3/2014) where it is named.
+Rows marked 🔸 are known only from how programs are written: many have the older cycles G83 / G85, or the
+G2xx cycles over several lines with "~".
+
+Klartext: HEIDENHAIN TNC 640 User's Manual, HEIDENHAIN Conversational Programming, NC software 34059x-04, 3/2014.
+
+## File format
+
+| Item | On the control | CutSight | Status |
+|---|---|---|---|
+| Start / end | `%name G71 *` … `N99999999 %name G71 *` (p. 134) | Both recognised, names with "-" too | ✅ |
+| Block end | `*` at the end of every block (p. 134) | Taken off | ✅ |
+| Klartext | `BEGIN PGM name MM` … `END PGM name MM` | Recognised, whatever control is chosen; each line is read as the ISO block it stands for (table below) | ✅ |
+| Continuation | A cycle's Q parameters on the lines after `G200 ~`, each ending in `~` | Read as one cycle definition | 🔸 |
+| Q parameters in coordinates | `X+Q1`, `X-Q1` (p. 260–261) | Read as the value of Q | ✅ |
+| Undefined Q | A separate state; a move with an undefined Q is not made (p. 258) | Read as 0 | ❔ differs |
+
+## G codes
+
+| Code | On the control (p. 545–549) | CutSight | Status |
+|---|---|---|---|
+| G00 / G01 | Straight line, rapid / feed | Simulated | ✅ |
+| G02 / G03 | Arc CW / CCW about the centre I, J; or with R (R > 0 the shorter arc) (p. 154) | Simulated | ✅ |
+| G04 | Dwell, F in seconds | Dwell, F is not a feed | ✅ |
+| G05 | Arc in the direction of the last one (p. 153) | Simulated | ✅ |
+| G06 | Arc tangent to the element before (p. 156) | Simulated, modal; an end point straight ahead gives a line | ✅ |
+| G07 | Paraxial straight line, single block | Read as G01 | ⚠️ |
+| G10 / G11 | Polar line, rapid / feed: R distance from the pole, H angle (p. 160–161) | Simulated, H incremental with G91 | ✅ |
+| G12 / G13 | Polar arc about the pole, CW / CCW, H end angle | Simulated | ✅ |
+| G15 | Polar arc in the direction of the last one | Simulated | ✅ |
+| G16 | Polar arc tangent to the element before, R / H end point | Simulated | ✅ |
+| G17 / G18 / G19 | Working plane XY / ZX / YZ | Simulated, with compensation in all three | ✅ |
+| G24 | Chamfer R between two lines, F for the chamfer only (p. 150) | Simulated | ✅ |
+| G25 | Rounding arc R between two elements, F for the arc only (p. 151) | Simulated between lines and arcs | ✅ |
+| G26 / G27 | Tangential approach / departure with R, after the first / last compensated block (p. 139) | Simulated: the tool centre on an arc of radius R that touches the contour at its first / last point, a straight line tangent to it from the start / to the end point (R taken as the tool centre's radius) | ⚠️ |
+| G28 | Mirror image | Simulated about the datum | ✅ |
+| G29 | Pole = last programmed position (p. 152, 161) | Simulated | ✅ |
+| G30 / G31 | Blank form min / max point (p. 87), BLK FORM 0.1 / 0.2 in Klartext | The automatic stock when the program cuts into it; one far larger than the cuts (4 times both ways) is cut down to them; plain numbers only (no Q), no cylinder | ✅ |
+| G36 | Spindle orientation | Accepted | ✅ |
+| G37 | Contour (cycle 14): the labels of up to 12 subcontours, P01 … (Cycle Programming 3/2014, 7.2–7.3) | Simulated: pockets and islands from the direction and RL / RR; pockets are put together, islands taken out; where the first pocket starts inside the second only what they have in common is machined | ✅ |
+| G38 | Program stop | Accepted | ✅ |
+| G39 | Program as a cycle (PGM CALL) | Left out with a message | ❌ |
+| G40 / G41 / G42 | Radius compensation off / left / right (p. 128–130) | Simulated (G17); outside corners as arcs | ✅ |
+| G43 / G44 | Paraxial compensation, longer / shorter path for G07 | Left out | ❌ |
+| G51 | Prepare the next tool (T) | Left out (no scaling, as on Fanuc) | ✅ |
+| G53 | Datum shift from the datum table | Left out (table not known) | ❌ |
+| G54 | Datum shift in the program (X Y Z) | Simulated, G91 adds | ✅ |
+| G55 | Touch probe: reference plane | Left out with a message | ❌ |
+| G62 | Tolerance | Accepted | ✅ |
+| G70 / G71 | Inch / mm, at the start | Simulated | ✅ |
+| G72 | Scaling, factor F | Simulated about the datum | ✅ |
+| G73 | Rotation, angle H | Simulated about the datum | ✅ |
+| G79 | Cycle call | Simulated | ✅ |
+| G80 | Tilted working plane (cycle 19): G80 A B C tilts, G80 alone resets (9/2016 manual, p. 753, 757) | Simulated like CYCL DEF 19 below | ⚠️ |
+| G83 P01–P05 | Older cycle 1, pecking: P01 set-up clearance, P02 depth, P03 peck, P04 dwell, P05 feed | Simulated from where the tool is at the call; out at rapid after each peck | 🔸 |
+| G84 / G86 | Older cycles: tapping with a floating holder, thread cutting | Not simulated | ❌ |
+| G85 P01–P03 | Older cycle 17, rigid tapping: P03 the pitch | Simulated, feed = S × pitch, out at feed | 🔸 |
+| G90 / G91 | Absolute / incremental | Simulated, also for I / J | ✅ |
+| G98 | Label: `G98 L n`; `G98 L0` ends a subprogram (p. 236–239) | Simulated | ✅ |
+| G99 | Tool definition T L R | Simulated (radius) | ✅ |
+| G120 | Contour data (cycle 20): Q1 depth, Q2 overlap, Q3 / Q4 allowances, Q5 surface, Q6 / Q7 clearances, Q8 inside corner radius of the tool centre, Q9 climb (+1) or up-cut (7.4) | In force for G121–G124 | ✅ |
+| G121 | Pilot drilling (cycle 21) where the rough-out tool Q13 goes down (7.5) | Simulated; the points are those of the G122 drawn here, which may not be the control's | ⚠️ |
+| G122 | Rough-out (cycle 22) at each depth Q10 from the inside out (7.6) | Simulated; the order of the paths is an assumption, the shape is the same. Q19: down along the first path at 3° (ANGLE is in the control's tool table). Q18 (coarse tool) is named: the whole contour is cleared again | ✅ |
+| G123 | Floor finishing (cycle 23) (7.7) | Simulated, straight down instead of on a vertical arc | ✅ |
+| G124 | Side finishing (cycle 24): each wall on its own, on and off on an arc, Q14 stays on (7.8) | Simulated; Q9 is read as climb / up-cut for pockets and islands alike | ✅ |
+| G125 | Contour train (cycle 25): an open contour, the first label only, Q15 climb (+1), up-cut (−1) or to and fro (0) (7.9) | Simulated, straight down at the start of the contour and up at its end | ✅ |
+| G127–G139 | Contours on a cylinder | Not simulated | ❌ |
+| G200 | Drilling | Simulated (pecks from the surface, Q200 above the last depth) | ✅ |
+| G201 / G202 | Reaming / boring | Simulated (out at feed) | ⚠️ |
+| G203 / G205 | Universal drilling / pecking | Simulated as pecking; Q212, Q213, Q256, Q257 ignored | ⚠️ |
+| G204 | Back boring | Not simulated | ❌ |
+| G206 / G207 / G209 | Tapping; G207 / G209 feed = S × Q239 | Simulated | ✅ |
+| G208 | Bore milling: a helix down the wall (Q334 per turn), a full circle at the bottom (iTNC 530 ISO manual, ch. 8) | Simulated; Q342 (rough hole) is not used | ✅ |
+| G220 / G221 | Point patterns: the cycle before runs at once on a circle (Q216–Q247) or on lines, forth and back (Q225–Q243, Q224 turns it); the pattern's Q200, Q203, Q204 count (TNC 410 manual, ch. 8) | Simulated; between points always at the 2nd set-up clearance | ✅ |
+| G230–G233 | Multipass, ruled surface, face milling | Not simulated | ❌ |
+| G240 | Centering; Q343 = 1 depth from the diameter Q344 | Simulated; a 90° point is assumed | ⚠️ |
+| G241 | Single-lip deep hole drilling | Not simulated | ❌ |
+| G251 / G252 / G253 | Rectangular / circular pocket, slot: from the inside out at each depth Q202, Q370 tool radii apart, allowances Q368 / Q369, then walls and floor; Q367 position, Q224 (slot: Q374) rotation, Q351 climb / up-cut (iTNC 530 ISO manual, p. 297–308; Cycle Programming 3/2014, 5.2–5.4) | Simulated; the way between the rings is an assumption | ✅ |
+| Q366 | Plunge of the pocket and slot cycles 251–254: 0 straight down, 1 on a helix, 2 to and fro (slots: 1 and 2), at ANGLE from the tool table (Cycle Programming 3/2014, p. 142, 146, 150, 155) | Simulated at 3°: the tool table is on the control | ✅ |
+| G254 | Slot on a circle: Q375 diameter, Q376 start angle, Q248 length in degrees, Q367 what the tool's position means, Q377 slots Q378 apart (Cycle Programming 3/2014, 5.5) | Simulated; with Q367 = 1 / 3 the slot is taken counter-clockwise from its first arc (1) to its last (3) | ⚠️ |
+| G256 / G257 | Rectangular / circular stud: rounds from the blank (Q424 / Q425, Q222) inwards, Q370 tool radii apart, start point 2 mm beside the blank (Q437, Q376); Q368 stays on (Cycle Programming 3/2014, 5.6–5.7) | Simulated; with Q215 (newer software) the stud is finished too; round steps in place of the spiral | ✅ |
+| G258 | Polygon stud: Q571 reference circle, inside or outside (Q573), Q572 corners, the first at Q224, Q220 rounding (+) or chamfer (−); on newer software only | Simulated; not yet checked against its manual | ⚠️ |
+| G262 | Thread milling: nominal diameter Q335, pitch Q239 (− left-hand), Q355 one turn / one long helix / turns apart, Q351 climb or up-cut (Cycle Programming 3/2014, 4.6) | Simulated, the direction and the start height from the hand and Q351; the wall is drawn at the nominal diameter | ✅ |
+| G263 / G264 / G265 | Thread milling with countersinking (Q356, front Q358 / Q359), with drilling (Q356, pecks Q202), helical from the full (always downwards) (4.7–4.9) | Simulated; the shoulder's countersink of G263 is a plunge to Q356, the side clearance Q357 and the chip breaking Q257 are not used | ✅ |
+| G267 | Thread milling outside, from beside the stud (4.10) | Simulated as G262, from outside | ✅ |
+| G270–G274, G276 | Contour train data, optimised contour milling, 3-D contour train | Not simulated | ❌ |
+| G275 | Trochoidal slot along the contour of cycle 14, its centre line: circles Q436 apart in a slot Q219 wide, at each depth Q202, then the floor (Q369) and the walls (Q368, Q338, Q385); a contour that begins with APPR is an open slot (Cycle Programming 3/2014, 7.10) | Simulated; each circle is drawn whole, the way to the next one along the wall. Q366 = 2: down to and fro at 3° (ANGLE is in the control's tool table) | ✅ |
+| G4xx | Touch probe cycles | Not simulated | ❌ |
+
+## Klartext (conversational) blocks
+
+| Block | On the control | CutSight | Status |
+|---|---|---|---|
+| L, FMAX, F, F AUTO, R0 / RL / RR | Straight line (p. 213); RL / RR as G41 / G42 | Simulated; single axes may be incremental (`IX+5 Y+10`); FU, FZ, FT are named and left out | ✅ |
+| CC, C, CR, CT | Circle centre, arcs about it, with a radius, tangent (p. 216–220); without DR the direction of the last arc | Simulated | ✅ |
+| CC with Z (`CC X… Z…`) and C / CP | Arc at right angles to XY; angles from +Z in Z/X, from +Y in Y/Z (p. 92) | Simulated | ✅ |
+| LP, CP, CTP | Polar line and arcs, PR / PA / IPA, helix with IZ (p. 224–228) | Simulated, all the turns | ✅ |
+| RND, CHF | Rounding, chamfer, own feed (p. 214–215) | Simulated, as G25 / G24 | ✅ |
+| APPR LCT / DEP LCT | Straight line and a tangent arc R to the first / from the last contour point (p. 209) | Simulated, as G26 / G27; R is the radius of the tool centre's path, as the manual's figures show | ✅ |
+| APPR LT / LN, DEP LT / LN | Straight line LEN along the contour, or at right angles to it (LEN plus the tool radius) (p. 207, 210) | Simulated | ✅ |
+| APPR CT / DEP CT | Arc R over the angle CCA, tangent to the contour; R < 0 on the workpiece side (p. 208, 211) | Simulated; R is the radius of the tool centre's path, as the manual's figures show | ✅ |
+| APPR PLT, PLN, PCT, PLCT / DEP PLCT | The same with the point by PR and PA from the pole CC (p. 206) | Simulated; LEN, R and CCA may be Q parameters, in all the forms | ✅ |
+| FL, FC, FLT, FCT, FPOL | Free contour programming (FK): end points, LEN, AN / IAN, R, CCX / CCY, CCPR / CCPA, CCA, CLSD, points P1–P3 on and PD + D beside the contour, relative data (RX, RY, RPR, RPA, RAN, PAR + DP, RCC…) (Klartext manual 3/2014, 6.6) | Simulated: the contour is worked out from all the blocks together when the program comes to it, with the Q parameters and the start point it has then | ✅ |
+| FSELECT | Picks one of several contours that fit the data, by a number the control gives them | The number is not used: the simplest contour is drawn, with a warning where there was a choice | ⚠️ |
+| LBL, CALL LBL, REP | Labels by number or name; REP repeats the section, without it a subprogram | Simulated | ✅ |
+| TOOL CALL / TOOL DEF | Tool by number or name, S, F | Simulated; the name is read as the tool's comment (`"D8 BALL MILL"`); the oversize DR gets a message | ✅ |
+| CYCL DEF 2xx, CYCL CALL, CYCL CALL POS, M99 | Cycles as in the G table, called at the position / at the given one | Simulated for the same cycles | ✅ |
+| CYCL DEF 14, 20–25, 275 | SL cycles: contour, contour data, pilot drilling, rough-out, finishing, contour train, trochoidal slot | Simulated, see G37, G120–G125 and G275 | ✅ |
+| SEL CONTOUR, DECLARE CONTOUR, QC formula | A program with the subcontours, each one a program of its own, and the formula that puts them together: `&`, `\|`, `^`, `\` and brackets (Cycle Programming 3/2014, 9.1) | Simulated with the files next to the program, for cycles 21–24. A subcontour is read with the Q parameters it is declared with; different operators without brackets are read from left to right, with a warning. Opened on its own, the program shows the outline its formula gives, and a subcontour its path | ✅ |
+| CONTOUR DEF | Up to 9 pockets (P) and islands (I), from the deepest pocket on (9.2) | Simulated with files or labels (LBL, of newer software; not yet checked against its manual) | ✅ |
+| DEPTH of a subcontour | A pocket's own depth, or how far below the surface an island's top is; 0: the depth of cycle 20, or an island up to the surface (p. 234) | Simulated in layers, each to its floor; in a formula, a contour that is taken away is read as an island | ✅ |
+| CALL PGM | Runs another program, with the same Q parameters | Simulated for Klartext files next to the program; its moves are shown on the line of the call | ✅ |
+| CYCL DEF 7, 8, 9, 10, 11 | Datum shift, mirror, dwell, rotation, scaling | Simulated; a shift from the datum table is left out | ✅ |
+| CYCL DEF 19, PLANE | Tilted working plane (9/2016 manual, 12.2, p. 459–482): SPATIAL, EULER, VECTOR, POINTS, RELATIV, AXIAL, RESET, with MB | Simulated: moves, arcs, compensation, cycles, datum shifts and patterns in the tilted plane are drawn on the part, with the tool tilted. The stock is cut from the tilted side and collisions are checked; the tool is taken to stand no lower after the turn than before it. PROJECTED and incremental AXIAL angles are left out with a message; the turning of the axes themselves (TURN, MOVE) is not drawn. AXIAL with several axes supposes the C axis nearest to the workpiece (not checked against the manual) | ⚠️ |
+| PATTERN DEF, CYCL CALL PAT | Points for the cycle before (3/2014 cycles manual, 2.3, p. 60–66): POS, ROW, PAT, FRAME, CIRC, PITCHCIRC | Simulated, also for the SL cycles 21–24. Not checked against the manual: the order of the points of PAT (to and fro) and FRAME (round the edge), and PITCHCIRC with an end angle | ✅ |
+| SEL PATTERN | Point table .PNT next to the program (3/2014 cycles manual, 2.4, p. 67–69), points hidden with FADE | Simulated | ✅ |
+| CALL SELECTED PGM | A program selected before | Left out with a message | ❌ |
+| FN 0–13, Q = formula | As D00–D13 below; jumps also to label names | Simulated | ✅ |
+| M140 MB | Retract along the tool axis (p. 228 of the ISO manual), `MB MAX` to the end of its travel | Simulated in Klartext | ✅ |
+
+## M functions
+
+| Code | On the control | CutSight | Status |
+|---|---|---|---|
+| M00 / M01 / M02 / M30 | Stop, optional stop, end | Simulated | ✅ |
+| M03 / M04 / M05, M08 / M09, M13 / M14 | Spindle, coolant | Accepted | ✅ |
+| M06 | Tool change | Simulated | ✅ |
+| M89 | Free M function or modal cycle call, by machine parameter (9/2016 manual, p. 718, 751) | Simulated as the modal cycle call, until M99 | ⚠️ |
+| M91 / M92 | Coordinates from the machine datum / a machine point, this block only; incremental from the last M91 position (p. 217–218) | Z as a move home, X / Y left out | ⚠️ |
+| M97 | Small contour steps (this block) (p. 220) | Left out | ❌ |
+| M98 | Open contour corners (this block) (p. 221) | Left out | ❌ |
+| M99 | Cycle call, this block | Simulated | ✅ |
+| M140 | Retract along the tool axis (p. 228) | Not simulated | ❌ |
+
+## Q parameters and FN functions (D)
+
+| Function | On the control (p. 261–289) | CutSight | Status |
+|---|---|---|---|
+| D00 | Assign | Simulated | ✅ |
+| D01–D04 | + − × ÷ | Simulated | ✅ |
+| D05 | Square root | Simulated | ✅ |
+| D06 / D07 | Sine / cosine (degrees) | Simulated | ✅ |
+| D08 | √(P01² + P02²) | Simulated | ✅ |
+| D09–D12 | If =, ≠, >, < jump to label P03 | Simulated (label numbers; label names not yet) | ✅ |
+| D13 | Angle from P01 (opposite) and P02 (adjacent), 0–360° | Simulated | ✅ |
+| D14 | Error message, stops the run | Left out | ❌ |
+| D16, D18–D38 | Output, system data, PLC, tables | Left out | ❌ |
+| Q = formula | +, −, *, /, ( ), SQ, SQRT, SIN, COS, TAN, ASIN, ACOS, ATAN, ^, PI, LN, LOG, EXP, NEG, INT (truncates), ABS, FRAC, SGN, % | All of them, in the control's order of operations | ✅ |
+| Q100–Q199 | Set by the control (Q108 tool radius, Q114 tool length …) (p. 303) | Not set | ❌ |
+
+## Program structure
+
+| Item | On the control | CutSight | Status |
+|---|---|---|---|
+| Subprogram | After M2 / M30, `G98 L n` … `G98 L0`, called with `L n,0` (p. 237) | Simulated | ✅ |
+| Section repeat | `G98 L n` … `L n,m`: runs m + 1 times (p. 239) | Simulated | ✅ |
+| Program call | `%name` (.I), runs to its end and returns (p. 241–245) | Left out | ❌ |

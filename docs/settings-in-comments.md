@@ -1,0 +1,35 @@
+# Settings in the program
+
+What the simulation needs and a program does not carry can be written in the program itself, in comments that start
+with `CUTSIGHT`. They go wherever the program goes, hold for that program only, and win over what is set in the viewer.
+The machine skips them, as any comment. Each one is confirmed in the message list, or named there with the reason when it cannot be read.
+
+```
+(CUTSIGHT STOCK X0 Y0 Z-20 X100 Y80 Z0)
+(CUTSIGHT T1 D10 FL30 SO45 HOLDER D32 L50 D50 L30)
+(CUTSIGHT T2 D8 DRILL)
+```
+
+In Heidenhain programs, where a comment starts with a semicolon:
+
+```
+; CUTSIGHT STOCK D60 L40
+```
+
+| Comment | What it sets |
+|---|---|
+| `STOCK X0 Y0 Z-20 X100 Y80 Z0` | A block, from two opposite corners |
+| `STOCK D60 L40` | A round bar along Z, its top at Z0; with one Z, that is the top (`D60 L40 Z2`) |
+| `STOCK D60 Z-40 Z0 X10 Y5` | The same from bottom to top, with its centre |
+| `T1 D10 R1 FL30 SO45` | A tool: diameter, corner radius, flute length, stick-out; `BALL`, `DRILL`, `SPOT`, `CHAMFER` as in CAM tool comments |
+| `T1 D10 FL30 SO45 HOLDER D32 L50 D50 L30` | The same with its holder: a diameter and a length for each step, from the tool up. Without it, a collet chuck sized after the tool |
+| `G55 X100 Y0 Z0`, `G54.1 P2 X50` | A work offset; an axis left out is 0. Only the differences to G54 matter |
+| `WIRE D0.25 G0.02 H40` | Wire EDM: wire diameter, gap on each side, height of the part (only where the program sets none); any of them |
+| `RATE C001 F2.5 C002 F6` | Wire EDM: the speed each cutting condition reaches (mm/min, or inches), for the time where the program gives no F; `S1 F2.5` on Fanuc. `RATE P3 F2`: a contour with 3 passes takes its length, counted once, at 2 mm/min for all of them together |
+| `CONTROL haas` | The control: `fanuc`, `fanuc-increments`, `haas`, `heidenhain-iso`, `philips-432`, `linuxcnc`, `sodick-wire`, `charmilles-wire`, `fanuc-wire` |
+
+- Positions are in program coordinates and in the units of the program (mm, or inches with G20 / G70 / INCH).
+- The stock of a comment also wins over the blank of the program (BLK FORM, G30 / G31, G99).
+- Capitals or not makes no difference. A comment that does not start with `CUTSIGHT` is never read as a setting.
+- In Notepad++, the mouse held over such a comment shows what it takes.
+- Stock setup in the viewer has **Copy comment**: it copies the stock shown there as such a comment, to paste into the program.

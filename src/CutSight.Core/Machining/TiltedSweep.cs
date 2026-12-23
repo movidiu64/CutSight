@@ -1,0 +1,352 @@
+using CutSight.Core.Geometry;
+
+namespace CutSight.Core.Machining;
+
+/// <summary>
+/// One straight piece of a tilted tool's sweep, against vertical lines through the part. The tool is taken as going
+/// on along its axis without end, as an upright one does in the heightmap. It is convex and moves straight, so what
+/// it takes out of a vertical line is a single stretch.
+/// </summary>
+internal readonly struct TiltedSweep
+{
+    /// <summary>How closely the ends of a stretch are found for rounded and pointed tools, mm.</summary>
+    private const double Tolerance = 1e-5;
+
+    private readonly PlaneFrame _frame;
+    private readonly ToolProfile _tool;
+    private readonly bool _flat, _ball;
+    private readonly double _radius;
+    private readonly double _ax, _ay, _bx, _by;     // the axis at both ends, in the plane
+    private readonly double _ux, _uy, _length;      // the way from one to the other
+    private readonly double _dx, _dy, _dz, _flatness; // a vertical line's direction in the plane; the square of its part in X / Y
+    private readonly Vec3 _a, _b;                   // the tip at both ends, on the part
+    private readonly UnderPlanes _under;
+
+    /// <summary>How many planes under the sweep are used to leave out cells, from its end round to its lower side.</summary>
+    public const int Planes = 4;
+
+    [System.Runtime.CompilerServices.InlineArray(Planes)]
+    private struct UnderPlanes
+    {
+        private (double Base, double SlopeX, double SlopeY) _first;
+    }
+
+    /// <param name="a">The tip at the start, on the part.</param>
+    /// <param name="b">The tip at the end; the lower of the two along the tool's axis counts for the whole piece.</param>
+    private TiltedSweep(Vec3 a, Vec3 b, PlaneFrame frame, in ToolProfile tool, bool flat, double radius, double lift)
+    {
+        (_frame, _tool, _flat, _ball, _radius) = (frame, tool, flat, !flat && tool.IsBall, radius);
+        var (pa, pb) = (frame.ToPlane(a), frame.ToPlane(b));
+        Level = Math.Min(pa.Z, pb.Z) + lift;
+        (_a, _b) = (a + frame.Z * (Level - pa.Z), b + frame.Z * (Level - pb.Z));
+        (_ax, _ay, _bx, _by) = (pa.X, pa.Y, pb.X, pb.Y);
+        double x = _bx - _ax, y = _by - _ay;
+        _length = Math.Sqrt(x * x + y * y);
+        (_ux, _uy) = _length > 1e-12 ? (x / _length, y / _length) : (1, 0);
+        (_dx, _dy, _dz) = (frame.X.Z, frame.Y.Z, frame.Z.Z);
+        _flatness = _dx * _dx + _dy * _dy;
+        for (int k = 0; k < Planes; k++)
+            _under[k] = PlaneUnder(k * Math.PI / 2 / (Planes - 1));
+    }
+
+    /// <summary>The cutting part, with the shape of its end.</summary>
+    public static TiltedSweep Cutter(Vec3 a, Vec3 b, PlaneFrame frame, in ToolProfile tool) =>
+        new(a, b, frame, tool, tool.IsFlat, tool.Radius, 0);
+
+    /// <summary>A cylinder about the tool's axis (a shank, a holder) that starts at a height above the tip.</summary>
+    public static TiltedSweep Cylinder(Vec3 a, Vec3 b, PlaneFrame frame, double radius, double height) =>
+        new(a, b, frame, default, true, radius, height);
+
+    /// <summary>Height of the tip along the tool's axis (in the frame's coordinates).</summary>
+    public double Level { get; }
+
+    /// <summary>Height along the tool's axis of a point of the part.</summary>
+    public double Along(double x, double y, double z) => _frame.Z.X * x + _frame.Z.Y * y + _frame.Z.Z * z;
+
+    /// <summary>How far a point lies above the tool's end, along its axis.</summary>
+    public double Above(double x, double y, double z)
+    {
+        double along = Along(x, y, z) - Level;
+        if (_flat)
+            return along;
+        var p = _frame.ToPlane(new Vec3(x, y, z));
+        return along - _tool.HeightAt(Math.Min(Distance(p.X, p.Y), _radius));
+    }
+
+    /// <summary>
+    /// The pieces to cut a straight move in: one when it keeps its height along the axis or only plunges, otherwise
+    /// level steps no higher than <paramref name="step"/>, each at its lower end.
+    /// </summary>
+    public static int Steps(Vec3 a, Vec3 b, PlaneFrame frame, double step)
+    {
+        var way = frame.ToPlane(b - a);
+        double across = Math.Sqrt(way.X * way.X + way.Y * way.Y);
+        return across < 1e-9 || Math.Abs(way.Z) < 1e-9 ? 1 : (int)Math.Clamp(Math.Ceiling(Math.Abs(way.Z) / step), 1, 20_000);
+    }
+
+    /// <summary>
+    /// A plane the whole sweep lies above, touching it: at angle 0 square to the axis at the tool's end, at a right
+    /// angle along the lower side of the tool.
+    /// </summary>
+    private (double Base, double SlopeX, double SlopeY) PlaneUnder(double angle)
+    {
+        var (sin, cos) = Math.SinCos(angle);
+        double lean = Math.Sqrt(_flatness);
+        var axis = _frame.Z;
+        var up = new Vec3(-axis.X * _dz / lean, -axis.Y * _dz / lean, lean); // out of the lower side, square to the axis
+        var normal = axis * cos + up * sin;
+        if (normal.Z < 1e-6)
+            return (double.NegativeInfinity, 0, 0); // it does not close the space below
+        double At(Vec3 tip) => normal.X * tip.X + normal.Y * tip.Y + normal.Z * tip.Z;
+        double low = Math.Min(At(_a), At(_b)) + (_flat ? -sin * _radius : _tool.Support(cos, sin));
+        return (low / normal.Z, -normal.X / normal.Z, -normal.Y / normal.Z);
+    }
+
+    /// <summary>
+    /// Heights the sweep stays above on the vertical line through x, y: base + slope · x on a line of constant Y.
+    /// Quick to test, they leave only the cells near the cut to <see cref="Reach"/>.
+    /// </summary>
+    public void Under(double y, Span<(double Base, double Slope)> planes)
+    {
+        for (int k = 0; k < Planes; k++)
+            planes[k] = (_under[k].Base + _under[k].SlopeY * y, _under[k].SlopeX);
+    }
+
+    /// <summary>
+    /// The stretch of the vertical line through a point that the sweep takes out, or false when it misses the line.
+    /// Only what lies between <paramref name="bottom"/> and <paramref name="top"/> is of interest.
+    /// </summary>
+    public bool Reach(double x, double y, double bottom, double top, out double low, out double high)
+    {
+        var p = _frame.ToPlane(new Vec3(x, y, 0));
+        low = double.PositiveInfinity;
+        high = double.NegativeInfinity;
+        // Within the radius of the way the axis goes: round both ends, and the strip between them.
+        double px = p.X - _ax, py = p.Y - _ay;
+        Round(px, py, ref low, ref high);
+        if (_length > 1e-9)
+        {
+            Round(p.X - _bx, p.Y - _by, ref low, ref high);
+            double from = double.NegativeInfinity, to = double.PositiveInfinity;
+            if (Clip(px * _ux + py * _uy, _dx * _ux + _dy * _uy, 0, _length, ref from, ref to)
+                && Clip(py * _ux - px * _uy, _dy * _ux - _dx * _uy, -_radius, _radius, ref from, ref to))
+            {
+                low = Math.Min(low, from);
+                high = Math.Max(high, to);
+            }
+        }
+        if (high <= low)
+            return false;
+        if (_ball)
+            return Ball(p, ref low, ref high) && Within(bottom, top, ref low, ref high);
+        // Above its end along the axis.
+        return Clip(p.Z, _dz, Level, double.PositiveInfinity, ref low, ref high) && Within(bottom, top, ref low, ref high)
+            && (_flat || Shape(p, ref low, ref high));
+    }
+
+    private static bool Within(double bottom, double top, ref double low, ref double high)
+    {
+        low = Math.Max(low, bottom);
+        high = Math.Min(high, top);
+        return high > low;
+    }
+
+    /// <summary>A ball end: the cylinder above the ball's centre together with the ball swept along the way.</summary>
+    private bool Ball(Vec3 p, ref double low, ref double high)
+    {
+        double centre = Level + _radius;
+        if (!Clip(p.Z, _dz, centre, double.PositiveInfinity, ref low, ref high))
+            (low, high) = (double.PositiveInfinity, double.NegativeInfinity);
+        double px = p.X - _ax, py = p.Y - _ay, pz = p.Z - centre;
+        Sphere(px, py, pz, ref low, ref high);
+        if (_length > 1e-9)
+        {
+            Sphere(p.X - _bx, p.Y - _by, pz, ref low, ref high);
+            // The round bar between them: across the way and up, within the radius.
+            double v = py * _ux - px * _uy, dv = _dy * _ux - _dx * _uy;
+            double a = dv * dv + _dz * _dz, b = v * dv + pz * _dz, d = b * b - a * (v * v + pz * pz - _radius * _radius);
+            if (a > 1e-12 && d > 0)
+            {
+                double root = Math.Sqrt(d), from = (-b - root) / a, to = (-b + root) / a;
+                if (Clip(px * _ux + py * _uy, _dx * _ux + _dy * _uy, 0, _length, ref from, ref to))
+                {
+                    low = Math.Min(low, from);
+                    high = Math.Max(high, to);
+                }
+            }
+        }
+        return high > low;
+    }
+
+    private void Sphere(double px, double py, double pz, ref double low, ref double high)
+    {
+        double b = px * _dx + py * _dy + pz * _dz, d = b * b - (px * px + py * py + pz * pz - _radius * _radius);
+        if (d <= 0)
+            return;
+        double root = Math.Sqrt(d);
+        low = Math.Min(low, -b - root);
+        high = Math.Max(high, -b + root);
+    }
+
+    private void Round(double px, double py, ref double low, ref double high)
+    {
+        double b = px * _dx + py * _dy, c = px * px + py * py - _radius * _radius;
+        double d = b * b - _flatness * c;
+        if (d <= 0)
+            return;
+        double root = Math.Sqrt(d);
+        low = Math.Min(low, (-b - root) / _flatness);
+        high = Math.Max(high, (-b + root) / _flatness);
+    }
+
+    /// <summary>Keeps the part of a stretch where value + slope · z lies between two limits.</summary>
+    private static bool Clip(double value, double slope, double min, double max, ref double low, ref double high)
+    {
+        if (Math.Abs(slope) < 1e-12)
+            return value >= min && value <= max;
+        double a = (min - value) / slope, b = (max - value) / slope;
+        if (a > b)
+            (a, b) = (b, a);
+        low = Math.Max(low, a);
+        high = Math.Min(high, b);
+        return high > low;
+    }
+
+    /// <summary>Distance from the way the axis goes, in the plane.</summary>
+    private double Distance(double x, double y)
+    {
+        double px = x - _ax, py = y - _ay, t = Math.Clamp(px * _ux + py * _uy, 0, _length);
+        double ex = px - t * _ux, ey = py - t * _uy;
+        return Math.Sqrt(ex * ex + ey * ey);
+    }
+
+    /// <summary>How deep a point of the line is in a rounded or pointed tool; negative outside. It has one hump along the line.</summary>
+    private double Depth(Vec3 p, double z) =>
+        p.Z + z * _dz - Level - _tool.HeightAt(Math.Min(Distance(p.X + z * _dx, p.Y + z * _dy), _radius));
+
+    private bool Shape(Vec3 p, ref double low, ref double high)
+    {
+        bool lowIn = Depth(p, low) >= 0, highIn = Depth(p, high) >= 0;
+        if (lowIn && highIn)
+            return true;
+        double inside = lowIn ? low : high;
+        if (!lowIn && !highIn)
+        {
+            // Both ends outside: look for a place inside, towards the hump. When it is past an end, there is none.
+            const double little = 1e-6;
+            if (Depth(p, low + little) <= Depth(p, low) || Depth(p, high - little) <= Depth(p, high))
+                return false;
+            double a = low, b = high;
+            bool found = false;
+            while (b - a > Tolerance)
+            {
+                double m1 = a + (b - a) / 3, m2 = b - (b - a) / 3;
+                double d1 = Depth(p, m1), d2 = Depth(p, m2);
+                if (d1 >= 0 || d2 >= 0)
+                {
+                    inside = d1 >= 0 ? m1 : m2;
+                    found = true;
+                    break;
+                }
+                if (d1 < d2) a = m1;
+                else b = m2;
+            }
+            if (!found)
+                return false;
+        }
+        if (!lowIn)
+            low = Edge(p, low, inside);
+        if (!highIn)
+            high = Edge(p, high, inside);
+        return high > low;
+    }
+
+    private double Edge(Vec3 p, double outside, double inside)
+    {
+        // False position; a side that stays twice running counts half, so that both close in.
+        double depthIn = Depth(p, inside), depthOut = Depth(p, outside);
+        int stayed = 0;
+        for (int k = 0; k < 60 && Math.Abs(inside - outside) > Tolerance; k++)
+        {
+            double t = depthIn / (depthIn - depthOut);
+            double at = inside + (outside - inside) * (k % 8 == 7 ? 0.5 : t);
+            double depth = Depth(p, at);
+            if (depth >= 0)
+            {
+                (inside, depthIn) = (at, depth);
+                if (stayed > 0) depthOut /= 2;
+                stayed = 1;
+            }
+            else
+            {
+                (outside, depthOut) = (at, depth);
+                if (stayed < 0) depthIn /= 2;
+                stayed = -1;
+            }
+            if (Math.Abs(depth) < Tolerance / 10)
+                return at;
+        }
+        return inside;
+    }
+
+    /// <summary>The area seen from above where the sweep can meet a stock, or null when it never does.</summary>
+    public Shadow? Over(StockBox stock)
+    {
+        // The slab between the bottom and the top of the stock, along the axis from the tip.
+        double lean = _radius * Math.Sqrt(Math.Max(0, 1 - _dz * _dz));
+        double lowest = Math.Min(_a.Z, _b.Z) - lean, highest = Math.Max(_a.Z, _b.Z) + lean;
+        double farthest = (stock.Max - stock.Min).Length + ((stock.Max + stock.Min) * 0.5 - _a).Length + _length + _radius;
+        double from = 0, to = farthest;
+        if (Math.Abs(_dz) * farthest < 1e-9)
+        {
+            if (lowest >= stock.Max.Z || highest <= stock.Min.Z)
+                return null;
+        }
+        else
+        {
+            double enter = _dz > 0 ? (stock.Min.Z - highest) / _dz : (stock.Max.Z - lowest) / _dz;
+            double leave = _dz > 0 ? (stock.Max.Z - lowest) / _dz : (stock.Min.Z - highest) / _dz;
+            from = Math.Max(from, enter);
+            to = Math.Min(to, leave);
+        }
+        if (to <= from)
+            return null;
+        (double, double) At(Vec3 tip, double s, Vec3 axis) => (tip.X + axis.X * s, tip.Y + axis.Y * s);
+        return new Shadow([At(_a, from, _frame.Z), At(_a, to, _frame.Z), At(_b, from, _frame.Z), At(_b, to, _frame.Z)], _radius);
+    }
+
+    /// <summary>The corners of an area (the smallest convex one around them counts) and a distance round it.</summary>
+    internal readonly struct Shadow((double X, double Y)[] corners, double around)
+    {
+        public double MinX { get; } = corners.Min(c => c.X) - around;
+
+        public double MaxX { get; } = corners.Max(c => c.X) + around;
+
+        public double MinY { get; } = corners.Min(c => c.Y) - around;
+
+        public double MaxY { get; } = corners.Max(c => c.Y) + around;
+
+        /// <summary>The X range of the area on a line of constant Y (a little more at its ends), or false when it does not reach it.</summary>
+        public bool Row(double y, out double min, out double max)
+        {
+            min = double.PositiveInfinity;
+            max = double.NegativeInfinity;
+            for (int i = 0; i < corners.Length; i++)
+            {
+                for (int j = i + 1; j < corners.Length; j++)
+                {
+                    var (p, q) = corners[i].Y <= corners[j].Y ? (corners[i], corners[j]) : (corners[j], corners[i]);
+                    if (q.Y < y - around || p.Y > y + around)
+                        continue;
+                    double dy = q.Y - p.Y;
+                    double t0 = dy > 1e-12 ? Math.Clamp((y - around - p.Y) / dy, 0, 1) : 0;
+                    double t1 = dy > 1e-12 ? Math.Clamp((y + around - p.Y) / dy, 0, 1) : 1;
+                    double x0 = p.X + (q.X - p.X) * t0, x1 = p.X + (q.X - p.X) * t1;
+                    min = Math.Min(min, Math.Min(x0, x1) - around);
+                    max = Math.Max(max, Math.Max(x0, x1) + around);
+                }
+            }
+            return max > min;
+        }
+    }
+}

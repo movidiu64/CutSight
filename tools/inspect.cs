@@ -1,0 +1,245 @@
+#:project ../src/CutSight.Core/CutSight.Core.csproj
+#:property PublishAot=false
+
+// Reads an NC program the way the viewer does and prints what CutSight makes of it, without the viewer
+// (so also on Linux): the control found, tools, operations, sizes, time, messages and moves, or a picture of the path.
+//
+//   dotnet run tools/inspect.cs -- program.nc [options]
+//
+//   --control ID       read it for this control (ids as in a CUTSIGHT CONTROL comment)
+//   --check            also run Messages -> Analyze
+//   --moves [A-B]      the moves of the tool centre, of all lines or of lines A to B (as shown in the editor)
+//   --programmed       with --moves: the path as programmed, before compensation
+//   --png FILE         a picture of the path; --view top (default), front, right or iso
+//
+// The exit code is 1 when the program has errors, 2 when it could not be read.
+
+using System.Globalization;
+using System.IO.Compression;
+using CutSight.Core.Analysis;
+using CutSight.Core.Editing;
+using CutSight.Core.GCode;
+using CutSight.Core.Geometry;
+using CutSight.Core.Toolpaths;
+
+CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
+
+string? file = null, control = null, png = null, view = "top";
+bool check = false, moves = false, programmed = false;
+int from = 1, to = int.MaxValue;
+for (int i = 0; i < args.Length; i++)
+{
+    string Next() => i + 1 < args.Length ? args[++i] : throw new ArgumentException($"{args[i]} needs a value");
+    try
+    {
+        switch (args[i])
+        {
+            case "--control": control = Next(); break;
+            case "--png": png = Next(); break;
+            case "--view": view = Next(); break;
+            case "--check": check = true; break;
+            case "--programmed": programmed = true; break;
+            case "--moves":
+                moves = true;
+                if (i + 1 < args.Length && char.IsDigit(args[i + 1][0]) && !File.Exists(args[i + 1]))
+                {
+                    var range = args[++i].Split('-');
+                    from = int.Parse(range[0]);
+                    to = range.Length > 1 ? int.Parse(range[1]) : from;
+                }
+                break;
+            default:
+                if (args[i].StartsWith("--", StringComparison.Ordinal) || file is not null)
+                    throw new ArgumentException($"unexpected {args[i]}");
+                file = args[i];
+                break;
+        }
+    }
+    catch (Exception ex) when (ex is ArgumentException or FormatException)
+    {
+        return Fail(ex.Message);
+    }
+}
+if (file is null)
+    return Fail("usage: dotnet run tools/inspect.cs -- program.nc [--control ID] [--check] [--moves [A-B]] [--programmed] [--png FILE] [--view top|front|right|iso]");
+if (!File.Exists(file))
+    return Fail($"{file}: no such file");
+if (view is not ("top" or "front" or "right" or "iso"))
+    return Fail($"no view {view}: top, front, right or iso");
+string id = ControlCatalog.Auto;
+if (control is not null)
+{
+    if (ControlCatalog.Find(control) is not { } found)
+        return Fail($"no control {control}: {string.Join(", ", ControlCatalog.All.Keys)}");
+    id = found;
+}
+
+string text = ProgramFile.Read(File.ReadAllBytes(file)).Text;
+var (dialect, machine) = ControlCatalog.All[id];
+var path = Interpreter.Run(text, new InterpreterOptions
+{
+    Dialect = dialect,
+    Machine = machine,
+    WireFeedIsAverage = true, // the viewer's setting unless it is changed there
+    SubprogramSource = number => Beside([$"O{number:0000}", $"O{number}", $"{number:0000}", $"{number}"]),
+    NamedSubprogramSource = name => Beside([name]),
+});
+
+Console.WriteLine($"control      {path.Dialect.Name}{(path.IsWireEdm ? ", wire EDM" : "")}{(path.InchUnits ? ", inch (shown in mm)" : "")}");
+Console.WriteLine($"lines        {path.LineCount}, {path.ProgrammedMoves.Count} moves programmed, {path.Moves.Count} of the tool centre");
+Console.WriteLine($"size         {Box(path.Bounds)}");
+if (path.Blank is { } blank)
+    Console.WriteLine($"blank        {Box(blank)}");
+Console.WriteLine($"feed, rapid  {path.Statistics.FeedLength:0.0} mm, {path.Statistics.RapidLength:0.0} mm; {path.Statistics.EstimatedTime:hh\\:mm\\:ss} without acceleration");
+foreach (var tool in path.Tools.Values.OrderBy(t => t.Number))
+    Console.WriteLine($"tool         T{tool.Number} {tool.Shape} D{tool.Diameter:0.###} R{tool.CornerRadius:0.###} {tool.Description}");
+foreach (var op in path.Operations)
+    Console.WriteLine($"operation    {op.Number}: T{op.Tool} from line {op.StartLine + 1}, feed {op.FeedLength:0.0} mm, rapid {op.RapidLength:0.0} mm");
+
+var messages = check ? ProgramAnalyzer.Analyze(path, text.ReplaceLineEndings("\n").Split('\n')).All : path.Diagnostics;
+foreach (var same in messages.GroupBy(d => (d.Severity, d.Kind, d.Message)))
+    Console.WriteLine($"{same.Key.Severity.ToString().ToLowerInvariant(),-12} line {same.First().Line + 1}{(same.Count() > 1 ? $" and {same.Count() - 1} more" : "")} [{same.Key.Kind}]: {same.Key.Message}");
+
+if (moves)
+{
+    foreach (var m in programmed ? path.ProgrammedMoves : path.Moves)
+    {
+        if (m.Line + 1 < from || m.Line + 1 > to)
+            continue;
+        string kind = m.Kind switch { MoveKind.Rapid => "G0", MoveKind.Linear => "G1", MoveKind.ArcClockwise => "G2", _ => "G3" };
+        string arc = m.IsArc ? $" centre {Point(m.Center)} {m.Plane}" : "";
+        string other = m.Other is { } o ? $" other face {Point(o.Start)} -> {Point(o.End)}" : m.Taper != 0 ? $" taper {m.Taper:0.###}" : "";
+        Console.WriteLine($"{m.Line + 1,5} {kind} {Point(m.Start)} -> {Point(m.End)}{arc}{other} F{m.Feed:0.###} T{m.Tool}"
+            + (m.Compensation == CutterCompensation.Off ? "" : $" {m.Compensation} r{m.CompensationRadius:0.###}")
+            + (m.IsCorner ? $" {m.Source}" : "") + (m.NotCutting ? " not cutting" : "") + (m.Frame is null ? "" : " tilted"));
+    }
+}
+if (png is not null)
+{
+    if (path.Moves.Count == 0)
+        return Fail("no moves to draw");
+    Draw(png);
+    Console.WriteLine($"picture      {png} ({view}; feed blue, arcs green, rapids light, programmed contour orange, other face of a wire violet)");
+}
+return path.Diagnostics.Any(d => d.Severity == DiagnosticSeverity.Error) ? 1 : 0;
+
+static int Fail(string message)
+{
+    Console.Error.WriteLine(message);
+    return 2;
+}
+
+static string N(double v) => (Math.Abs(v) < 5e-5 ? 0 : v).ToString("0.####");
+
+static string Point(Vec3 p) => $"({N(p.X)}, {N(p.Y)}, {N(p.Z)})";
+
+static string Box(Bounds3 b) => b.IsEmpty ? "nothing" : $"X {N(b.Min.X)}..{N(b.Max.X)}  Y {N(b.Min.Y)}..{N(b.Max.Y)}  Z {N(b.Min.Z)}..{N(b.Max.Z)}";
+
+// Subprograms in files next to the program, as in ViewerControl.ProgramBeside.
+(string Text, string Name)? Beside(string[] names)
+{
+    string own = Path.GetExtension(file);
+    foreach (string other in Directory.EnumerateFiles(Path.GetDirectoryName(Path.GetFullPath(file))!)
+        .OrderBy(f => Path.GetExtension(f).Equals(own, StringComparison.OrdinalIgnoreCase) ? 0 : 1).ThenBy(f => f, StringComparer.Ordinal))
+    {
+        string name = Path.GetFileName(other), ext = Path.GetExtension(other).ToLowerInvariant();
+        string asked = ext == ".pnt" ? name : Path.GetFileNameWithoutExtension(name);
+        bool program = ext is "" or ".pnt" or ".nc" or ".ngc" or ".tap" or ".cnc" or ".gcode" or ".mpf" or ".spf" or ".eia" or ".iso"
+            or ".i" or ".pm" or ".prg" or ".ptp" or ".h" or ".hc" or ".txt";
+        if (program && names.Contains(asked, StringComparer.OrdinalIgnoreCase) && Path.GetFullPath(other) != Path.GetFullPath(file))
+            return (File.ReadAllText(other), name);
+    }
+    return null;
+}
+
+void Draw(string target)
+{
+    const int Side = 1400, Margin = 60, Fine = 2; // drawn twice as large, then averaged
+    const double S3 = 0.8660254037844386;
+    (double U, double V) On(Vec3 p) => view switch
+    {
+        "front" => (p.X, p.Z),
+        "right" => (p.Y, p.Z),
+        "iso" => ((p.X - p.Y) * S3, (p.X + p.Y) / 2 + p.Z),
+        _ => (p.X, p.Y),
+    };
+    var lines = new List<(List<(double U, double V)> Points, uint Color)>();
+    void Add(IEnumerable<Move> of, Func<Move, uint> color)
+    {
+        foreach (var m in of)
+            lines.Add((ArcMath.Tessellate(m, 0.01).Select(On).ToList(), color(m)));
+    }
+    Add(path.Moves.Where(m => m.IsRapid), _ => 0xB8C4CC);
+    if (path.HasCompensation)
+        Add(path.ProgrammedMoves.Where(m => !m.IsRapid && m.Compensation != CutterCompensation.Off), _ => 0xF08A24);
+    if (path.TaperPath is { } taper)
+        Add(taper.Where(m => !m.IsRapid), _ => 0x9A4FD0);
+    Add(path.Moves.Where(m => !m.IsRapid), m => m.IsArc ? 0x1E9E5Au : 0x1F6FD6u);
+
+    double u0 = lines.Min(l => l.Points.Min(p => p.U)), u1 = lines.Max(l => l.Points.Max(p => p.U));
+    double v0 = lines.Min(l => l.Points.Min(p => p.V)), v1 = lines.Max(l => l.Points.Max(p => p.V));
+    double scale = (Side - 2 * Margin) / Math.Max(Math.Max(u1 - u0, v1 - v0), 1e-6);
+    int width = (int)((u1 - u0) * scale) + 2 * Margin, height = (int)((v1 - v0) * scale) + 2 * Margin;
+    int w = width * Fine, h = height * Fine;
+    var pixels = new uint[w * h];
+    Array.Fill(pixels, 0xFFFFFFu);
+    foreach (var (points, color) in lines)
+    {
+        for (int i = 1; i < points.Count; i++)
+        {
+            double x0 = ((points[i - 1].U - u0) * scale + Margin) * Fine, y0 = ((v1 - points[i - 1].V) * scale + Margin) * Fine;
+            double x1 = ((points[i].U - u0) * scale + Margin) * Fine, y1 = ((v1 - points[i].V) * scale + Margin) * Fine;
+            int steps = (int)Math.Ceiling(Math.Max(Math.Abs(x1 - x0), Math.Abs(y1 - y0))) + 1;
+            for (int s = 0; s <= steps; s++)
+            {
+                int x = (int)(x0 + (x1 - x0) * s / steps), y = (int)(y0 + (y1 - y0) * s / steps);
+                for (int dy = -1; dy <= 1; dy++)
+                    for (int dx = -1; dx <= 1; dx++)
+                        pixels[(y + dy) * w + x + dx] = color;
+            }
+        }
+    }
+
+    // PNG: 8-bit RGB, one zlib stream of the rows, each with filter 0.
+    using var data = new MemoryStream();
+    using (var zlib = new ZLibStream(data, CompressionLevel.Fastest, leaveOpen: true))
+    {
+        var row = new byte[1 + width * 3];
+        for (int y = 0; y < height; y++)
+        {
+            for (int x = 0; x < width; x++)
+            {
+                for (int c = 0; c < 3; c++)
+                {
+                    uint sum = 0;
+                    for (int k = 0; k < Fine * Fine; k++)
+                        sum += pixels[(y * Fine + k / Fine) * w + x * Fine + k % Fine] >> (16 - 8 * c) & 255;
+                    row[1 + x * 3 + c] = (byte)(sum / (Fine * Fine));
+                }
+            }
+            zlib.Write(row);
+        }
+    }
+    using var image = File.Create(target);
+    image.Write([0x89, (byte)'P', (byte)'N', (byte)'G', 13, 10, 26, 10]);
+    Chunk("IHDR", [.. Big(width), .. Big(height), 8, 2, 0, 0, 0]);
+    Chunk("IDAT", data.ToArray());
+    Chunk("IEND", []);
+
+    void Chunk(string type, byte[] content)
+    {
+        byte[] body = [.. System.Text.Encoding.ASCII.GetBytes(type), .. content];
+        image.Write(Big(content.Length));
+        image.Write(body);
+        uint crc = 0xFFFFFFFF;
+        foreach (byte b in body)
+        {
+            crc ^= b;
+            for (int k = 0; k < 8; k++)
+                crc = (crc & 1) != 0 ? crc >> 1 ^ 0xEDB88320 : crc >> 1;
+        }
+        image.Write(Big((int)~crc));
+    }
+
+    static byte[] Big(int v) => [(byte)(v >> 24), (byte)(v >> 16), (byte)(v >> 8), (byte)v];
+}

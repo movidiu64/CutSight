@@ -1,0 +1,299 @@
+using System.Globalization;
+using System.Text.RegularExpressions;
+
+namespace CutSight.Core.Toolpaths;
+
+public enum ToolShape
+{
+    /// <summary>Flat end mill.</summary>
+    Flat,
+
+    /// <summary>Ball nose: corner radius = half the diameter.</summary>
+    Ball,
+
+    /// <summary>Bull nose (torus): flat bottom with a corner radius.</summary>
+    Bull,
+
+    /// <summary>Drill, spot drill, chamfer mill or countersink: a cone at the tip (118° unless <see cref="ToolDefinition.PointAngle"/> says otherwise).</summary>
+    Drill,
+
+    /// <summary>Wire EDM: cuts through the whole part. Diameter is estimated from H when unknown.</summary>
+    Wire,
+}
+
+/// <summary>Which part of the tool assembly a profile point belongs to (for colours).</summary>
+public enum ToolPart
+{
+    Cutter,
+    Shank,
+    Holder,
+}
+
+/// <summary>A point of the tool's half-profile: radius and height above the tool tip, in mm.</summary>
+public readonly record struct ProfilePoint(double Radius, double Z, ToolPart Part);
+
+/// <summary>
+/// A cutting tool and a generic holder, in mm. Lengths left at 0 get defaults from the
+/// diameter (flute 2.5 D, for a twist drill the usual length of its size; stick-out 4 D) until a tool table supplies real values.
+/// </summary>
+public sealed record ToolDefinition(
+    int Number,
+    ToolShape Shape,
+    double Diameter,
+    double CornerRadius = 0,
+    double FluteLength = 0,
+    double StickOut = 0,
+    string? Description = null,
+    double PointAngle = 0)
+{
+    /// <summary>Signed H register and radial spark gap in mm. H can include stock for a later pass.</summary>
+    public double? WireOffset { get; init; }
+    public double WireGap { get; init; }
+    public double CuttingRadius => Diameter / 2 + (Shape == ToolShape.Wire ? WireGap : 0);
+
+    /// <summary>Point angle of a drill when none is given, degrees.</summary>
+    public const double DefaultDrillAngle = 118;
+
+    /// <summary>Point angle of a spot / centre drill when none is given, degrees.</summary>
+    public const double DefaultSpotAngle = 90;
+
+    private static readonly Regex SpotPattern = new(@"\bSPOT|\bCENT(?:ER|RE|RU)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+
+    private static readonly Regex ChamferPattern = new(@"\bCHAMF|\bCOUNTERSINK|\bC'?SINK|\bCSK\b|\bTE[SȘŞ]I|\bZENCUI|\bFASE", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+
+    // Tool comments have the angle of a chamfer mill per side: "TAPER=45DEG".
+    private static readonly Regex TaperPattern = new(@"\bTAPER\s*[=:]?\s*(\d+(?:\.\d*)?)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+
+    private static readonly Regex AnglePattern = new(@"(\d+(?:\.\d*)?)\s*(?:°|DEG\b|GRD\b|GRADE\b)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+
+    /// <summary>Included angle of the drill point, degrees (180 = flat, for tools that are not drills).</summary>
+    public double EffectivePointAngle => Shape != ToolShape.Drill ? 180
+        : PointAngle > 0 && PointAngle < 180 ? PointAngle
+        : DefaultDrillAngle;
+
+    /// <summary>Height of a drill's cone above its tip, mm.</summary>
+    public double PointLength => Shape == ToolShape.Drill
+        ? Diameter / 2 / Math.Tan(EffectivePointAngle / 2 * Math.PI / 180)
+        : 0;
+
+    private static readonly Regex DiameterPattern = new(
+        @"(?:\bDIA(?:METER)?\.?|Ø|⌀|\bD)\s*[=:\-]?\s*(\d+(?:\.\d*)?|\.\d+)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+
+    private static readonly Regex CornerRadiusPattern = new(
+        @"(?:\bCR|\bCORNER\s*RAD(?:IUS)?\.?|\bRAD(?:IUS)?\.?|\bR)\s*[=:\-]?\s*(\d+(?:\.\d*)?|\.\d+)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+
+    private static readonly Regex FluteLengthPattern = new(
+        @"(?:\bFL|\bLC|\bFLUTE(?:\s*LEN(?:GTH)?)?\.?)\s*[=:\-]?\s*(\d+(?:\.\d*)?|\.\d+)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+
+    private static readonly Regex StickOutPattern = new(
+        @"(?:\bSO|\bSTICK\s*-?\s*OUT|\bOL)\s*[=:\-]?\s*(\d+(?:\.\d*)?|\.\d+)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+
+    private static readonly Regex HolderPattern = new(
+        @"\bHOLDER\s*[:=]?\s*((?:D\s*[\d.,]+\s*L\s*[\d.,]+\s*)+)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+
+    private static readonly Regex BallPattern = new(@"\bBALL|\bSPHER|\bSFERIC", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+    private static readonly Regex DrillPattern = new(@"\bDRILL|\bBURGHIU", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+    private static readonly Regex BullPattern = new(@"\bBULL|\bTOR(?:US|IC)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+
+    /// <summary>The holder; null for a generic collet chuck sized after the tool.</summary>
+    public ToolHolder? Holder { get; init; }
+
+    /// <summary>Radius of the generic collet chuck's nut, mm (the holder widens to 1.6 × this 30 mm higher).</summary>
+    private double GenericHolderRadius => Math.Max(Diameter * 1.8, 16) / 2;
+
+    /// <summary>What the material and the fixture are checked against: cylinders that start at a height above the tip, each wider than those under it.</summary>
+    internal IReadOnlyList<(double Radius, double Bottom)> HolderCylinders
+    {
+        get
+        {
+            double bottom = EffectiveStickOut;
+            if (Holder is null)
+                return [(GenericHolderRadius, bottom), (GenericHolderRadius * 1.6, bottom + 40)];
+            var cylinders = new List<(double Radius, double Bottom)>();
+            foreach (var step in Holder.Steps)
+            {
+                if (cylinders.Count == 0 || step.Diameter / 2 > cylinders[^1].Radius)
+                    cylinders.Add((step.Diameter / 2, bottom));
+                bottom += step.Length;
+            }
+            return cylinders;
+        }
+    }
+
+    /// <summary>What the shape is called where a tool is described.</summary>
+    public LocalText ShapeName => Shape switch
+    {
+        ToolShape.Ball => "ball",
+        ToolShape.Bull => "bull nose",
+        ToolShape.Drill => "drill",
+        ToolShape.Wire => "wire",
+        _ => "flat",
+    };
+
+    public double EffectiveFluteLength => Shape == ToolShape.Wire ? 1e9 : FluteLength > 0 ? FluteLength
+        : Math.Max(Math.Max(2.5 * Diameter, 3), IsTwistDrill ? UsualDrillFlutes(Diameter) : 0);
+
+    /// <summary>A drill for holes: not a spot drill, chamfer mill or countersink, whose flutes are short.</summary>
+    public bool IsTwistDrill => Shape == ToolShape.Drill && EffectivePointAngle > 100
+        && (Description is null || !SpotPattern.IsMatch(Description));
+
+    // Flute lengths of common HSS drills: DIN 338 (jobber) up to 20 mm, DIN 345 (taper shank) above.
+    private static readonly (double Diameter, double Flutes)[] DrillFlutes =
+    [
+        (0, 0), (1, 12), (2, 24), (3, 33), (4, 43), (5, 52), (6, 57), (8, 75), (10, 87), (12, 101),
+        (16, 120), (20, 140), (25, 160), (30, 175), (40, 200), (50, 220), (60, 235),
+    ];
+
+    /// <summary>The flute length of a common drill of this diameter, between the sizes of the table in proportion.</summary>
+    private static double UsualDrillFlutes(double diameter)
+    {
+        for (int i = 1; i < DrillFlutes.Length; i++)
+        {
+            var (d0, f0) = DrillFlutes[i - 1];
+            var (d1, f1) = DrillFlutes[i];
+            if (diameter <= d1)
+                return f0 + (f1 - f0) * (diameter - d0) / (d1 - d0);
+        }
+        return DrillFlutes[^1].Flutes;
+    }
+
+    public double EffectiveStickOut => Shape == ToolShape.Wire ? 1e9 : Math.Max(StickOut > 0 ? StickOut : 4 * Diameter, EffectiveFluteLength + 2);
+
+    /// <summary>How far the wire is drawn above and below its program plane, mm.</summary>
+    public const double WireReach = 40;
+
+    public double EffectiveCornerRadius => Shape switch
+    {
+        ToolShape.Ball => Diameter / 2,
+        ToolShape.Bull => Math.Clamp(CornerRadius, 0, Diameter / 2),
+        _ => 0,
+    };
+
+    /// <summary>A tool when nothing is known but a diameter.</summary>
+    public static ToolDefinition Default(int number, double diameter) =>
+        new(number, ToolShape.Flat, diameter > 0 ? diameter : 10, Description: "assumed");
+
+    /// <summary>
+    /// Reads a tool from a CAM comment, e.g. "D10 FLAT END MILL", "D=6. CR=0.5 - bull nose end
+    /// mill", "BALL D8 FL20 SO45". Null when the comment holds no diameter.
+    /// </summary>
+    public static ToolDefinition? FromComment(int number, string comment, double unitScale = 1)
+    {
+        // The holder has a D of its own, and it is only read where it can be nothing else.
+        if (HolderPattern.Match(comment) is { Success: true } written && ToolHolder.Parse(written.Groups[1].Value, unitScale) is { } holder)
+            return FromComment(number, comment.Remove(written.Index, written.Length), unitScale) is { } tool ? tool with { Holder = holder } : null;
+
+        double? diameter = ParseNumber(DiameterPattern, comment);
+        if (diameter is not double d || d <= 0)
+            return null;
+
+        double cornerRadius = ParseNumber(CornerRadiusPattern, comment) ?? 0;
+        bool spot = SpotPattern.IsMatch(comment);
+        bool chamfer = !spot && !DrillPattern.IsMatch(comment) && ChamferPattern.IsMatch(comment);
+        var shape = BallPattern.IsMatch(comment) ? ToolShape.Ball
+            : DrillPattern.IsMatch(comment) || spot || chamfer ? ToolShape.Drill
+            : BullPattern.IsMatch(comment) || cornerRadius > 0 ? ToolShape.Bull
+            : ToolShape.Flat;
+
+        return new ToolDefinition(number, shape, d * unitScale, cornerRadius * unitScale,
+            (ParseNumber(FluteLengthPattern, comment) ?? 0) * unitScale, (ParseNumber(StickOutPattern, comment) ?? 0) * unitScale,
+            comment.Trim(),
+            shape != ToolShape.Drill ? 0
+                : chamfer ? ChamferAngle(comment)
+                : ParseNumber(AnglePattern, comment) ?? (spot ? DefaultSpotAngle : 0));
+    }
+
+    /// <summary>
+    /// The included angle of a chamfer mill or countersink: twice a TAPER= (per side), or the angle
+    /// written (45° and less is meant per side: a 45° chamfer), 90° when there is none.
+    /// </summary>
+    private static double ChamferAngle(string comment)
+    {
+        double angle = ParseNumber(TaperPattern, comment) is double side ? 2 * side
+            : ParseNumber(AnglePattern, comment) is double written ? (written <= 45 ? 2 * written : written)
+            : DefaultSpotAngle;
+        return angle is > 0 and < 180 ? angle : DefaultSpotAngle;
+    }
+
+    private static double? ParseNumber(Regex regex, string text)
+    {
+        var match = regex.Match(text);
+        return match.Success && double.TryParse(match.Groups[1].Value, NumberStyles.Float, CultureInfo.InvariantCulture, out double value)
+            ? value
+            : null;
+    }
+
+    /// <summary>
+    /// Half-profile of tool and holder from the tip (z = 0) upwards, radius ≥ 0, to be revolved
+    /// around the tool axis. Consecutive points of the same part form the surface.
+    /// </summary>
+    public IReadOnlyList<ProfilePoint> Profile(int arcSegments = 12)
+    {
+        double r = Diameter / 2;
+        double flute = EffectiveFluteLength;
+        double stickOut = EffectiveStickOut;
+        double shank = r;
+        var p = new List<ProfilePoint>();
+        if (Shape == ToolShape.Wire)
+        {
+            // A thin line through the part, both ways from the program plane.
+            double w = Math.Max(r, 0.05);
+            return [new(0, -WireReach, ToolPart.Cutter), new(w, -WireReach, ToolPart.Cutter),
+                    new(w, WireReach, ToolPart.Cutter), new(0, WireReach, ToolPart.Cutter)];
+        }
+
+        switch (Shape)
+        {
+            case ToolShape.Drill:
+                // The cone of the point: r / tan(angle / 2) high.
+                p.Add(new(0, 0, ToolPart.Cutter));
+                p.Add(new(r, PointLength, ToolPart.Cutter));
+                break;
+            default:
+                double cr = EffectiveCornerRadius;
+                p.Add(new(0, 0, ToolPart.Cutter));
+                if (cr > 1e-9)
+                {
+                    if (r - cr > 1e-9)
+                        p.Add(new(r - cr, 0, ToolPart.Cutter));
+                    for (int i = 1; i <= arcSegments; i++)
+                    {
+                        double a = -Math.PI / 2 + (Math.PI / 2) * i / arcSegments;
+                        p.Add(new(r - cr + cr * Math.Cos(a), cr + cr * Math.Sin(a), ToolPart.Cutter));
+                    }
+                }
+                else
+                {
+                    p.Add(new(r, 0, ToolPart.Cutter));
+                }
+                break;
+        }
+
+        p.Add(new(r, flute, ToolPart.Cutter));
+        p.Add(new(shank, flute, ToolPart.Shank));
+        p.Add(new(shank, stickOut, ToolPart.Shank));
+
+        if (Holder is not null)
+        {
+            double z = stickOut;
+            p.Add(new(shank, z, ToolPart.Holder));
+            foreach (var step in Holder.Steps)
+            {
+                p.Add(new(step.Diameter / 2, z, ToolPart.Holder));
+                p.Add(new(step.Diameter / 2, z += step.Length, ToolPart.Holder));
+            }
+            p.Add(new(0, z, ToolPart.Holder));
+            return p;
+        }
+
+        // Generic collet chuck: nut, body and a taper towards the spindle.
+        double holder = GenericHolderRadius;
+        p.Add(new(shank, stickOut, ToolPart.Holder));
+        p.Add(new(holder, stickOut, ToolPart.Holder));
+        p.Add(new(holder, stickOut + 30, ToolPart.Holder));
+        p.Add(new(holder * 1.6, stickOut + 40, ToolPart.Holder));
+        p.Add(new(holder * 1.6, stickOut + 70, ToolPart.Holder));
+        p.Add(new(0, stickOut + 70, ToolPart.Holder));
+        return p;
+    }
+}

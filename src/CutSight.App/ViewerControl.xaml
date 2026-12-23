@@ -1,0 +1,1198 @@
+<UserControl x:Class="CutSight.App.ViewerControl"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:l="clr-namespace:CutSight.App.Languages"
+             xmlns:gl="clr-namespace:OpenTK.Wpf;assembly=GLWpfControl"
+             xmlns:local="clr-namespace:CutSight.App"
+             Background="#202020" Foreground="#F2F2F2" FontSize="13">
+    <UserControl.Resources>
+        <ResourceDictionary>
+        <ResourceDictionary.MergedDictionaries>
+            <ResourceDictionary Source="MenuStyles.xaml" />
+        </ResourceDictionary.MergedDictionaries>
+        <!-- Floating bar over the view, in the style of the side panels: flat icon buttons with a caption. -->
+        <SolidColorBrush x:Key="BarHover" Color="#26FFFFFF" />
+        <SolidColorBrush x:Key="BarPressed" Color="#40FFFFFF" />
+        <SolidColorBrush x:Key="BarChecked" Color="#663A8EE6" />
+        <SolidColorBrush x:Key="BarCheckedBorder" Color="#AA5AA8FF" />
+        <Style x:Key="BarButtonBase" TargetType="ButtonBase">
+            <Setter Property="Foreground" Value="#F2F2F2" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderBrush" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="Padding" Value="7,4,7,3" />
+            <Setter Property="Margin" Value="1,0" />
+            <Setter Property="MinWidth" Value="44" />
+            <Setter Property="Focusable" Value="False" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <!-- Two layers: the state (blue when on) and over it a light layer for hover and press, which
+                         fades in and out. So an "on" button stays blue under the mouse, only a little lighter,
+                         and an "off" one only lightens: on and off never look alike. -->
+                    <ControlTemplate TargetType="ButtonBase">
+                        <Grid>
+                            <Border x:Name="Bg" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
+                                    BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="6" />
+                            <Border x:Name="Light" Background="#FFFFFFFF" CornerRadius="6" Opacity="0" IsHitTestVisible="False" />
+                            <ContentPresenter Margin="{TemplateBinding Padding}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Grid>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="ToggleButton.IsChecked" Value="True">
+                                <Setter TargetName="Bg" Property="Background" Value="{StaticResource BarChecked}" />
+                                <Setter TargetName="Bg" Property="BorderBrush" Value="{StaticResource BarCheckedBorder}" />
+                            </Trigger>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Trigger.EnterActions>
+                                    <BeginStoryboard>
+                                        <Storyboard>
+                                            <DoubleAnimation Storyboard.TargetName="Light" Storyboard.TargetProperty="Opacity" To="0.10" Duration="0:0:0.12" />
+                                        </Storyboard>
+                                    </BeginStoryboard>
+                                </Trigger.EnterActions>
+                                <Trigger.ExitActions>
+                                    <BeginStoryboard>
+                                        <Storyboard>
+                                            <DoubleAnimation Storyboard.TargetName="Light" Storyboard.TargetProperty="Opacity" To="0" Duration="0:0:0.18" />
+                                        </Storyboard>
+                                    </BeginStoryboard>
+                                </Trigger.ExitActions>
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="Light" Property="Background" Value="#FF000000" />
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter Property="Opacity" Value="0.4" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style x:Key="BarButton" TargetType="Button" BasedOn="{StaticResource BarButtonBase}" />
+        <Style x:Key="BarToggle" TargetType="ToggleButton" BasedOn="{StaticResource BarButtonBase}" />
+        <Style x:Key="BarSmallToggle" TargetType="ToggleButton" BasedOn="{StaticResource BarButtonBase}">
+            <Setter Property="MinWidth" Value="0" />
+            <Setter Property="Padding" Value="3,4" />
+            <Setter Property="Margin" Value="-2,0,2,0" />
+        </Style>
+        <Style x:Key="BarCaption" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="10.5" />
+            <Setter Property="Opacity" Value="0.85" />
+            <Setter Property="HorizontalAlignment" Value="Center" />
+            <Setter Property="Margin" Value="0,2,0,0" />
+        </Style>
+        <Style x:Key="BarGlyph" TargetType="TextBlock">
+            <Setter Property="FontFamily" Value="Segoe Fluent Icons, Segoe MDL2 Assets" />
+            <Setter Property="FontSize" Value="16" />
+            <Setter Property="HorizontalAlignment" Value="Center" />
+            <Setter Property="Height" Value="18" />
+        </Style>
+        <Style x:Key="BarIcon" TargetType="Path">
+            <Setter Property="Width" Value="18" />
+            <Setter Property="Height" Value="18" />
+            <Setter Property="Stretch" Value="Uniform" />
+            <Setter Property="Stroke" Value="#F2F2F2" />
+            <Setter Property="StrokeThickness" Value="1.3" />
+            <Setter Property="StrokeLineJoin" Value="Round" />
+            <Setter Property="HorizontalAlignment" Value="Center" />
+        </Style>
+        <!-- The small arrow after the caption of a button that opens a menu. -->
+        <Style x:Key="BarArrow" TargetType="TextBlock">
+            <Setter Property="Text" Value="&#xE70D;" />
+            <Setter Property="FontFamily" Value="Segoe Fluent Icons, Segoe MDL2 Assets" />
+            <Setter Property="FontSize" Value="8" />
+            <Setter Property="Margin" Value="3,3,0,0" />
+            <Setter Property="Opacity" Value="0.7" />
+        </Style>
+        <Style x:Key="BarDivider" TargetType="Rectangle">
+            <Setter Property="Width" Value="1" />
+            <Setter Property="Margin" Value="6,4" />
+            <Setter Property="Fill" Value="#33FFFFFF" />
+        </Style>
+        <!-- Cube outline for the view buttons; each view fills one face. -->
+        <Geometry x:Key="CubeOutline">M8,1 L15,4.5 L15,11.5 L8,15 L1,11.5 L1,4.5 Z M1,4.5 L8,8 L15,4.5 M8,8 L8,15</Geometry>
+        <!-- The tabs of the panel on the right: small chips. -->
+        <Style x:Key="PanelTab" TargetType="RadioButton">
+            <Setter Property="Margin" Value="0,0,4,2" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Foreground" Value="#E6E6EA" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="RadioButton">
+                        <Border x:Name="Chip" CornerRadius="10" Padding="10,3" Background="#1FFFFFFF">
+                            <ContentPresenter TextElement.FontSize="12" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Chip" Property="Background" Value="#33FFFFFF" />
+                            </Trigger>
+                            <Trigger Property="IsChecked" Value="True">
+                                <Setter TargetName="Chip" Property="Background" Value="#664FC3F7" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        </ResourceDictionary>
+    </UserControl.Resources>
+    <UserControl.InputBindings>
+        <KeyBinding Key="O" Modifiers="Control" Command="ApplicationCommands.Open" />
+    </UserControl.InputBindings>
+    <UserControl.CommandBindings>
+        <CommandBinding Command="ApplicationCommands.Open" Executed="Open_Executed" />
+    </UserControl.CommandBindings>
+    <DockPanel>
+
+        <StatusBar x:Name="Status" DockPanel.Dock="Bottom">
+            <StatusBarItem>
+                <TextBlock x:Name="BridgeStatus" Text="{l:T 'Notepad++: not connected'}" />
+            </StatusBarItem>
+            <Separator />
+            <!-- Machine state at the selected move or during playback, like a position readout (DRO). -->
+            <StatusBarItem DockPanel.Dock="Right" HorizontalContentAlignment="Right">
+                <TextBlock x:Name="MachineReadout" FontFamily="Consolas" FontSize="12" Foreground="#E6E6EA" />
+            </StatusBarItem>
+            <StatusBarItem>
+                <TextBlock x:Name="SelectionStatus" Text="{l:T 'Click a move to find its line.'}" TextTrimming="CharacterEllipsis" />
+            </StatusBarItem>
+        </StatusBar>
+
+        <DockPanel>
+            <Border x:Name="SectionBar" DockPanel.Dock="Bottom" Background="#262A33" Padding="8,4" Visibility="Collapsed">
+                <DockPanel>
+                    <ComboBox x:Name="SectionAxis" SelectedIndex="0" Width="62" SelectionChanged="SectionChanged"
+                              ToolTip="{l:T 'Section axis'}">
+                        <ComboBoxItem Content="X" />
+                        <ComboBoxItem Content="Y" />
+                        <ComboBoxItem Content="Z" />
+                    </ComboBox>
+                    <CheckBox x:Name="SectionReverse" Content="{l:T 'Flip'}" Margin="8,0" Click="SectionChanged" VerticalAlignment="Center" />
+                    <TextBlock x:Name="SectionValue" DockPanel.Dock="Right" MinWidth="84" FontFamily="Consolas" VerticalAlignment="Center" />
+                    <Slider x:Name="SectionPosition" Minimum="0" Maximum="1" Value="0.5" SmallChange="0.005" LargeChange="0.05"
+                            IsMoveToPointEnabled="True" ValueChanged="SectionChanged" Margin="6,0,12,0" VerticalAlignment="Center" />
+                </DockPanel>
+            </Border>
+            <!-- Simulation: the tool runs along the path. -->
+            <Border x:Name="SimBar" DockPanel.Dock="Bottom" Background="#262A33" Padding="6,4">
+                <DockPanel>
+                    <StackPanel DockPanel.Dock="Left" Orientation="Horizontal">
+                        <StackPanel.Resources>
+                            <Style TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+                                <Setter Property="FontFamily" Value="Segoe Fluent Icons, Segoe MDL2 Assets" />
+                                <Setter Property="FontSize" Value="14" />
+                                <Setter Property="MinWidth" Value="34" />
+                                <Setter Property="Margin" Value="0,0,4,0" />
+                                <Setter Property="Padding" Value="6,4" />
+                            </Style>
+                        </StackPanel.Resources>
+                        <Button Content="&#xE892;" ToolTip="{l:T 'Back to the start (Home)'}" Click="SimStart_Click" />
+                        <Button Content="&#xE72B;" ToolTip="{l:T 'Previous move (←)'}" Click="SimStepBack_Click" />
+                        <Button x:Name="PlayButton" Content="&#xE768;" ToolTip="{l:T 'Play / pause (Space)'}" Click="SimPlay_Click" />
+                        <Button Content="&#xE72A;" ToolTip="{l:T 'Next move (→)'}" Click="SimStepForward_Click" />
+                        <Button Content="&#xE893;" ToolTip="{l:T 'To the end (End)'}" Click="SimEnd_Click" />
+                        <Button Content="&#xE71A;" ToolTip="{l:T 'Stop: hide the tool and show the whole path (Esc)'}" Click="SimStop_Click" />
+                    </StackPanel>
+                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                        <!-- Speed: drag like a volume control; logarithmic, 0.1× to 500×. -->
+                        <TextBlock Text="&#xEC4A;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="14"
+                                   VerticalAlignment="Center" Margin="10,0,4,0" Opacity="0.8" ToolTip="{l:T 'Simulation speed'}" />
+                        <Slider x:Name="SpeedSlider" Width="120" VerticalAlignment="Center"
+                                Minimum="-1" Maximum="2.69897" SmallChange="0.05" LargeChange="0.25"
+                                IsMoveToPointEnabled="True" ValueChanged="SpeedSlider_ValueChanged"
+                                MouseWheel="SpeedSlider_MouseWheel" MouseDoubleClick="SpeedSlider_MouseDoubleClick"
+                                ToolTip="{l:T 'Simulation speed: drag, or use the mouse wheel. Double-click for real time (1×). Keys: + and −'}" />
+                        <TextBlock x:Name="SpeedText" Width="44" Margin="6,0,0,0" VerticalAlignment="Center"
+                                   FontFamily="Consolas" Text="10×" />
+                        <CheckBox x:Name="FollowEditor" Content="{l:T 'Follow in editor'}" IsChecked="True" Margin="10,0,0,0"
+                                  VerticalAlignment="Center" ToolTip="{l:T 'Move the Notepad++ caret along with the tool'}"
+                                  Click="Follow_Changed" />
+                    </StackPanel>
+                    <TextBlock x:Name="SimClock" DockPanel.Dock="Right" Margin="10,0,4,0" VerticalAlignment="Center"
+                               FontFamily="Consolas" Text="00:00 / 00:00" />
+                    <Slider x:Name="TimeSlider" Minimum="0" Maximum="1" Margin="6,0" VerticalAlignment="Center"
+                            IsMoveToPointEnabled="True" ValueChanged="TimeSlider_ValueChanged" />
+                </DockPanel>
+            </Border>
+
+            <Grid x:Name="Body">
+                <Border x:Name="ViewHost" Background="#1E222A" ClipToBounds="True" Focusable="True"
+                        MouseDown="View_MouseDown" MouseMove="View_MouseMove" MouseUp="View_MouseUp" MouseWheel="View_MouseWheel"
+                        MouseLeave="View_MouseLeave">
+                    <Grid>
+                        <gl:GLWpfControl x:Name="View" Render="View_Render" />
+                        <!-- Measuring: the hovered element, snaps and dimensions, drawn over the 3D view. -->
+                        <Canvas x:Name="MeasureOverlay" IsHitTestVisible="False" ClipToBounds="True" />
+                    </Grid>
+                </Border>
+
+                <!-- Floating command bar, top left (wraps on a narrow view); the operations panel sits under it. -->
+                <Border x:Name="CommandBar" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="10,8,10,0"
+                        CornerRadius="10" Background="#C0181C24" BorderBrush="#40FFFFFF" BorderThickness="1" Padding="6,5,6,3">
+                    <WrapPanel x:Name="CommandBarItems" HorizontalAlignment="Left">
+                        <Button x:Name="FileMenuButton" Style="{StaticResource BarButton}" Click="BarMenu_Click" ToolTip="{l:T 'Open a program (Ctrl+O), export its contour, make its setup sheet'}">
+                            <Button.ContextMenu>
+                                <ContextMenu Style="{StaticResource BarMenuStyle}">
+                                    <MenuItem Style="{StaticResource BarMenuItem}" Header="{l:T 'Open…'}" local:BarMenu.Icon="{StaticResource IconOpen}" local:BarMenu.Detail="{l:T 'A program, also opened in Notepad++'}" InputGestureText="Ctrl+O" Click="OpenItem_Click" />
+                                    <MenuItem x:Name="DxfItem" Style="{StaticResource BarMenuItem}" Header="{l:T 'Export DXF…'}" local:BarMenu.Icon="{StaticResource IconExport}" local:BarMenu.Detail="{l:T 'The programmed contour as a drawing'}" Click="DxfItem_Click" />
+                                    <MenuItem x:Name="SheetItem" Style="{StaticResource BarMenuItem}" Header="{l:T 'Setup sheet…'}" local:BarMenu.Icon="{StaticResource IconSheet}" local:BarMenu.Detail="{l:T 'PDF: part, stock, tools, operations'}" Click="SheetItem_Click" />
+                                </ContextMenu>
+                            </Button.ContextMenu>
+                            <StackPanel>
+                                <TextBlock Text="&#xE8E5;" Style="{StaticResource BarGlyph}" />
+                                <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
+                                    <TextBlock Text="{l:T 'File'}" Style="{StaticResource BarCaption}" />
+                                    <TextBlock Style="{StaticResource BarArrow}" />
+                                </StackPanel>
+                            </StackPanel>
+                        </Button>
+                        <Button x:Name="EditMenuButton" Style="{StaticResource BarButton}" Click="BarMenu_Click" ToolTip="{l:T 'Change the program: line numbers, arcs, origin. Every change is shown first and checked: the tool path stays the same.'}">
+                            <Button.ContextMenu>
+                                <ContextMenu Style="{StaticResource BarMenuStyle}">
+                                    <MenuItem Style="{StaticResource BarMenuHeader}" Header="{l:T 'Line numbers'}" />
+                                    <MenuItem Style="{StaticResource BarMenuItem}" Header="{l:T 'Number the lines…'}" local:BarMenu.Icon="{StaticResource IconNumber}" local:BarMenu.Detail="{l:T 'N10, N20… · jumps follow'}" Tag="Number" Click="EditItem_Click" />
+                                    <MenuItem Style="{StaticResource BarMenuItem}" Header="{l:T 'Remove the numbers'}" local:BarMenu.Icon="{StaticResource IconUnnumber}" local:BarMenu.Detail="{l:T 'Kept where a jump goes'}" Tag="RemoveNumbers" Click="EditItem_Click" />
+                                    <Separator Style="{StaticResource BarMenuSeparator}" />
+                                    <MenuItem Style="{StaticResource BarMenuHeader}" Header="{l:T 'Arcs'}" />
+                                    <MenuItem Style="{StaticResource BarMenuItem}" Header="{l:T 'R to I J K'}" local:BarMenu.Icon="{StaticResource IconArcCentre}" local:BarMenu.Detail="{l:T 'Radius replaced by the centre'}" Tag="ToCentres" Click="EditItem_Click" />
+                                    <MenuItem Style="{StaticResource BarMenuItem}" Header="{l:T 'I J K to R'}" local:BarMenu.Icon="{StaticResource IconArcRadius}" local:BarMenu.Detail="{l:T 'Centre replaced by the radius'}" Tag="ToRadius" Click="EditItem_Click" />
+                                    <Separator Style="{StaticResource BarMenuSeparator}" />
+                                    <MenuItem Style="{StaticResource BarMenuHeader}" Header="{l:T 'Position'}" />
+                                    <MenuItem Style="{StaticResource BarMenuItem}" Header="{l:T 'Shift the origin…'}" local:BarMenu.Icon="{StaticResource IconShift}" local:BarMenu.Detail="{l:T 'Adds a distance in X, Y, Z'}" Tag="Shift" Click="EditItem_Click" />
+                                </ContextMenu>
+                            </Button.ContextMenu>
+                            <StackPanel>
+                                <TextBlock Text="&#xE70F;" Style="{StaticResource BarGlyph}" />
+                                <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
+                                    <TextBlock Text="{l:T 'Edit'}" Style="{StaticResource BarCaption}" />
+                                    <TextBlock Style="{StaticResource BarArrow}" />
+                                </StackPanel>
+                            </StackPanel>
+                        </Button>
+                        <Rectangle Style="{StaticResource BarDivider}" />
+                        <Button Style="{StaticResource BarButton}" Click="Fit_Click" ToolTip="{l:T 'Fit toolpath and visible stock (F)&#10;Fit stock (Shift+F or Shift+click)'}">
+                            <StackPanel>
+                                <Path Style="{StaticResource BarIcon}" Data="M1,5 L1,1 L5,1 M11,1 L15,1 L15,5 M15,11 L15,15 L11,15 M5,15 L1,15 L1,11 M5,5 L11,5 L11,11 L5,11 Z" Fill="Transparent" />
+                                <TextBlock Text="{l:T 'Fit'}" Style="{StaticResource BarCaption}" />
+                            </StackPanel>
+                        </Button>
+                        <Button x:Name="DisplayMenuButton" Style="{StaticResource BarButton}" Click="BarMenu_Click" ToolTip="{l:T 'What the lines show, their colours, the tool'}">
+                            <Button.ContextMenu>
+                                <ContextMenu Style="{StaticResource BarMenuStyle}">
+                                    <MenuItem Style="{StaticResource BarMenuHeader}" Header="{l:T 'Path'}" />
+                                    <MenuItem x:Name="PathProgrammedItem" Style="{StaticResource BarMenuItem}" Header="{l:T 'As programmed'}" local:BarMenu.Icon="{StaticResource IconContour}" local:BarMenu.Detail="{l:T 'The lines show the G-code'}" IsCheckable="True" StaysOpenOnClick="True" Tag="Programmed" Click="PathMenuItem_Click" />
+                                    <MenuItem x:Name="PathCentreItem" Style="{StaticResource BarMenuItem}" Header="{l:T 'Centre of the tool or wire'}" local:BarMenu.Icon="{StaticResource IconToolCentre}" local:BarMenu.Detail="{l:T 'The lines show where it goes'}" IsCheckable="True" StaysOpenOnClick="True" Tag="ToolCentre" Click="PathMenuItem_Click" />
+                                    <Separator Style="{StaticResource BarMenuSeparator}" x:Name="FacesSeparator" Visibility="Collapsed" />
+                                    <MenuItem x:Name="FacesBothItem" Style="{StaticResource BarMenuItem}" Header="{l:T 'Upper and lower profile'}" local:BarMenu.Icon="{StaticResource IconFacesBoth}" IsCheckable="True" StaysOpenOnClick="True" Tag="Both" Click="Faces_Click" Visibility="Collapsed" />
+                                    <MenuItem x:Name="FacesUpperItem" Style="{StaticResource BarMenuItem}" Header="{l:T 'Upper profile'}" local:BarMenu.Icon="{StaticResource IconFacesUpper}" IsCheckable="True" StaysOpenOnClick="True" Tag="Upper" Click="Faces_Click" Visibility="Collapsed" />
+                                    <MenuItem x:Name="FacesLowerItem" Style="{StaticResource BarMenuItem}" Header="{l:T 'Lower profile'}" local:BarMenu.Icon="{StaticResource IconFacesLower}" IsCheckable="True" StaysOpenOnClick="True" Tag="Lower" Click="Faces_Click" Visibility="Collapsed" />
+                                    <Separator Style="{StaticResource BarMenuSeparator}" />
+                                    <MenuItem Style="{StaticResource BarMenuHeader}" Header="{l:T 'Line colours'}" InputGestureText="C" />
+                                    <MenuItem x:Name="ColourMotionItem" Style="{StaticResource BarMenuItem}" Header="{l:T 'By motion'}" IsCheckable="True" StaysOpenOnClick="True" Tag="Motion" Click="ColourMenuItem_Click">
+                                        <MenuItem.Icon>
+                                            <Grid Width="16" Height="16"><Path Data="M1,3 L15,3" Stroke="#FFB266" StrokeThickness="1.8" StrokeDashArray="1.6,1.2" /><Path Data="M1,8 L15,8" Stroke="#80CCFF" StrokeThickness="1.8" /><Path Data="M1,14 C5,11 11,11 15,14" Stroke="#8CE6A6" StrokeThickness="1.8" /></Grid>
+                                        </MenuItem.Icon>
+                                    </MenuItem>
+                                    <MenuItem x:Name="ColourFeedItem" Style="{StaticResource BarMenuItem}" Header="{l:T 'By feed rate'}" local:BarMenu.Icon="{StaticResource IconFeed}" IsCheckable="True" StaysOpenOnClick="True" Tag="Feed" Click="ColourMenuItem_Click" />
+                                    <MenuItem x:Name="ColourToolItem" Style="{StaticResource BarMenuItem}" Header="{l:T 'By tool'}" IsCheckable="True" StaysOpenOnClick="True" Tag="Tool" Click="ColourMenuItem_Click">
+                                        <MenuItem.Icon>
+                                            <Grid Width="16" Height="16"><Path Data="M1,3 L15,3" Stroke="#80CCFF" StrokeThickness="1.8" /><Path Data="M1,8 L15,8" Stroke="#8CE6A6" StrokeThickness="1.8" /><Path Data="M1,13 L15,13" Stroke="#FFE680" StrokeThickness="1.8" /></Grid>
+                                        </MenuItem.Icon>
+                                    </MenuItem>
+                                    <Separator Style="{StaticResource BarMenuSeparator}" />
+                                    <MenuItem Style="{StaticResource BarMenuHeader}" Header="{l:T 'Tool'}" />
+                                    <MenuItem x:Name="HolderBox" Style="{StaticResource BarMenuItem}" Header="{l:T 'Show the holder'}" local:BarMenu.Icon="{StaticResource IconHolder}" IsCheckable="True" StaysOpenOnClick="True" Click="ToolDisplay_Changed" />
+                                    <MenuItem x:Name="SeeThroughBox" Style="{StaticResource BarMenuItem}" Header="{l:T 'See-through'}" local:BarMenu.Icon="{StaticResource IconSeeThrough}" IsCheckable="True" StaysOpenOnClick="True" Click="ToolDisplay_Changed" />
+                                </ContextMenu>
+                            </Button.ContextMenu>
+                            <StackPanel>
+                                <TextBlock Text="&#xE7B3;" Style="{StaticResource BarGlyph}" />
+                                <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
+                                    <TextBlock Text="{l:T 'Display'}" Style="{StaticResource BarCaption}" />
+                                    <TextBlock Style="{StaticResource BarArrow}" />
+                                </StackPanel>
+                            </StackPanel>
+                        </Button>
+                        <ToggleButton x:Name="SectionButton" Style="{StaticResource BarToggle}" Click="SectionChanged"
+                                      ToolTip="{l:T 'Slice the stock and paths along X, Y or Z'}">
+                            <StackPanel>
+                                <TextBlock Text="&#xE8A7;" Style="{StaticResource BarGlyph}" />
+                                <TextBlock Text="{l:T 'Section'}" Style="{StaticResource BarCaption}" />
+                            </StackPanel>
+                        </ToggleButton>
+                        <Rectangle Style="{StaticResource BarDivider}" />
+                        <ToggleButton x:Name="StockCheck" Style="{StaticResource BarToggle}" Click="StockCheck_Click" ToolTip="{l:T 'Material removal: the block is cut as the tool runs; stopped, it shows the finished part (M)'}">
+                            <StackPanel>
+                                <Path Style="{StaticResource BarIcon}" Data="M1,5 L8,1.5 L15,5 L15,11 L8,14.5 L1,11 Z M1,5 L8,8.5 L15,5 M8,8.5 L8,14.5 M5,7 L5,4.5 L10,2.2" Fill="#33A0A8B8" />
+                                <TextBlock Text="{l:T 'Stock'}" Style="{StaticResource BarCaption}" />
+                            </StackPanel>
+                        </ToggleButton>
+                        <ToggleButton x:Name="StockSetupButton" Style="{StaticResource BarSmallToggle}" Checked="StockSetup_Opened" ToolTip="{l:T 'Stock size, shape and resolution'}">
+                            <TextBlock Text="&#xE70D;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="9" VerticalAlignment="Top" Margin="0,4,0,0" />
+                        </ToggleButton>
+                        <ToggleButton x:Name="MeasureButton" Style="{StaticResource BarToggle}" Click="MeasureButton_Click" ToolTip="{l:T 'Measure programmed geometry or stock (D)'}">
+                            <StackPanel>
+                                <TextBlock Text="&#xED5E;" Style="{StaticResource BarGlyph}" />
+                                <TextBlock Text="{l:T 'Measure'}" Style="{StaticResource BarCaption}" />
+                            </StackPanel>
+                        </ToggleButton>
+                        <ToggleButton x:Name="CompareButton" Style="{StaticResource BarToggle}" Click="CompareButton_Click" ToolTip="{l:T 'Compare the stock with the part (STL) or with the stock another program leaves'}">
+                            <StackPanel>
+                                <TextBlock Text="&#xE81E;" Style="{StaticResource BarGlyph}" />
+                                <TextBlock Text="{l:T 'Compare'}" Style="{StaticResource BarCaption}" />
+                            </StackPanel>
+                        </ToggleButton>
+                        <ToggleButton x:Name="PieceButton" Style="{StaticResource BarToggle}" Click="PieceButton_Click" ToolTip="{l:T 'Take out a piece cut free (a slug, a part off a profile): click it on the stock. It stays out until you put it back.'}">
+                            <StackPanel>
+                                <TextBlock Text="&#xE8C6;" Style="{StaticResource BarGlyph}" />
+                                <TextBlock Text="{l:T 'Take out'}" Style="{StaticResource BarCaption}" />
+                            </StackPanel>
+                        </ToggleButton>
+                        <Rectangle Style="{StaticResource BarDivider}" />
+                        <Button x:Name="ControlMenuButton" Style="{StaticResource BarButton}" Click="BarMenu_Click" ToolTip="{l:T 'The control the program is read for: found from the program (Auto), or chosen here and kept for this file. Also the machine setup: offsets, compensation, wire.'}">
+                            <Button.ContextMenu>
+                                <ContextMenu Style="{StaticResource BarMenuStyle}">
+                                    <MenuItem x:Name="ControlAutoItem" Style="{StaticResource BarMenuItem}" Header="{l:T 'Auto'}" local:BarMenu.Icon="{StaticResource IconFind}" local:BarMenu.Detail="{l:T 'Found from the program'}" IsCheckable="True" Tag="auto" Click="ControlMenuItem_Click" />
+                                    <Separator Style="{StaticResource BarMenuSeparator}" />
+                                    <MenuItem Style="{StaticResource BarMenuHeader}" Header="{l:T 'Milling'}" />
+                                    <MenuItem Style="{StaticResource BarMenuItem}" Header="Fanuc" local:BarMenu.Icon="{StaticResource IconMill}" IsCheckable="True" Tag="fanuc" Click="ControlMenuItem_Click" />
+                                    <MenuItem Style="{StaticResource BarMenuItem}" Header="{l:T 'Fanuc, in increments'}" local:BarMenu.Icon="{StaticResource IconMill}" local:BarMenu.Detail="{l:T 'Without a point, X1000 = 1 mm'}" IsCheckable="True" Tag="fanuc-increments" Click="ControlMenuItem_Click" />
+                                    <MenuItem Style="{StaticResource BarMenuItem}" Header="Haas" local:BarMenu.Icon="{StaticResource IconMill}" IsCheckable="True" Tag="haas" Click="ControlMenuItem_Click" />
+                                    <MenuItem Style="{StaticResource BarMenuItem}" Header="Heidenhain" local:BarMenu.Icon="{StaticResource IconMill}" local:BarMenu.Detail="{l:T 'DIN/ISO; Klartext is found by itself'}" IsCheckable="True" Tag="heidenhain-iso" Click="ControlMenuItem_Click" />
+                                    <MenuItem Style="{StaticResource BarMenuItem}" Header="MAHO Philips 432" local:BarMenu.Icon="{StaticResource IconMill}" IsCheckable="True" Tag="philips-432" Click="ControlMenuItem_Click" />
+                                    <MenuItem Style="{StaticResource BarMenuItem}" Header="LinuxCNC" local:BarMenu.Icon="{StaticResource IconMill}" IsCheckable="True" Tag="linuxcnc" Click="ControlMenuItem_Click" />
+                                    <Separator Style="{StaticResource BarMenuSeparator}" />
+                                    <MenuItem Style="{StaticResource BarMenuHeader}" Header="{l:T 'Wire EDM'}" />
+                                    <MenuItem Style="{StaticResource BarMenuItem}" Header="Sodick" local:BarMenu.Icon="{StaticResource IconWire}" IsCheckable="True" Tag="sodick-wire" Click="ControlMenuItem_Click" />
+                                    <MenuItem Style="{StaticResource BarMenuItem}" Header="Charmilles Robofil, ISO" local:BarMenu.Icon="{StaticResource IconWire}" local:BarMenu.Detail="2020 / 4020 / 6020" IsCheckable="True" Tag="charmilles-wire" Click="ControlMenuItem_Click" />
+                                    <MenuItem Style="{StaticResource BarMenuItem}" Header="Fanuc ROBOCUT" local:BarMenu.Icon="{StaticResource IconWire}" IsCheckable="True" Tag="fanuc-wire" Click="ControlMenuItem_Click" />
+                                    <Separator Style="{StaticResource BarMenuSeparator}" />
+                                    <MenuItem Style="{StaticResource BarMenuItem}" Header="{l:T 'Machine setup…'}" local:BarMenu.Icon="{StaticResource IconSetup}" local:BarMenu.Detail="{l:T 'Work offsets, compensation, wire'}" Click="SetupItem_Click" />
+                                </ContextMenu>
+                            </Button.ContextMenu>
+                            <StackPanel>
+                                <TextBlock Text="&#xE7F4;" Style="{StaticResource BarGlyph}" />
+                                <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
+                                    <TextBlock x:Name="ControlCaption" Text="{l:T 'Auto'}" Style="{StaticResource BarCaption}" />
+                                    <TextBlock Style="{StaticResource BarArrow}" />
+                                </StackPanel>
+                            </StackPanel>
+                        </Button>
+                        <Rectangle Style="{StaticResource BarDivider}" />
+                        <ToggleButton x:Name="OpsToggle" Style="{StaticResource BarToggle}" Click="FoldOps_Click"
+                                      ToolTip="{l:T 'Show or hide the operations (O)'}">
+                            <StackPanel>
+                                <TextBlock Text="&#xE8FD;" Style="{StaticResource BarGlyph}" />
+                                <TextBlock x:Name="OpsPillText" Text="{l:T 'Operations'}" Style="{StaticResource BarCaption}" />
+                            </StackPanel>
+                        </ToggleButton>
+                        <ToggleButton x:Name="WireToggle" Style="{StaticResource BarToggle}" Click="Wire_Click"
+                                      Visibility="Collapsed" ToolTip="{l:T 'Show wire offsets, start holes and cut lengths'}">
+                            <StackPanel>
+                                <TextBlock Text="&#xE9D5;" Style="{StaticResource BarGlyph}" />
+                                <TextBlock Text="{l:T 'Wire'}" Style="{StaticResource BarCaption}" />
+                            </StackPanel>
+                        </ToggleButton>
+                        <ToggleButton x:Name="InfoToggle" Style="{StaticResource BarToggle}" Click="Pill_Click"
+                                      ToolTip="{l:T 'The messages (errors and warnings); again to hide the panel (I hides or shows it)'}">
+                            <StackPanel>
+                                <TextBlock Text="&#xE946;" Style="{StaticResource BarGlyph}" />
+                                <TextBlock x:Name="PillText" Text="⛔ 0  ⚠ 0" Style="{StaticResource BarCaption}" />
+                            </StackPanel>
+                        </ToggleButton>
+                        <ToggleButton x:Name="OnTopToggle" Style="{StaticResource BarToggle}" Click="OnTop_Click" Visibility="Collapsed"
+                                      ToolTip="{l:T 'Keep this window in front of the other windows, even when you work in another one (T)'}">
+                            <StackPanel>
+                                <TextBlock Text="&#xE718;" Style="{StaticResource BarGlyph}" />
+                                <TextBlock Text="{l:T 'On top'}" Style="{StaticResource BarCaption}" />
+                            </StackPanel>
+                        </ToggleButton>
+                        <Rectangle Style="{StaticResource BarDivider}" />
+                        <Button x:Name="SettingsButton" Style="{StaticResource BarButton}" Click="Settings_Click" ToolTip="{l:T 'Settings of CutSight: language, size of the texts, mouse wheel, updates'}">
+                            <StackPanel>
+                                <Grid>
+                                    <TextBlock Text="&#xE713;" Style="{StaticResource BarGlyph}" />
+                                    <!-- A newer version is there. -->
+                                    <Ellipse x:Name="UpdateDot" Width="7" Height="7" Fill="#4FC3F7" HorizontalAlignment="Center" VerticalAlignment="Top"
+                                             Margin="18,0,0,0" Visibility="Collapsed" />
+                                </Grid>
+                                <TextBlock Text="{l:T 'Settings'}" Style="{StaticResource BarCaption}" />
+                            </StackPanel>
+                        </Button>
+                    </WrapPanel>
+                </Border>
+                <Popup x:Name="SettingsPopup" StaysOpen="False"
+                       PlacementTarget="{Binding ElementName=SettingsButton}" Placement="Bottom" AllowsTransparency="True">
+                    <Border Style="{StaticResource BarCard}">
+                        <ScrollViewer x:Name="SettingsScroll" MaxHeight="620" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                        <StackPanel Width="290" Margin="0,0,16,0">
+                            <StackPanel Orientation="Horizontal" Margin="0,0,0,10">
+                                <Path Style="{StaticResource CardIcon}" Data="{StaticResource IconGear}" />
+                                <TextBlock Text="{l:T 'Settings'}" FontSize="14" FontWeight="SemiBold" />
+                            </StackPanel>
+                            <TextBlock Text="{l:T 'Language'}" FontWeight="SemiBold" Margin="0,0,0,5" />
+                            <!-- The languages, by their own names. -->
+                            <WrapPanel x:Name="LanguageChoices" />
+                            <TextBlock Text="{l:T 'Also the messages in Notepad++ and the setup sheet. Automatic: the language of Windows.'}"
+                                       FontSize="11" Opacity="0.7" TextWrapping="Wrap" Margin="0,3,0,12" />
+                            <TextBlock Text="{l:T 'Size of the texts and buttons'}" FontWeight="SemiBold" Margin="0,0,0,5" />
+                            <WrapPanel x:Name="ScaleChoices" Margin="0,0,0,12" />
+                            <TextBlock Text="{l:T 'Mouse'}" FontWeight="SemiBold" Margin="0,0,0,3" />
+                            <CheckBox x:Name="ReverseWheelCheck" Content="{l:T 'Zoom the other way with the wheel'}" Click="ReverseWheel_Click" />
+                            <TextBlock Text="{l:T 'Updates'}" FontWeight="SemiBold" Margin="0,12,0,5" />
+                            <WrapPanel>
+                                <RadioButton x:Name="StableChannel" Style="{StaticResource PanelTab}" GroupName="channel" Margin="0,0,5,5"
+                                             Click="Channel_Click" Content="{l:T 'Finished versions'}" />
+                                <RadioButton x:Name="TestChannel" Style="{StaticResource PanelTab}" GroupName="channel" Margin="0,0,5,5"
+                                             Click="Channel_Click" Content="{l:T 'Test builds'}" />
+                            </WrapPanel>
+                            <TextBlock Text="{l:T 'Test builds have the newest work, before it is finished.'}"
+                                       FontSize="11" Opacity="0.7" TextWrapping="Wrap" Margin="0,3,0,5" />
+                            <CheckBox x:Name="FindUpdatesCheck" Click="FindUpdates_Click"
+                                      ToolTip="{l:T 'Once a day at most. GitHub is asked for the list of versions; nothing about you or your programs is sent.'}">
+                                <TextBlock Text="{l:T 'Look for a newer version at the start'}" TextWrapping="Wrap" />
+                            </CheckBox>
+                            <TextBlock x:Name="UpdateText" TextWrapping="Wrap" Margin="0,6,0,0" Visibility="Collapsed" />
+                            <ProgressBar x:Name="UpdateProgress" Maximum="1" Margin="0,8,0,0" Visibility="Collapsed" />
+                            <WrapPanel Margin="0,5,0,0">
+                                <Button x:Name="UpdateButton" Click="Update_Click" Margin="0,3,6,0" Padding="12,3" />
+                                <Button Content="{l:T 'All versions…'}" Click="Versions_Click" Margin="0,3,0,0" Padding="8,3"
+                                        ToolTip="{l:T 'The page with all the versions and what changed in them'}" />
+                            </WrapPanel>
+                            <TextBlock Text="{l:T 'AI programs'}" FontWeight="SemiBold" Margin="0,14,0,3" />
+                            <CheckBox x:Name="AllowToolsCheck" Click="AllowTools_Click">
+                                <TextBlock Text="{l:T 'Let AI programs of this computer use CutSight'}" TextWrapping="Wrap" />
+                            </CheckBox>
+                            <TextBlock Text="{l:T 'Claude, for example, can then open a program, move the simulation, read the program and its messages, and take pictures of this window. It cannot change a program. What it reads goes to its AI service. CutSight itself opens nothing to the network.'}"
+                                       FontSize="11" Opacity="0.7" TextWrapping="Wrap" Margin="0,3,0,6" />
+                            <Button x:Name="CopyToolsButton" Content="{l:T 'Copy the connection'}" Click="CopyTools_Click" HorizontalAlignment="Left" Padding="8,3"
+                                    ToolTip="{l:T 'The entry for the MCP settings of the AI program'}" />
+                            <TextBlock x:Name="CopyToolsText" FontSize="11" TextWrapping="Wrap" Margin="0,5,0,0" Visibility="Collapsed" />
+                            <TextBlock x:Name="VersionText" FontSize="11" Opacity="0.6" Margin="0,12,0,0" />
+                        </StackPanel>
+                        </ScrollViewer>
+                    </Border>
+                </Popup>
+                <Popup x:Name="DxfPopup" StaysOpen="False"
+                       PlacementTarget="{Binding ElementName=FileMenuButton}" Placement="Bottom" AllowsTransparency="True">
+                    <Border Style="{StaticResource BarCard}">
+                        <StackPanel Width="260">
+                            <StackPanel Orientation="Horizontal" Margin="0,0,0,6">
+                                <Path Style="{StaticResource CardIcon}" Data="{StaticResource IconExport}" />
+                                <TextBlock Text="{l:T 'Export DXF · mm'}" FontSize="14" FontWeight="SemiBold" />
+                            </StackPanel>
+                            <TextBlock Text="{l:T 'Includes the programmed contour and the other face when available.'}"
+                                       TextWrapping="Wrap" Opacity="0.8" Margin="0,4,0,8" />
+                            <CheckBox x:Name="DxfCentre" Content="{l:T 'Include tool or wire centre path'}" />
+                            <CheckBox x:Name="DxfRapids" Content="{l:T 'Include rapid moves'}" />
+                            <Button Content="{l:T 'Save as…'}" Style="{DynamicResource AccentButtonStyle}" Click="SaveDxf_Click" Margin="0,8,0,0"
+                                    Padding="14,4" HorizontalAlignment="Right" />
+                        </StackPanel>
+                    </Border>
+                </Popup>
+                            <Popup x:Name="StockPopup" IsOpen="{Binding IsChecked, ElementName=StockSetupButton}" StaysOpen="False"
+                                   PlacementTarget="{Binding ElementName=StockSetupButton}" Placement="Bottom" AllowsTransparency="True"
+                                   Closed="StockPopup_Closed">
+                                <Border Style="{StaticResource BarCard}">
+                                    <StackPanel Width="312">
+                                        <StackPanel Orientation="Horizontal" Margin="0,0,0,6">
+                                <Path Style="{StaticResource CardIcon}" Data="{StaticResource IconPart}" />
+                                <TextBlock Text="{l:T 'Stock'}" FontSize="14" FontWeight="SemiBold" />
+                            </StackPanel>
+                                        <TextBlock x:Name="StockFromComment" TextWrapping="Wrap" FontSize="11" Foreground="#FFC857" Margin="0,0,0,6" Visibility="Collapsed"
+                                                   Text="{l:T 'This program sets its stock in a CUTSIGHT comment, which wins over the choice here. Change or remove the comment to use another one.'}" />
+                                        <RadioButton x:Name="StockAutoRadio" GroupName="stock" Margin="0,2">
+                                            <TextBlock TextWrapping="Wrap"
+                                                       Text="{l:T 'Auto: the blank in the program (BLK FORM, G30 / G31, G99), otherwise around the cuts, top at Z0 or at the highest cut'}" />
+                                        </RadioButton>
+                                        <CheckBox x:Name="StockWholeCheck" Margin="22,2,0,4" Click="StockWhole_Click" Visibility="Collapsed"
+                                                  ToolTip="{l:T 'The blank in this program is far larger than what it cuts, so the stock goes around the cuts. On: the blank as written, for this file.'}">
+                                            <TextBlock x:Name="StockWholeText" TextWrapping="Wrap" />
+                                        </CheckBox>
+                                        <RadioButton x:Name="StockManualRadio" GroupName="stock" Margin="0,2" Content="{l:T 'Block (program coordinates, mm):'}" />
+                                        <Grid Margin="20,6,0,0" IsEnabled="{Binding IsChecked, ElementName=StockManualRadio}">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="24" />
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="8" />
+                                                <ColumnDefinition Width="*" />
+                                            </Grid.ColumnDefinitions>
+                                            <Grid.RowDefinitions>
+                                                <RowDefinition Height="Auto" />
+                                                <RowDefinition Height="Auto" />
+                                                <RowDefinition Height="Auto" />
+                                                <RowDefinition Height="Auto" />
+                                            </Grid.RowDefinitions>
+                                            <TextBlock Grid.Column="1" Text="{l:T 'min'}" FontSize="11" Opacity="0.7" />
+                                            <TextBlock Grid.Column="3" Text="{l:T 'max'}" FontSize="11" Opacity="0.7" />
+                                            <TextBlock Grid.Row="1" Text="X" VerticalAlignment="Center" />
+                                            <TextBox x:Name="StockXMin" Grid.Row="1" Grid.Column="1" Margin="0,2" />
+                                            <TextBox x:Name="StockXMax" Grid.Row="1" Grid.Column="3" Margin="0,2" />
+                                            <TextBlock Grid.Row="2" Text="Y" VerticalAlignment="Center" />
+                                            <TextBox x:Name="StockYMin" Grid.Row="2" Grid.Column="1" Margin="0,2" />
+                                            <TextBox x:Name="StockYMax" Grid.Row="2" Grid.Column="3" Margin="0,2" />
+                                            <TextBlock Grid.Row="3" Text="Z" VerticalAlignment="Center" />
+                                            <TextBox x:Name="StockZMin" Grid.Row="3" Grid.Column="1" Margin="0,2" />
+                                            <TextBox x:Name="StockZMax" Grid.Row="3" Grid.Column="3" Margin="0,2" />
+                                        </Grid>
+                                        <RadioButton x:Name="StockRoundRadio" GroupName="stock" Margin="0,8,0,2" Content="{l:T 'Round bar, axis along Z:'}" />
+                                        <Grid Margin="20,6,0,0" IsEnabled="{Binding IsChecked, ElementName=StockRoundRadio}">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="74" />
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="8" />
+                                                <ColumnDefinition Width="*" />
+                                            </Grid.ColumnDefinitions>
+                                            <Grid.RowDefinitions>
+                                                <RowDefinition Height="Auto" />
+                                                <RowDefinition Height="Auto" />
+                                                <RowDefinition Height="Auto" />
+                                                <RowDefinition Height="Auto" />
+                                            </Grid.RowDefinitions>
+                                            <TextBlock Grid.Column="1" Text="X" FontSize="11" Opacity="0.7" />
+                                            <TextBlock Grid.Column="3" Text="Y" FontSize="11" Opacity="0.7" />
+                                            <TextBlock Grid.Row="1" Text="{l:T 'Centre'}" VerticalAlignment="Center" />
+                                            <TextBox x:Name="StockRoundX" Grid.Row="1" Grid.Column="1" Margin="0,2" />
+                                            <TextBox x:Name="StockRoundY" Grid.Row="1" Grid.Column="3" Margin="0,2" />
+                                            <TextBlock Grid.Row="2" Text="{l:T 'Diameter'}" VerticalAlignment="Center" />
+                                            <TextBox x:Name="StockRoundD" Grid.Row="2" Grid.Column="1" Margin="0,2" />
+                                            <TextBlock Grid.Row="3" Text="{l:T 'Z min/max'}" VerticalAlignment="Center" />
+                                            <TextBox x:Name="StockRoundZMin" Grid.Row="3" Grid.Column="1" Margin="0,2" />
+                                            <TextBox x:Name="StockRoundZMax" Grid.Row="3" Grid.Column="3" Margin="0,2" />
+                                        </Grid>
+                                        <RadioButton x:Name="StockStlRadio" GroupName="stock" Margin="0,8,0,2"
+                                                     ToolTip="{l:T 'In program coordinates; its top, seen from above, is the material.'}">
+                                            <TextBlock TextWrapping="Wrap" Text="{l:T 'From an STL (casting, earlier operation):'}" />
+                                        </RadioButton>
+                                        <DockPanel Margin="20,6,0,0" IsEnabled="{Binding IsChecked, ElementName=StockStlRadio}">
+                                            <Button DockPanel.Dock="Right" Content="{l:T 'Browse…'}" Click="StockStlBrowse_Click" Margin="6,0,0,0" Padding="8,2" />
+                                            <TextBox x:Name="StockStlPath" IsReadOnly="True" />
+                                        </DockPanel>
+                                        <TextBlock Text="{l:T 'Fixture (vise, clamps), STL in program coordinates:'}" TextWrapping="Wrap" Margin="0,12,0,2"
+                                                   ToolTip="{l:T 'Drawn with the stock and checked against the tool, shank and holder along every move; applied at once.'}" />
+                                        <DockPanel Margin="0,4,0,0">
+                                            <Button DockPanel.Dock="Right" Content="{l:T 'Clear'}" Click="FixtureClear_Click" Margin="6,0,0,0" Padding="8,2" />
+                                            <Button DockPanel.Dock="Right" Content="{l:T 'Browse…'}" Click="FixtureBrowse_Click" Margin="6,0,0,0" Padding="8,2" />
+                                            <TextBox x:Name="FixturePath" IsReadOnly="True" />
+                                        </DockPanel>
+                                        <DockPanel Margin="0,10,0,0">
+                                            <TextBlock Text="{l:T 'Quality'}" VerticalAlignment="Center" Width="82" />
+                                            <ComboBox x:Name="StockResolution"
+                                                      ToolTip="{l:T 'How fine the stock is cut: the size of its cells. Automatic takes it from the thinnest tool or the wire. Finer shows small details better but takes more memory and time.'}" />
+                                        </DockPanel>
+                                        <DockPanel Margin="0,8,0,0" ToolTip="{l:T 'Lower it to see the path and the tool inside the stock. Applies at once.'}">
+                                            <TextBlock Text="{l:T 'Opacity'}" VerticalAlignment="Center" Width="82" />
+                                            <TextBlock x:Name="StockOpacityText" DockPanel.Dock="Right" Width="38" TextAlignment="Right"
+                                                       VerticalAlignment="Center" Text="100 %" />
+                                            <Slider x:Name="StockOpacitySlider" Minimum="10" Maximum="100" SmallChange="5" LargeChange="10"
+                                                    TickFrequency="5" IsSnapToTickEnabled="True" IsMoveToPointEnabled="True"
+                                                    VerticalAlignment="Center" Value="100" ValueChanged="StockOpacity_Changed" />
+                                        </DockPanel>
+                                        <TextBlock x:Name="StockSetupError" Foreground="#FF6B6B" FontSize="11" TextWrapping="Wrap" Margin="0,6,0,0"
+                                                   Visibility="Collapsed" />
+                                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,10,0,0">
+                                            <Button Content="{l:T 'Copy comment'}" Click="StockCopyComment_Click" Margin="0,0,6,0" Padding="8,3"
+                                                    ToolTip="{l:T 'Copies this stock as a comment for the program, e.g. (CUTSIGHT STOCK X0 Y0 Z-20 X100 Y80 Z0). Pasted in the program, it holds for that program wherever it is opened.'}" />
+                                            <Button Content="{l:T 'Auto size'}" Click="StockTakeAuto_Click" Margin="0,0,6,0" Padding="8,3" ToolTip="{l:T 'Fill in the automatic size'}" />
+                                            <Button Content="{l:T 'Apply'}" Style="{DynamicResource AccentButtonStyle}" Click="StockApply_Click" Padding="12,3" IsDefault="True" />
+                                        </StackPanel>
+                                    </StackPanel>
+                                </Border>
+                            </Popup>
+                            <Popup x:Name="SetupPopup" StaysOpen="False" Opened="Setup_Opened"
+                                   PlacementTarget="{Binding ElementName=ControlMenuButton}" Placement="Bottom" AllowsTransparency="True">
+                                <Border Style="{StaticResource BarCard}">
+                                    <ScrollViewer MaxHeight="560" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                                    <StackPanel Width="300" Margin="0,0,16,0">
+                                        <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
+                                            <Path Style="{StaticResource CardIcon}" Data="{StaticResource IconSetup}" />
+                                            <TextBlock Text="{l:T 'Machine setup'}" FontSize="14" FontWeight="SemiBold" />
+                                        </StackPanel>
+                                        <TextBlock Text="{l:T 'Work offsets'}" FontWeight="SemiBold" />
+                                        <TextBlock FontSize="11" Opacity="0.7" TextWrapping="Wrap" Margin="0,2,0,8"
+                                                   Text="{l:T 'As on the machine (machine coordinates of each zero). Only the differences matter: the view is in G54. G10 L2 in the program wins.'}" />
+                                        <Grid>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="40" />
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="6" />
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="6" />
+                                                <ColumnDefinition Width="*" />
+                                            </Grid.ColumnDefinitions>
+                                            <Grid.RowDefinitions>
+                                                <RowDefinition Height="Auto" />
+                                                <RowDefinition Height="Auto" />
+                                                <RowDefinition Height="Auto" />
+                                                <RowDefinition Height="Auto" />
+                                                <RowDefinition Height="Auto" />
+                                                <RowDefinition Height="Auto" />
+                                                <RowDefinition Height="Auto" />
+                                            </Grid.RowDefinitions>
+                                            <TextBlock Grid.Column="1" Text="X" FontSize="11" Opacity="0.7" />
+                                            <TextBlock Grid.Column="3" Text="Y" FontSize="11" Opacity="0.7" />
+                                            <TextBlock Grid.Column="5" Text="Z" FontSize="11" Opacity="0.7" />
+                                            <TextBlock Grid.Row="1" Text="G54" VerticalAlignment="Center" />
+                                            <TextBox x:Name="WorkX54" Grid.Row="1" Grid.Column="1" Margin="0,2" />
+                                            <TextBox x:Name="WorkY54" Grid.Row="1" Grid.Column="3" Margin="0,2" />
+                                            <TextBox x:Name="WorkZ54" Grid.Row="1" Grid.Column="5" Margin="0,2" />
+                                            <TextBlock Grid.Row="2" Text="G55" VerticalAlignment="Center" />
+                                            <TextBox x:Name="WorkX55" Grid.Row="2" Grid.Column="1" Margin="0,2" />
+                                            <TextBox x:Name="WorkY55" Grid.Row="2" Grid.Column="3" Margin="0,2" />
+                                            <TextBox x:Name="WorkZ55" Grid.Row="2" Grid.Column="5" Margin="0,2" />
+                                            <TextBlock Grid.Row="3" Text="G56" VerticalAlignment="Center" />
+                                            <TextBox x:Name="WorkX56" Grid.Row="3" Grid.Column="1" Margin="0,2" />
+                                            <TextBox x:Name="WorkY56" Grid.Row="3" Grid.Column="3" Margin="0,2" />
+                                            <TextBox x:Name="WorkZ56" Grid.Row="3" Grid.Column="5" Margin="0,2" />
+                                            <TextBlock Grid.Row="4" Text="G57" VerticalAlignment="Center" />
+                                            <TextBox x:Name="WorkX57" Grid.Row="4" Grid.Column="1" Margin="0,2" />
+                                            <TextBox x:Name="WorkY57" Grid.Row="4" Grid.Column="3" Margin="0,2" />
+                                            <TextBox x:Name="WorkZ57" Grid.Row="4" Grid.Column="5" Margin="0,2" />
+                                            <TextBlock Grid.Row="5" Text="G58" VerticalAlignment="Center" />
+                                            <TextBox x:Name="WorkX58" Grid.Row="5" Grid.Column="1" Margin="0,2" />
+                                            <TextBox x:Name="WorkY58" Grid.Row="5" Grid.Column="3" Margin="0,2" />
+                                            <TextBox x:Name="WorkZ58" Grid.Row="5" Grid.Column="5" Margin="0,2" />
+                                            <TextBlock Grid.Row="6" Text="G59" VerticalAlignment="Center" />
+                                            <TextBox x:Name="WorkX59" Grid.Row="6" Grid.Column="1" Margin="0,2" />
+                                            <TextBox x:Name="WorkY59" Grid.Row="6" Grid.Column="3" Margin="0,2" />
+                                            <TextBox x:Name="WorkZ59" Grid.Row="6" Grid.Column="5" Margin="0,2" />
+                                        </Grid>
+                                        <TextBlock Text="{l:T 'Cutter compensation (G41 / G42)'}" FontWeight="SemiBold" Margin="0,12,0,2" />
+                                        <TextBlock FontSize="11" Opacity="0.7" TextWrapping="Wrap" Margin="0,0,0,4"
+                                                   Text="{l:T 'How the tool goes round outside corners. The part is the same; straight moves take the tool further out (Fanuc\'s default).'}" />
+                                        <RadioButton x:Name="CornersArcRadio" GroupName="corners" Margin="0,2" Content="{l:T 'Arc around the corner'}" />
+                                        <RadioButton x:Name="CornersStraightRadio" GroupName="corners" Margin="0,2" Content="{l:T 'Straight moves (Fanuc)'}" />
+                                        <CheckBox x:Name="HaasDiameterCheck" Margin="0,6,0,2"
+                                                  ToolTip="{l:T 'R of G10 L12 / L13 in a Haas program is then a diameter; Fanuc offsets stay radii.'}">
+                                            <TextBlock TextWrapping="Wrap" Text="{l:T 'Haas: offsets are diameters (Setting 40 DIAMETER)'}" />
+                                        </CheckBox>
+                                        <TextBlock Text="{l:T 'Wire EDM'}" FontWeight="SemiBold" Margin="0,10,0,2" />
+                                        <TextBlock Text="{l:T 'Leave diameter blank to estimate kerf from H. Feed applies where F is missing.'}"
+                                                   FontSize="11" Opacity="0.7" TextWrapping="Wrap" Margin="0,0,0,4" />
+                                        <UniformGrid Columns="3">
+                                            <TextBlock Text="{l:T 'Wire Ø (mm)'}" FontSize="11" />
+                                            <TextBlock Text="{l:T 'Gap/side (mm)'}" FontSize="11" />
+                                            <TextBlock Text="{l:T 'Feed (mm/min)'}" FontSize="11" />
+                                            <TextBox x:Name="WireDiameterBox" Margin="0,2,6,2" />
+                                            <TextBox x:Name="WireGapBox" Margin="0,2,6,2" />
+                                            <TextBox x:Name="WireFeedBox" Margin="0,2,0,2" />
+                                        </UniformGrid>
+                                        <CheckBox x:Name="WireAverageCheck" Margin="0,4,0,2"
+                                                  ToolTip="{l:T 'As in the technology data of the machine: 150 mm at 2 mm/min take 75 minutes with all the passes together. Off: every pass runs at this feed.'}">
+                                            <TextBlock TextWrapping="Wrap" Text="{l:T 'Feed is the average of a contour with all its passes'}" />
+                                        </CheckBox>
+                                        <TextBlock Text="{l:T 'Known speeds, if any. P3 F2: average with 3 passes. C001 F2.5 (Fanuc S1 F2.5): one condition.'}" FontSize="11" TextWrapping="Wrap" Margin="0,4,0,0" />
+                                        <TextBox x:Name="WireRatesBox" Margin="0,2,0,2"
+                                                 ToolTip="{l:T 'Several can be given: P1 F4  P2 F2.5  P3 F2. Contours and conditions that are not here use the feed above.'}" />
+                                        <TextBlock x:Name="SetupError" Foreground="#FF6B6B" FontSize="11" TextWrapping="Wrap" Margin="0,6,0,0"
+                                                   Visibility="Collapsed" />
+                                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,10,0,0">
+                                            <Button Content="{l:T 'Clear all'}" Click="SetupClear_Click" Margin="0,0,6,0" Padding="8,3" />
+                                            <Button Content="{l:T 'Apply'}" Style="{DynamicResource AccentButtonStyle}" Click="SetupApply_Click" Padding="12,3" IsDefault="True" />
+                                        </StackPanel>
+                                    </StackPanel>
+                                    </ScrollViewer>
+                                </Border>
+                            </Popup>
+
+                <!-- Information floats over the view, top right, half transparent; it can be folded to a small pill. -->
+                <!-- The panel on the right shows what you are doing: the program, its messages, measuring, the wire.
+                     The tabs go back to the others. -->
+                <Border x:Name="InfoPanel" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="10"
+                        Width="320" CornerRadius="8" Background="#D9181C24" BorderBrush="#40FFFFFF" BorderThickness="1"
+                        Padding="0,0,0,6">
+                    <Grid>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="*" />
+                        </Grid.RowDefinitions>
+                        <DockPanel Margin="12,6,4,0">
+                            <Button x:Name="FoldButton" DockPanel.Dock="Right" Content="&#xE76C;" Click="FoldInfo_Click"
+                                    FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="11" Padding="6,4" MinWidth="0"
+                                    Background="Transparent" BorderThickness="0" ToolTip="{l:T 'Hide the information (I)'}" />
+                            <TextBlock x:Name="FileTitle" Text="{l:T 'No program'}" FontSize="14" FontWeight="SemiBold"
+                                       VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                        </DockPanel>
+                        <WrapPanel Grid.Row="1" Margin="10,6,8,4">
+                            <RadioButton x:Name="InfoTab" Style="{StaticResource PanelTab}" GroupName="PanelPage" Tag="Info"
+                                         Content="{l:T 'Program'}" IsChecked="True" Click="PanelTab_Click" />
+                            <RadioButton x:Name="MessagesTab" Style="{StaticResource PanelTab}" GroupName="PanelPage" Tag="Messages"
+                                         Content="{l:T 'Messages'}" Click="PanelTab_Click" />
+                            <RadioButton x:Name="MeasureTab" Style="{StaticResource PanelTab}" GroupName="PanelPage" Tag="Measure"
+                                         Content="{l:T 'Measure'}" Click="PanelTab_Click" Visibility="Collapsed" />
+                            <RadioButton x:Name="WireTab" Style="{StaticResource PanelTab}" GroupName="PanelPage" Tag="Wire"
+                                         Content="{l:T 'Wire'}" Click="PanelTab_Click" Visibility="Collapsed" />
+                        </WrapPanel>
+                        <Grid Grid.Row="2">
+                            <ScrollViewer x:Name="InfoPage" VerticalScrollBarVisibility="Auto">
+                                <StackPanel Margin="0,0,0,4">
+                                <TextBlock x:Name="Summary" Margin="12,4,12,0" TextWrapping="Wrap" FontSize="12" Opacity="0.85" />
+                                <ItemsControl x:Name="LegendList" Margin="12,8,8,0">
+                                    <ItemsControl.ItemsPanel>
+                                        <ItemsPanelTemplate>
+                                            <WrapPanel />
+                                        </ItemsPanelTemplate>
+                                    </ItemsControl.ItemsPanel>
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <StackPanel Orientation="Horizontal" Margin="0,0,10,3">
+                                                <Border Width="14" Height="4" CornerRadius="2" Background="{Binding Brush}"
+                                                        VerticalAlignment="Center" Margin="0,0,5,0" />
+                                                <TextBlock Text="{Binding Label}" FontSize="11" Opacity="0.85" />
+                                            </StackPanel>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                                </StackPanel>
+                            </ScrollViewer>
+                            <Grid x:Name="MessagesPage" Visibility="Collapsed">
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="*" />
+                                </Grid.RowDefinitions>
+                                <StackPanel Margin="10,0,6,4">
+                                    <Button x:Name="AnalyzeButton" Content="{l:T 'Analyze'}" Click="Analyze_Click"
+                                            IsEnabled="False" Padding="8,2" Margin="0,0,0,6" HorizontalAlignment="Left" ToolTip="{l:T 'Check the current program and group messages by kind'}" />
+                                    <TextBlock x:Name="MessagesHeader" FontSize="12" FontWeight="SemiBold" TextWrapping="Wrap" />
+                                    <WrapPanel x:Name="MessageFilters">
+                                        <CheckBox x:Name="GeneralFilter" IsChecked="True" Content="{l:T '● General'}" Click="Filter_Click" Margin="0,0,8,0" />
+                                        <CheckBox x:Name="AssumptionFilter" IsChecked="True" Content="{l:T '◇ Assumptions'}" Click="Filter_Click" Margin="0,0,8,0" />
+                                        <CheckBox x:Name="UnsupportedFilter" IsChecked="True" Content="{l:T '⊘ Not simulated'}" Click="Filter_Click" Margin="0,0,8,0" />
+                                        <CheckBox x:Name="CheckFilter" IsChecked="True" Content="{l:T '⚑ Checks'}" Click="Filter_Click" />
+                                    </WrapPanel>
+                                </StackPanel>
+                                <!-- Not synchronized: a list with a view of its own would choose its first message by itself, and choosing one
+                                     moves the caret in Notepad++. -->
+                                <ListBox x:Name="DiagnosticsList" Grid.Row="1" Margin="6,0,6,0" Background="Transparent" BorderThickness="0"
+                                         IsSynchronizedWithCurrentItem="False"
+                                         ScrollViewer.HorizontalScrollBarVisibility="Disabled" SelectionChanged="Diagnostics_SelectionChanged">
+                                    <ListBox.GroupStyle>
+                                        <GroupStyle>
+                                            <GroupStyle.HeaderTemplate>
+                                                <DataTemplate>
+                                                    <StackPanel Orientation="Horizontal" Margin="6,6,0,2">
+                                                        <TextBlock Text="{Binding Name}" FontWeight="SemiBold" Foreground="#A7D5FF" />
+                                                        <TextBlock Text="{Binding ItemCount}" Margin="6,0" Opacity="0.75" />
+                                                    </StackPanel>
+                                                </DataTemplate>
+                                            </GroupStyle.HeaderTemplate>
+                                        </GroupStyle>
+                                    </ListBox.GroupStyle>
+                                    <ListBox.ItemTemplate>
+                                        <DataTemplate>
+                                            <Grid>
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="38" />
+                                                    <ColumnDefinition Width="44" />
+                                                    <ColumnDefinition Width="*" />
+                                                </Grid.ColumnDefinitions>
+                                                <TextBlock Text="{Binding Icons}" ToolTip="{Binding Category}" FontSize="12" />
+                                                <TextBlock Grid.Column="1" Text="{Binding DisplayLine, StringFormat=L{0}}" FontSize="12"
+                                                           FontFamily="Consolas" Opacity="0.7" />
+                                                <TextBlock Grid.Column="2" Text="{Binding Message}" FontSize="12" TextWrapping="Wrap" />
+                                            </Grid>
+                                        </DataTemplate>
+                                    </ListBox.ItemTemplate>
+                                </ListBox>
+                            </Grid>
+                            <ScrollViewer x:Name="MeasurePage" Visibility="Collapsed" VerticalScrollBarVisibility="Auto">
+                                <StackPanel Margin="12,2,12,4">
+                                    <DockPanel>
+                                        <Button DockPanel.Dock="Right" Content="&#xE711;" Click="MeasureClose_Click"
+                                                FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="10" Padding="5,3" MinWidth="0"
+                                                Background="Transparent" BorderThickness="0" ToolTip="{l:T 'Stop measuring (D)'}" />
+                                        <Button DockPanel.Dock="Right" Content="&#xE8C8;" Click="MeasureCopy_Click"
+                                                FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="11" Padding="5,3" MinWidth="0"
+                                                Background="Transparent" BorderThickness="0" ToolTip="{l:T 'Copy the values'}" />
+                                        <Button DockPanel.Dock="Right" Content="&#xE75C;" Click="MeasureClear_Click"
+                                                FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="11" Padding="5,3" MinWidth="0"
+                                                Background="Transparent" BorderThickness="0" ToolTip="{l:T 'Clear the points (Esc)'}" />
+                                        <TextBlock Text="{l:T 'Pick on the path or the stock'}" Opacity="0.7" VerticalAlignment="Center" />
+                                    </DockPanel>
+                                    <StackPanel Orientation="Horizontal" Margin="0,5,0,0">
+                                        <RadioButton x:Name="ProgramSource" Content="{l:T 'Program'}" IsChecked="True" GroupName="MeasureSource"
+                                                     Click="MeasureSource_Click" ToolTip="{l:T 'Measure the programmed path in millimetres'}" />
+                                        <RadioButton Content="{l:T 'Stock'}" GroupName="MeasureSource" Margin="16,0,0,0"
+                                                     Click="MeasureSource_Click" ToolTip="{l:T 'Measure walls, pockets and heights on the stock'}" />
+                                    </StackPanel>
+                                    <!-- The same opacity as in the stock settings: one value, set here or there. -->
+                                    <DockPanel Margin="0,6,0,0" ToolTip="{l:T 'Stock opacity (the same as in the stock settings)'}">
+                                        <TextBlock Text="{l:T 'Stock'}" VerticalAlignment="Center" Margin="0,0,8,0" Opacity="0.75" />
+                                        <TextBlock DockPanel.Dock="Right" Width="38" TextAlignment="Right" VerticalAlignment="Center"
+                                                   Text="{Binding Text, ElementName=StockOpacityText}" />
+                                        <Slider Minimum="10" Maximum="100" SmallChange="5" LargeChange="10" VerticalAlignment="Center"
+                                                Value="{Binding Value, ElementName=StockOpacitySlider, Mode=TwoWay}" />
+                                    </DockPanel>
+                                    <TextBlock x:Name="MeasureText" FontFamily="Consolas" FontSize="12" Margin="0,6,0,0"
+                                               TextWrapping="Wrap" />
+                                    <StackPanel x:Name="KeepPanel" Visibility="Collapsed" Margin="0,6,0,0">
+                                        <TextBlock Text="{l:T 'Keep in the view:'}" FontSize="11" Opacity="0.7" />
+                                        <ItemsControl x:Name="KeepChoices">
+                                            <ItemsControl.ItemsPanel>
+                                                <ItemsPanelTemplate>
+                                                    <WrapPanel />
+                                                </ItemsPanelTemplate>
+                                            </ItemsControl.ItemsPanel>
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate>
+                                                    <Button Content="{Binding Text}" Tag="{Binding Choice}" Click="Keep_Click" FontSize="11" Padding="7,2" MinWidth="0" Margin="0,3,5,0"
+                                                            ToolTip="{l:T 'Keep this dimension in the view and in the list, to compare it with a nominal'}" />
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+                                    </StackPanel>
+                                    <TextBlock x:Name="MeasureNote" FontSize="11" Opacity="0.65" TextWrapping="Wrap" Margin="0,6,0,0" />
+                                    <StackPanel x:Name="KeptPanel" Visibility="Collapsed" Margin="0,10,0,0">
+                                        <DockPanel>
+                                            <Button DockPanel.Dock="Right" Content="&#xE74D;" Click="KeptClear_Click"
+                                                    FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="11" Padding="5,3" MinWidth="0"
+                                                    Background="Transparent" BorderThickness="0" ToolTip="{l:T 'Remove all the kept dimensions'}" />
+                                            <CheckBox x:Name="KeptEye" DockPanel.Dock="Right" IsChecked="True" Content="{l:T 'Show'}" FontSize="11" MinWidth="0" Margin="0,0,8,0"
+                                                      Click="KeptEye_Click" ToolTip="{l:T 'Draw the kept dimensions in the view'}" />
+                                            <TextBlock x:Name="KeptHeader" FontWeight="SemiBold" VerticalAlignment="Center" />
+                                        </DockPanel>
+                                        <ItemsControl x:Name="KeptList">
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate>
+                                                    <Grid Margin="0,5,0,0" Background="Transparent" ToolTip="{Binding ToolTip}" MouseLeftButtonUp="Kept_Click">
+                                                        <Grid.ColumnDefinitions>
+                                                            <ColumnDefinition Width="4" />
+                                                            <ColumnDefinition Width="*" />
+                                                            <ColumnDefinition Width="Auto" />
+                                                            <ColumnDefinition Width="Auto" />
+                                                        </Grid.ColumnDefinitions>
+                                                        <Grid.RowDefinitions>
+                                                            <RowDefinition Height="Auto" />
+                                                            <RowDefinition Height="Auto" />
+                                                        </Grid.RowDefinitions>
+                                                        <Border Grid.RowSpan="2" CornerRadius="2" Background="{Binding Brush}" />
+                                                        <TextBlock Grid.Column="1" Text="{Binding Title}" FontSize="12" FontWeight="SemiBold" Margin="7,0,6,0" TextTrimming="CharacterEllipsis" />
+                                                        <TextBlock Grid.Column="2" Text="{Binding Value}" FontFamily="Consolas" FontSize="12" VerticalAlignment="Center" HorizontalAlignment="Right" />
+                                                        <Button Grid.Column="3" Content="&#xE711;" Tag="{Binding}" Click="KeptRemove_Click"
+                                                                FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="9" Padding="5,3" MinWidth="0"
+                                                                Background="Transparent" BorderThickness="0" ToolTip="{l:T 'Remove'}" />
+                                                        <DockPanel Grid.Row="1" Grid.Column="1" Margin="7,2,6,0">
+                                                            <TextBlock Text="{l:T 'Nominal'}" FontSize="11" Opacity="0.7" VerticalAlignment="Center" Margin="0,0,6,0" />
+                                                            <TextBox Text="{Binding NominalText, Mode=OneTime}" FontSize="11" Padding="5,2" MinHeight="0" MinWidth="90"
+                                                                     LostFocus="Nominal_LostFocus" KeyDown="Nominal_KeyDown"
+                                                                     ToolTip="{l:T 'The size on the drawing, with its tolerance if it has one: 30 · 30 ±0.02 · 30 +0.02 -0.01 · 30 H7. Enter to apply.'}" />
+                                                        </DockPanel>
+                                                        <TextBlock Grid.Row="1" Grid.Column="2" Text="{Binding Deviation}" Foreground="{Binding Brush}" FontFamily="Consolas" FontSize="12"
+                                                                   VerticalAlignment="Center" HorizontalAlignment="Right" />
+                                                    </Grid>
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+                                    </StackPanel>
+                                </StackPanel>
+                            </ScrollViewer>
+                            <Grid x:Name="WirePage" Visibility="Collapsed" Margin="10,2,10,4">
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="*" />
+                                </Grid.RowDefinitions>
+                                <StackPanel>
+                                    <DockPanel>
+                                        <WrapPanel DockPanel.Dock="Left">
+                                            <RadioButton x:Name="WirePassesTab" Style="{StaticResource PanelTab}" GroupName="WirePages" Tag="Passes"
+                                                         Content="{l:T 'Passes'}" IsChecked="True" Click="WireTabs_Click" ToolTip="{l:T 'Each contour with its roughing and finishing passes'}" />
+                                            <RadioButton x:Name="WireOffsetsTab" Style="{StaticResource PanelTab}" GroupName="WirePages" Tag="Offsets"
+                                                         Content="{l:T 'Offsets'}" Click="WireTabs_Click" ToolTip="{l:T 'The offset registers of the program'}" />
+                                            <RadioButton x:Name="WireContoursTab" Style="{StaticResource PanelTab}" GroupName="WirePages" Tag="Contours"
+                                                         Content="{l:T 'Start holes'}" Click="WireTabs_Click" ToolTip="{l:T 'Every stretch cut with the wire threaded: start hole and length'}" />
+                                        </WrapPanel>
+                                    </DockPanel>
+                                    <TextBlock x:Name="WireTotal" Foreground="#A7D5FF" Margin="2,4,0,0" FontWeight="SemiBold" />
+                                    <StackPanel x:Name="FacesPanel" Margin="0,6,0,0" Visibility="Collapsed">
+                                        <WrapPanel>
+                                            <RadioButton x:Name="FacesBothRadio" GroupName="WireFaces" Content="{l:T 'Both profiles'}" Tag="Both" Click="Faces_Click" Margin="0,0,10,0" />
+                                            <RadioButton x:Name="FacesUpperRadio" GroupName="WireFaces" Content="{l:T 'Upper'}" Tag="Upper" Click="Faces_Click" Margin="0,0,10,0" />
+                                            <RadioButton x:Name="FacesLowerRadio" GroupName="WireFaces" Content="{l:T 'Lower'}" Tag="Lower" Click="Faces_Click" />
+                                        </WrapPanel>
+                                        <TextBlock x:Name="FacesText" Margin="0,4,0,0" Opacity="0.8" TextWrapping="Wrap" />
+                                    </StackPanel>
+                                </StackPanel>
+                                <DockPanel x:Name="WireFilter" Grid.Row="1" Margin="0,8,0,4">
+                                    <TextBlock Text="{l:T 'Draw'}" Opacity="0.7" VerticalAlignment="Center" Margin="2,0,8,2" />
+                                    <WrapPanel>
+                                        <RadioButton x:Name="PassesAll" Style="{StaticResource PanelTab}" GroupName="WireFilter" Tag="All" Content="{l:T 'All'}" IsChecked="True" Click="WireFilter_Click" />
+                                        <RadioButton x:Name="PassesRough" Style="{StaticResource PanelTab}" GroupName="WireFilter" Tag="Rough" Content="{l:T 'Roughing'}" Click="WireFilter_Click"
+                                                     ToolTip="{l:T 'Only the first pass of each contour, and the tabs'}" />
+                                        <RadioButton x:Name="PassesFinish" Style="{StaticResource PanelTab}" GroupName="WireFilter" Tag="Finish" Content="{l:T 'Finishing'}" Click="WireFilter_Click"
+                                                     ToolTip="{l:T 'Only the passes after the first'}" />
+                                    </WrapPanel>
+                                </DockPanel>
+                                <ListBox x:Name="WirePassList" Grid.Row="2" Background="Transparent" BorderThickness="0"
+                                         ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                                    <ListBox.ItemContainerStyle>
+                                        <Style TargetType="ListBoxItem" BasedOn="{StaticResource {x:Type ListBoxItem}}">
+                                            <Setter Property="Padding" Value="4,3" />
+                                            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                                            <Setter Property="ToolTip" Value="{Binding ToolTip}" />
+                                            <EventSetter Event="PreviewMouseLeftButtonUp" Handler="WirePass_Click" />
+                                        </Style>
+                                    </ListBox.ItemContainerStyle>
+                                    <ListBox.Resources>
+                                        <DataTemplate DataType="{x:Type local:WireShapeRow}">
+                                            <DockPanel Margin="0,5,0,0">
+                                                <Button DockPanel.Dock="Right" Content="{Binding EyeGlyph}" Click="WireShapeEye_Click" Tag="{Binding}"
+                                                        FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="12" Padding="4,2" MinWidth="0" VerticalAlignment="Top"
+                                                        Background="Transparent" BorderThickness="0" ToolTip="{l:T 'Show or hide all the passes of this contour'}" />
+                                                <StackPanel>
+                                                    <TextBlock Text="{Binding Title}" FontWeight="SemiBold" />
+                                                    <TextBlock Text="{Binding Detail}" FontSize="11" Opacity="0.7" TextWrapping="Wrap" />
+                                                    <TextBlock Text="{Binding Notes}" FontSize="11" Foreground="#FFC857" TextWrapping="Wrap" Margin="0,2,0,0"
+                                                               Visibility="{Binding NotesVisibility}" />
+                                                </StackPanel>
+                                            </DockPanel>
+                                        </DataTemplate>
+                                        <DataTemplate DataType="{x:Type local:WirePassRow}">
+                                            <Grid Margin="8,0,0,0">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="4" />
+                                                    <ColumnDefinition Width="26" />
+                                                    <ColumnDefinition Width="*" />
+                                                    <ColumnDefinition Width="Auto" />
+                                                    <ColumnDefinition Width="Auto" />
+                                                </Grid.ColumnDefinitions>
+                                                <Border CornerRadius="2" Background="{Binding Brush}" Margin="0,1" />
+                                                <Button Grid.Column="1" Content="{Binding EyeGlyph}" Click="WirePassEye_Click" Tag="{Binding}"
+                                                        FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="12" Padding="2" MinWidth="0"
+                                                        Background="Transparent" BorderThickness="0" VerticalAlignment="Center"
+                                                        Opacity="{Binding EyeOpacity}" ToolTip="{l:T 'Show or hide this pass'}" />
+                                                <StackPanel Grid.Column="2" Opacity="{Binding TextOpacity}">
+                                                    <TextBlock Text="{Binding Title}" FontSize="12" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                                                    <TextBlock Text="{Binding Detail}" FontSize="11" Opacity="0.7" TextWrapping="Wrap" />
+                                                </StackPanel>
+                                                <TextBlock Grid.Column="3" Text="{Binding Time}" FontSize="11" FontFamily="Consolas"
+                                                           Opacity="0.7" VerticalAlignment="Top" Margin="6,1,2,0" />
+                                                <Button Grid.Column="4" Content="&#xE893;" Click="WirePassEnd_Click" Tag="{Binding}"
+                                                        FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="11" Padding="4,3" MinWidth="0"
+                                                        Background="Transparent" BorderThickness="0" VerticalAlignment="Center" Opacity="0.75"
+                                                        ToolTip="{l:T 'Show the stock as it is after this pass'}" />
+                                            </Grid>
+                                        </DataTemplate>
+                                    </ListBox.Resources>
+                                </ListBox>
+                                <ListView x:Name="WireOffsets" Grid.Row="2" Visibility="Collapsed" Background="Transparent" BorderThickness="0"
+                                          ScrollViewer.HorizontalScrollBarVisibility="Auto">
+                                    <ListView.View>
+                                        <GridView AllowsColumnReorder="False">
+                                            <GridViewColumn Header="{l:T 'Register'}" DisplayMemberBinding="{Binding Register}" />
+                                            <GridViewColumn Header="{l:T 'Value'}" DisplayMemberBinding="{Binding Value}" />
+                                            <GridViewColumn Header="{l:T 'Δ previous'}" DisplayMemberBinding="{Binding Difference}" />
+                                            <GridViewColumn Header="{l:T 'Comment'}" DisplayMemberBinding="{Binding Comment}" />
+                                        </GridView>
+                                    </ListView.View>
+                                </ListView>
+                                <ListView x:Name="WireContours" Grid.Row="2" Visibility="Collapsed" Background="Transparent" BorderThickness="0"
+                                          ScrollViewer.HorizontalScrollBarVisibility="Auto">
+                                    <ListView.ItemContainerStyle>
+                                        <Style TargetType="ListViewItem">
+                                            <Setter Property="Tag" Value="{Binding FirstLine}" />
+                                            <Setter Property="Cursor" Value="Hand" />
+                                            <Setter Property="ToolTip" Value="{l:T 'Go to the first line in Notepad++'}" />
+                                            <EventSetter Event="PreviewMouseLeftButtonUp" Handler="WireContour_Click" />
+                                            <EventSetter Event="KeyDown" Handler="WireContour_KeyDown" />
+                                        </Style>
+                                    </ListView.ItemContainerStyle>
+                                    <ListView.View>
+                                        <GridView AllowsColumnReorder="False">
+                                            <GridViewColumn Header="#" DisplayMemberBinding="{Binding Number}" />
+                                            <GridViewColumn Header="{l:T 'Lines'}" DisplayMemberBinding="{Binding Lines}" />
+                                            <GridViewColumn Header="{l:T 'Hole X'}" DisplayMemberBinding="{Binding X}" />
+                                            <GridViewColumn Header="{l:T 'Hole Y'}" DisplayMemberBinding="{Binding Y}" />
+                                            <GridViewColumn x:Name="WireLengthColumn" Header="{l:T 'Length'}" DisplayMemberBinding="{Binding Length}" />
+                                            <GridViewColumn x:Name="WireLowerColumn" Header="{l:T 'Lower'}" DisplayMemberBinding="{Binding Lower}" />
+                                            <GridViewColumn Header="{l:T 'Closed'}" DisplayMemberBinding="{Binding Closed}" />
+                                        </GridView>
+                                    </ListView.View>
+                                </ListView>
+                            </Grid>
+                        </Grid>
+                    </Grid>
+                </Border>
+
+                <!-- Operations: one row per tool run, top left, like a CAD browser. Click a row to go to its tool change. -->
+                <Border x:Name="OpsPanel" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="10"
+                        Width="250" CornerRadius="8" Background="#A6181C24" BorderBrush="#40FFFFFF" BorderThickness="1"
+                        Padding="0,0,0,6">
+                    <Grid>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="*" />
+                        </Grid.RowDefinitions>
+                        <DockPanel Margin="10,6,4,4">
+                            <Button DockPanel.Dock="Right" Content="&#xE76B;" Click="FoldOps_Click"
+                                    FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="11" Padding="6,4" MinWidth="0"
+                                    Background="Transparent" BorderThickness="0" ToolTip="{l:T 'Hide the operations (O)'}" />
+                            <Button DockPanel.Dock="Right" Content="&#xE7B3;" Click="ShowAllOps_Click"
+                                    FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="12" Padding="6,4" MinWidth="0"
+                                    Background="Transparent" BorderThickness="0" ToolTip="{l:T 'Show the path of every operation'}" />
+                            <TextBlock Text="&#xE8FD;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="12"
+                                       VerticalAlignment="Center" Margin="0,0,6,0" Opacity="0.8" />
+                            <TextBlock x:Name="OpsHeader" Text="{l:T 'Operations'}" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center" />
+                        </DockPanel>
+                        <ListBox x:Name="OperationsList" Grid.Row="1" Margin="4,0,4,0" Background="Transparent" BorderThickness="0"
+                                 ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                            <ListBox.ItemContainerStyle>
+                                <Style TargetType="ListBoxItem" BasedOn="{StaticResource {x:Type ListBoxItem}}">
+                                    <Setter Property="Padding" Value="4,3" />
+                                    <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                                    <Setter Property="ToolTip" Value="{Binding ToolTip}" />
+                                    <EventSetter Event="PreviewMouseLeftButtonUp" Handler="Operation_Click" />
+                                    <EventSetter Event="MouseDoubleClick" Handler="Operation_DoubleClick" />
+                                </Style>
+                            </ListBox.ItemContainerStyle>
+                            <ListBox.ItemTemplate>
+                                <DataTemplate>
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="4" />
+                                            <ColumnDefinition Width="26" />
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="Auto" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+                                        <Border CornerRadius="2" Background="{Binding Brush}" Margin="0,1" />
+                                        <Button Grid.Column="1" Content="{Binding EyeGlyph}" Click="OperationEye_Click" Tag="{Binding}"
+                                                FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="12" Padding="2" MinWidth="0"
+                                                Background="Transparent" BorderThickness="0" VerticalAlignment="Center"
+                                                Opacity="{Binding EyeOpacity}" ToolTip="{l:T 'Show or hide this operation\'s path'}" />
+                                        <StackPanel Grid.Column="2" Opacity="{Binding TextOpacity}">
+                                            <TextBlock Text="{Binding Title}" FontSize="12" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                                            <TextBlock Text="{Binding Detail}" FontSize="11" Opacity="0.7" TextTrimming="CharacterEllipsis" />
+                                        </StackPanel>
+                                        <TextBlock Grid.Column="3" Text="{Binding Time}" FontSize="11" FontFamily="Consolas"
+                                                   Opacity="0.7" VerticalAlignment="Top" Margin="6,1,2,0" />
+                                        <Button Grid.Column="4" Content="&#xE70F;" Click="OperationEdit_Click" Tag="{Binding}"
+                                                FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="11" Padding="3" MinWidth="0"
+                                                Background="Transparent" BorderThickness="0" VerticalAlignment="Center" Opacity="0.75"
+                                                ToolTip="{l:T 'Edit this tool: diameter, shape, corner radius, point angle'}" />
+                                    </Grid>
+                                </DataTemplate>
+                            </ListBox.ItemTemplate>
+                        </ListBox>
+                    </Grid>
+                </Border>
+
+
+                <!-- Taking pieces out: bottom left over the view. -->
+                
+
+                <Border x:Name="PieceCard" HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="10"
+                        CornerRadius="8" Background="#B3181C24" BorderBrush="#40FFFFFF" BorderThickness="1"
+                        Padding="12,8" Visibility="Collapsed">
+                    <StackPanel>
+                        <TextBlock Text="{l:T 'Take out'}" FontWeight="SemiBold" />
+                        <TextBlock x:Name="PieceText" FontSize="12" TextWrapping="Wrap" MaxWidth="330" Margin="0,6,0,0"
+                                   Text="{l:T 'Click a piece cut free to take it out.'}" />
+                        <StackPanel x:Name="PieceActions" Orientation="Horizontal" Margin="0,8,0,0" Visibility="Collapsed">
+                            <Button x:Name="PieceMore" Content="{l:T 'Take out another'}" Click="PieceMore_Click" Margin="0,0,6,0" Padding="8,3" />
+                            <Button Content="{l:T 'Put back'}" Click="PieceBack_Click" Padding="8,3" ToolTip="{l:T 'Put all the pieces back'}" />
+                        </StackPanel>
+                    </StackPanel>
+                </Border>
+
+                <!-- Comparing with the part: bottom centre over the view. -->
+                <Border x:Name="CompareCard" HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="10"
+                        CornerRadius="8" Background="#B3181C24" BorderBrush="#40FFFFFF" BorderThickness="1"
+                        Padding="12,8" Visibility="Collapsed">
+                    <StackPanel>
+                        <DockPanel>
+                            <Button DockPanel.Dock="Right" Content="&#xE711;" Click="CompareClose_Click"
+                                    FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="10" Padding="5,3" MinWidth="0"
+                                    Background="Transparent" BorderThickness="0" ToolTip="{l:T 'Stop comparing'}" />
+                            <Button DockPanel.Dock="Right" Content="&#xE8E5;" Click="CompareWith_Click"
+                                    FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="11" Padding="5,3" MinWidth="0"
+                                    Background="Transparent" BorderThickness="0" ToolTip="{l:T 'Compare with another part or program…'}" />
+                            <TextBlock x:Name="CompareTitle" Text="{l:T 'Compare'}" FontWeight="SemiBold" VerticalAlignment="Center" />
+                        </DockPanel>
+                        <StackPanel Orientation="Horizontal" Margin="0,6,0,0">
+                            <TextBlock Text="{l:T 'Tolerance ±'}" VerticalAlignment="Center" />
+                            <TextBox x:Name="CompareTolerance" Width="56" Margin="4,0" Text="0.05" VerticalAlignment="Center"
+                                     LostFocus="CompareTolerance_Changed" KeyDown="CompareTolerance_KeyDown" />
+                            <TextBlock x:Name="CompareUnit" Text="mm" VerticalAlignment="Center" />
+                        </StackPanel>
+                        <StackPanel x:Name="CompareFigures" Orientation="Horizontal" Margin="0,6,0,0">
+                            <Rectangle Width="10" Height="10" Fill="#5CC273" Margin="0,0,4,0" VerticalAlignment="Center" />
+                            <TextBlock x:Name="CompareOk" Margin="0,0,12,0" />
+                            <Rectangle Width="10" Height="10" Fill="#EB4D47" Margin="0,0,4,0" VerticalAlignment="Center" />
+                            <TextBlock x:Name="CompareGouge" Margin="0,0,12,0" />
+                            <Rectangle Width="10" Height="10" Fill="#5994F2" Margin="0,0,4,0" VerticalAlignment="Center" />
+                            <TextBlock x:Name="CompareLeft" />
+                        </StackPanel>
+                        <TextBlock x:Name="CompareNote" FontSize="11" Opacity="0.65" TextWrapping="Wrap" MaxWidth="480" Margin="0,6,0,0" />
+                    </StackPanel>
+                </Border>
+
+                <!-- An editing tool: what it would change, before anything is changed. Over the comparison, if that is open. -->
+                <local:EditCard x:Name="EditCard" HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="10" Visibility="Collapsed"
+                                LineChosen="EditCard_LineChosen" Applied="EditCard_Applied" Closed="EditCard_Closed" SettingsChanged="EditCard_SettingsChanged" />
+
+                <Canvas x:Name="ViewCube" Width="128" Height="128" Background="Transparent" Margin="6"
+                        HorizontalAlignment="Right" VerticalAlignment="Bottom"
+                        MouseDown="ViewCube_MouseDown" MouseMove="ViewCube_MouseMove" MouseUp="ViewCube_MouseUp" />
+
+                <!-- Tool editor, opened from the pencil of an operation. -->
+                <Popup x:Name="ToolPopup" StaysOpen="False" Placement="Right" AllowsTransparency="True" HorizontalOffset="6">
+                    <Border Style="{StaticResource BarCard}">
+                        <StackPanel Width="260">
+                            <TextBlock x:Name="ToolEditTitle" Text="T1" FontWeight="SemiBold" />
+                            <TextBlock x:Name="ToolEditSource" FontSize="11" Opacity="0.75" TextWrapping="Wrap" Margin="0,2,0,8" />
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="110" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="Auto" />
+                                </Grid.RowDefinitions>
+                                <TextBlock Text="{l:T 'Shape'}" VerticalAlignment="Center" />
+                                <ComboBox x:Name="ToolEditShape" Grid.Column="1" Margin="0,2" SelectionChanged="ToolEditShape_Changed">
+                                    <ComboBoxItem Content="{l:T 'Flat end mill'}" />
+                                    <ComboBoxItem Content="{l:T 'Ball nose'}" />
+                                    <ComboBoxItem Content="{l:T 'Bull nose'}" />
+                                    <ComboBoxItem Content="{l:T 'Drill / spot drill'}" />
+                                </ComboBox>
+                                <TextBlock Grid.Row="1" Text="{l:T 'Diameter'}" VerticalAlignment="Center" />
+                                <TextBox x:Name="ToolEditDiameter" Grid.Row="1" Grid.Column="1" Margin="0,2" />
+                                <TextBlock Grid.Row="2" Text="{l:T 'Corner radius'}" VerticalAlignment="Center" />
+                                <TextBox x:Name="ToolEditCorner" Grid.Row="2" Grid.Column="1" Margin="0,2" />
+                                <TextBlock Grid.Row="3" Text="{l:T 'Point angle °'}" VerticalAlignment="Center" />
+                                <TextBox x:Name="ToolEditAngle" Grid.Row="3" Grid.Column="1" Margin="0,2"
+                                         ToolTip="{l:T '118 for a twist drill, 90 for a spot drill'}" />
+                                <TextBlock Grid.Row="4" Text="{l:T 'Flute length'}" VerticalAlignment="Center" />
+                                <TextBox x:Name="ToolEditFlute" Grid.Row="4" Grid.Column="1" Margin="0,2" ToolTip="{l:T '0 = 2.5 × diameter; for a drill the usual length of its size (DIN 338 / 345)'}" />
+                                <TextBlock Grid.Row="5" Text="{l:T 'Stick-out'}" VerticalAlignment="Center" />
+                                <TextBox x:Name="ToolEditStickOut" Grid.Row="5" Grid.Column="1" Margin="0,2" ToolTip="{l:T '0 = 4 × diameter'}" />
+                                <TextBlock Grid.Row="6" Text="{l:T 'Holder'}" VerticalAlignment="Center" />
+                                <TextBox x:Name="ToolEditHolder" Grid.Row="6" Grid.Column="1" Margin="0,2"
+                                         ToolTip="{l:T 'Diameter and length of each step from the tool up, e.g. D32 L50 D50 L30. Empty = a collet chuck sized after the tool'}" />
+                            </Grid>
+                            <TextBlock x:Name="ToolEditError" Foreground="#FF6B6B" FontSize="11" TextWrapping="Wrap" Margin="0,6,0,0"
+                                       Visibility="Collapsed" />
+                            <TextBlock Text="{l:T 'Saved in the tool table by T number; it wins over the program\'s comment, for every program.'}"
+                                       FontSize="11" Opacity="0.6" TextWrapping="Wrap" Margin="0,8,0,0" />
+                            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,10,0,0">
+                                <Button x:Name="ToolEditReset" Content="{l:T 'Use the program\'s'}" Click="ToolEditReset_Click" Margin="0,0,6,0" Padding="8,3"
+                                        ToolTip="{l:T 'Remove this tool from the tool table'}" />
+                                <Button Content="{l:T 'Save'}" Style="{DynamicResource AccentButtonStyle}" Click="ToolEditSave_Click" Padding="14,3" IsDefault="True" />
+                            </StackPanel>
+                        </StackPanel>
+                    </Border>
+                </Popup>
+
+            </Grid>
+        </DockPanel>
+    </DockPanel>
+</UserControl>

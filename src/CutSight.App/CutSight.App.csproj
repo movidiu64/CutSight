@@ -1,0 +1,32 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <AssemblyName>CutSight</AssemblyName>
+    <RootNamespace>CutSight.App</RootNamespace>
+    <ApplicationIcon>Assets\CutSight.ico</ApplicationIcon>
+    <Description>CutSight viewer: 3D toolpath view linked to Notepad++.</Description>
+    <!-- Lets the project build on Linux/macOS too (it only runs on Windows). -->
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
+    <!-- The Fluent theme (ThemeMode) is still marked experimental in WPF. -->
+    <NoWarn>$(NoWarn);WPF0001</NoWarn>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="OpenTK.GLWpfControl" Version="4.3.6" />
+  </ItemGroup>
+  <ItemGroup>
+    <Resource Include="Assets\CutSight.ico" />
+  </ItemGroup>
+  <ItemGroup>
+    <Using Include="CutSight.Core.Languages" />
+    <Using Include="CutSight.Core.Languages.Language" Static="true" />
+  </ItemGroup>
+  <!-- When the build of the CI was made: the update tells newer test builds from older ones by it. -->
+  <ItemGroup Condition="'$(GITHUB_ACTIONS)' == 'true'">
+    <AssemblyMetadata Include="Made" Value="$([System.DateTime]::UtcNow.ToString('yyyy-MM-ddTHH:mm:ssZ'))" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\CutSight.Core\CutSight.Core.csproj" />
+  </ItemGroup>
+</Project>

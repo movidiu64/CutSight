@@ -1,0 +1,158 @@
+# Roadmap
+
+What each control's codes do, and how sure we are of it: [docs/controls](controls/README.md).
+
+Order: 3-axis milling first, then wire EDM in 2 and 4 axes, then turning. Small items before large ones (STEP, GPU, multi-axis last).
+
+## F0 – Foundation ✅
+
+- Solution with Core, viewer, Notepad++ plugin and tests; CI on Windows with a ZIP per build.
+- Named-pipe bridge: document and caret from Notepad++, "go to line" from the viewer.
+- Interpreter for 3-axis milling: modal state, arcs in all planes (I/J/K, R, R < 0), helices, units, distance modes, Fanuc numbers without a point; diagnostics.
+- Backplot with picking and line highlighting.
+
+## F1 – Interpreter for real shop programs
+
+- ✅ Cutter radius compensation G41/G42 (G17, G18, G19) with look-ahead: offset lines and arcs, arcs at outside corners, interference errors; programmed and tool-centre paths shown together. Radius from G10 L12/L13 or the tool comment.
+- ✅ Fanuc-style outside corners (straight moves) as an option. ✅ Compensation in G18 / G19 too.
+- Tool length (G43/G44/G49) and a tool table (number, D/H values).
+- ✅ Canned cycles G73, G74, G76, G81–G89 with G98/G99, R, Q, K/L repeats (G17).
+- ✅ Subprograms M98/M99 in the same file (with repeats, nesting).
+- ✅ Subprograms in separate files (O1234.nc next to the program).
+- ✅ Work offsets G54–G59 / G54.1, G10 L2 / L20, G52, G92.
+- ✅ Custom macro B: variables, expressions, IF/GOTO, WHILE, G65 calls, G66 / G67 modal calls.
+- ✅ Coordinate transforms: rotation G68, scaling G51, mirror G51.1 (Haas G101), polar coordinates G16.
+- ✅ Dialects recognised from the program: Fanuc / Haas, Heidenhain ISO and Klartext, MAHO / Philips 432, LinuxCNC, Sodick wire, Charmilles Robofil wire, Fanuc wire.
+  ✅ Heidenhain SL cycles (contours from subprograms or by formula) and the trochoidal slot G275.
+  ✅ Philips geometric calculations G64 / G63.
+  ✅ LinuxCNC: O-codes, named parameters, splines.
+  ✅ Heidenhain point patterns and point tables.
+  ✅ Tilted planes (3+2): Heidenhain PLANE and cycle 19, Fanuc G68.2; the stock is cut from the tilted side.
+
+## F2 – 3D view
+
+- ✅ Tool and holder models (flat, ball, bull nose, drill; shank and a generic holder as a revolved profile), animated along the path.
+- ✅ Playback: play/pause, speed, step by move, slider over the whole program, follow in the editor.
+- ✅ Tool table editor for diameter, flute length and stick-out. Holders with their own steps (`D32 L50 D50 L30`).
+- Programmed vs. compensated path, colouring by tool/operation/feed.
+
+## F3 – Material removal (3-axis)
+
+- ✅ Stock box (from the program's blank, estimated, or set by hand) and round bar along Z. STL stock (its top from above), fixture as STL. Still to do: bar along X/Y (4th axis).
+- ✅ Heightmap (Z-map) stock, cut by the tool's swept profile; GPU mesh updated incrementally.
+- ✅ Checks: rapid into material, shank above the flutes (drills without a length: DIN 338 / 345), holder touching the stock, tool and holder against the fixture.
+
+## F4 – Compare with the part
+
+- ✅ Load the part (STL). Still to do: STEP through an Open CASCADE converter.
+- ✅ Simulated stock against the part from above (Z-map): gouge / in tolerance / material left, with a user tolerance. Still to do: undercuts and side walls.
+
+## F5 – Wire EDM, 2 axes
+
+- ✅ Sodick G41/G42 with H offsets, T90/T91 threading state, and configurable wire diameter, radial gap and estimated feed.
+- ✅ Charmilles Robofil 2020 / 4020 / 6020 (ISO): absolute arc centres, number format from the G92 line, G38 / G39, H / W planes, Ø0.25 wire or a (D0.30) comment.
+- ✅ Fanuc wire (ROBOCUT and older): D registers (G10 P R), G92 I / J planes, G51 / G52 T, U / V with K / L on arcs, M60 / M50, O subprograms.
+- ✅ Cutting speed by condition (Machine setup, or a CUTSIGHT RATE comment); start holes on the side of the part or too near the contour.
+- ✅ Mirror G05 / G06, axis exchange G08, figure rotation G26 RA about the G92 point.
+
+## F6 – Wire EDM, 4 axes
+
+- ✅ G50/G51/G52 taper with TP and TN planes.
+- ✅ Charmilles twist (G32 with C, K, X, Y) and U / V on the secondary plane (R).
+- ✅ Independent U/V (G74) and two shapes in one program (G141 / G142, `XY : XY`), run together move by move.
+- ✅ Ruled surface between the lower and upper contours, in the stock and when measuring it.
+- Still to do: upper and lower guide planes, with the travel limits of U / V.
+- The exact taper codes and plane parameters will be checked against the machine's own code manual.
+
+## F7 – Turning (lathe)
+
+- Fanuc lathe programs: XZ plane, X on the diameter, G96 / G97 constant surface speed, G95 feed per revolution, G50 speed limit.
+- Cycles G70–G76 (finishing, rough turning and facing, pattern repeat, peck drilling and grooving, threading) and G90 / G92 / G94.
+- Tool nose radius compensation G41 / G42 with the tip direction (T…, 0–9).
+- Stock as a bar turned about Z: a 2D profile (radius along Z) cut by the insert shape, shown revolved; chuck and tailstock as fixtures.
+- Tool shapes: turning insert (angle, nose radius), grooving, threading, drill on the axis.
+- Later: driven tools (C axis, Y axis), sub-spindle.
+
+## Proposals (December 2026)
+
+Ideas collected for the road to 1.0. ★ = next in line, ☆ = worth doing after, · = later or only if asked for.
+Already there in part: fit that ignores high retracts, per-operation visibility, taking pieces out of the stock,
+wire leaning with taper in the stock, comparison with an STL part, error / warning / info messages.
+
+**Release first**
+- ✅ 0.1.0 (15 December 2026), with the README and the three packages (plugin, plugin with .NET, portable).
+
+**Checking the program (most use in the shop)**
+- ✅ Analyze program (Messages → Analyze): one report before the simulation. Geometry: very short or duplicate segments, contours that do not
+  close, self-intersections, unusual jumps; program: missing feed, undefined tools or offset registers, unknown codes,
+  G90/G91 and G20/G21 switches, code never reached. Most checks reuse what the interpreter already finds.
+- ✅ Two more message kinds, with filters: *Assumption* (a value the simulator chose: tool from a comment, Ø10 default, wire feed,
+  stock top) and *Not simulated* (code read but left out). Today both are Info or Warning.
+- ✅ Machine state for the selected line or playback, as a readout in the status bar: position, tool and diameter, feed,
+  spindle, G41/G42 with D, plane, G90/G91, work offset, cycle; for wire H, taper, threaded, condition, U V, TP / TN.
+- ✅ Several lines selected in Notepad++ → their moves highlighted; error markers in the editor margin.
+- ✅ Tips in Notepad++ for the G / M codes of the program's control, from docs/controls; code folded by tool.
+  The lines of the current operation have a bar in its colour in the margin.
+
+**Settings from comments in the program**
+- ✅ What the simulation needs and the program does not carry, written in a comment of its own and applied to that file, so
+  the program brings its own setup: the stock (box from two corners, or a bar: diameter and length), the work offset
+  values, the control, the wire diameter and part height, a tool's diameter and lengths. Each comes with an
+  *Assumption* message naming the comment, and wins over the viewer's settings for that file.
+  Already there: the tool diameter from the tool comment (T1 D10), the Charmilles wire from (D0.30).
+  The form is one for all: `(CUTSIGHT STOCK X-50 Y-40 Z-20 X50 Y40 Z0)`, see [settings-in-comments.md](settings-in-comments.md).
+  The holder too (`HOLDER D32 L50 D50 L30`), with tips for them in Notepad++.
+
+**Measuring**
+- ✅ Measures taken from the G-code geometry, exact to the program's digits, as in CAD: hover shows the element and the snap
+  (end, middle, centre, intersection, hole, perpendicular); a line or arc as a whole; distances, angles, parallel gaps,
+  circle to circle; dimensions drawn in the view. On the stock: edges and corners of walls, made exact from the tool paths.
+- ✅ Several dimensions kept on the view at once, each with a nominal value and tolerance (±, + / −, H7) and the deviation.
+- · Measures on the simulated stock (pocket size, wall thickness) always show the grid's accuracy.
+
+**Wire EDM**
+- ✅ Wire page: offsets (H registers, the differences between passes), cut length per contour and in total, start holes.
+- ✅ Upper and lower profile of a tapered cut shown, listed and measured separately.
+- ✅ Export to DXF with arcs kept as arcs: programmed path, the other face of a taper, the centre path and rapids as options.
+- ✅ XYUV (G74, independent U/V, and G141 / G142).
+- ✅ Pass manager: roughing, finishing passes and tabs of each contour, by H / D, with checks.
+- · Pieces taken out lifted off the stock (exploded view).
+
+**Comparing programs**
+- ✅ The finished part of two programs compared on the stock grid (Compare → a program shown before, or a file).
+- · Path by path comparison with a tolerance (needs matching of moves between different strategies).
+
+**3D view**
+- ✅ Section along X / Y / Z with a slider; view cube (faces, edges, corners, arrows).
+- ✅ Double-click an operation to isolate it.
+- ✅ Smooth walls: round and slanted shapes are drawn on the contour the grid stands for, corners stay sharp.
+- · Display presets (path only, part only, both, X-ray), depth colours, edge lines, full screen.
+
+**NC tools (editing)**
+- ✅ Renumber / remove N, R ↔ IJK, shift of the origin, each with a preview, a check that the path stays the same, and undo.
+- ☆ Tidy spacing.
+- · Mirror, rotate, scale, G90 ↔ G91, mm ↔ inch, reverse a contour: only on programs read completely, refused when
+  macros, cycles or compensation make the result uncertain (a mirror also swaps climb and conventional milling).
+- · Extract one operation to a new document.
+
+**Precision and speed**
+- ✅ Quality levels for the stock grid, one chosen from the thinnest tool.
+- · Finer grid only around the zoomed area.
+- ✅ Restart the material simulation from the first changed line while editing.
+- · GPU material removal: only if large programs turn out too slow on the CPU.
+
+**Other ideas**
+- ✅ Updates from inside the viewer, finished versions or test builds.
+- ✅ Tools for AI programs on the same computer (MCP): see [ai-tools.md](ai-tools.md).
+- Tools for AI programs that answer in numbers, right after 0.4: diameters, distances and depths on the program and on the stock, the material left at a point, the comparison with a part. Then the view: turn, zoom, standard views, section, one operation only.
+- ✅ Setup sheet (PDF): picture, stock, tools, operations or wire passes, time, open problems.
+- · Click on a machined surface → the line and tool that made it (time travel); time heatmap; geometry search (all Ø12
+  holes, all R5 arcs).
+- · STEP import (needs Open CASCADE, see F4).
+
+## Later
+
+- Multi-axis milling (5-axis; 3+2 with the machine's own axes) with machine kinematics and a tri-dexel stock.
+- Self-contained installer, Notepad++ Plugins Admin listing.
+- After everything else: CL data files from a CAM system (.ncl): tool types, diameters and lengths read from them, and the
+  CAM path compared with the G-code that came out of it.

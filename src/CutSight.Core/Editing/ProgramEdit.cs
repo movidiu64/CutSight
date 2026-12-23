@@ -1,0 +1,108 @@
+using System.Globalization;
+using System.Text;
+using CutSight.Core.GCode;
+using CutSight.Core.Toolpaths;
+
+namespace CutSight.Core.Editing;
+
+/// <summary>Something to tell about one line of an edit: why it stays as it is.</summary>
+/// <param name="Line">Zero-based source line.</param>
+public sealed record EditNote(int Line, LocalText Text);
+
+/// <summary>
+/// What an editing tool would do to a program: the new text of the lines that change (lines are never added or
+/// taken away), or why it does nothing. It is shown first and applied only when the user says so.
+/// </summary>
+public sealed class ProgramEdit
+{
+    private static readonly char[] LineEnds = ['\r', '\n'];
+
+    private ProgramEdit(string source, SortedDictionary<int, string> lines, IReadOnlyList<EditNote> notes, LocalText? refusal) =>
+        (Source, Lines, Notes, Refusal) = (source, lines, notes, refusal);
+
+    /// <summary>The program the edit was made for.</summary>
+    public string Source { get; }
+
+    /// <summary>Zero-based line → its new text, without the line end.</summary>
+    public IReadOnlyDictionary<int, string> Lines { get; }
+
+    public IReadOnlyList<EditNote> Notes { get; }
+
+    /// <summary>Why nothing is changed, or null.</summary>
+    public LocalText? Refusal { get; }
+
+    internal static ProgramEdit Refuse(string source, LocalText why) => new(source, [], [], why);
+
+    /// <summary>The edit between two texts with the same lines; only those that differ are kept.</summary>
+    internal static ProgramEdit Between(string source, string[] before, string[] after, IReadOnlyList<EditNote> notes)
+    {
+        var lines = new SortedDictionary<int, string>();
+        for (int i = 0; i < before.Length; i++)
+        {
+            if (before[i] != after[i])
+                lines[i] = after[i];
+        }
+        return new ProgramEdit(source, lines, [.. notes.OrderBy(n => n.Line)], null);
+    }
+
+    /// <summary>The program with the edit in it; line ends stay as they are.</summary>
+    public string Apply() => Apply(Source);
+
+    /// <summary>The same edit put into another copy of the program (as read from the file in its own encoding).</summary>
+    public string Apply(string text)
+    {
+        var result = new StringBuilder(text.Length + 16 * Lines.Count);
+        int at = 0;
+        for (int line = 0; at <= text.Length; line++)
+        {
+            int end = text.IndexOfAny(LineEnds, at);
+            if (end < 0)
+                end = text.Length;
+            result.Append(Lines.TryGetValue(line, out var changed) ? changed : text.AsSpan(at, end - at));
+            if (end == text.Length)
+                break;
+            int next = text[end] == '\r' && end + 1 < text.Length && text[end + 1] == '\n' ? end + 2 : end + 1;
+            result.Append(text, end, next - end);
+            at = next;
+        }
+        return result.ToString();
+    }
+
+    internal static string[] Split(string text) => text.Split(["\r\n", "\n", "\r"], StringSplitOptions.None);
+
+    /// <summary>
+    /// The line with comments and names in quotes blanked out, so that what is searched is code; every character
+    /// keeps its place.
+    /// </summary>
+    internal static string Code(string line, bool klartext)
+    {
+        var chars = line.ToCharArray();
+        bool structure = klartext && line.TrimStart(' ', '\t', '0', '1', '2', '3', '4', '5', '6', '7', '8', '9').StartsWith('*');
+        char inside = structure ? ';' : '\0';
+        for (int i = 0; i < chars.Length; i++)
+        {
+            char c = chars[i];
+            if (inside == '\0' && (c == ';' || c == '"' || (c == '(' && !klartext)))
+                inside = c;
+            else if ((inside == '(' && c == ')') || (inside == '"' && c == '"'))
+                inside = '\u0001'; // this one still belongs to it
+            if (inside != '\0')
+                chars[i] = ' ';
+            if (inside == '\u0001')
+                inside = '\0';
+        }
+        return new string(chars);
+    }
+
+    internal static bool IsKlartext(string[] lines) => HeidenhainKlartext.StartLine(lines) is not null;
+
+    /// <summary>A number as programs write it: no exponent, a point even when it is whole.</summary>
+    internal static string Number(double value, int decimals)
+    {
+        value = Math.Round(value, decimals, MidpointRounding.AwayFromZero);
+        string text = (value == 0 ? 0 : value).ToString("0." + new string('#', decimals), CultureInfo.InvariantCulture);
+        return text.Contains('.') ? text : text + ".";
+    }
+
+    internal static Toolpath Read(string[] lines, InterpreterOptions? options) => Interpreter.Run(string.Join('\n', lines), options);
+}

@@ -1,0 +1,295 @@
+using System.Windows;
+using System.Windows.Controls;
+using CutSight.Core.Geometry;
+using OpenTK.Mathematics;
+
+namespace CutSight.App;
+
+public partial class ViewerControl
+{
+    private void SectionChanged(object sender, RoutedEventArgs e)
+    {
+        if (_initializing)
+            return;
+        RefreshSection();
+        View.InvalidateVisual();
+    }
+
+    private void RefreshSection()
+    {
+        bool on = SectionButton.IsChecked == true;
+        SectionBar.Visibility = on ? Visibility.Visible : Visibility.Collapsed;
+        var bounds = _toolpath.Bounds;
+        if (StockCheck.IsChecked == true && _stock is { } stock)
+            bounds = bounds.Union(new Bounds3(stock.Min, stock.Max));
+        int axis = SectionAxis.SelectedIndex;
+        double Coordinate(Vec3 p) => axis switch { 0 => p.X, 1 => p.Y, _ => p.Z };
+        double min = Coordinate(bounds.Min), max = Coordinate(bounds.Max);
+        bool valid = on && !bounds.IsEmpty && max > min;
+        SectionPosition.IsEnabled = valid;
+        double level = valid ? min + (max - min) * SectionPosition.Value : 0;
+        SectionValue.Text = valid ? $"{L(level)} {UnitName}" : T("No span");
+        _renderer.SetSection(valid ? axis : -1, level, SectionReverse.IsChecked == true);
+    }
+
+    private (float Yaw, float Pitch)? _cubeView;
+    private static readonly Dictionary<string, System.Windows.Media.Brush> CubeBrushes = new();
+    private Point? _cubeDown;
+    private Point _cubeLast;
+    private bool _cubeDragged;
+
+    // The cube is redrawn on every turn of the view: one frozen brush per colour, not one per tile and frame.
+    private static System.Windows.Media.Brush CubeBrush(string colour)
+    {
+        if (!CubeBrushes.TryGetValue(colour, out var brush))
+        {
+            brush = (System.Windows.Media.Brush)new System.Windows.Media.BrushConverter().ConvertFromString(colour)!;
+            brush.Freeze();
+            CubeBrushes[colour] = brush;
+        }
+        return brush;
+    }
+
+    private const double CubeSize = 128;  // the canvas
+    private const double CubeScale = 30;  // pixels per unit of the cube (it spans -1 … 1)
+    private const float CubeBevel = 0.62f; // faces span ±0.62; the rest is the bevel of the edges and corners
+
+    private static readonly System.Windows.Media.Color CubeBase = System.Windows.Media.Color.FromRgb(178, 186, 198);
+    private static readonly System.Windows.Media.Color CubeHot = System.Windows.Media.Color.FromRgb(79, 195, 247);
+
+    /// <summary>
+    /// The view cube, bevelled as in CAD programs: 6 faces, 12 edges and 8 corners, each one place to
+    /// click (26 directions); shaded by how it faces the viewer, labels lying on the faces. Arrows around
+    /// it turn the view by 90°, the house goes back to the isometric view; dragging the cube turns the view.
+    /// </summary>
+    private void DrawViewCube()
+    {
+        var orientation = (_camera.Yaw, _camera.Pitch);
+        if (_cubeView == orientation)
+            return;
+        _cubeView = orientation;
+        ViewCube.Children.Clear();
+        var right = _camera.Right;
+        var up = _camera.Up;
+        var eye = -_camera.Forward;
+        const double c = CubeSize / 2;
+        Point Screen(Vector3 v) => new(c + CubeScale * Vector3.Dot(v, right), c - CubeScale * Vector3.Dot(v, up));
+        float a = CubeBevel;
+
+        // The axes at the cube's lower corner, behind it (X red, Y green, Z blue).
+        var corner = new Vector3(-1.05f, -1.05f, -1.05f);
+        foreach (var (axis, colour) in new[] { (Vector3.UnitX, "#E05050"), (Vector3.UnitY, "#50C060"), (Vector3.UnitZ, "#4A7FE0") })
+        {
+            var p0 = Screen(corner);
+            var p1 = Screen(corner + axis * 2.6f);
+            ViewCube.Children.Add(new System.Windows.Shapes.Line
+            {
+                X1 = p0.X, Y1 = p0.Y, X2 = p1.X, Y2 = p1.Y, Stroke = CubeBrush(colour), StrokeThickness = 1.5, IsHitTestVisible = false,
+            });
+        }
+
+        void Region(Vector3 direction, Vector3[] corners)
+        {
+            var normal = Vector3.Normalize(direction);
+            float facing = Vector3.Dot(normal, eye);
+            if (facing < 0.01f)
+                return;
+            // Lit from the viewer: the more it faces you, the lighter.
+            double light = 0.45 + 0.55 * facing;
+            var fill = new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(
+                (byte)(CubeBase.R * light), (byte)(CubeBase.G * light), (byte)(CubeBase.B * light)));
+            fill.Freeze();
+            var region = new System.Windows.Shapes.Polygon
+            {
+                Fill = fill,
+                Stroke = CubeBrush("#55303540"),
+                StrokeThickness = 0.8,
+                StrokeLineJoin = System.Windows.Media.PenLineJoin.Round,
+                Cursor = System.Windows.Input.Cursors.Hand,
+                ToolTip = CubeTip(direction),
+                Tag = direction,
+            };
+            foreach (var p in corners)
+                region.Points.Add(Screen(p));
+            var hot = new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(
+                (byte)(CubeHot.R * light), (byte)(CubeHot.G * light), (byte)(CubeHot.B * light)));
+            hot.Freeze();
+            region.MouseEnter += (_, _) => region.Fill = hot;
+            region.MouseLeave += (_, _) => region.Fill = fill;
+            ViewCube.Children.Add(region);
+        }
+
+        var axes = new[] { Vector3.UnitX, Vector3.UnitY, Vector3.UnitZ };
+        Vector3 V(int k, float sk, int l, float sl, int m, float sm)
+        {
+            var v = new Vector3();
+            v[k] = sk;
+            v[l] = sl;
+            v[m] = sm;
+            return v;
+        }
+        // Faces: |x| = 1, the other two within ±a.
+        for (int k = 0; k < 3; k++)
+        {
+            int l = (k + 1) % 3, m = (k + 2) % 3;
+            foreach (float s in new[] { 1f, -1f })
+                Region(axes[k] * s, [V(k, s, l, -a, m, -a), V(k, s, l, a, m, -a), V(k, s, l, a, m, a), V(k, s, l, -a, m, a)]);
+        }
+        // Edges: between two faces, along the third axis.
+        for (int k = 0; k < 3; k++)
+        {
+            int l = (k + 1) % 3, m = (k + 2) % 3; // the edge runs along m
+            foreach (float sk in new[] { 1f, -1f })
+                foreach (float sl in new[] { 1f, -1f })
+                    Region(axes[k] * sk + axes[l] * sl,
+                        [V(k, sk, l, sl * a, m, -a), V(k, sk, l, sl * a, m, a), V(k, sk * a, l, sl, m, a), V(k, sk * a, l, sl, m, -a)]);
+        }
+        // Corners: a triangle between three faces.
+        foreach (float sx in new[] { 1f, -1f })
+            foreach (float sy in new[] { 1f, -1f })
+                foreach (float sz in new[] { 1f, -1f })
+                    Region(new Vector3(sx, sy, sz),
+                        [new Vector3(sx, sy * a, sz * a), new Vector3(sx * a, sy, sz * a), new Vector3(sx * a, sy * a, sz)]);
+
+        // The labels, drawn on their faces (an affine map of the text onto the face as seen).
+        void FaceLabel(Vector3 normal, Vector3 textRight, Vector3 textUp, string text)
+        {
+            float facing = Vector3.Dot(normal, eye);
+            if (facing < 0.2f)
+                return;
+            var block = new TextBlock { Text = text, FontSize = 20, FontWeight = FontWeights.Bold,
+                Foreground = CubeBrush("#1C2028"), IsHitTestVisible = false };
+            block.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+            double width = block.DesiredSize.Width, height = block.DesiredSize.Height;
+            float half = a * 0.9f;
+            float halfUp = half * (float)(height / width);
+            var origin = Screen(normal - textRight * half + textUp * halfUp);
+            var along = Screen(normal + textRight * half + textUp * halfUp);
+            var down = Screen(normal - textRight * half - textUp * halfUp);
+            block.RenderTransform = new System.Windows.Media.MatrixTransform(
+                (along.X - origin.X) / width, (along.Y - origin.Y) / width,
+                (down.X - origin.X) / height, (down.Y - origin.Y) / height, origin.X, origin.Y);
+            block.Opacity = Math.Clamp((facing - 0.2) / 0.3, 0, 1);
+            ViewCube.Children.Add(block);
+        }
+        FaceLabel(-Vector3.UnitY, Vector3.UnitX, Vector3.UnitZ, T("FRONT"));
+        FaceLabel(Vector3.UnitY, -Vector3.UnitX, Vector3.UnitZ, T("BACK"));
+        FaceLabel(Vector3.UnitX, Vector3.UnitY, Vector3.UnitZ, T("RIGHT"));
+        FaceLabel(-Vector3.UnitX, -Vector3.UnitY, Vector3.UnitZ, T("LEFT"));
+        FaceLabel(Vector3.UnitZ, Vector3.UnitX, Vector3.UnitY, T("TOP"));
+        FaceLabel(-Vector3.UnitZ, Vector3.UnitX, -Vector3.UnitY, T("BOTTOM"));
+
+        // Arrows: turn the view by 90° (left / right about Z, up / down over the top), and the house.
+        void Arrow(string tag, string tip, params Point[] points)
+        {
+            var arrow = new System.Windows.Shapes.Polygon
+            {
+                Fill = CubeBrush("#8C9AA6B4"), Cursor = System.Windows.Input.Cursors.Hand, ToolTip = tip, Tag = tag,
+            };
+            foreach (var p in points)
+                arrow.Points.Add(p);
+            arrow.MouseEnter += (_, _) => arrow.Fill = CubeBrush(CubeHover);
+            arrow.MouseLeave += (_, _) => arrow.Fill = CubeBrush("#8C9AA6B4");
+            ViewCube.Children.Add(arrow);
+        }
+        const double e = CubeSize - 2;
+        Arrow("up", T("Turn the view up by 90°"), new Point(c - 8, 10), new Point(c + 8, 10), new Point(c, 2));
+        Arrow("down", T("Turn the view down by 90°"), new Point(c - 8, e - 8), new Point(c + 8, e - 8), new Point(c, e));
+        Arrow("left", T("Turn the view left by 90°"), new Point(10, c - 8), new Point(10, c + 8), new Point(2, c));
+        Arrow("right", T("Turn the view right by 90°"), new Point(e - 8, c - 8), new Point(e - 8, c + 8), new Point(e, c));
+        Arrow("home", T("Isometric view (1)"), new Point(e - 16, 10), new Point(e - 9, 3), new Point(e - 2, 10), new Point(e - 4, 10),
+            new Point(e - 4, 17), new Point(e - 14, 17), new Point(e - 14, 10));
+    }
+
+    private const string CubeHover = "#4FC3F7";
+
+    private static string CubeTip(Vector3 d)
+    {
+        var parts = new List<string>();
+        if (d.Z > 0) parts.Add(T("above"));
+        if (d.Z < 0) parts.Add(T("below"));
+        if (d.Y < 0) parts.Add(T("the front"));
+        if (d.Y > 0) parts.Add(T("the back"));
+        if (d.X > 0) parts.Add(T("the right"));
+        if (d.X < 0) parts.Add(T("the left"));
+        return T($"View from {string.Join(", ", parts)} · drag to turn");
+    }
+
+    private void ViewCube_MouseDown(object sender, System.Windows.Input.MouseButtonEventArgs e)
+    {
+        if (e.ChangedButton != System.Windows.Input.MouseButton.Left)
+            return;
+        _cubeDown = _cubeLast = e.GetPosition(ViewCube);
+        _cubeDragged = false;
+        ViewCube.CaptureMouse();
+        e.Handled = true;
+    }
+
+    private void ViewCube_MouseMove(object sender, System.Windows.Input.MouseEventArgs e)
+    {
+        if (_cubeDown is not Point down)
+            return;
+        var p = e.GetPosition(ViewCube);
+        if ((p - down).Length > 3)
+            _cubeDragged = true;
+        if (_cubeDragged)
+        {
+            _camera.Orbit((float)(p.X - _cubeLast.X) * 2, (float)(p.Y - _cubeLast.Y) * 2);
+            View.InvalidateVisual();
+        }
+        _cubeLast = p;
+    }
+
+    private void ViewCube_MouseUp(object sender, System.Windows.Input.MouseButtonEventArgs e)
+    {
+        if (_cubeDown is null || e.ChangedButton != System.Windows.Input.MouseButton.Left)
+            return;
+        _cubeDown = null;
+        ViewCube.ReleaseMouseCapture();
+        e.Handled = true;
+        if (_cubeDragged)
+            return;
+        // A click: the tile under the mouse (hit-tested, as the capture sends every event to the canvas).
+        switch (ViewCube.InputHitTest(e.GetPosition(ViewCube)))
+        {
+            case FrameworkElement { Tag: Vector3 direction }:
+                LookFrom(System.Windows.Input.Keyboard.Modifiers.HasFlag(System.Windows.Input.ModifierKeys.Shift) ? -direction : direction);
+                break;
+            case FrameworkElement { Tag: string turn }:
+                TurnView(turn);
+                break;
+        }
+    }
+
+    /// <summary>The arrows around the cube: 90° about Z (left, right), or 90° over the top (up, down).</summary>
+    private void TurnView(string turn)
+    {
+        const float quarter = MathF.PI / 2;
+        float limit = 89.9f * MathF.PI / 180f;
+        switch (turn)
+        {
+            case "home":
+                SetView(Rendering.StandardView.Isometric);
+                return;
+            case "left" or "right":
+                _camera.Yaw = MathF.Round(_camera.Yaw / quarter) * quarter + (turn == "left" ? quarter : -quarter);
+                break;
+            default:
+                float pitch = MathF.Round(_camera.Pitch / quarter) * quarter + (turn == "up" ? quarter : -quarter);
+                _camera.Pitch = Math.Clamp(pitch, -limit, limit);
+                break;
+        }
+        View.InvalidateVisual();
+        ViewHost.Focus();
+    }
+
+    private void LookFrom(Vector3 direction)
+    {
+        direction = Vector3.Normalize(direction);
+        bool vertical = MathF.Abs(direction.X) < 1e-4f && MathF.Abs(direction.Y) < 1e-4f;
+        _camera.Yaw = vertical ? -MathF.PI / 2 : MathF.Atan2(direction.Y, direction.X);
+        _camera.Pitch = Math.Clamp(MathF.Asin(direction.Z), -89.9f * MathF.PI / 180f, 89.9f * MathF.PI / 180f);
+        View.InvalidateVisual();
+        ViewHost.Focus();
+    }
+}

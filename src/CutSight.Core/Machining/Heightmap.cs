@@ -1,0 +1,938 @@
+using CutSight.Core.Geometry;
+using CutSight.Core.Toolpaths;
+
+namespace CutSight.Core.Machining;
+
+/// <summary>What sweeping a tool along a move found, mm.</summary>
+/// <param name="Deepest">Deepest material removed.</param>
+/// <param name="Shank">How far material stood above the end of the flutes, inside the tool's radius (0 = clear).</param>
+/// <param name="Holder">How far material stood above the holder's lower face, inside its radius (0 = clear).</param>
+public readonly record struct CutResult(double Deepest, double Shank, double Holder)
+{
+    public CutResult Max(CutResult o) => new(Math.Max(Deepest, o.Deepest), Math.Max(Shank, o.Shank), Math.Max(Holder, o.Holder));
+}
+
+/// <summary>A point where a ray meets the stock, with the cell it is in.</summary>
+/// <param name="OnSide">True on a wall (the side of a column), false on a top surface.</param>
+public readonly record struct StockHit(Vec3 Point, int I, int J, bool OnSide);
+
+/// <summary>
+/// The stock as a grid of columns seen from above (Z buffer): each cell keeps the height of
+/// the material left. Enough for 3-axis milling, where tools only remove material from above; the
+/// columns a tilted tool or a leaning wire cuts keep more than that.
+/// Each cell also remembers which operation cut it last (0 = never cut).
+/// </summary>
+public sealed partial class Heightmap
+{
+    /// <summary>Default size of the grid: at most this many cells along the longer side.</summary>
+    public const int DefaultMaxCellsPerSide = 800;
+
+    private readonly float[] _height;
+    private readonly byte[] _cutBy;
+    private bool[]? _outside; // cells with no material at all (round stock, pieces taken out); null for a whole block
+    private float[]? _floor;  // lowest material of a cell when above the bottom (a tapered wire wall); null: all on the bottom
+    private float[]? _gapLow, _gapHigh; // a leaning wire's kerf through a column: no material between them; null: none
+    private bool[]? _kerf;    // cells a leaning wire went through at the program plane: pieces part there
+    private byte[]? _wireBy;  // the operation of the leaning wire that cut the column, for the faces inside it
+
+    public Heightmap(StockBox stock, int maxCellsPerSide = DefaultMaxCellsPerSide)
+    {
+        if (!stock.IsValid)
+            throw new ArgumentException("The stock has no volume.", nameof(stock));
+        Stock = stock;
+        var size = stock.Size;
+        Cell = StockGrid.CellSize(stock, maxCellsPerSide);
+        Nx = Math.Max(1, (int)Math.Ceiling(size.X / Cell));
+        Ny = Math.Max(1, (int)Math.Ceiling(size.Y / Cell));
+        _height = new float[Nx * Ny];
+        _cutBy = new byte[Nx * Ny];
+        Array.Fill(_height, (float)stock.Max.Z);
+        if (stock.Shape != StockShape.Box)
+        {
+            _outside = new bool[Nx * Ny];
+            for (int j = 0; j < Ny; j++)
+            {
+                for (int i = 0; i < Nx; i++)
+                {
+                    if (!stock.ContainsXY(CellX(i), CellY(j)))
+                    {
+                        _outside[j * Nx + i] = true;
+                        _height[j * Nx + i] = (float)stock.Min.Z;
+                    }
+                }
+            }
+            if (stock is { Shape: StockShape.Mesh, Mesh: { } mesh })
+            {
+                // The mesh's top over each cell; where there is none, no material at all.
+                var top = CutSight.Core.Parts.PartTop.Build(mesh, this);
+                for (int k = 0; k < _height.Length; k++)
+                {
+                    float z = top.Heights[k];
+                    if (float.IsNaN(z) || z <= stock.Min.Z + 1e-6)
+                    {
+                        _outside[k] = true;
+                        _height[k] = (float)stock.Min.Z;
+                    }
+                    else
+                    {
+                        _height[k] = Math.Min(z, (float)stock.Max.Z);
+                    }
+                }
+            }
+        }
+        MarkAllDirty();
+    }
+
+    private Heightmap(Heightmap other)
+    {
+        Stock = other.Stock;
+        Cell = other.Cell;
+        Nx = other.Nx;
+        Ny = other.Ny;
+        _height = (float[])other._height.Clone();
+        _cutBy = (byte[])other._cutBy.Clone();
+        _outside = other._outside is null ? null : (bool[])other._outside.Clone();
+        _floor = other._floor is null ? null : (float[])other._floor.Clone();
+        _gapLow = other._gapLow is null ? null : (float[])other._gapLow.Clone();
+        _gapHigh = other._gapHigh is null ? null : (float[])other._gapHigh.Clone();
+        _kerf = other._kerf is null ? null : (bool[])other._kerf.Clone();
+        _wireBy = (byte[]?)other._wireBy?.Clone();
+        _layers = (Layer[]?[]?)other._layers?.Clone();
+        PiecesOut = other.PiecesOut;
+        MarkAllDirty();
+    }
+
+    public StockBox Stock { get; }
+
+    /// <summary>Cell size, mm.</summary>
+    public double Cell { get; }
+
+    public int Nx { get; }
+
+    public int Ny { get; }
+
+    public double Top => Stock.Max.Z;
+
+    public double Bottom => Stock.Min.Z;
+
+    /// <summary>Material height of a cell.</summary>
+    public float this[int i, int j] => _height[j * Nx + i];
+
+    /// <summary>True for cells outside the stock's outline (round stock): no material, never drawn.</summary>
+    public bool IsOutside(int i, int j) => _outside is not null && _outside[j * Nx + i];
+
+    /// <summary>Operation number that cut a cell last; 0 if it was never cut.</summary>
+    public byte CutBy(int i, int j) => _cutBy[j * Nx + i];
+
+    /// <summary>Centre of a cell in program X / Y.</summary>
+    // The last column / row can reach past the stock (the grid is whole cells): its centre is
+    // kept on the stock's edge, so a tool passing just outside does not meet material that is not there.
+    public double CellX(int i) => Math.Min(Stock.Min.X + (i + 0.5) * Cell, Stock.Max.X);
+
+    private double[]? _cellXs;
+
+    /// <summary>CellX of every column, worked out once (the inner loop of every cut reads it).</summary>
+    private double[] CellXs
+    {
+        get
+        {
+            if (_cellXs is null)
+            {
+                var xs = new double[Nx];
+                for (int i = 0; i < Nx; i++)
+                    xs[i] = CellX(i);
+                _cellXs = xs;
+            }
+            return _cellXs;
+        }
+    }
+
+    public double CellY(int j) => Math.Min(Stock.Min.Y + (j + 0.5) * Cell, Stock.Max.Y);
+
+    /// <summary>Cells changed since <see cref="ClearDirty"/> (inclusive), or null.</summary>
+    public (int I0, int J0, int I1, int J1)? Dirty { get; private set; }
+
+    public void ClearDirty() => Dirty = null;
+
+    public void MarkAllDirty() => Dirty = (0, 0, Nx - 1, Ny - 1);
+
+    public Heightmap Clone() => new(this);
+
+    /// <summary>About how much memory the grid takes (heights, marks, the outline of a round or mesh stock).</summary>
+    public long Bytes => (long)Nx * Ny * (sizeof(float) + sizeof(byte) + (_outside is null ? 0 : sizeof(bool))
+        + (_floor is null ? 0 : sizeof(float)) + (_gapLow is null ? 0 : 2 * sizeof(float)) + (_kerf is null ? 0 : sizeof(bool)) + (_wireBy is null ? 0 : sizeof(byte))
+        + (_layers is null ? 0 : 3 * IntPtr.Size)); // the layers themselves are shared between copies
+
+    /// <summary>Takes the content of another heightmap of the same grid.</summary>
+    public void CopyFrom(Heightmap other)
+    {
+        if (other.Nx != Nx || other.Ny != Ny)
+            throw new ArgumentException("Different grid.", nameof(other));
+        MarkDifferent(other);
+        Array.Copy(other._height, _height, _height.Length);
+        Array.Copy(other._cutBy, _cutBy, _cutBy.Length);
+        _outside = other._outside is null ? null : (bool[])other._outside.Clone(); // pieces taken out come back
+        _floor = other._floor is null ? null : (float[])other._floor.Clone();
+        _gapLow = other._gapLow is null ? null : (float[])other._gapLow.Clone();
+        _gapHigh = other._gapHigh is null ? null : (float[])other._gapHigh.Clone();
+        _kerf = other._kerf is null ? null : (bool[])other._kerf.Clone();
+        _wireBy = (byte[]?)other._wireBy?.Clone();
+        _layers = (Layer[]?[]?)other._layers?.Clone();
+        PiecesOut = other.PiecesOut;
+    }
+
+    /// <summary>Marks as changed the cells that are not as in another heightmap.</summary>
+    private void MarkDifferent(Heightmap other)
+    {
+        int i0 = Nx, j0 = Ny, i1 = -1, j1 = -1;
+        for (int j = 0; j < Ny; j++)
+        {
+            int row = j * Nx, first = 0, last = Nx - 1;
+            while (first < Nx && IsSame(row + first))
+                first++;
+            if (first == Nx)
+                continue;
+            while (IsSame(row + last))
+                last--;
+            (i0, i1, j0, j1) = (Math.Min(i0, first), Math.Max(i1, last), Math.Min(j0, j), j);
+        }
+        if (i1 >= 0)
+            Dirty = Dirty is { } d ? (Math.Min(d.I0, i0), Math.Min(d.J0, j0), Math.Max(d.I1, i1), Math.Max(d.J1, j1)) : (i0, j0, i1, j1);
+
+        bool IsSame(int c) => _height[c] == other._height[c] && _cutBy[c] == other._cutBy[c]
+            && (_outside?[c] ?? false) == (other._outside?[c] ?? false)
+            && (_floor?[c] ?? (float)Bottom) == (other._floor?[c] ?? (float)Bottom)
+            && (_gapLow?[c] ?? 0) == (other._gapLow?[c] ?? 0) && (_gapHigh?[c] ?? 0) == (other._gapHigh?[c] ?? 0)
+            && WireBy(c) == other.WireBy(c) && _layers?[c] == other._layers?[c];
+    }
+
+    /// <summary>Whether some column has a leaning wire's kerf through it (see <see cref="Gap"/>).</summary>
+    public bool HasGaps => _gapLow is not null;
+
+    /// <summary>The kerf of a leaning wire through a cell's material, or null.</summary>
+    public (float Low, float High)? Gap(int i, int j)
+    {
+        if (_gapLow is null) return null;
+        int k = j * Nx + i;
+        return _gapHigh![k] > _gapLow[k] ? (_gapLow[k], _gapHigh[k]) : null;
+    }
+
+    /// <summary>Whether a leaning wire went through the cell at the program plane.</summary>
+    public bool IsKerf(int i, int j) => _kerf is not null && _kerf[j * Nx + i];
+
+    /// <summary>Material of a cell at a height (its floor, top and any kerf through it).</summary>
+    public bool SolidAt(int i, int j, double z)
+    {
+        int k = j * Nx + i;
+        if (_outside is not null && _outside[k]) return false;
+        if (_layers?[k] is { } layers)
+        {
+            foreach (var layer in layers)
+            {
+                if (z > layer.Low && z < layer.High) return true;
+            }
+            return false;
+        }
+        if (z <= Floor(i, j) || z >= _height[k]) return false;
+        return _gapLow is null || _gapHigh![k] <= _gapLow[k] || z <= _gapLow[k] || z >= _gapHigh[k];
+    }
+
+    // Material that holds a piece together: a kerf cell parts pieces even with material above or below the cut.
+    private bool Joins(int k) => HasMaterial(k) && (_kerf is null || !_kerf[k]);
+
+    private void ClearGap(int k)
+    {
+        if (_gapLow is not null) _gapLow[k] = _gapHigh![k] = 0;
+        if (_kerf is not null) _kerf[k] = false;
+    }
+
+    private bool HasMaterial(int k) =>
+        (_outside is null || !_outside[k]) && _height[k] > Math.Max(Bottom, _floor is null ? Bottom : _floor[k]) + 1e-4;
+
+    /// <summary>Whether pieces were taken out (the stock may then be open at the bottom).</summary>
+    public bool PiecesOut { get; private set; }
+
+    /// <summary>Whether some cell's material starts above the bottom (see <see cref="Floor"/>).</summary>
+    public bool HasFloor => _floor is not null;
+
+    /// <summary>Lowest material of a cell: the bottom, or higher under a tapered wire wall or where a tilted tool cut.</summary>
+    public float Floor(int i, int j) => _layers?[j * Nx + i] is { } layers ? layers[0].Low : _floor is null ? (float)Bottom : _floor[j * Nx + i];
+
+    /// <summary>Sets a cell's material to <paramref name="floor"/>–<paramref name="top"/>, or none.</summary>
+    private void SetColumn(int i, int j, float floor, float top, bool empty)
+    {
+        int k = j * Nx + i;
+        ClearGap(k);
+        if (empty)
+        {
+            _outside ??= new bool[_height.Length];
+            _outside[k] = true;
+            _height[k] = (float)Bottom;
+            if (_floor is not null) _floor[k] = (float)Bottom;
+            PiecesOut = true;
+            return;
+        }
+        if (_outside is not null) _outside[k] = false;
+        _height[k] = top;
+        if (floor > Bottom + 1e-6)
+        {
+            if (_floor is null)
+            {
+                _floor = new float[_height.Length];
+                Array.Fill(_floor, (float)Bottom);
+            }
+            _floor[k] = floor;
+        }
+        else if (_floor is not null)
+        {
+            _floor[k] = (float)Bottom;
+        }
+    }
+
+    /// <summary>
+    /// Sets a cell's material to these stretches, from the bottom up, or none. Between them one gap is kept, the
+    /// biggest; a smaller one is left filled.
+    /// </summary>
+    /// <param name="operation">The one whose wire left it so.</param>
+    internal void SetColumn(int i, int j, IReadOnlyList<(float Low, float High)> material, byte operation)
+    {
+        int c = j * Nx + i;
+        (_wireBy ??= new byte[_height.Length])[c] = operation;
+        if (material.Count == 0)
+        {
+            SetColumn(i, j, (float)Bottom, (float)Bottom, empty: true);
+            return;
+        }
+        SetColumn(i, j, material[0].Low, material[^1].High, empty: material[^1].High <= material[0].Low + 1e-4f);
+        if (_height[c] < Top - 1e-4)
+            _cutBy[c] = operation;
+        int gap = 0;
+        for (int k = 1; k + 1 < material.Count; k++)
+        {
+            if (material[k + 1].Low - material[k].High > material[gap + 1].Low - material[gap].High)
+                gap = k;
+        }
+        if (material.Count > 1)
+            SetGap(c, material[gap].High, material[gap + 1].Low);
+    }
+
+    /// <summary>The cells within a distance of a rectangle, cut off at the edges of the grid (none when the first is past the last).</summary>
+    internal (int I0, int J0, int I1, int J1) CellsIn((double X0, double Y0, double X1, double Y1) area, double distance) =>
+        (Math.Max(0, (int)Math.Floor((area.X0 - distance - Stock.Min.X) / Cell)), Math.Max(0, (int)Math.Floor((area.Y0 - distance - Stock.Min.Y) / Cell)),
+            Math.Min(Nx - 1, (int)Math.Floor((area.X1 + distance - Stock.Min.X) / Cell)), Math.Min(Ny - 1, (int)Math.Floor((area.Y1 + distance - Stock.Min.Y) / Cell)));
+
+    /// <summary>How far from the wire a cell parts the pieces: a closed line of cells even when the kerf is thinner than a cell.</summary>
+    internal double KerfWidth(double radius) => Math.Max(radius, 0.71 * Cell);
+
+    /// <summary>
+    /// A leaning wire: takes the heights where the wire passes within its radius out of each column. The cells it
+    /// goes through at the program plane part the pieces.
+    /// </summary>
+    internal CutResult CutRuled(IEnumerable<RuledPiece> pieces, double radius, double programPlane, double otherPlane, byte operation)
+    {
+        double span = otherPlane - programPlane;
+        double tBottom = (Bottom - programPlane) / span, tTop = (Top - programPlane) / span;
+        double low = Math.Min(tBottom, tTop), high = Math.Max(tBottom, tTop), plane = Math.Clamp(0, low, high);
+        double kerf = KerfWidth(radius);
+        double deepest = 0;
+        int ci0 = int.MaxValue, cj0 = int.MaxValue, ci1 = -1, cj1 = -1;
+        Span<KerfSpan> spans = stackalloc KerfSpan[3];
+        foreach (var piece in pieces)
+        {
+            var (i0, j0, i1, j1) = CellsIn(piece.Bounds(low, high), kerf);
+            for (int j = j0; j <= j1; j++)
+            {
+                double y = CellY(j);
+                for (int i = i0; i <= i1; i++)
+                {
+                    int c = j * Nx + i;
+                    if (_outside is not null && _outside[c])
+                        continue;
+                    double x = CellX(i);
+                    if (piece.Distance(x, y, plane) <= kerf)
+                    {
+                        _kerf ??= new bool[_height.Length];
+                        _kerf[c] = true;
+                    }
+                    double removed = 0;
+                    bool touched = false;
+                    int n = piece.Reach(x, y, radius, low, high, spans);
+                    for (int k = 0; k < n; k++)
+                    {
+                        double za = programPlane + spans[k].From * span, zb = programPlane + spans[k].To * span;
+                        float from = (float)Math.Max(Math.Min(za, zb), Bottom), to = (float)Math.Min(Math.Max(za, zb), Top);
+                        double taken = RemoveInterval(c, from, to, operation);
+                        removed += taken;
+                        touched |= taken <= 0 && Touch(c, from, to, operation);
+                    }
+                    if (removed <= 0 && !touched)
+                        continue;
+                    deepest = Math.Max(deepest, removed);
+                    if (i < ci0) ci0 = i;
+                    if (i > ci1) ci1 = i;
+                    if (j < cj0) cj0 = j;
+                    if (j > cj1) cj1 = j;
+                }
+            }
+        }
+        if (ci1 >= 0)
+        {
+            Dirty = Dirty is { } d
+                ? (Math.Min(d.I0, ci0), Math.Min(d.J0, cj0), Math.Max(d.I1, ci1), Math.Max(d.J1, cj1))
+                : (ci0, cj0, ci1, cj1);
+        }
+        return new CutResult(deepest, 0, 0);
+    }
+
+    /// <summary>
+    /// Takes out the piece of material the cell belongs to (the cells joined to it side by side),
+    /// as a slug falls out of a wire cut or a part off a profile cut through. Nothing happens when
+    /// that piece is all the material left (not cut free yet). Returns the cells taken out.
+    /// </summary>
+    public int RemovePiece(int i, int j)
+    {
+        if (i < 0 || j < 0 || i >= Nx || j >= Ny || !Joins(j * Nx + i))
+            return 0;
+        var seen = new bool[_height.Length];
+        var piece = new List<int>();
+        var queue = new Queue<int>();
+        int start = j * Nx + i;
+        seen[start] = true;
+        queue.Enqueue(start);
+        while (queue.Count > 0)
+        {
+            int k = queue.Dequeue();
+            piece.Add(k);
+            int ci = k % Nx, cj = k / Nx;
+            void Visit(int n)
+            {
+                if (!seen[n] && Joins(n))
+                {
+                    seen[n] = true;
+                    queue.Enqueue(n);
+                }
+            }
+            if (ci > 0) Visit(k - 1);
+            if (ci < Nx - 1) Visit(k + 1);
+            if (cj > 0) Visit(k - Nx);
+            if (cj < Ny - 1) Visit(k + Nx);
+        }
+
+        int material = 0;
+        for (int k = 0; k < _height.Length; k++)
+        {
+            if (Joins(k))
+                material++;
+        }
+        if (piece.Count >= material)
+            return 0;
+
+        _outside ??= new bool[_height.Length];
+        foreach (int k in piece)
+        {
+            _outside[k] = true;
+            _height[k] = (float)Bottom;
+            ClearGap(k);
+            if (_layers is not null) _layers[k] = null;
+        }
+        PiecesOut = true;
+        RemoveCrumbs();
+        MarkAllDirty();
+        return piece.Count;
+    }
+
+    /// <summary>What a leaning wire left standing in its kerf goes with the pieces, once there is none left on either side.</summary>
+    private void RemoveCrumbs()
+    {
+        if (_kerf is null)
+            return;
+        var seen = new bool[_height.Length];
+        var crumb = new List<int>();
+        for (int start = 0; start < _height.Length; start++)
+        {
+            if (seen[start] || !_kerf[start] || !HasMaterial(start))
+                continue;
+            bool joined = false;
+            crumb.Clear();
+            crumb.Add(start);
+            seen[start] = true;
+            for (int at = 0; at < crumb.Count; at++)
+            {
+                int k = crumb[at], ci = k % Nx, cj = k / Nx;
+                void Visit(int n)
+                {
+                    if (seen[n] || !HasMaterial(n))
+                        return;
+                    if (!_kerf[n])
+                    {
+                        joined = true;
+                        return;
+                    }
+                    seen[n] = true;
+                    crumb.Add(n);
+                }
+                if (ci > 0) Visit(k - 1);
+                if (ci < Nx - 1) Visit(k + 1);
+                if (cj > 0) Visit(k - Nx);
+                if (cj < Ny - 1) Visit(k + Nx);
+            }
+            if (joined)
+                continue;
+            foreach (int k in crumb)
+            {
+                _outside![k] = true;
+                _height[k] = (float)Bottom;
+                ClearGap(k);
+            }
+        }
+    }
+
+    /// <summary>The cell under a program X / Y, or null outside the grid.</summary>
+    public (int I, int J)? CellAt(double x, double y)
+    {
+        int i = (int)Math.Floor((x - Stock.Min.X) / Cell);
+        int j = (int)Math.Floor((y - Stock.Min.Y) / Cell);
+        return i < 0 || j < 0 || i >= Nx || j >= Ny ? null : (i, j);
+    }
+
+    /// <summary>Material height at a program X / Y (the nearest cell); null outside the stock.</summary>
+    public double? HeightAt(double x, double y)
+    {
+        int i = (int)Math.Floor((x - Stock.Min.X) / Cell);
+        int j = (int)Math.Floor((y - Stock.Min.Y) / Cell);
+        return i < 0 || j < 0 || i >= Nx || j >= Ny || IsOutside(i, j) ? null : _height[j * Nx + i];
+    }
+
+    /// <summary>
+    /// Where a ray (program coordinates; the direction need not be unit length) first meets the
+    /// material: on a column's top or on its side. Walls are found to within one cell. Null when
+    /// the ray misses.
+    /// </summary>
+    public StockHit? Raycast(Vec3 origin, Vec3 direction)
+    {
+        // Entry and exit of the stock's box.
+        double tEnter = 0, tExit = double.MaxValue;
+        if (!Slab(origin.X, direction.X, Stock.Min.X, Stock.Max.X, ref tEnter, ref tExit)
+            || !Slab(origin.Y, direction.Y, Stock.Min.Y, Stock.Max.Y, ref tEnter, ref tExit)
+            || !Slab(origin.Z, direction.Z, Bottom, Top, ref tEnter, ref tExit))
+            return null;
+
+        var start = origin + direction * tEnter;
+        int i = Math.Clamp((int)Math.Floor((start.X - Stock.Min.X) / Cell), 0, Nx - 1);
+        int j = Math.Clamp((int)Math.Floor((start.Y - Stock.Min.Y) / Cell), 0, Ny - 1);
+        int stepI = Math.Sign(direction.X), stepJ = Math.Sign(direction.Y);
+        double NextT(double o, double d, int k, int step, double min) =>
+            step == 0 ? double.MaxValue : (min + (k + (step > 0 ? 1 : 0)) * Cell - o) / d;
+        double tNextX = NextT(origin.X, direction.X, i, stepI, Stock.Min.X);
+        double tNextY = NextT(origin.Y, direction.Y, j, stepJ, Stock.Min.Y);
+        double dtX = stepI == 0 ? double.MaxValue : Cell / Math.Abs(direction.X);
+        double dtY = stepJ == 0 ? double.MaxValue : Cell / Math.Abs(direction.Y);
+
+        double t0 = tEnter;
+        for (int guard = 0; guard < Nx + Ny + 4; guard++)
+        {
+            double t1 = Math.Min(Math.Min(tNextX, tNextY), tExit);
+            if (!IsOutside(i, j))
+            {
+                double h = _height[j * Nx + i];
+                double z0 = origin.Z + direction.Z * t0, z1 = origin.Z + direction.Z * t1;
+                if (_layers?[j * Nx + i] is { } layers)
+                {
+                    if (MeetLayer(layers, z0, z1) is not double part)
+                        goto next;
+                    return new StockHit(origin + direction * (t0 + part * (t1 - t0)), i, j, OnSide: part <= 0 && (t0 > tEnter || z0 < h - 1e-6));
+                }
+                if (z0 <= h + 1e-9)
+                    return new StockHit(origin + direction * t0, i, j, OnSide: t0 > tEnter || z0 < h - 1e-6);
+                if (z1 <= h)
+                {
+                    double t = t0 + (z0 - h) / (z0 - z1) * (t1 - t0);
+                    var p = origin + direction * t;
+                    return new StockHit(new Vec3(p.X, p.Y, h), i, j, OnSide: false);
+                }
+            }
+        next:
+            if (t1 >= tExit)
+                return null;
+            t0 = t1;
+            if (tNextX < tNextY)
+            {
+                i += stepI;
+                tNextX += dtX;
+            }
+            else
+            {
+                j += stepJ;
+                tNextY += dtY;
+            }
+            if (i < 0 || j < 0 || i >= Nx || j >= Ny)
+                return null;
+        }
+        return null;
+    }
+
+    /// <summary>
+    /// Where a ray that goes through a column from one height to another first meets one of its layers, as a part of
+    /// that way (0: at once, on the column's side); null when it passes between them.
+    /// </summary>
+    private static double? MeetLayer(Layer[] layers, double z0, double z1)
+    {
+        double? first = null;
+        foreach (var layer in layers)
+        {
+            if (z0 >= layer.Low - 1e-9 && z0 <= layer.High + 1e-9)
+                return 0;
+            double face = z0 > layer.High ? layer.High : layer.Low;
+            if (z0 > layer.High ? z1 > face : z1 < face)
+                continue;
+            double part = (face - z0) / (z1 - z0);
+            if (first is null || part < first)
+                first = part;
+        }
+        return first;
+    }
+
+    private static bool Slab(double o, double d, double min, double max, ref double tEnter, ref double tExit)
+    {
+        if (Math.Abs(d) < 1e-15)
+            return o >= min && o <= max;
+        double a = (min - o) / d, b = (max - o) / d;
+        if (a > b)
+            (a, b) = (b, a);
+        tEnter = Math.Max(tEnter, a);
+        tExit = Math.Min(tExit, b);
+        return tEnter <= tExit;
+    }
+
+    /// <summary>
+    /// Sweeps a tool along a move (or its first <paramref name="fraction"/>) and removes what
+    /// it reaches. Reports the deepest cut and whether material stood in the way of the shank
+    /// (above the flutes) or of the holder.
+    /// </summary>
+    public CutResult Cut(Move move, ToolDefinition tool, byte operation, double fraction = 1)
+    {
+        if (fraction <= 0)
+            return default;
+        var profile = new ToolProfile(tool);
+        if (move.IsRapid && !profile.IsWire && tool.Diameter > 4 * RapidSideTolerance)
+        {
+            // How deep a rapid goes into material is measured with the tool a hair thinner, so a
+            // rapid that only grazes a finished wall (rounding in the program) is not a collision.
+            var thinner = new ToolProfile(tool with
+            {
+                Diameter = tool.Diameter - 2 * RapidSideTolerance,
+                CornerRadius = Math.Max(0, tool.CornerRadius - RapidSideTolerance),
+            });
+            var probe = CutPath(move, thinner, operation, fraction);
+            var full = CutPath(move, profile, operation, fraction);
+            return new CutResult(probe.Deepest, Math.Max(probe.Shank, full.Shank), Math.Max(probe.Holder, full.Holder));
+        }
+        return CutPath(move, profile, operation, fraction);
+    }
+
+    /// <summary>Sideways allowance for rapids, mm.</summary>
+    public const double RapidSideTolerance = 0.02;
+
+    /// <summary>
+    /// A leaning wire that goes once more along a face cut before and takes nothing: the face is now of this pass.
+    /// Returns whether that changed anything.
+    /// </summary>
+    private bool Touch(int c, float low, float high, byte operation)
+    {
+        const float near = 1e-3f;
+        bool Reaches(float z) => z >= low - near && z <= high + near;
+        float floor = _floor is null ? (float)Bottom : _floor[c];
+        bool empty = _height[c] <= floor + 1e-5f;
+        bool top = empty || (_height[c] < Top - near && Reaches(_height[c]));
+        bool inside = empty || (floor > Bottom + near && Reaches(floor))
+            || (_gapLow is not null && _gapHigh![c] > _gapLow[c] && (Reaches(_gapLow[c]) || Reaches(_gapHigh[c])));
+        bool changed = (top && _cutBy[c] != operation) || (inside && WireBy(c) != operation);
+        if (top) _cutBy[c] = operation;
+        if (inside) (_wireBy ??= new byte[_height.Length])[c] = operation;
+        return changed;
+    }
+
+    /// <summary>
+    /// Takes the heights <paramref name="low"/>–<paramref name="high"/> out of a column. The
+    /// column keeps at most one gap: where a second one would open, the smaller is left filled.
+    /// Returns how much material was taken.
+    /// </summary>
+    private double RemoveInterval(int c, float low, float high, byte operation)
+    {
+        float floor = _floor is null ? (float)Bottom : _floor[c];
+        float top = _height[c];
+        if (top <= floor + 1e-5f || high <= floor || low >= top || high <= low)
+            return 0;
+        Span<float> before = stackalloc float[4];
+        int n = 0;
+        if (_gapLow is not null && _gapHigh![c] > _gapLow[c] && _gapLow[c] > floor && _gapHigh[c] < top)
+        {
+            before[0] = floor; before[1] = _gapLow[c]; before[2] = _gapHigh[c]; before[3] = top;
+            n = 2;
+        }
+        else
+        {
+            before[0] = floor; before[1] = top;
+            n = 1;
+        }
+        Span<float> after = stackalloc float[6];
+        int m = 0;
+        double kept = 0, had = 0;
+        for (int p = 0; p < n; p++)
+        {
+            float a = before[2 * p], b = before[2 * p + 1];
+            had += b - a;
+            void Keep(float x, float y, Span<float> into, ref int count, ref double total)
+            {
+                if (y > x + 1e-4f && count < 3)
+                {
+                    into[2 * count] = x;
+                    into[2 * count + 1] = y;
+                    count++;
+                    total += y - x;
+                }
+            }
+            Keep(a, Math.Min(b, low), after, ref m, ref kept);
+            Keep(Math.Max(a, high), b, after, ref m, ref kept);
+        }
+        double removed = had - kept;
+        if (removed <= 1e-6)
+            return 0;
+        (_wireBy ??= new byte[_height.Length])[c] = operation;
+        // The top takes the operation's colour only where the top itself was cut (a kerf deep in
+        // the column leaves the top face as it was).
+        if (m == 0 || after[2 * m - 1] < top - 1e-4f)
+            _cutBy[c] = operation;
+        if (m == 0)
+        {
+            _height[c] = (float)Bottom;
+            SetFloor(c, (float)Bottom);
+            SetGap(c, 0, 0);
+            return removed;
+        }
+        SetFloor(c, after[0]);
+        _height[c] = after[2 * m - 1];
+        if (m == 1)
+            SetGap(c, 0, 0);
+        else if (m == 2)
+            SetGap(c, after[1], after[2]);
+        else if (after[2] - after[1] >= after[4] - after[3])
+            SetGap(c, after[1], after[2]); // three pieces: the bigger gap stays open
+        else
+            SetGap(c, after[3], after[4]);
+        return removed;
+    }
+
+    private void SetFloor(int c, float floor)
+    {
+        if (floor > Bottom + 1e-6)
+        {
+            if (_floor is null)
+            {
+                _floor = new float[_height.Length];
+                Array.Fill(_floor, (float)Bottom);
+            }
+            _floor[c] = floor;
+        }
+        else if (_floor is not null)
+        {
+            _floor[c] = (float)Bottom;
+        }
+    }
+
+    private void SetGap(int c, float low, float high)
+    {
+        if (high > low)
+        {
+            _gapLow ??= new float[_height.Length];
+            _gapHigh ??= new float[_height.Length];
+        }
+        if (_gapLow is null)
+            return;
+        _gapLow[c] = high > low ? low : 0;
+        _gapHigh![c] = high > low ? high : 0;
+    }
+
+    private CutResult CutPath(Move move, in ToolProfile profile, byte operation, double fraction)
+    {
+        var result = default(CutResult);
+        var previous = move.Start;
+        foreach (var point in Polyline(move, Math.Min(fraction, 1)))
+        {
+            result = result.Max(move.Frame is { } frame ? CutTilted(previous, point, frame, profile, operation)
+                : CutSegment(previous, point, profile, operation));
+            previous = point;
+        }
+        return result;
+    }
+
+    internal static IEnumerable<Vec3> Polyline(Move move, double fraction)
+    {
+        if (!move.IsArc)
+        {
+            yield return fraction >= 1 ? move.End : Vec3.Lerp(move.Start, move.End, fraction);
+            yield break;
+        }
+        int pieces = Math.Max(1, ArcMath.SegmentCount(move, 0.002));
+        int n = Math.Max(1, (int)Math.Ceiling(pieces * fraction));
+        for (int k = 1; k <= n; k++)
+            yield return ArcMath.PointAt(move, fraction * k / n);
+    }
+
+    /// <summary>
+    /// A straight sweep. Level pieces are exact: every cell within the tool radius of the line
+    /// in XY drops to the tool's lower surface there. A sloped segment is cut as level steps
+    /// no more than half a cell high, each at its lower end.
+    /// </summary>
+    private CutResult CutSegment(Vec3 a, Vec3 b, in ToolProfile tool, byte operation)
+    {
+        double dz = Math.Abs(b.Z - a.Z);
+        double dxy = Math.Sqrt((b.X - a.X) * (b.X - a.X) + (b.Y - a.Y) * (b.Y - a.Y));
+        if (Math.Min(a.Z, b.Z) >= Top && !tool.IsWire)
+            return default; // above the stock: nothing to touch
+        if (dxy < 1e-9 || dz < 1e-9)
+            return CutLevel(a.X, a.Y, b.X, b.Y, Math.Min(a.Z, b.Z), tool, operation);
+
+        int steps = (int)Math.Clamp(Math.Ceiling(dz / (Cell * 0.5)), 1, 20_000);
+        var result = default(CutResult);
+        var from = a;
+        for (int k = 1; k <= steps; k++)
+        {
+            var to = Vec3.Lerp(a, b, (double)k / steps);
+            result = result.Max(CutLevel(from.X, from.Y, to.X, to.Y, Math.Min(from.Z, to.Z), tool, operation));
+            from = to;
+        }
+        return result;
+    }
+
+    /// <summary>
+    /// Highest material above <paramref name="level"/> within <paramref name="radius"/> of a
+    /// level segment (0 if none). Used for the holder, before the tool cuts.
+    /// </summary>
+    private double Above(double ax, double ay, double bx, double by, double radius, double level)
+    {
+        if (level >= Top)
+            return 0;
+        int i0 = Math.Max(0, (int)Math.Floor((Math.Min(ax, bx) - radius - Stock.Min.X) / Cell));
+        int i1 = Math.Min(Nx - 1, (int)Math.Floor((Math.Max(ax, bx) + radius - Stock.Min.X) / Cell));
+        int j0 = Math.Max(0, (int)Math.Floor((Math.Min(ay, by) - radius - Stock.Min.Y) / Cell));
+        int j1 = Math.Min(Ny - 1, (int)Math.Floor((Math.Max(ay, by) + radius - Stock.Min.Y) / Cell));
+        double ux = bx - ax, uy = by - ay, len2 = ux * ux + uy * uy, r2 = radius * radius;
+        double highest = 0;
+        for (int j = j0; j <= j1; j++)
+        {
+            double py = CellY(j) - ay;
+            for (int i = i0; i <= i1; i++)
+            {
+                int c = j * Nx + i;
+                if (_height[c] <= level || (_outside is not null && _outside[c]))
+                    continue;
+                double px = CellX(i) - ax;
+                double t = len2 > 0 ? Math.Clamp((px * ux + py * uy) / len2, 0, 1) : 0;
+                double ex = px - t * ux, ey = py - t * uy;
+                if (ex * ex + ey * ey <= r2)
+                    highest = Math.Max(highest, _height[c] - level);
+            }
+        }
+        return highest;
+    }
+
+    private CutResult CutLevel(double ax, double ay, double bx, double by, double z, in ToolProfile tool, byte operation)
+    {
+        if (z >= Top && !tool.IsWire)
+            return default;
+        // The holder first, against the material as it is before this cut.
+        double holder = 0;
+        foreach (var (radius, bottom) in tool.Holder)
+            holder = Math.Max(holder, Above(ax, ay, bx, by, radius, z + bottom));
+        double shankLevel = z + tool.FluteLength;
+        double shank = 0;
+        double r = tool.Radius;
+        int i0 = Math.Max(0, (int)Math.Floor((Math.Min(ax, bx) - r - Stock.Min.X) / Cell));
+        int i1 = Math.Min(Nx - 1, (int)Math.Floor((Math.Max(ax, bx) + r - Stock.Min.X) / Cell));
+        int j0 = Math.Max(0, (int)Math.Floor((Math.Min(ay, by) - r - Stock.Min.Y) / Cell));
+        int j1 = Math.Min(Ny - 1, (int)Math.Floor((Math.Max(ay, by) + r - Stock.Min.Y) / Cell));
+        if (i0 > i1 || j0 > j1)
+            return new CutResult(0, 0, holder);
+
+        double ux = bx - ax, uy = by - ay;
+        double len2 = ux * ux + uy * uy;
+        double inverse = len2 > 0 ? 1 / len2 : 0;
+        double r2 = r * r, touch2 = (r + 1e-6) * (r + 1e-6);
+        double deepest = 0;
+        // The tool never leaves material below its tip (the wire: below the bottom), so a cell already at or
+        // below that is skipped before any arithmetic: most cells of a finishing or second pass.
+        float floor = tool.IsWire ? (float)Bottom : Math.Max((float)z, (float)Bottom);
+        bool flat = tool.IsFlat;
+        var xs = CellXs;
+        int ci0 = int.MaxValue, cj0 = int.MaxValue, ci1 = -1, cj1 = -1;
+        for (int j = j0; j <= j1; j++)
+        {
+            double py = CellY(j) - ay;
+            int row = j * Nx;
+            for (int i = i0; i <= i1; i++)
+            {
+                int c = row + i;
+                // Where a wire passed before there is nothing left to cut, but the wall beside it is of the last pass.
+                bool passed = _height[c] <= floor;
+                if (passed && (!tool.IsWire || _cutBy[c] == operation))
+                    continue;
+                double px = xs[i] - ax;
+                double t = Math.Clamp((px * ux + py * uy) * inverse, 0, 1);
+                double ex = px - t * ux, ey = py - t * uy;
+                double d2 = ex * ex + ey * ey;
+                if (d2 > (passed ? touch2 : r2))
+                    continue;
+                if (_outside is not null && _outside[c])
+                    continue;
+                if (passed)
+                {
+                    _cutBy[c] = operation;
+                    if (i < ci0) ci0 = i;
+                    if (i > ci1) ci1 = i;
+                    if (j < cj0) cj0 = j;
+                    if (j > cj1) cj1 = j;
+                    continue;
+                }
+                float h = flat ? floor : Math.Max((float)(z + tool.HeightAt(Math.Sqrt(d2))), (float)Bottom);
+                if (h >= _height[c])
+                    continue;
+                if (_layers?[c] is not null)
+                {
+                    // Under a tilted cut: the layers above the tool's end go, and the top may drop to the one below.
+                    if (_height[c] > shankLevel)
+                        shank = Math.Max(shank, _height[c] - shankLevel);
+                    deepest = Math.Max(deepest, _height[c] - h);
+                    RemoveLayers(c, h, float.PositiveInfinity, operation, out _, out _);
+                    if (i < ci0) ci0 = i;
+                    if (i > ci1) ci1 = i;
+                    if (j < cj0) cj0 = j;
+                    if (j > cj1) cj1 = j;
+                    continue;
+                }
+                if (_height[c] > shankLevel)
+                    shank = Math.Max(shank, _height[c] - shankLevel);
+                deepest = Math.Max(deepest, _height[c] - h);
+                _height[c] = h;
+                _cutBy[c] = operation;
+                if (_gapLow is not null && _gapHigh![c] > _gapLow[c] && h <= _gapHigh[c])
+                {
+                    // Down into a leaning wire's kerf: the material now ends below it.
+                    if (h > _gapLow[c]) _height[c] = _gapLow[c];
+                    _gapLow[c] = _gapHigh[c] = 0;
+                }
+                if (i < ci0) ci0 = i;
+                if (i > ci1) ci1 = i;
+                if (j < cj0) cj0 = j;
+                if (j > cj1) cj1 = j;
+            }
+        }
+        if (ci1 >= 0)
+        {
+            Dirty = Dirty is { } d
+                ? (Math.Min(d.I0, ci0), Math.Min(d.J0, cj0), Math.Max(d.I1, ci1), Math.Max(d.J1, cj1))
+                : (ci0, cj0, ci1, cj1);
+        }
+        return new CutResult(deepest, shank, holder);
+    }
+}

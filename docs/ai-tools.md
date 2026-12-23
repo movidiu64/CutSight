@@ -1,0 +1,51 @@
+# CutSight for AI programs (MCP)
+
+An AI program on the same computer, such as Claude Desktop or Claude Code, can use the CutSight window that is open: open a program, read its messages, move the simulation to a line, turn the part and take a picture. It does so through the [Model Context Protocol](https://modelcontextprotocol.io), which many of these programs know.
+
+## Turn it on
+
+1. In CutSight: **Settings → AI programs → Let AI programs of this computer use CutSight**. It is off until then.
+2. **Copy the connection**, and paste it in the MCP settings of the AI program. In Claude Desktop: Settings → Developer → Edit Config. It looks like this, with the folder of your CutSight:
+
+   ```json
+   {
+     "mcpServers": {
+       "cutsight": {
+         "command": "C:\\Program Files\\Notepad++\\plugins\\CutSight\\viewer\\CutSight.exe",
+         "args": ["--mcp"]
+       }
+     }
+   }
+   ```
+
+   If the file has an `mcpServers` part already, add only the `"cutsight"` entry to it.
+3. Start the AI program again.
+
+## What it can do
+
+| Tool | What it does |
+|---|---|
+| `status` | The open program, how it was read, sizes, time, number of messages, the stock, where the simulation is |
+| `open_program` | Opens an NC program of this computer, and starts CutSight if it is not open |
+| `messages` | Errors, warnings, assumptions and codes not simulated, with their lines |
+| `program_lines` | The text of the program, also what is not saved yet in Notepad++ |
+| `operations` | The operations with tool, lines, time and lengths |
+| `simulate` | Puts the tool at a line, a time, the start or the end, or one move further or back |
+| `show` | The view (top, front, …), direction, zoom, stock on or off |
+| `screenshot` | A picture of the CutSight window or of the 3D view, and of nothing else on the screen |
+
+Lines are counted from 1 and lengths are millimetres, also for inch programs.
+
+## What it cannot do
+
+- It cannot change a program or write a file. Changes stay with you, in Notepad++.
+- `open_program` takes only files that are NC programs by their name (`.nc`, `.iso`, `.h`, …, or a number such as `O1001`), on a drive of this computer.
+- Nothing listens on the network. The AI program starts `CutSight.exe --mcp` itself and talks to it directly; that process reaches the window through a named pipe that only programs of the same Windows user can open.
+
+**What it reads leaves the computer if the AI does.** CutSight sends nothing by itself, but an AI program passes messages, lines and pictures on to its service. Leave this off for programs that must not get there.
+
+A simulation is not a proof. What an AI says about a program needs the same check at the machine as before.
+
+## For developers
+
+`CutSight.exe --mcp` → `ToolHost` (the protocol, with the official C# SDK) → `RemoteClient` ══ pipe `CutSight.Remote.v1.<session id>` ══ `RemoteServer` in the viewer → `ViewerControl.Remote.cs`. The tools are described in `ViewerTools`. On the pipe there is one connection for each tool, with one line of JSON each way: `{"tool":"simulate","arguments":{"line":12}}`, answered by `{"text":"…","picture":"<PNG, base64>","failed":true}`, the last two only when they apply. With several viewers open, the first one answers.

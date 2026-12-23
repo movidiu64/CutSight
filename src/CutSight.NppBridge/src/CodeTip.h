@@ -1,0 +1,99 @@
+#pragma once
+#include <algorithm>
+#include <string>
+#include <string_view>
+
+namespace cutsight {
+
+// The G or M code under `position` in a line, as "G98", "M6" or "G54.1" (no leading zeroes), or "".
+// Comments are skipped; the code must be whole (the cursor on G90.1 gives G90.1, not G90).
+inline std::string CodeAt(std::string_view line, size_t position) {
+    bool comment = false;
+    for (size_t i = 0; i < line.size() && i <= position; ++i) {
+        char c = line[i];
+        if (c == '(') comment = true;
+        if (c == ')') { comment = false; continue; }
+        if (comment) continue;
+        if (c == ';') break;
+        if (c == 'g') c = 'G';
+        if (c == 'm') c = 'M';
+        if (c != 'G' && c != 'M') continue;
+        if (i > 0 && ((line[i - 1] >= 'A' && line[i - 1] <= 'Z') || (line[i - 1] >= 'a' && line[i - 1] <= 'z')))
+            continue;  // part of a word (GOTO, IF ... )
+        size_t end = i + 1;
+        while (end < line.size() && (line[end] == ' ' || line[end] == '\t')) ++end;
+        int value = 0;
+        size_t digits = end;
+        while (end < line.size() && line[end] >= '0' && line[end] <= '9') {
+            if (value < 100000) value = value * 10 + line[end] - '0';
+            ++end;
+        }
+        if (end == digits) continue;
+        std::string code(1, c);
+        code += std::to_string(value);
+        if (end + 1 < line.size() && line[end] == '.' && line[end + 1] >= '0' && line[end + 1] <= '9') {
+            code += '.';
+            for (++end; end < line.size() && line[end] >= '0' && line[end] <= '9'; ++end) code += line[end];
+        }
+        if (position < end) return code;
+    }
+    return {};
+}
+
+// What a CUTSIGHT comment of the viewer takes, when `position` is in one; null elsewhere.
+inline const char* SettingTip(std::string_view line, size_t position) {
+    std::string upper(line);
+    for (char& c : upper)
+        if (c >= 'a' && c <= 'z') c = static_cast<char>(c - 'a' + 'A');
+    std::string_view text(upper);
+    auto open = text.find_first_of("(;");
+    while (open != std::string_view::npos) {
+        // A semicolon comment runs to the end of the line, one in brackets to the closing one.
+        auto close = text[open] == ';' ? text.size() : std::min(text.find(')', open), text.size());
+        if (position >= open && position <= close) {
+            auto at = text.find_first_not_of(" \t:", open + 1);
+            if (at == std::string_view::npos || text.substr(at, 8) != "CUTSIGHT") return nullptr;
+            at = text.find_first_not_of(" \t:", at + 8);
+            if (at == std::string_view::npos || at >= close)
+                return "CUTSIGHT - A setting for the viewer: STOCK, T1, G54, WIRE, RATE or CONTROL";
+            auto rest = text.substr(at, close - at);
+            auto starts = [&](std::string_view word) { return rest.substr(0, word.size()) == word; };
+            if (starts("STOCK")) return "STOCK - Two corners: X0 Y0 Z-20 X100 Y80 Z0. A round bar: D60 L40 (top at Z0) or D60 Z-40 Z0";
+            if (starts("WIRE")) return "WIRE - D wire diameter, G gap on each side, H part height: WIRE D0.25 G0.02 H40";
+            if (starts("RATE")) return "RATE - Cutting speed of a condition: RATE C001 F2.5, or of a contour with 3 passes: RATE P3 F2";
+            if (starts("CONTROL")) return "CONTROL - The control the program is for: CONTROL haas";
+            if (starts("G5")) return "G54 ... G59, G54.1 P - A work offset: G55 X100 Y0 Z0";
+            if (starts("T"))
+                return "T - A tool: D diameter, R corner radius, FL flute length, SO stick-out, BALL / DRILL / SPOT / CHAMFER\n"
+                       "HOLDER D32 L50 D50 L30 - its holder: diameter and length of each step, from the tool up";
+            return nullptr;
+        }
+        open = close < text.size() ? text.find_first_of("(;", close) : std::string_view::npos;
+    }
+    return nullptr;
+}
+
+// A short Fanuc / Haas reference, used when the viewer has not sent the codes of the program's control.
+inline const char* CodeTip(std::string_view code) {
+    struct Entry { const char* code; const char* description; };
+    static constexpr Entry codes[] = {
+        {"G0", "G00 - Rapid positioning"}, {"G1", "G01 - Linear interpolation"},
+        {"G2", "G02 - Clockwise arc"}, {"G3", "G03 - Counter-clockwise arc"},
+        {"G4", "G04 - Dwell"}, {"G17", "G17 - XY plane"}, {"G18", "G18 - XZ plane"},
+        {"G19", "G19 - YZ plane"}, {"G20", "G20 - Inches"}, {"G21", "G21 - Millimetres"},
+        {"G40", "G40 - Cancel cutter compensation"}, {"G41", "G41 - Cutter compensation left"},
+        {"G42", "G42 - Cutter compensation right"}, {"G43", "G43 - Tool length compensation"},
+        {"G54", "G54 - First work coordinate system"}, {"G80", "G80 - Cancel canned cycle"},
+        {"G81", "G81 - Drilling cycle"}, {"G83", "G83 - Peck drilling"},
+        {"G90", "G90 - Absolute positions"}, {"G91", "G91 - Incremental positions"},
+        {"M0", "M00 - Program stop"}, {"M1", "M01 - Optional stop"}, {"M2", "M02 - Program end"},
+        {"M3", "M03 - Spindle clockwise"}, {"M4", "M04 - Spindle counter-clockwise"},
+        {"M5", "M05 - Stop spindle"}, {"M6", "M06 - Tool change"}, {"M8", "M08 - Coolant on"},
+        {"M9", "M09 - Coolant off"}, {"M30", "M30 - End and reset program"}
+    };
+    for (auto& entry : codes)
+        if (code == entry.code) return entry.description;
+    return nullptr;
+}
+
+}  // namespace cutsight

@@ -1,0 +1,292 @@
+using CutSight.Core.Toolpaths;
+
+namespace CutSight.Core.Machining;
+
+/// <summary>What ran into material.</summary>
+public enum CollisionKind
+{
+    /// <summary>A rapid move cut material.</summary>
+    Rapid,
+
+    /// <summary>Material stood above the flutes: the shank would rub or break.</summary>
+    Shank,
+
+    /// <summary>The holder reached the material.</summary>
+    Holder,
+}
+
+/// <summary>A move that ran into material.</summary>
+/// <param name="MoveIndex">First such move on the line (index in <see cref="Toolpath.Moves"/>).</param>
+/// <param name="Line">Program line.</param>
+/// <param name="Depth">How deep into the material, mm (the most on that line).</param>
+/// <param name="Tool">Tool number.</param>
+public readonly record struct Collision(int MoveIndex, int Line, CollisionKind Kind, double Depth, int Tool);
+
+/// <summary>
+/// Material removal along a toolpath, to any point of its run. Going forward cuts on from where
+/// it is; going back restores the nearest saved state before the target and cuts on from there.
+/// </summary>
+public sealed class MaterialSimulation
+{
+    /// <summary>A rapid that removes less than this (mm) is not reported: rounding of the grid.</summary>
+    public const double CollisionTolerance = 0.02;
+
+    private const int Checkpoints = 32;
+
+    private readonly Toolpath _toolpath;
+    private readonly byte[] _operation;
+    private readonly int _checkpointEvery;
+    private readonly SortedDictionary<int, Heightmap> _saved = new();
+    private int _done;              // moves cut completely
+    private double _partial;        // fraction of move _done already cut
+
+    public MaterialSimulation(Toolpath toolpath, StockBox stock, int maxCellsPerSide = Heightmap.DefaultMaxCellsPerSide,
+        MaterialSimulation? previous = null)
+    {
+        _toolpath = toolpath;
+        Current = new Heightmap(stock, maxCellsPerSide);
+        _operation = OperationOfMoves(toolpath);
+        // As many saved states as fit the memory (a 2000 × 2000 grid takes 20 MB a state).
+        _maxSaved = (int)Math.Clamp(SavedBytes / Math.Max(1, Current.Bytes), 2, Checkpoints);
+        _checkpointEvery = Math.Max(1, toolpath.Moves.Count / _maxSaved);
+        _saved[0] = Current.Clone();
+        _stock = stock;
+        _cells = maxCellsPerSide;
+
+        // After an edit: the states saved before the first changed move are still right (they are only
+        // ever copied from), so playing to a point before the change needs no cutting again.
+        if (previous is not null && previous._stock == stock && previous._cells == maxCellsPerSide)
+        {
+            int same = FirstDifference(previous._toolpath, previous._operation, toolpath, _operation);
+            foreach (var (at, map) in previous._saved)
+            {
+                if (at > 0 && at <= same && _saved.Count <= _maxSaved)
+                    _saved[at] = map;
+            }
+            ReusedStates = _saved.Count - 1;
+        }
+    }
+
+    private readonly StockBox _stock;
+    private readonly int _cells;
+    private readonly int _maxSaved;
+
+    /// <summary>How many saved states came from the simulation before the edit.</summary>
+    public int ReusedStates { get; }
+
+    public Heightmap Current { get; }
+
+    /// <summary>Cuts everything up to a move and a fraction of it (the simulation's position).</summary>
+    public void AdvanceTo(int moveIndex, double fraction)
+    {
+        var moves = _toolpath.Moves;
+        if (moves.Count == 0)
+            return;
+        if (moveIndex >= moves.Count)
+        {
+            moveIndex = moves.Count - 1;
+            fraction = 1;
+        }
+        if (fraction >= 1)
+        {
+            moveIndex++;
+            fraction = 0;
+        }
+
+        // Behind what is already cut, or a saved state ahead of it (taken over from before an edit):
+        // go to the nearest saved state before the target.
+        var (at, saved) = _saved.Last(kv => kv.Key <= moveIndex);
+        if (moveIndex < _done || (moveIndex == _done && fraction < _partial) || at > _done)
+        {
+            Current.CopyFrom(saved);
+            _done = at;
+            _partial = 0;
+        }
+
+        while (_done < moveIndex)
+        {
+            CutMove(_done, 1);
+            _done++;
+            _partial = 0;
+            if (_done % _checkpointEvery == 0 && !_saved.ContainsKey(_done) && _saved.Count <= _maxSaved * 2)
+                _saved[_done] = Current.Clone();
+        }
+        if (fraction > _partial && _done < moves.Count)
+        {
+            CutMove(_done, fraction);
+            _partial = fraction;
+        }
+    }
+
+    private CutResult CutMove(int index, double fraction)
+    {
+        var move = _toolpath.Moves[index];
+        if (move.NotCutting)
+            return default;
+        return WireTaperCut.Cut(Current, _toolpath, index, _operation[index], fraction);
+    }
+
+    /// <summary>The whole program at once: the finished part, and the rapids, shanks and holders that met material.</summary>
+    public static (Heightmap Result, IReadOnlyList<Collision> Collisions) RunAll(
+        Toolpath toolpath, StockBox stock, int maxCellsPerSide = Heightmap.DefaultMaxCellsPerSide,
+        CancellationToken cancel = default)
+    {
+        var run = Run(toolpath, stock, maxCellsPerSide, cancel);
+        return (run.Result, run.Collisions);
+    }
+
+    /// <summary>Memory for the states saved along a run, so that an edit is cut again only from where it changes.</summary>
+    public const long SavedBytes = 160L * 1024 * 1024;
+
+    /// <summary>
+    /// The whole program at once, as <see cref="RunAll"/>. With the run of the program before an edit, the
+    /// moves up to the first one that changed are not cut again: the run goes on from the last state saved
+    /// before it (an edit near the end of a long program costs only the end).
+    /// </summary>
+    public static StockRun Run(Toolpath toolpath, StockBox stock, int maxCellsPerSide = Heightmap.DefaultMaxCellsPerSide,
+        CancellationToken cancel = default, StockRun? previous = null)
+    {
+        var operation = OperationOfMoves(toolpath);
+        var collisions = new List<Collision>();
+        var saved = new SortedList<int, (Heightmap Map, int Collisions)>();
+        Heightmap? map = null;
+        int start = 0;
+
+        if (previous is not null && previous.Stock == stock && previous.Cells == maxCellsPerSide)
+        {
+            int same = FirstDifference(previous.Toolpath, previous.Operations, toolpath, operation);
+            // The last saved state at or before the first change (the saved maps are never changed: copied on use).
+            foreach (var (at, state) in previous.Saved)
+            {
+                if (at > same)
+                    break;
+                saved[at] = state;
+                start = at;
+            }
+            if (start > 0)
+            {
+                map = saved[start].Map.Clone();
+                // Collisions before it stay, with the line numbers of the program as it is now.
+                for (int k = 0; k < saved[start].Collisions; k++)
+                {
+                    var c = previous.Collisions[k];
+                    collisions.Add(c with { Line = toolpath.Moves[c.MoveIndex].Line });
+                }
+            }
+            else
+            {
+                saved.Clear();
+            }
+        }
+        map ??= new Heightmap(stock, maxCellsPerSide);
+
+        // As many saved states as fit the memory, spread over the program.
+        long bytes = Math.Max(1, map.Bytes);
+        int count = (int)Math.Clamp(SavedBytes / bytes, 2, 64);
+        int every = Math.Max(1, toolpath.Moves.Count / count);
+
+        void Report(int index, Move move, CollisionKind kind, double depth)
+        {
+            if (depth < CollisionTolerance)
+                return;
+            // The same line and kind among the last three is one collision (only those: a full scan is slow
+            // on a program that runs through the material at rapid all along).
+            for (int k = collisions.Count - 1; k >= Math.Max(0, collisions.Count - 3); k--)
+            {
+                if (collisions[k].Line == move.Line && collisions[k].Kind == kind)
+                {
+                    collisions[k] = collisions[k] with { Depth = Math.Max(collisions[k].Depth, depth) };
+                    return;
+                }
+            }
+            collisions.Add(new Collision(index, move.Line, kind, depth, move.Tool));
+        }
+
+        for (int i = start; i < toolpath.Moves.Count; i++)
+        {
+            if ((i & 63) == 0)
+                cancel.ThrowIfCancellationRequested();
+            if (i > start && i % every == 0 && saved.Count < count + 2)
+                saved[i] = (map.Clone(), collisions.Count);
+            var move = toolpath.Moves[i];
+            if (move.NotCutting)
+                continue;
+            var result = WireTaperCut.Cut(map, toolpath, i, operation[i]);
+            if (move.IsRapid)
+                Report(i, move, CollisionKind.Rapid, result.Deepest);
+            Report(i, move, CollisionKind.Shank, result.Shank);
+            Report(i, move, CollisionKind.Holder, result.Holder);
+        }
+        return new StockRun(map, collisions, toolpath, operation, stock, maxCellsPerSide, saved, start);
+    }
+
+    /// <summary>
+    /// The index of the first tool-centre move that cuts differently in the new program: another path, tool or
+    /// operation. Line numbers do not count (a line added above a move does not change its cut).
+    /// </summary>
+    internal static int FirstDifference(Toolpath before, byte[] beforeOperations, Toolpath after, byte[] afterOperations)
+    {
+        int n = Math.Min(before.Moves.Count, after.Moves.Count);
+        for (int i = 0; i < n; i++)
+        {
+            var a = before.Moves[i];
+            var b = after.Moves[i];
+            if (a.Kind != b.Kind || a.Start != b.Start || a.End != b.End || a.NotCutting != b.NotCutting || a.Frame != b.Frame
+                || (a.IsArc && (a.Center != b.Center || a.Plane != b.Plane)) || a.Taper != b.Taper
+                || ((before.TaperPath ?? after.TaperPath) is not null && !SameOther(i))
+                || beforeOperations[i] != afterOperations[i] || before.ToolFor(a) != after.ToolFor(b))
+                return i;
+        }
+        return n;
+
+        // The wire's other end runs the same way.
+        bool SameOther(int index) => before.Wire?.TableToProgram == after.Wire?.TableToProgram && before.Wire?.TableToNext == after.Wire?.TableToNext
+            && before.OtherMoves(index).Select(MoveFace.Of).SequenceEqual(after.OtherMoves(index).Select(MoveFace.Of));
+    }
+
+    /// <summary>Operation number of each tool-centre move (capped at 255 for the per-cell mark).</summary>
+    internal static byte[] OperationOfMoves(Toolpath toolpath)
+    {
+        var result = new byte[toolpath.Moves.Count];
+        foreach (var op in toolpath.Operations)
+        {
+            byte number = (byte)Math.Min(op.Number, 255);
+            for (int i = Math.Max(op.FirstMove, 0); i <= op.LastMove && i < result.Length; i++)
+                result[i] = number;
+        }
+        return result;
+    }
+}
+
+/// <summary>
+/// The result of <see cref="MaterialSimulation.Run"/>: the finished stock and its collisions, and what the
+/// next run after an edit needs to start part of the way in.
+/// </summary>
+public sealed class StockRun
+{
+    internal StockRun(Heightmap result, IReadOnlyList<Collision> collisions, Toolpath toolpath, byte[] operations,
+        StockBox stock, int cells, SortedList<int, (Heightmap Map, int Collisions)> saved, int reusedMoves)
+    {
+        Result = result;
+        Collisions = collisions;
+        Toolpath = toolpath;
+        Operations = operations;
+        Stock = stock;
+        Cells = cells;
+        Saved = saved;
+        ReusedMoves = reusedMoves;
+    }
+
+    public Heightmap Result { get; }
+
+    public IReadOnlyList<Collision> Collisions { get; }
+
+    /// <summary>How many moves were taken over from the run before the edit instead of being cut again.</summary>
+    public int ReusedMoves { get; }
+
+    internal Toolpath Toolpath { get; }
+    internal byte[] Operations { get; }
+    internal StockBox Stock { get; }
+    internal int Cells { get; }
+    internal SortedList<int, (Heightmap Map, int Collisions)> Saved { get; }
+}

@@ -1,0 +1,250 @@
+using System.Diagnostics;
+using System.Globalization;
+using System.IO;
+using System.Net.Http;
+using System.Reflection;
+using System.Windows;
+using CutSight.Core.Updates;
+
+namespace CutSight.App;
+
+/// <summary>Updates, in the Settings card: looks for a newer version, puts it in place and starts it.</summary>
+public partial class ViewerControl
+{
+    internal const string Updated = "--updated", UpdatedPlugin = "--updated-plugin";
+
+    private static readonly RunningBuild Running = ReadRunning();
+    private static readonly HttpClient Http = new() { Timeout = TimeSpan.FromMinutes(10) };
+
+    private readonly UpdateClient _updates = new(Http);
+    private Release? _update;
+    private LocalText? _updateText;
+    private CancellationTokenSource? _updateCancel;
+    private bool _updateFailed;
+    private Task<bool>? _installing; // files being exchanged: not to be stopped half way
+
+    private static RunningBuild ReadRunning()
+    {
+        var assembly = Assembly.GetExecutingAssembly();
+        // "0.3.0+commit", written by the build when it knows the commit.
+        string? commit = assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion.Split('+').ElementAtOrDefault(1);
+        string? made = assembly.GetCustomAttributes<AssemblyMetadataAttribute>().FirstOrDefault(a => a.Key == "Made")?.Value;
+        return new RunningBuild(assembly.GetName().Version ?? new Version(0, 0, 0), commit,
+            DateTimeOffset.TryParse(made, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out var time) ? time : null);
+    }
+
+    private async void LookForUpdateAtStart()
+    {
+        var installer = new UpdateInstaller(AppContext.BaseDirectory);
+        // The files of the version before, which may still be ending.
+        for (int i = 0; i < 5 && (await Task.Run(installer.CleanUp)).Count > 0; i++)
+            await Task.Delay(TimeSpan.FromSeconds(2));
+        if (!_settings.FindUpdates || DateTimeOffset.Now - _settings.UpdatesAsked < TimeSpan.FromDays(1))
+            return;
+        await FindUpdate(quiet: true);
+    }
+
+    /// <param name="quiet">Not asked for by the user: without a network nothing is said.</param>
+    private async Task FindUpdate(bool quiet)
+    {
+        if (_updateCancel is not null)
+            return;
+        using var cancel = _updateCancel = new CancellationTokenSource();
+        var channel = _settings.UpdateChannel;
+        if (!quiet)
+            Say("Looking for a newer version…");
+        try
+        {
+            _update = await _updates.FindAsync(channel, Running, cancel.Token);
+            _settings.UpdatesAsked = DateTimeOffset.Now;
+            SaveSettings();
+            if (_update is not null)
+                _updateText = Describe(_update);
+            else if (!quiet)
+                _updateText = "This is the newest version.";
+            _updateFailed = false;
+        }
+        catch (OperationCanceledException) when (cancel.IsCancellationRequested)
+        {
+            _updateText = null;
+        }
+        catch (Exception ex) when (ex is HttpRequestException or IOException or OperationCanceledException or System.Text.Json.JsonException)
+        {
+            if (!quiet)
+                Fail($"The list of versions could not be read from GitHub. {ex.Reason()}");
+        }
+        finally
+        {
+            _updateCancel = null;
+        }
+        ShowUpdate();
+
+        static LocalText Describe(Release release)
+        {
+            if (release.Version is { } version && !release.IsTest)
+                return $"There is a newer version, {version.ToString(3)}.";
+            return $"There is a newer test build, from {release.Made.LocalDateTime:g}.";
+        }
+    }
+
+    private async void Update_Click(object sender, RoutedEventArgs e)
+    {
+        if (_updateCancel is { } running)
+        {
+            running.Cancel();
+            return;
+        }
+        if (_update is null)
+        {
+            await FindUpdate(quiet: false);
+            return;
+        }
+        await InstallUpdate(_update);
+    }
+
+    private async Task InstallUpdate(Release release)
+    {
+        var installer = new UpdateInstaller(AppContext.BaseDirectory);
+        if (UpdateFeed.FileFor(release, installer.SelfContained) is not { } file)
+        {
+            Fail("This version has no file for this installation.");
+            ShowUpdate();
+            return;
+        }
+        using var cancel = _updateCancel = new CancellationTokenSource();
+        string package = Path.Combine(Path.GetTempPath(), $"CutSight-{Guid.NewGuid():N}.zip");
+        try
+        {
+            Say($"Downloading {file.Size / 1048576.0:0} MB…");
+            UpdateProgress.Value = 0;
+            bool plugin;
+            await using (var zip = new FileStream(package, FileMode.CreateNew, FileAccess.ReadWrite, FileShare.None, 1 << 16, FileOptions.DeleteOnClose | FileOptions.Asynchronous))
+            {
+                await _updates.DownloadAsync(file, zip, new Progress<double>(done => UpdateProgress.Value = done), cancel.Token);
+                _installing = Task.Run(() => installer.Install(zip), CancellationToken.None);
+                Say("Putting the new version in place…");
+                plugin = await _installing;
+            }
+            await Restart(plugin);
+            return;
+        }
+        catch (OperationCanceledException) when (cancel.IsCancellationRequested)
+        {
+            _updateText = "Not updated.";
+        }
+        catch (UnauthorizedAccessException)
+        {
+            Fail("The folder of CutSight cannot be written without administrator rights. Download the version from its page and copy it there.");
+        }
+        catch (Exception ex) when (ex is UpdateException or HttpRequestException or IOException or OperationCanceledException or InvalidDataException)
+        {
+            Fail($"Not updated; this version stays. {ex.Reason()}");
+        }
+        finally
+        {
+            _updateCancel = null;
+            _installing = null;
+        }
+        ShowUpdate();
+    }
+
+    internal bool IsInstalling => _installing is { IsCompleted: false };
+
+    /// <summary>The viewer closes: a download is given up, an exchange of files is finished first.</summary>
+    private async Task EndUpdate()
+    {
+        if (_installing is null)
+        {
+            _updateCancel?.Cancel();
+            return;
+        }
+        await Task.WhenAny(_installing);
+    }
+
+    /// <summary>Starts the new version where this one is, with the same program, and ends this one.</summary>
+    private async Task Restart(bool plugin)
+    {
+        var start = new ProcessStartInfo(Path.Combine(AppContext.BaseDirectory, "CutSight.exe")) { UseShellExecute = false };
+        var app = (App)Application.Current;
+        if (app.Dock != IntPtr.Zero)
+        {
+            start.ArgumentList.Add("--dock");
+            start.ArgumentList.Add(app.Dock.ToInt64().ToString(CultureInfo.InvariantCulture));
+        }
+        start.ArgumentList.Add(plugin ? UpdatedPlugin : Updated);
+        if (!_bridge.IsConnected && _path is not null && File.Exists(_path)) // Notepad++ sends its program by itself
+            start.ArgumentList.Add(_path);
+        await DisposeAsync(); // the settings are saved and the link with Notepad++ is free before the new viewer starts
+        try
+        {
+            Process.Start(start)?.Dispose();
+        }
+        catch (System.ComponentModel.Win32Exception ex)
+        {
+            Fail($"The new version is in place, but it did not start. {ex.Reason()}");
+            _update = null;
+            ShowUpdate();
+            return;
+        }
+        app.Shutdown();
+    }
+
+    /// <summary>The first start after an update.</summary>
+    internal void ShowUpdated(bool plugin)
+    {
+        _updateText = plugin
+            ? (LocalText)$"CutSight is now version {Running.Version.ToString(3)}. Start Notepad++ again when you can, for its new plugin."
+            : $"CutSight is now version {Running.Version.ToString(3)}.";
+        ShowUpdate();
+        Loaded += (_, _) => Dispatcher.BeginInvoke(() => SettingsPopup.IsOpen = true, System.Windows.Threading.DispatcherPriority.ApplicationIdle);
+    }
+
+    private void Say(LocalText text)
+    {
+        _updateText = text;
+        _updateFailed = false;
+        ShowUpdate();
+    }
+
+    private void Fail(LocalText text)
+    {
+        _updateText = text;
+        _updateFailed = true;
+    }
+
+    private void ShowUpdate()
+    {
+        bool busy = _updateCancel is not null;
+        UpdateText.Text = _updateText?.Local ?? "";
+        UpdateText.Foreground = _updateFailed ? System.Windows.Media.Brushes.Salmon : Foreground;
+        UpdateText.Visibility = _updateText is null ? Visibility.Collapsed : Visibility.Visible;
+        UpdateProgress.Visibility = busy && _update is not null ? Visibility.Visible : Visibility.Collapsed;
+        UpdateButton.IsEnabled = _installing is null;
+        UpdateButton.Content = busy ? T("Cancel") : _update is not null ? T("Update and restart") : T("Look now");
+        UpdateDot.Visibility = _update is not null ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    private void Channel_Click(object sender, RoutedEventArgs e)
+    {
+        var channel = sender == TestChannel ? UpdateChannel.Test : UpdateChannel.Stable;
+        if (_settings.UpdateChannel == channel)
+            return;
+        _settings.UpdateChannel = channel;
+        _settings.UpdatesAsked = null;
+        SaveSettings();
+        if (_updateCancel is not null)
+            return; // the one that is running is finished first
+        _update = null;
+        _updateText = null;
+        ShowUpdate();
+    }
+
+    private void FindUpdates_Click(object sender, RoutedEventArgs e)
+    {
+        _settings.FindUpdates = FindUpdatesCheck.IsChecked == true;
+        SaveSettings();
+    }
+
+    private void Versions_Click(object sender, RoutedEventArgs e) =>
+        Process.Start(new ProcessStartInfo(UpdateClient.Page) { UseShellExecute = true })?.Dispose();
+}

@@ -1,0 +1,428 @@
+using System.Globalization;
+using System.IO;
+using System.Text.Encodings.Web;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using System.Text.RegularExpressions;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
+using CutSight.App.Rendering;
+using CutSight.Core.GCode;
+using CutSight.Core.Geometry;
+using CutSight.Core.Remote;
+using OpenTK.Graphics.OpenGL4;
+using Image = System.Windows.Controls.Image;
+using PixelFormat = OpenTK.Graphics.OpenGL4.PixelFormat;
+
+namespace CutSight.App;
+
+/// <summary>What an AI program on this computer asks of the viewer (see <see cref="ViewerTools"/>), when the settings allow it.</summary>
+public partial class ViewerControl
+{
+    private const int MessagesAtOnce = 200, LinesAtOnce = 500;
+    private const long LargestProgram = 64L << 20;
+    private const double LargestPicture = 1920;
+    private static readonly TimeSpan ReadingTime = TimeSpan.FromSeconds(90);
+
+    private static readonly JsonSerializerOptions Readable = new() { WriteIndented = true, Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
+
+    private RemoteServer? _remote;
+    private bool _frameWanted;
+    private BitmapSource? _frame;
+
+    /// <summary>Listens or stops, as the settings say.</summary>
+    private async Task UpdateRemote()
+    {
+        if (_settings.AllowTools == (_remote is not null) || _settings.Temporary)
+            return;
+        if (_settings.AllowTools)
+        {
+            _remote = new RemoteServer(RemoteServer.PipeName, request => Dispatcher.InvokeAsync(() => RunTool(request)).Task.Unwrap());
+            return;
+        }
+        await EndRemote();
+    }
+
+    private async Task EndRemote()
+    {
+        var remote = _remote;
+        _remote = null;
+        if (remote is not null)
+            await remote.DisposeAsync();
+    }
+
+    private async void AllowTools_Click(object sender, RoutedEventArgs e)
+    {
+        _settings.AllowTools = AllowToolsCheck.IsChecked == true;
+        SaveSettings();
+        CopyToolsButton.IsEnabled = _settings.AllowTools;
+        await UpdateRemote();
+    }
+
+    /// <summary>The entry that programs such as Claude Desktop have in their list of MCP servers.</summary>
+    private void CopyTools_Click(object sender, RoutedEventArgs e)
+    {
+        var entry = new JsonObject
+        {
+            ["mcpServers"] = new JsonObject
+            {
+                ["cutsight"] = new JsonObject { ["command"] = Path.Combine(AppContext.BaseDirectory, "CutSight.exe"), ["args"] = new JsonArray(App.ToolsArgument) },
+            },
+        };
+        try
+        {
+            Clipboard.SetText(entry.ToJsonString(Readable));
+            CopyToolsText.Text = T("Copied. Paste it in the MCP settings of the AI program, then start that program again.");
+        }
+        catch (System.Runtime.InteropServices.COMException)
+        {
+            CopyToolsText.Text = T("The clipboard is in use by another program. Try again.");
+        }
+        CopyToolsText.Visibility = Visibility.Visible;
+    }
+
+    private async Task<RemoteAnswer> RunTool(RemoteRequest request)
+    {
+        if (request.Tool == ViewerTools.Open)
+        {
+            if (OpenForTool(request.Text("path")) is { } problem)
+                return RemoteAnswer.Fail(problem);
+        }
+        if (!await WhenReady())
+            return RemoteAnswer.Fail("CutSight is still reading the program or cutting its stock. Try again in a moment.");
+        return request.Tool switch
+        {
+            ViewerTools.Status or ViewerTools.Open => Json(StatusForTool()),
+            ViewerTools.Messages => MessagesForTool(request),
+            ViewerTools.Lines => LinesForTool(request),
+            ViewerTools.Operations => Json(OperationsForTool()),
+            ViewerTools.Simulate => SimulateForTool(request),
+            ViewerTools.Show => await ShowForTool(request),
+            ViewerTools.Screenshot => PictureForTool(view: request.Text("what") == "view"),
+            _ => RemoteAnswer.Fail("This version of CutSight does not have the tool."),
+        };
+    }
+
+    private static RemoteAnswer Json(JsonNode node) => new(node.ToJsonString(Readable));
+
+    /// <summary>The program is read and its stock cut.</summary>
+    private async Task<bool> WhenReady()
+    {
+        long end = Environment.TickCount64 + (long)ReadingTime.TotalMilliseconds;
+        while (_parseCancel is not null || (_stock is not null && _finalStock is null))
+        {
+            if (Environment.TickCount64 > end)
+                return false;
+            await Task.Delay(50);
+        }
+        return true;
+    }
+
+    /// <summary>
+    /// Opens a program for a tool; returns why not. Only files that are NC programs by their name: what is opened can be read by the AI
+    /// program, which must not reach other files of the user in this way.
+    /// </summary>
+    private string? OpenForTool(string? path)
+    {
+        if (path is null || !Path.IsPathFullyQualified(path) || path.StartsWith(@"\\", StringComparison.Ordinal) || path.StartsWith("//", StringComparison.Ordinal))
+            return @"Give the full path with the drive, such as C:\NC\O1001.nc. The person can open files of the network in CutSight.";
+        string extension = Path.GetExtension(path).ToLowerInvariant();
+        bool program = extension.Length == 0 ? NumberedProgram().IsMatch(Path.GetFileName(path))
+            : extension != ".txt" && ProgramExtensions.Contains(extension);
+        if (!program)
+            return "Only files that are NC programs by their name can be opened this way. The person can open others in CutSight.";
+        try
+        {
+            var file = new FileInfo(path);
+            if (!file.Exists)
+                return "There is no such file.";
+            if (file.Length > LargestProgram)
+                return "The file is too large.";
+            OpenProgram(path);
+            return null;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return "The file could not be read: " + ex.Message;
+        }
+    }
+
+    /// <summary>A program without an extension, as controls name them: O1001, 1001.</summary>
+    [GeneratedRegex(@"^[O%]?\d+$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex NumberedProgram();
+
+    private JsonNode StatusForTool()
+    {
+        var status = new JsonObject
+        {
+            ["cutsight"] = Running.Version.ToString(3),
+            ["notepadPlusPlus"] = _bridge.IsConnected ? "connected" : "not connected",
+            ["program"] = _path is { Length: > 0 } ? _path : _text is null ? null : "not saved",
+        };
+        if (_text is null)
+        {
+            status["note"] = _documentTooLarge ? "The document is too large to be read." : "No program is open.";
+            return status;
+        }
+        var messages = AllMessages().ToList();
+        status["control"] = ControlChoice.ReadAs(_toolpath);
+        status["kind"] = _toolpath.IsWireEdm ? "wire EDM" : "mill";
+        status["programUnits"] = _toolpath.InchUnits ? "inch" : "mm";
+        status["lines"] = _toolpath.LineCount;
+        status["moves"] = _toolpath.Moves.Count;
+        status["machiningSeconds"] = Round(_timeline.TotalSeconds);
+        status["pathMm"] = _toolpath.Bounds.IsEmpty ? null : Box(_toolpath.Bounds.Min, _toolpath.Bounds.Max);
+        status["messages"] = new JsonObject
+        {
+            ["errors"] = messages.Count(m => m.Severity == DiagnosticSeverity.Error),
+            ["warnings"] = messages.Count(m => m.Severity == DiagnosticSeverity.Warning),
+            ["info"] = messages.Count(m => m.Severity == DiagnosticSeverity.Info),
+        };
+        if (_stock is { } stock)
+        {
+            var box = Box(stock.Min, stock.Max);
+            box["shape"] = stock.Shape.ToString().ToLowerInvariant();
+            box["from"] = StockIsManual ? "set by the person" : Core.Machining.StockBox.FromProgram(_toolpath) is null || StockIsFitted ? "estimated from the path" : "the program";
+            box["shown"] = StockCheck.IsChecked == true;
+            status["stockMm"] = box;
+        }
+        status["simulation"] = SimulationForTool();
+        return status;
+    }
+
+    private static JsonObject Box(Vec3 min, Vec3 max) => new() { ["min"] = Point(min), ["max"] = Point(max) };
+
+    private static JsonArray Point(Vec3 p) => new(Round(p.X), Round(p.Y), Round(p.Z));
+
+    /// <summary>A number for JSON, which has none for infinity.</summary>
+    private static JsonNode? Round(double value) => double.IsFinite(value) ? JsonValue.Create(Math.Round(value, 4)) : null;
+
+    private JsonObject SimulationForTool()
+    {
+        if (!_simActive || _timeline.MoveCount == 0)
+            return new JsonObject { ["on"] = false };
+        var position = _timeline.Locate(_simTime);
+        var move = _toolpath.Moves[Math.Max(position.MoveIndex, 0)];
+        var operation = _toolpath.Operations.FirstOrDefault(o => position.MoveIndex >= o.FirstMove && position.MoveIndex <= o.LastMove);
+        return new JsonObject
+        {
+            ["on"] = true,
+            ["playing"] = _playing,
+            ["seconds"] = Round(_simTime),
+            ["line"] = move.Line + 1,
+            ["text"] = LineText(move.Line),
+            ["positionMm"] = Point(position.Position),
+            ["operation"] = operation?.Number,
+            ["machine"] = MachineReadout.Text,
+        };
+    }
+
+    private IEnumerable<Diagnostic> AllMessages() => _toolpath.Diagnostics.Concat(_stockMessages).Concat(_fixtureMessages);
+
+    private RemoteAnswer MessagesForTool(RemoteRequest request)
+    {
+        var least = request.Text("least") switch
+        {
+            "error" => DiagnosticSeverity.Error,
+            "warning" => DiagnosticSeverity.Warning,
+            _ => DiagnosticSeverity.Info,
+        };
+        var messages = AllMessages().Where(m => m.Severity >= least).OrderByDescending(m => m.Severity).ThenBy(m => m.Line).ToList();
+        int skip = Math.Max(0, request.Whole("skip") ?? 0);
+        return Json(new JsonObject
+        {
+            ["total"] = messages.Count,
+            ["messages"] = new JsonArray([.. messages.Skip(skip).Take(MessagesAtOnce).Select(m => new JsonObject
+            {
+                ["line"] = m.Line >= 0 ? m.Line + 1 : null,
+                ["severity"] = m.Severity.ToString().ToLowerInvariant(),
+                ["kind"] = m.Kind == DiagnosticKind.General ? null : m.Kind.ToString(),
+                ["text"] = m.Message,
+            })]),
+        });
+    }
+
+    private string[]? _toolLines;
+    private string? _toolLinesOf;
+
+    /// <summary>The lines of the program, split once for each text.</summary>
+    private string[] ProgramLines()
+    {
+        if (_toolLines is null || !ReferenceEquals(_toolLinesOf, _text))
+            (_toolLinesOf, _toolLines) = (_text, _text?.Split('\n') ?? []);
+        return _toolLines;
+    }
+
+    private string? LineText(int line) => line >= 0 && line < ProgramLines().Length ? ProgramLines()[line].TrimEnd('\r') : null;
+
+    private RemoteAnswer LinesForTool(RemoteRequest request)
+    {
+        int count = ProgramLines().Length;
+        if (request.Whole("first") is not int first || request.Whole("last") is not int last || first < 1 || last < first)
+            return RemoteAnswer.Fail("Give first and last, counted from 1.");
+        if (first > count)
+            return RemoteAnswer.Fail($"The program has {count} lines.");
+        last = (int)Math.Min(Math.Min((long)last, first + LinesAtOnce - 1L), count);
+        return new RemoteAnswer(string.Join('\n', Enumerable.Range(first, last - first + 1).Select(n => $"{n}\t{LineText(n - 1)}")));
+    }
+
+    private JsonArray OperationsForTool() => new([.. _toolpath.Operations.Select((operation, i) =>
+    {
+        var (first, last) = Core.Toolpaths.Operation.LinesOf(_toolpath.Operations, i, _toolpath.ProgrammedMoves);
+        var tool = _toolpath.Tools.GetValueOrDefault(operation.Tool);
+        double seconds = operation.FirstMove < 0 ? 0 : _timeline.StartOf(operation.LastMove + 1) - (operation.FirstMove == 0 ? 0 : _timeline.StartOf(operation.FirstMove));
+        return (JsonNode)new JsonObject
+        {
+            ["number"] = operation.Number,
+            [_toolpath.IsWireEdm ? "offset" : "tool"] = operation.Tool,
+            ["shape"] = tool?.ShapeName.English,
+            [_toolpath.IsWireEdm ? "cutWidthMm" : "diameterMm"] = tool is null ? null : Round(tool.Diameter),
+            ["comment"] = tool?.Description,
+            ["firstLine"] = first + 1,
+            ["lastLine"] = last + 1,
+            ["seconds"] = Round(seconds),
+            ["feedMm"] = Round(operation.FeedLength),
+            ["rapidMm"] = Round(operation.RapidLength),
+            ["hidden"] = _renderer.HiddenOperations.Contains(operation.Number),
+        };
+    })]);
+
+    private RemoteAnswer SimulateForTool(RemoteRequest request)
+    {
+        if (_timeline.MoveCount == 0)
+            return RemoteAnswer.Fail("There is no program with moves.");
+        Pause();
+        if (request.Whole("line") is int line)
+        {
+            var moves = _toolpath.MovesOnLine(line - 1);
+            if (moves.Count == 0)
+            {
+                int next = _toolpath.Moves.Where(m => m.Line >= line).Select(m => m.Line).DefaultIfEmpty(-1).Min();
+                return RemoteAnswer.Fail($"Line {line} makes no move." + (next < 0 ? "" : $" The next one that does is line {next + 1}."));
+            }
+            int last = moves[0]; // a line of a subprogram or a loop runs more than once: its first time
+            foreach (int move in moves.Skip(1).TakeWhile((move, i) => move == moves[i] + 1))
+                last = move;
+            JumpTo(EndOf(last));
+        }
+        else if (request.Number("seconds") is double seconds)
+        {
+            JumpTo(seconds);
+        }
+        else
+        {
+            switch (request.Text("to"))
+            {
+                case "start": JumpTo(0); break;
+                case "end": JumpTo(_timeline.TotalSeconds); break;
+                case "next": StepForward(); break;
+                case "previous": StepBack(); break;
+                case "off": StopSimulation(); break;
+                default: return RemoteAnswer.Fail("Give line, seconds or to.");
+            }
+        }
+        return Json(SimulationForTool());
+    }
+
+    private async Task<RemoteAnswer> ShowForTool(RemoteRequest request)
+    {
+        const float degree = MathF.PI / 180, level = 0, above = 89.9f * degree;
+        if (request.Text("view") is { } view)
+        {
+            (float Yaw, float Pitch)? from = view switch
+            {
+                "iso" => (-45 * degree, 35.264f * degree),
+                "top" => (-90 * degree, above),
+                "bottom" => (-90 * degree, -above),
+                "front" => (-90 * degree, level),
+                "back" => (90 * degree, level),
+                "right" => (0, level),
+                "left" => (180 * degree, level),
+                _ => null,
+            };
+            if (from is not { } at)
+                return RemoteAnswer.Fail("There is no such view.");
+            (_camera.Yaw, _camera.Pitch) = at;
+        }
+        if (request.Number("turn") is double turn)
+            _camera.Yaw = (float)Math.IEEERemainder(turn, 360) * degree;
+        if (request.Number("tilt") is double tilt)
+            _camera.Pitch = Math.Clamp((float)tilt * degree, -above, above);
+        if (request.Flag("stock") is bool stock && stock != (StockCheck.IsChecked == true))
+        {
+            StockCheck.IsChecked = stock;
+            StockCheck_Click(this, new RoutedEventArgs());
+            await WhenReady();
+        }
+        if (request.Text("view") is not null)
+            Fit();
+        View.InvalidateVisual();
+        if (request.Number("zoom") is double zoom && zoom > 0)
+        {
+            if (DrawFrame() is null) // the view is fitted when it is drawn
+                return NotDrawn;
+            _camera.Zoom((float)Math.Clamp(1 / zoom, 1e-3, 1e3), 0, 0, (float)ViewHost.ActualHeight);
+            View.InvalidateVisual();
+        }
+        return new RemoteAnswer(string.Create(CultureInfo.InvariantCulture,
+            $"Seen from turn {_camera.Yaw / degree:0.#}°, tilt {_camera.Pitch / degree:0.#}°; stock {(StockCheck.IsChecked == true ? "shown" : "hidden")}."));
+    }
+
+    private static RemoteAnswer NotDrawn => RemoteAnswer.Fail("The 3D view of CutSight has no room on the screen, so there is no picture.");
+
+    private RemoteAnswer PictureForTool(bool view)
+    {
+        if (DrawFrame() is not { } frame)
+            return NotDrawn;
+        if (view)
+            return new RemoteAnswer("", Png(frame));
+        // A picture of a control leaves out what the graphics card draws: the frame stands in its place meanwhile.
+        var panel = (Panel)View.Parent;
+        var image = new Image { Source = frame, Stretch = Stretch.Fill };
+        panel.Children.Insert(panel.Children.IndexOf(View) + 1, image);
+        try
+        {
+            UpdateLayout();
+            return new RemoteAnswer("", Png(PictureOf(this, Math.Min(1, LargestPicture / Math.Max(ActualWidth, ActualHeight)))));
+        }
+        finally
+        {
+            panel.Children.Remove(image);
+        }
+    }
+
+    /// <summary>Draws the 3D view and returns it, or null when there is no room for it on the screen.</summary>
+    private BitmapSource? DrawFrame()
+    {
+        if (View.ActualWidth < 1 || View.ActualHeight < 1)
+            return null;
+        (_frameWanted, _frame) = (true, null);
+        View.InvalidateVisual();
+        View.UpdateLayout(); // now: Windows asks for no frame while the window is minimised or covered
+        _frameWanted = false;
+        return _frame;
+    }
+
+    /// <summary>At the end of a frame, while its context is current: hands over what was drawn.</summary>
+    private void GiveFrame()
+    {
+        if (!_frameWanted)
+            return;
+        var area = new int[4];
+        GL.GetInteger(GetPName.Viewport, area);
+        int width = area[2], height = area[3], row = width * 4;
+        if (width < 1 || height < 1)
+            return;
+        var pixels = new byte[row * height];
+        GL.PixelStore(PixelStoreParameter.PackAlignment, 4);
+        GL.ReadPixels(area[0], area[1], width, height, PixelFormat.Bgra, PixelType.UnsignedByte, pixels);
+        var upright = new byte[pixels.Length]; // OpenGL starts at the bottom
+        for (int y = 0; y < height; y++)
+            System.Buffer.BlockCopy(pixels, y * row, upright, (height - 1 - y) * row, row);
+        var picture = BitmapSource.Create(width, height, 96, 96, PixelFormats.Bgr32, null, upright, row);
+        picture.Freeze();
+        _frame = picture;
+    }
+}

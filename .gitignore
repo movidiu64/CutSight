@@ -1,0 +1,29 @@
+# Build output
+/target/
+/dist/
+/build/
+/out/
+node_modules/
+
+# Local settings and secrets
+.env
+.env.*
+!.env.example
+
+# Editors and operating systems
+.vscode/
+.idea/
+*.swp
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# .NET and C++ build output
+bin/
+obj/
+TestResults/
+.vs/
+*.user
+*.suo
+/build-*/
+CMakeUserPresets.json
