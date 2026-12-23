@@ -119,6 +119,11 @@ public class RapidPathTests
         Assert.Equal(CheckState.Error, Listed(RapidShape.EachAxis).State);
         Assert.Equal(CheckState.Warning, Listed(null).State);
         Assert.Contains("each axis", Listed(null).Note!.English);
+        // Clear of it: the list says how close it was, and goes there.
+        var clear = Run(PastTheClamp, RapidShape.Straight);
+        var check = ProgramChecks.Find(clear, new CheckInput { FixtureChosen = true, FixtureHits = [], FixturePasses = FixtureClearance.Find(clear, mesh) }).Single(c => c.Name.English.Contains("fixture"));
+        Assert.Matches(@"^no contact, closest T1 at 1\d(\.\d+)? mm on line 8, stick-out given for all tools$", check.Note!.English);
+        Assert.Equal(7, check.Line);
     }
 
     // The same with a boss that is left standing in the stock.

@@ -35,7 +35,7 @@ An AI program on the same computer, such as Claude Desktop or Claude Code, can u
 | `measure_program` | What a line describes: start, end, length, angle, radius, diameter, centre; or the distance between two lines |
 | `holes` | Where a tool goes straight down: X, Y, depth, and each tool that goes there |
 | `measure_stock` | The stock at X, Y: its height and depth there, the width of the pocket, slot or wall, the diameter of a round hole or boss |
-| `compare` | The stock against a part (STL) or the stock of another program: how much is the same, too deep or left, and the worst places |
+| `compare` | The stock against a part (STL) or the stock of another program: how much is the same, too deep or left, and the worst places; with another program also what changed for each tool |
 | `screenshot` | A picture of the CutSight window or of the 3D view, and of nothing else on the screen |
 
 Lines are counted from 1 and lengths are millimetres, also for inch programs.

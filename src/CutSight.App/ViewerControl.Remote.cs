@@ -12,6 +12,7 @@ using CutSight.App.Rendering;
 using CutSight.Core.Analysis;
 using CutSight.Core.GCode;
 using CutSight.Core.Geometry;
+using CutSight.Core.Machining;
 using CutSight.Core.Remote;
 using OpenTK.Graphics.OpenGL4;
 using Image = System.Windows.Controls.Image;
@@ -385,9 +386,15 @@ public partial class ViewerControl
             return RemoteAnswer.Fail(_otherProblem?.English ?? "The comparison is not ready. Try again in a moment.");
         double tolerance = request.Number("tolerance") is double t and >= 0 ? t : CompareToleranceMm();
         var answer = Measurements.Comparison(with.Compare(map, tolerance), tolerance, map.Cell);
-        answer.Insert(0, "with", _part is not null ? _partName : Path.GetFileName(_otherPath));
+        answer.Insert(0, "with", _part is not null ? _partName : _otherVersion?.English ?? Path.GetFileName(_otherPath));
         if (_part is null && _otherProblem is { } note)
             answer["note"] = note.English;
+        if (_part is null && _otherToolpath is { } before)
+        {
+            var (now, fixture) = (_toolpath, _fixture);
+            answer["changes"] = Measurements.Changes(await Task.Run(() => fixture is null ? ProgramChanges.Find(before, now)
+                : ProgramChanges.Find(before, now, FixtureClearance.Find(before, fixture), FixtureClearance.Find(now, fixture))));
+        }
         return Json(answer);
     }
 

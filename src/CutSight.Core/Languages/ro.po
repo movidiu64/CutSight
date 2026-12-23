@@ -2975,6 +2975,62 @@ msgstr "Mișcări incrementale (G91) după început: {0}, liniile {1}. Verifică
 msgid "{0} line(s) after the end of the program are never run (no call reaches them), lines {1}."
 msgstr "Linii după sfârșitul programului, care nu se execută niciodată (nu ajunge niciun apel la ele): {0}, liniile {1}."
 
+# ---- ProgramChanges.cs
+
+msgid "wire EDM here, milling there"
+msgstr "electroeroziune cu fir aici, frezare acolo"
+
+msgid "milling here, wire EDM there"
+msgstr "frezare aici, electroeroziune cu fir acolo"
+
+msgid "order {0} → {1}"
+msgstr "ordinea {0} → {1}"
+
+msgid "inches here, millimetres there"
+msgstr "inch aici, milimetri acolo"
+
+msgid "millimetres here, inches there"
+msgstr "milimetri aici, inch acolo"
+
+msgid "time {0} → {1}"
+msgstr "timp {0} → {1}"
+
+msgid "only in the other program"
+msgstr "numai în celălalt program"
+
+msgid "only in this program"
+msgstr "numai în programul acesta"
+
+msgid "tool {0} → {1}"
+msgstr "scula {0} → {1}"
+
+msgid "flute length {0:0.###} → {1:0.###}, stick-out {2:0.###} → {3:0.###} {4}"
+msgstr "lungimea tăișului {0:0.###} → {1:0.###}, ieșirea {2:0.###} → {3:0.###} {4}"
+
+msgid "offset {0:0.####} → {1:0.####} {2}"
+msgstr "corecția {0:0.####} → {1:0.####} {2}"
+
+msgid "lowest Z {0:0.###} → {1:0.###}"
+msgstr "cel mai jos Z {0:0.###} → {1:0.###}"
+
+msgid "F {0} → {1}"
+msgstr "F {0} → {1}"
+
+msgid "S {0} → {1}"
+msgstr "S {0} → {1}"
+
+msgid "to the fixture {0:0.0##} → {1:0.0##} {2}"
+msgstr "până la dispozitiv {0:0.0##} → {1:0.0##} {2}"
+
+msgid "another path from line {0}: cut {1:0.#} → {2:0.#} {3}"
+msgstr "alt traseu de la linia {0}: așchiat {1:0.#} → {2:0.#} {3}"
+
+msgid "feed, speed or registers changed from line {0}"
+msgstr "avans, turație sau registre schimbate de la linia {0}"
+
+msgid "Ø{0:0.###} {1}{2}"
+msgstr "Ø{0:0.###} {1}{2}"
+
 # ---- ProgramChecks.cs
 
 msgid "Rapid moves through the stock"
@@ -3066,6 +3122,15 @@ msgstr "niciun dispozitiv ales (setarea semifabricatului)"
 
 msgid "the fixture could not be used: see Messages"
 msgstr "dispozitivul nu a putut fi folosit: vezi Mesaje"
+
+msgid "no contact, closest T{0} at {1:0.0##} {2} on line {3}"
+msgstr "niciun contact, cel mai aproape T{0} la {1:0.0##} {2} pe linia {3}"
+
+msgid "{0}, stick-out given for all tools"
+msgstr "{0}, ieșirea este dată la toate sculele"
+
+msgid "{0}, but stick-out assumed for {1}"
+msgstr "{0}, dar ieșirea este presupusă la {1}"
 
 msgid "Passes, offsets and start holes"
 msgstr "Treceri, corecții și găuri de start"
@@ -3812,6 +3877,24 @@ msgstr "Program cu care se compară"
 msgid "Shown before"
 msgstr "Folosite recent"
 
+msgid "This program as it is saved"
+msgstr "Programul acesta, cum este salvat"
+
+msgid "What you changed since"
+msgstr "Ce ai schimbat de atunci"
+
+msgid "{0}, as saved"
+msgstr "{0}, cum este salvat"
+
+msgid "This program as it was first shown"
+msgstr "Programul acesta, cum a fost prima dată"
+
+msgid "Before the changes made or loaded since"
+msgstr "Înainte de ce s-a schimbat sau încărcat de atunci"
+
+msgid "{0}, as first shown"
+msgstr "{0}, cum a fost prima dată"
+
 msgid "Compare with {0}"
 msgstr "Compară cu {0}"
 
@@ -3859,6 +3942,15 @@ msgstr "Semifabricatul lăsat de acest program față de cel lăsat de {0}, amâ
 
 msgid "Seen from above, cell by cell: the part in program coordinates (as exported from CAM). Undercuts are not compared."
 msgstr "Văzut de sus, celulă cu celulă: piesa în coordonatele programului (cum este exportată din CAM). Degajările de dedesubt nu se compară."
+
+msgid "Program"
+msgstr "Program"
+
+msgid "Nothing: every tool makes the same moves with the same feeds and speeds."
+msgstr "Nimic: fiecare sculă face aceleași mișcări, cu aceleași avansuri și turații."
+
+msgid "The same as before: {0}"
+msgstr "La fel ca înainte: {0}"
 
 # ---- ViewerControl.Dimensions.cs
 
@@ -4037,6 +4129,9 @@ msgstr "Clic: mergi la prima ei linie"
 
 msgid "The folder of CutSight cannot be written without administrator rights. Download the version from its page and copy it there."
 msgstr "În dosarul CutSight nu se poate scrie fără drepturi de administrator. Descarcă versiunea de pe pagina ei și copiaz-o acolo."
+
+msgid "another version"
+msgstr "altă versiune"
 
 # ---- ViewerControl.ProgramMeasure.cs
 
@@ -4717,9 +4812,6 @@ msgstr "Ascunde informațiile (I)"
 msgid "No program"
 msgstr "Niciun program"
 
-msgid "Program"
-msgstr "Program"
-
 msgid "Check the current program and group messages by kind"
 msgstr "Verifică programul curent și grupează mesajele după fel"
 
@@ -4851,6 +4943,9 @@ msgstr "Compară cu altă piesă sau alt program…"
 
 msgid "Tolerance ±"
 msgstr "Toleranță ±"
+
+msgid "What changed, before → in this program"
+msgstr "Ce s-a schimbat, înainte → în programul acesta"
 
 msgid "Shape"
 msgstr "Formă"

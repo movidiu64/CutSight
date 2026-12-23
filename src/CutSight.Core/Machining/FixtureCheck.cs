@@ -22,10 +22,7 @@ public static class FixtureCheck
             return hits;
 
         var bounds = fixture.Bounds;
-        double longest = Math.Max(bounds.Max.X - bounds.Min.X, bounds.Max.Y - bounds.Min.Y);
-        int cells = (int)Math.Clamp(longest / 0.5, 50, 1200); // about 0.5 mm, at most 1200 along the long side
-        var grid = new Heightmap(new StockBox(bounds.Min, bounds.Max with { Z = Math.Max(bounds.Max.Z, bounds.Min.Z + 1e-3) }), cells);
-        var top = PartTop.Build(fixture, grid);
+        var (grid, top) = Lay(fixture);
         double cell = grid.Cell;
         double fixtureTop = bounds.Max.Z;
         var profiles = new Dictionary<ToolDefinition, Reach>();
@@ -93,6 +90,16 @@ public static class FixtureCheck
             }
             return worst;
         }
+    }
+
+    /// <summary>The fixture from above: a grid over it, and its height in each cell.</summary>
+    internal static (Heightmap Grid, PartTop Top) Lay(StlMesh fixture)
+    {
+        var bounds = fixture.Bounds;
+        double longest = Math.Max(bounds.Max.X - bounds.Min.X, bounds.Max.Y - bounds.Min.Y);
+        int cells = (int)Math.Clamp(longest / 0.5, 50, 1200); // about 0.5 mm, at most 1200 along the long side
+        var grid = new Heightmap(new StockBox(bounds.Min, bounds.Max with { Z = Math.Max(bounds.Max.Z, bounds.Min.Z + 1e-3) }), cells);
+        return (grid, PartTop.Build(fixture, grid));
     }
 
     /// <summary>The same for a tilted tool: how deep the fixture stands in it along its axis.</summary>

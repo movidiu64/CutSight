@@ -14,6 +14,9 @@ public partial class ViewerControl
     /// <summary>What the check of the fixture found; null until it is done, or without one.</summary>
     private IReadOnlyList<FixtureHit>? _fixtureHits;
 
+    /// <summary>How close each tool passes to the fixture, with <see cref="_fixtureHits"/>.</summary>
+    private IReadOnlyList<FixturePass> _fixturePasses = [];
+
     /// <summary>The check that was clicked last, and which of its lines was shown.</summary>
     private (ProgramCheck? Check, int At) _checkShown;
 
@@ -24,6 +27,7 @@ public partial class ViewerControl
         StockEstimated = StockIsEstimated(_toolpath),
         FixtureChosen = HasFixture,
         FixtureHits = _fixtureHits,
+        FixturePasses = _fixturePasses,
         FixtureRunning = _fixture is not null && _fixtureHits is null,
     };
 

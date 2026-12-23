@@ -1531,7 +1531,7 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
         _documentTooLarge = tooLarge;
         // The time belongs to the moves: whatever looks for the current move from here on finds one of this program.
         _toolpath = toolpath;
-        (_fixtureHits, _fixtureMessages) = (null, []); // those of the program before
+        (_fixtureHits, _fixturePasses, _fixtureMessages) = (null, [], []); // those of the program before
         _timeline = new ToolpathTimeline(toolpath, toolpath.RapidFeedRate);
         FollowKept(newFile || tooLarge);
         _programHoles = null;

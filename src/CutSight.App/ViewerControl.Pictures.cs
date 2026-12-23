@@ -1,4 +1,5 @@
 using System.IO;
+using System.Text.RegularExpressions;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
@@ -106,6 +107,18 @@ public partial class ViewerControl
             await Save(EditCard, "edit-" + tool.ToString().ToLowerInvariant());
         }
         EditCard.Close();
+        if (_stock is not null && _path is { } own && _text is { } text)
+        {
+            // Against a version of itself that cut higher and slower.
+            CompareWithProgram(own, Regex.Replace(Regex.Replace(text, @"(?<=\bF)(\d+)", m => (int.Parse(m.Value) + 1).ToString()), @"(?<=Z-)[1-9]", "1"), "another version");
+            for (int i = 0; i < 200 && ChangesPanel.Visibility != Visibility.Visible; i++)
+                await Task.Delay(50);
+            if (ChangesPanel.Visibility != Visibility.Visible)
+                throw new InvalidOperationException("what changed between two versions is not shown");
+            await Save(CompareCard, "card-compare");
+            CompareClose_Click(this, new RoutedEventArgs());
+            (_otherPath, _otherText, _otherRun) = (null, null, null);
+        }
         await File.WriteAllTextAsync(Path.Combine(folder, "tools.txt"), await TryTools());
         TimeSlider.Value = TimeSlider.Maximum * 0.55;
         await Save(SimBar, "time-bar");

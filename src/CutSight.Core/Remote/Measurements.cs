@@ -1,4 +1,5 @@
 using System.Text.Json.Nodes;
+using CutSight.Core.Analysis;
 using CutSight.Core.Geometry;
 using CutSight.Core.Machining;
 using CutSight.Core.Measure;
@@ -268,4 +269,12 @@ public static class Measurements
             ["cellMm"] = Number(cell),
         };
     }
+
+    /// <summary>What changed from another program to the one shown, by tool; "look" where it is deeper, faster or nearer to the fixture.</summary>
+    public static JsonArray Changes(IReadOnlyList<ToolChanges> tools) => new([.. tools.Select(t => (JsonNode)new JsonObject
+    {
+        ["name"] = t.Name ?? "program",
+        ["same"] = t.Changes.Count == 0,
+        ["changes"] = new JsonArray([.. t.Changes.Select(c => (JsonNode)new JsonObject { ["text"] = c.Text.English, ["look"] = c.Look, ["line"] = c.Line + 1 })]),
+    })]);
 }
