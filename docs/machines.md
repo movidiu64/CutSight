@@ -8,6 +8,12 @@ How far the head can go down depends on the tool's length, and where the program
 program that fits by its size can still reach a limit. See [settings in comments](settings-in-comments.md) for naming a
 machine in a program. A new template needs a page of the maker, noted here and in `MachineTemplates.cs`.
 
+A rapid (G0) with more than one axis is not a straight line on every machine. The Haas templates run each axis at its own
+speed, as the operator's manual says (G00, p. 322), so their rapids are drawn with corners; with Setting 335 on a straight
+line, choose that in the card. For the others nothing is given: the rapids are drawn straight and checked both ways. The
+corners depend on the rapid of X / Y and of Z; without them the same speed is assumed, with a message. Acceleration is
+left out.
+
 ## Milling
 
 | Machine | X | Y | Z | Spindle, rpm | Feed, mm/min | Rapid, m/min | Control | Source |

@@ -726,6 +726,13 @@ public sealed partial class Interpreter
                 state.Moves[i] = Placed(state.Moves[i]);
         }
         cancel.ThrowIfCancellationRequested();
+        bool compensated = !ReferenceEquals(toolCentre, state.Moves);
+        var machine = state.IsWire ? _options.WireEdmMachine : _options.MillingMachine;
+        double rapid = machine?.Rapid ?? _options.RapidFeedRate;
+        var rapidSpeeds = new Vec3(rapid, rapid, machine?.RapidZ ?? rapid);
+        var rapids = state.IsWire ? RapidShape.Straight : machine?.Rapids ?? RapidPath.Of(_dialect);
+        if (rapids == RapidShape.EachAxis && rapid > 0)
+            toolCentre = BendRapids(toolCentre, state, machine!, rapidSpeeds);
         var taperPath = state.Wire is { TableToProgram: double tpz, TableToNext: double tnz }
             ? WireFourAxis.OtherPath(state.Moves, toolCentre, tpz, tnz, state.Diagnostics) : null;
         var tools = new Dictionary<int, ToolDefinition>(state.Tools);
@@ -769,7 +776,6 @@ public sealed partial class Interpreter
         }
         if (state.Fanuc && state.Wire is not null && state.RegisterOverrides.Count > 0)
             state.Wire = state.Wire with { Offsets = state.RegisterOverrides.ToDictionary(r => r.Key, r => new WireOffset(r.Key, r.Value, null)) };
-        double rapid = (state.IsWire ? _options.WireEdmMachine : _options.MillingMachine)?.Rapid ?? _options.RapidFeedRate;
         var toolpath = Finished();
         if (state.IsWire)
         {
@@ -797,8 +803,11 @@ public sealed partial class Interpreter
             Blank = state.Blank,
             Settings = settings,
             WireMachine = _options.WireMachine.Or(state.IsWire ? _options.WireEdmMachine?.Guides ?? new() : new()),
-            Machine = state.IsWire ? _options.WireEdmMachine : _options.MillingMachine,
+            Machine = machine,
             RapidFeedRate = rapid,
+            Rapids = rapids,
+            RapidSpeeds = rapidSpeeds,
+            HasCompensation = compensated,
             WorkOffsetsKnown = state.WorkOffsetsKnown,
             WorkZero = state.WorkZero,
             HomeHeight = state.SafeZ,
@@ -811,6 +820,26 @@ public sealed partial class Interpreter
             : Machining.StockBox.FromProgram(toolpath) is not null ? "The automatic stock takes it over."
             : "The program does not cut into it: the automatic stock goes around the cuts instead.");
         return toolpath;
+    }
+
+    /// <summary>The rapids as the axes of the machine run them, each at its own speed, and what is assumed for that.</summary>
+    private static IReadOnlyList<Move> BendRapids(IReadOnlyList<Move> moves, State state, Machines.MachineProfile machine, Vec3 speeds)
+    {
+        var bent = RapidPath.Bend(moves, speeds);
+        if (machine.Rapid is null || machine.RapidZ is null)
+        {
+            // Without Z in it, only the speed of X and Y matters.
+            var assumed = bent.FirstOrDefault(m => m.RapidSpeed > 0 && (machine.Rapid is null || Math.Abs(state.Moves[m.ProgramIndex].End.Z - state.Moves[m.ProgramIndex].Start.Z) > 1e-6));
+            if (assumed is not null)
+            {
+                state.Info(assumed.Line, machine.Rapid is null
+                    ? $"The rapids are drawn as {machine.Name} runs them, each axis at its own speed. How fast is not set in Machines: the same speed is assumed for X, Y and Z."
+                    : (LocalText)$"The rapids are drawn as {machine.Name} runs them, each axis at its own speed. The rapid of Z is not set in Machines: it is assumed to be that of X and Y.");
+            }
+        }
+        if (moves.FirstOrDefault(m => m.IsRapid && m.Frame is not null) is { } tilted)
+            state.Info(tilted.Line, $"In a tilted working plane straight rapids are assumed: how the axes of {machine.Name} run there is not known.");
+        return bent;
     }
 
     /// <summary>

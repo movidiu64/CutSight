@@ -437,7 +437,7 @@ internal sealed partial class ToolpathRenderer : IDisposable
 
         void AddMove(Move move, Rgb color, int pick)
         {
-            var points = ArcMath.Tessellate(move, chordTolerance);
+            var points = toolpath.RapidWay(move) ?? ArcMath.Tessellate(move, chordTolerance);
             float distance = 0;
             var a = ToLocal(points[0]);
             for (int i = 1; i < points.Count; i++)
@@ -675,6 +675,8 @@ internal sealed partial class ToolpathRenderer : IDisposable
             move = toolpath.ProgrammedMoves[Math.Clamp(centreMove.ProgramIndex, 0, toolpath.ProgrammedMoves.Count - 1)];
             if (centreMove.Source is MoveSource.CornerArc or MoveSource.Connector)
                 fraction = 1;
+            else if (centreMove.IsRapid)
+                fraction = toolpath.PartOfRapid(position.MoveIndex, fraction);
         }
         else
         {
@@ -701,6 +703,19 @@ internal sealed partial class ToolpathRenderer : IDisposable
 
         void AddPartial(Move part, Rgb color, double fraction)
         {
+            if (toolpath.RapidWay(part) is { } way)
+            {
+                // A rapid with corners, as far as the tool is: the fraction is by length.
+                double left = fraction * way.Zip(way.Skip(1), Vec3.Distance).Sum(), done = 0;
+                for (int i = 1; i < way.Count && left > 0; i++)
+                {
+                    double length = Vec3.Distance(way[i - 1], way[i]), now = Math.Min(left, length);
+                    _partial.AddLine(ToLocal(way[i - 1]), ToLocal(Vec3.Lerp(way[i - 1], way[i], now / length)), color, (float)done, (float)(done + now), true);
+                    done += now;
+                    left -= now;
+                }
+                return;
+            }
             int steps = part.IsArc ? Math.Max(2, (int)Math.Ceiling(48 * fraction)) : 1;
             var previous = ToLocal(part.Start);
             float distance = 0;
@@ -791,7 +806,7 @@ internal sealed partial class ToolpathRenderer : IDisposable
 
         void Add(Move move)
         {
-            var points = ArcMath.Tessellate(move, chordTolerance);
+            var points = toolpath.RapidWay(move) ?? ArcMath.Tessellate(move, chordTolerance);
             for (int i = 1; i < points.Count; i++)
                 _highlight.AddLine(ToLocal(points[i - 1]), ToLocal(points[i]), HighlightColor);
             var end = ToLocal(move.End);

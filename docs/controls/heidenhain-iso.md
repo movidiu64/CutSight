@@ -24,7 +24,7 @@ Klartext: HEIDENHAIN TNC 640 User's Manual, HEIDENHAIN Conversational Programmin
 
 | Code | On the control (p. 545–549) | CutSight | Status |
 |---|---|---|---|
-| G00 / G01 | Straight line, rapid / feed | Simulated | ✅ |
+| G00 / G01 | Straight line, rapid / feed (p. 257) | Simulated | ✅ |
 | G02 / G03 | Arc CW / CCW about the centre I, J; or with R (R > 0 the shorter arc) (p. 154) | Simulated | ✅ |
 | G04 | Dwell, F in seconds | Dwell, F is not a feed | ✅ |
 | G05 | Arc in the direction of the last one (p. 153) | Simulated | ✅ |

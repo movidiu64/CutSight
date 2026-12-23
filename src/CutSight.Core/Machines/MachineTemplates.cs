@@ -1,3 +1,4 @@
+using CutSight.Core.Toolpaths;
 using CutSight.Core.Wire;
 
 namespace CutSight.Core.Machines;
@@ -58,6 +59,8 @@ public static class MachineTemplates
         double? spindle = null, double? feed = null, double? rapid = null) => new()
     {
         Name = name, X = new(x), Y = new(y), Z = new(z), Spindle = spindle, Feed = feed, Rapid = rapid, Control = control, Source = source,
+        // Mill operator's manual, G00 (p. 322) and Setting 335 (p. 517): each axis by itself unless the setting says otherwise.
+        Rapids = control == "haas" ? RapidShape.EachAxis : null,
     };
 
     /// <param name="uv">Travel of U and V to each side.</param>

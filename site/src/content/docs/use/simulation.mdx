@@ -42,6 +42,8 @@ A length that nobody gave is assumed, and then the message is a warning and says
 
 **Machines**, in the menu of the control, keeps your machines by name: the travel of X, Y and Z, the highest spindle speed and feed, the rapid and the control. Pick one, or start from a [template](https://github.com/movidiu64/CutSight/blob/main/docs/machines.md); what you change is saved as a machine of your own. From then on every program is checked against it, and the Program page shows how much of each travel it takes. Milling and wire EDM each have their machine.
 
+A machine also says how it runs a **G0 with more than one axis**: in a straight line, or each axis at its own speed. In the second case the tool first goes at an angle and then along the axis that is left, so it can meet a clamp that the straight line passes by. On Haas this is Setting 335, on Fanuc parameter 1401 (LRP). As long as it is not set, CutSight draws a straight line, checks both ways and tells you when only the other one hits something. The rapid of X / Y and of Z gives the corners; acceleration is left out.
+
 A travel can be a length, such as `762`, or the two limits on the machine, such as `-762..0`. By length, CutSight only sees whether the program is too large. With the limits, and with G54 in **Machine setup**, it also sees whether X and Y stay inside them where the part is clamped. How deep Z can go depends on the length of the tool, so Z is checked by its length only.
 
 The templates have the values that the makers publish, and empty boxes where they publish none. Options and model years differ: check them against your machine. A program can name its machine: `(CUTSIGHT MACHINE Haas VF-2)`.

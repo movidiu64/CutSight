@@ -42,6 +42,8 @@ O lungime pe care nu a dat-o nimeni este presupusă, iar mesajul este atunci doa
 
 **Mașini**, în meniul comenzii, ține mașinile tale după nume: cursa pe X, Y și Z, turația și avansul cele mai mari, avansul rapid și comanda. Alege una sau pornește de la un [șablon](https://github.com/movidiu64/CutSight/blob/main/docs/machines.md); ce schimbi se salvează ca mașină a ta. De atunci fiecare program se verifică pe ea, iar pagina Program arată cât ia din fiecare cursă. Frezarea și electroeroziunea cu fir au fiecare mașina ei.
 
+O mașină spune și cum face un **G0 cu mai multe axe**: în linie dreaptă sau fiecare axă cu viteza ei. În al doilea caz scula merge întâi oblic, apoi pe axa care a rămas, așa că poate da într-o bridă pe care linia dreaptă o ocolește. La Haas este Setting 335, la Fanuc parametrul 1401 (LRP). Cât timp nu este ales, CutSight desenează linia dreaptă, verifică ambele drumuri și îți spune când numai celălalt atinge ceva. Colțurile ies din rapidul pe X / Y și pe Z; accelerația nu se ia în calcul.
+
 O cursă poate fi o lungime, ca `762`, sau cele două limite de pe mașină, ca `-762..0`. După lungime, CutSight vede doar dacă programul este prea mare. Cu limitele, și cu G54 pus în **Setări mașină**, vede și dacă X și Y rămân între ele acolo unde este prinsă piesa. Cât de jos poate ajunge Z depinde de lungimea sculei, așa că Z se verifică doar după lungime.
 
 Șabloanele au valorile publicate de producători și căsuțe goale unde nu publică nimic. Opțiunile și anii de fabricație diferă: verifică-le cu mașina ta. Un program își poate numi mașina: `(CUTSIGHT MACHINE Haas VF-2)`.

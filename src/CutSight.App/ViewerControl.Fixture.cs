@@ -126,16 +126,23 @@ public partial class ViewerControl
             if (cancel.IsCancellationRequested || !ReferenceEquals(toolpath, _toolpath))
                 return;
             _fixtureHits = hits;
-            _fixtureMessages = [.. notes, .. hits.Select(h => new Diagnostic(h.Line, DiagnosticSeverity.Error, h.Part switch
-            {
-                ToolPart.Cutter => (LocalText)$"T{h.Tool}: the cutter runs into the fixture, {h.Depth:0.##} mm deep.",
-                ToolPart.Shank => (LocalText)$"T{h.Tool}: the shank runs into the fixture, {h.Depth:0.##} mm deep.",
-                _ => (LocalText)$"T{h.Tool}: the holder runs into the fixture, {h.Depth:0.##} mm deep.",
-            }))];
+            _fixtureMessages = [.. notes, .. hits.Select(Describe)];
             ShowMessages();
         }
         catch (OperationCanceledException)
         {
+        }
+
+        static Diagnostic Describe(FixtureHit h)
+        {
+            LocalText message = h.Part switch
+            {
+                ToolPart.Cutter => (LocalText)$"T{h.Tool}: the cutter runs into the fixture, {h.Depth:0.##} mm deep.",
+                ToolPart.Shank => (LocalText)$"T{h.Tool}: the shank runs into the fixture, {h.Depth:0.##} mm deep.",
+                _ => (LocalText)$"T{h.Tool}: the holder runs into the fixture, {h.Depth:0.##} mm deep.",
+            };
+            return h.IfEachAxis ? new Diagnostic(h.Line, DiagnosticSeverity.Warning, OnlyIfEachAxis(message))
+                : new Diagnostic(h.Line, DiagnosticSeverity.Error, message);
         }
     }
 

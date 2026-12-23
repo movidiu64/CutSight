@@ -56,11 +56,30 @@
         <UniformGrid x:Name="MillFields" Columns="3">
             <TextBlock Style="{StaticResource FieldName}" Text="{l:T 'Spindle (rpm)'}" />
             <TextBlock Style="{StaticResource FieldName}" Text="{l:T 'Feed (mm/min)'}" />
-            <TextBlock Style="{StaticResource FieldName}" Text="{l:T 'Rapid (m/min)'}" />
+            <TextBlock />
             <TextBox x:Name="SpindleBox" Margin="0,2,6,0" ToolTip="{l:T 'The highest speed'}" />
             <TextBox x:Name="FeedBox" Margin="0,2,6,0" ToolTip="{l:T 'The highest feed while cutting'}" />
-            <TextBox x:Name="RapidBox" Margin="0,2,0,0" ToolTip="{l:T 'For the estimated time; 10 when empty'}" />
         </UniformGrid>
+        <Grid x:Name="RapidFields">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition />
+                <ColumnDefinition />
+                <ColumnDefinition />
+            </Grid.ColumnDefinitions>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+            <TextBlock Style="{StaticResource FieldName}" Text="{l:T 'Rapid X / Y (m/min)'}" />
+            <TextBlock Grid.Column="1" Style="{StaticResource FieldName}" Text="{l:T 'Rapid Z (m/min)'}" />
+            <TextBox x:Name="RapidBox" Grid.Row="1" Margin="0,2,6,0" ToolTip="{l:T 'For the estimated time and the way of the rapids; 10 when empty'}" />
+            <TextBox x:Name="RapidZBox" Grid.Row="1" Grid.Column="1" Margin="0,2,6,0" ToolTip="{l:T 'When Z is slower or faster; empty: as X and Y'}" />
+            <TextBlock Grid.Row="2" Grid.ColumnSpan="3" Style="{StaticResource FieldName}" Text="{l:T 'A rapid (G0) with more than one axis runs'}" />
+            <ComboBox x:Name="RapidList" Grid.Row="3" Grid.ColumnSpan="3" HorizontalAlignment="Stretch" Margin="0,2,0,0"
+                      ToolTip="{l:T 'Haas: Setting 335. Fanuc: parameter 1401, bit 1 (LRP): 1 is a straight line. With each axis at its own speed the path has corners and can meet a clamp that the straight line passes by.'}" />
+        </Grid>
         <UniformGrid x:Name="WireFields" Columns="2">
             <TextBlock Style="{StaticResource FieldName}" Text="{l:T 'Table to upper guide (mm)'}" />
             <TextBlock Style="{StaticResource FieldName}" Text="{l:T 'Table to lower guide (mm)'}" />

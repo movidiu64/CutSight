@@ -1108,10 +1108,10 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
             var (map, collisions) = (run.Result, run.Collisions);
             _finalStock = map;
             bool estimated = StockIsEstimated(toolpath);
-            List<Diagnostic> messages = [.. collisions.Select(DescribeCollision), .. CutCheck.Find(run, estimated)];
-            if (estimated && !toolpath.IsWireEdm && collisions.Any(c => c.Kind == CollisionKind.Rapid))
+            List<Diagnostic> messages = [.. collisions.Select(DescribeCollision), .. run.RapidCollisions.Select(DescribeCollision), .. CutCheck.Find(run, estimated)];
+            if (estimated && !toolpath.IsWireEdm && run.AnyRapid is { } rapid)
             {
-                messages.Insert(0, new Diagnostic(collisions.First(c => c.Kind == CollisionKind.Rapid).Line,
+                messages.Insert(0, new Diagnostic(rapid.Line,
                     DiagnosticSeverity.Info, $"Rapid checks use estimated stock with top Z{L(stock.Max.Z)} {UnitName}. Verify the actual blank in Stock setup."));
             }
             _stockMessages = messages;
@@ -1125,6 +1125,10 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
 
     /// <summary>The stock is a guess from the path: neither the program nor the user gives it.</summary>
     private bool StockIsEstimated(Toolpath toolpath) => !StockIsManual && (StockIsFitted || StockBox.FromProgram(toolpath) is null);
+
+    /// <summary>For what is only hit if the rapids of the machine are not straight lines.</summary>
+    private static LocalText OnlyIfEachAxis(LocalText message) =>
+        $"{message} That is if X, Y and Z rapid each at its own speed; in a straight line this move is clear. Machines tells CutSight how yours does it.";
 
     private Diagnostic DescribeCollision(Collision c)
     {
@@ -1145,6 +1149,8 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
             CollisionKind.Holder => tool is null || tool.StickOut <= 0,
             _ => false,
         };
+        if (c.IfEachAxis)
+            return new Diagnostic(c.Line, DiagnosticSeverity.Warning, OnlyIfEachAxis(message));
         return new Diagnostic(c.Line, assumed ? DiagnosticSeverity.Warning : DiagnosticSeverity.Error, message);
     }
 
@@ -1697,6 +1703,12 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
         else
         {
             var m = (programmed ? _toolpath.ProgrammedMoves : _toolpath.Moves)[moves[0]];
+            if (!programmed && m.IsRapid && _toolpath.Rapids == RapidShape.EachAxis)
+            {
+                // A rapid with corners is one move of the program.
+                m = _toolpath.ProgrammedMoves[m.ProgramIndex];
+                moves = _toolpath.ProgrammedMovesOnLine(line);
+            }
             string compensation = m.Compensation == CutterCompensation.Off || m.CompensationRadius <= 0
                 ? ""
                 : string.Format(CultureInfo.InvariantCulture, "  {0} R{1} {2}",

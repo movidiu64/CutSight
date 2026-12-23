@@ -1337,6 +1337,15 @@ msgstr "Semifabricatul automat îl preia."
 msgid "The program does not cut into it: the automatic stock goes around the cuts instead."
 msgstr "Programul nu taie în el: semifabricatul automat se ia în jurul tăierilor."
 
+msgid "The rapids are drawn as {0} runs them, each axis at its own speed. How fast is not set in Machines: the same speed is assumed for X, Y and Z."
+msgstr "Mișcările rapide sunt desenate cum le face {0}, fiecare axă cu viteza ei. Cât de repede nu este pus în Mașini: se presupune aceeași viteză pe X, Y și Z."
+
+msgid "The rapids are drawn as {0} runs them, each axis at its own speed. The rapid of Z is not set in Machines: it is assumed to be that of X and Y."
+msgstr "Mișcările rapide sunt desenate cum le face {0}, fiecare axă cu viteza ei. Rapidul pe Z nu este pus în Mașini: se presupune cel de pe X și Y."
+
+msgid "In a tilted working plane straight rapids are assumed: how the axes of {0} run there is not known."
+msgstr "În planul de lucru înclinat se presupun mișcări rapide în linie dreaptă: nu se știe cum merg acolo axele mașinii {0}."
+
 msgid "Macro: {0}"
 msgstr "Macro: {0}"
 
@@ -2236,17 +2245,29 @@ msgstr "Turație (rot/min)"
 msgid "Feed (mm/min)"
 msgstr "Avans (mm/min)"
 
-msgid "Rapid (m/min)"
-msgstr "Rapid (m/min)"
-
 msgid "The highest speed"
 msgstr "Turația cea mai mare"
 
 msgid "The highest feed while cutting"
 msgstr "Avansul de lucru cel mai mare"
 
-msgid "For the estimated time; 10 when empty"
-msgstr "Pentru timpul estimat; 10 când e goală"
+msgid "Rapid X / Y (m/min)"
+msgstr "Rapid X / Y (m/min)"
+
+msgid "Rapid Z (m/min)"
+msgstr "Rapid Z (m/min)"
+
+msgid "For the estimated time and the way of the rapids; 10 when empty"
+msgstr "Pentru timpul estimat și drumul mișcărilor rapide; 10 când este gol"
+
+msgid "When Z is slower or faster; empty: as X and Y"
+msgstr "Când Z este mai lent sau mai rapid; gol: ca X și Y"
+
+msgid "A rapid (G0) with more than one axis runs"
+msgstr "Un rapid (G0) cu mai multe axe merge"
+
+msgid "Haas: Setting 335. Fanuc: parameter 1401, bit 1 (LRP): 1 is a straight line. With each axis at its own speed the path has corners and can meet a clamp that the straight line passes by."
+msgstr "Haas: Setting 335. Fanuc: parametrul 1401, bitul 1 (LRP): 1 înseamnă linie dreaptă. Cu fiecare axă la viteza ei drumul are colțuri și poate da într-o bridă pe care linia dreaptă o ocolește."
 
 msgid "Table to upper guide (mm)"
 msgstr "Masă – ghidaj sus (mm)"
@@ -2279,6 +2300,15 @@ msgid "Save and use"
 msgstr "Salvează și folosește"
 
 # ---- MachineCard.xaml.cs
+
+msgid "As its control does; not known: checked both ways"
+msgstr "Ca la comanda ei; dacă nu se știe, verificat în ambele feluri"
+
+msgid "In a straight line"
+msgstr "În linie dreaptă"
+
+msgid "Each axis at its own speed"
+msgstr "Fiecare axă cu viteza ei"
 
 msgid "Control, for programs that name this machine"
 msgstr "Comanda, pentru programele care numesc această mașină"
@@ -2986,8 +3016,14 @@ msgstr "nu sunt date pentru {0}, presupuse"
 msgid "the stock is off or not set"
 msgstr "semifabricatul este oprit sau nu este dat"
 
+msgid "no contact, in a straight line or with each axis at its own speed"
+msgstr "nicio atingere, nici în linie dreaptă, nici cu fiecare axă la viteza ei"
+
 msgid "no contact"
 msgstr "niciun contact"
+
+msgid "contact if each axis rapids at its own speed: set it in Machines"
+msgstr "atingere dacă în rapid fiecare axă merge cu viteza ei: alege în Mașini"
 
 msgid "no contact, stick-out given for all tools"
 msgstr "niciun contact, cu ieșirea dată la toate sculele"
@@ -4977,6 +5013,9 @@ msgstr "Semifabricatul dat manual nu poate fi folosit. Verifică setarea semifab
 msgid "Rapid checks use estimated stock with top Z{0} {1}. Verify the actual blank in Stock setup."
 msgstr "Verificarea mișcărilor rapide folosește un semifabricat estimat, cu partea de sus la Z{0} {1}. Verifică semifabricatul real în setarea semifabricatului."
 
+msgid "{0} That is if X, Y and Z rapid each at its own speed; in a straight line this move is clear. Machines tells CutSight how yours does it."
+msgstr "{0} Asta dacă în rapid X, Y și Z merg fiecare cu viteza ei; în linie dreaptă mișcarea este liberă. Alege în Mașini cum face mașina ta."
+
 msgid " (flute length {0:0.#}, stick-out {1:0.#} mm; set the real ones with the tool's pencil)"
 msgstr " (lungimea tăișului {0:0.#}, ieșirea {1:0.#} mm; dă valorile reale din creionul sculei)"
 
@@ -5349,6 +5388,12 @@ msgstr "Introducerea automată / tăierea automată a firului (ghid p. 13)"
 msgid "with an M06 in the program, the moves before it do not cut; after M12 neither"
 msgstr "cu un M06 în program, mișcările dinaintea lui nu taie; nici cele de după M12"
 
+msgid "Rapid; a straight line or each axis at its own speed, by parameter No. 1401 bit 1 (LRP)"
+msgstr "Rapid; în linie dreaptă sau fiecare axă cu viteza ei, după parametrul nr. 1401 bitul 1 (LRP)"
+
+msgid "simulated: with corners when Machines says so; otherwise a straight line, and the way with corners is checked too. Without acceleration"
+msgstr "simulat: cu colțuri când așa este ales în Mașini; altfel în linie dreaptă, iar drumul cu colțuri se verifică și el. Fără accelerație"
+
 msgid "AI contour control (smoothing)"
 msgstr "AI contour control (netezire)"
 
@@ -5448,8 +5493,14 @@ msgstr "Poziționare prin atingere (margini, colțuri, centre)"
 msgid "not simulated, with a warning: the positions are found on the machine"
 msgstr "nesimulat, cu o atenționare: pozițiile se găsesc la mașină"
 
-msgid "Rapid, linear, arcs"
-msgstr "Rapid, liniar, arce"
+msgid "Rapid; generally not a single straight line: each axis goes at its own highest speed (2025 manual p. 322). Setting 335 can make it a straight line"
+msgstr "Rapid; în general nu este o singură linie dreaptă: fiecare axă merge cu viteza ei maximă (manualul din 2025, p. 322). Setting 335 îl poate face linie dreaptă"
+
+msgid "simulated: with corners when Machines says so, as the Haas templates do; otherwise a straight line, and the way with corners is checked too. Without acceleration"
+msgstr "simulat: cu colțuri când așa este ales în Mașini, ca la șabloanele Haas; altfel în linie dreaptă, iar drumul cu colțuri se verifică și el. Fără accelerație"
+
+msgid "Linear, arcs"
+msgstr "Linie, arce"
 
 msgid "Dwell: P with a point in seconds, without a point in ms"
 msgstr "Pauză: P cu punct în secunde, fără punct în ms"
@@ -5976,8 +6027,8 @@ msgstr "Colțuri deschise de contur (acest bloc)"
 msgid "Cycle call, this block"
 msgstr "Apel de ciclu, acest bloc"
 
-msgid "Rapid and feed move; the axes need a motion code in force (*G*)"
-msgstr "Mișcare rapidă și în avans; axele au nevoie de un cod de mișcare în vigoare (*G*)"
+msgid "Rapid and feed move, both coordinated: a straight line; the axes need a motion code in force (*G*)"
+msgstr "Mișcare rapidă și în avans, ambele coordonate: o linie dreaptă; axele au nevoie de un cod de mișcare în vigoare (*G*)"
 
 msgid "Centre with I / J / K or radius R; P turns; the two radii may differ by 0.005 mm or 0.1 % (*G*)"
 msgstr "Centru cu I / J / K sau rază R; P ture; cele două raze pot diferi cu 0.005 mm sau 0.1 % (*G*)"

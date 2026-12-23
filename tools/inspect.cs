@@ -80,6 +80,7 @@ var path = Interpreter.Run(text, new InterpreterOptions
 {
     Dialect = dialect,
     Machine = machine,
+    Machines = CutSight.Core.Machines.MachineTemplates.All,
     WireFeedIsAverage = true, // the viewer's setting unless it is changed there
     SubprogramSource = number => Beside([$"O{number:0000}", $"O{number}", $"{number:0000}", $"{number}"]),
     NamedSubprogramSource = name => Beside([name]),

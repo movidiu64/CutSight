@@ -9,7 +9,8 @@ see [fanuc-mill.md](fanuc-mill.md). Rows marked 🔸 are known only from how pro
 
 | Code | On the control | CutSight | Status |
 |---|---|---|---|
-| G00–G03 | Rapid, linear, arcs (p. 308–) | Simulated | ✅ |
+| G00 | Rapid; generally not a single straight line: each axis goes at its own highest speed (2025 manual p. 322). Setting 335 can make it a straight line (p. 517) | Simulated: with corners when Machines says so, as the Haas templates do; otherwise a straight line, and the way with corners is checked too. Without acceleration | ✅ |
+| G01–G03 | Linear, arcs (p. 308–) | Simulated | ✅ |
 | ,C / ,R at the end of a G01 block | Chamfer / corner round to the next move: ,C is the distance from the corner to each end of the chamfer, ,R the radius of a tangent arc; between two G01 blocks (Haas mill programming workbook) | Simulated in G17; a chamfer next to an arc stays sharp, with a message | ✅ |
 | G04 | Dwell: P with a point in seconds, without a point in ms (p. 318) | Simulated | ✅ |
 | G09 | Exact stop, this block (p. 318) | Accepted | ✅ |

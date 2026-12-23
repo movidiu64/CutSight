@@ -5,7 +5,8 @@ using CutSight.Core.Toolpaths;
 namespace CutSight.Core.Machining;
 
 /// <summary>A move where the tool or holder runs into the fixture.</summary>
-public sealed record FixtureHit(int MoveIndex, int Line, int Tool, double Depth, ToolPart Part);
+/// <param name="IfEachAxis">Not on the straight line, only if the axes of the machine run each at its own rapid speed (<see cref="RapidShape.NotKnown"/>).</param>
+public sealed record FixtureHit(int MoveIndex, int Line, int Tool, double Depth, ToolPart Part, bool IfEachAxis = false);
 
 /// <summary>
 /// The fixture (vise, clamps, plate) from an STL, seen from above as a height per cell, against
@@ -49,29 +50,10 @@ public static class FixtureCheck
                 continue;
             }
 
-            // Moves wholly above the fixture or away from it in XY cannot touch it.
-            var moveBounds = ArcMath.Bounds(move);
-            if (moveBounds.Min.Z >= fixtureTop
-                || moveBounds.Max.X < bounds.Min.X - reach.MaxRadius || moveBounds.Min.X > bounds.Max.X + reach.MaxRadius
-                || moveBounds.Max.Y < bounds.Min.Y - reach.MaxRadius || moveBounds.Min.Y > bounds.Max.Y + reach.MaxRadius)
-                continue;
-
-            FixtureHit? worst = null;
-            var points = ArcMath.Tessellate(move, Math.Max(cell / 4, 0.01));
-            for (int k = 1; k < points.Count; k++)
-            {
-                var a = points[k - 1];
-                var b = points[k];
-                int steps = Math.Max(1, (int)Math.Ceiling(Distance(a, b) / cell));
-                for (int s = k == 1 ? 0 : 1; s <= steps; s++)
-                {
-                    var p = a + (b - a) * ((double)s / steps);
-                    if (p.Z >= fixtureTop)
-                        continue;
-                    if (Deepest(grid, top, reach, p) is (double depth, ToolPart part) && (worst is null || depth > worst.Depth))
-                        worst = new FixtureHit(move.Index, move.Line, tool.Number, depth, part);
-                }
-            }
+            var worst = Worst([move], reach);
+            // Clear on the straight line: the other way the rapid may take.
+            if (worst is null && toolpath.OtherRapid(move.Index) is { } pieces && Worst(pieces, reach) is { } other)
+                worst = other with { IfEachAxis = true };
             if (worst is not null)
             {
                 hits.Add(worst);
@@ -80,6 +62,37 @@ public static class FixtureCheck
             }
         }
         return hits;
+
+        FixtureHit? Worst(IReadOnlyList<Move> moves, Reach reach)
+        {
+            FixtureHit? worst = null;
+            foreach (var move in moves)
+            {
+                // Moves wholly above the fixture or away from it in XY cannot touch it.
+                var moveBounds = ArcMath.Bounds(move);
+                if (moveBounds.Min.Z >= fixtureTop
+                    || moveBounds.Max.X < bounds.Min.X - reach.MaxRadius || moveBounds.Min.X > bounds.Max.X + reach.MaxRadius
+                    || moveBounds.Max.Y < bounds.Min.Y - reach.MaxRadius || moveBounds.Min.Y > bounds.Max.Y + reach.MaxRadius)
+                    continue;
+
+                var points = ArcMath.Tessellate(move, Math.Max(cell / 4, 0.01));
+                for (int k = 1; k < points.Count; k++)
+                {
+                    var a = points[k - 1];
+                    var b = points[k];
+                    int steps = Math.Max(1, (int)Math.Ceiling(Distance(a, b) / cell));
+                    for (int s = k == 1 ? 0 : 1; s <= steps; s++)
+                    {
+                        var p = a + (b - a) * ((double)s / steps);
+                        if (p.Z >= fixtureTop)
+                            continue;
+                        if (Deepest(grid, top, reach, p) is (double depth, ToolPart part) && (worst is null || depth > worst.Depth))
+                            worst = new FixtureHit(move.Index, move.Line, move.Tool, depth, part);
+                    }
+                }
+            }
+            return worst;
+        }
     }
 
     /// <summary>The same for a tilted tool: how deep the fixture stands in it along its axis.</summary>
