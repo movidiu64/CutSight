@@ -19,15 +19,15 @@ Singur, CutSight ia semifabricatul scris în program (BLK FORM, G30 / G31, G99).
 
 - **Bloc** sau **bară rotundă** pe Z, în coordonatele programului.
 - **Din STL**: o piesă turnată sau piesa după o operație anterioară. Contează forma ei văzută de sus.
-- **Dispozitiv**: o menghină sau bride, ca STL. Scula, coada și suportul sunt verificate față de el.
+- **Dispozitiv → Menghină și bride…**: o menghină din înălțimea, lățimea și grosimea bacurilor, bride din câte două colțuri sau un STL. Scula, coada și suportul sunt verificate față de ele.
 - **Precizie**: cât de fin se taie semifabricatul. *Automat* o ia după scula cea mai subțire.
-- **Copiază comentariul** îți dă semifabricatul acesta ca o linie de pus [în program](../../reference/settings-in-comments/), ca să meargă cu el oriunde.
+- **Aplică** îl scrie [în program](../../reference/settings-in-comments/), într-un comentariu sus: `(CUTSIGHT STOCK X0 Y0 Z-20 X100 Y80 Z0)`. De acolo modifici doar un număr. La fel fac ferestrele menghinei, sculelor și mașinii, iar **Editare → Șabloane…** ține toate aceste comentarii pentru alte programe.
 
 ## Scule și suporturi
 
 Scula se citește din comentariul de la chemarea ei, de exemplu `(D10 FLAT END MILL)`. Fără comentariu este luată ca freză cilindrică Ø10, cu un mesaj. Creionul de lângă o operație deschide scula: forma, diametrul, raza la colț, lungimea tăișului, ieșirea și suportul.
 
-Un suport se scrie cu un diametru și o lungime pentru fiecare treaptă, de la sculă în sus: `D32 L50 D50 L30`. Sculele salvate se țin minte după număr, pentru toate programele.
+Un suport se scrie cu un diametru și o lungime pentru fiecare treaptă, de la sculă în sus: `D32 L50 D50 L30`. **Salvează** scrie scula în program; cu **Scrie în program** debifat, se ține minte după număr, pentru toate programele.
 
 ## Ce se verifică
 

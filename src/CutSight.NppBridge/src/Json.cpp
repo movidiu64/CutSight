@@ -280,13 +280,16 @@ std::optional<Edit> ReadEdit(std::string_view json) {
     for (size_t at = 0; at < text->size();) {
         size_t end = text->find('\n', at);
         size_t tab = text->find('\t', at);
-        if (end == std::string::npos || tab == std::string::npos || tab > end) return std::nullopt;
+        if (end == std::string::npos) return std::nullopt;
+        const bool removed = tab == std::string::npos || tab > end;
+        if (removed) tab = end;
         long long line = -1;
         auto parsed = std::from_chars(text->data() + at, text->data() + tab, line);
         // Every line once and in order: nothing is written twice.
         if (parsed.ec != std::errc{} || parsed.ptr != text->data() + tab || line < 0 ||
             (!result.lines.empty() && line <= result.lines.back().first)) return std::nullopt;
-        result.lines.emplace_back(line, text->substr(tab + 1, end - tab - 1));
+        if (removed) result.lines.emplace_back(line, std::nullopt);
+        else result.lines.emplace_back(line, text->substr(tab + 1, end - tab - 1));
         at = end + 1;
     }
     return result;

@@ -32,7 +32,8 @@ public static class PathTransform
     private static readonly Regex KlartextSize = new(@"(?<=(?<![A-Z])(?:RND|CR|CHF|LP|APPR|DEP)(?![A-Z]).*)(?<![A-Z])(?:I?PR|R|LEN)\s*" + Value + @"|(?<=(?<![A-Z])CHF\s+)" + Value, Options);
 
     private static readonly Regex BlankLine = new(@"BLK\s+FORM\s+0\.(?<corner>[12])", Options);
-    private static readonly Regex StockComment = new(@"(?<=CUTSIGHT[\s:]+STOCK\b)[^();]*", Options);
+    private static readonly Regex StockComment = new(@"(?<=CUTSIGHT[\s:]+(?:STOCK|CLAMP)\b)[^();]*", Options);
+    private static readonly Regex ViseComment = new(@"CUTSIGHT[\s:]+VISE\b", Options);
 
     /// <summary>x' = A x + B y, y' = C x + D y.</summary>
     private readonly record struct Map(double A, double B, double C, double D)
@@ -364,6 +365,10 @@ public static class PathTransform
                         Box((i, x[0]), (i, y[0]), (i, x[1]), (i, y[1]));
                     else if (x.Count > 0 || y.Count > 0)
                         Notes.Add(new EditNote(i, "The stock of this comment stays as it is: check it."));
+                }
+                else if (ViseComment.IsMatch(Lines[i]))
+                {
+                    Notes.Add(new EditNote(i, "The vise of this comment stays as it is: check it."));
                 }
                 else if (klartext ? BlankLine.IsMatch(code) : _dialect.HeidenhainCycles && Regex.IsMatch(code, @"(?<![A-Z])G\s*3[01](?!\d)", Options))
                 {

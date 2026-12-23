@@ -86,7 +86,7 @@ public partial class ViewerControl
             // Closed first: the changed program comes back, and a shift must not be worked out on it again.
             long revision = _editorRevision!.Value;
             EditCard.Close();
-            bool sent = await _bridge.SendAsync(EditMessage.For(_textPath ?? "", edit.Lines, revision));
+            bool sent = await _bridge.SendAsync(EditMessage.For(_textPath ?? "", edit, revision));
             SelectionStatus.Text = sent ? T($"{Lines(edit)} sent to Notepad++; Undo there takes it back.") : T("Notepad++ is not connected any more. Nothing was changed.");
         }
         else if (SaveEdited(edit) is { } path)

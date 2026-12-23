@@ -21,10 +21,12 @@ In Heidenhain programs, where a comment starts with a semicolon:
 | `STOCK X0 Y0 Z-20 X100 Y80 Z0` | A block, from two opposite corners |
 | `STOCK D60 L40` | A round bar along Z, its top at Z0; with one Z, that is the top (`D60 L40 Z2`) |
 | `STOCK D60 Z-40 Z0 X10 Y5` | The same from bottom to top, with its centre |
+| `VISE Y Z-12 W150 T40` | A vise that holds the stock between its jaws: the axis it presses along (`X` or `Y`), top of the jaws, width and thickness of a jaw; `C50` moves their middle, which is otherwise that of the stock |
+| `CLAMP X-20 Y10 Z-20 X15 Y40 Z12` | A clamp, from two opposite corners; a line for each. Round, as a bolt: `CLAMP D20 X-10 Y25 Z0 Z30` |
 | `T1 D10 R1 FL30 SO45` | A tool: diameter, corner radius, flute length, stick-out; `BALL`, `DRILL`, `SPOT`, `CHAMFER` as in CAM tool comments |
 | `T1 D10 FL30 SO45 HOLDER D32 L50 D50 L30` | The same with its holder: a diameter and a length for each step, from the tool up. Without it, a collet chuck sized after the tool |
 | `G55 X100 Y0 Z0`, `G54.1 P2 X50` | A work offset; an axis left out is 0. Only the differences to G54 matter |
-| `WIRE D0.25 G0.02 H40` | Wire EDM: wire diameter, gap on each side, height of the part (only where the program sets none); any of them |
+| `WIRE D0.25 G0.02 H40 F2` | Wire EDM: wire diameter, gap on each side, height of the part (only where the program sets none), average speed of a contour with all its passes (its length counted once), for the time where the program gives no F; any of them |
 | `GUIDES U120 L27 T35 A30` | Wire EDM: from the table up to the upper guide and down to the lower one, travel of U and V to each side, largest angle of the wire in degrees; any of them. A taper that needs more gets a warning |
 | `RATE C001 F2.5 C002 F6` | Wire EDM: the speed each cutting condition reaches (mm/min, or inches), for the time where the program gives no F; `S1 F2.5` on Fanuc. `RATE P3 F2`: a contour with 3 passes takes its length, counted once, at 2 mm/min for all of them together |
 | `MACHINE Haas VF-2` | The machine, by the name it has under **Machines** in the viewer or among the [templates](machines.md): its travels, spindle, feed and guides are checked, and its control is used unless `CONTROL` is given |
@@ -34,4 +36,17 @@ In Heidenhain programs, where a comment starts with a semicolon:
 - The stock of a comment also wins over the blank of the program (BLK FORM, G30 / G31, G99).
 - Capitals or not makes no difference. A comment that does not start with `CUTSIGHT` is never read as a setting.
 - In Notepad++, the mouse held over such a comment shows what it takes.
-- Stock setup in the viewer has **Copy comment**: it copies the stock shown there as such a comment, to paste into the program.
+
+## Written by the viewer
+
+You do not have to type them. **Apply** in the cards of the viewer (stock, vise and clamps, tool, machine setup, machines)
+writes the comment at the top of the program, under its number, or changes the one that is there. From then on, change
+a number in the text and the picture follows.
+
+- With Notepad++, one Undo takes it back, and the file is not saved until you save it. Without Notepad++, the file that is open is changed.
+- Only what you change in **Machine setup** is written. *Auto* for the stock, or an empty field, takes the comment away.
+- What has no comment stays in the viewer: an STL, the speed of each pass of the wire, how corners are rounded, the quality of the stock.
+- Untick **Write it in the program** in a card to keep its values in the viewer, for every program without such a comment.
+- **Edit → Write them all** puts in all that the program is shown with: machine, stock, vise and clamps, work offsets it uses, tools, wire. A size that is only assumed is left out, but for the stock.
+- **Edit → Templates…** saves all these comments of a program under a name and puts them into another one. Those of the same kind that it has are replaced, the others stay. Millimetres and inches are converted. The templates are text files in `%APPDATA%\CutSight\Templates`.
+- The editing tools take the stock and the clamps along when the program is shifted, mirrored, rotated or scaled; a vise only when it is shifted.

@@ -1,4 +1,5 @@
 using System.Windows;
+using CutSight.Core.Editing;
 using CutSight.Core.GCode;
 using CutSight.Core.Machines;
 using CutSight.Core.Toolpaths;
@@ -30,7 +31,10 @@ public partial class ViewerControl
                 _settings.MillingMachine = machine?.Name;
             MachinePopup.IsOpen = false;
             SaveSettings();
-            Reload();
+            // The machine of the other kind of programs is only the one to use for them.
+            if (!WritesInProgram || wire != _toolpath.IsWireEdm
+                || !WriteSettings(machine is not null && SettingsComments.ForMachine(machine.Name) is { } name ? [name] : [], SettingsComments.Machine))
+                Reload();
         };
         MachineCard.Deleted += machine =>
         {
@@ -68,7 +72,13 @@ public partial class ViewerControl
 
     private void Machines_Opened(object? sender, EventArgs e) => ShowMachines(_toolpath.IsWireEdm);
 
-    private void ShowMachines(bool wire) => MachineCard.Show(_settings.Machines ?? [], _settings.MillingMachine, _settings.WireEdmMachine, wire);
+    private void ShowMachines(bool wire)
+    {
+        // The one that the program names, when it is changed there.
+        string? named = WritesInProgram ? MachineProfile.Find(MachinesFor(_toolpath.IsWireEdm), _toolpath.Settings?.Machine)?.Name : null;
+        MachineCard.Show(_settings.Machines ?? [], !_toolpath.IsWireEdm && named is not null ? named : _settings.MillingMachine,
+            _toolpath.IsWireEdm && named is not null ? named : _settings.WireEdmMachine, wire);
+    }
 
     /// <summary>What a program takes of the machine: "Haas VF-2: X 139 of 762 · Y 88 of 406 mm".</summary>
     private static string? DescribeMachine(Toolpath toolpath)

@@ -18,10 +18,10 @@ public sealed class ProgramSettings
     private const string Keyword = "CUTSIGHT";
 
     /// <summary>In parentheses, after a semicolon, or in a Klartext structure line (<c>* - CUTSIGHT …</c>).</summary>
-    private static readonly Regex Comment = new(
+    internal static readonly Regex Comment = new(
         @"\(\s*CUTSIGHT\b[\s:]*(?<text>[^()]*)\)?|(?:;|\*\s*-)\s*CUTSIGHT\b[\s:]*(?<text>.*)$", Options);
 
-    private static readonly Regex Entry = new(@"^(?<key>STOCK|CONTROL|MACHINE|WIRE|GUIDES|RATE|G\s*(?:5[4-9]|154|54\.1)\s*(?:P\s*(?<p>\d+))?|T\s*(?<t>\d+))(?![\w.])\s*[:=]?\s*(?<rest>.*)$", Options);
+    private static readonly Regex Entry = new(@"^(?<key>STOCK|VISE|CLAMP|CONTROL|MACHINE|WIRE|GUIDES|RATE|G\s*(?:5[4-9]|154|54\.1)\s*(?:P\s*(?<p>\d+))?|T\s*(?<t>\d+))(?![\w.])\s*[:=]?\s*(?<rest>.*)$", Options);
     private static readonly Regex Word = new(@"\G\s*(?<letter>[A-Z])\s*=?\s*(?<value>[+-]?(?:\d+(?:[.,]\d*)?|[.,]\d+))", Options);
 
     private readonly Dictionary<int, Vec3> _workOffsets = [];
@@ -35,6 +35,9 @@ public sealed class ProgramSettings
     /// <summary>The raw material, in program coordinates (mm).</summary>
     public StockBox? Stock { get; private set; }
 
+    /// <summary>The vise and the clamps, for the check of the tool against them.</summary>
+    public SimpleFixture Fixture { get; private set; } = SimpleFixture.None;
+
     /// <summary>The control's id in <see cref="ControlCatalog"/>.</summary>
     public string? Control { get; private set; }
 
@@ -45,6 +48,9 @@ public sealed class ProgramSettings
     public double? WireDiameter { get; private set; }
     public double? WireGap { get; private set; }
     public double? PartHeight { get; private set; }
+
+    /// <summary>The average cutting speed of a contour with all its passes, mm/min.</summary>
+    public double? WireFeed { get; private set; }
 
     /// <summary>The guides of the wire, the travel of U / V and the largest angle.</summary>
     public Wire.WireMachine WireMachine { get; private set; } = new();
@@ -84,7 +90,7 @@ public sealed class ProgramSettings
         {
             var entry = Entry.Match(text);
             if (!entry.Success)
-                settings.Refuse(line, text, "it starts with none of STOCK, T1, G54 … G59, G54.1 P1, WIRE, GUIDES, RATE, MACHINE, CONTROL");
+                settings.Refuse(line, text, "it starts with none of STOCK, VISE, CLAMP, T1, G54 … G59, G54.1 P1, WIRE, GUIDES, RATE, MACHINE, CONTROL");
             else if (entry.Groups["key"].Value.Equals("CONTROL", StringComparison.OrdinalIgnoreCase))
                 settings.ReadControl(line, text, entry.Groups["rest"].Value);
             else if (entry.Groups["key"].Value.Equals("MACHINE", StringComparison.OrdinalIgnoreCase))
@@ -110,6 +116,8 @@ public sealed class ProgramSettings
         {
             WireDiameter = WireDiameter ?? options.WireDiameter,
             WireGap = WireGap ?? options.WireGap,
+            WireFeedRate = WireFeed ?? options.WireFeedRate,
+            WireFeedIsAverage = WireFeed is not null || options.WireFeedIsAverage,
             WireMachine = WireMachine.Or(options.WireMachine),
             WireRates = Merged(options.WireRates, _wireRates),
             WorkOffsets = Merged(options.WorkOffsets, _workOffsets),
@@ -126,19 +134,19 @@ public sealed class ProgramSettings
         return setup with { TableToProgram = bottom, TableToNext = bottom + height };
     }
 
-    /// <summary>The comment that gives a stock, ready to paste into a program of this control and these units.</summary>
-    public static string? StockComment(StockBox stock, Dialect dialect, bool inch)
+    /// <summary>
+    /// What such a comment sets, whether its values can be read or not: STOCK, T3, G55, G54.1 P2…; null for none of them.
+    /// </summary>
+    internal static string? KeyOf(string text)
     {
-        string N(double mm) => (inch ? mm / 25.4 : mm).ToString(inch ? "0.####" : "0.###", CultureInfo.InvariantCulture);
-        string text;
-        if (stock.Shape == StockShape.Box)
-            text = $"X{N(stock.Min.X)} Y{N(stock.Min.Y)} Z{N(stock.Min.Z)} X{N(stock.Max.X)} Y{N(stock.Max.Y)} Z{N(stock.Max.Z)}";
-        else if (stock.Shape == StockShape.Cylinder)
-            text = $"D{N(stock.Diameter)} X{N(stock.CentreX)} Y{N(stock.CentreY)} Z{N(stock.Min.Z)} Z{N(stock.Max.Z)}";
-        else
-            return null; // an STL has no place in a comment
-        text = $"{Keyword} STOCK {text}";
-        return dialect.HeidenhainCycles ? "; " + text : $"({text})";
+        if (Entry.Match(text) is not { Success: true } entry)
+            return null;
+        string key = entry.Groups["key"].Value.ToUpperInvariant();
+        if (entry.Groups["t"].Success)
+            return "T" + entry.Groups["t"].Value.TrimStart('0').PadLeft(1, '0');
+        if (key[0] != 'G' || key == "GUIDES")
+            return key;
+        return entry.Groups["p"].Success ? "G54.1 P" + entry.Groups["p"].Value.TrimStart('0').PadLeft(1, '0') : "G" + string.Concat(key.Where(char.IsDigit));
     }
 
     private static Dictionary<TKey, T> Merged<TKey, T>(IReadOnlyDictionary<TKey, T> own, Dictionary<TKey, T> over) where TKey : notnull
@@ -225,6 +233,10 @@ public sealed class ProgramSettings
             return;
         }
 
+        bool? alongX = null;
+        if (key == "VISE" && Regex.Match(rest, @"^(?<axis>[XY])(?=\s+[A-Z]|\s*$)\s*", Options) is { Success: true } axis)
+            (alongX, rest) = (axis.Groups["axis"].Value.Equals("X", StringComparison.OrdinalIgnoreCase), rest[axis.Length..]);
+
         if (Words(rest) is not { } words)
         {
             Refuse(line, text, "after the first word only letters with numbers are read, e.g. X10 Y-5");
@@ -247,20 +259,46 @@ public sealed class ProgramSettings
                 ? (LocalText)$"stock Ø{stock.Diameter:0.###} × {stock.Size.Z:0.###} mm, Z{stock.Min.Z:0.###} to Z{stock.Max.Z:0.###}"
                 : $"stock {stock.Size.X:0.###} × {stock.Size.Y:0.###} × {stock.Size.Z:0.###} mm, from X{stock.Min.X:0.###} Y{stock.Min.Y:0.###} Z{stock.Min.Z:0.###}");
         }
-        else if (key == "WIRE")
+        else if (key == "CLAMP")
         {
-            var (d, gap, height) = (One('D'), One('G'), One('H'));
-            if (words.Count == 0 || !Only("DGH") || words.DistinctBy(w => w.Letter).Count() != words.Count || d <= 0 || gap < 0 || height <= 0)
+            if (StockFrom() is not { IsValid: true } clamp)
             {
-                Refuse(line, text, "the wire takes D (diameter), G (gap on each side) and H (part height), e.g. WIRE D0.25 G0.02 H40");
+                Refuse(line, text, "a clamp needs two corners (X-20 Y10 Z-20 X15 Y40 Z12); a round one its diameter, centre, bottom and top (D20 X-10 Y25 Z0 Z30)");
+                return;
+            }
+            Fixture = Fixture with { Clamps = [.. Fixture.Clamps, clamp] };
+            Used(line, clamp.Shape == StockShape.Cylinder
+                ? (LocalText)$"clamp Ø{clamp.Diameter:0.###} mm at X{clamp.CentreX:0.###} Y{clamp.CentreY:0.###}, top Z{clamp.Max.Z:0.###} mm"
+                : $"clamp X{clamp.Min.X:0.###} to X{clamp.Max.X:0.###}, Y{clamp.Min.Y:0.###} to Y{clamp.Max.Y:0.###}, top Z{clamp.Max.Z:0.###} mm");
+        }
+        else if (key == "VISE")
+        {
+            if (alongX is not { } along || !Only("ZWTC") || words.DistinctBy(w => w.Letter).Count() != words.Count
+                || One('Z') is not { } top || One('W') is not { } width || One('T') is not { } thickness
+                || new Vise(along, top, width, thickness, One('C')) is not { IsValid: true } vise)
+            {
+                Refuse(line, text, "a vise needs the axis it presses along, X or Y, then Z (top of the jaws), W (width of a jaw) and T (its thickness); C is the middle of the jaws, e.g. VISE Y Z-12 W150 T40");
                 return;
             }
             Given(line, key);
-            (WireDiameter, WireGap, PartHeight) = (d ?? WireDiameter, gap ?? WireGap, height ?? PartHeight);
+            Fixture = Fixture with { Vise = vise };
+            Used(line, along ? (LocalText)$"vise along X, top of the jaws Z{top:0.###} mm, {width:0.###} mm wide" : $"vise along Y, top of the jaws Z{top:0.###} mm, {width:0.###} mm wide");
+        }
+        else if (key == "WIRE")
+        {
+            var (d, gap, height, feed) = (One('D'), One('G'), One('H'), One('F'));
+            if (words.Count == 0 || !Only("DGHF") || words.DistinctBy(w => w.Letter).Count() != words.Count || d <= 0 || gap < 0 || height <= 0 || feed <= 0)
+            {
+                Refuse(line, text, "the wire takes D (diameter), G (gap on each side), H (part height) and F (average speed of a contour with all its passes), e.g. WIRE D0.25 G0.02 H40 F2");
+                return;
+            }
+            Given(line, key);
+            (WireDiameter, WireGap, PartHeight, WireFeed) = (d ?? WireDiameter, gap ?? WireGap, height ?? PartHeight, feed ?? WireFeed);
             var parts = new List<LocalText>();
             if (d is not null) parts.Add($"wire Ø{d:0.###} mm");
             if (gap is not null) parts.Add($"gap {gap:0.###} mm");
             if (height is not null) parts.Add($"part height {height:0.###} mm where the program sets none");
+            if (feed is not null) parts.Add($"{feed:0.####} mm/min on average with all the passes");
             Used(line, parts.Aggregate((all, part) => $"{all}, {part}"));
         }
         else if (key == "GUIDES")

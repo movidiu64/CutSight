@@ -70,7 +70,7 @@ public partial class ViewerControl
         FrameworkElement?[] parts =
         [
             Status, SimBar, SectionBar, CommandBar, InfoPanel, OpsPanel, PieceCard, CompareCard, EditCard, _compareMenu,
-            .. new[] { SettingsPopup, DxfPopup, StockPopup, SetupPopup, MachinePopup, ToolPopup }.Select(p => p.Child as FrameworkElement),
+            .. new[] { SettingsPopup, DxfPopup, StockPopup, FixturePopup, SetupPopup, MachinePopup, ToolPopup }.Select(p => p.Child as FrameworkElement),
             .. new[] { FileMenuButton, EditMenuButton, DisplayMenuButton, ControlMenuButton }.Select(b => b.ContextMenu),
         ];
         foreach (var part in parts)

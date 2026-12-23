@@ -1,0 +1,372 @@
+using System.Globalization;
+using System.Text.RegularExpressions;
+using CutSight.Core.GCode;
+using CutSight.Core.Geometry;
+using CutSight.Core.Machining;
+using CutSight.Core.Toolpaths;
+using CutSight.Core.Wire;
+
+namespace CutSight.Core.Editing;
+
+/// <summary>What a CUTSIGHT comment sets (STOCK, T3, G55 …) and its text after that word: <c>STOCK X0 Y0 Z-20 X100 Y80 Z0</c>.</summary>
+public readonly record struct SettingText(string Key, string Text);
+
+/// <summary>
+/// Writes the settings of a program into its CUTSIGHT comments (<see cref="ProgramSettings"/> reads them): one that is
+/// there gets the new values in its place, a new one goes to the others at the top of the program, under its number.
+/// </summary>
+public static class SettingsComments
+{
+    private const RegexOptions Options = RegexOptions.IgnoreCase | RegexOptions.CultureInvariant;
+
+    public const string Stock = "STOCK", Vise = "VISE", Clamp = "CLAMP", Machine = "MACHINE", Control = "CONTROL", Wire = "WIRE", Guides = "GUIDES", Rate = "RATE";
+
+    /// <summary>The order in which they stand in a program.</summary>
+    private static readonly string[] Order = [Machine, Control, Stock, Vise, Clamp, "G", "T", Wire, Guides, Rate];
+
+    private static readonly Regex ProgramNumber = new(@"^\s*(?:O\s*\d+(?!\d)|:\s*\d+(?!\d)|O?<[^>]+>)(?!\s*(?:SUB|CALL|IF|WHILE|DO|REPEAT|ENDSUB)\b)", Options);
+    private static readonly Regex PhilipsNumber = new(@"^\s*N9\d{3,}\b", Options);
+    private static readonly Regex OnlyComment = new(@"^\s*(?:\([^()]*\)?\s*)+$|^\s*;", Options);
+    private static readonly Regex BlockNumber = new(@"^\s*(?<number>\d+)(?=\s|$)", Options);
+
+    /// <summary>The settings in the comments of a program, one for each comment.</summary>
+    public static IReadOnlyList<SettingText> Of(string program) =>
+        [.. ProgramEdit.Split(program).SelectMany(l => ProgramSettings.Comment.Matches(l)).Select(m => m.Groups["text"].Value.Trim())
+            .Select(t => (Key: ProgramSettings.KeyOf(t), Text: t)).Where(t => t.Key is not null).Select(t => new SettingText(t.Key!, t.Text))];
+
+    /// <summary>
+    /// Gives each of the keys these texts, in the place of all it has now: none takes its comments away, several are for
+    /// what a program can have more than once (CLAMP, RATE). Other comments stay as they are.
+    /// </summary>
+    public static ProgramEdit Set(string program, Dialect dialect, IReadOnlyDictionary<string, IReadOnlyList<string>> settings)
+    {
+        string[] before = ProgramEdit.Split(program);
+        bool klartext = ProgramEdit.IsKlartext(before);
+        bool numbered = klartext && IsNumbered(before);
+        var lines = before.Select((text, i) => new Line(i, text)).ToList();
+        int top = Top(before, klartext);
+        foreach (var (key, texts) in settings.OrderBy(s => Rank(s.Key)))
+        {
+            int given = 0;
+            Line? last = null;
+            foreach (var line in lines)
+            {
+                bool found = false;
+                string text = ProgramSettings.Comment.Replace(line.Text, m =>
+                {
+                    var old = m.Groups["text"];
+                    if (ProgramSettings.KeyOf(old.Value.Trim()) != key)
+                        return m.Value;
+                    found = true;
+                    if (given == texts.Count)
+                        return "";
+                    string value = texts[given++];
+                    last = line;
+                    if (old.Value.Trim() == value)
+                        return m.Value;
+                    int at = old.Index - m.Index;
+                    return m.Value[..at] + value + m.Value[(at + old.Length)..];
+                });
+                if (!found || text == line.Text)
+                    continue;
+                line.Text = text.TrimEnd();
+                line.Gone = string.IsNullOrWhiteSpace(klartext ? BlockNumber.Replace(text, "", 1) : text);
+            }
+            if (given == texts.Count)
+                continue;
+            var more = texts.Skip(given).Select(t => new Line(-1, dialect.HeidenhainCycles ? $"; CUTSIGHT {t}" : $"(CUTSIGHT {t})"));
+            lines.InsertRange(last is not null ? lines.IndexOf(last) + 1 : Place(key), more);
+        }
+        if (numbered)
+            Number(lines);
+        return Edit(program, before, lines);
+
+        // After the comments that come before it, at the top of the program.
+        int Place(string key)
+        {
+            int start = lines.FindIndex(l => l.Source == top), first = -1, at = -1;
+            if (start < 0)
+                return lines.Count;
+            while (start > 0 && lines[start - 1].Source < 0)
+                start--; // put there for a key before this one
+            for (int i = start; i < lines.Count && (lines[i].Gone || string.IsNullOrWhiteSpace(lines[i].Text) || IsComment(lines[i].Text)); i++)
+            {
+                if (lines[i].Gone || ProgramSettings.Comment.Match(lines[i].Text) is not { Success: true } m || ProgramSettings.KeyOf(m.Groups["text"].Value.Trim()) is not { } other)
+                    continue;
+                if (first < 0)
+                    first = i;
+                if (Rank(other).CompareTo(Rank(key)) <= 0)
+                    at = i + 1;
+            }
+            return at >= 0 ? at : first >= 0 ? first : start;
+        }
+
+        bool IsComment(string text) => OnlyComment.IsMatch(klartext ? BlockNumber.Replace(text, "", 1) : text);
+    }
+
+    /// <summary>The same for settings that are to be put in, whatever else the program has: those of one kind together.</summary>
+    public static ProgramEdit Set(string program, Dialect dialect, IEnumerable<SettingText> settings) =>
+        Set(program, dialect, settings.GroupBy(s => s.Key).ToDictionary(g => g.Key,
+            // Only clamps and wire speeds add up; of the others the last one counts, as when they are read.
+            g => (IReadOnlyList<string>)(g.Key is Clamp or Rate ? [.. g.Select(s => s.Text)] : [g.Last().Text])));
+
+    private static (int, int) Rank(string key) => (Array.IndexOf(Order, char.IsDigit(key[^1]) ? key[..1] : key),
+        !char.IsDigit(key[^1]) ? 0 : key.Contains('P') ? 1000 + int.Parse(key[(key.IndexOf('P') + 1)..], CultureInfo.InvariantCulture)
+            : int.TryParse(key[1..], out int number) ? number : int.MaxValue);
+
+    private sealed class Line(int source, string text)
+    {
+        /// <summary>Its number in the program, or -1 for a new one.</summary>
+        public int Source { get; } = source;
+        public string Text { get; set; } = text;
+        public bool Gone { get; set; }
+    }
+
+    /// <summary>The line under the number of the program and its title, where the settings begin.</summary>
+    private static int Top(string[] lines, bool klartext)
+    {
+        if (klartext)
+            return HeidenhainKlartext.StartLine(lines)!.Value + 1;
+        int top = 0, i = NotEmpty(0);
+        bool philips = false;
+        if (i < lines.Length && lines[i].TrimStart().StartsWith('%'))
+        {
+            philips = lines[i].TrimStart().StartsWith("%PM", StringComparison.OrdinalIgnoreCase);
+            top = i + 1;
+            i = NotEmpty(top);
+        }
+        if (i < lines.Length && (ProgramNumber.IsMatch(lines[i]) || (philips && PhilipsNumber.IsMatch(lines[i]))))
+        {
+            top = i + 1;
+            // A title on a line of its own, which some controls show in their list of programs.
+            if (!lines[i].Contains('(') && top < lines.Length && OnlyComment.IsMatch(lines[top]) && !ProgramSettings.Comment.IsMatch(lines[top]))
+                top++;
+        }
+        return top;
+
+        int NotEmpty(int from)
+        {
+            while (from < lines.Length && string.IsNullOrWhiteSpace(lines[from]))
+                from++;
+            return from;
+        }
+    }
+
+    // ---------------------------------------------------------------- block numbers of Klartext
+
+    /// <summary>The blocks have their numbers one after the other, as the control writes them.</summary>
+    private static bool IsNumbered(string[] lines)
+    {
+        int next = 0;
+        foreach (string head in Blocks(lines.Select(l => new Line(0, l))).Select(l => l.Text))
+        {
+            if (!int.TryParse(BlockNumber.Match(head).Groups["number"].Value, out int number) || number != next++)
+                return false;
+        }
+        return next > 0;
+    }
+
+    private static void Number(List<Line> lines)
+    {
+        int next = 0;
+        foreach (var line in Blocks(lines.Where(l => !l.Gone)))
+        {
+            var head = BlockNumber.Match(line.Text);
+            string number = next++.ToString(CultureInfo.InvariantCulture);
+            line.Text = head.Success ? line.Text[..head.Groups["number"].Index] + number + line.Text[head.Length..] : $"{number} {line.Text}";
+        }
+    }
+
+    /// <summary>The lines a block begins on: one that ends with ~ goes on in the next.</summary>
+    private static IEnumerable<Line> Blocks(IEnumerable<Line> lines)
+    {
+        bool goesOn = false;
+        foreach (var line in lines)
+        {
+            bool continued = goesOn, empty = string.IsNullOrWhiteSpace(line.Text);
+            goesOn = line.Text.TrimEnd().EndsWith('~') || (continued && empty);
+            if (!continued && !empty)
+                yield return line;
+        }
+    }
+
+    /// <summary>The new lines go with the one before them, or with the first that is left.</summary>
+    private static ProgramEdit Edit(string program, string[] before, List<Line> lines)
+    {
+        var changed = new SortedDictionary<int, string>();
+        var removed = lines.Where(l => l.Gone).Select(l => l.Source).ToHashSet();
+        var kept = lines.Where(l => !l.Gone).ToList();
+        int first = kept.FindIndex(l => l.Source >= 0);
+        if (first < 0)
+        {
+            // Nothing else is left: they take the place of the first line.
+            removed.Remove(0);
+            changed[0] = string.Join('\n', kept.Select(l => l.Text));
+            return ProgramEdit.Of(program, changed, removed);
+        }
+        for (int i = first; i < kept.Count;)
+        {
+            int source = kept[i].Source, next = i + 1;
+            while (next < kept.Count && kept[next].Source < 0)
+                next++;
+            string text = string.Join('\n', kept.Skip(i == first ? 0 : i).Take(next - (i == first ? 0 : i)).Select(l => l.Text));
+            if (text != before[source])
+                changed[source] = text;
+            i = next;
+        }
+        return ProgramEdit.Of(program, changed, removed);
+    }
+
+    // ---------------------------------------------------------------- texts
+
+    private static string N(double mm, bool inch) => (inch ? mm / 25.4 : mm).ToString(inch ? "0.####" : "0.###", CultureInfo.InvariantCulture);
+
+    /// <summary>A block or a round bar as STOCK or CLAMP; null for a stock from an STL, which has no place in a comment.</summary>
+    private static string? Piece(string key, StockBox piece, bool inch) => piece.Shape switch
+    {
+        StockShape.Box => $"{key} X{N(piece.Min.X, inch)} Y{N(piece.Min.Y, inch)} Z{N(piece.Min.Z, inch)} X{N(piece.Max.X, inch)} Y{N(piece.Max.Y, inch)} Z{N(piece.Max.Z, inch)}",
+        StockShape.Cylinder => $"{key} D{N(piece.Diameter, inch)} X{N(piece.CentreX, inch)} Y{N(piece.CentreY, inch)} Z{N(piece.Min.Z, inch)} Z{N(piece.Max.Z, inch)}",
+        _ => null,
+    };
+
+    public static SettingText? For(StockBox stock, bool inch) => Piece(Stock, stock, inch) is { } text ? new(Stock, text) : null;
+
+    public static IReadOnlyList<SettingText> For(SimpleFixture fixture, bool inch)
+    {
+        var texts = new List<SettingText>();
+        if (fixture.Vise is { } v)
+        {
+            texts.Add(new(Vise, $"{Vise} {(v.AlongX ? "X" : "Y")} Z{N(v.Top, inch)} W{N(v.Width, inch)} T{N(v.Thickness, inch)}"
+                + (v.Centre is double c ? $" C{N(c, inch)}" : "")));
+        }
+        texts.AddRange(fixture.Clamps.Select(c => Piece(Clamp, c, inch)).OfType<string>().Select(t => new SettingText(Clamp, t)));
+        return texts;
+    }
+
+    /// <summary>A milling tool: its lengths only where they are known.</summary>
+    public static SettingText For(ToolDefinition tool, bool inch)
+    {
+        string text = $"T{tool.Number} D{N(tool.Diameter, inch)}" + tool.Shape switch
+        {
+            ToolShape.Ball => " BALL",
+            ToolShape.Bull => $" R{N(tool.CornerRadius, inch)}",
+            ToolShape.Drill when tool.PointAngle > 0 => " " + (tool.IsTwistDrill ? "DRILL" : "SPOT") + FormattableString.Invariant($" {tool.EffectivePointAngle:0.###}DEG"),
+            ToolShape.Drill => " DRILL",
+            _ => "",
+        };
+        if (tool.FluteLength > 0)
+            text += $" FL{N(tool.FluteLength, inch)}";
+        if (tool.StickOut > 0)
+            text += $" SO{N(tool.StickOut, inch)}";
+        if (tool.Holder is { } holder)
+            text += " HOLDER " + string.Join(' ', holder.Steps.Select(s => $"D{N(s.Diameter, inch)} L{N(s.Length, inch)}"));
+        return new($"T{tool.Number}", text);
+    }
+
+    /// <param name="code">54–59, or 1000 + n for G54.1 Pn.</param>
+    public static SettingText For(int code, Vec3 offset, bool inch)
+    {
+        string key = OffsetKey(code);
+        return new(key, $"{key} X{N(offset.X, inch)} Y{N(offset.Y, inch)} Z{N(offset.Z, inch)}");
+    }
+
+    public static string OffsetKey(int code) => code >= 1000 ? FormattableString.Invariant($"G54.1 P{code - 1000}") : FormattableString.Invariant($"G{code}");
+
+    /// <summary>What is known of the wire: its diameter, the gap on each side, the height of the part, the average speed with all the passes.</summary>
+    public static SettingText? ForWire(double? diameter, double? gap, double? height, double? feed, bool inch)
+    {
+        var words = new[] { ("D", diameter), ("G", gap), ("H", height), ("F", feed) }.Where(w => w.Item2 is not null)
+            .Select(w => w.Item1 + (inch ? w.Item2!.Value / 25.4 : w.Item2!.Value).ToString(inch ? "0.#####" : "0.####", CultureInfo.InvariantCulture)).ToList();
+        return words.Count == 0 ? null : new(Wire, $"{Wire} {string.Join(' ', words)}");
+    }
+
+    public static SettingText? For(WireMachine guides, bool inch)
+    {
+        var words = new[] { ("U", guides.UpperGuide), ("L", guides.LowerGuide), ("T", guides.Travel) }.Where(w => w.Item2 is not null)
+            .Select(w => w.Item1 + N(w.Item2!.Value, inch)).ToList();
+        if (guides.MaxAngle is double angle)
+            words.Add("A" + N(angle, false));
+        return words.Count == 0 ? null : new(Guides, $"{Guides} {string.Join(' ', words)}");
+    }
+
+    public static SettingText? For(IReadOnlyDictionary<string, double> rates, bool inch) => rates.Count == 0 ? null
+        : new(Rate, $"{Rate} {string.Join(' ', rates.OrderBy(r => r.Key, StringComparer.Ordinal).Select(r => $"{r.Key} F{(inch ? r.Value / 25.4 : r.Value).ToString(inch ? "0.#####" : "0.####", CultureInfo.InvariantCulture)}"))}");
+
+    /// <summary>The machine by its name; null for a name that a comment cannot carry.</summary>
+    public static SettingText? ForMachine(string name) =>
+        name.Any(char.IsLetterOrDigit) && name.All(c => c is >= ' ' and <= '~' and not ('(' or ')' or ';')) ? new(Machine, $"{Machine} {name.Trim().ToUpperInvariant()}") : null;
+
+    public static SettingText ForControl(string id) => new(Control, $"{Control} {id.ToUpperInvariant()}");
+
+    // ---------------------------------------------------------------- templates
+
+    /// <summary>
+    /// The settings of a program as a text of their own, to be put into others: its units, then a comment for each. It
+    /// can be read and changed as a program. Null when the program has none.
+    /// </summary>
+    public static string? Template(string program, bool inch)
+    {
+        var settings = Of(program).OrderBy(s => Rank(s.Key)).ToList();
+        return settings.Count == 0 ? null
+            : string.Concat(new[] { inch ? "G20" : "G21" }.Concat(settings.Select(s => $"(CUTSIGHT {s.Text})")).Select(l => l + "\r\n"));
+    }
+
+    /// <summary>Puts the settings of a template into a program, in the units of the program; those of the same kind that it has are replaced.</summary>
+    public static ProgramEdit Insert(string program, Dialect dialect, bool inch, string template)
+    {
+        var settings = Of(template);
+        if (settings.Count == 0)
+            return ProgramEdit.Refuse(program, "There are no CUTSIGHT comments in this template.");
+        bool from = Regex.IsMatch(template, @"^\s*G20\b", Options | RegexOptions.Multiline);
+        if (from != inch && ProgramSettings.Take(ProgramEdit.Split(template), _ => from) is { } read)
+            settings = All(read, inch);
+        return Set(program, dialect, settings);
+    }
+
+    /// <summary>
+    /// What a program is shown with, wherever each value comes from: its stock, fixture, machine, tools, the work offsets it
+    /// uses, its wire. A size of a tool that is only assumed is left out, and so is a tool of which nothing is known.
+    /// </summary>
+    /// <param name="options">How the program was read, without its own settings.</param>
+    /// <param name="machine">The machine it is checked against.</param>
+    /// <param name="control">The control chosen for it; null when it is found from the program.</param>
+    public static IReadOnlyList<SettingText> InUse(Toolpath path, InterpreterOptions options, StockBox? stock, SimpleFixture fixture, string? machine, string? control)
+    {
+        bool inch = path.InchUnits;
+        options = path.Settings?.Apply(options) ?? options;
+        var settings = new List<SettingText?> { machine is null ? null : ForMachine(machine), control is null ? null : ForControl(control), stock is null ? null : For(stock, inch) };
+        settings.AddRange(For(fixture, inch).Select(s => (SettingText?)s));
+        if (path.IsWireEdm)
+        {
+            bool estimated = path.ProgrammedMoves.Any(m => m.EstimatedFeed);
+            settings.Add(ForWire(options.WireDiameter, options.WireDiameter is null ? null : options.WireGap, path.Settings?.PartHeight,
+                options.WireFeedIsAverage && estimated ? options.WireFeedRate : null, inch));
+            settings.Add(For(options.WireRates, inch));
+        }
+        else
+        {
+            var codes = path.ProgrammedMoves.Select(m => path.ModeOf(m)?.WorkCode).OfType<int>().ToHashSet();
+            settings.AddRange(options.WorkOffsets.Where(o => codes.Contains(o.Key)).Select(o => (SettingText?)For(o.Key, o.Value, inch)));
+            settings.AddRange(path.Operations.Select(o => o.Tool).Distinct().Select(t => path.Tools.GetValueOrDefault(t))
+                .Where(t => t is { Description: not "assumed" }).Select(t => (SettingText?)For(t!, inch)));
+        }
+        return [.. settings.OfType<SettingText>()];
+    }
+
+    /// <summary>All that comments have set, written again in these units.</summary>
+    public static IReadOnlyList<SettingText> All(ProgramSettings settings, bool inch) =>
+    [
+        .. new[]
+        {
+            settings.Machine is { } machine ? ForMachine(machine) : null,
+            settings.Control is { } control ? ForControl(control) : null,
+            settings.Stock is { } stock ? For(stock, inch) : null,
+            ForWire(settings.WireDiameter, settings.WireGap, settings.PartHeight, settings.WireFeed, inch),
+            For(settings.WireMachine, inch),
+            For(settings.WireRates, inch),
+        }.OfType<SettingText>(),
+        .. For(settings.Fixture, inch),
+        .. settings.WorkOffsets.Select(o => For(o.Key, o.Value, inch)),
+        .. settings.Tools.Values.Select(t => For(t, inch)),
+    ];
+}

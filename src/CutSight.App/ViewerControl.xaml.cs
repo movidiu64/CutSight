@@ -85,6 +85,8 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
         CloseOnSecondClick(SettingsButton, SettingsPopup);
         SetUpSettings();
         SetUpMachines();
+        SetUpFixture();
+        SetUpComments();
         if (!settings.Temporary)
             View.Start(new GLWpfControlSettings { MajorVersion = 3, MinorVersion = 3, RenderContinuously = false });
 
@@ -173,7 +175,11 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
         double rightTop = barRight > Body.ActualWidth - InfoPanel.Width * scale - 20 ? barBottom : 10;
         OpsPanel.Margin = new Thickness(10, leftTop, 10, 10);
         InfoPanel.Margin = new Thickness(10, rightTop, 10, 10);
-        InfoPanel.MaxHeight = OpsPanel.MaxHeight = Math.Max(80, (Body.ActualHeight - Math.Max(leftTop, rightTop) - 10) / scale);
+        double room = Body.ActualHeight - Math.Max(leftTop, rightTop) - 10;
+        OpsPanel.MaxHeight = Math.Max(80, room / scale);
+        // The cube stays free under the panel, unless too little is left to read.
+        double aboveCube = room - ViewCube.Height - 10;
+        InfoPanel.MaxHeight = Math.Max(80, (aboveCube >= 280 ? aboveCube : room) / scale);
         EditCard.MaxHeight = Math.Max(160, Body.ActualHeight * 0.55 / scale);
     }
 
@@ -586,8 +592,11 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
     private void Setup_Opened(object? sender, EventArgs e)
     {
         SetupError.Visibility = Visibility.Collapsed;
-        var table = _settings.WorkOffsets ?? new();
-        string F(double v) => v.ToString("0.###", CultureInfo.InvariantCulture);
+        var table = new Dictionary<int, double[]>(_settings.WorkOffsets ?? new());
+        var own = WritesInProgram ? _toolpath.Settings : null; // what the program sets is changed there
+        foreach (var (code, offset) in own?.WorkOffsets ?? new Dictionary<int, Vec3>())
+            table[code] = [offset.X, offset.Y, offset.Z];
+        string F(double v) => v.ToString("0.####", CultureInfo.InvariantCulture);
         foreach (var (code, x, y, z) in WorkFields())
         {
             bool known = table.TryGetValue(code, out var v) && v is { Length: 3 };
@@ -595,14 +604,80 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
             y.Text = known ? F(v![1]) : "";
             z.Text = known ? F(v![2]) : "";
         }
-        WireDiameterBox.Text = _settings.WireDiameter?.ToString(CultureInfo.InvariantCulture) ?? "";
-        WireGapBox.Text = _settings.WireGap.ToString(CultureInfo.InvariantCulture);
-        WireFeedBox.Text = _settings.WireFeedRate.ToString(CultureInfo.InvariantCulture);
-        WireAverageCheck.IsChecked = !_settings.WireFeedPerPass;
-        WireRatesBox.Text = WireRates.Format(_settings.WireRates ?? []);
+        WireDiameterBox.Text = (own?.WireDiameter ?? _settings.WireDiameter) is double diameter ? F(diameter) : "";
+        WireGapBox.Text = F(own?.WireGap ?? _settings.WireGap);
+        WireFeedBox.Text = F(own?.WireFeed ?? _settings.WireFeedRate);
+        WireAverageCheck.IsChecked = own?.WireFeed is not null || !_settings.WireFeedPerPass;
+        var rates = new Dictionary<string, double>(_settings.WireRates ?? []);
+        foreach (var (condition, rate) in own?.WireRates ?? new Dictionary<string, double>())
+            rates[condition] = rate;
+        WireRatesBox.Text = WireRates.Format(rates);
         CornersStraightRadio.IsChecked = _settings.StraightOutsideCorners;
         CornersArcRadio.IsChecked = !_settings.StraightOutsideCorners;
         HaasDiameterCheck.IsChecked = _settings.HaasDiameterOffsets;
+        _setupShown = SetupTexts();
+    }
+
+    /// <summary>What the fields showed when the card opened: only what is changed goes into the program.</summary>
+    private Dictionary<string, string> _setupShown = [];
+
+    private Dictionary<string, string> SetupTexts()
+    {
+        var texts = WorkFields().ToDictionary(f => SettingsComments.OffsetKey(f.Code), f => $"{f.X.Text}|{f.Y.Text}|{f.Z.Text}");
+        texts["diameter"] = WireDiameterBox.Text;
+        texts["gap"] = WireGapBox.Text;
+        texts["feed"] = $"{WireFeedBox.Text}|{WireAverageCheck.IsChecked}";
+        texts[SettingsComments.Rate] = WireRatesBox.Text;
+        return texts;
+    }
+
+    /// <summary>
+    /// The changed fields as comments of the program. A field that is emptied goes from the viewer's settings too, or its
+    /// value there would come back. False when nothing was written.
+    /// </summary>
+    private bool WriteSetup(Dictionary<int, double[]> offsets, double? diameter, double gap, double feed, IReadOnlyDictionary<string, double> rates)
+    {
+        bool inch = _toolpath.InchUnits;
+        var now = SetupTexts();
+        bool Changed(string name) => now[name] != _setupShown.GetValueOrDefault(name);
+        var (keys, texts) = (new List<string>(), new List<SettingText>());
+        foreach (var (code, _, _, _) in WorkFields().Where(f => Changed(SettingsComments.OffsetKey(f.Code))))
+        {
+            keys.Add(SettingsComments.OffsetKey(code));
+            if (offsets.TryGetValue(code, out var v))
+                texts.Add(SettingsComments.For(code, new Vec3(v[0], v[1], v[2]), inch));
+            else
+                _settings.WorkOffsets?.Remove(code);
+        }
+        var own = _toolpath.Settings;
+        var (d, g, f) = (own?.WireDiameter, own?.WireGap, own?.WireFeed);
+        if (Changed("diameter") || Changed("gap"))
+        {
+            (d, g) = (diameter, diameter is null ? null : gap);
+            if (diameter is null)
+                (_settings.WireDiameter, _settings.WireGap) = (null, 0);
+        }
+        if (Changed("feed"))
+        {
+            f = WireAverageCheck.IsChecked == true ? feed : null;
+            if (f is null) // a speed of each pass has no comment
+                (_settings.WireFeedRate, _settings.WireFeedPerPass) = (feed, true);
+        }
+        if (Changed("diameter") || Changed("gap") || Changed("feed"))
+        {
+            keys.Add(SettingsComments.Wire);
+            if (SettingsComments.ForWire(d, g, own?.PartHeight, f, inch) is { } wire)
+                texts.Add(wire);
+        }
+        if (Changed(SettingsComments.Rate))
+        {
+            keys.Add(SettingsComments.Rate);
+            if (SettingsComments.For(rates, inch) is { } known)
+                texts.Add(known);
+            else
+                _settings.WireRates = null;
+        }
+        return WriteSettings(texts, [.. keys]);
     }
 
     private void SetupItem_Click(object sender, RoutedEventArgs e) => OpenFromMenu(SetupPopup);
@@ -661,17 +736,26 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
             SetupError.Visibility = Visibility.Visible;
             return;
         }
-        _settings.WireFeedPerPass = WireAverageCheck.IsChecked != true;
-        _settings.WireRates = rates.Count == 0 ? null : new Dictionary<string, double>(rates);
-        _settings.WireDiameter = automatic ? null : diameter;
-        _settings.WireGap = gap;
-        _settings.WireFeedRate = rate;
-        _settings.WorkOffsets = table;
         _settings.StraightOutsideCorners = CornersStraightRadio.IsChecked == true;
         _settings.HaasDiameterOffsets = HaasDiameterCheck.IsChecked == true;
-        _settings.Save();
         SetupPopup.IsOpen = false;
-        Reload();
+        bool written = false;
+        if (WritesInProgram)
+        {
+            written = WriteSetup(table, automatic ? null : diameter, gap, rate, rates);
+        }
+        else
+        {
+            _settings.WireFeedPerPass = WireAverageCheck.IsChecked != true;
+            _settings.WireRates = rates.Count == 0 ? null : new Dictionary<string, double>(rates);
+            _settings.WireDiameter = automatic ? null : diameter;
+            _settings.WireGap = gap;
+            _settings.WireFeedRate = rate;
+            _settings.WorkOffsets = table;
+        }
+        _settings.Save();
+        if (!written)
+            Reload();
     }
 
     // ---------------------------------------------------------------- tool editor
@@ -708,7 +792,9 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
         ToolEditFlute.Text = F(tool.FluteLength);
         ToolEditStickOut.Text = F(tool.StickOut);
         ToolEditHolder.Text = tool.Holder?.ToString() ?? "";
-        ToolEditReset.Visibility = inTable ? Visibility.Visible : Visibility.Collapsed;
+        ToolEditReset.Visibility = inTable || (inComment && WritesInProgram) ? Visibility.Visible : Visibility.Collapsed;
+        ToolEditReset.Content = inTable ? T("Use the program's") : T("Remove the comment");
+        ToolEditReset.ToolTip = inTable ? T("Remove this tool from the tool table") : T("Take the CUTSIGHT comment of this tool out of the program");
         ToolEditError.Visibility = Visibility.Collapsed;
         UpdateToolEditFields();
 
@@ -767,20 +853,32 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
         }
 
         string? comment = _toolpath.Tools.GetValueOrDefault(_editedTool)?.Description;
-        _toolTable.Set(new ToolDefinition(_editedTool, shape, diameter,
+        var tool = new ToolDefinition(_editedTool, shape, diameter,
             shape == ToolShape.Bull ? corner : 0, Math.Max(flute, 0), Math.Max(stickOut, 0),
             comment is "assumed" ? null : comment, shape == ToolShape.Drill ? angle : 0)
         {
             Holder = holder,
-        });
+        };
         ToolPopup.IsOpen = false;
+        if (WritesInProgram)
+        {
+            var text = SettingsComments.For(tool, _toolpath.InchUnits);
+            WriteSettings([text], text.Key);
+            return;
+        }
+        _toolTable.Set(tool);
         Reload();
     }
 
     private void ToolEditReset_Click(object sender, RoutedEventArgs e)
     {
-        _toolTable.Remove(_editedTool);
         ToolPopup.IsOpen = false;
+        if (!InToolTable(_editedTool))
+        {
+            WriteSettings([], $"T{_editedTool}");
+            return;
+        }
+        _toolTable.Remove(_editedTool);
         Reload();
     }
 
@@ -952,6 +1050,8 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
             RunStock(_toolpath, _stock);
         ShowMessages();
         UpdateStockView();
+        if (Clamping.Vise is not null && _stock != _fixtureStock)
+            CheckFixture();
     }
 
     /// <summary>The stock set in the viewer holds, unless the program gives its own in a CUTSIGHT comment.</summary>
@@ -1099,11 +1199,12 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
         StockManualRadio.IsChecked = _settings.StockManual && !_settings.StockRound && !_settings.StockFromStl;
         StockRoundRadio.IsChecked = _settings.StockManual && _settings.StockRound && !_settings.StockFromStl;
         StockStlRadio.IsChecked = _settings.StockManual && _settings.StockFromStl;
+        if (WritesInProgram && _toolpath.Settings?.Stock is { } own)
+            (own.Shape == StockShape.Cylinder ? StockRoundRadio : StockManualRadio).IsChecked = true;
         StockStlPath.Text = _settings.StockStl ?? "";
-        FixturePath.Text = _settings.FixtureStl ?? "";
+        FixtureSummary.Text = FixtureText() ?? T("none");
         StockSetupError.Visibility = Visibility.Collapsed;
         FillStockQuality();
-        StockFromComment.Visibility = _toolpath.Settings?.Stock is null ? Visibility.Collapsed : Visibility.Visible;
         var current = _toolpath.Settings?.Stock ?? ManualStock() ?? _stock;
         FillStockFields(current is { Shape: StockShape.Box or StockShape.Mesh } ? new StockBox(current.Min, current.Max) : AutomaticStock());
         FillRoundFields(current is { Shape: StockShape.Cylinder } ? current : AutomaticStock()?.AsCylinder());
@@ -1168,32 +1269,6 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
             StockManualRadio.IsChecked = true;
     }
 
-    // ---------------------------------------------------------------- fixture
-
-    private StlMesh? _fixture;
-    private (string? Path, DateTime Written) _fixtureLoaded;
-    private List<Diagnostic> _fixtureMessages = [];
-    private CancellationTokenSource? _fixtureCancel;
-
-    private void FixtureBrowse_Click(object sender, RoutedEventArgs e)
-    {
-        var dialog = new OpenFileDialog { Title = T("Fixture (STL)"), Filter = StlFilter };
-        if (dialog.ShowDialog() != true)
-            return;
-        _settings.FixtureStl = dialog.FileName;
-        _settings.Save();
-        FixturePath.Text = dialog.FileName;
-        CheckFixture();
-    }
-
-    private void FixtureClear_Click(object sender, RoutedEventArgs e)
-    {
-        _settings.FixtureStl = null;
-        _settings.Save();
-        FixturePath.Text = "";
-        CheckFixture();
-    }
-
     private static DateTime WrittenAt(string? path)
     {
         try
@@ -1203,66 +1278,6 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
         {
             return default;
-        }
-    }
-
-    /// <summary>Loads the fixture when it changed, draws it and checks the program against it in the background.</summary>
-    private async void CheckFixture()
-    {
-        _fixtureCancel?.Cancel();
-        _fixtureCancel = null;
-        _fixtureHits = null;
-        string? path = _settings.FixtureStl;
-        // Read again when another file is chosen or the file was saved again (as for an STL stock).
-        var file = (path, WrittenAt(path));
-        if (file != _fixtureLoaded)
-        {
-            _fixture = null;
-            _fixtureLoaded = file;
-            if (!string.IsNullOrEmpty(path))
-            {
-                try
-                {
-                    _fixture = StlMesh.Load(path);
-                }
-                catch (Exception ex) when (ex is IOException or FormatException or UnauthorizedAccessException or ArgumentException)
-                {
-                    _fixtureMessages = [new Diagnostic(0, DiagnosticSeverity.Warning, $"The fixture {Path.GetFileName(path)} could not be read: {ex.Reason()}")];
-                    ShowMessages();
-                }
-            }
-        }
-        _renderer.SetFixture(_fixture);
-        View.InvalidateVisual();
-        if (_fixture is null)
-        {
-            if (string.IsNullOrEmpty(path))
-                _fixtureMessages = [];
-            ShowMessages();
-            return;
-        }
-
-        var toolpath = _toolpath;
-        var fixture = _fixture;
-        var cancel = new CancellationTokenSource();
-        _fixtureCancel = cancel;
-        UpdateChecks();
-        try
-        {
-            var hits = await Task.Run(() => FixtureCheck.Check(toolpath, fixture, cancel.Token));
-            if (cancel.IsCancellationRequested || !ReferenceEquals(toolpath, _toolpath))
-                return;
-            _fixtureHits = hits;
-            _fixtureMessages = hits.Select(h => new Diagnostic(h.Line, DiagnosticSeverity.Error, h.Part switch
-            {
-                ToolPart.Cutter => (LocalText)$"T{h.Tool}: the cutter runs into the fixture, {h.Depth:0.##} mm deep.",
-                ToolPart.Shank => (LocalText)$"T{h.Tool}: the shank runs into the fixture, {h.Depth:0.##} mm deep.",
-                _ => (LocalText)$"T{h.Tool}: the holder runs into the fixture, {h.Depth:0.##} mm deep.",
-            })).ToList();
-            ShowMessages();
-        }
-        catch (OperationCanceledException)
-        {
         }
     }
 
@@ -1314,49 +1329,27 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
         return null;
     }
 
-    private void StockCopyComment_Click(object sender, RoutedEventArgs e)
-    {
-        StockBox? stock;
-        if (StockStlRadio.IsChecked == true)
-        {
-            ShowStockError("A stock from an STL cannot be written in a comment.");
-            return;
-        }
-        if (StockManualRadio.IsChecked == true)
-            stock = TypedBlock() is { } b ? new StockBox(new Vec3(b[0], b[1], b[2]), new Vec3(b[3], b[4], b[5])) : null;
-        else if (StockRoundRadio.IsChecked == true)
-            stock = TypedBar() is { } r ? StockBox.Cylinder(r[0], r[1], r[2], r[3], r[4]) : null;
-        else if ((stock = AutomaticStock()) is null)
-            ShowStockError("This program has no feed moves, so there is no automatic stock.");
-        if (stock is null || ProgramSettings.StockComment(stock, _toolpath.Dialect, _toolpath.InchUnits) is not { } comment)
-            return;
-        try
-        {
-            Clipboard.SetText(comment);
-            StockSetupButton.IsChecked = false;
-        }
-        catch (System.Runtime.InteropServices.ExternalException)
-        {
-            ShowStockError("The clipboard is in use by another program. Try again.");
-        }
-    }
-
     private void StockApply_Click(object sender, RoutedEventArgs e)
     {
+        bool write = WritesInProgram, stl = StockStlRadio.IsChecked == true;
+        StockBox? typed = null;
         if (StockManualRadio.IsChecked == true)
         {
-            if (TypedBlock() is not { } values)
+            if (TypedBlock() is not { } v)
                 return;
-            _settings.StockMin = values[..3];
-            _settings.StockMax = values[3..];
+            typed = new StockBox(new Vec3(v[0], v[1], v[2]), new Vec3(v[3], v[4], v[5]));
+            if (!write)
+                (_settings.StockMin, _settings.StockMax) = (v[..3], v[3..]);
         }
         else if (StockRoundRadio.IsChecked == true)
         {
-            if (TypedBar() is not { } values)
+            if (TypedBar() is not { } v)
                 return;
-            _settings.StockCylinder = values;
+            typed = StockBox.Cylinder(v[0], v[1], v[2], v[3], v[4]);
+            if (!write)
+                _settings.StockCylinder = v;
         }
-        else if (StockStlRadio.IsChecked == true)
+        else if (stl)
         {
             if (StlStock(StockStlPath.Text) is null)
             {
@@ -1366,12 +1359,16 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
             _settings.StockStl = StockStlPath.Text;
         }
         _settings.StockCells = StockResolution.SelectedItem is ComboBoxItem { Tag: int cells } ? cells : 0;
-        _settings.StockManual = StockAutoRadio.IsChecked != true;
-        _settings.StockRound = StockRoundRadio.IsChecked == true;
-        _settings.StockFromStl = StockStlRadio.IsChecked == true;
+        if (!write || typed is null) // an STL has no place in a comment, and without one the stock set here would come back
+        {
+            _settings.StockManual = StockAutoRadio.IsChecked != true;
+            _settings.StockRound = StockRoundRadio.IsChecked == true;
+            _settings.StockFromStl = stl;
+        }
         StockSetupButton.IsChecked = false;
         StockCheck.IsChecked = true;
-        RecomputeStock();
+        if (!write || !WriteSettings(typed is not null && SettingsComments.For(typed, _toolpath.InchUnits) is { } text ? [text] : [], SettingsComments.Stock))
+            RecomputeStock();
         SaveSettings();
     }
 
@@ -1528,7 +1525,7 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
         _documentTooLarge = tooLarge;
         // The time belongs to the moves: whatever looks for the current move from here on finds one of this program.
         _toolpath = toolpath;
-        _fixtureHits = null; // those of the program before
+        (_fixtureHits, _fixtureMessages) = (null, []); // those of the program before
         _timeline = new ToolpathTimeline(toolpath, toolpath.RapidFeedRate);
         FollowKept(newFile || tooLarge);
         _programHoles = null;
@@ -1587,8 +1584,8 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
         // A caret message can arrive while a new document is being interpreted.
         // Refresh both the highlighted path and the readout from this same result.
         HighlightLine(_highlightLine, fromEditor: true);
-        CheckFixture();
         RecomputeStock(); // also shows the summary and messages
+        CheckFixture(); // the vise stands at the new stock
         // Only now: before RecomputeStock the material simulation is still the previous program's.
         if (resume)
             ApplySimulation();
@@ -2212,6 +2209,11 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
     {
         if (sender is not MenuItem { Tag: string id } || _path is null)
             return;
+        if (_toolpath.Settings?.Control is not null)
+        {
+            WriteSettings(id == ControlChoice.Auto ? [] : [SettingsComments.ForControl(id)], SettingsComments.Control);
+            return;
+        }
         var map = _settings.ControlByFile ??= new Dictionary<string, string>();
         string key = ControlChoice.Key(_path);
         map.Remove(key);
@@ -2233,7 +2235,7 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
         foreach (var item in ControlMenuButton.ContextMenu.Items.OfType<MenuItem>().Where(i => i.Tag is string))
         {
             item.IsChecked = item.Tag as string == id;
-            item.IsEnabled = _path is not null && comment is null;
+            item.IsEnabled = _path is not null && (comment is null || WritesInProgram);
         }
         string readAs = ControlChoice.ReadAs(_toolpath);
         BarMenu.SetDetail(ControlAutoItem, id == ControlChoice.Auto && _path is not null ? T($"Found: {readAs}") : T("Found from the program"));

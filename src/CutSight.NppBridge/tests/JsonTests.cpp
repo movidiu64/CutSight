@@ -83,7 +83,10 @@ int main() {
     auto edit = ReadEdit(R"({"type":"edit","path":"a.nc","revision":7,"text":"0\tN10 G0 X\u002B5 (\u021B\tx)\n12\t\n"})");
     CHECK(edit && edit->path == "a.nc" && edit->revision == 7 && edit->lines.size() == 2);
     CHECK(edit && edit->lines.size() == 2 && edit->lines[0].first == 0 && edit->lines[0].second == "N10 G0 X+5 (\xC8\x9B\tx)");
-    CHECK(edit && edit->lines.size() == 2 && edit->lines[1].first == 12 && edit->lines[1].second.empty());
+    CHECK(edit && edit->lines.size() == 2 && edit->lines[1].first == 12 && edit->lines[1].second == "");
+    edit = ReadEdit(R"({"type":"edit","path":"a.nc","revision":7,"text":"1\tO1\r(A)\n4\n9\tX\n"})");
+    CHECK(edit && edit->lines.size() == 3 && edit->lines[0].second == "O1\r(A)" && !edit->lines[1].second && edit->lines[2].first == 9);
+    CHECK(!ReadEdit(R"({"type":"edit","path":"a.nc","revision":7,"text":"3a\n"})"));
     CHECK(!ReadEdit(R"({"type":"edit","path":"a.nc","revision":7,"text":"3\ta\n3\tb\n"})"));
     CHECK(!ReadEdit(R"({"type":"edit","path":"a.nc","revision":7,"text":"3\ta"})"));
     CHECK(!ReadEdit(R"({"type":"edit","path":"a.nc","text":"3\ta\n"})"));
@@ -100,6 +103,7 @@ int main() {
     CHECK(tip("(CUTSIGHT)", 3).find("CUTSIGHT") == 0);
     CHECK(tip("G1 X5 (CUTSIGHT WIRE D0.25)", 1).empty());
     CHECK(tip("(A) (CUTSIGHT WIRE D0.25)", 8).find("WIRE") == 0);
+    CHECK(tip("(CUTSIGHT CLAMP X0)", 4).find("CLAMP") == 0);
     CHECK(tip("; CUTSIGHT GUIDES U120", 4).find("GUIDES") == 0);
     CHECK(tip("(CUTSIGHT MACHINE Haas VF-2)", 4).find("MACHINE") == 0);
     CHECK(tip("(T1 D10)", 2).empty());

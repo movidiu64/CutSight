@@ -50,15 +50,20 @@ inline const char* Romanian(std::string_view english) {
          "Program liber, sub licența GNU GPL v3."},
 
         // Tips of the CUTSIGHT comments (CodeTip.h)
-        {"CUTSIGHT - A setting for the viewer: STOCK, T1, G54, WIRE, GUIDES, RATE, MACHINE or CONTROL",
-         "CUTSIGHT - O setare pentru CutSight: STOCK, T1, G54, WIRE, GUIDES, RATE, MACHINE sau CONTROL"},
+        {"CUTSIGHT - A setting for the viewer: STOCK, VISE, CLAMP, T1, G54, WIRE, GUIDES, RATE, MACHINE or CONTROL",
+         "CUTSIGHT - O setare pentru CutSight: STOCK, VISE, CLAMP, T1, G54, WIRE, GUIDES, RATE, MACHINE sau CONTROL"},
         {"MACHINE - The machine the program is for, as it is saved in CutSight or as a template: MACHINE Haas VF-2",
          "MACHINE - Mașina pentru care este programul, cum e salvată în CutSight sau ca șablon: MACHINE Haas VF-2"},
         {"STOCK - Two corners: X0 Y0 Z-20 X100 Y80 Z0. A round bar: D60 L40 (top at Z0) or D60 Z-40 Z0",
          "STOCK - Semifabricatul, două colțuri: X0 Y0 Z-20 X100 Y80 Z0. O bară rotundă: D60 L40 (fața de sus la Z0) "
          "sau D60 Z-40 Z0"},
-        {"WIRE - D wire diameter, G gap on each side, H part height: WIRE D0.25 G0.02 H40",
-         "WIRE - D diametrul firului, G jocul pe fiecare parte, H înălțimea piesei: WIRE D0.25 G0.02 H40"},
+        {"VISE - A vise that holds the stock: the axis it presses along, X or Y, Z top of the jaws, W width and T thickness of a jaw, C their middle: VISE Y Z-12 W150 T40",
+         "VISE - O menghină care ține semifabricatul: axa pe care strânge, X sau Y, Z fața de sus a bacurilor, W lățimea și "
+         "T grosimea unui bac, C mijlocul lor: VISE Y Z-12 W150 T40"},
+        {"CLAMP - Two corners: X-20 Y10 Z-20 X15 Y40 Z12. A round one: D20 X-10 Y25 Z0 Z30",
+         "CLAMP - O bridă, două colțuri: X-20 Y10 Z-20 X15 Y40 Z12. Una rotundă: D20 X-10 Y25 Z0 Z30"},
+        {"WIRE - D wire diameter, G gap on each side, H part height, F average speed with all the passes: WIRE D0.25 G0.02 H40 F2",
+         "WIRE - D diametrul firului, G jocul pe fiecare parte, H înălțimea piesei, F viteza medie cu toate trecerile: WIRE D0.25 G0.02 H40 F2"},
         {"GUIDES - U table to upper guide, L table to lower guide, T travel of U / V to each side, A largest angle: GUIDES U120 L27 T35 A30",
          "GUIDES - Ghidajele firului: U de la masă la cel de sus, L de la masă la cel de jos, T cursa U / V pe fiecare parte, A unghiul cel mai mare: GUIDES U120 L27 T35 A30"},
         {"RATE - Cutting speed of a condition: RATE C001 F2.5, or of a contour with 3 passes: RATE P3 F2",

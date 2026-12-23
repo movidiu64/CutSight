@@ -102,6 +102,7 @@ wire leaning with taper in the stock, comparison with an STL part, error / warni
   Already there: the tool diameter from the tool comment (T1 D10), the Charmilles wire from (D0.30).
   The form is one for all: `(CUTSIGHT STOCK X-50 Y-40 Z-20 X50 Y40 Z0)`, see [settings-in-comments.md](settings-in-comments.md).
   The holder too (`HOLDER D32 L50 D50 L30`), with tips for them in Notepad++.
+- ✅ The cards of the viewer write and change these comments in the program; templates put them into other programs.
 
 **Measuring**
 - ✅ Measures taken from the G-code geometry, exact to the program's digits, as in CAD: hover shows the element and the snap
@@ -153,7 +154,7 @@ wire leaning with taper in the stock, comparison with an STL part, error / warni
 - · Travel in 3+2 programs, whose working plane is tilted.
 - ✅ A short list of what was checked for a program (rapids, holder, fixture, spindle, travel): in order, with problems, or not checked and why.
 - ✅ A warning for a tool without its length (no G43) or with the H of another tool.
-- · Clamps and a vise from a few sizes, without an STL.
+- ✅ Clamps and a vise from a few sizes, without an STL.
 - · Rapid moves of machines whose axes run each at its own speed: G00 is then no straight line.
 - · What changed between two versions of a program, for each tool: lowest Z, feeds, distance to the clamps.
 - · The closest passes to the clamps and the vise, also when nothing touches.

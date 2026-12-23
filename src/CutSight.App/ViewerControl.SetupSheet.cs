@@ -49,7 +49,7 @@ public partial class ViewerControl
                 Title = _text is null ? null : SetupSheet.TitleOf(_text),
                 Control = ControlChoice.ReadAs(toolpath),
                 StockEstimated = StockIsEstimated(toolpath),
-                Fixture = _fixture is null ? null : Path.GetFileName(_settings.FixtureStl),
+                Fixture = _fixture is null ? null : FixtureText(),
                 WireDiameter = toolpath.Settings?.WireDiameter ?? _settings.WireDiameter
                     ?? (toolpath.Dialect.CharmillesWire || toolpath.Dialect.FanucWire ? toolpath.Tools.Values.FirstOrDefault()?.Diameter : null),
                 Dimensions = [.. _kept],

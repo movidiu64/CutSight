@@ -4,6 +4,7 @@ using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
+using CutSight.Core.Machining;
 using CutSight.Core.Remote;
 using CutSight.Core.Updates;
 
@@ -28,6 +29,8 @@ public partial class ViewerControl
             await viewer.SavePictures(folder);
             if (file is not null)
                 await viewer.TrySwitching(Path.GetDirectoryName(Path.GetFullPath(file))!);
+            if (file is not null)
+                await viewer.TryComments(file, folder);
             window.Close();
             await viewer.DisposeAsync();
             result = 0;
@@ -59,7 +62,10 @@ public partial class ViewerControl
             await Save(menu, "menu-" + name);
             menu.IsOpen = false;
         }
-        foreach (var (name, popup) in new[] { ("settings", SettingsPopup), ("stock", StockPopup), ("machine", SetupPopup), ("machines", MachinePopup), ("dxf", DxfPopup) })
+        SettingsTemplates.Folder = Path.Combine(folder, "templates");
+        SettingsTemplates.Save("Vise 150, HAAS VF-2", "G21\r\n(CUTSIGHT MACHINE HAAS VF-2)\r\n(CUTSIGHT VISE Y Z-10 W150 T40)\r\n(CUTSIGHT T1 D10 FL30 SO45)\r\n");
+        SettingsTemplates.Save("Plate on clamps", "G21\r\n(CUTSIGHT CLAMP X-30 Y10 Z-20 X10 Y35 Z15)\r\n");
+        foreach (var (name, popup) in new[] { ("settings", SettingsPopup), ("stock", StockPopup), ("fixture", FixturePopup), ("machine", SetupPopup), ("machines", MachinePopup), ("dxf", DxfPopup), ("templates", TemplatePopup) })
         {
             popup.IsOpen = true;
             await Save((FrameworkElement)popup.Child, "card-" + name);
@@ -151,6 +157,65 @@ public partial class ViewerControl
             if (_path != program || OperationsList.Items.Count != _toolpath.Operations.Count || _currentOperation >= _toolpath.Operations.Count
                 || Math.Abs(TimeSlider.Value - (_simActive ? _simTime : 0)) > 1e-3) // the bar as the clock says
                 throw new InvalidOperationException($"{Path.GetFileName(program)} is not shown after the program before it");
+        }
+    }
+
+    /// <summary>Apply in the cards on a copy of the program, without Notepad++: the values go into its file as comments and are read from there.</summary>
+    private async Task TryComments(string file, string folder)
+    {
+        string copy = Path.Combine(folder, "comments.nc");
+        File.Copy(file, copy, overwrite: true);
+        OpenProgram(copy);
+        await Read();
+        var (stock, wire) = (_stock ?? throw new InvalidOperationException("there is no stock to write"), _toolpath.IsWireEdm);
+        StockPopup.IsOpen = true;
+        StockManualRadio.IsChecked = true;
+        FillStockFields(new StockBox(stock.Min, stock.Max + new Core.Geometry.Vec3(1, 2, 0.5)));
+        StockApply_Click(this, new RoutedEventArgs());
+        await Read();
+        if (_toolpath.Settings?.Stock is null || StockIsManual)
+            throw new InvalidOperationException("the stock is not in the program");
+        SetupPopup.IsOpen = true;
+        await Task.Delay(300);
+        WorkX55.Text = "150";
+        SetupApply_Click(this, new RoutedEventArgs());
+        await Read();
+        if (!wire)
+        {
+            FixturePopup.IsOpen = true;
+            await Task.Delay(300);
+            (FixtureCard.ViseCheck.IsChecked, FixtureCard.TopBox.Text, FixtureCard.WidthBox.Text, FixtureCard.ThicknessBox.Text) =
+                (true, FormattableString.Invariant($"{stock.Min.Z + 5:0.###}"), "60", "25");
+            FixtureCard.Apply_Click(this, new RoutedEventArgs());
+            await Read();
+            if (OperationsList.Items.Count > 0)
+            {
+                OperationEdit_Click(new Button { Tag = OperationsList.Items[0] }, new RoutedEventArgs());
+                ToolPopup.IsOpen = false; // that button is in no window: at the list instead
+                ToolPopup.PlacementTarget = OperationsList;
+                ToolPopup.IsOpen = true;
+                await Task.Delay(500);
+                ToolEditStickOut.Text = "55";
+                await File.WriteAllBytesAsync(Path.Combine(folder, "card-tool.png"), Png(PictureOf((FrameworkElement)ToolPopup.Child)));
+                ToolEditSave_Click(this, new RoutedEventArgs());
+                await Read();
+            }
+        }
+        WriteAllItem_Click(this, new RoutedEventArgs());
+        await Read();
+        string text = await File.ReadAllTextAsync(copy);
+        foreach (string setting in wire ? new[] { "STOCK", "G55" } : ["STOCK", "G55", "VISE", "SO55"])
+        {
+            if (!text.Contains(setting, StringComparison.Ordinal))
+                throw new InvalidOperationException($"{setting} is not in the program");
+        }
+        await File.WriteAllBytesAsync(Path.Combine(folder, "viewer-comments.png"), Png(PictureOf(this)));
+
+        async Task Read()
+        {
+            await Task.Delay(200);
+            for (int i = 0; i < 100 && (_parseCancel is not null || (_stock is not null && _finalStock is null)); i++)
+                await Task.Delay(100);
         }
     }
 

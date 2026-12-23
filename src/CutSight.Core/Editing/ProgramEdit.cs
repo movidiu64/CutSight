@@ -10,8 +10,9 @@ namespace CutSight.Core.Editing;
 public sealed record EditNote(int Line, LocalText Text);
 
 /// <summary>
-/// What an editing tool would do to a program: the new text of the lines that change (lines are never added or
-/// taken away), or why it does nothing. It is shown first and applied only when the user says so.
+/// What an editing tool would do to a program: the new text of the lines that change, or why it does nothing. It is
+/// shown first and applied only when the user says so. Lines are added or taken away only for the settings of the
+/// program (<see cref="SettingsComments"/>).
 /// </summary>
 public sealed class ProgramEdit
 {
@@ -23,8 +24,14 @@ public sealed class ProgramEdit
     /// <summary>The program the edit was made for.</summary>
     public string Source { get; }
 
-    /// <summary>Zero-based line → its new text, without the line end.</summary>
+    /// <summary>Zero-based line → its new text, without the line end. With \n in it, several lines take its place.</summary>
     public IReadOnlyDictionary<int, string> Lines { get; }
+
+    /// <summary>Zero-based lines that are taken away whole.</summary>
+    public IReadOnlySet<int> Removed { get; private init; } = new HashSet<int>();
+
+    /// <summary>The program stays as it is.</summary>
+    public bool IsEmpty => Lines.Count == 0 && Removed.Count == 0;
 
     public IReadOnlyList<EditNote> Notes { get; }
 
@@ -45,6 +52,10 @@ public sealed class ProgramEdit
         return new ProgramEdit(source, lines, [.. notes.OrderBy(n => n.Line)], null);
     }
 
+    /// <summary>An edit that also adds and takes away lines.</summary>
+    internal static ProgramEdit Of(string source, SortedDictionary<int, string> lines, IReadOnlySet<int> removed) =>
+        new(source, lines, [], null) { Removed = removed };
+
     /// <summary>The program with the edit in it; line ends stay as they are.</summary>
     public string Apply() => Apply(Source);
 
@@ -52,17 +63,24 @@ public sealed class ProgramEdit
     public string Apply(string text)
     {
         var result = new StringBuilder(text.Length + 16 * Lines.Count);
+        string usual = text.Contains("\r\n") || !text.Contains('\n') ? "\r\n" : "\n";
         int at = 0;
         for (int line = 0; at <= text.Length; line++)
         {
             int end = text.IndexOfAny(LineEnds, at);
             if (end < 0)
                 end = text.Length;
-            result.Append(Lines.TryGetValue(line, out var changed) ? changed : text.AsSpan(at, end - at));
+            int next = end == text.Length ? end : text[end] == '\r' && end + 1 < text.Length && text[end + 1] == '\n' ? end + 2 : end + 1;
+            if (!Removed.Contains(line))
+            {
+                if (Lines.TryGetValue(line, out var changed))
+                    result.Append(changed.Replace("\n", next > end ? text[end..next] : usual));
+                else
+                    result.Append(text, at, end - at);
+                result.Append(text, end, next - end);
+            }
             if (end == text.Length)
                 break;
-            int next = text[end] == '\r' && end + 1 < text.Length && text[end + 1] == '\n' ? end + 2 : end + 1;
-            result.Append(text, end, next - end);
             at = next;
         }
         return result.ToString();

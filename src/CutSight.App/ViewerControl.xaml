@@ -318,6 +318,10 @@
                                     <MenuItem Style="{StaticResource BarMenuItem}" Header="{l:T 'Mirror…'}" local:BarMenu.Icon="{StaticResource IconMirror}" local:BarMenu.Detail="{l:T 'X or Y changes its sign'}" Tag="Mirror" Click="EditItem_Click" />
                                     <MenuItem Style="{StaticResource BarMenuItem}" Header="{l:T 'Rotate…'}" local:BarMenu.Icon="{StaticResource IconRotate}" local:BarMenu.Detail="{l:T 'By an angle about the zero'}" Tag="Rotate" Click="EditItem_Click" />
                                     <MenuItem Style="{StaticResource BarMenuItem}" Header="{l:T 'Scale…'}" local:BarMenu.Icon="{StaticResource IconScale}" local:BarMenu.Detail="{l:T 'Larger or smaller in X and Y'}" Tag="Scale" Click="EditItem_Click" />
+                                    <Separator Style="{StaticResource BarMenuSeparator}" />
+                                    <MenuItem Style="{StaticResource BarMenuHeader}" Header="{l:T 'Settings in the program'}" />
+                                    <MenuItem x:Name="WriteAllItem" Style="{StaticResource BarMenuItem}" Header="{l:T 'Write them all'}" local:BarMenu.Icon="{StaticResource IconProgram}" local:BarMenu.Detail="{l:T 'Stock, tools, machine: comments on top'}" Click="WriteAllItem_Click" />
+                                    <MenuItem Style="{StaticResource BarMenuItem}" Header="{l:T 'Templates…'}" local:BarMenu.Icon="{StaticResource IconTemplate}" local:BarMenu.Detail="{l:T 'Saved by name, for other programs'}" Click="TemplatesItem_Click" />
                                 </ContextMenu>
                             </Button.ContextMenu>
                             <StackPanel>
@@ -533,6 +537,12 @@
                         </ScrollViewer>
                     </Border>
                 </Popup>
+                <Popup x:Name="TemplatePopup" StaysOpen="False" Opened="Templates_Opened"
+                       PlacementTarget="{Binding ElementName=EditMenuButton}" Placement="Bottom" AllowsTransparency="True">
+                    <Border Style="{StaticResource BarCard}">
+                        <local:TemplateCard x:Name="TemplateCard" />
+                    </Border>
+                </Popup>
                 <Popup x:Name="DxfPopup" StaysOpen="False"
                        PlacementTarget="{Binding ElementName=FileMenuButton}" Placement="Bottom" AllowsTransparency="True">
                     <Border Style="{StaticResource BarCard}">
@@ -628,12 +638,11 @@
                                             <Button DockPanel.Dock="Right" Content="{l:T 'Browse…'}" Click="StockStlBrowse_Click" Margin="6,0,0,0" Padding="8,2" />
                                             <TextBox x:Name="StockStlPath" IsReadOnly="True" />
                                         </DockPanel>
-                                        <TextBlock Text="{l:T 'Fixture (vise, clamps), STL in program coordinates:'}" TextWrapping="Wrap" Margin="0,12,0,2"
-                                                   ToolTip="{l:T 'Drawn with the stock and checked against the tool, shank and holder along every move; applied at once.'}" />
-                                        <DockPanel Margin="0,4,0,0">
-                                            <Button DockPanel.Dock="Right" Content="{l:T 'Clear'}" Click="FixtureClear_Click" Margin="6,0,0,0" Padding="8,2" />
-                                            <Button DockPanel.Dock="Right" Content="{l:T 'Browse…'}" Click="FixtureBrowse_Click" Margin="6,0,0,0" Padding="8,2" />
-                                            <TextBox x:Name="FixturePath" IsReadOnly="True" />
+                                        <DockPanel Margin="0,12,0,0">
+                                            <TextBlock Text="{l:T 'Fixture'}" VerticalAlignment="Center" Width="82" />
+                                            <Button DockPanel.Dock="Right" Content="{l:T 'Vise and clamps…'}" Click="FixtureOpen_Click" Margin="6,0,0,0" Padding="8,2"
+                                                    ToolTip="{l:T 'From a few sizes or an STL; the tool, its shank and its holder are checked against them'}" />
+                                            <TextBlock x:Name="FixtureSummary" FontSize="11" Opacity="0.7" TextWrapping="Wrap" VerticalAlignment="Center" />
                                         </DockPanel>
                                         <DockPanel Margin="0,10,0,0">
                                             <TextBlock Text="{l:T 'Quality'}" VerticalAlignment="Center" Width="82" />
@@ -648,15 +657,23 @@
                                                     TickFrequency="5" IsSnapToTickEnabled="True" IsMoveToPointEnabled="True"
                                                     VerticalAlignment="Center" Value="100" ValueChanged="StockOpacity_Changed" />
                                         </DockPanel>
+                                        <CheckBox x:Name="StockWriteCheck" Margin="0,10,0,0"
+                                                  ToolTip="{l:T 'Apply puts the values in a CUTSIGHT comment at the top of the program, or changes the one that is there. After that a number can be changed right in the text. Undo in Notepad++ takes it back; without Notepad++ the file itself is changed. Off: the values are kept in the viewer, for every program without such a comment.'}">
+                                            <TextBlock Text="{l:T 'Write it in the program'}" TextWrapping="Wrap" />
+                                        </CheckBox>
                                         <TextBlock x:Name="StockSetupError" Foreground="#FF6B6B" FontSize="11" TextWrapping="Wrap" Margin="0,6,0,0"
                                                    Visibility="Collapsed" />
                                         <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,10,0,0">
-                                            <Button Content="{l:T 'Copy comment'}" Click="StockCopyComment_Click" Margin="0,0,6,0" Padding="8,3"
-                                                    ToolTip="{l:T 'Copies this stock as a comment for the program, e.g. (CUTSIGHT STOCK X0 Y0 Z-20 X100 Y80 Z0). Pasted in the program, it holds for that program wherever it is opened.'}" />
                                             <Button Content="{l:T 'Auto size'}" Click="StockTakeAuto_Click" Margin="0,0,6,0" Padding="8,3" ToolTip="{l:T 'Fill in the automatic size'}" />
                                             <Button Content="{l:T 'Apply'}" Style="{DynamicResource AccentButtonStyle}" Click="StockApply_Click" Padding="12,3" IsDefault="True" />
                                         </StackPanel>
                                     </StackPanel>
+                                </Border>
+                            </Popup>
+                            <Popup x:Name="FixturePopup" StaysOpen="False" Opened="Fixture_Opened"
+                                   PlacementTarget="{Binding ElementName=StockSetupButton}" Placement="Bottom" AllowsTransparency="True">
+                                <Border Style="{StaticResource BarCard}">
+                                    <local:FixtureCard x:Name="FixtureCard" />
                                 </Border>
                             </Popup>
                             <Popup x:Name="MachinePopup" StaysOpen="False" Opened="Machines_Opened"
@@ -750,6 +767,10 @@
                                         <TextBlock Text="{l:T 'Known speeds, if any. P3 F2: average with 3 passes. C001 F2.5 (Fanuc S1 F2.5): one condition.'}" FontSize="11" TextWrapping="Wrap" Margin="0,4,0,0" />
                                         <TextBox x:Name="WireRatesBox" Margin="0,2,0,2"
                                                  ToolTip="{l:T 'Several can be given: P1 F4  P2 F2.5  P3 F2. Contours and conditions that are not here use the feed above.'}" />
+                                        <CheckBox x:Name="SetupWriteCheck" Margin="0,10,0,0"
+                                                  ToolTip="{l:T 'Apply puts the values in a CUTSIGHT comment at the top of the program, or changes the one that is there. After that a number can be changed right in the text. Undo in Notepad++ takes it back; without Notepad++ the file itself is changed. Off: the values are kept in the viewer, for every program without such a comment.'}">
+                                            <TextBlock Text="{l:T 'Write it in the program'}" TextWrapping="Wrap" />
+                                        </CheckBox>
                                         <TextBlock x:Name="SetupError" Foreground="#FF6B6B" FontSize="11" TextWrapping="Wrap" Margin="0,6,0,0"
                                                    Visibility="Collapsed" />
                                         <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,10,0,0">
@@ -1263,13 +1284,16 @@
                                 <TextBox x:Name="ToolEditHolder" Grid.Row="6" Grid.Column="1" Margin="0,2"
                                          ToolTip="{l:T 'Diameter and length of each step from the tool up, e.g. D32 L50 D50 L30. Empty = a collet chuck sized after the tool'}" />
                             </Grid>
+                            <CheckBox x:Name="ToolWriteCheck" Margin="0,10,0,0"
+                                      ToolTip="{l:T 'Apply puts the values in a CUTSIGHT comment at the top of the program, or changes the one that is there. After that a number can be changed right in the text. Undo in Notepad++ takes it back; without Notepad++ the file itself is changed. Off: the values are kept in the viewer, for every program without such a comment.'}">
+                                <TextBlock Text="{l:T 'Write it in the program'}" TextWrapping="Wrap" />
+                            </CheckBox>
                             <TextBlock x:Name="ToolEditError" Foreground="#FF6B6B" FontSize="11" TextWrapping="Wrap" Margin="0,6,0,0"
                                        Visibility="Collapsed" />
-                            <TextBlock Text="{l:T 'Saved in the tool table by T number; it wins over the program\'s comment, for every program.'}"
+                            <TextBlock x:Name="ToolEditTable" Text="{l:T 'Saved in the tool table by T number; it wins over the program\'s comment, for every program.'}"
                                        FontSize="11" Opacity="0.6" TextWrapping="Wrap" Margin="0,8,0,0" />
                             <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,10,0,0">
-                                <Button x:Name="ToolEditReset" Content="{l:T 'Use the program\'s'}" Click="ToolEditReset_Click" Margin="0,0,6,0" Padding="8,3"
-                                        ToolTip="{l:T 'Remove this tool from the tool table'}" />
+                                <Button x:Name="ToolEditReset" Click="ToolEditReset_Click" Margin="0,0,6,0" Padding="8,3" />
                                 <Button Content="{l:T 'Save'}" Style="{DynamicResource AccentButtonStyle}" Click="ToolEditSave_Click" Padding="14,3" IsDefault="True" />
                             </StackPanel>
                         </StackPanel>

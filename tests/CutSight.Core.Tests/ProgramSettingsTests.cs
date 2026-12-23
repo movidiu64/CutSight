@@ -1,3 +1,4 @@
+using CutSight.Core.Editing;
 using CutSight.Core.GCode;
 using CutSight.Core.Geometry;
 using CutSight.Core.Machining;
@@ -131,10 +132,9 @@ public class ProgramSettingsTests
     {
         foreach (var stock in new[] { new StockBox(new(-1.5, 0, -20), new(100, 80.25, 0.5)), StockBox.Cylinder(12.5, -3, 60, -40, 1) })
         {
-            Assert.Equal(stock, Interpreter.Run(ProgramSettings.StockComment(stock, Dialect.Fanuc, inch: false) + "\nG21" + Cut).Settings!.Stock);
-            string klartext = ProgramSettings.StockComment(stock, Dialect.HeidenhainIso, inch: false)!;
-            Assert.StartsWith("; CUTSIGHT", klartext);
-            Assert.Equal(stock, Interpreter.Run($"0 BEGIN PGM A MM\n1 {klartext}\n2 L X+1 F100\n3 END PGM A MM").Settings!.Stock);
+            string text = SettingsComments.For(stock, inch: false)!.Value.Text;
+            Assert.Equal(stock, Interpreter.Run($"(CUTSIGHT {text})\nG21" + Cut).Settings!.Stock);
+            Assert.Equal(stock, Interpreter.Run($"0 BEGIN PGM A MM\n1 ; CUTSIGHT {text}\n2 L X+1 F100\n3 END PGM A MM").Settings!.Stock);
         }
     }
 }

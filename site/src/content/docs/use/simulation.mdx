@@ -19,15 +19,15 @@ By itself, CutSight takes the blank written in the program (BLK FORM, G30 / G31,
 
 - **Block** or **round bar** along Z, in program coordinates.
 - **From an STL**: a casting, or the part after an earlier operation. Its shape from above is used.
-- **Fixture**: a vise or clamps as an STL. The tool, the shank and the holder are checked against it.
+- **Fixture → Vise and clamps…**: a vise from the height, width and thickness of its jaws, clamps from two corners each, or an STL. The tool, the shank and the holder are checked against them.
 - **Quality**: how fine the stock is cut. *Automatic* takes it from the thinnest tool.
-- **Copy comment** gives you this stock as a line to paste [in the program](../../reference/settings-in-comments/), so that it goes wherever the program goes.
+- **Apply** writes it [in the program](../../reference/settings-in-comments/), as a comment on top: `(CUTSIGHT STOCK X0 Y0 Z-20 X100 Y80 Z0)`. From then on you only change a number there. The cards of the vise, the tools and the machine do the same, and **Edit → Templates…** keeps all these comments for other programs.
 
 ## Tools and holders
 
 The tool is read from the comment at its call, such as `(D10 FLAT END MILL)`. Without one it is taken as Ø10 flat, with a message. The pencil next to an operation opens the tool: shape, diameter, corner radius, flute length, stick-out and holder.
 
-A holder is written as a diameter and a length for each step, from the tool up: `D32 L50 D50 L30`. Tools you save are kept by their number, for every program.
+A holder is written as a diameter and a length for each step, from the tool up: `D32 L50 D50 L30`. **Save** writes the tool in the program; with **Write it in the program** unticked it is kept by its number, for every program.
 
 ## What is checked
 
