@@ -103,6 +103,8 @@ public partial class ViewerControl
         await Save(SimBar, "time-bar");
         MeasureButton.IsChecked = false;
         MeasureButton_Click(this, new RoutedEventArgs());
+        _update = null; // its dot on the gear
+        ShowUpdate();
         await SaveWindow(folder);
         _settings.InterfaceScale = 1.3;
         ApplyScale();
