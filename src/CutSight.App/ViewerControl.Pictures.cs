@@ -99,6 +99,8 @@ public partial class ViewerControl
         }
         EditCard.Close();
         await File.WriteAllTextAsync(Path.Combine(folder, "tools.txt"), await TryTools());
+        TimeSlider.Value = TimeSlider.Maximum * 0.55;
+        await Save(SimBar, "time-bar");
         _settings.InterfaceScale = 1.3;
         ApplyScale();
         await Save(this, "viewer-130");
