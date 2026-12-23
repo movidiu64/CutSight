@@ -240,15 +240,15 @@
                         <Button Content="&#xE71A;" ToolTip="{l:T 'Stop: hide the tool and show the whole path (Esc)'}" Click="SimStop_Click" />
                     </StackPanel>
                     <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
-                        <!-- Speed: drag like a volume control; logarithmic, 0.1× to 500×. -->
+                        <!-- Speed: drag like a volume control; logarithmic, 0.1× to 500× for a mill, 1× to 10000× for a wire (UseSpeedOf). -->
                         <TextBlock Text="&#xEC4A;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="14"
                                    VerticalAlignment="Center" Margin="10,0,4,0" Opacity="0.8" ToolTip="{l:T 'Simulation speed'}" />
                         <Slider x:Name="SpeedSlider" Width="120" VerticalAlignment="Center"
                                 Minimum="-1" Maximum="2.69897" SmallChange="0.05" LargeChange="0.25"
                                 IsMoveToPointEnabled="True" ValueChanged="SpeedSlider_ValueChanged"
                                 MouseWheel="SpeedSlider_MouseWheel" MouseDoubleClick="SpeedSlider_MouseDoubleClick"
-                                ToolTip="{l:T 'Simulation speed: drag, or use the mouse wheel. Double-click for real time (1×). Keys: + and −'}" />
-                        <TextBlock x:Name="SpeedText" Width="44" Margin="6,0,0,0" VerticalAlignment="Center"
+                                ToolTip="{l:T 'Simulation speed: drag, or use the mouse wheel. Milling and wire EDM keep each their own. Double-click: real time (1×) for a mill, the speed that fits the program for a wire. Keys: + and −'}" />
+                        <TextBlock x:Name="SpeedText" Width="50" Margin="6,0,0,0" VerticalAlignment="Center"
                                    FontFamily="Consolas" Text="10×" />
                         <CheckBox x:Name="FollowEditor" Content="{l:T 'Follow in editor'}" IsChecked="True" Margin="10,0,0,0"
                                   VerticalAlignment="Center" ToolTip="{l:T 'Move the Notepad++ caret along with the tool'}"

@@ -45,9 +45,7 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
     private FitTarget _fitPending = FitTarget.Toolpath;
 
     // Simulation: the tool runs along the path in (scaled) machine time.
-    private const double MinSpeed = 0.1;
-    private const double MaxSpeed = 500;
-    private static readonly double[] SpeedStops = [0.1, 0.25, 0.5, 1, 2, 5, 10, 25, 50, 100, 250, 500];
+    private static readonly double[] SpeedStops = [0.1, 0.25, 0.5, 1, 2, 5, 10, 25, 50, 100, 250, 500, 1000, 2500, 5000, 10_000];
     private readonly DispatcherTimer _saveTimer = new() { Interval = TimeSpan.FromMilliseconds(600) };
     private ToolpathTimeline _timeline = new(Toolpath.Empty);
     private readonly Stopwatch _clock = new();
@@ -101,9 +99,7 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
             _saveTimer.Stop();
             SaveSettings();
         };
-        _speed = double.IsFinite(_settings.Speed) ? Math.Clamp(_settings.Speed, MinSpeed, MaxSpeed) : 10;
-        SpeedSlider.Value = Math.Log10(_speed);
-        SpeedText.Text = FormatSpeed(_speed);
+        UseSpeedOf(wire: false);
         SetInfoFolded(_settings.InfoFolded);
         SetOpsFolded(_settings.OpsFolded);
         StockCheck.IsChecked = _settings.ShowStock;
@@ -1588,6 +1584,8 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
         {
             _settingSlider = false;
         }
+        if (newFile || toolpath.IsWireEdm != _wireSpeed)
+            UseSpeedOf(toolpath.IsWireEdm);
         AnalyzeButton.IsEnabled = !tooLarge && !string.IsNullOrWhiteSpace(text);
         bool resume = !newFile && !tooLarge && _simActive;
         if (newFile || tooLarge)
@@ -2045,8 +2043,12 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
             return; // during InitializeComponent
         _speed = SnapSpeed(Math.Pow(10, e.NewValue));
         SpeedText.Text = FormatSpeed(_speed);
-        if (!_initializing)
+        if (!_initializing && !_settingSpeed)
         {
+            if (_wireSpeed)
+                _settings.WireSpeed = _speed;
+            else
+                _settings.MillSpeed = _speed;
             _saveTimer.Stop();
             _saveTimer.Start();
         }
@@ -2058,7 +2060,48 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
         e.Handled = true;
     }
 
-    private void SpeedSlider_MouseDoubleClick(object sender, MouseButtonEventArgs e) => SpeedSlider.Value = 0;
+    /// <summary>Back to real time for a mill, to the speed that fits the program for a wire.</summary>
+    private void SpeedSlider_MouseDoubleClick(object sender, MouseButtonEventArgs e)
+    {
+        if (!_wireSpeed)
+        {
+            SpeedSlider.Value = 0;
+            return;
+        }
+        _settings.WireSpeed = null;
+        UseSpeedOf(wire: true);
+        SaveSettings();
+    }
+
+    /// <summary>The slider is for a wire program: it has its own speed and range.</summary>
+    private bool _wireSpeed;
+
+    /// <summary>The slider is moved by the program, not by the user.</summary>
+    private bool _settingSpeed;
+
+    /// <summary>
+    /// Milling and wire EDM have each their own speed: at the one that shows a wire move, a mill is done before it is seen.
+    /// </summary>
+    private void UseSpeedOf(bool wire)
+    {
+        _wireSpeed = wire;
+        var (slowest, fastest) = wire ? (WirePace.Slowest, WirePace.Fastest) : (0.1, 500);
+        double speed = wire ? _settings.WireSpeed ?? WirePace.SpeedFor(_toolpath, _timeline.TotalSeconds) : _settings.MillSpeed;
+        speed = double.IsFinite(speed) ? Math.Clamp(speed, slowest, fastest) : wire ? 100 : 10;
+        _settingSpeed = true;
+        try
+        {
+            SpeedSlider.Minimum = Math.Log10(slowest);
+            SpeedSlider.Maximum = Math.Log10(fastest);
+            SpeedSlider.Value = Math.Log10(speed);
+        }
+        finally
+        {
+            _settingSpeed = false;
+        }
+        _speed = SnapSpeed(speed);
+        SpeedText.Text = FormatSpeed(_speed);
+    }
 
     /// <summary>One step of the wheel or of + / −: a tenth of a decade, landing on the round values.</summary>
     private void NudgeSpeed(int direction)
@@ -2076,7 +2119,7 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
                 return stop;
         }
         double magnitude = Math.Pow(10, Math.Floor(Math.Log10(speed)) - 1);
-        return Math.Clamp(Math.Round(speed / magnitude) * magnitude, MinSpeed, MaxSpeed);
+        return Math.Round(speed / magnitude) * magnitude;
     }
 
     private static string FormatSpeed(double speed) =>
@@ -2290,7 +2333,6 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
         _settings.ColourMode = _renderer.Colouring;
         _settings.ShowHolder = _renderer.ShowHolder;
         _settings.SeeThroughTool = _renderer.SeeThroughTool;
-        _settings.Speed = _speed;
         _settings.FollowEditor = FollowEditor.IsChecked == true;
         _settings.InfoFolded = InfoPanel.Visibility != Visibility.Visible;
         _settings.OpsFolded = OpsPanel.Visibility != Visibility.Visible;
