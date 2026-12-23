@@ -100,6 +100,10 @@ public partial class ViewerControl
             ViewerTools.Operations => Json(OperationsForTool()),
             ViewerTools.Simulate => SimulateForTool(request),
             ViewerTools.Show => await ShowForTool(request),
+            ViewerTools.MeasureProgram => MeasureProgramForTool(request),
+            ViewerTools.Holes => Json(Measurements.Holes(_toolpath, Math.Max(0, request.Whole("skip") ?? 0))),
+            ViewerTools.MeasureStock => MeasureStockForTool(request),
+            ViewerTools.Compare => await CompareForTool(request),
             ViewerTools.Screenshot => PictureForTool(view: request.Text("what") == "view"),
             _ => RemoteAnswer.Fail("This version of CutSight does not have the tool."),
         };
@@ -126,13 +130,29 @@ public partial class ViewerControl
     /// </summary>
     private string? OpenForTool(string? path)
     {
+        if (ReadableByTool(path) is { } problem)
+            return problem;
+        try
+        {
+            OpenProgram(path!);
+            return null;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return "The file could not be read: " + ex.Message;
+        }
+    }
+
+    /// <summary>Why a tool must not read this file, or null.</summary>
+    private static string? ReadableByTool(string? path, bool parts = false)
+    {
         if (path is null || !Path.IsPathFullyQualified(path) || path.StartsWith(@"\\", StringComparison.Ordinal) || path.StartsWith("//", StringComparison.Ordinal))
             return @"Give the full path with the drive, such as C:\NC\O1001.nc. The person can open files of the network in CutSight.";
         string extension = Path.GetExtension(path).ToLowerInvariant();
         bool program = extension.Length == 0 ? NumberedProgram().IsMatch(Path.GetFileName(path))
-            : extension != ".txt" && ProgramExtensions.Contains(extension);
+            : (extension != ".txt" && ProgramExtensions.Contains(extension)) || (parts && extension == ".stl");
         if (!program)
-            return "Only files that are NC programs by their name can be opened this way. The person can open others in CutSight.";
+            return $"Only files that are NC programs{(parts ? " or STL parts" : "")} by their name can be opened this way. The person can open others in CutSight.";
         try
         {
             var file = new FileInfo(path);
@@ -140,7 +160,6 @@ public partial class ViewerControl
                 return "There is no such file.";
             if (file.Length > LargestProgram)
                 return "The file is too large.";
-            OpenProgram(path);
             return null;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
@@ -194,10 +213,9 @@ public partial class ViewerControl
 
     private static JsonObject Box(Vec3 min, Vec3 max) => new() { ["min"] = Point(min), ["max"] = Point(max) };
 
-    private static JsonArray Point(Vec3 p) => new(Round(p.X), Round(p.Y), Round(p.Z));
+    private static JsonArray Point(Vec3 p) => Measurements.Point(p);
 
-    /// <summary>A number for JSON, which has none for infinity.</summary>
-    private static JsonNode? Round(double value) => double.IsFinite(value) ? JsonValue.Create(Math.Round(value, 4)) : null;
+    private static JsonNode? Round(double value) => Measurements.Number(value);
 
     private JsonObject SimulationForTool()
     {
@@ -288,6 +306,73 @@ public partial class ViewerControl
             ["hidden"] = _renderer.HiddenOperations.Contains(operation.Number),
         };
     })]);
+
+    private RemoteAnswer MeasureProgramForTool(RemoteRequest request)
+    {
+        if (request.Whole("line") is not int line)
+            return RemoteAnswer.Fail("Give line, counted from 1.");
+        int? other = request.Whole("other_line");
+        return Measurements.Program(_toolpath, line, other) is { } measured ? Json(measured)
+            : RemoteAnswer.Fail($"Line {(other is int second && Measurements.Program(_toolpath, line) is not null ? second : line)} makes no move.");
+    }
+
+    private RemoteAnswer MeasureStockForTool(RemoteRequest request)
+    {
+        if (request.Number("x") is not double x || request.Number("y") is not double y)
+            return RemoteAnswer.Fail("Give x and y, in millimetres.");
+        // Hidden, the stock is only there as the finished part.
+        if ((_renderer.StockMap ?? (_simActive ? null : _finalStock)) is not { } map || ProbeFor(map) is not { } probe)
+            return RemoteAnswer.Fail(_finalStock is null ? "There is no stock." : "The stock is hidden: show it with the tool show, or leave the simulation.");
+        return Json(Measurements.Stock(probe, map, x, y, request.Number("z")));
+    }
+
+    private async Task<RemoteAnswer> CompareForTool(RemoteRequest request)
+    {
+        if (_finalStock is null)
+            return RemoteAnswer.Fail("There is no stock to compare.");
+        if (_renderer.StockMap is null)
+            return RemoteAnswer.Fail("The stock is hidden: show it with the tool show.");
+        if (request.Text("path") is { } path)
+        {
+            if (ReadableByTool(path, parts: true) is { } problem)
+                return RemoteAnswer.Fail(problem);
+            if (!Path.GetExtension(path).Equals(".stl", StringComparison.OrdinalIgnoreCase))
+            {
+                CompareWithProgram(path);
+            }
+            else
+            {
+                try
+                {
+                    LoadPart(path);
+                }
+                catch (Exception ex) when (ex is IOException or FormatException or UnauthorizedAccessException or ArgumentException)
+                {
+                    return RemoteAnswer.Fail("The part could not be read: " + ex.Message);
+                }
+                StartComparing();
+            }
+        }
+        else if (_part is null && _otherPath is null)
+        {
+            return RemoteAnswer.Fail("Nothing is being compared. Give the path of a part (.stl) or of another program.");
+        }
+        else if (CompareButton.IsChecked != true)
+        {
+            StartComparing();
+        }
+        long end = Environment.TickCount64 + (long)ReadingTime.TotalMilliseconds;
+        while (_part is null && _otherPart is null && _otherProblem is null && Environment.TickCount64 < end)
+            await Task.Delay(50); // the other program is cut in the background
+        if (!await WhenReady() || _renderer.StockMap is not { } map || ReferenceFor(map) is not { } with)
+            return RemoteAnswer.Fail(_otherProblem?.English ?? "The comparison is not ready. Try again in a moment.");
+        double tolerance = request.Number("tolerance") is double t and >= 0 ? t : CompareToleranceMm();
+        var answer = Measurements.Comparison(with.Compare(map, tolerance), tolerance, map.Cell);
+        answer.Insert(0, "with", _part is not null ? _partName : Path.GetFileName(_otherPath));
+        if (_part is null && _otherProblem is { } note)
+            answer["note"] = note.English;
+        return Json(answer);
+    }
 
     private RemoteAnswer SimulateForTool(RemoteRequest request)
     {

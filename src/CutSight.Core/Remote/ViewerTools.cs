@@ -7,13 +7,15 @@ namespace CutSight.Core.Remote;
 public static class ViewerTools
 {
     public const string Status = "status", Open = "open_program", Messages = "messages", Lines = "program_lines",
-        Operations = "operations", Simulate = "simulate", Show = "show", Screenshot = "screenshot";
+        Operations = "operations", Simulate = "simulate", Show = "show", Screenshot = "screenshot",
+        MeasureProgram = "measure_program", Holes = "holes", MeasureStock = "measure_stock", Compare = "compare";
 
     /// <summary>For the AI program: what CutSight is and how the tools go together.</summary>
     public const string Instructions =
         "CutSight simulates G-code for 3-axis mills and wire EDM machines. The tools use the CutSight window that is open on this computer, "
         + "which the person sees change. Lines of a program are counted from 1, lengths are millimetres. "
         + "Usual order: open_program (or status for the one already open), messages, operations, simulate to a line, screenshot. "
+        + "For sizes use holes, measure_program and measure_stock, not a picture. "
         + "The simulation does not know everything of the machine: a program without messages is not proven to be safe.";
 
     public static IReadOnlyList<Tool> All { get; } =
@@ -49,6 +51,25 @@ public static class ViewerTools
         Create(Screenshot, "Picture of CutSight", readOnly: true,
             "A picture of the CutSight window as it is now, with its panels, or of the 3D view alone. Nothing else of the screen is in it.", """
             {"type":"object","properties":{"what":{"type":"string","enum":["window","view"],"description":"window when left out"}},"additionalProperties":false}
+            """),
+        Create(MeasureProgram, "Measure the program", readOnly: true,
+            "The lines and arcs that a line of the program describes, as written (before radius compensation): start, end, length, angle, radius, diameter, centre. "
+            + "With a second line, the distance or angle between the first elements of the two, seen from above.", """
+            {"type":"object","properties":{"line":{"type":"integer","minimum":1},"other_line":{"type":"integer","minimum":1,"description":"Measure from line to this one"}},"required":["line"],"additionalProperties":false}
+            """),
+        Create(Holes, "Holes of the program", readOnly: true,
+            "The places where a tool goes straight down (drilling cycles, plunges), once each: X, Y, the deepest Z, and each tool that goes there with its diameter and depth. A plunge into a pocket is in the list too.", """
+            {"type":"object","properties":{"skip":{"type":"integer","minimum":0,"description":"How many to pass over; 200 are returned at a time"}},"additionalProperties":false}
+            """),
+        Create(MeasureStock, "Measure the stock", readOnly: true,
+            "The stock at a point, as it is cut now (the finished part, or up to where the simulation is): the height of the surface, its depth, and the free space "
+            + "or material around the point along X and Y; a round hole or boss also with its diameter and centre. Worked out from the tool path, to about 0.005 mm, not from the grid.", """
+            {"type":"object","properties":{"x":{"type":"number"},"y":{"type":"number"},"z":{"type":"number","description":"Measure at this height; left out, over the floor (halfway up its walls) and just under the surface"}},"required":["x","y"],"additionalProperties":false}
+            """),
+        Create(Compare, "Compare the stock", readOnly: false,
+            "The stock against a part (STL, in the coordinates of the program) or against the stock that another program leaves: how much is in tolerance, cut too deep "
+            + "or left, and the worst places. Seen from above, cell by cell. Without a path, against what is being compared in the window.", """
+            {"type":"object","properties":{"path":{"type":"string","description":"Full path of an .stl file or of an NC program on this computer"},"tolerance":{"type":"number","minimum":0,"description":"mm; the one in the window when left out"}},"additionalProperties":false}
             """),
     ];
 

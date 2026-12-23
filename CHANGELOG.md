@@ -5,6 +5,9 @@ a new major version may need changes on your side, minor versions add features, 
 
 ## [Unreleased]
 
+### Added
+- AI programs (MCP) can measure instead of guessing from a picture: the lines and arcs of the program and the distance between two of them, the holes with their tools and depths, the stock at a point (depth, width of a pocket or a wall, diameter of a round hole or boss), and the comparison with a part or another program in figures.
+
 ### Fixed
 - AI programs get a picture of the window also while Notepad++ is minimised.
 

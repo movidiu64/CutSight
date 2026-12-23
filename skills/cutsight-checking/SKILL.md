@@ -17,11 +17,14 @@ CutSight reads the program and cuts a stock with it. You read what it found, com
 3. `operations`: tools, lines, times. Is each tool the one that is meant, with its diameter? A tool without one gets a default.
 4. `program_lines` around what looks odd. Read the lines before you explain them.
 5. `simulate` to the lines that matter. It returns the state of the machine there: position, feed, tool, offsets.
-6. `show`, then `screenshot`, to see the shape. From above for contours, from the front for depths.
+6. Sizes that the person or the drawing names: `holes` for positions and depths, `measure_program` for contours, `measure_stock` for what is really cut there (depth, width, diameter). With a model or an older program at hand, `compare`.
+7. `show`, then `screenshot`, to see the shape. From above for contours, from the front for depths.
 
 ## What to rely on
 
-- Numbers from the tools and lines of the program come first. A picture shows that something is there, not its size: do not read dimensions off it.
+- Numbers from the tools and lines of the program come first. A picture shows that something is there, not its size: do not read dimensions off it, measure them.
+- `measure_stock` measures the stock as it is cut at that moment. Move the simulation to the end first for the finished part, or to a line for the state after it.
+- `compare` looks from above, cell by cell: undercuts are not in it, and a share of a percent along the walls can be the grid.
 - All lengths are millimetres and lines count from 1, also for inch programs.
 - The stock is an estimate unless the program or the person sets it: `status` says which. With an estimated stock, depths from its top and rapids through it say little.
 - What a code does differs between controls. CutSight's [tables](https://github.com/movidiu64/CutSight/tree/main/docs/controls) say what is confirmed by a manual and what is not.

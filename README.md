@@ -46,7 +46,7 @@ CutSight speaks English and Romanian. It follows the language of Windows; **Sett
 
 **Updates** are in the same card. Once a day at most, CutSight asks GitHub for the list of versions, and a dot on the gear says that there is a newer one; **Update and restart** downloads it, checks it and puts it in place of the old one, with the plugin of Notepad++ too (which is used after Notepad++ is started again). *Finished versions* or *Test builds* says which ones are offered. Nothing about you or your programs is sent, and the look at the start can be turned off.
 
-**Claude and other AI programs** on the same computer can use the open window, if you allow it in Settings: open a program, read its messages, move the simulation and take pictures of it, but not change it. See [docs/ai-tools.md](docs/ai-tools.md).
+**Claude and other AI programs** on the same computer can use the open window, if you allow it in Settings: open a program, read its messages, measure the program and the stock, move the simulation and take pictures of it, but not change it. See [docs/ai-tools.md](docs/ai-tools.md).
 
 | In the 3D view | |
 |---|---|

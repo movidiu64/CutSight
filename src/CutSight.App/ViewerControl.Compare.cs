@@ -131,13 +131,7 @@ public partial class ViewerControl
             return false;
         try
         {
-            _part = StlMesh.Load(dialog.FileName);
-            _partName = Path.GetFileName(dialog.FileName);
-            _partTop = null;
-            _otherPath = null;
-            _otherRun = null;
-            CompareTitle.Text = T($"Compare with {_partName}");
-            CompareTitle.ToolTip = dialog.FileName;
+            LoadPart(dialog.FileName);
             return true;
         }
         catch (Exception ex) when (ex is IOException or FormatException or UnauthorizedAccessException or ArgumentException)
@@ -145,6 +139,18 @@ public partial class ViewerControl
             MessageBox.Show(T($"The part could not be read: {ex.Reason()}"), "CutSight", MessageBoxButton.OK, MessageBoxImage.Warning);
             return false;
         }
+    }
+
+    /// <summary>Reads the part to compare with, instead of the one or the program there was.</summary>
+    private void LoadPart(string path)
+    {
+        _part = StlMesh.Load(path);
+        _partName = Path.GetFileName(path);
+        _partTop = null;
+        _otherPath = null;
+        _otherRun = null;
+        CompareTitle.Text = T($"Compare with {_partName}");
+        CompareTitle.ToolTip = path;
     }
 
     private void CompareClose_Click(object sender, RoutedEventArgs e)
