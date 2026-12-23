@@ -107,7 +107,7 @@ public static class ProgramChecks
             var turned = ReferenceEquals(input.Turned?.Toolpath, toolpath) ? input.Turned : null;
             checks.Add(InBar("Rapid moves through the stock", turned, input, r => Turned(r, CollisionKind.Rapid) ?? Estimated(input, "no contact, in a straight line or with each axis at its own speed")));
             checks.Add(InBar("Back edge of the insert against the contour", turned, input, BackEdge));
-            checks.Add(InBar("Shanks, boring bars and holders against the stock", turned, input, r => TurnedReach(r, input)));
+            checks.Add(InBar("Shanks, bars and holders against the stock", turned, input, r => TurnedReach(r, input)));
             checks.Add(Fixture(toolpath, input));
             checks.Add(InBar("Spindle turning (M03, S)", turned, input, r => Spindle(toolpath, TurningCheck.Spindle(r))));
         }

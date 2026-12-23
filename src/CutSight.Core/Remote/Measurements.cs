@@ -73,11 +73,15 @@ public static class Measurements
             ["line"] = move.Line + 1,
             ["element"] = measured.Title.English,
             ["rapid"] = move.IsRapid,
-            ["start"] = Point(move.Start),
-            ["end"] = Point(move.End),
+            ["start"] = Place(move, move.Start),
+            ["end"] = Place(move, move.End),
             ["values"] = Values(measured),
         };
     }
+
+    /// <summary>A lathe has X as a diameter, as the program writes it, and no Y.</summary>
+    private static JsonNode Place(Move move, Vec3 p) =>
+        move.Turning is null ? Point(p) : new JsonObject { ["xDiameter"] = Number(2 * p.X), ["z"] = Number(p.Z) };
 
     private static JsonObject Values(PathMeasureResult result)
     {

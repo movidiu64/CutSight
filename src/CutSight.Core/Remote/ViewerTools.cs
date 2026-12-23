@@ -70,7 +70,7 @@ public static class ViewerTools
             """),
         Create(MeasureProgram, "Measure the program", readOnly: true,
             "The lines and arcs that a line of the program describes, as written (before radius compensation): start, end, length, angle, radius, diameter, centre. "
-            + "With a second line, the distance or angle between the first elements of the two, seen from above.", """
+            + "With a second line, the distance or angle between the first elements of the two, seen from above; on a lathe in the plane of Z and X, with X as a diameter.", """
             {"type":"object","properties":{"line":{"type":"integer","minimum":1},"other_line":{"type":"integer","minimum":1,"description":"Measure from line to this one"}},"required":["line"],"additionalProperties":false}
             """),
         Create(Holes, "Holes of the program", readOnly: true,

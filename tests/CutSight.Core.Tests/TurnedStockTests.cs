@@ -218,7 +218,7 @@ public class TurnedStockTests
         var good = Run(Outside + "G0 X30. Z2.\nG1 Z-20. F0.2\nX44.\nG0 Z2.\n");
         var checks = Checks(good, good.Toolpath);
         Assert.Equal((CheckState.InOrder, CheckState.InOrder, CheckState.InOrder), (checks[rapids].State, checks[back].State, checks[spindle].State));
-        Assert.Equal(CheckState.Limited, checks["Shanks, boring bars and holders against the stock"].State); // no SH
+        Assert.Equal(CheckState.Limited, checks["Shanks, bars and holders against the stock"].State); // no SH
         Assert.Equal(CheckState.NotChecked, checks["Tools against the chuck and the tailstock"].State);
 
         var bad = Run("(T0101 CNMG120400)\nT0101\nG97 S900\nG0 X30. Z2.\nZ-10.\nG1 X36. F0.2\nG0 Z2.\n");

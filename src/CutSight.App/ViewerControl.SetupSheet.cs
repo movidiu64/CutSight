@@ -58,8 +58,16 @@ public partial class ViewerControl
                 Version = typeof(ViewerControl).Assembly.GetName().Version?.ToString(3) ?? "",
             };
             // The finished part as shown (pieces may be taken out of it), or cut now when the stock is not shown.
-            var part = _finalStock?.Clone();
+            var (part, clamping) = (_finalStock?.Clone(), Clamping);
             var checks = ChecksInput();
+            var turned = toolpath.IsTurning ? _turnedRun : null;
+            if (toolpath.IsTurning && turned is null && _stock is { } bar)
+            {
+                turned = await Task.Run(() => TurnedSimulation.Run(toolpath, bar));
+                checks = checks with { Turned = turned, StockRunning = false };
+                if (_stockMessages.Count == 0)
+                    messages.AddRange([.. turned.Collisions.Select(DescribeCollision), .. TurningCheck.Find(turned)]);
+            }
             if (part is null && !toolpath.IsTurning && _stock is { } stock)
             {
                 int cells = StockCells;
@@ -69,7 +77,7 @@ public partial class ViewerControl
                 if (_stockMessages.Count == 0)
                     messages.AddRange([.. run.Collisions.Select(DescribeCollision), .. run.RapidCollisions.Select(DescribeCollision), .. CutCheck.Find(run, StockIsEstimated(toolpath))]);
             }
-            await Task.Run(() => SaveWhole(path, SetupSheet.Create(source with { Part = part, Messages = messages, Checks = ProgramChecks.Find(toolpath, checks) }).Save));
+            await Task.Run(() => SaveWhole(path, SetupSheet.Create(source with { Part = part, Turned = turned?.Result, Clamping = clamping, Messages = messages, Checks = ProgramChecks.Find(toolpath, checks) }).Save));
             SelectionStatus.Text = T($"Setup sheet saved to {path}");
             Process.Start(new ProcessStartInfo(path) { UseShellExecute = true })?.Dispose();
         }

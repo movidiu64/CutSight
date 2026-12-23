@@ -2,6 +2,7 @@ using System.Windows;
 using CutSight.Core.GCode;
 using CutSight.Core.Geometry;
 using CutSight.Core.Machining;
+using CutSight.Core.Measure;
 using CutSight.Core.Toolpaths;
 
 namespace CutSight.App;
@@ -138,5 +139,62 @@ public partial class ViewerControl
         Pause();
         GoToCut(at.By, 1);
         SelectionStatus.Text = place + "  " + T($"This surface was cut by {$"T{_toolpath.Moves[at.By].Tool}"}.") + " " + SelectionStatus.Text;
+    }
+
+    // ---------------------------------------------------------------- measuring the part
+
+    private TurnedPicks? _turnedPicks;
+
+    /// <summary>What a click here would take on the part: a corner near the cursor, else the surface.</summary>
+    private StockPick? FindTurnedPick(Point mouse)
+    {
+        var (vp, w, h) = Screen();
+        if (_renderer.Turned is not { } part || w < 1 || h < 1)
+            return null;
+        var (origin, direction) = RayAt(mouse);
+        if (TurnedSurface.Raycast(part, origin, direction, PartIsCutAway) is not { } hit)
+            return null;
+        if (!ReferenceEquals(_turnedPicks?.Stock, part))
+            _turnedPicks = new TurnedPicks(part, _toolpath);
+        double radius = Math.Sqrt(hit.Point.X * hit.Point.X + hit.Point.Y * hit.Point.Y);
+        double near = SnapPixels * _camera.ViewHeight / Math.Max(1, h);
+        // On the face of the section only its edge is a surface that was cut.
+        if (_turnedPicks.At(hit.Point.Z, radius, hit.OnSection ? near : double.PositiveInfinity) is not { } pick)
+            return null;
+
+        // An end of it is a circle round the part: near the cursor where the ray met the part.
+        double best = SnapPixels;
+        var picked = pick;
+        foreach (var end in new[] { pick.Move.Start, pick.Move.End })
+        {
+            var there = radius < 1e-6 ? end : new Vec3(hit.Point.X / radius * end.X, hit.Point.Y / radius * end.X, end.Z);
+            if (pick.Kind == PickKind.Line && ToScreen(there, vp, w, h) is Point s && (s - mouse).Length < best)
+                (best, picked) = ((s - mouse).Length, PathPick.Point(SnapKind.End, end, pick.Move));
+        }
+        return new StockPick(TurnedPicks.Name(picked).Local, picked.Position, null, null, null) { Turned = picked };
+    }
+
+    private void UpdateTurnedMeasure()
+    {
+        var picks = _stockPicks.Select(p => p.Turned).OfType<PathPick>().ToList();
+        _measured = picks.Count switch
+        {
+            0 => null,
+            1 => PathMeasure.Of(picks[0]) with { Title = TurnedPicks.Name(picks[0]) },
+            _ => PathMeasure.Between(picks[0], picks[1]),
+        };
+        var lines = new List<string>();
+        if (picks.Count > 1)
+            lines.AddRange(_stockPicks.Select((p, i) => $"{i + 1}  {p.Name}"));
+        lines.Add((_measured is null ? T("Stock") : _measured.Title.Local) + " · " + UnitName);
+        foreach (var v in _measured?.Values ?? [])
+            lines.Add($"{v.Label.Local,-24}{(v.IsAngle ? Angle(v.Value) : L(v.Value)),12}");
+        MeasureText.Text = string.Join(Environment.NewLine, lines);
+        MeasureNote.Text = _measured is null
+            ? T("Move onto the part: a cylinder, a face or a cone lights up, and its corners (□). Right click or Esc to stop.")
+            : T($"The part is worked out in slices {L(_turnedPicks?.Stock.Step ?? 0)} {UnitName} thick: Z is as exact as that.")
+                + " " + (picks.Count == 1 ? T("Pick a second surface or corner to measure between them.") : T("Click again to start a new measurement. Right click or Esc clears."));
+        UpdateKeepChoices();
+        View.InvalidateVisual();
     }
 }

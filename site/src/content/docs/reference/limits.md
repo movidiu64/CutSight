@@ -11,7 +11,7 @@ A simulation without errors does not prove that a program is safe. Check it at t
 - **Tool lengths (H) are not used.** The path is shown at the programmed tip of the tool, so a wrong H is not seen.
 - **Offsets kept in the machine are not known.** Work offsets can be given in **Machine setup** or in the program; only the differences between them matter.
 - **Times have no acceleration** and no tool changes that take the machine's own time.
-- **No turning and no 5-axis** yet. Tilted planes (3+2) work.
+- **No 5-axis** yet; tilted planes (3+2) work. On lathes, driven tools (C, Y) and a second spindle are left out.
 - **Comparing and STL stock** see the part from above only.
 - **Some codes are left out or simplified.** Each gets a message in the program, and the [table of its control](../../controls/) says what is done with it.
 

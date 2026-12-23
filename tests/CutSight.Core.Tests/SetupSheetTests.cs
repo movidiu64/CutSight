@@ -77,6 +77,43 @@ public class SetupSheetTests
     }
 
     [Fact]
+    public void Has_the_bar_the_inserts_and_the_diameters_of_a_lathe_program()
+    {
+        const string turning = """
+            (CUTSIGHT STOCK D50 Z-80 Z1)
+            (CUTSIGHT CHUCK D160 Z-60)
+            (CUTSIGHT T1 CNMG120408 SH25 SO40)
+            (CUTSIGHT T2 D12 DRILL)
+            T0101
+            G50 S2500
+            G96 S180 M4
+            G0 X52. Z0
+            G1 X-1.6 F0.2
+            G0 X44. Z2.
+            G1 Z-30. F0.25
+            X52.
+            G0 X100. Z100.
+            T0202
+            G97 S900 M3
+            G0 X0 Z3.
+            G1 Z-25. F0.12
+            G0 Z50.
+            M30
+            """;
+        var path = Interpreter.Run(turning, new InterpreterOptions { Dialect = Dialect.FanucLathe });
+        var bar = StockBox.Cylinder(0, 0, 50, -80, 1);
+        var texts = Texts(Saved(SetupSheet.Create(new SetupSheetSource("shaft.nc", path, new ToolpathTimeline(path))
+        {
+            Turned = TurnedSimulation.Run(path, bar).Result,
+            Clamping = new SimpleFixture(null, []) { Chuck = new Chuck(160, -60) },
+            Messages = path.Diagnostics,
+        })));
+        string[] expected = ["Ø50 × 81 mm", "2500 rpm", "T01", "R0.8", "25", "40", "T02", "G96 180 m/min", "Diameters of the part", "Ø44", "outside", "Ø12", "inside"];
+        Assert.All(expected, text => Assert.Contains(text, texts));
+        Assert.DoesNotContain("Size", texts);
+    }
+
+    [Fact]
     public void Has_the_start_holes_and_the_passes_of_a_wire_program()
     {
         var texts = Sheet("(DIE)\nH001 = 0.2\nH002 = 0.15\nTP 0 TN 20\nG90 G54\nG92 X5 Y0\nC001 G41 H001 G01 X10 Y0\nY10\nX-10\nY-10\nX10\nY0\nG40 X5\n"

@@ -11,7 +11,7 @@ O simulare fără erori nu dovedește că un program este sigur. Verifică-l la 
 - **Lungimile sculelor (H) nu se folosesc.** Traseul se arată la vârful programat al sculei, deci un H greșit nu se vede.
 - **Corecțiile ținute în mașină nu se cunosc.** Originile se pot da în **Setări mașină** sau în program; contează doar diferențele dintre ele.
 - **Timpii nu au accelerări** și nici durata schimbării sculei pe mașina ta.
-- **Încă fără strunjire și fără 5 axe.** Planurile înclinate (3+2) merg.
+- **Încă fără 5 axe**; planurile înclinate (3+2) merg. La strung, sculele antrenate (C, Y) și al doilea arbore sunt lăsate deoparte.
 - **Compararea și semifabricatul din STL** văd piesa doar de sus.
 - **Unele coduri sunt lăsate deoparte sau simplificate.** Fiecare primește un mesaj în program, iar [tabelul comenzii](../../controls/) spune ce se face cu el.
 

@@ -48,6 +48,14 @@ public sealed record KeptDimension(LocalText Name, Dimension Dimension, Toolpath
             var (from, to) = (a + along * r1, b - along * r2);
             choices.Add(new DimensionChoice("Gap between the circles", new Dimension(DimensionKind.Linear, from, to, to, gap)));
         }
+        if (Value("ΔØ") is not null && main.Kind == DimensionKind.Linear)
+        {
+            // A lathe: along the axis. Across it, a drawing has the diameters.
+            double along = Math.Abs(b.Z - a.Z);
+            if (along > 1e-6 && Math.Abs(along - main.Value) > 1e-6)
+                choices.Add(new DimensionChoice("ΔZ", new Dimension(DimensionKind.Linear, a, a with { Z = b.Z }, b, along)));
+            return choices;
+        }
         if (Value("ΔX") is null || main.Kind != DimensionKind.Linear)
             return choices;
 

@@ -1900,14 +1900,17 @@ msgstr "R2"
 msgid "Gap between the circles"
 msgstr "Distanța dintre cercuri"
 
+msgid "ΔØ"
+msgstr "ΔØ"
+
+msgid "ΔZ"
+msgstr "ΔZ"
+
 msgid "ΔX"
 msgstr "ΔX"
 
 msgid "ΔY"
 msgstr "ΔY"
-
-msgid "ΔZ"
-msgstr "ΔZ"
 
 # ---- KlartextFk.cs
 
@@ -1989,6 +1992,80 @@ msgstr "QC{0} nu este declarat înaintea ei"
 
 msgid "more than {0} subcontours"
 msgstr "mai mult de {0} subcontururi"
+
+# ---- LatheMeasure.cs
+
+msgid "Angle to the axis"
+msgstr "Unghi față de axă"
+
+msgid "Cone angle"
+msgstr "Unghiul conului"
+
+msgid "Start Ø"
+msgstr "Început Ø"
+
+msgid "Start Z"
+msgstr "Început Z"
+
+msgid "End Ø"
+msgstr "Sfârșit Ø"
+
+msgid "End Z"
+msgstr "Sfârșit Z"
+
+msgid "Arc"
+msgstr "Arc"
+
+msgid "Centre Ø"
+msgstr "Centru Ø"
+
+msgid "Centre Z"
+msgstr "Centru Z"
+
+msgid "Sweep"
+msgstr "Deschidere"
+
+msgid "Arc length"
+msgstr "Lungimea arcului"
+
+msgid "Z"
+msgstr "Z"
+
+msgid "Between points"
+msgstr "Între puncte"
+
+msgid "Meet at Ø"
+msgstr "Se întâlnesc la Ø"
+
+msgid "Ø1"
+msgstr "Ø1"
+
+msgid "Ø2"
+msgstr "Ø2"
+
+msgid "Perpendicular"
+msgstr "Perpendiculară"
+
+msgid "To the end of the line"
+msgstr "Până la capătul liniei"
+
+msgid "To the circle"
+msgstr "Până la cerc"
+
+msgid "To the centre"
+msgstr "Până la centru"
+
+msgid "Centre to line"
+msgstr "De la centru la linie"
+
+msgid "Line to circle"
+msgstr "De la linie la cerc"
+
+msgid "Centre to centre"
+msgstr "De la centru la centru"
+
+msgid "Meet at Z"
+msgstr "Se întâlnesc la Z"
 
 # ---- Lexer.cs
 
@@ -2548,35 +2625,20 @@ msgstr "Centru X"
 msgid "Centre Y"
 msgstr "Centru Y"
 
-msgid "Centre Z"
-msgstr "Centru Z"
-
 msgid "Start angle"
 msgstr "Unghi de start"
 
 msgid "End angle"
 msgstr "Unghi final"
 
-msgid "Sweep"
-msgstr "Deschidere"
-
-msgid "Arc length"
-msgstr "Lungimea arcului"
-
 msgid "Circle"
 msgstr "Cerc"
-
-msgid "Arc"
-msgstr "Arc"
 
 msgid "X"
 msgstr "X"
 
 msgid "Y"
 msgstr "Y"
-
-msgid "Z"
-msgstr "Z"
 
 msgid "Endpoint"
 msgstr "Capăt"
@@ -2593,9 +2655,6 @@ msgstr "Gaură"
 msgid "Intersection"
 msgstr "Intersecție"
 
-msgid "Perpendicular"
-msgstr "Perpendiculară"
-
 msgid "Point on the path"
 msgstr "Punct pe traseu"
 
@@ -2607,9 +2666,6 @@ msgstr "Distanță XY"
 
 msgid "Between hole axes"
 msgstr "Între axele găurilor"
-
-msgid "Between points"
-msgstr "Între puncte"
 
 msgid "Perpendicular XY"
 msgstr "Perpendiculară XY"
@@ -3111,8 +3167,8 @@ msgstr "nicio atingere, nici în linie dreaptă, nici cu fiecare axă la viteza 
 msgid "Back edge of the insert against the contour"
 msgstr "Spatele plăcuței față de contur"
 
-msgid "Shanks, boring bars and holders against the stock"
-msgstr "Cozile, barele de alezat și suporții față de semifabricat"
+msgid "Shanks, bars and holders against the stock"
+msgstr "Cozi, bare și suporți față de semifabricat"
 
 msgid "Spindle turning (M03, S)"
 msgstr "Axul pornit (M03, S)"
@@ -3493,6 +3549,68 @@ msgstr "Numele este al unui fișier: nu poate avea \\ / : * ? \" < > | în el."
 msgid "The template could not be saved: {0}"
 msgstr "Șablonul nu a putut fi salvat: {0}"
 
+# ---- SetupSheet.Turning.cs
+
+msgid "Tools"
+msgstr "Scule"
+
+msgid "Tool"
+msgstr "Sculă"
+
+msgid "Comment"
+msgstr "Comentariu"
+
+msgid "Nose"
+msgstr "Rază"
+
+msgid "Tip"
+msgstr "Vârf"
+
+msgid "Shank"
+msgstr "Coadă"
+
+msgid "Stick-out"
+msgstr "Ieșire"
+
+msgid "Time"
+msgstr "Timp"
+
+msgid "size assumed"
+msgstr "mărime presupusă"
+
+msgid "Operations"
+msgstr "Operații"
+
+msgid "No."
+msgstr "Nr."
+
+msgid "Lines"
+msgstr "Linii"
+
+msgid "rev"
+msgstr "rot"
+
+msgid "none"
+msgstr "fără"
+
+msgid "rpm"
+msgstr "rot/min"
+
+msgid "Diameters of the part"
+msgstr "Diametrele piesei"
+
+msgid "Length"
+msgstr "Lungime"
+
+msgid "Measured"
+msgstr "Măsurat"
+
+msgid "inside"
+msgstr "interior"
+
+msgid "outside"
+msgstr "exterior"
+
 # ---- SetupSheet.cs
 
 msgid "Setup sheet {0}"
@@ -3521,6 +3639,9 @@ msgstr "{0}, din STL"
 
 msgid "Program zero"
 msgstr "Zero program"
+
+msgid "on the axis"
+msgstr "pe axă"
 
 msgid "Work offset"
 msgstr "Origine piesă"
@@ -3555,6 +3676,15 @@ msgstr "Lungime tăiată"
 msgid "{0:0.#} {1}, all passes"
 msgstr "{0:0.#} {1}, toate trecerile"
 
+msgid "Farthest cut"
+msgstr "Așchiere până la"
+
+msgid "Speed limit"
+msgstr "Limită de turație"
+
+msgid "none for G96: set one with G50 S"
+msgstr "niciuna pentru G96: se dă cu G50 S"
+
 msgid "Deepest cut"
 msgstr "Cel mai adânc"
 
@@ -3566,6 +3696,15 @@ msgstr "Cel mai sus Z"
 
 msgid "Fixture"
 msgstr "Dispozitiv"
+
+msgid "at the face of the stock"
+msgstr "la fața semifabricatului"
+
+msgid "{0} behind the face of the stock"
+msgstr "{0} în spatele feței semifabricatului"
+
+msgid "{0} in front of the stock"
+msgstr "{0} în fața semifabricatului"
 
 msgid "left side"
 msgstr "latura stângă"
@@ -3612,44 +3751,14 @@ msgstr "{0} sub fața de sus"
 msgid "{0} above the top"
 msgstr "{0} peste fața de sus"
 
-msgid "Tools"
-msgstr "Scule"
-
-msgid "Tool"
-msgstr "Sculă"
-
-msgid "Comment"
-msgstr "Comentariu"
-
 msgid "Flutes"
 msgstr "Tăiș"
-
-msgid "Stick-out"
-msgstr "Ieșire"
 
 msgid "Holder"
 msgstr "Suport"
 
 msgid "Deepest Z"
 msgstr "Z minim"
-
-msgid "Time"
-msgstr "Timp"
-
-msgid "none"
-msgstr "fără"
-
-msgid "size assumed"
-msgstr "mărime presupusă"
-
-msgid "Operations"
-msgstr "Operații"
-
-msgid "No."
-msgstr "Nr."
-
-msgid "Lines"
-msgstr "Linii"
 
 msgid "Start holes"
 msgstr "Găuri de start"
@@ -3674,9 +3783,6 @@ msgstr "Corecție"
 
 msgid "Condition"
 msgstr "Condiție"
-
-msgid "Length"
-msgstr "Lungime"
 
 msgid "{0} (open)"
 msgstr "{0} (deschis)"
@@ -3707,9 +3813,6 @@ msgstr "Pe desen"
 
 msgid "Deviation"
 msgstr "Abatere"
-
-msgid "Measured"
-msgstr "Măsurat"
 
 msgid "before a change"
 msgstr "dinainte de modificare"
@@ -3933,6 +4036,23 @@ msgstr "Lovește"
 
 msgid "May hit"
 msgstr "Poate lovi"
+
+# ---- TurnedPicks.cs
+
+msgid "Corner"
+msgstr "Colț"
+
+msgid "Surface"
+msgstr "Suprafață"
+
+msgid "Face"
+msgstr "Față"
+
+msgid "Cylinder"
+msgstr "Cilindru"
+
+msgid "Cone"
+msgstr "Con"
 
 # ---- Turning.cs
 
@@ -4416,9 +4536,6 @@ msgstr "rapid"
 msgid "unthreaded"
 msgstr "fără fir"
 
-msgid "rpm"
-msgstr "rot/min"
-
 msgid "Playback position"
 msgstr "Poziția din simulare"
 
@@ -4708,6 +4825,15 @@ msgstr "T{0} intră în păpușa mobilă, {1:0.##} mm."
 
 msgid "T{0}: what holds the tool runs into the tailstock, {1:0.##} mm deep."
 msgstr "T{0}: suportul sculei intră în păpușa mobilă, {1:0.##} mm."
+
+msgid "Move onto the part: a cylinder, a face or a cone lights up, and its corners (□). Right click or Esc to stop."
+msgstr "Du mouse-ul pe piesă: se aprinde un cilindru, o față sau un con, și colțurile lor (□). Clic dreapta sau Esc pentru oprire."
+
+msgid "The part is worked out in slices {0} {1} thick: Z is as exact as that."
+msgstr "Piesa este calculată în felii de {0} {1}: atât de exact este și Z."
+
+msgid "Pick a second surface or corner to measure between them."
+msgstr "Alege a doua suprafață sau al doilea colț pentru a măsura între ele."
 
 # ---- ViewerControl.Update.cs
 

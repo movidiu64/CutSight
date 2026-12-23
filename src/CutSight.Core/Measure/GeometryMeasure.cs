@@ -73,6 +73,8 @@ public static class GeometryMeasure
                 continue;
             var at = m.End.Z < m.Start.Z ? m.End : m.Start;
             int same = holes.FindIndex(h => Math.Abs(h.Position.X - at.X) < 1e-6 && Math.Abs(h.Position.Y - at.Y) < 1e-6);
+            if (m.Turning is not null && Math.Abs(at.X) > 1e-6)
+                continue; // a lathe drills on the axis only; beside it, it turns
             if (same < 0)
                 holes.Add(new SnapPoint(SnapKind.Hole, at, m.Index, m.Line));
             else if (at.Z < holes[same].Position.Z)

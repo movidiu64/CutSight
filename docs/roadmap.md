@@ -73,7 +73,7 @@ Order: 3-axis milling first, then wire EDM in 2 and 4 axes, then turning. Small 
 - ✅ Tool shapes: turning insert (angle, nose radius), grooving, threading, drill on the axis.
 - ✅ Rapids through the material, the back edge of the insert against the contour, the holder of a drill.
 - ✅ Chuck and tailstock from a few sizes, shanks and boring bars with their stick-out.
-- Setup sheet and measuring on the turned part.
+- ✅ Setup sheet with the part in half section and its diameters; measuring with diameters, on the program and on the part.
 - Later: driven tools (C axis, Y axis), sub-spindle.
 
 ## Proposals (December 2026)
