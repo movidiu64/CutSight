@@ -442,7 +442,7 @@ public sealed partial class Interpreter
                 value = new Vec3(words.ContainsKey('X') ? origin.X : old.X, words.ContainsKey('Y') ? origin.Y : old.Y, words.ContainsKey('Z') ? origin.Z : old.Z);
             }
             if (words.ContainsKey('X') || words.ContainsKey('Y') || words.ContainsKey('Z'))
-                s.SetWork(code, value, added: kind == 20);
+                s.SetWork(code, value, line, added: kind == 20);
         });
 
         double Offset(char letter, double other) => words.TryGetValue(letter, out var w) ? Length(w, s) : other;

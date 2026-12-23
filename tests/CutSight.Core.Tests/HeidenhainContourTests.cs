@@ -111,6 +111,16 @@ public class HeidenhainContourTests
     }
 
     [Fact]
+    public void Blocks_without_blanks()
+    {
+        const string program = "%TEST G71*\nN2Q2 = 5*\nN3Q3 = 7*\nN4G00G40G90X+0Y+0Z+0*\nN10G01X+Q2Y+Q3F200*\nN20G54X+100Y+0*\nN30G28XY*\nN40G01X+10Y+20*\n"
+            + "N50L1,1*\nN60G00G40G90M30*\nN70G98L1*\nN80G01G91X-Q2*\nN90G98L0*\nN99%TEST G71*";
+        var tp = Interpreter.Run(program, new InterpreterOptions { Dialect = Dialect.HeidenhainIso });
+        NoProblems(tp);
+        Assert.Equal([(5.0, 7.0), (90, -20), (95, -20)], tp.Moves.Where(m => !m.IsRapid).Take(3).Select(m => (Math.Round(m.End.X, 6), Math.Round(m.End.Y, 6))));
+    }
+
+    [Fact]
     public void G06_follows_a_rotated_and_mirrored_program()
     {
         var tp = Run("G00 G40 G90 X-20 Y+0 Z-1", "G73 G90 H+30", "G28 X", "G01 X-10 Y+0 F500", "G01 X+0", "G06 X+20 Y+20");

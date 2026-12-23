@@ -1,0 +1,221 @@
+using System.Globalization;
+
+namespace CutSight.Core.Tests;
+
+/// <summary>A point or a direction in the plane.</summary>
+internal readonly record struct P2(double X, double Y)
+{
+    public static P2 operator +(P2 a, P2 b) => new(a.X + b.X, a.Y + b.Y);
+    public static P2 operator -(P2 a, P2 b) => new(a.X - b.X, a.Y - b.Y);
+    public static P2 operator *(P2 a, double s) => new(a.X * s, a.Y * s);
+    public double Length => Math.Sqrt(X * X + Y * Y);
+    public P2 Normalized => this * (1 / Length);
+}
+
+/// <summary>What the tool does in a random part, as it is meant and not in the words of any control. Lengths in mm.</summary>
+internal abstract record Step
+{
+    public sealed record RapidZ(double Z) : Step;
+    public sealed record RapidXY(P2 To) : Step;
+    public sealed record Line(P2 To, double? Z, double Feed) : Step;
+
+    /// <summary>A line written with its two steps instead of its end.</summary>
+    public sealed record Increment(P2 By, P2 To, double Feed) : Step;
+
+    /// <summary>An arc about <paramref name="Center"/>, a helix with <paramref name="Z"/>. With <paramref name="Radius"/> it is written with R, below zero for more than half a turn.</summary>
+    public sealed record Arc(P2 From, P2 To, double FromZ, double? Z, P2 Center, bool Ccw, double? Radius, double Feed) : Step;
+
+    /// <summary>A line with a corner round or a chamfer (as long as <paramref name="Size"/> on both sides) to the line after it.</summary>
+    public sealed record Corner(P2 To, bool Round, double Size, double Feed) : Step;
+
+    /// <summary>The coordinates after it are mirrored, scaled, turned and shifted, in this order; <see cref="Placement.None"/> ends it.</summary>
+    public sealed record Frame(Placement At) : Step;
+
+    /// <summary>A closed contour cut with G41 / G42 from the middle of its first side, with a way in and out.</summary>
+    public sealed record Contour(RandomParts.Outline Shape, double Z, double Feed) : Step;
+
+    /// <summary>Holes from the surface Z0, clearance 2; between them at 50 or at the clearance.</summary>
+    public sealed record Holes(IReadOnlyList<P2> At, double Depth, bool HighBetween, double? Peck, double Feed) : Step;
+
+    /// <summary>A subprogram of small steps, called several times.</summary>
+    public sealed record Repeat(IReadOnlyList<P2> By, int Times, double Feed) : Step;
+
+    /// <summary>Points on a circle worked out in a loop of the program.</summary>
+    public sealed record Loop(int Count, double Radius, double Angle, P2 Center, double Feed) : Step;
+}
+
+/// <summary>Where a frame puts a point of the program.</summary>
+internal sealed record Placement(P2 Shift = default, double Turn = 0, bool MirrorX = false, bool MirrorY = false, double Scale = 1)
+{
+    public static readonly Placement None = new();
+
+    public bool SwapsSides => MirrorX != MirrorY;
+
+    public P2 Of(P2 p)
+    {
+        double x = (MirrorX ? -p.X : p.X) * Scale, y = (MirrorY ? -p.Y : p.Y) * Scale;
+        var (sin, cos) = Math.SinCos(Turn * Math.PI / 180);
+        return new P2(x * cos - y * sin + Shift.X, x * sin + y * cos + Shift.Y);
+    }
+}
+
+/// <summary>Parts made up at random, always the same ones for a number.</summary>
+internal sealed class RandomParts(int seed)
+{
+    /// <summary>The cutter radius of every contour.</summary>
+    public double Radius { get; } = Math.Round(1 + seed * 0.37 % 2, 3);
+
+    private readonly Random _random = new(seed);
+
+    /// <summary>One side of an outline: a line, or an arc when it has a centre.</summary>
+    internal readonly record struct Side(P2 From, P2 To, P2? Center, bool Ccw)
+    {
+        /// <summary>The middle of the side, and the direction to its left there.</summary>
+        public (P2 Point, P2 Left) Middle
+        {
+            get
+            {
+                var along = (To - From).Normalized;
+                if (Center is not { } c)
+                    return ((From + To) * 0.5, new P2(-along.Y, along.X));
+                var outward = new P2(along.Y, -along.X) * (Ccw ? 1 : -1); // less than half a turn: the middle is beyond the chord
+                return (c + outward * (From - c).Length, outward * (Ccw ? -1 : 1));
+            }
+        }
+
+        public Side Reversed => new(To, From, Center, !Ccw);
+
+        public Side Placed(Placement at) => new(at.Of(From), at.Of(To), Center is { } c ? at.Of(c) : null, Ccw != at.SwapsSides);
+    }
+
+    /// <summary>A closed outline from the middle of a side, the side the cutter is on, and the points before and after it.</summary>
+    internal sealed record Outline(IReadOnlyList<Side> Sides, bool Left, double Radius, P2 Before, P2 After);
+
+    private double Number(double from, double to) => Math.Round(from + _random.NextDouble() * (to - from), 3);
+    private bool Chance(double p) => _random.NextDouble() < p;
+    private P2 Point() => new(Number(-80, 80), Number(-80, 80));
+    private static P2 Rounded(P2 p) => new(Math.Round(p.X, 4), Math.Round(p.Y, 4));
+    private static P2 Polar(double radius, double angle) => new(radius * Math.Cos(angle), radius * Math.Sin(angle));
+
+    /// <summary>A part to be milled.</summary>
+    /// <param name="frames">What the control can do: 0 only a shift and a turn, 1 also mirror and scale.</param>
+    /// <param name="corners">The control has corner rounds and chamfers on a line.</param>
+    public List<Step> Mill(bool frames, bool corners)
+    {
+        var steps = new List<Step>();
+        Cuts(steps, corners);
+        for (int block = 0; block < 4; block++)
+        {
+            var at = new Placement(Point() * 0.5);
+            at = _random.Next(frames ? 5 : 3) switch
+            {
+                0 => Placement.None,
+                1 => at,
+                2 => at with { Turn = Number(-180, 180) },
+                3 => at with { MirrorX = block != 1, MirrorY = block != 2 },
+                _ => at with { Scale = new[] { 0.5, 0.8, 1.5, 2 }[block] },
+            };
+            steps.Add(new Step.Frame(at with { Shift = Rounded(at.Shift) }));
+            Cuts(steps, corners);
+            steps.Add(new Step.Contour(Shape(Radius, Point()), -2, 300));
+            steps.Add(new Step.Holes([.. Enumerable.Range(0, _random.Next(2, 5)).Select(_ => Point())], Number(-20, -4), Chance(0.5), Chance(0.5) ? Number(3, 8) : null, 120));
+            steps.Add(new Step.Frame(Placement.None));
+        }
+        return steps;
+    }
+
+    private void Cuts(List<Step> steps, bool corners)
+    {
+        P2 at = Point();
+        double z = Number(-5, -1);
+        steps.AddRange([new Step.RapidXY(at), new Step.RapidZ(2), new Step.Line(at, z, 150)]);
+        for (int i = 0; i < 7; i++)
+        {
+            double feed = new[] { 100, 250, 480, 1200 }[_random.Next(4)];
+            switch (_random.Next(corners ? 8 : 7))
+            {
+                case 0:
+                    steps.Add(new Step.Line(at = Point(), null, feed));
+                    break;
+                case 1:
+                    steps.Add(new Step.Line(at = Point(), z = Number(-9, -1), feed));
+                    break;
+                case 2:
+                    var by = new P2(Number(-20, 20), Number(-20, 20));
+                    steps.Add(new Step.Increment(by, at = Rounded(at + by), feed));
+                    break;
+                case 3 or 4:
+                    at = Arc(steps, at, ref z, feed);
+                    break;
+                case 5:
+                    P2[] small = [new(Number(-15, 15), Number(-15, 15)), new(Number(-15, 15), Number(-15, 15))];
+                    int times = _random.Next(1, 5);
+                    steps.Add(new Step.Repeat(small, times, feed));
+                    steps.Add(new Step.Line(at = Point(), null, feed));
+                    break;
+                case 6:
+                    steps.Add(new Step.Loop(_random.Next(2, 7), Number(5, 40), Number(5, 60), new P2(Number(-20, 20), Number(-20, 20)), feed));
+                    steps.Add(new Step.Line(at = Point(), null, feed));
+                    break;
+                default:
+                    double way = Number(0, 6);
+                    for (int k = 0; k < 3; k++)
+                    {
+                        way += (Chance(0.5) ? 1 : -1) * Number(0.6, 2.1);
+                        at = Rounded(at + Polar(Number(25, 50), way));
+                        steps.Add(k < 2 ? new Step.Corner(at, Chance(0.5), Number(1, 5), feed) : new Step.Line(at, null, feed));
+                    }
+                    break;
+            }
+        }
+        steps.Add(new Step.RapidZ(50));
+    }
+
+    private P2 Arc(List<Step> steps, P2 from, ref double z, double feed)
+    {
+        var center = Rounded(from - Polar(Number(5, 40), Number(0, 6.28)));
+        var arm = from - center;
+        bool ccw = Chance(0.5), full = Chance(0.15);
+        double sweep = Chance(0.6) ? Number(0.4, 2.6) : Number(3.6, 5.8);
+        var to = full ? from : Rounded(center + Polar(arm.Length, Math.Atan2(arm.Y, arm.X) + (ccw ? sweep : -sweep)));
+        double before = z;
+        double? down = !full && Chance(0.25) ? z = Math.Round(z + Number(-1, 1), 3) : null;
+        double? radius = !full && down is null && Chance(0.4) ? Math.Round(sweep > Math.PI ? -arm.Length : arm.Length, 4) : null;
+        steps.Add(new Step.Arc(from, to, before, down, center, ccw, radius, feed));
+        return to;
+    }
+
+    /// <summary>A star of 4 to 7 points with no side shorter than the cutter needs, some of its sides arcs.</summary>
+    public Outline Shape(double radius, P2 center)
+    {
+        int n = _random.Next(4, 8);
+        double first = Number(0, 6);
+        var points = Enumerable.Range(0, n)
+            .Select(i => Rounded(center + Polar(Number(24, 55), first + (i + Number(-0.18, 0.18)) * 2 * Math.PI / n))).ToList();
+        if (Chance(0.5))
+            points.Reverse();
+        var start = Rounded((points[^1] + points[0]) * 0.5);
+        var sides = new List<Side> { new(start, points[0], null, false) };
+        for (int i = 1; i < n; i++)
+        {
+            var (a, b) = (points[i - 1], points[i]);
+            var along = b - a;
+            bool ccw = i % 2 == 0;
+            var arcCenter = (a + b) * 0.5 + new P2(-along.Y, along.X) * (ccw ? 0.9 : -0.9);
+            sides.Add(Chance(0.35) ? new Side(a, b, arcCenter, ccw) : new Side(a, b, null, false));
+        }
+        sides.Add(new(points[^1], start, null, false));
+
+        bool left = Chance(0.5);
+        var (_, side) = sides[0].Middle;
+        var ahead = (points[0] - start).Normalized;
+        var beside = start + side * (left ? 4 * radius : -4 * radius);
+        return new Outline(sides, left, radius, Rounded(beside - ahead * (3 * radius)), Rounded(beside + ahead * (3 * radius)));
+    }
+
+    public double Pick(double from, double to) => Number(from, to);
+    public bool Toss(double p) => Chance(p);
+
+    /// <summary>A number as programs have it, always with a point.</summary>
+    public static string N(double v) => v.ToString("0.0###", CultureInfo.InvariantCulture);
+}

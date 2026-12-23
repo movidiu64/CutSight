@@ -34,6 +34,14 @@ back to `no`: check them again, then write how. A new message alone does not tou
 Write it with invented geometry (nothing from a real part or from a CAM system), short and with round numbers, into the
 folder of its control. Run the command above for it, read the moves, and write in the first line who checked them.
 
+## Parts at random
+
+`RandomProgramTests` makes parts up at random: lines, arcs, helices, contours with G41 / G42, shifted, turned, mirrored and
+scaled, holes, subprograms and loops; for the wire contours in one or two passes, upright and leaning. Each part is written for
+every control in the words of its manual, and its moves are worked out in the test, not by CutSight. So a control that is read in
+another way than the others is seen. When a part fails, the message has its number, what is wrong and the whole program: save it
+and look at it with `tools/inspect.cs`. What only one control has is not in there and needs a program of its own above.
+
 ## Is it Core or the viewer?
 
 Core gives these moves, the viewer draws them. Look at the moves of a program that looks wrong, with arcs as arcs:

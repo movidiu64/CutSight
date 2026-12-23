@@ -182,6 +182,20 @@ public class HeidenhainKlartextTests
         Assert.Equal(1, tp.Moves.Count(m => m.Line == 4));
     }
 
+    /// <summary>As the manuals write them (TNC 410, TNC 406: "Q parameters", if-then decisions), also without blanks.</summary>
+    [Theory]
+    [InlineData("FN 9: IF +Q1 EQU +3 GOTO LBL 5", true)]
+    [InlineData("FN 10: IF +Q1 NE -Q1 GOTO LBL 5", true)]
+    [InlineData("FN 10: IF +Q1 NE +3 GOTO LBL 5", false)]
+    [InlineData("FN11: IF+Q1 GT+10 GOTO LBL 5", false)]
+    [InlineData("FN12: IF+Q1 LT+10 GOTO LBL5", true)]
+    public void If_then_decisions(string jump, bool jumps)
+    {
+        var tp = Run("Q1 = 3", "L X+0 Y+0 Z+0 R0 FMAX", jump, "L X+50 F100", "LBL 5", "L Y+7 F100");
+        NoProblems(tp);
+        Near(jumps ? 0 : 50, 7, 0, tp.Moves[^1].End);
+    }
+
     [Fact]
     public void Q_parameters_functions_and_jumps()
     {

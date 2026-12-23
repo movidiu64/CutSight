@@ -2924,7 +2924,7 @@ public sealed partial class Interpreter
             double Axis(char a, double current) => words.TryGetValue(a, out var w)
                 ? (s.Absolute ? Length(w, s) : current + Length(w, s))
                 : current;
-            s.SetWork(code, new Vec3(Axis('X', old.X), Axis('Y', old.Y), Axis('Z', old.Z)), added: !s.Absolute);
+            s.SetWork(code, new Vec3(Axis('X', old.X), Axis('Y', old.Y), Axis('Z', old.Z)), line, added: !s.Absolute);
             return;
         }
         if (!words.TryGetValue('L', out var l) || !words.TryGetValue('P', out var p) || !words.TryGetValue('R', out var r))
@@ -3919,7 +3919,7 @@ public sealed partial class Interpreter
                 {
                     double v = (value ?? 0) * (Inch ? 25.4 : 1);
                     var old = WorkTable.GetValueOrDefault(code);
-                    SetWork(code, axis == 0 ? old with { X = v } : axis == 1 ? old with { Y = v } : old with { Z = v }, added: _g54Read);
+                    SetWork(code, axis == 0 ? old with { X = v } : axis == 1 ? old with { Y = v } : old with { Z = v }, line, added: _g54Read);
                     return true;
                 }
                 case 3000:
@@ -3952,11 +3952,15 @@ public sealed partial class Interpreter
         /// A G54 that was not known until now says where the first moves were, unless it is
         /// <paramref name="added"/> to (G91, #5221 = #5221 + …).
         /// </summary>
-        public void SetWork(int code, Vec3 value, bool added)
+        public void SetWork(int code, Vec3 value, int? line, bool added)
         {
             bool known = WorkTable.TryGetValue(code, out var old);
             if (Moves.Count > 0 && code == 54)
+            {
+                if (_drawnG54 is null && !known && !added && value != Vec3.Zero)
+                    InfoOnce("g54-late", line ?? Moves[^1].Line, "G54 gets its offset here, after the first moves. What the machine had before is not known: those moves are drawn as with this offset.");
                 _drawnG54 ??= known || added ? old : value;
+            }
             if (Moves.Count > 0 && code == 0)
                 _drawnExternal ??= old;
             WorkTable[code] = value;

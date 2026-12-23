@@ -1772,6 +1772,9 @@ msgstr "#3006: mașina se oprește aici cu un mesaj; simularea continuă."
 msgid "#{0} cannot be set in the simulation; the assignment is skipped."
 msgstr "#{0} nu poate fi schimbată în simulare; atribuirea se ignoră."
 
+msgid "G54 gets its offset here, after the first moves. What the machine had before is not known: those moves are drawn as with this offset."
+msgstr "G54 își primește decalajul abia aici, după primele mișcări. Ce avea mașina înainte nu se știe: acele mișcări sunt desenate ca și cu acest decalaj."
+
 msgid "Arcs under different scaling per axis are not ellipses on the machine; the end point and centre are scaled, the radius may not match."
 msgstr "Arcele cu scară diferită pe axe nu sunt elipse la mașină; punctul final și centrul sunt scalate, raza poate să nu se potrivească."
 
@@ -6280,17 +6283,17 @@ msgstr "nu se știe unde atinge: mișcarea este desenată până la capătul pro
 msgid "Cutter compensation off (*G*)"
 msgstr "Compensarea razei oprită (*G*)"
 
-msgid "Compensation with the radius of tool D, or of the tool in the spindle (*G*)"
-msgstr "Compensare cu raza sculei D, sau a sculei din arbore (*G*)"
+msgid "Compensation with the radius of tool D, or of the tool in the spindle; the lead-in ends beside the point it is programmed to and is longer than the radius (*G*); the corners as its interpreter 2.10 makes them"
+msgstr "Compensare cu raza sculei D, sau a sculei din ax; intrarea se termină lângă punctul programat și este mai lungă decât raza (*G*); colțurile așa cum le face interpretorul lui, 2.10"
 
-msgid "simulated, with the lead-in of the other controls (at right angles to the first move)"
-msgstr "simulat, cu intrarea ca la celelalte comenzi (perpendicular pe prima mișcare)"
+msgid "simulated, compared with that interpreter; a lead-in that is too short gets an error"
+msgstr "simulat, comparat cu acel interpretor; o intrare prea scurtă primește o eroare"
 
-msgid "Compensation with the diameter D (*G*)"
-msgstr "Compensare cu diametrul D (*G*)"
+msgid "Compensation with the diameter D (*G*); below zero it is the other side (interpreter 2.10)"
+msgstr "Compensare cu diametrul D (*G*); sub zero este partea cealaltă (interpretorul 2.10)"
 
-msgid "simulated, with the same lead-in"
-msgstr "simulat, cu aceeași intrare"
+msgid "simulated in the same way"
+msgstr "simulat la fel"
 
 msgid "Tool length offsets; G43 without H, or with H0, takes the tool in the spindle (*G*)"
 msgstr "Corecții de lungime; G43 fără H sau cu H0 ia scula din ax (*G*)"

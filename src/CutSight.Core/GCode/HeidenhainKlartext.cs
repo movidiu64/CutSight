@@ -75,7 +75,7 @@ public static class HeidenhainKlartext
     private static readonly Regex FirstQ = new(@"\bQ\s*\d+\s*=", Options);
     private static readonly Regex Function = new(@"^(\d+)\s*:\s*(.*)$", Options);
     private static readonly Regex Assign = new(@"^(Q\s*\d+)\s*=\s*(.*)$", Options);
-    private static readonly Regex Jump = new(@"^IF\s+(\S+)\s+(EQU|NEQ|GT|LT)\s+(\S+)\s+GOTO\s+LBL\s*(.*)$", Options);
+    private static readonly Regex Jump = new(@"^IF\s*(\S+?)\s*(EQU|NEQ?|GT|LT)\s*(\S+)\s+GOTO\s+LBL\s*(.*)$", Options);
     private static readonly Regex ToolNumber = new(@"^\s*(?:(\d+)(?![\d.])|""([^""]*)"")?\s*([XYZUVW])?(?![A-Z])", Options);
 
     /// <summary>A contour's source in DECLARE CONTOUR and CONTOUR DEF: a program's name or a label, and DEPTH.</summary>
@@ -663,7 +663,7 @@ public static class HeidenhainKlartext
                 var label = Label.Match(jump.Groups[4].Value);
                 if (!label.Success)
                     return null;
-                int number = jump.Groups[2].Value.ToUpperInvariant() switch { "EQU" => 9, "NEQ" => 10, "GT" => 11, _ => 12 };
+                int number = jump.Groups[2].Value.ToUpperInvariant() switch { "EQU" => 9, "NE" or "NEQ" => 10, "GT" => 11, _ => 12 };
                 string id = LabelNumber(label.Groups[1], label.Groups[2]).ToString(c);
                 return $"D{number:00} P01 {jump.Groups[1].Value} P02 {jump.Groups[3].Value} P03 {id}";
             }
