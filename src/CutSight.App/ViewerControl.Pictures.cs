@@ -101,6 +101,9 @@ public partial class ViewerControl
         await File.WriteAllTextAsync(Path.Combine(folder, "tools.txt"), await TryTools());
         TimeSlider.Value = TimeSlider.Maximum * 0.55;
         await Save(SimBar, "time-bar");
+        MeasureButton.IsChecked = false;
+        MeasureButton_Click(this, new RoutedEventArgs());
+        await SaveWindow(folder);
         _settings.InterfaceScale = 1.3;
         ApplyScale();
         await Save(this, "viewer-130");
@@ -113,6 +116,27 @@ public partial class ViewerControl
                 throw new InvalidOperationException($"{name} has no size");
             await File.WriteAllBytesAsync(Path.Combine(folder, name + ".png"), Png(PictureOf(what)));
         }
+    }
+
+    /// <summary>
+    /// The whole window during the simulation, twice as large and clear where the 3D view is: the pictures of the window in
+    /// the README and in the guide are made from it, with the 3D view behind it.
+    /// </summary>
+    private async Task SaveWindow(string folder)
+    {
+        var window = Window.GetWindow(this);
+        var (width, height, background, view) = (window.Width, window.Height, Background, ViewHost.Background);
+        window.Width += 1240 - ActualWidth;
+        window.Height += 760 - ActualHeight;
+        TimeSlider.Value = TimeSlider.Maximum * 0.64;
+        using (var direction = System.Text.Json.JsonDocument.Parse("""{"turn":-60,"tilt":42}"""))
+            await RunTool(new RemoteRequest(ViewerTools.Show, direction.RootElement.Clone()));
+        Background = ViewHost.Background = Brushes.Transparent;
+        await Task.Delay(1500);
+        UpdateLayout();
+        await File.WriteAllBytesAsync(Path.Combine(folder, "window.png"), Png(PictureOf(this, 2, clear: true)));
+        (window.Width, window.Height, Background, ViewHost.Background) = (width, height, background, view);
+        await Task.Delay(300);
     }
 
     /// <summary>What the tools for AI programs answer about this program; they have no 3D view here to take a picture of.</summary>
@@ -137,7 +161,7 @@ public partial class ViewerControl
     }
 
     /// <summary>What a control shows, without what the graphics card draws in it.</summary>
-    private static BitmapSource PictureOf(FrameworkElement what, double scale = 1)
+    private static BitmapSource PictureOf(FrameworkElement what, double scale = 1, bool clear = false)
     {
         double width = what.ActualWidth * scale, height = what.ActualHeight * scale;
         // Drawn through a brush: a visual keeps its place in its parent otherwise.
@@ -145,7 +169,8 @@ public partial class ViewerControl
         using (var context = drawing.RenderOpen())
         {
             var area = new Rect(0, 0, Math.Ceiling(width), Math.Ceiling(height));
-            context.DrawRectangle(new SolidColorBrush(Color.FromRgb(0x1E, 0x22, 0x2A)), null, area);
+            if (!clear)
+                context.DrawRectangle(new SolidColorBrush(Color.FromRgb(0x1E, 0x22, 0x2A)), null, area);
             context.PushTransform(new ScaleTransform(scale, scale));
             context.DrawRectangle(new VisualBrush(what) { Stretch = Stretch.None, AlignmentX = AlignmentX.Left, AlignmentY = AlignmentY.Top }, null,
                 new Rect(0, 0, Math.Ceiling(what.ActualWidth), Math.Ceiling(what.ActualHeight)));
