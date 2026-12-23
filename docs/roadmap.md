@@ -144,7 +144,7 @@ wire leaning with taper in the stock, comparison with an STL part, error / warni
 **Other ideas**
 - ✅ Updates from inside the viewer, finished versions or test builds.
 - ✅ Tools for AI programs on the same computer (MCP): see [ai-tools.md](ai-tools.md).
-- Tools for AI programs that answer in numbers, right after 0.4: diameters, distances and depths on the program and on the stock, the material left at a point, the comparison with a part. Then the view: turn, zoom, standard views, section, one operation only.
+- Tools for AI programs that answer in numbers, next: diameters, distances and depths on the program and on the stock, the material left at a point, the comparison with a part. Then the view: turn, zoom, standard views, section, one operation only.
 - ✅ Setup sheet (PDF): picture, stock, tools, operations or wire passes, time, open problems.
 - · Click on a machined surface → the line and tool that made it (time travel); time heatmap; geometry search (all Ø12
   holes, all R5 arcs).

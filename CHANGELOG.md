@@ -5,6 +5,8 @@ a new major version may need changes on your side, minor versions add features, 
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-23
+
 ### Added
 - CutSight speaks Romanian too: the menus, panels and tips, the messages about the program, the setup sheet, and in Notepad++ the plugin's menu and what each G and M code does. The language is that of Windows, or the one chosen in the settings, and changes at once.
 - A **Settings** button on the bar, for what holds for the whole viewer: the language, the size of the texts and buttons (90 to 150 %) and which way the mouse wheel zooms.
