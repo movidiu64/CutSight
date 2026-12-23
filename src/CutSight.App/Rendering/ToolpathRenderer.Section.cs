@@ -61,6 +61,16 @@ internal sealed partial class ToolpathRenderer
         return Vector3.Dot(v, _sectionNormal) - _sectionLimit > 1e-3f;
     }
 
+    /// <summary>Where a ray comes to what the section leaves: its start when that is not cut away; null when it never does.</summary>
+    public Vec3? ToSection(Vec3 origin, Vec3 direction)
+    {
+        if (_section is not { } s || !IsCutAway(origin))
+            return origin;
+        double at = s.Axis switch { 0 => origin.X, 1 => origin.Y, _ => origin.Z }, along = s.Axis switch { 0 => direction.X, 1 => direction.Y, _ => direction.Z };
+        double t = Math.Abs(along) < 1e-12 ? -1 : (s.Level - at) / along;
+        return t < 0 ? null : origin + direction * t;
+    }
+
     private void PrepareSection()
     {
         if (!_faceDirty && (_section is null || _stockMap?.Dirty is null))

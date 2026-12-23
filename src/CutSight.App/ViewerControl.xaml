@@ -200,7 +200,7 @@
                 <TextBlock x:Name="MachineReadout" FontFamily="Consolas" FontSize="12" Foreground="#E6E6EA" />
             </StatusBarItem>
             <StatusBarItem>
-                <TextBlock x:Name="SelectionStatus" Text="{l:T 'Click a move to find its line.'}" TextTrimming="CharacterEllipsis" />
+                <TextBlock x:Name="SelectionStatus" Text="{l:T 'Click a move or a cut surface to find its line.'}" TextTrimming="CharacterEllipsis" />
             </StatusBarItem>
         </StatusBar>
 

@@ -4314,6 +4314,17 @@ msgstr "Între · {0}"
 msgid "Across the wall"
 msgstr "Peste perete"
 
+# ---- ViewerControl.Surface.cs
+
+msgid "This is the face of the section, not a surface that was cut."
+msgstr "Aceasta este fața secțiunii, nu o suprafață tăiată."
+
+msgid "This surface is of the blank: no move of the program cut it."
+msgstr "Suprafața este a semifabricatului brut: nicio mișcare din program nu a tăiat-o."
+
+msgid "This surface was cut by {0}."
+msgstr "Suprafață tăiată de {0}."
+
 # ---- ViewerControl.Update.cs
 
 msgid "Looking for a newer version…"
@@ -5264,8 +5275,8 @@ msgstr "{0} {1:eroare|erori|de erori} · {2} {3:atenționare|atenționări|de at
 msgid "Lines {0}–{1}"
 msgstr "Liniile {0}–{1}"
 
-msgid "Click a move to find its line."
-msgstr "Clic pe o mișcare ca să îi găsești linia."
+msgid "Click a move or a cut surface to find its line."
+msgstr "Clic pe o mișcare sau pe o suprafață tăiată ca să îi găsești linia."
 
 msgid "Line {0}: no motion"
 msgstr "Linia {0}: fără mișcare"
