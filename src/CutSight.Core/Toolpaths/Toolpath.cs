@@ -88,6 +88,9 @@ public sealed class Toolpath
 
     public bool IsWireEdm => Wire is not null;
 
+    /// <summary>A lathe program: the part turns, the moves are in the ZX plane with X as a radius (see <see cref="Lathe"/>).</summary>
+    public bool IsTurning => Dialect.Turning;
+
     /// <summary>A wire offset register as the control names it: H001 on Sodick, D1 on Fanuc.</summary>
     public string WireRegister(int number) => Dialect.FanucWire || Dialect.CharmillesWire ? FormattableString.Invariant($"D{number}") : FormattableString.Invariant($"H{number:000}");
 

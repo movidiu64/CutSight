@@ -204,11 +204,13 @@ public sealed partial class Interpreter
         _dialect = klartext is not null ? Dialect.HeidenhainIso
             : ReferenceEquals(_options.Dialect, Dialect.Generic) ? Dialect.Detect(lines) : _options.Dialect;
         if (ReferenceEquals(_options.Dialect, Dialect.Generic)
-            && ((_options.Machine == MachineKind.WireEdm && (_dialect.CharmillesWire || _dialect.FanucWire)) || (_options.Machine == MachineKind.Mill && _dialect.FanucWire)))
+            && ((_options.Machine == MachineKind.WireEdm && (_dialect.CharmillesWire || _dialect.FanucWire || _dialect.Turning)) || (_options.Machine == MachineKind.Mill && (_dialect.FanucWire || _dialect.Turning))))
             _dialect = Dialect.Generic; // Sodick wire, or a mill, chosen for this file: not read as another wire control
+        if (ReferenceEquals(_options.Dialect, Dialect.Generic) && _options.Machine == MachineKind.Lathe && !_dialect.Turning)
+            _dialect = Dialect.FanucLathe;
         // Nothing in the program says which control it is for: then it is the one of the machine.
         bool machineControl = klartext is null && ReferenceEquals(_options.Dialect, Dialect.Generic) && ReferenceEquals(_dialect, Dialect.Generic)
-            && _options.Machine != MachineKind.WireEdm && _options.MillingMachine is { Wire: false, Control: string chosen }
+            && _options.Machine is not (MachineKind.WireEdm or MachineKind.Lathe) && _options.MillingMachine is { Wire: false, Control: string chosen }
             && ControlCatalog.All.TryGetValue(chosen, out var ofMachine) && ofMachine.Machine == MachineKind.Mill
             && (_options.Machine == MachineKind.Mill || !WireEdmDialect.Detect(lines));
         if (machineControl)
@@ -239,7 +241,12 @@ public sealed partial class Interpreter
             state.SetBlank(0, "G30 / G31", blankMin * (inch ? 25.4 : 1), blankMax * (inch ? 25.4 : 1));
         state.SafeZ = _options.HomeHeight ?? SafeHeight(lines, inch);
 
-        if (_dialect.CharmillesWire && _options.Machine != MachineKind.Mill)
+        if (_dialect.Turning)
+        {
+            _feedModeSaid = lines.Any(l => FeedModeCode.IsMatch(CodeOf(l)));
+            StartLathe(lines, inch, state);
+        }
+        else if (_dialect.CharmillesWire && _options.Machine != MachineKind.Mill)
         {
             state.Wire = WithHeight(CharmillesSetup(lines, inch));
             state.WireOffsetsOnMachine = true;
@@ -487,6 +494,24 @@ public sealed partial class Interpreter
                 state.Return |= klartext.ProgramEnds.Contains(line) && calls.Count > 0;
             }
 
+            if (state.Lathe?.Figure is { } figure)
+            {
+                if (figure.EndPc < 0)
+                {
+                    pc = StartFigure(figure, blocks, pc, mainEnd, external.Values, state);
+                }
+                else if (pc == figure.EndPc)
+                {
+                    FinishFigure(figure, state);
+                    pc = figure.ResumePc;
+                }
+                else
+                {
+                    pc++;
+                }
+                continue;
+            }
+
             if (philips is not null)
             {
                 bool back = state.Return;
@@ -686,6 +711,12 @@ public sealed partial class Interpreter
             RemoveMoves(unread.FirstMove, state);
         }
 
+        if (state.Lathe?.Figure is { } unfinished)
+        {
+            state.Error(unfinished.Line, $"{FormatG(unfinished.Code)}: the program ends before the block N{unfinished.To} of the figure; the cycle is left out.");
+            RemoveMoves(unfinished.FirstMove, state);
+        }
+
         FinishGeometry(state); // Philips: the program ends without G63
         foreignMoves = 0;
         ShowOnOwnLines(null);
@@ -694,7 +725,9 @@ public sealed partial class Interpreter
         var seen = new HashSet<Diagnostic>();
         state.Diagnostics.RemoveAll(d => !seen.Add(d));
 
-        if (state.Corners.Count > 0)
+        if (state.Corners.Count > 0 && _dialect.Turning)
+            CutTurningCorners(state);
+        else if (state.Corners.Count > 0)
             CutCorners(state);
 
         // Into G54's coordinates; the start of each move is where the previous one ended, so a
@@ -717,7 +750,21 @@ public sealed partial class Interpreter
         cancel.ThrowIfCancellationRequested();
         // Fanuc and Haas check every offset move's direction (Fanuc §6.7.6: PS0041 also without real overcutting).
         bool directionCheck = !_dialect.HeidenhainCycles && !_dialect.PhilipsCycles && !_dialect.LinuxCnc && !state.IsWire;
-        var toolCentre = CutterCompensator.Apply(state.Moves, state.Diagnostics, _options.OutsideCorners == OutsideCorners.Straight, directionCheck);
+        var tips = new Dictionary<int, int>();
+        int TipFor(Move move)
+        {
+            if ((move.Turning?.Tip ?? ToolTip(move.Tool, state)) is int said)
+                return said;
+            if (!tips.TryGetValue(move.Tool, out int guessed))
+            {
+                tips[move.Tool] = guessed = TurningPath.TipOf(state.Moves.Where(m => m.Tool == move.Tool));
+                state.Info(move.Line, $"The tip direction of T{move.Tool:00} is not given: {guessed} is assumed, from the side of the path the part is on. Write another in a comment, such as (CUTSIGHT TOOL T{move.Tool} R0.8 TIP3).");
+            }
+            return guessed;
+        }
+        var toolCentre = _dialect.Turning
+            ? TurningPath.Compensate(state.Moves, state.Diagnostics, _options.OutsideCorners == OutsideCorners.Straight, TipFor)
+            : CutterCompensator.Apply(state.Moves, state.Diagnostics, _options.OutsideCorners == OutsideCorners.Straight, directionCheck);
         if (state.Moves.Exists(m => m.Tilt is not null))
         {
             static Move Placed(Move m) => m.Tilt is { } tilt ? tilt.Place(m) : m;
@@ -727,7 +774,7 @@ public sealed partial class Interpreter
         }
         cancel.ThrowIfCancellationRequested();
         bool compensated = !ReferenceEquals(toolCentre, state.Moves);
-        var machine = state.IsWire ? _options.WireEdmMachine : _options.MillingMachine;
+        var machine = state.IsWire ? _options.WireEdmMachine : _dialect.Turning ? null : _options.MillingMachine;
         double rapid = machine?.Rapid ?? _options.RapidFeedRate;
         var rapidSpeeds = new Vec3(rapid, rapid, machine?.RapidZ ?? rapid);
         var rapids = state.IsWire ? RapidShape.Straight : machine?.Rapids ?? RapidPath.Of(_dialect);
@@ -875,6 +922,8 @@ public sealed partial class Interpreter
         return 0;
     }
 
+    private static readonly Regex FeedModeCode = new(@"(?<![A-Z])G\s*0*9[4589](?![\d.])", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+
     private static readonly Regex UnitsCode = new(@"G0*2([01])(?![\d.])", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
 
     private static bool FirstUnitsAreInch(string[] lines, Regex unitsCode)
@@ -941,7 +990,9 @@ public sealed partial class Interpreter
         if (block.Words.All(w => w.Letter == 'N') && block.Parameters is null)
         {
             // A comment line, perhaps numbered (N3 (T1 D:12.0 …)).
-            if (block.Comment is not null)
+            if (block.Comment is not null && s.Lathe is not null)
+                TurningComment(block.Comment, block.Line, s);
+            else if (block.Comment is not null)
                 ReadToolComment(block.Comment, block.Line, s);
             return;
         }
@@ -996,6 +1047,13 @@ public sealed partial class Interpreter
             }
         }
 
+        if (s.Lathe is not null)
+        {
+            TurningCodes(block, gCodes, mCodes, words, line, s);
+            return;
+        }
+        if (words.ContainsKey(Lexer.CommaA))
+            s.WarnOnce("comma-angle", line, "',A' (the angle of a line) is simulated for a lathe only; it is left out.");
         if (!s.IsWire)
             s.StartSpindle(mCodes);
         bool otherFaceMoves = false;
@@ -3826,6 +3884,8 @@ public sealed partial class Interpreter
                 case 0: return null;
                 case >= 1 and <= 33: return _locals.Peek()[n];
                 case (>= 100 and <= 199) or (>= 500 and <= 999): return _common.GetValueOrDefault(n);
+                case 5001 or 5041 when Lathe is not null: return Position.X * 2 * scale; // a lathe: X as a diameter, then Z
+                case 5002 or 5042 when Lathe is not null: return Position.Z * scale;
                 case 5001: return Position.X * scale;
                 case 5002: return Position.Y * scale;
                 case 5003: return Position.Z * scale;
@@ -3858,6 +3918,8 @@ public sealed partial class Interpreter
                     {
                         _g54Read |= code == 54;
                         var v = WorkTable.GetValueOrDefault(code);
+                        if (Lathe is not null)
+                            v = new Vec3(v.X * 2, v.Z, 0); // its axes are X, on the diameter, and Z
                         return (axis == 0 ? v.X : axis == 1 ? v.Y : v.Z) * scale;
                     }
                     WarnOnce($"var-{n}", CurrentLine, $"#{n} is a system variable that is not simulated: it is read as vacant.");
@@ -3905,6 +3967,8 @@ public sealed partial class Interpreter
                 case var _ when WorkVariable(n, out int code, out int axis):
                 {
                     double v = (value ?? 0) * (Inch ? 25.4 : 1);
+                    if (Lathe is not null)
+                        (v, axis) = axis == 0 ? (v / 2, 0) : (v, axis == 1 ? 2 : 1);
                     var old = WorkTable.GetValueOrDefault(code);
                     SetWork(code, axis == 0 ? old with { X = v } : axis == 1 ? old with { Y = v } : old with { Z = v }, added: _g54Read);
                     return true;
@@ -4020,7 +4084,8 @@ public sealed partial class Interpreter
             if (compensation != CutterCompensation.Off && mirrored)
                 compensation = compensation == CutterCompensation.Left ? CutterCompensation.Right : CutterCompensation.Left;
             double taper = !IsWire ? 0 : mirrored ? -TaperAngle : TaperAngle; // the lean is mirrored too
-            double feed = kind == MoveKind.Rapid ? 0 : MinuteFeed(line);
+            var turning = Lathe is { } lathe ? TurningOf(lathe) : null;
+            double feed = kind == MoveKind.Rapid ? 0 : turning is not null ? TurningFeed(turning, start, end, line) : MinuteFeed(line);
             bool estimated = false;
             if (IsWire && kind != MoveKind.Rapid && feed <= 0)
             {
@@ -4037,7 +4102,7 @@ public sealed partial class Interpreter
             }
             var move = new Move(Moves.Count, line, kind, start, end, center, Plane,
                 feed, Tool, Spindle, compensation, radius, NotCutting: Probing || IsTurning || (IsWire && (!WireThreaded || NoDischarge)),
-                Taper: other is null ? taper : 0, Other: other) { EstimatedFeed = estimated };
+                Taper: other is null ? taper : 0, Other: other) { EstimatedFeed = estimated, Turning = turning };
             if (FeedMode == InverseTimeFeed && kind != MoveKind.Rapid)
                 move = move with { Feed = Feed * move.Length }; // F is one over the minutes the move takes
             LastProgrammed = move with { Kind = programmedKind, Start = programmedStart, End = programmedEnd, Center = programmedCentre };
@@ -4092,6 +4157,8 @@ public sealed partial class Interpreter
                 return 0;
             if (CutterRadius is double given)
                 return given;
+            if (Lathe is { } lathe)
+                return NoseRadius(lathe, line);
             if (Wire is { } wire)
             {
                 if (ActiveD is int hr && RegisterOverrides.TryGetValue(hr, out double set))

@@ -10,7 +10,7 @@
 //   --check            also run Messages -> Analyze
 //   --moves [A-B]      the moves of the tool centre, of all lines or of lines A to B (as shown in the editor)
 //   --programmed       with --moves: the path as programmed, before compensation
-//   --png FILE         a picture of the path; --view top (default), front, right or iso
+//   --png FILE         a picture of the path; --view top (default), front, right, iso or lathe (Z to the right, X up; the default for a lathe)
 //
 // The exit code is 1 when the program has errors, 2 when it could not be read.
 
@@ -24,7 +24,7 @@ using CutSight.Core.Toolpaths;
 
 CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
 
-string? file = null, control = null, png = null, view = "top";
+string? file = null, control = null, png = null, view = null;
 bool check = false, moves = false, programmed = false;
 int from = 1, to = int.MaxValue;
 for (int i = 0; i < args.Length; i++)
@@ -61,11 +61,11 @@ for (int i = 0; i < args.Length; i++)
     }
 }
 if (file is null)
-    return Fail("usage: dotnet run tools/inspect.cs -- program.nc [--control ID] [--check] [--moves [A-B]] [--programmed] [--png FILE] [--view top|front|right|iso]");
+    return Fail("usage: dotnet run tools/inspect.cs -- program.nc [--control ID] [--check] [--moves [A-B]] [--programmed] [--png FILE] [--view top|front|right|iso|lathe]");
 if (!File.Exists(file))
     return Fail($"{file}: no such file");
-if (view is not ("top" or "front" or "right" or "iso"))
-    return Fail($"no view {view}: top, front, right or iso");
+if (view is not (null or "top" or "front" or "right" or "iso" or "lathe"))
+    return Fail($"no view {view}: top, front, right, iso or lathe");
 string id = ControlCatalog.Auto;
 if (control is not null)
 {
@@ -86,7 +86,8 @@ var path = Interpreter.Run(text, new InterpreterOptions
     NamedSubprogramSource = name => Beside([name]),
 });
 
-Console.WriteLine($"control      {path.Dialect.Name}{(path.IsWireEdm ? ", wire EDM" : "")}{(path.InchUnits ? ", inch (shown in mm)" : "")}");
+view ??= path.IsTurning ? "lathe" : "top";
+Console.WriteLine($"control      {path.Dialect.Name}{(path.IsWireEdm ? ", wire EDM" : path.IsTurning ? ", X as a radius" : "")}{(path.InchUnits ? ", inch (shown in mm)" : "")}");
 Console.WriteLine($"lines        {path.LineCount}, {path.ProgrammedMoves.Count} moves programmed, {path.Moves.Count} of the tool centre");
 Console.WriteLine($"size         {Box(path.Bounds)}");
 if (path.Blank is { } blank)
@@ -161,6 +162,7 @@ void Draw(string target)
     {
         "front" => (p.X, p.Z),
         "right" => (p.Y, p.Z),
+        "lathe" => (p.Z, p.X),
         "iso" => ((p.X - p.Y) * S3, (p.X + p.Y) / 2 + p.Z),
         _ => (p.X, p.Y),
     };

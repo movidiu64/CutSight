@@ -88,6 +88,9 @@ public sealed record Move(
     /// <summary>Wire: the program gives no feed here and none is known for the condition; the feed is an estimate.</summary>
     internal bool EstimatedFeed { get; init; }
 
+    /// <summary>A lathe: what the move has besides the rest (surface speed, feed per revolution, thread); null on other machines.</summary>
+    public TurningMotion? Turning { get; init; }
+
     /// <summary>A piece of a rapid whose axes run each at its own speed: how fast the tool goes along it, mm/min; 0 for the rapid of the machine.</summary>
     internal double RapidSpeed { get; init; }
 

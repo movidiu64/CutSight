@@ -77,7 +77,7 @@ internal static class CutterCompensator
         return output;
     }
 
-    private static Move ToXy(Move m)
+    internal static Move ToXy(Move m)
     {
         if (m.Plane == Plane.XY)
             return m;
@@ -89,7 +89,7 @@ internal static class CutterCompensator
         return m with { Start = Map(m.Start, m.Plane), End = Map(m.End, m.Plane), Center = Map(m.Center, m.Plane), Plane = Plane.XY };
     }
 
-    private static Move FromXy(Move m, Plane plane)
+    internal static Move FromXy(Move m, Plane plane)
     {
         if (plane == Plane.XY)
             return m;

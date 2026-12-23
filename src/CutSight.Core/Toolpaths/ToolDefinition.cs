@@ -19,6 +19,9 @@ public enum ToolShape
 
     /// <summary>Wire EDM: cuts through the whole part. Diameter is estimated from H when unknown.</summary>
     Wire,
+
+    /// <summary>A lathe tool that does not turn: <see cref="ToolDefinition.Turning"/> has its shape, and the diameter is twice its nose radius.</summary>
+    Turning,
 }
 
 /// <summary>Which part of the tool assembly a profile point belongs to (for colours).</summary>
@@ -127,6 +130,12 @@ public sealed record ToolDefinition(
         ToolShape.Bull => "bull nose",
         ToolShape.Drill => "drill",
         ToolShape.Wire => "wire",
+        ToolShape.Turning => Turning?.Kind switch
+        {
+            TurningToolKind.Groove => "grooving tool",
+            TurningToolKind.Thread => "threading tool",
+            _ => "turning tool",
+        },
         _ => "flat",
     };
 
@@ -172,6 +181,20 @@ public sealed record ToolDefinition(
     /// <summary>A tool when nothing is known but a diameter.</summary>
     public static ToolDefinition Default(int number, double diameter) =>
         new(number, ToolShape.Flat, diameter > 0 ? diameter : 10, Description: "assumed");
+
+    /// <summary>A lathe tool: its insert; null for a drill, a tap and for every tool of a mill.</summary>
+    public TurningTool? Turning { get; init; }
+
+    /// <summary>Reads a tool of a lathe from a comment: a drill or a tap with its diameter, otherwise an insert. Null when there is nothing to read.</summary>
+    public static ToolDefinition? FromTurningComment(int number, string comment, double unitScale = 1)
+    {
+        bool turnsItself = TurnsItself.IsMatch(comment);
+        if (!turnsItself && TurningTool.FromComment(comment, unitScale) is { } insert)
+            return new ToolDefinition(number, ToolShape.Turning, 2 * (insert.NoseRadius ?? 0), Description: comment.Trim()) { Turning = insert };
+        return turnsItself ? FromComment(number, comment, unitScale) : null;
+    }
+
+    private static readonly Regex TurnsItself = new(@"\bDRILL|\bBURGHIU|\bCENT(?:ER|RE|RU)|\bTAP\b|\bTAROD|\bREAM|\bALEZOR|\bMILL\b|\bFREZ", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
 
     /// <summary>
     /// Reads a tool from a CAM comment, e.g. "D10 FLAT END MILL", "D=6. CR=0.5 - bull nose end

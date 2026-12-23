@@ -20,6 +20,8 @@ public static class ControlCatalog
         ["sodick-wire"] = (Dialect.Generic, MachineKind.WireEdm),
         ["charmilles-wire"] = (Dialect.CharmillesRobofil, MachineKind.WireEdm),
         ["fanuc-wire"] = (Dialect.FanucWireEdm, MachineKind.WireEdm),
+        ["fanuc-lathe"] = (Dialect.FanucLathe, MachineKind.Lathe),
+        ["haas-lathe"] = (Dialect.HaasLathe, MachineKind.Lathe),
     };
 
     /// <summary>Shorter names people write for some of them.</summary>
@@ -31,6 +33,7 @@ public static class ControlCatalog
         ["SODICK"] = "sodick-wire",
         ["CHARMILLES"] = "charmilles-wire",
         ["ROBOCUT"] = "fanuc-wire",
+        ["LATHE"] = "fanuc-lathe",
     };
 
     /// <summary>The id of a control written by hand ("Fanuc wire", "MAHO", "philips 432"), or null when there is none of that name.</summary>

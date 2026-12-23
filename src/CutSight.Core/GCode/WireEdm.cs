@@ -10,6 +10,7 @@ public enum MachineKind
     Auto,
     Mill,
     WireEdm,
+    Lathe,
 }
 
 /// <summary>An offset register from a wire program's header: H001 = +0.172 (1ST).</summary>
