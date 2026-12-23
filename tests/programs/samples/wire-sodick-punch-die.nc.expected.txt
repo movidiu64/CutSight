@@ -1,0 +1,52 @@
+checked      no, only recorded from CutSight: it shows a change, not that the moves are right
+control      Generic ISO / Fanuc, wire EDM
+info         line 1 [Assumption]: Wire diameter not set. Kerf is estimated from H. Set wire diameter and radial gap in Machine setup.
+info         line 18 [Assumption]: Wire time estimated where F is missing from the average speed of a contour with all its passes: its length counted once, the time split evenly between the passes.
+programmed:
+   18 G1 (0, 0, 20) -> (0, -12.5, 20) F6 T1 Left r0.21
+   19 G1 (0, -12.5, 20) -> (15, -12.5, 20) F6 T1 Left r0.21
+   20 G3 (15, -12.5, 20) -> (20, -7.5, 20) centre (15, -7.5, 20) XY F6 T1 Left r0.21
+   21 G1 (20, -7.5, 20) -> (20, 7.5, 20) F6 T1 Left r0.21
+   22 G3 (20, 7.5, 20) -> (15, 12.5, 20) centre (15, 7.5, 20) XY F6 T1 Left r0.21
+   23 G1 (15, 12.5, 20) -> (-15, 12.5, 20) F6 T1 Left r0.21
+   24 G3 (-15, 12.5, 20) -> (-20, 7.5, 20) centre (-15, 7.5, 20) XY F6 T1 Left r0.21
+   25 G1 (-20, 7.5, 20) -> (-20, -7.5, 20) F6 T1 Left r0.21
+   26 G3 (-20, -7.5, 20) -> (-15, -12.5, 20) centre (-15, -7.5, 20) XY F6 T1 Left r0.21
+   27 G1 (-15, -12.5, 20) -> (-1, -12.5, 20) F6 T1 Left r0.21
+   29 G1 (-1, -12.5, 20) -> (0, -12.5, 20) F6 T1 Left r0.21
+   30 G1 (0, -12.5, 20) -> (0, 0, 20) F6 T1
+   34 G1 (0, 0, 20) -> (0, -12.5, 20) F6 T2 Right r0.155
+   35 G1 (0, -12.5, 20) -> (-15, -12.5, 20) F6 T2 Right r0.155
+   36 G2 (-15, -12.5, 20) -> (-20, -7.5, 20) centre (-15, -7.5, 20) XY F6 T2 Right r0.155
+   37 G1 (-20, -7.5, 20) -> (-20, 7.5, 20) F6 T2 Right r0.155
+   38 G2 (-20, 7.5, 20) -> (-15, 12.5, 20) centre (-15, 7.5, 20) XY F6 T2 Right r0.155
+   39 G1 (-15, 12.5, 20) -> (15, 12.5, 20) F6 T2 Right r0.155
+   40 G2 (15, 12.5, 20) -> (20, 7.5, 20) centre (15, 7.5, 20) XY F6 T2 Right r0.155
+   41 G1 (20, 7.5, 20) -> (20, -7.5, 20) F6 T2 Right r0.155
+   42 G2 (20, -7.5, 20) -> (15, -12.5, 20) centre (15, -7.5, 20) XY F6 T2 Right r0.155
+   43 G1 (15, -12.5, 20) -> (0, -12.5, 20) F6 T2 Right r0.155
+   44 G1 (0, -12.5, 20) -> (0, 0, 20) F6 T2
+centre:
+   18 G1 (0, 0, 20) -> (0, -12.29, 20) F6 T1 Left r0.21
+   19 G1 (0, -12.29, 20) -> (15, -12.29, 20) F6 T1 Left r0.21
+   20 G3 (15, -12.29, 20) -> (19.79, -7.5, 20) centre (15, -7.5, 20) XY F6 T1 Left r0.21
+   21 G1 (19.79, -7.5, 20) -> (19.79, 7.5, 20) F6 T1 Left r0.21
+   22 G3 (19.79, 7.5, 20) -> (15, 12.29, 20) centre (15, 7.5, 20) XY F6 T1 Left r0.21
+   23 G1 (15, 12.29, 20) -> (-15, 12.29, 20) F6 T1 Left r0.21
+   24 G3 (-15, 12.29, 20) -> (-19.79, 7.5, 20) centre (-15, 7.5, 20) XY F6 T1 Left r0.21
+   25 G1 (-19.79, 7.5, 20) -> (-19.79, -7.5, 20) F6 T1 Left r0.21
+   26 G3 (-19.79, -7.5, 20) -> (-15, -12.29, 20) centre (-15, -7.5, 20) XY F6 T1 Left r0.21
+   27 G1 (-15, -12.29, 20) -> (-1, -12.29, 20) F6 T1 Left r0.21
+   29 G1 (-1, -12.29, 20) -> (0, -12.29, 20) F6 T1 Left r0.21
+   30 G1 (0, -12.29, 20) -> (0, 0, 20) F6 T1
+   34 G1 (0, 0, 20) -> (0, -12.345, 20) F6 T2 Right r0.155
+   35 G1 (0, -12.345, 20) -> (-15, -12.345, 20) F6 T2 Right r0.155
+   36 G2 (-15, -12.345, 20) -> (-19.845, -7.5, 20) centre (-15, -7.5, 20) XY F6 T2 Right r0.155
+   37 G1 (-19.845, -7.5, 20) -> (-19.845, 7.5, 20) F6 T2 Right r0.155
+   38 G2 (-19.845, 7.5, 20) -> (-15, 12.345, 20) centre (-15, 7.5, 20) XY F6 T2 Right r0.155
+   39 G1 (-15, 12.345, 20) -> (15, 12.345, 20) F6 T2 Right r0.155
+   40 G2 (15, 12.345, 20) -> (19.845, 7.5, 20) centre (15, 7.5, 20) XY F6 T2 Right r0.155
+   41 G1 (19.845, 7.5, 20) -> (19.845, -7.5, 20) F6 T2 Right r0.155
+   42 G2 (19.845, -7.5, 20) -> (15, -12.345, 20) centre (15, -7.5, 20) XY F6 T2 Right r0.155
+   43 G1 (15, -12.345, 20) -> (0, -12.345, 20) F6 T2 Right r0.155
+   44 G1 (0, -12.345, 20) -> (0, 0, 20) F6 T2

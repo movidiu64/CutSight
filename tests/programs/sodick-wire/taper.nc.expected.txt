@@ -1,0 +1,37 @@
+checked      no, only recorded from CutSight: it shows a change, not that the moves are right
+control      Generic ISO / Fanuc, wire EDM
+info         line 11 [General]: Taper (G51 / G52 with A): the contour on the other face (TN) is drawn beside the one in the program plane (TP), and the cut leans between them.
+info         line 1 [Assumption]: Wire diameter not set. Kerf is estimated from H. Set wire diameter and radial gap in Machine setup.
+info         line 12 [Assumption]: Wire time estimated where F is missing from the average speed of a contour with all its passes: its length counted once, the time split evenly between the passes.
+programmed:
+   12 G1 (0, 0, 0) -> (5, 0, 0) taper -1 F3 T1 Right r0.2
+   13 G1 (5, 0, 0) -> (5, -10, 0) taper -1 F3 T1 Right r0.2
+   14 G1 (5, -10, 0) -> (25, -10, 0) taper -1 F3 T1 Right r0.2
+   15 G1 (25, -10, 0) -> (25, 10, 0) taper -1 F3 T1 Right r0.2
+   16 G1 (25, 10, 0) -> (5, 10, 0) taper -1 F3 T1 Right r0.2
+   17 G1 (5, 10, 0) -> (5, 0, 0) taper -1 F3 T1 Right r0.2
+   19 G1 (5, 0, 0) -> (0, 0, 0) F3 T1
+centre:
+   12 G1 (0, 0, 0) -> (4.8, 0, 0) taper -1 F3 T1 Right r0.2
+   13 G1 (4.8, 0, 0) -> (4.8, -10, 0) taper -1 F3 T1 Right r0.2
+   13 G3 (4.8, -10, 0) -> (5, -10.2, 0) centre (5, -10, 0) XY taper -1 F3 T1 Right r0.2 CornerArc
+   14 G1 (5, -10.2, 0) -> (25, -10.2, 0) taper -1 F3 T1 Right r0.2
+   14 G3 (25, -10.2, 0) -> (25.2, -10, 0) centre (25, -10, 0) XY taper -1 F3 T1 Right r0.2 CornerArc
+   15 G1 (25.2, -10, 0) -> (25.2, 10, 0) taper -1 F3 T1 Right r0.2
+   15 G3 (25.2, 10, 0) -> (25, 10.2, 0) centre (25, 10, 0) XY taper -1 F3 T1 Right r0.2 CornerArc
+   16 G1 (25, 10.2, 0) -> (5, 10.2, 0) taper -1 F3 T1 Right r0.2
+   16 G3 (5, 10.2, 0) -> (4.8, 10, 0) centre (5, 10, 0) XY taper -1 F3 T1 Right r0.2 CornerArc
+   17 G1 (4.8, 10, 0) -> (4.8, 0, 0) taper -1 F3 T1 Right r0.2
+   19 G1 (4.8, 0, 0) -> (0, 0, 0) F3 T1
+other-face:
+   12 G1 (0, 0, 30) -> (4.2763, 0, 30) taper -1 F3 T1 Right r0.5237
+   13 G1 (4.2763, 0, 30) -> (4.2763, -10, 30) taper -1 F3 T1 Right r0.5237
+   13 G3 (4.2763, -10, 30) -> (5, -10.7237, 30) centre (5, -10, 30) XY taper -1 F3 T1 Right r0.5237
+   14 G1 (5, -10.7237, 30) -> (25, -10.7237, 30) taper -1 F3 T1 Right r0.5237
+   14 G3 (25, -10.7237, 30) -> (25.7237, -10, 30) centre (25, -10, 30) XY taper -1 F3 T1 Right r0.5237
+   15 G1 (25.7237, -10, 30) -> (25.7237, 10, 30) taper -1 F3 T1 Right r0.5237
+   15 G3 (25.7237, 10, 30) -> (25, 10.7237, 30) centre (25, 10, 30) XY taper -1 F3 T1 Right r0.5237
+   16 G1 (25, 10.7237, 30) -> (5, 10.7237, 30) taper -1 F3 T1 Right r0.5237
+   16 G3 (5, 10.7237, 30) -> (4.2763, 10, 30) centre (5, 10, 30) XY taper -1 F3 T1 Right r0.5237
+   17 G1 (4.2763, 10, 30) -> (4.2763, 0, 30) taper -1 F3 T1 Right r0.5237
+   19 G1 (4.2763, 0, 30) -> (0, 0, 30) F3 T1

@@ -1,0 +1,33 @@
+checked      no, only recorded from CutSight: it shows a change, not that the moves are right
+control      Fanuc wire EDM, wire EDM
+info         line 9 [General]: Wire offset 0.125 mm for every D register: half the wire Ø0.25 plus the gap from Machine setup. The D values are in the machine's table; Ø0.25 is the default, a comment such as (D0.30) in the program sets another.
+programmed:
+    9 G1 (0, 0, 0) -> (6, 0, 0) F5 T1 Left r0.125
+   10 G1 (6, 0, 0) -> (6, 4, 0) F5 T1 Left r0.125
+   11 G3 (6, 4, 0) -> (-6, 4, 0) centre (0, 4, 0) XY F5 T1 Left r0.125
+   12 G1 (-6, 4, 0) -> (-6, -4, 0) F5 T1 Left r0.125
+   13 G3 (-6, -4, 0) -> (6, -4, 0) centre (0, -4, 0) XY F5 T1 Left r0.125
+   14 G1 (6, -4, 0) -> (6, 0, 0) F5 T1 Left r0.125
+   15 G1 (6, 0, 0) -> (0, 0, 0) F5 T1
+   16 G1 (0, 0, 0) -> (6, 0, 0) F8 T2 Right r0.125
+   17 G1 (6, 0, 0) -> (6, -4, 0) F8 T2 Right r0.125
+   18 G2 (6, -4, 0) -> (-6, -4, 0) centre (0, -4, 0) XY F8 T2 Right r0.125
+   19 G1 (-6, -4, 0) -> (-6, 4, 0) F8 T2 Right r0.125
+   20 G2 (-6, 4, 0) -> (6, 4, 0) centre (0, 4, 0) XY F8 T2 Right r0.125
+   21 G1 (6, 4, 0) -> (6, 0, 0) F8 T2 Right r0.125
+   22 G1 (6, 0, 0) -> (0, 0, 0) F8 T2
+centre:
+    9 G1 (0, 0, 0) -> (5.875, 0, 0) F5 T1 Left r0.125
+   10 G1 (5.875, 0, 0) -> (5.875, 4, 0) F5 T1 Left r0.125
+   11 G3 (5.875, 4, 0) -> (-5.875, 4, 0) centre (0, 4, 0) XY F5 T1 Left r0.125
+   12 G1 (-5.875, 4, 0) -> (-5.875, -4, 0) F5 T1 Left r0.125
+   13 G3 (-5.875, -4, 0) -> (5.875, -4, 0) centre (0, -4, 0) XY F5 T1 Left r0.125
+   14 G1 (5.875, -4, 0) -> (5.875, 0, 0) F5 T1 Left r0.125
+   15 G1 (5.875, 0, 0) -> (0, 0, 0) F5 T1
+   16 G1 (0, 0, 0) -> (5.875, 0, 0) F8 T2 Right r0.125
+   17 G1 (5.875, 0, 0) -> (5.875, -4, 0) F8 T2 Right r0.125
+   18 G2 (5.875, -4, 0) -> (-5.875, -4, 0) centre (0, -4, 0) XY F8 T2 Right r0.125
+   19 G1 (-5.875, -4, 0) -> (-5.875, 4, 0) F8 T2 Right r0.125
+   20 G2 (-5.875, 4, 0) -> (5.875, 4, 0) centre (0, 4, 0) XY F8 T2 Right r0.125
+   21 G1 (5.875, 4, 0) -> (5.875, 0, 0) F8 T2 Right r0.125
+   22 G1 (5.875, 0, 0) -> (0, 0, 0) F8 T2
