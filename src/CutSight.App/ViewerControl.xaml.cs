@@ -1536,6 +1536,7 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
         _toolpath = toolpath;
         (_fixtureHits, _fixturePasses, _fixtureMessages) = (null, [], []); // those of the program before
         (_stockContacts, _fixtureContacts) = ([], []);
+        _stateLine = -1;
         _timeline = new ToolpathTimeline(toolpath, toolpath.RapidFeedRate);
         FollowKept(newFile || tooLarge);
         _programHoles = null;
@@ -1687,6 +1688,8 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
         if (!fromEditor || line != _highlightLine)
             _selectedLast = -1;
         _highlightLine = line;
+        if (line != _stateLine)
+            _stateLine = -1;
         SelectCurrentOperation();
         _renderer.SetHighlight(_toolpath, line, last: _selectedLast);
         View.InvalidateVisual();
@@ -1788,6 +1791,8 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
             case CaretMessage caret:
                 bool hadSelection = _selectedLast >= 0;
                 _selectedLast = -1;
+                if (caret.Line == _stateLine && !hadSelection)
+                    break; // the answer to a click in the readout: the tool stays where it is
                 if (_simActive && !_playing && _toolpath.MovesOnLine(caret.Line) is { Count: > 0 } onLine)
                 {
                     // Paused simulation: put the tool at the end of the line the caret is on.

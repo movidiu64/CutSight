@@ -159,7 +159,7 @@ wire leaning with taper in the stock, comparison with an STL part, error / warni
 - ✅ What changed between two versions of a program, for each tool: lowest Z, feeds, speeds, registers, distance to the clamps, path.
 - ✅ The closest passes to the clamps and the vise, also when nothing touches.
 - ✅ Where the tool hits, in red: the path, the clamp, the tool in the simulation and the time bar.
-- · Click on G90, F or G54 in the status line → the line that set it.
+- ✅ Click on G90, F or G54 in the status line → the line that set it.
 - · Click on a machined surface → the line and tool that made it (time travel); time heatmap; geometry search (all Ø12
   holes, all R5 arcs).
 - · STEP import (needs Open CASCADE, see F4).

@@ -123,6 +123,14 @@ public partial class ViewerControl
         await File.WriteAllTextAsync(Path.Combine(folder, "tools.txt"), await TryTools());
         TimeSlider.Value = TimeSlider.Maximum * 0.55;
         await Save(SimBar, "time-bar");
+        string readout = _readoutText;
+        await Save(Status, "status");
+        if (_readout.Select(r => r.Part.Tag).OfType<int>().FirstOrDefault(line => line >= 0 && line != _simLine, -1) is var set and >= 0)
+        {
+            ShowStateLine(set);
+            if (_highlightLine != set || _readoutText != readout)
+                throw new InvalidOperationException($"a click in the readout did not go to line {set + 1} and keep \"{readout}\"");
+        }
         if (_toolpath.Moves.Count > 10)
         {
             // The same with places where the tool hits, a sure one and one that is not.

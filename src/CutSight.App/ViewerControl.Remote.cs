@@ -251,7 +251,7 @@ public partial class ViewerControl
             ["text"] = LineText(move.Line),
             ["positionMm"] = Point(position.Position),
             ["operation"] = operation?.Number,
-            ["machine"] = MachineReadout.Text,
+            ["machine"] = _readoutText,
         };
     }
 

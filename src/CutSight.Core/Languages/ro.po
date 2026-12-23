@@ -4061,11 +4061,17 @@ msgstr "Capătul mișcării alese"
 msgid "Motion, position, feed, tool, compensation, then the modes in force (distance mode, work offset, plane, cycle)."
 msgstr "Mișcare, poziție, avans, sculă, compensare, apoi modurile în vigoare (absolut sau incremental, originea piesei, plan, ciclu)."
 
+msgid "Click a code to go to the line that set it."
+msgstr "Apasă pe un cod ca să ajungi la linia care l-a pus."
+
 msgid "U V: how far the wire is on the other face (TN) from X Y on the program plane (TP)."
 msgstr "U V: cât este firul, pe cealaltă față (TN), față de X Y din planul programului (TP)."
 
 msgid "Tilted plane: the position is on the part, not in the coordinates of the plane."
 msgstr "Plan înclinat: poziția este pe piesă, nu în coordonatele planului."
+
+msgid "{0}: set on line {1}. A click goes there."
+msgstr "{0}: pus pe linia {1}. Cu un clic ajungi acolo."
 
 # ---- ViewerControl.Machines.cs
 

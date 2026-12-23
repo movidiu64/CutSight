@@ -895,6 +895,13 @@ public sealed partial class Interpreter
 
     private void Execute(Block block, State s)
     {
+        s.BeginStates(block);
+        ExecuteCodes(block, s);
+        s.NoteStates();
+    }
+
+    private void ExecuteCodes(Block block, State s)
+    {
         if (_heidenhain is { } setup)
         {
             // G220 / G221 run when all their Q lines are read: at the next block that says something else.
@@ -4072,8 +4079,9 @@ public sealed partial class Interpreter
         {
             Moves.Add(Tilt is null ? move : move with { Tilt = Tilt });
             MoveShifts.Add(Shift);
+            NoteStates();
             var mode = new ModalState(!Absolute, WorkCode, Cycle, ActiveD, Condition, Turn,
-                LengthOn && LengthRegister != 0 && !IsWire ? LengthRegister : null);
+                LengthOn && LengthRegister != 0 && !IsWire ? LengthRegister : null) { SetAt = SetAtOf(move) };
             Modes.Add(Modes.Count > 0 && Modes[^1] == mode ? Modes[^1] : mode); // the same instance while nothing changes
             return move;
         }

@@ -9,6 +9,21 @@ public enum SpindleTurn
 }
 
 /// <summary>
+/// The zero-based line that set each state in force: the last one that names its code, or where it changed without one
+/// (a tool change stops the spindle). -1 where no line did, so it is what the control starts with.
+/// </summary>
+/// <param name="Motion">G00–G03, and the canned cycles.</param>
+/// <param name="Offset">D (milling) or H (wire).</param>
+/// <param name="Length">Milling: G43 / G44 with H.</param>
+/// <param name="Distance">G90 / G91.</param>
+/// <param name="Condition">Wire: the cutting condition.</param>
+public sealed record StateLines(int Motion, int Feed, int Speed, int Spindle, int Tool, int Offset, int Length,
+    int Compensation, int Plane, int Distance, int Work, int Condition)
+{
+    public static StateLines None { get; } = new(-1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1);
+}
+
+/// <summary>
 /// The modal state a programmed move runs in, besides what the move itself carries (plane, feed,
 /// spindle, tool, compensation): G90 / G91, the work offset, the canned cycle and the D / H register.
 /// </summary>
@@ -21,6 +36,9 @@ public enum SpindleTurn
 public sealed record ModalState(bool Incremental, int WorkCode, int Cycle, int? Offset, string? Condition = null,
     SpindleTurn Spindle = SpindleTurn.Stopped, int? Length = null)
 {
+    /// <summary>The lines that set this state.</summary>
+    public StateLines SetAt { get; init; } = StateLines.None;
+
     public string WorkName => WorkCode >= 1000 ? $"G54.1 P{WorkCode - 1000}" : WorkCode > 99 ? $"G{WorkCode / 10}.{WorkCode % 10}" : $"G{WorkCode}";
 
     /// <summary>G81, G73.1…; empty without a cycle.</summary>
