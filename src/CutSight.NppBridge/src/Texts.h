@@ -57,9 +57,9 @@ inline const char* Romanian(std::string_view english) {
         {"STOCK - Two corners: X0 Y0 Z-20 X100 Y80 Z0. A round bar: D60 L40 (top at Z0) or D60 Z-40 Z0",
          "STOCK - Semifabricatul, două colțuri: X0 Y0 Z-20 X100 Y80 Z0. O bară rotundă: D60 L40 (fața de sus la Z0) "
          "sau D60 Z-40 Z0"},
-        {"VISE - A vise that holds the stock: the axis it presses along, X or Y, Z top of the jaws, W width and T thickness of a jaw, C their middle: VISE Y Z-12 W150 T40",
+        {"VISE - A vise that holds the stock: the axis it presses along, X or Y, Z top of the jaws, W width and T thickness of a jaw, C the position of their middle (not a distance): VISE Y Z-12 W150 T40",
          "VISE - O menghină care ține semifabricatul: axa pe care strânge, X sau Y, Z fața de sus a bacurilor, W lățimea și "
-         "T grosimea unui bac, C mijlocul lor: VISE Y Z-12 W150 T40"},
+         "T grosimea unui bac, C poziția mijlocului lor (nu o distanță): VISE Y Z-12 W150 T40"},
         {"CLAMP - Two corners: X-20 Y10 Z-20 X15 Y40 Z12. A round one: D20 X-10 Y25 Z0 Z30",
          "CLAMP - O bridă, două colțuri: X-20 Y10 Z-20 X15 Y40 Z12. Una rotundă: D20 X-10 Y25 Z0 Z30"},
         {"WIRE - D wire diameter, G gap on each side, H part height, F average speed with all the passes: WIRE D0.25 G0.02 H40 F2",

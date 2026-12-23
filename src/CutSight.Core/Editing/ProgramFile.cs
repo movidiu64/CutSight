@@ -28,6 +28,25 @@ public sealed record ProgramFile(string Text, Encoding Encoding, bool HasMark)
         }
     }
 
+    /// <summary>
+    /// The file holds this text, as an editor shows it. Line ends do not count, nor how letters with accents came out:
+    /// the editor reads an 8-bit file in the code page of Windows.
+    /// </summary>
+    public bool Holds(string text) => Comparable(Text) == Comparable(text);
+
+    private static string Comparable(string text)
+    {
+        var plain = new StringBuilder(text.Length);
+        foreach (char c in text.ReplaceLineEndings("\n"))
+        {
+            if (c < 0x80)
+                plain.Append(c);
+            else if (plain.Length == 0 || plain[^1] != '\uFFFD')
+                plain.Append('\uFFFD');
+        }
+        return plain.ToString();
+    }
+
     /// <summary>The bytes of another text (the program after an edit), written as this file is.</summary>
     public byte[] Write(string text) => HasMark ? [.. Encoding.GetPreamble(), .. Encoding.GetBytes(text)] : Encoding.GetBytes(text);
 }

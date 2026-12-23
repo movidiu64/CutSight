@@ -1781,6 +1781,7 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
                 break;
             case DocumentMessage document:
                 _selectedLast = -1;
+                _documentCame?.Invoke(document.Path);
                 _editorRevision = document.Revision;
                 _lastSent = null;
                 _lastOperation = null;

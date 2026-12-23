@@ -8,7 +8,8 @@ public static class ViewerTools
 {
     public const string Status = "status", Open = "open_program", Messages = "messages", Lines = "program_lines",
         Operations = "operations", Simulate = "simulate", Show = "show", Screenshot = "screenshot",
-        MeasureProgram = "measure_program", Holes = "holes", MeasureStock = "measure_stock", Compare = "compare";
+        MeasureProgram = "measure_program", Holes = "holes", MeasureStock = "measure_stock", Compare = "compare",
+        SettingsHelp = "settings_help";
 
     /// <summary>For the AI program: what CutSight is and how the tools go together.</summary>
     public const string Instructions =
@@ -16,16 +17,18 @@ public static class ViewerTools
         + "which the person sees change. Lines of a program are counted from 1, lengths are millimetres. "
         + "Usual order: open_program (or status for the one already open), messages, operations, simulate to a line, screenshot. "
         + "For sizes use holes, measure_program and measure_stock, not a picture. "
+        + "The person's Notepad++ can hold another text of a program than its file: the tools speak of the one in Notepad++, and status says when the file differs. "
+        + "Before you suggest a CUTSIGHT comment (stock, vise, clamp, tool, offset, machine), read settings_help: do not guess its letters. "
         + "The simulation does not know everything of the machine: a program without messages is not proven to be safe.";
 
     public static IReadOnlyList<Tool> All { get; } =
     [
         Create(Status, "State of CutSight", readOnly: true,
-            "The program that is open, how it was read (control, units, sizes, time), how many messages it has, the stock, and where the simulation is.", """
+            "The program that is open, where its text is from and whether the file on the disk is the same, how it was read (control, units, sizes, time), how many messages it has, the stock, and where the simulation is.", """
             {"type":"object","properties":{},"additionalProperties":false}
             """),
         Create(Open, "Open a program", readOnly: false,
-            "Opens an NC program from this computer and waits until it is read and its stock is cut. Starts CutSight when it is not open. Returns the same as status.", """
+            "Opens an NC program from this computer and waits until it is read and its stock is cut. When Notepad++ has the file open with another text (not saved, or the file changed since), that text is the one read, and \"file\" says so. Starts CutSight when it is not open. Returns the same as status.", """
             {"type":"object","properties":{"path":{"type":"string","description":"Full path with the drive, e.g. C:\\NC\\O1001.nc"}},"required":["path"],"additionalProperties":false}
             """),
         Create(Messages, "Messages about the program", readOnly: true,
@@ -35,6 +38,11 @@ public static class ViewerTools
         Create(Lines, "Lines of the program", readOnly: true,
             "The text of the program as CutSight has it, also with edits in Notepad++ that are not saved yet. At most 500 lines at a time.", """
             {"type":"object","properties":{"first":{"type":"integer","minimum":1},"last":{"type":"integer","minimum":1}},"required":["first","last"],"additionalProperties":false}
+            """),
+        Create(SettingsHelp, "Settings in the program", readOnly: true,
+            "The comments that tell CutSight what a program does not carry, such as (CUTSIGHT VISE Y Z-12 W150 T40): stock, vise, clamps, tools, work offsets, wire, machine, control. "
+            + "Each with its letters, units and an example. Works without an open program.", """
+            {"type":"object","properties":{"word":{"type":"string","description":"Only this one: STOCK, VISE, CLAMP, T1, G54, WIRE, GUIDES, RATE, MACHINE or CONTROL; all when left out"}},"additionalProperties":false}
             """),
         Create(Operations, "Operations", readOnly: true,
             "The operations of the program, one for each tool change (for wire: each offset): tool, lines, time and cut length.", """

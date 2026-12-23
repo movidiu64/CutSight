@@ -16,5 +16,7 @@
     <EmbeddedResource Include="Languages\*.po" LogicalName="CutSight.Core.Languages.%(Filename).po" />
     <!-- The control tables are also the reference shown when hovering a code in Notepad++. -->
     <EmbeddedResource Include="..\..\docs\controls\*.md" LogicalName="CutSight.Controls.%(Filename).md" />
+    <!-- The CUTSIGHT comments, as AI programs are told about them. -->
+    <EmbeddedResource Include="..\..\docs\settings-in-comments.md" LogicalName="CutSight.SettingsInComments.md" />
   </ItemGroup>
 </Project>

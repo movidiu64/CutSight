@@ -25,10 +25,11 @@ An AI program on the same computer, such as Claude Desktop or Claude Code, can u
 
 | Tool | What it does |
 |---|---|
-| `status` | The open program, how it was read, sizes, time, number of messages, what was checked and what was not, the stock, where the simulation is |
-| `open_program` | Opens an NC program of this computer, and starts CutSight if it is not open |
+| `status` | The open program, how it was read, sizes, time, number of messages, what was checked and what was not, the stock, where the simulation is; whether the text is the one of Notepad++, and whether the file on the disk is the same |
+| `open_program` | Opens an NC program of this computer, and starts CutSight if it is not open. With Notepad++, it answers for the text in its tab, also when the file was changed since |
 | `messages` | Errors, warnings, assumptions and codes not simulated, with their lines |
 | `program_lines` | The text of the program, also what is not saved yet in Notepad++ |
+| `settings_help` | The [`CUTSIGHT` comments](settings-in-comments.md) for stock, vise, tools and so on, with their letters, units and examples; all, or one such as `VISE` |
 | `operations` | The operations with tool, lines, time and lengths |
 | `simulate` | Puts the tool at a line, a time, the start or the end, or one move further or back |
 | `show` | The view (top, front, …), direction, zoom, stock on or off, a section across X, Y or Z, the path of one operation only |
@@ -52,4 +53,4 @@ A simulation is not a proof. What an AI says about a program needs the same chec
 
 ## For developers
 
-`CutSight.exe --mcp` → `ToolHost` (the protocol, with the official C# SDK) → `RemoteClient` ══ pipe `CutSight.Remote.v1.<session id>` ══ `RemoteServer` in the viewer → `ViewerControl.Remote.cs`. The tools are described in `ViewerTools`. On the pipe there is one connection for each tool, with one line of JSON each way: `{"tool":"simulate","arguments":{"line":12}}`, answered by `{"text":"…","picture":"<PNG, base64>","failed":true}`, the last two only when they apply. With several viewers open, the first one answers.
+`CutSight.exe --mcp` → `ToolHost` (the protocol, with the official C# SDK) → `RemoteClient` ══ pipe `CutSight.Remote.v1.<session id>` ══ `RemoteServer` in the viewer → `ViewerControl.Remote.cs`. The tools are described in `ViewerTools`. `settings_help` is answered by `ToolHost` itself, with the text of [settings-in-comments.md](settings-in-comments.md) (`SettingsHelp`). On the pipe there is one connection for each tool, with one line of JSON each way: `{"tool":"simulate","arguments":{"line":12}}`, answered by `{"text":"…","picture":"<PNG, base64>","failed":true}`, the last two only when they apply. With several viewers open, the first one answers.

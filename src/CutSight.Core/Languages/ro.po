@@ -3621,6 +3621,12 @@ msgstr "Note"
 
 # ---- SimpleFixture.cs
 
+msgid "The jaws of the vise do not touch the stock: they go from {0}{1:0.###} to {2}{3:0.###} mm, the stock from {4}{5:0.###} to {6}{7:0.###} mm. Is the middle of the jaws right (C in the VISE comment)?"
+msgstr "Bacurile menghinei nu ating semifabricatul: ele merg de la {0}{1:0.###} la {2}{3:0.###} mm, semifabricatul de la {4}{5:0.###} la {6}{7:0.###} mm. Este bun mijlocul bacurilor (C din comentariul VISE)?"
+
+msgid "The jaws of the vise hold only {0:0.###} mm of the stock, and could hold {1:0.###} mm: they go from {2}{3:0.###} to {4}{5:0.###} mm. Is the middle of the jaws right (C in the VISE comment)?"
+msgstr "Bacurile menghinei țin doar {0:0.###} mm din semifabricat și ar putea ține {1:0.###} mm: ele merg de la {2}{3:0.###} la {4}{5:0.###} mm. Este bun mijlocul bacurilor (C din comentariul VISE)?"
+
 msgid "vise along X, top of the jaws Z{0}"
 msgstr "menghină pe X, bacuri sus la Z{0}"
 

@@ -47,6 +47,9 @@ public sealed class ToolHost(RemoteClient viewer, Version version, Func<bool> al
 
         var arguments = new JsonObject((call.Arguments ?? new Dictionary<string, JsonElement>()).Select(a => KeyValuePair.Create(a.Key, JsonNode.Parse(a.Value.GetRawText()))));
         var request = new RemoteRequest(call.Name, JsonSerializer.SerializeToElement(arguments));
+        if (call.Name == ViewerTools.SettingsHelp) // the same with and without a viewer
+            return SettingsHelp.For(request.Text("word")) is { } help ? new RemoteAnswer(help)
+                : RemoteAnswer.Fail($"There is no such CUTSIGHT comment. They start with: {SettingsHelp.Words}.");
         if (await viewer.CallAsync(request, ConnectTime, cancel).ConfigureAwait(false) is { } answer)
             return answer;
         if (call.Name != ViewerTools.Open)

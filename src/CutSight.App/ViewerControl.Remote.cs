@@ -10,6 +10,7 @@ using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using CutSight.App.Rendering;
 using CutSight.Core.Analysis;
+using CutSight.Core.Editing;
 using CutSight.Core.GCode;
 using CutSight.Core.Geometry;
 using CutSight.Core.Machining;
@@ -26,7 +27,7 @@ public partial class ViewerControl
     private const int MessagesAtOnce = 200, LinesAtOnce = 500;
     private const long LargestProgram = 64L << 20;
     private const double LargestPicture = 1920;
-    private static readonly TimeSpan ReadingTime = TimeSpan.FromSeconds(90);
+    private static readonly TimeSpan ReadingTime = TimeSpan.FromSeconds(90), EditorTime = TimeSpan.FromSeconds(3);
 
     private static readonly JsonSerializerOptions Readable = new() { WriteIndented = true, Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
 
@@ -89,14 +90,14 @@ public partial class ViewerControl
     {
         if (request.Tool == ViewerTools.Open)
         {
-            if (OpenForTool(request.Text("path")) is { } problem)
+            if (await OpenForTool(request.Text("path")) is { } problem)
                 return RemoteAnswer.Fail(problem);
         }
         if (!await WhenReady())
             return RemoteAnswer.Fail("CutSight is still reading the program or cutting its stock. Try again in a moment.");
         return request.Tool switch
         {
-            ViewerTools.Status or ViewerTools.Open => Json(StatusForTool()),
+            ViewerTools.Status or ViewerTools.Open => Json(await StatusForTool()),
             ViewerTools.Messages => MessagesForTool(request),
             ViewerTools.Lines => LinesForTool(request),
             ViewerTools.Operations => Json(OperationsForTool()),
@@ -130,19 +131,57 @@ public partial class ViewerControl
     /// Opens a program for a tool; returns why not. Only files that are NC programs by their name: what is opened can be read by the AI
     /// program, which must not reach other files of the user in this way.
     /// </summary>
-    private string? OpenForTool(string? path)
+    private async Task<string?> OpenForTool(string? path)
     {
         if (ReadableByTool(path) is { } problem)
             return problem;
+        // Notepad++ sends the text of its tab a moment later, and that one stays: the file may have changed since it was opened there.
+        var came = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        string file = Path.GetFullPath(path!);
+        _documentCame = sent =>
+        {
+            if (string.Equals(sent, file, StringComparison.OrdinalIgnoreCase))
+                came.TrySetResult();
+        };
         try
         {
             OpenProgram(path!);
+            if (_bridge.IsConnected)
+                await Task.WhenAny(came.Task, Task.Delay(EditorTime));
             return null;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             return "The file could not be read: " + ex.Message;
         }
+        finally
+        {
+            _documentCame = null;
+        }
+    }
+
+    /// <summary>Told the path of each document that Notepad++ sends, while a tool waits for one.</summary>
+    private Action<string>? _documentCame;
+
+    /// <summary>Whether the file on the disk has the text that the tools speak of; null without a file.</summary>
+    private async Task<string?> FileForTool()
+    {
+        if (_path is not { } path || _text is not { } text || !Path.IsPathFullyQualified(path))
+            return null;
+        bool fromEditor = _editorRevision is not null;
+        try
+        {
+            if (await Task.Run(() => ProgramFile.Read(File.ReadAllBytes(path)).Holds(text)))
+                return "the same text";
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return "could not be read: " + ex.Message;
+        }
+        return fromEditor
+            ? "ANOTHER text than the one in Notepad++. The tools speak of the text in Notepad++. Either it has changes that are not saved, or the file was written by another program since; "
+              + "then the person has to load it again there (File, Reload from Disk), which drops changes that are not saved."
+            : "ANOTHER text than the one read here: it was written since. open_program reads it again.";
     }
 
     /// <summary>Why a tool must not read this file, or null.</summary>
@@ -174,7 +213,7 @@ public partial class ViewerControl
     [GeneratedRegex(@"^[O%]?\d+$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex NumberedProgram();
 
-    private JsonNode StatusForTool()
+    private async Task<JsonNode> StatusForTool()
     {
         var status = new JsonObject
         {
@@ -187,6 +226,8 @@ public partial class ViewerControl
             status["note"] = _documentTooLarge ? "The document is too large to be read." : "No program is open.";
             return status;
         }
+        status["textFrom"] = _editorRevision is not null ? "Notepad++" : "the file";
+        status["file"] = await FileForTool();
         var messages = AllMessages().ToList();
         status["control"] = ControlChoice.ReadAs(_toolpath);
         status["kind"] = _toolpath.IsWireEdm ? "wire EDM" : "mill";
