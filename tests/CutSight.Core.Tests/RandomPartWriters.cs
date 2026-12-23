@@ -36,6 +36,7 @@ internal abstract class PartWriter
                 case Step.Contour s: Contour(s); break;
                 case Step.Holes s: Holes(s); Height = 50; break;
                 case Step.Repeat s: Subprograms.Add([.. s.By.Select(p => Increment(p, s.Feed))]); Call(Subprograms.Count, s.Times); break;
+                case Step.Pocket s: Pocket(s); break;
                 case Step.Loop s: Loops++; Loop(s); break;
             }
         }
@@ -60,6 +61,7 @@ internal abstract class PartWriter
     protected abstract void Holes(Step.Holes s);
     protected abstract void Call(int subprogram, int times);
     protected abstract void Loop(Step.Loop s);
+    protected virtual void Pocket(Step.Pocket s) => throw new NotSupportedException();
 }
 
 /// <summary>Fanuc; Haas and LinuxCNC change what they have otherwise.</summary>
@@ -67,7 +69,7 @@ internal class FanucWriter : PartWriter
 {
     private Placement _frame = Placement.None;
 
-    protected override void Begin() => Add("%", "O1000", "G21", "G17 G90 G40 G49 G80", "T1 M6", "G54 S1000 M3", "G43 H1", "G0 Z50.");
+    protected override void Begin() => Add("%", "O1000", "G21", "G17 G90 G40 G49 G80", $"T1 M6 (D{N(Radius * 2)} END MILL)", "G54 S1000 M3", "G43 H1", "G0 Z50.");
 
     protected override void End()
     {
@@ -156,6 +158,53 @@ internal sealed class HaasWriter : FanucWriter
 
     protected override void Mirror(Placement at, bool on) =>
         Add((on ? "G101" : "G100") + (at.MirrorX ? " X0." : "") + (at.MirrorY ? " Y0." : ""));
+
+    private readonly List<string> _outlines = [];
+
+    protected override void End()
+    {
+        base.End();
+        Lines.InsertRange(Lines.Count - 1, _outlines);
+    }
+
+    /// <summary>A circle with G12 / G13, in passes with L or with one block for each depth; the others with G150.</summary>
+    protected override void Pocket(Step.Pocket s)
+    {
+        var (shape, step) = (s.Shape, N(s.Beside * Radius));
+        int passes = (int)Math.Ceiling(s.Depth / s.Infeed);
+        Add($"G0 {XY(shape.Center)}");
+        if (shape.IsRound)
+        {
+            double radius = shape.Width / 2, first = 1.5 * Radius;
+            string sizes = radius <= first ? $"I{N(radius)}" : $"I{N(first)} K{N(radius)} Q{step}";
+            string code = $"{(s.Climb ? "G13" : "G12")} D1 {sizes} F{N(s.Feed)}";
+            Add($"G10 L12 P1 R{N(Radius)}", "G0 Z2.", $"G1 Z0. F{N(s.Feed)}");
+            if (s.Hold < 2)
+                Add($"G91 {code} Z{N(-s.Depth / passes)} L{passes}", "G90");
+            else
+                Add([.. Enumerable.Range(1, passes).Select(i => $"{code} Z{N(-s.Depth * i / passes)}")]);
+            Add("G0 Z50.");
+            return;
+        }
+
+        // The outline from the middle of its lower side; the cutter is inside.
+        double x = shape.Length / 2, y = shape.Width / 2, r = shape.Corner;
+        (double X, double Y)[] corners = [(x, -y), (x, y), (-x, y), (-x, -y)];
+        var outline = new List<string> { $"G1 {XY(shape.At(0, -y))}" };
+        for (int i = 0; i < 4; i++)
+        {
+            var (cx, cy) = corners[s.Climb ? i : 3 - i];
+            var (alongX, alongY) = (shape.At(cx - Math.Sign(cx) * r, cy), shape.At(cx, cy - Math.Sign(cy) * r));
+            bool fromX = i % 2 == 0;
+            outline.Add($"G1 {XY(fromX ? alongX : alongY)}");
+            outline.Add($"{(s.Climb ? "G3" : "G2")} {XY(fromX ? alongY : alongX)} R{N(r)}");
+        }
+        outline.Add($"G1 {XY(shape.At(0, -y))}");
+        _outlines.AddRange(["O3000", .. outline, "M99"]);
+        Add($"G10 L12 P1 R{N(Radius)}", "G0 Z2.",
+            $"G150 P3000 Z{N(-s.Depth)} Q{N(s.Infeed)} R1. {(s.Hold < 2 ? "I" : "J")}{step}{(s.Finish > 0 ? $" K{N(s.Finish)}" : "")} {(s.Climb ? "G41" : "G42")} D1 F{N(s.Feed)}",
+            $"G40 G1 {XY(shape.Center)}", "G0 Z50.");
+    }
 }
 
 internal sealed class LinuxCncWriter : FanucWriter
@@ -214,6 +263,31 @@ internal sealed class PhilipsWriter : FanucWriter
         Add([.. s.At.Select(p => $"G79 {XY(p)} Z0."), "G0 Z50."]);
     }
 
+    /// <summary>G87, G88 and G89 have no finishing cut. A groove is taken at one of its round centres.</summary>
+    protected override void Pocket(Step.Pocket s)
+    {
+        var shape = s.Shape;
+        string rest = $"Z{N(-s.Depth)} B2 K{N(s.Infeed)} I{N(s.Beside * 50)}{(s.Climb ? "" : " J-1")} F{N(s.Feed)}";
+        var at = shape.Center;
+        if (shape.IsRound)
+        {
+            Add($"G89 R{N(shape.Width / 2)} {rest}");
+        }
+        else if (shape.IsSlot)
+        {
+            // The longer one of X and Y is the direction, its sign the side; here along X or along Y with a turn less.
+            int side = s.Hold % 2 == 0 ? 1 : -1;
+            Add($"G88 {(s.Hold < 2 ? $"X{N(side * shape.Length)} Y{N(shape.Width)}" : $"X{N(shape.Width)} Y{N(side * shape.Length)}")} {rest}");
+            at = shape.At(-side * (shape.Length - shape.Width) / 2, 0);
+        }
+        else
+        {
+            Add($"G87 X{N(shape.Length)} Y{N(shape.Width)} R{N(shape.Corner)} {rest}");
+        }
+        double angle = shape.IsSlot && s.Hold >= 2 ? shape.Angle - 90 : shape.Angle;
+        Add($"G79 {XY(at)} Z0.{(angle != 0 ? $" B1={N(angle)}" : "")}", "G0 Z50.");
+    }
+
     protected override void Call(int subprogram, int times)
     {
         int first = 100 * subprogram;
@@ -232,7 +306,7 @@ internal sealed class PhilipsWriter : FanucWriter
 /// <summary>Heidenhain in ISO.</summary>
 internal class HeidenhainIsoWriter : PartWriter
 {
-    protected override string V(double v) => v < 0 ? N(v) : "+" + N(v);
+    protected override string V(double v) => Math.Round(v, 4) < 0 ? N(v) : "+" + N(Math.Abs(v));
 
     protected virtual string Q(IEnumerable<(int Number, double Value)> values) => string.Join(" ", values.Select(q => $"Q{q.Number}={V(q.Value)}"));
 
@@ -312,6 +386,46 @@ internal class HeidenhainIsoWriter : PartWriter
         Rapid("Z+50");
     }
 
+    /// <summary>The cycles 251 to 253 for pockets and 256 / 257 for studs, called where they take the shape.</summary>
+    protected override void Pocket(Step.Pocket s)
+    {
+        var shape = s.Shape;
+        double x = shape.Length / 2, y = shape.Width / 2;
+        int hold = shape.IsRound ? 0 : s.Hold;
+        var at = hold == 0 ? shape.Center : shape.IsSlot
+            ? shape.At(new[] { -x, -x + y, x - y, x }[hold - 1], 0)
+            : hold switch { 1 => shape.At(-x, -y), 2 => shape.At(x, -y), 3 => shape.At(x, y), _ => shape.At(-x, y) };
+        List<(int, double)> values =
+        [
+            (207, s.Feed), (351, s.Climb ? 1 : -1), (201, -s.Depth), (202, s.Infeed), (206, 150), (200, 2), (203, 0), (204, 50), (368, shape.Blank is null ? s.Finish : 0),
+        ];
+        if (shape.Blank is null)
+            values.InsertRange(0, [(215, 0), (369, s.Finish / 2), (338, s.Infeed), (366, s.Plunge), (385, s.Feed)]);
+        if (!shape.IsSlot || shape.Blank is not null)
+            values.Add((370, s.Beside));
+        int cycle;
+        if (shape.IsRound)
+        {
+            cycle = shape.Blank is null ? 252 : 257;
+            values.AddRange([(223, shape.Width), .. shape.Blank is { } round ? new[] { (222, round.X), (376, 0) } : []]);
+        }
+        else
+        {
+            values.AddRange([(218, shape.Length), (219, shape.Width), (367, hold)]);
+            if (shape.Blank is { } blank)
+                values.AddRange([(424, blank.X), (425, blank.Y), (437, 0)]);
+            cycle = shape.Blank is not null ? 256 : shape.IsSlot ? 253 : 251;
+            values.Add((cycle == 253 ? 374 : 224, shape.Angle));
+            if (cycle != 253)
+                values.Add((220, shape.Corner));
+        }
+        Cycle(cycle, values, at);
+        Rapid("Z+50");
+    }
+
+    protected virtual void Cycle(int number, IReadOnlyList<(int, double)> values, P2 at) =>
+        Add($"G{number} {Q(values)} *", $"G00 G40 G90 {XY(at)} M99 *");
+
     protected override void Call(int subprogram, int times) => Add([.. Enumerable.Repeat($"L{subprogram},0 *", times)]);
 
     /// <summary>The point of a loop in Q2 / Q3, by the counter Q1.</summary>
@@ -386,11 +500,21 @@ internal sealed class KlartextWriter : HeidenhainIsoWriter
 
     protected override void Holes(Step.Holes s)
     {
-        var values = Drilling(s);
-        Add("CYCL DEF 200 DRILLING ~");
-        Add([.. values.Select((q, i) => $"Q{q.Item1}={V(q.Item2)} ;VALUE{(i < values.Length - 1 ? " ~" : "")}")]);
+        Definition(200, Drilling(s));
         Add([.. s.At.Select(p => $"L {XY(p)} R0 FMAX M99")]);
         Rapid("Z+50");
+    }
+
+    private void Definition(int cycle, IReadOnlyList<(int, double)> values)
+    {
+        Add($"CYCL DEF {cycle} CYCLE ~");
+        Add([.. values.Select((q, i) => $"Q{q.Item1}={V(q.Item2)} ;VALUE{(i < values.Count - 1 ? " ~" : "")}")]);
+    }
+
+    protected override void Cycle(int number, IReadOnlyList<(int, double)> values, P2 at)
+    {
+        Definition(number, values);
+        Add($"L {XY(at)} R0 FMAX M99");
     }
 
     protected override void Call(int subprogram, int times) => Add([.. Enumerable.Repeat($"CALL LBL {subprogram}", times)]);

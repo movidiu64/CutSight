@@ -11,7 +11,7 @@ namespace CutSight.Core.Tests;
 /// and not by CutSight, so that a control read wrong, or in another way than the others, is seen. A part that fails is named
 /// with its number and its program.
 /// </summary>
-public class RandomProgramTests
+public partial class RandomProgramTests
 {
     private const int Parts = 40;
 
@@ -36,18 +36,9 @@ public class RandomProgramTests
         for (int number = 0; number < Parts; number++)
         {
             var random = new RandomParts(number);
-            // Fanuc: a mirror turns the rotation round (B-64604EN §15.1). Philips: scale and mirror, then the rotation (9.6.3).
-            string? order = control switch { "linuxcnc" => null, "philips-432" => "DTSM", "heidenhain-iso" => "*", _ => "DMTS" };
+            string? order = OrderOf(control);
             var steps = random.Mill(frames: control != "linuxcnc", corners: control is not ("linuxcnc" or "philips-432"), order, centers: control == "fanuc");
-            PartWriter writer = control switch
-            {
-                "fanuc" => new FanucWriter(),
-                "haas" => new HaasWriter(),
-                "linuxcnc" => new LinuxCncWriter(),
-                "philips-432" => new PhilipsWriter(),
-                _ => klartext ? new KlartextWriter() : new HeidenhainIsoWriter(),
-            };
-            string program = writer.Write(steps, random.Radius);
+            string program = WriterOf(control, klartext).Write(steps, random.Radius);
             var path = Run(program, control);
             string? wrong = WrongMessage(path)
                 ?? WrongMove(path, Moves(steps, scalesHeight: control != "philips-432"))
@@ -75,6 +66,22 @@ public class RandomProgramTests
             Assert.True(wrong is null, $"Part {number}, {control}: {wrong}\n\n{program}");
         }
     }
+
+    private static PartWriter WriterOf(string control, bool klartext) => control switch
+    {
+        "fanuc" => new FanucWriter(),
+        "haas" => new HaasWriter(),
+        "linuxcnc" => new LinuxCncWriter(),
+        "philips-432" => new PhilipsWriter(),
+        _ => klartext ? new KlartextWriter() : new HeidenhainIsoWriter(),
+    };
+
+    /// <summary>
+    /// How the control puts mirror, scale and rotation together. Fanuc: a mirror turns the rotation round (B-64604EN §15.1).
+    /// Philips: scale and mirror, then the rotation (9.6.3). Heidenhain: as they are programmed.
+    /// </summary>
+    private static string? OrderOf(string control) =>
+        control switch { "linuxcnc" => null, "philips-432" => "DTSM", "heidenhain-iso" => "*", _ => "DMTS" };
 
     private static Toolpath Run(string program, string control)
     {

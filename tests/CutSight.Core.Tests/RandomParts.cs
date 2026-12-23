@@ -40,8 +40,47 @@ internal abstract record Step
     /// <summary>A subprogram of small steps, called several times.</summary>
     public sealed record Repeat(IReadOnlyList<P2> By, int Times, double Feed) : Step;
 
+    /// <summary>A shape cleared by a cycle of the control, from Z0 down to <paramref name="Depth"/> below it.</summary>
+    /// <param name="Infeed">The deepest cut at once.</param>
+    /// <param name="Beside">From one path to the next, in tool radii.</param>
+    /// <param name="Finish">What the finishing cut leaves for itself at the walls, where the cycle has one.</param>
+    /// <param name="Hold">Where the cycle takes the shape: 0 its middle, 1 to 4 its corners or, for a slot, its ends and round centres.</param>
+    /// <param name="Plunge">How the cycle goes down, where it can choose: 0 straight, 1 on a helix, 2 to and fro.</param>
+    public sealed record Pocket(Box Shape, double Depth, double Infeed, double Beside, double Finish, bool Climb, int Hold, int Plunge, double Feed) : Step;
+
     /// <summary>Points on a circle worked out in a loop of the program.</summary>
     public sealed record Loop(int Count, double Radius, double Angle, P2 Center, double Feed) : Step;
+}
+
+/// <summary>A rectangle with round corners; a slot and a circle are ones too. A stud has the box of its blank round it.</summary>
+internal sealed record Box(P2 Center, double Length, double Width, double Corner, double Angle, P2? Blank = null)
+{
+    public bool IsRound => Length == Width && Corner == Width / 2;
+    public bool IsSlot => !IsRound && Corner == Width / 2;
+
+    /// <summary>A point of the shape's own axes, from its middle.</summary>
+    public P2 At(double along, double across)
+    {
+        var (sin, cos) = Math.SinCos(Angle * Math.PI / 180);
+        return Center + new P2(along * cos - across * sin, along * sin + across * cos);
+    }
+
+    /// <summary>How far a point is outside the shape, below zero inside.</summary>
+    public double Outside(P2 p)
+    {
+        var (sin, cos) = Math.SinCos(Angle * Math.PI / 180);
+        var v = p - Center;
+        double x = Math.Abs(v.X * cos + v.Y * sin) - Length / 2 + Corner, y = Math.Abs(v.Y * cos - v.X * sin) - Width / 2 + Corner;
+        return new P2(Math.Max(x, 0), Math.Max(y, 0)).Length + Math.Min(Math.Max(x, y), 0) - Corner;
+    }
+
+    public Box Placed(Placement at)
+    {
+        var (middle, along) = (at.Of(Center), at.Of(At(1, 0)));
+        double scale = at.Scale;
+        return new Box(middle, Length * scale, Width * scale, Corner * scale, Math.Atan2(along.Y - middle.Y, along.X - middle.X) * 180 / Math.PI,
+            Blank is { } b ? b * scale : null);
+    }
 }
 
 /// <summary>Where a frame puts a point of the program.</summary>
@@ -165,6 +204,38 @@ internal sealed class RandomParts(int seed)
             steps.Add(new Step.Frame(Placement.None));
         }
         return steps;
+    }
+
+    /// <summary>One shape to be cleared: rectangle, slot, circle, or a stud, somewhere near the middle and in a frame.</summary>
+    /// <param name="kind">rectangle, slot, circle, stud or round stud.</param>
+    /// <param name="order">As for <see cref="Mill"/>.</param>
+    /// <param name="widest">The widest one the control clears whole, in tool radii.</param>
+    public List<Step> Pocket(string kind, string order, double widest)
+    {
+        double width = Number(2 * Radius + 1, Math.Max(2 * Radius + 1, Math.Min(36, widest * Radius))), length = Number(width + 1, 60), angle = Number(-180, 180);
+        P2 at = new(Number(-8, 8), Number(-8, 8));
+        double border = Number(1, 9);
+        var shape = kind switch
+        {
+            "rectangle" => new Box(at, length, width, Math.Round(Radius + _random.NextDouble() * (width / 2 - Radius) * 0.9, 3), angle),
+            "slot" => new Box(at, length, width, width / 2, angle),
+            "circle" => new Box(at, width, width, width / 2, 0),
+            "stud" => new Box(at, length, width, Number(0, width / 2), angle, new P2(length + 2 * border, width + 2 * border)),
+            _ => new Box(at, width, width, width / 2, 0, new P2(width + 2 * border, width + 2 * border)),
+        };
+        double depth = Number(1, 14);
+        var frame = _random.Next(3) switch
+        {
+            0 => Placement.None,
+            1 => new Placement(new P2(Number(-5, 5), Number(-5, 5)), Number(-180, 180)),
+            _ => new Placement(new P2(Number(-5, 5), Number(-5, 5)), Number(-180, 180), Chance(0.5), Chance(0.5)),
+        };
+        return
+        [
+            new Step.Frame(frame with { Order = order == "*" ? new string([.. "DTSM".OrderBy(_ => _random.Next())]) : order }),
+            new Step.Pocket(shape, depth, Number(0.8, 6), Number(0.6, 1.35), Chance(0.5) ? 0 : Number(0.1, 0.5), Chance(0.5), _random.Next(5), _random.Next(3), 400),
+            new Step.Frame(Placement.None),
+        ];
     }
 
     private void Cuts(List<Step> steps, bool corners)
