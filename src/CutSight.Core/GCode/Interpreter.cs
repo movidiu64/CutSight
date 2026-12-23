@@ -927,6 +927,8 @@ public sealed partial class Interpreter
             }
         }
 
+        if (!s.IsWire)
+            s.StartSpindle(mCodes);
         bool otherFaceMoves = false;
         if (s.IsWire && _dialect.CharmillesWire)
             otherFaceMoves = CharmillesCodes(gCodes, mCodes, words, line, s);
@@ -1182,6 +1184,11 @@ public sealed partial class Interpreter
             // Haas): a following X / Y move without Z does not go through the part.
             if (s.HeadHomeAtStart)
                 GoHomeZ(line, s);
+            if (s.Tool != s.PendingTool)
+            {
+                s.Turn = SpindleTurn.Stopped; // the same tool again, for a new speed, is no change
+                s.StartSpindle(mCodes);
+            }
             s.Tool = s.PendingTool;
             s.ToolChanges.Add(new ToolChange(line, s.Tool, s.Moves.Count));
         }
@@ -1454,6 +1461,9 @@ public sealed partial class Interpreter
             {
                 case 2 or 30:
                     s.Ended = true;
+                    break;
+                case 5 or 19:
+                    s.Turn = SpindleTurn.Stopped; // after the moves of the block
                     break;
                 case 98:
                     s.Call = SubprogramCall(words, line, s);
@@ -3594,6 +3604,15 @@ public sealed partial class Interpreter
             return Feed;
         }
         public double Spindle { get; set; }
+
+        public SpindleTurn Turn { get; set; }
+
+        /// <summary>M03 / M04, also with the coolant (M13 / M14): they work before the moves of their block.</summary>
+        public void StartSpindle(List<int> mCodes)
+        {
+            foreach (int m in mCodes)
+                Turn = m is 3 or 13 ? SpindleTurn.Clockwise : m is 4 or 14 ? SpindleTurn.CounterClockwise : Turn;
+        }
         public int Tool { get; set; }
         public int PendingTool { get; set; }
         public CutterCompensation Compensation { get; set; }
@@ -3972,7 +3991,7 @@ public sealed partial class Interpreter
         {
             Moves.Add(Tilt is null ? move : move with { Tilt = Tilt });
             MoveShifts.Add(Shift);
-            var mode = new ModalState(!Absolute, WorkCode, Cycle, ActiveD, Condition);
+            var mode = new ModalState(!Absolute, WorkCode, Cycle, ActiveD, Condition, Turn);
             Modes.Add(Modes.Count > 0 && Modes[^1] == mode ? Modes[^1] : mode); // the same instance while nothing changes
             return move;
         }

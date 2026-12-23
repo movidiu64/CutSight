@@ -8,7 +8,7 @@ Butonul cu numărătorile de pe bară deschide mesajele. Apasă pe unul ca să a
 | | |
 |---|---|
 | **Eroare** | Programul este greșit sau comanda s-ar opri: un arc care nu se termină pe cercul lui, o sculă care nu încape în contur, un salt la un bloc care nu există. |
-| **Atenție** | Poate merge, dar uită-te: coduri care se bat cap în cap, o mișcare rapidă prin semifabricat, ceva de care CutSight nu poate fi sigur. |
+| **Atenție** | Poate merge, dar uită-te: coduri care se bat cap în cap, o mișcare rapidă prin semifabricat, o tăiere cu axul oprit, o operație care rămâne deasupra materialului, ceva de care CutSight nu poate fi sigur. |
 | **◇ Presupunere** | CutSight a ales o valoare pe care programul nu o dă: scula, semifabricatul, avansul la fir. Verific-o sau pune-o pe cea adevărată. |
 | **⊘ Nesimulat** | Codul a fost citit, dar lăsat deoparte sau arătat simplificat. Ce vezi nu este tot ce face mașina. |
 

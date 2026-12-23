@@ -387,6 +387,26 @@ msgstr "G26 / G27: centrul sculei este desenat pe un arc de rază R care atinge 
 msgid "G06 / G16 (tangent arc) needs a contour move before it, to take the direction from; drawn as a straight move."
 msgstr "G06 / G16 (arc tangent) are nevoie de o mișcare de contur înainte, de la care să ia direcția; se desenează ca mișcare dreaptă."
 
+# ---- CutCheck.cs
+
+msgid "The program cuts without ever starting the spindle: there is no M03 / M04 and no S in it."
+msgstr "Programul taie fără să pornească vreodată axul principal: nu are nici M03 / M04, nici S."
+
+msgid "T{0} cuts with the spindle stopped: there is no M03 / M04 after the tool change, the start of the program or M05."
+msgstr "T{0} taie cu axul principal oprit: nu este niciun M03 / M04 după schimbarea sculei, începutul programului sau M05."
+
+msgid "T{0} cuts without a spindle speed: there is no S before it."
+msgstr "T{0} taie fără turație: nu este niciun S înainte."
+
+msgid "T{0} cuts with the spindle turning counter-clockwise (M04): only a left-hand tool cuts that way."
+msgstr "T{0} taie cu axul rotit în sens invers acelor de ceasornic (M04): așa taie numai o sculă pe stânga."
+
+msgid "T{0} cuts nothing: all of this operation is at the top of the stock or above it. Check its depth (the stock is estimated)."
+msgstr "T{0} nu taie nimic: toată operația este la fața de sus a semifabricatului sau deasupra ei. Verifică adâncimea (semifabricatul este estimat)."
+
+msgid "T{0} cuts nothing: all of this operation is at the top of the stock or above it. Check its depth."
+msgstr "T{0} nu taie nimic: toată operația este la fața de sus a semifabricatului sau deasupra ei. Verifică adâncimea."
+
 # ---- CutterCompensator.cs
 
 msgid "Cutter compensation must be cancelled on a straight move (G0/G1), not on an arc (Fanuc alarm PS0034); the tool jumps onto the programmed arc."
@@ -4292,6 +4312,9 @@ msgstr "Raza la capăt"
 msgid "Notepad++: connected ({0})"
 msgstr "Notepad++: conectat ({0})"
 
+msgid "Here: {0}, line {1}"
+msgstr "Aici: {0}, linia {1}"
+
 msgid "Found: {0}"
 msgstr "Găsită: {0}"
 
@@ -4779,8 +4802,8 @@ msgstr "Opriri și sfârșit"
 msgid "Spindle, tool change, coolant, orient"
 msgstr "Arbore, schimb de sculă, răcire, orientare"
 
-msgid "accepted / simulated"
-msgstr "acceptat / simulat"
+msgid "accepted / simulated; a cut with the spindle stopped gets a warning"
+msgstr "acceptat / simulat; tăierea cu axul oprit primește o atenționare"
 
 msgid "Jump to line (Q n P m)"
 msgstr "Salt la o linie (Q n P m)"
@@ -5115,6 +5138,9 @@ msgstr "Oprire, oprire opțională, sfârșit"
 msgid "Spindle, coolant"
 msgstr "Arbore, răcire"
 
+msgid "accepted; a cut with the spindle stopped gets a warning"
+msgstr "acceptat; tăierea cu axul oprit primește o atenționare"
+
 msgid "Free M function or modal cycle call, by machine parameter (9/2016 manual, p. 718, 751)"
 msgstr "Funcție M liberă sau apel modal de ciclu, după un parametru al mașinii (manual 9/2016, p. 718, 751)"
 
@@ -5307,8 +5333,8 @@ msgstr "Sfârșitul programului (*M*)"
 msgid "Spindle; $ picks one (*M*)"
 msgstr "Arbore; $ alege unul (*M*)"
 
-msgid "S is used for the feed; one spindle"
-msgstr "S se folosește pentru avans; un singur arbore"
+msgid "S is used for the feed; one spindle; a cut with it stopped gets a warning"
+msgstr "S se folosește pentru avans; un singur ax; tăierea cu el oprit primește o atenționare"
 
 msgid "Tool change; the number of the tool in the spindle (*M*)"
 msgstr "Schimb de sculă; numărul sculei din arbore (*M*)"

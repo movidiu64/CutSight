@@ -60,7 +60,7 @@ named parameters (`#<depth>`), G33.1, G59.1–G59.3 and G64 P. Another program c
 | G98, G99 | Cycles: back to the first level or to R (*G*) | Simulated | ✅ |
 | M0, M1, M60 | Stops (*M*) | Passed | ✅ |
 | M2, M30 | Program end (*M*) | Simulated | ✅ |
-| M3, M4, M5, M19 | Spindle; $ picks one (*M*) | S is used for the feed; one spindle | ⚠️ |
+| M3, M4, M5, M19 | Spindle; $ picks one (*M*) | S is used for the feed; one spindle; a cut with it stopped gets a warning | ⚠️ |
 | M6, M61 | Tool change; the number of the tool in the spindle (*M*) | Simulated; Z goes up before the first change | ✅ |
 | M48–M53 | Feed and speed override (*M*) | Accepted | ✅ |
 | M62–M68 | Digital and analog outputs and inputs (*M*) | Left out; #5399 is 0 after M66 | ❌ |

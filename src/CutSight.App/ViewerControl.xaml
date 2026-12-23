@@ -211,8 +211,13 @@
                     </StackPanel>
                     <TextBlock x:Name="SimClock" DockPanel.Dock="Right" Margin="10,0,4,0" VerticalAlignment="Center"
                                FontFamily="Consolas" Text="00:00 / 00:00" />
-                    <Slider x:Name="TimeSlider" Minimum="0" Maximum="1" Margin="6,0" VerticalAlignment="Center"
-                            IsMoveToPointEnabled="True" ValueChanged="TimeSlider_ValueChanged" />
+                    <Grid Margin="6,0">
+                        <Slider x:Name="TimeSlider" Minimum="0" Maximum="1" VerticalAlignment="Center"
+                                IsMoveToPointEnabled="True" ValueChanged="TimeSlider_ValueChanged"
+                                MouseMove="TimeSlider_MouseMove" MouseLeave="TimeSlider_MouseLeave" />
+                        <!-- The operations, each in the colour of its tool, as long as it takes. -->
+                        <local:OperationStrip x:Name="TimeStrip" Height="4" VerticalAlignment="Bottom" IsHitTestVisible="False" />
+                    </Grid>
                 </DockPanel>
             </Border>
 

@@ -8,6 +8,7 @@ G-code simulator for a CNC shop: a Notepad++ plugin with a 3D viewer, for 3-axis
 | `src/CutSight.App` | The WPF viewer (`ViewerControl.*.cs` by feature). Compiles on Linux, runs only on Windows |
 | `src/CutSight.NppBridge` | The C++ plugin of Notepad++, joined to the viewer by a named pipe |
 | `docs/controls` | What each code does on each control, from which source, and how sure it is. Also the text of the tips in Notepad++ |
+| `site` | The guide in English and Romanian, published on GitHub Pages: [how](site/README.md) |
 | `tools` | `check.sh` (what the CI checks, on Linux), `texts.cs` (are all texts translated), `inspect.cs` (a program read without the viewer), `viewer-process.cs` (Windows: `--mcp` and an update of a running viewer), `control_status.py` |
 
 More: [architecture](docs/architecture.md) (parts, data flow, units and axes), [roadmap](docs/roadmap.md) (what comes next).

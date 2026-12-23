@@ -149,6 +149,7 @@ public sealed class MaterialSimulation
         var operation = OperationOfMoves(toolpath);
         var collisions = new List<Collision>();
         var saved = new SortedList<int, (Heightmap Map, int Collisions)>();
+        var cuts = new bool[toolpath.Moves.Count];
         Heightmap? map = null;
         int start = 0;
 
@@ -166,6 +167,7 @@ public sealed class MaterialSimulation
             if (start > 0)
             {
                 map = saved[start].Map.Clone();
+                Array.Copy(previous.Cuts, cuts, start);
                 // Collisions before it stay, with the line numbers of the program as it is now.
                 for (int k = 0; k < saved[start].Collisions; k++)
                 {
@@ -212,12 +214,13 @@ public sealed class MaterialSimulation
             if (move.NotCutting)
                 continue;
             var result = WireTaperCut.Cut(map, toolpath, i, operation[i]);
+            cuts[i] = result.Deepest >= CollisionTolerance;
             if (move.IsRapid)
                 Report(i, move, CollisionKind.Rapid, result.Deepest);
             Report(i, move, CollisionKind.Shank, result.Shank);
             Report(i, move, CollisionKind.Holder, result.Holder);
         }
-        return new StockRun(map, collisions, toolpath, operation, stock, maxCellsPerSide, saved, start);
+        return new StockRun(map, collisions, cuts, toolpath, operation, stock, maxCellsPerSide, saved, start);
     }
 
     /// <summary>
@@ -264,11 +267,12 @@ public sealed class MaterialSimulation
 /// </summary>
 public sealed class StockRun
 {
-    internal StockRun(Heightmap result, IReadOnlyList<Collision> collisions, Toolpath toolpath, byte[] operations,
+    internal StockRun(Heightmap result, IReadOnlyList<Collision> collisions, bool[] cuts, Toolpath toolpath, byte[] operations,
         StockBox stock, int cells, SortedList<int, (Heightmap Map, int Collisions)> saved, int reusedMoves)
     {
         Result = result;
         Collisions = collisions;
+        Cuts = cuts;
         Toolpath = toolpath;
         Operations = operations;
         Stock = stock;
@@ -280,6 +284,9 @@ public sealed class StockRun
     public Heightmap Result { get; }
 
     public IReadOnlyList<Collision> Collisions { get; }
+
+    /// <summary>Which of <see cref="Toolpath.Moves"/> took material away.</summary>
+    internal bool[] Cuts { get; }
 
     /// <summary>How many moves were taken over from the run before the edit instead of being cut again.</summary>
     public int ReusedMoves { get; }

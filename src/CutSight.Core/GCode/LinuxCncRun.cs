@@ -33,7 +33,7 @@ public sealed partial class Interpreter
 
     /// <summary>The state M70 keeps and M72 brings back.</summary>
     private sealed record LinuxCncModes(bool Inch, Plane Plane, CutterCompensation Compensation, int? ActiveD, double? CutterRadius,
-        bool Absolute, bool ArcCenterAbsolute, int FeedMode, int WorkCode, bool ReturnToInitial, double Feed, double Spindle);
+        bool Absolute, bool ArcCenterAbsolute, int FeedMode, int WorkCode, bool ReturnToInitial, double Feed, double Spindle, SpindleTurn Turn);
 
     /// <summary>LinuxCNC's parameters and the state only it has.</summary>
     private sealed class LinuxCncState(State state) : ILinuxCncParameters
@@ -448,13 +448,13 @@ public sealed partial class Interpreter
     }
 
     private static LinuxCncModes KeepModes(State s) => new(s.Inch, s.Plane, s.Compensation, s.ActiveD, s.CutterRadius, s.Absolute,
-        s.ArcCenterAbsolute, s.FeedMode, s.WorkCode, s.ReturnToInitial, s.Feed, s.Spindle);
+        s.ArcCenterAbsolute, s.FeedMode, s.WorkCode, s.ReturnToInitial, s.Feed, s.Spindle, s.Turn);
 
     private static void RestoreModes(LinuxCncModes m, State s)
     {
         (s.Inch, s.Plane, s.Compensation, s.ActiveD, s.CutterRadius) = (m.Inch, m.Plane, m.Compensation, m.ActiveD, m.CutterRadius);
         (s.Absolute, s.ArcCenterAbsolute, s.FeedMode, s.ReturnToInitial) = (m.Absolute, m.ArcCenterAbsolute, m.FeedMode, m.ReturnToInitial);
-        (s.Feed, s.Spindle) = (m.Feed, m.Spindle);
+        (s.Feed, s.Spindle, s.Turn) = (m.Feed, m.Spindle, m.Turn);
         if (s.WorkCode != m.WorkCode)
             s.Reframe(() => s.WorkCode = m.WorkCode);
     }

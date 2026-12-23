@@ -6,6 +6,8 @@ a new major version may need changes on your side, minor versions add features, 
 ## [Unreleased]
 
 ### Added
+- Under the time slider, a strip with the operations: each in the colour of its tool and as long as it takes. With the mouse over it, the tool, its time and the line of the program there.
+- Warnings, once the stock is cut: a tool in the material with the spindle stopped (no M03 / M04 after a tool change or M05), turning counter-clockwise (M04) or without S; and an operation that cuts nothing because all of it is at the top of the stock or above it. Tapping cycles turn the spindle themselves and are left out.
 - AI programs (MCP) can measure instead of guessing from a picture: the lines and arcs of the program and the distance between two of them, the holes with their tools and depths, the stock at a point (depth, width of a pocket or a wall, diameter of a round hole or boss), and the comparison with a part or another program in figures. They can also open a section and show the path of one operation only.
 
 ### Fixed

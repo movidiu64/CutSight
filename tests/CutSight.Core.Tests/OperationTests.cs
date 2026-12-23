@@ -47,6 +47,24 @@ public class OperationTests
     }
 
     [Fact]
+    public void The_operations_share_the_time_of_the_run()
+    {
+        var tp = Run("G4 X2.", "G90 G0 Z50", "T1 M6", "G0 X0 Y0", "G1 X10 F500", "G4 X3.", "T2 M6", "G1 Z-5 F100", "M30");
+        var timeline = new ToolpathTimeline(tp);
+        var spans = tp.Operations.Select(timeline.SpanOf).ToList();
+        Assert.Equal(0, spans[0].Start);
+        for (int i = 1; i < spans.Count; i++)
+            Assert.Equal(spans[i - 1].End, spans[i].Start, 9); // with the waiting after the last move
+        Assert.Equal(timeline.TotalSeconds, spans[^1].End, 9);
+
+        Assert.Equal(1, timeline.OperationAt(0)?.Number);
+        Assert.Equal(2, timeline.OperationAt((spans[1].Start + spans[1].End) / 2)?.Number);
+        Assert.Equal(3, timeline.OperationAt(spans[2].Start)?.Number);
+        Assert.Equal(3, timeline.OperationAt(1e9)?.Number);
+        Assert.Null(new ToolpathTimeline(Run("M30")).OperationAt(0));
+    }
+
+    [Fact]
     public void Changing_to_the_same_tool_again_still_starts_a_new_operation()
     {
         var tp = Run("T3 M6", "G1 X1 F100", "T3 M6", "G1 X2 F100");

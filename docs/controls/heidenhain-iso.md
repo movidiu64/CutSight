@@ -128,7 +128,7 @@ Klartext: HEIDENHAIN TNC 640 User's Manual, HEIDENHAIN Conversational Programmin
 | Code | On the control | CutSight | Status |
 |---|---|---|---|
 | M00 / M01 / M02 / M30 | Stop, optional stop, end | Simulated | ✅ |
-| M03 / M04 / M05, M08 / M09, M13 / M14 | Spindle, coolant | Accepted | ✅ |
+| M03 / M04 / M05, M08 / M09, M13 / M14 | Spindle, coolant | Accepted; a cut with the spindle stopped gets a warning | ✅ |
 | M06 | Tool change | Simulated | ✅ |
 | M89 | Free M function or modal cycle call, by machine parameter (9/2016 manual, p. 718, 751) | Simulated as the modal cycle call, until M99 | ⚠️ |
 | M91 / M92 | Coordinates from the machine datum / a machine point, this block only; incremental from the last M91 position (p. 217–218) | Z as a move home, X / Y left out | ⚠️ |

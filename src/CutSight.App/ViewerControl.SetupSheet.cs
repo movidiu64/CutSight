@@ -47,7 +47,7 @@ public partial class ViewerControl
             {
                 Title = _text is null ? null : SetupSheet.TitleOf(_text),
                 Control = ControlChoice.ReadAs(toolpath),
-                StockEstimated = !StockIsManual && (StockIsFitted || StockBox.FromProgram(toolpath) is null),
+                StockEstimated = StockIsEstimated(toolpath),
                 Fixture = _fixture is null ? null : Path.GetFileName(_settings.FixtureStl),
                 WireDiameter = toolpath.Settings?.WireDiameter ?? _settings.WireDiameter
                     ?? (toolpath.Dialect.CharmillesWire || toolpath.Dialect.FanucWire ? toolpath.Tools.Values.FirstOrDefault()?.Diameter : null),
@@ -64,7 +64,7 @@ public partial class ViewerControl
                 var run = await Task.Run(() => MaterialSimulation.Run(toolpath, stock, cells));
                 part = run.Result;
                 if (_stockMessages.Count == 0)
-                    messages.AddRange(run.Collisions.Select(DescribeCollision));
+                    messages.AddRange([.. run.Collisions.Select(DescribeCollision), .. CutCheck.Find(run, StockIsEstimated(toolpath))]);
             }
             await Task.Run(() => SaveWhole(path, SetupSheet.Create(source with { Part = part, Messages = messages }).Save));
             SelectionStatus.Text = T($"Setup sheet saved to {path}");
