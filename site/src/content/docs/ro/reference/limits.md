@@ -1,0 +1,24 @@
+---
+title: Ce nu face
+description: Ce lasă CutSight deoparte sau simplifică, ca să știi ce mai ai de verificat la mașină.
+---
+
+:::caution
+O simulare fără erori nu dovedește că un program este sigur. Verifică-l la mașină cum ai face-o fără CutSight.
+:::
+
+- **Mașina însăși nu se simulează**: nici axe, nici limite de cursă, nici schimbător de scule, nici masă. Imaginea este în coordonatele programului.
+- **Lungimile sculelor (H) nu se folosesc.** Traseul se arată la vârful programat al sculei, deci un H greșit nu se vede.
+- **Corecțiile ținute în mașină nu se cunosc.** Originile se pot da în **Setări mașină** sau în program; contează doar diferențele dintre ele.
+- **Timpii nu au accelerări** și nici durata schimbării sculei pe mașina ta.
+- **Încă fără strunjire și fără 5 axe.** Planurile înclinate (3+2) merg.
+- **Compararea și semifabricatul din STL** văd piesa doar de sus.
+- **Unele coduri sunt lăsate deoparte sau simplificate.** Fiecare primește un mesaj în program, iar [tabelul comenzii](../../controls/) spune ce se face cu el.
+
+## Încă neverificate cu un manual
+
+Tabelele comenzilor marchează ce se știe doar din felul în care sunt scrise programele, sau nu este confirmat deloc. Cele mai nesigure acum sunt [Fanuc cu fir](../../controls/fanuc-wire/), pentru care nu s-a citit niciun manual de operare, și părți din [Charmilles](../../controls/charmilles-wire/) și [Sodick](../../controls/sodick-wire/).
+
+Dacă CutSight citește un program altfel decât mașina ta, te rog [spune](https://github.com/movidiu64/CutSight/issues). Ajung câteva linii cu mărimi inventate care arată diferența; nu trimite programul unui client.
+
+[Ce urmează (în engleză)](https://github.com/movidiu64/CutSight/blob/main/docs/roadmap.md)

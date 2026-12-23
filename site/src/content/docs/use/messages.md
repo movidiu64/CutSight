@@ -1,0 +1,26 @@
+---
+title: Messages and checks
+description: What errors, warnings, assumptions and codes not simulated mean, and the report that Analyze makes.
+---
+
+The button with the counters on the bar opens the messages. Click one to go to its line.
+
+| | |
+|---|---|
+| **Error** | The program is wrong, or the control would stop: an arc that does not end on its circle, a tool that does not fit in the contour, a jump to a block that is not there. |
+| **Warning** | It may run, but look at it: conflicting codes, a rapid move into the stock, something CutSight cannot be sure of. |
+| **◇ Assumption** | CutSight chose a value that the program does not give: the tool, the stock, a wire feed. Check it, or give the real one. |
+| **⊘ Not simulated** | The code was read but left out, or is shown simplified. What you see is not all that the machine does. |
+
+**Read the last two even when there are no errors.** They say where the picture can differ from the machine.
+
+## Analyze
+
+**Messages → Analyze** goes through the program once more and looks for what is allowed but rarely meant:
+
+- very short or doubled moves, and moves straight back over the one before;
+- contours that nearly close, or cross themselves;
+- tools that cut without being defined;
+- units or G90 / G91 switched after the start;
+- code after the end that nothing calls;
+- on wire programs, a pass on the wrong side of the contour, or a start hole on the contour or in the part.

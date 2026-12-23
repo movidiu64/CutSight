@@ -1,0 +1,49 @@
+---
+title: Primul program
+description: Cinci minute cu o placă de probă - o deschizi, urmărești cursorul, rulezi simularea, schimbi o linie și vezi ce se întâmplă.
+---
+
+import { Image } from 'astro:assets';
+import { Steps } from '@astrojs/starlight/components';
+import win from '../../../../assets/window-ro.png';
+
+Durează cam cinci minute. Folosește proba de mai jos, o placă cu un contur exterior, un buzunar rotund, trei canale și patru găuri, sau un program de-al tău.
+
+<p><a href="../../../samples/guide-plate.nc" download>Descarcă guide-plate.nc</a></p>
+
+<Steps>
+
+1. **Deschide-l în Notepad++** și apasă butonul **CutSight**. Traseul apare lângă text, cu piesa terminată sub el.
+
+2. **Mută cursorul** prin program cu săgețile. Mișcările liniei pe care ești se aprind în imagine. Selectează mai multe linii ca să le vezi împreună.
+
+3. **Apasă pe o mișcare din imagine.** Cursorul sare la linia ei.
+
+4. **Apasă <kbd>Space</kbd>** ca să rulezi programul. Scula taie semifabricatul pe măsură ce merge. <kbd>←</kbd> și <kbd>→</kbd> merg câte o mișcare, <kbd>+</kbd> și <kbd>−</kbd> schimbă viteza, <kbd>Esc</kbd> oprește și arată din nou piesa terminată.
+
+5. **Schimbă ceva.** La linia `N360` scrie `Z-9.` în loc de `Z-4.` și uită-te la canalul din mijloc: se redesenează în timp ce scrii.
+
+6. **Fă o greșeală.** La linia `N100` schimbă `I12.` în `I11.`. Arcul nu se mai termină pe cercul lui: apare un semn în marginea Notepad++ și un mesaj în panou. Apasă pe mesaj ca să ajungi la linie, apoi anulează cu <kbd>Ctrl</kbd> + <kbd>Z</kbd>.
+
+</Steps>
+
+## Ce este pe ecran
+
+Aici cu alt program mic, o placă tăiată cu compensarea razei:
+
+<Image src={win} alt="Fereastra CutSight cu bara sus, operațiile în stânga, panoul programului în dreapta și redarea jos" />
+
+- **Sus**, bara: fișiere, editare, afișare, secțiune, semifabricat, măsurare, comparare, comanda, mesajele, setările.
+- **În stânga**, operațiile cu scula și timpul lor. Apasă pe una ca să ajungi la ea, pe ochi ca să îi ascunzi traseul, de două ori ca să vezi doar traseul ei.
+- **În dreapta**, programul: mărimi, timpi, semifabricatul și mesajele.
+- **Jos**, redarea. **Urmărește în editor** mută cursorul din Notepad++ odată cu scula.
+
+## Dacă piesa nu arată cum trebuie
+
+De obicei e vorba de semifabricat sau de scule. Când programul nu spune care sunt, CutSight le estimează și scrie asta în mesaje.
+
+- **Semifabricat**: săgeata mică de lângă **Semifabricat**, pe bară, deschide mărimile lui.
+- **Scule**: creionul de lângă o operație deschide scula ei: diametru, formă, lungimi, suport.
+- **Comanda**: butonul cu numele unei comenzi arată ce a fost recunoscut și te lasă să alegi alta.
+
+Le poți scrie și [chiar în program](../../reference/settings-in-comments/), ca în probă.

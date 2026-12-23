@@ -1,0 +1,70 @@
+/* The colours of the viewer: its background, the blue of cutting moves, the yellow of the selected line. */
+:root {
+  --sl-font: 'Barlow', 'Segoe UI', sans-serif;
+  --sl-font-mono: 'JetBrains Mono Variable', Consolas, monospace;
+  --sl-text-body: 1.0625rem;
+  --sl-content-width: 47rem;
+
+  --view: #1e222a;
+  --view-panel: #181b22;
+  --view-line: #353c49;
+  --view-text: #d5dbe5;
+  --view-dim: #8d97a8;
+  --view-blue: #5ac0ff;
+  --view-yellow: #ffeb33;
+
+  --sl-color-white: #ffffff;
+  --sl-color-gray-1: #eceff4;
+  --sl-color-gray-2: #c9d0db;
+  --sl-color-gray-3: #98a2b3;
+  --sl-color-gray-4: #596274;
+  --sl-color-gray-5: #353c49;
+  --sl-color-gray-6: #262b35;
+  --sl-color-black: #1e222a;
+  --sl-color-bg-nav: #181b22;
+  --sl-color-bg-sidebar: #181b22;
+  --sl-color-hairline: #2d333f;
+  --sl-color-accent-low: #12384f;
+  --sl-color-accent: #1f86bf;
+  --sl-color-accent-high: #8fd4ff;
+}
+:root[data-theme='light'] {
+  --sl-color-white: #14181f;
+  --sl-color-gray-1: #232934;
+  --sl-color-gray-2: #38404e;
+  --sl-color-gray-3: #5a6474;
+  --sl-color-gray-4: #8d97a8;
+  --sl-color-gray-5: #c5ccd6;
+  --sl-color-gray-6: #e6eaef;
+  --sl-color-gray-7: #f2f4f7;
+  --sl-color-black: #ffffff;
+  --sl-color-bg-nav: #ffffff;
+  --sl-color-bg-sidebar: #f2f4f7;
+  --sl-color-hairline: #dde2e9;
+  --sl-color-accent-low: #cfeafb;
+  --sl-color-accent: #0a6da6;
+  --sl-color-accent-high: #07486e;
+}
+
+h1, h2, h3, h4 { text-wrap: balance; }
+.sl-markdown-content h2 { font-size: var(--sl-text-2xl); }
+.sl-markdown-content h3 { font-size: var(--sl-text-xl); }
+
+/* Pictures of the viewer are dark in both themes. */
+.sl-markdown-content figure { margin: 1.5rem 0; }
+.sl-markdown-content figure img,
+.sl-markdown-content p > img { display: block; border-radius: 8px; border: 1px solid var(--view-line); }
+.sl-markdown-content figcaption { margin-top: 0.5rem; font-size: var(--sl-text-sm); color: var(--sl-color-gray-3); }
+.sl-markdown-content kbd {
+  padding: 0.05em 0.45em;
+  border: 1px solid var(--sl-color-gray-5);
+  border-bottom-width: 2px;
+  border-radius: 4px;
+  font: 0.85em var(--sl-font-mono);
+  white-space: nowrap;
+}
+
+/* The tables of the controls: the code stays readable, the text takes the room. */
+.sl-markdown-content table { font-size: var(--sl-text-sm); }
+.sl-markdown-content table:has(th:nth-child(4)) td:first-child { min-width: 7.5rem; }
+.sl-markdown-content table td { vertical-align: top; }

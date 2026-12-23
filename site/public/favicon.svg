@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128">
+  <!-- CutSight: a toolpath ending in the cutter, seen through a sight. -->
+  <rect width="128" height="128" rx="26" fill="#1e222a"/>
+  <path d="M20 96 L20 60 Q20 44 36 44 L58 44 Q74 44 74 60 L74 70" fill="none" stroke="#5ac0ff" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M20 96 L48 96" fill="none" stroke="#ff8c33" stroke-width="5" stroke-linecap="round" stroke-dasharray="7 7"/>
+  <circle cx="84" cy="80" r="20" fill="none" stroke="#ffeb33" stroke-width="6"/>
+  <path d="M84 52 V64 M84 96 V108 M56 80 H68 M100 80 H112" stroke="#ffeb33" stroke-width="6" stroke-linecap="round"/>
+  <circle cx="84" cy="80" r="5" fill="#ffeb33"/>
+</svg>

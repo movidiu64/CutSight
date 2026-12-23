@@ -1,0 +1,48 @@
+---
+// The controls with how far each is checked, from the table of the README (see sync-docs.mjs).
+import controls from '../data/controls.json';
+
+interface Props { to: string }
+const { to } = Astro.props;
+const ro = Astro.locals.starlightRoute.lang === 'ro';
+const wire = (id: string) => /wire/.test(id);
+const groups = [
+  { name: ro ? 'Frezare' : 'Milling', rows: controls.filter((c) => !wire(c.id)) },
+  { name: ro ? 'Electroeroziune cu fir' : 'Wire EDM', rows: controls.filter((c) => wire(c.id)) },
+];
+---
+
+<table class="not-content">
+  <thead>
+    <tr><th>{ro ? 'Comanda' : 'Control'}</th><th>{ro ? 'Confirmat' : 'Confirmed'}</th><th>{ro ? 'Simulat' : 'Simulated'}</th></tr>
+  </thead>
+  {groups.map((g) => (
+    <tbody>
+      <tr class="group"><th colspan="3" scope="rowgroup">{g.name}</th></tr>
+      {g.rows.map((c) => (
+        <tr>
+          <th scope="row"><a href={`${to}${c.id}/`}>{c.name}</a></th>
+          <td><span class="bar" style={`--share:${c.confirmed}%`} />{c.confirmed}%</td>
+          <td>{c.simulated}%</td>
+        </tr>
+      ))}
+    </tbody>
+  ))}
+</table>
+
+<style>
+  table { width: 100%; border-collapse: collapse; margin-block: 1.5rem; font-variant-numeric: tabular-nums; }
+  th, td { padding: 0.6rem 0.75rem 0.6rem 0; border-bottom: 1px solid var(--sl-color-hairline); text-align: start; font-weight: 400; }
+  thead th { font-size: var(--sl-text-sm); color: var(--sl-color-gray-3); }
+  .group th { padding-top: 1.5rem; font-weight: 600; color: var(--sl-color-white); }
+  td { white-space: nowrap; }
+  a { color: var(--sl-color-text-accent); }
+  .bar {
+    display: inline-block;
+    width: clamp(2.5rem, 14vw, 8rem);
+    height: 0.5rem;
+    margin-inline-end: 0.6rem;
+    border-radius: 2px;
+    background: linear-gradient(to right, var(--sl-color-accent) var(--share), var(--sl-color-gray-5) var(--share));
+  }
+</style>

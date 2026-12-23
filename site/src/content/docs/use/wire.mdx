@@ -1,0 +1,46 @@
+---
+title: Wire EDM
+description: Passes, offsets, start holes, taper, four axes and times for Sodick, Charmilles and Fanuc wire programs.
+---
+
+import { Image } from 'astro:assets';
+import wire from '../../../assets/view-wire.webp';
+import wire4 from '../../../assets/view-wire4b.webp';
+
+A Sodick, Charmilles or Fanuc wire program is found by itself, and a **Wire** page appears in the panel.
+
+## Set the wire
+
+In the menu of the control, **Machine setup → Wire EDM**: the diameter of the wire and the gap on each side. The cut is as wide as the wire and both gaps. The offsets (H or D) come from the program and are another matter. Left empty, the width is estimated from the offset. In the program: `(CUTSIGHT WIRE D0.25 G0.02 H40)`.
+
+## Passes
+
+**Wire → Passes** lists each contour with its roughing and finishing passes and the tabs, whatever their order in the program. For each pass: the offset, the condition, the time, how much it takes and how much it leaves.
+
+- The eye hides a pass. *Roughing* or *Finishing* shows only those.
+- The button at the end of the row shows the stock as it is after that pass.
+
+**Offsets** lists the registers of the program, and **Start holes** every place where the wire is threaded.
+
+## Take the piece out
+
+Press **Take out** and click a piece that is cut free. It stays out until **Put back**, so you can look at the opening and measure it.
+
+<Image src={wire} alt="A die block with the slug taken out" />
+
+## Taper and four axes
+
+With taper, the upper and the lower profile are both drawn, listed and measured, and the walls lean as the wire does. Two different shapes, one on each face, work as well: Sodick G141 / G142 and U / V, Charmilles G32, Fanuc U / V.
+
+<Image src={wire4} alt="A punch square at the bottom and round at the top" />
+
+The travel limits of U and V are not checked.
+
+## Time
+
+Where the program gives no feed, the time comes from the one in **Machine setup**. It is the average of a contour **with all its passes, its length counted once**: 150 mm at 2 mm/min take 75 minutes with all three passes together. You can also give an average for a number of passes, or the speed of a cutting condition:
+
+```
+(CUTSIGHT RATE P3 F2)
+(CUTSIGHT RATE C001 F2.5 C002 F6)
+```

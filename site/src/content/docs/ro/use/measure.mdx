@@ -1,0 +1,38 @@
+---
+title: Măsoară, compară, tipărește
+description: Cote cu toleranța lor, comparare cu un model sau cu alt program, fișa de reglaj și exportul DXF.
+---
+
+import { Image } from 'astro:assets';
+import measure from '../../../../assets/panel-measure-ro.png';
+import compare from '../../../../assets/view-compare.webp';
+
+## Măsoară
+
+Apasă **Măsoară** sau <kbd>D</kbd>, apoi alege ce măsori:
+
+- **Program**: liniile și arcele cum sunt scrise, exact la cifrele lor. Cea de sub mouse se aprinde, cu capetele, mijlocul, centrul, intersecțiile și găurile de care te poți prinde. Un clic pe o linie sau pe un arc o măsoară; două alegeri dau distanța, unghiul sau spațiul dintre ele.
+- **Semifabricat**: pereți, buzunare și înălțimi ale piesei tăiate.
+
+<Image src={measure} alt="Pagina Măsoară din panou" />
+
+**Păstrează** o cotă ca să rămână în imagine și dă-i mărimea din desen: `30`, `30 ±0.02`, `30 +0.02 -0.01` sau `30 H7`. Abaterea este verde în toleranță și roșie în afara ei. Cotele programului se măsoară din nou când îl modifici.
+
+## Compară
+
+**Compară** colorează piesa terminată față de:
+
+- **o piesă (STL)**, în coordonatele programului: în toleranță, tăiat prea mult sau material rămas, cu toleranța aleasă de tine;
+- **alt program**, dintr-un fișier sau din filele pe care le-ai avut deschise: la fel, tăiat mai adânc aici sau rămas mai sus aici.
+
+Primești și locul celei mai mari diferențe. Comparația se face de sus, deci subtăierile nu se văd.
+
+<Image src={compare} alt="Două programe comparate: un canal este albastru fiindcă celălalt program îl taie mai adânc" />
+
+## Fișa de reglaj
+
+**Fișier → Fișă de reglaj** face un PDF pentru mașină: piesa terminată, semifabricatul cu originea lui, sculele cu lungimile și suporturile lor, operațiile cu turații și timpi, cotele păstrate, problemele deschise și loc pentru notițe.
+
+## DXF
+
+**Fișier → Exportă DXF** scrie conturul programat ca desen, cu arcele păstrate ca arce. Util când desenul s-a pierdut și a rămas doar programul.

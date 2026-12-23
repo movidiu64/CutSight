@@ -15,6 +15,8 @@ G-code simulator for 3-axis milling and Sodick / Charmilles / Fanuc wire EDM (2 
 
 CutSight shows what a CNC program will do while you edit it. Keep writing G-code in Notepad++; the CutSight window redraws the toolpath as you type, highlights the moves of the line under the caret, and takes you to the right line when you click a move in 3D. It is meant for machinists and programmers who edit programs by hand and want to see the result before the first cut.
 
+**[Guide](https://movidiu64.github.io/CutSight/)** ([în română](https://movidiu64.github.io/CutSight/ro/)): installing, first steps, and what each part does.
+
 > [!WARNING]
 > **Check every program yourself before you run it on a machine.** CutSight is made after the manuals of the controls, but it can have errors, a manual can be read wrongly, and your machine can have other settings, offsets and options than those CutSight assumes. A program that looks right here can still break a tool, a part or a machine, or hurt someone.
 >

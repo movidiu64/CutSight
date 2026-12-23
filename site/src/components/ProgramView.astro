@@ -1,0 +1,145 @@
+---
+// A program beside the stock it leaves: a line chosen on the left shows the simulation at its end. The pictures
+// (public/demo) are drawn by the viewer's own renderer from samples/guide-plate.nc.
+import program from '../data/program.json';
+
+const ro = Astro.locals.starlightRoute.lang === 'ro';
+const base = import.meta.env.BASE_URL.replace(/\/$/, '');
+const first = 290;
+const file = 'guide-plate.nc';
+const alt = ro ? 'Semifabricatul și scula la sfârșitul liniei alese' : 'The stock and the tool at the end of the chosen line';
+---
+
+<program-view data-base={`${base}/demo/`} data-first={first}>
+  <div class="editor">
+    <div class="tab"><span>{file}</span><button type="button" class="play" aria-pressed="false" data-play={ro ? 'Rulează' : 'Play'} data-stop={ro ? 'Oprește' : 'Stop'}>{ro ? 'Rulează' : 'Play'}</button></div>
+    <div class="lines" role="group" aria-label={ro ? 'Linii din program' : 'Lines of the program'}>
+      {program.map((row) => row
+        ? <button type="button" data-n={row.n} aria-pressed={row.n === first ? 'true' : 'false'}><span>{row.line}</span><code>{row.code}</code></button>
+        : <i aria-hidden="true">⋯</i>)}
+    </div>
+  </div>
+  <div class="view">
+    <img src={`${base}/demo/n${first}.webp`} width="1200" height="800" alt={alt} fetchpriority="high" />
+    <p>{ro ? 'Alege o linie: vezi mișcarea ei și ce a rămas din material.' : 'Choose a line to see its move and what is left of the stock.'}</p>
+  </div>
+</program-view>
+
+<script>
+  class ProgramView extends HTMLElement {
+    connectedCallback() {
+      const lines = [...this.querySelectorAll<HTMLButtonElement>('[data-n]')];
+      const list = this.querySelector<HTMLElement>('.lines')!;
+      const picture = this.querySelector('img')!;
+      const play = this.querySelector<HTMLButtonElement>('.play')!;
+      const source = (line: HTMLElement) => `${this.dataset.base}n${line.dataset.n}.webp`;
+      let current = lines.findIndex((l) => l.dataset.n === this.dataset.first);
+      let timer = 0;
+      let loaded = false;
+
+      const load = () => {
+        if (loaded) return;
+        loaded = true;
+        for (const line of lines) new Image().src = source(line);
+      };
+      const show = (index: number) => {
+        load();
+        lines[current].setAttribute('aria-pressed', 'false');
+        current = index;
+        const line = lines[index];
+        line.setAttribute('aria-pressed', 'true');
+        picture.src = source(line);
+        // Only the list scrolls, not the page.
+        const top = line.offsetTop - list.offsetTop;
+        if (top < list.scrollTop || top + line.offsetHeight > list.scrollTop + list.clientHeight)
+          list.scrollTop = top - list.clientHeight / 2;
+      };
+      const stop = () => {
+        clearInterval(timer);
+        timer = 0;
+        play.textContent = play.dataset.play!;
+        play.setAttribute('aria-pressed', 'false');
+      };
+
+      this.addEventListener('pointerenter', load, { once: true });
+      lines.forEach((line, index) => line.addEventListener('click', () => { stop(); show(index); }));
+      list.addEventListener('keydown', (e) => {
+        const step = e.key === 'ArrowDown' ? 1 : e.key === 'ArrowUp' ? -1 : 0;
+        if (!step) return;
+        e.preventDefault();
+        stop();
+        show(Math.min(Math.max(current + step, 0), lines.length - 1));
+        lines[current].focus({ preventScroll: true });
+      });
+      play.addEventListener('click', () => {
+        if (timer) return stop();
+        play.textContent = play.dataset.stop!;
+        play.setAttribute('aria-pressed', 'true');
+        show(current === lines.length - 1 ? 0 : current);
+        timer = window.setInterval(() => (current === lines.length - 1 ? stop() : show(current + 1)), 700);
+      });
+    }
+  }
+  customElements.define('program-view', ProgramView);
+</script>
+
+<style>
+  program-view {
+    display: grid;
+    overflow: hidden;
+    border: 1px solid var(--view-line);
+    border-radius: 10px;
+    background: var(--view);
+    color: var(--view-text);
+  }
+  .editor { display: flex; flex-direction: column; min-width: 0; background: var(--view-panel); }
+  .tab {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0.5rem 0.5rem 0.5rem 1rem;
+    border-bottom: 1px solid var(--view-line);
+    font-size: var(--sl-text-sm);
+  }
+  .play {
+    padding: 0.3rem 0.9rem;
+    border: 1px solid var(--view-line);
+    border-radius: 6px;
+    background: none;
+    color: var(--view-blue);
+    font: inherit;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .play:hover { border-color: var(--view-blue); }
+  .lines { padding-block: 0.5rem; overflow-y: auto; max-height: 13.5rem; }
+  .lines button {
+    display: flex;
+    gap: 1rem;
+    width: 100%;
+    padding: 0.2rem 1rem 0.2rem 0;
+    border: 0;
+    background: none;
+    color: inherit;
+    font: var(--sl-text-xs) / 1.5 var(--sl-font-mono);
+    text-align: start;
+    cursor: pointer;
+  }
+  .lines span { flex: none; width: 2.75rem; text-align: end; color: var(--view-dim); }
+  .lines code { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .lines i { display: block; padding-inline-start: 2rem; color: var(--view-dim); line-height: 1.1; }
+  .lines button:hover { background: #ffffff0d; }
+  .lines button[aria-pressed='true'] { background: var(--view-yellow); color: #14181f; }
+  .lines button[aria-pressed='true'] span { color: #14181f; }
+  button:focus-visible { outline: 2px solid var(--view-blue); outline-offset: -2px; }
+  .view { position: relative; order: -1; min-width: 0; }
+  .view img { display: block; width: 100%; height: auto; }
+  .view p { margin: 0; padding: 0.6rem 1rem; font-size: var(--sl-text-sm); color: var(--view-dim); }
+  @media (min-width: 60rem) {
+    program-view { grid-template-columns: minmax(23rem, 2fr) minmax(0, 5fr); }
+    .editor { border-inline-end: 1px solid var(--view-line); position: relative; }
+    .lines { position: absolute; inset: 2.9rem 0 0; max-height: none; }
+    .view { order: 0; }
+    .view p { position: absolute; inset: auto 0 0 0; }
+  }
+</style>

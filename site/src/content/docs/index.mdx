@@ -1,0 +1,49 @@
+---
+title: CutSight, G-code simulator for Notepad++
+description: See what a CNC program does while you edit it. 3-axis milling and wire EDM, next to your program in Notepad++. Free and open source.
+template: splash
+hero:
+  title: See the cut before the machine does
+  tagline: CutSight shows what your CNC program does while you edit it in Notepad++. For 3-axis milling and wire EDM. Free and open source, for Windows.
+  actions:
+    - text: Install CutSight
+      link: ./start/install/
+      icon: right-arrow
+    - text: Your first program
+      link: ./start/first-program/
+      variant: secondary
+---
+
+import { Image } from 'astro:assets';
+import Controls from '../../components/Controls.astro';
+import simulate from '../../assets/view-simulate.webp';
+import compare from '../../assets/view-compare.webp';
+import wire from '../../assets/view-wire4b.webp';
+
+:::caution[Check every program yourself]
+CutSight is made after the manuals of the controls, but it can have errors, and your machine can have other settings than those it assumes. A program that looks right here can still break a tool, a part or a machine, or hurt someone. Whoever runs a program is responsible for it.
+:::
+
+## Follow the tool, cut the stock
+
+The tool and its holder run along the path and the stock is cut as they go. A rapid move into material, a shank that rubs or a holder that touches is a message on its line. [More about simulation](./use/simulation/)
+
+<Image src={simulate} alt="An end mill in its holder cutting a round pocket with a boss in a plate" />
+
+## Compare it with the part, or with the program before
+
+Load the model (STL) or another program: green is the same, red is cut deeper here, blue is left higher here. Or measure walls, pockets and holes, each with its size from the drawing. [More about measuring and comparing](./use/measure/)
+
+<Image src={compare} alt="The finished plate in green, with one slot in blue where the other program cuts deeper" />
+
+## Wire EDM too, with taper and four axes
+
+Passes with their offsets, start holes, times, and the pieces taken out of the block. The part below is a square at the bottom and a circle at the top, cut in one go. [More about wire EDM](./use/wire/)
+
+<Image src={wire} alt="A punch that is square at the bottom and round at the top, cut by a leaning wire" />
+
+## Controls
+
+CutSight finds the control from the program. *Confirmed* is how much of what it simulates was checked against a manual; *simulated* is how much of the listed codes it simulates at all. The rest gets a message in the program, never a silent guess. [How this is counted](./controls/)
+
+<Controls to="./controls/" />

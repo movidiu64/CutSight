@@ -1,0 +1,19 @@
+{
+  "name": "cutsight-site",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "sync": "node sync-docs.mjs",
+    "dev": "node sync-docs.mjs && astro dev",
+    "build": "node sync-docs.mjs && astro build",
+    "preview": "astro preview"
+  },
+  "dependencies": {
+    "@astrojs/markdown-remark": "^7.3.0",
+    "@astrojs/starlight": "^0.43.4",
+    "@fontsource-variable/jetbrains-mono": "^5.3.1",
+    "@fontsource/barlow": "^5.3.1",
+    "astro": "^7.5.3",
+    "sharp": "^0.34.0"
+  }
+}

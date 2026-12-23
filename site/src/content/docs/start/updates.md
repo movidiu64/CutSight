@@ -1,0 +1,22 @@
+---
+title: Updates
+description: How CutSight finds a newer version and puts it in place, and how to turn that off.
+---
+
+**From version 0.4 on, CutSight updates itself**, with the plugin of Notepad++ too. A dot on the gear says that there is a newer version.
+
+1. Open **Settings** (the gear on the bar) and look under **Updates**.
+2. Press **Update and restart**. The new version is downloaded, checked and put in place of the old one.
+3. Restart Notepad++ when it suits you: the new plugin is used from then on.
+
+An older version than 0.4 is replaced by hand, as at the [first installation](../install/).
+
+## Finished versions or test builds
+
+*Finished versions* is the normal choice. *Test builds* have the newest work before it is finished: useful to try something you asked for, not for work that counts.
+
+## What is sent
+
+Once a day at most, CutSight asks GitHub for the list of versions. Nothing about you or your programs is sent. To stop it, untick **Look for a newer version at the start**; **Look now** still works.
+
+[What changed in each version](https://github.com/movidiu64/CutSight/blob/main/CHANGELOG.md)

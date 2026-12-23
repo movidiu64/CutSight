@@ -1,0 +1,26 @@
+---
+title: Comenzi suportate
+description: Comenzile pe care le citește CutSight, cât a fost verificată fiecare și ce înseamnă semnele din tabele.
+---
+
+import Controls from '../../../../components/Controls.astro';
+
+CutSight recunoaște comanda din program. Butonul cu numele ei de pe bară arată ce a fost recunoscut și te lasă să alegi alta; alegerea se ține minte pentru fișierul acela. Programele pe care nu le deosebește nimic se citesc ca Fanuc / Haas.
+
+Tabelele cu coduri ale fiecărei comenzi sunt în engleză.
+
+<Controls to="./" />
+
+- **Confirmat** este partea din ce simulează CutSight care se potrivește cu manualul comenzii. Un cod simplificat, sau unul știut doar din felul în care sunt scrise programele, se socotește pe jumătate.
+- **Simulat** este partea din codurile listate pe care CutSight le simulează. Restul sunt lăsate deoparte cu un mesaj în program.
+- Pagina Fanuc pentru frezare are mai ales ce simulează CutSight, deci a doua cifră nu înseamnă acoperire completă.
+
+## Semne
+
+| | |
+|---|---|
+| ✅ | Se potrivește cu sursa |
+| ⚠️ | Simulat în parte sau simplificat; programul primește un mesaj |
+| ❌ | Nesimulat; lăsat deoparte cu un mesaj |
+| 🔸 | Știut din felul în care sunt scrise programele pentru comandă, neconfirmat de manual |
+| ❔ | Simulat, dar neconfirmat de o sursă |
