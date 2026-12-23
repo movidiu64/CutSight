@@ -37,6 +37,28 @@
                 <TextBox x:Name="ShiftZ" Text="0" Width="92" Margin="0,0,10,4" TextChanged="Setting_Changed" />
                 <TextBlock x:Name="ShiftUnit" Text="mm" VerticalAlignment="Center" Margin="0,0,0,4" />
             </WrapPanel>
+            <WrapPanel x:Name="SpaceOptions" DockPanel.Dock="Top" Margin="0,8,0,0" Visibility="Collapsed">
+                <ComboBox x:Name="SpaceKind" SelectedIndex="0" Margin="0,0,0,4" SelectionChanged="Setting_Changed">
+                    <ComboBoxItem Content="{l:T 'One space between words'}" />
+                    <ComboBoxItem Content="{l:T 'No spaces: a shorter program'}" />
+                </ComboBox>
+            </WrapPanel>
+            <WrapPanel x:Name="MirrorOptions" DockPanel.Dock="Top" Margin="0,8,0,0" Visibility="Collapsed">
+                <ComboBox x:Name="MirrorAxis" SelectedIndex="0" Margin="0,0,0,4" SelectionChanged="Setting_Changed">
+                    <ComboBoxItem Content="{l:T 'X changes its sign: left and right'}" />
+                    <ComboBoxItem Content="{l:T 'Y changes its sign: front and back'}" />
+                </ComboBox>
+            </WrapPanel>
+            <WrapPanel x:Name="RotateOptions" DockPanel.Dock="Top" Margin="0,8,0,0" Visibility="Collapsed">
+                <TextBlock Text="{l:T 'Angle'}" VerticalAlignment="Center" Margin="0,0,4,4" />
+                <TextBox x:Name="RotateAngle" Text="0" Width="92" Margin="0,0,6,4" TextChanged="Setting_Changed" />
+                <TextBlock Text="{l:T '° · plus is counter-clockwise'}" VerticalAlignment="Center" Margin="0,0,0,4" />
+            </WrapPanel>
+            <WrapPanel x:Name="ScaleOptions" DockPanel.Dock="Top" Margin="0,8,0,0" Visibility="Collapsed">
+                <TextBlock Text="{l:T 'Factor'}" VerticalAlignment="Center" Margin="0,0,4,4" />
+                <TextBox x:Name="ScaleFactor" Text="1" Width="92" Margin="0,0,6,4" TextChanged="Setting_Changed" />
+                <TextBlock Text="{l:T '2 is twice as large, 0.5 is half'}" VerticalAlignment="Center" Margin="0,0,0,4" />
+            </WrapPanel>
 
             <DockPanel DockPanel.Dock="Bottom" Margin="0,10,0,0">
                 <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">

@@ -459,6 +459,27 @@ msgstr "Spațiu după număr"
 msgid "Add to   X"
 msgstr "Adaugă la   X"
 
+msgid "One space between words"
+msgstr "Un spațiu între cuvinte"
+
+msgid "No spaces: a shorter program"
+msgstr "Fără spații: program mai scurt"
+
+msgid "X changes its sign: left and right"
+msgstr "X își schimbă semnul: stânga cu dreapta"
+
+msgid "Y changes its sign: front and back"
+msgstr "Y își schimbă semnul: față cu spate"
+
+msgid "° · plus is counter-clockwise"
+msgstr "° · plus este invers acelor de ceas"
+
+msgid "Factor"
+msgstr "Factor"
+
+msgid "2 is twice as large, 0.5 is half"
+msgstr "2 este de două ori mai mare, 0.5 este jumătate"
+
 msgid "Apply"
 msgstr "Aplică"
 
@@ -479,6 +500,18 @@ msgstr "Arce cu R în I J K"
 msgid "Arcs with I J K to R"
 msgstr "Arce cu I J K în R"
 
+msgid "Tidy the spaces"
+msgstr "Aranjează spațiile"
+
+msgid "Mirror the program"
+msgstr "Oglindește programul"
+
+msgid "Rotate the program"
+msgstr "Rotește programul"
+
+msgid "Scale the program"
+msgstr "Scalează programul"
+
 msgid "Shift the origin"
 msgstr "Deplasează originea"
 
@@ -493,6 +526,18 @@ msgstr "Raza este înlocuită cu centrul arcului."
 
 msgid "The centre is replaced by the radius. Half and full circles keep their centre: a radius does not hold them safely."
 msgstr "Centrul este înlocuit cu raza. Semicercurile și cercurile întregi își păstrează centrul: cu rază nu sunt sigure."
+
+msgid "Comments, macros and lines with a formula are left as they are."
+msgstr "Comentariile, macro-urile și liniile cu formule rămân cum sunt."
+
+msgid "About the zero of the program. Arcs run the other way and G41 becomes G42: climb milling becomes conventional."
+msgstr "Față de zeroul programului. Arcele merg în sens invers, iar G41 devine G42: frezarea în sensul avansului devine contra avansului."
+
+msgid "About the zero of the program, in X and Y. Depths, tools and feeds stay."
+msgstr "În jurul zeroului programului, în X și Y. Adâncimile, sculele și avansurile rămân."
+
+msgid "From the zero of the program, in X and Y only. Depths, tools and feeds stay."
+msgstr "Față de zeroul programului, doar în X și Y. Adâncimile, sculele și avansurile rămân."
 
 msgid "Added to every absolute coordinate: with Z 5 the program runs 5 higher. Incremental moves and depths stay."
 msgstr "Se adaugă la fiecare coordonată absolută: cu Z 5 programul merge cu 5 mai sus. Mișcările incrementale și adâncimile rămân."
@@ -512,6 +557,18 @@ msgstr "Scrie programul schimbat într-un fișier ales de tine"
 msgid "The first number and the step must be whole numbers."
 msgstr "Primul număr și pasul trebuie să fie numere întregi."
 
+msgid "The angle must be a number."
+msgstr "Unghiul trebuie să fie un număr."
+
+msgid "Write the angle, in degrees."
+msgstr "Scrie unghiul, în grade."
+
+msgid "The factor must be a number above 0."
+msgstr "Factorul trebuie să fie un număr mai mare ca 0."
+
+msgid "Write the factor: 1 changes nothing."
+msgstr "Scrie factorul: 1 nu schimbă nimic."
+
 msgid "X, Y and Z must be numbers."
 msgstr "X, Y și Z trebuie să fie numere."
 
@@ -529,6 +586,15 @@ msgstr "{0} {1:linie se schimbă|linii se schimbă|de linii se schimbă}"
 
 msgid "the path was compared move by move: the same, only shifted"
 msgstr "traseul a fost comparat mișcare cu mișcare: este același, doar deplasat"
+
+msgid "the path was compared move by move: the same, only mirrored"
+msgstr "traseul a fost comparat mișcare cu mișcare: același, doar oglindit"
+
+msgid "the path was compared move by move: the same, only turned"
+msgstr "traseul a fost comparat mișcare cu mișcare: același, doar rotit"
+
+msgid "the path was compared move by move: the same, only scaled"
+msgstr "traseul a fost comparat mișcare cu mișcare: același, doar scalat"
 
 msgid "the path was compared move by move: the same"
 msgstr "traseul a fost comparat mișcare cu mișcare: este același"
@@ -2245,6 +2311,65 @@ msgstr "Peste margini, exterior"
 msgid "Two arcs"
 msgstr "Două arce"
 
+# ---- PathTransform.cs
+
+msgid "The angle is 0: there is nothing to turn."
+msgstr "Unghiul este 0: nu este nimic de rotit."
+
+msgid "The factor must be between 0.01 and 100."
+msgstr "Factorul trebuie să fie între 0.01 și 100."
+
+msgid "The factor is 1: there is nothing to scale."
+msgstr "Factorul este 1: nu este nimic de scalat."
+
+msgid "The program is not changed."
+msgstr "Programul nu este schimbat."
+
+msgid "There are no moves in this program."
+msgstr "În acest program nu sunt mișcări."
+
+msgid "The changed program would not run the same number of moves. {0}"
+msgstr "Programul schimbat nu ar face același număr de mișcări. {0}"
+
+msgid "Line {0} is in a tilted plane or has a shape of its own on the other face: such programs are not changed."
+msgstr "Linia {0} este într-un plan înclinat sau are altă formă pe cealaltă față: astfel de programe nu sunt schimbate."
+
+msgid "Line {0} would not run the changed move (a cycle, a shifted or turned zero, or a code that is not changed here). {1}"
+msgstr "Linia {0} nu ar face mișcarea schimbată (un ciclu, un zero deplasat sau rotit, ori un cod care nu este schimbat aici). {1}"
+
+msgid "The changed program would have new errors. {0}"
+msgstr "Programul schimbat ar avea erori noi. {0}"
+
+msgid "Line {0}: {1} takes its value from a variable, so the program is not changed."
+msgstr "Linia {0}: {1} își ia valoarea dintr-o variabilă, deci programul nu este schimbat."
+
+msgid "Line {0} moves, turns or scales the zero itself: such a program is not changed."
+msgstr "Linia {0} deplasează, rotește sau scalează chiar zeroul: un astfel de program nu este schimbat."
+
+msgid "Line {0}: {1} takes its value from a Q parameter, so the program is not changed."
+msgstr "Linia {0}: {1} își ia valoarea dintr-un parametru Q, deci programul nu este schimbat."
+
+msgid "Line {0} has a place in one axis and a distance in the other: the program is not turned."
+msgstr "Linia {0} are o poziție pe o axă și o distanță pe cealaltă: programul nu este rotit."
+
+msgid "Line {0} has more than one X or Y: the program is not turned."
+msgstr "Linia {0} are mai mult de un X sau Y: programul nu este rotit."
+
+msgid "Line {0} goes to a place in {1} while the other axis is not known yet: the program is not turned."
+msgstr "Linia {0} merge la o poziție pe {1} cât timp cealaltă axă nu este încă știută: programul nu este rotit."
+
+msgid "Line {0} gives only one coordinate of a centre: the program is not turned."
+msgstr "Linia {0} dă doar o coordonată a centrului: programul nu este rotit."
+
+msgid "The stock of this comment stays as it is: check it."
+msgstr "Semifabricatul din acest comentariu rămâne cum este: verifică-l."
+
+msgid "The blank stays as it is: check it."
+msgstr "Semifabricatul rămâne cum este: verifică-l."
+
+msgid "The blank is now the box round the turned one."
+msgstr "Semifabricatul este acum dreptunghiul din jurul celui rotit."
+
 # ---- PhilipsCodes.cs
 
 msgid "E{0} is not a finite number."
@@ -2874,6 +2999,11 @@ msgstr "și încă {0} în CutSight"
 msgid "Notes"
 msgstr "Note"
 
+# ---- Spacing.cs
+
+msgid "Klartext is written by the control itself: its spacing stays."
+msgstr "Klartext este scris chiar de comandă: spațiile rămân cum sunt."
+
 # ---- StockMeasure.cs
 
 msgid "Gap"
@@ -3494,11 +3624,8 @@ msgstr "PDF: piesă, semifabricat, scule, operații"
 msgid "File"
 msgstr "Fișier"
 
-msgid "Change the program: line numbers, arcs, origin. Every change is shown first and checked: the tool path stays the same."
-msgstr "Modifică programul: numere de linii, arce, origine. Fiecare schimbare este întâi arătată și verificată: traseul sculei rămâne același."
-
-msgid "Line numbers"
-msgstr "Numere de linii"
+msgid "Change the program: numbers, spaces, arcs, origin, mirror, rotate, scale. Every change is shown first, and its path is checked move by move."
+msgstr "Schimbă programul: numere, spații, arce, origine, oglindire, rotire, scalare. Fiecare schimbare este arătată întâi, iar traseul este verificat mișcare cu mișcare."
 
 msgid "Number the lines…"
 msgstr "Numerotează liniile…"
@@ -3511,6 +3638,12 @@ msgstr "Scoate numerele"
 
 msgid "Kept where a jump goes"
 msgstr "Rămân unde ajunge un salt"
+
+msgid "Tidy the spaces…"
+msgstr "Aranjează spațiile…"
+
+msgid "One between words, or none"
+msgstr "Unul între cuvinte sau deloc"
 
 msgid "Arcs"
 msgstr "Arce"
@@ -3535,6 +3668,24 @@ msgstr "Deplasează originea…"
 
 msgid "Adds a distance in X, Y, Z"
 msgstr "Adaugă o distanță pe X, Y, Z"
+
+msgid "Mirror…"
+msgstr "Oglindește…"
+
+msgid "X or Y changes its sign"
+msgstr "X sau Y își schimbă semnul"
+
+msgid "Rotate…"
+msgstr "Rotește…"
+
+msgid "By an angle about the zero"
+msgstr "Cu un unghi, în jurul zeroului"
+
+msgid "Scale…"
+msgstr "Scalează…"
+
+msgid "Larger or smaller in X and Y"
+msgstr "Mai mare sau mai mic în X și Y"
 
 msgid "Edit"
 msgstr "Editare"

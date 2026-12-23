@@ -253,12 +253,13 @@
                                 </StackPanel>
                             </StackPanel>
                         </Button>
-                        <Button x:Name="EditMenuButton" Style="{StaticResource BarButton}" Click="BarMenu_Click" ToolTip="{l:T 'Change the program: line numbers, arcs, origin. Every change is shown first and checked: the tool path stays the same.'}">
+                        <Button x:Name="EditMenuButton" Style="{StaticResource BarButton}" Click="BarMenu_Click" ToolTip="{l:T 'Change the program: numbers, spaces, arcs, origin, mirror, rotate, scale. Every change is shown first, and its path is checked move by move.'}">
                             <Button.ContextMenu>
                                 <ContextMenu Style="{StaticResource BarMenuStyle}">
-                                    <MenuItem Style="{StaticResource BarMenuHeader}" Header="{l:T 'Line numbers'}" />
+                                    <MenuItem Style="{StaticResource BarMenuHeader}" Header="{l:T 'Lines'}" />
                                     <MenuItem Style="{StaticResource BarMenuItem}" Header="{l:T 'Number the lines…'}" local:BarMenu.Icon="{StaticResource IconNumber}" local:BarMenu.Detail="{l:T 'N10, N20… · jumps follow'}" Tag="Number" Click="EditItem_Click" />
                                     <MenuItem Style="{StaticResource BarMenuItem}" Header="{l:T 'Remove the numbers'}" local:BarMenu.Icon="{StaticResource IconUnnumber}" local:BarMenu.Detail="{l:T 'Kept where a jump goes'}" Tag="RemoveNumbers" Click="EditItem_Click" />
+                                    <MenuItem Style="{StaticResource BarMenuItem}" Header="{l:T 'Tidy the spaces…'}" local:BarMenu.Icon="{StaticResource IconSpaces}" local:BarMenu.Detail="{l:T 'One between words, or none'}" Tag="Spaces" Click="EditItem_Click" />
                                     <Separator Style="{StaticResource BarMenuSeparator}" />
                                     <MenuItem Style="{StaticResource BarMenuHeader}" Header="{l:T 'Arcs'}" />
                                     <MenuItem Style="{StaticResource BarMenuItem}" Header="{l:T 'R to I J K'}" local:BarMenu.Icon="{StaticResource IconArcCentre}" local:BarMenu.Detail="{l:T 'Radius replaced by the centre'}" Tag="ToCentres" Click="EditItem_Click" />
@@ -266,6 +267,9 @@
                                     <Separator Style="{StaticResource BarMenuSeparator}" />
                                     <MenuItem Style="{StaticResource BarMenuHeader}" Header="{l:T 'Position'}" />
                                     <MenuItem Style="{StaticResource BarMenuItem}" Header="{l:T 'Shift the origin…'}" local:BarMenu.Icon="{StaticResource IconShift}" local:BarMenu.Detail="{l:T 'Adds a distance in X, Y, Z'}" Tag="Shift" Click="EditItem_Click" />
+                                    <MenuItem Style="{StaticResource BarMenuItem}" Header="{l:T 'Mirror…'}" local:BarMenu.Icon="{StaticResource IconMirror}" local:BarMenu.Detail="{l:T 'X or Y changes its sign'}" Tag="Mirror" Click="EditItem_Click" />
+                                    <MenuItem Style="{StaticResource BarMenuItem}" Header="{l:T 'Rotate…'}" local:BarMenu.Icon="{StaticResource IconRotate}" local:BarMenu.Detail="{l:T 'By an angle about the zero'}" Tag="Rotate" Click="EditItem_Click" />
+                                    <MenuItem Style="{StaticResource BarMenuItem}" Header="{l:T 'Scale…'}" local:BarMenu.Icon="{StaticResource IconScale}" local:BarMenu.Detail="{l:T 'Larger or smaller in X and Y'}" Tag="Scale" Click="EditItem_Click" />
                                 </ContextMenu>
                             </Button.ContextMenu>
                             <StackPanel>

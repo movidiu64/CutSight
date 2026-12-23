@@ -91,6 +91,8 @@ public partial class ViewerControl
         foreach (var tool in Enum.GetValues<EditTool>())
         {
             EditCard.Open(tool);
+            EditCard.RotateAngle.Text = "30"; // so that there is something to see
+            EditCard.ScaleFactor.Text = "2";
             UpdateEditCard();
             await Task.Delay(1500);
             await Save(EditCard, "edit-" + tool.ToString().ToLowerInvariant());
