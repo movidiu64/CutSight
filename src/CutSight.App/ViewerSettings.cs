@@ -46,7 +46,11 @@ internal sealed class ViewerSettings
 
     public bool SeeThroughTool { get; set; } = true;
 
-    public double Speed { get; set; } = 10;
+    /// <summary>Simulation speed of milling programs, as a multiple of real time.</summary>
+    public double MillSpeed { get; set; } = 10;
+
+    /// <summary>Simulation speed of wire programs; null for the one that fits each program (<see cref="WirePace"/>).</summary>
+    public double? WireSpeed { get; set; }
 
     public bool FollowEditor { get; set; } = true;
 

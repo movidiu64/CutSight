@@ -3685,8 +3685,8 @@ msgstr "Stop: ascunde scula și arată tot traseul (Esc)"
 msgid "Simulation speed"
 msgstr "Viteza simulării"
 
-msgid "Simulation speed: drag, or use the mouse wheel. Double-click for real time (1×). Keys: + and −"
-msgstr "Viteza simulării: trage sau folosește rotița mouse-ului. Dublu clic pentru timp real (1×). Taste: + și −"
+msgid "Simulation speed: drag, or use the mouse wheel. Milling and wire EDM keep each their own. Double-click: real time (1×) for a mill, the speed that fits the program for a wire. Keys: + and −"
+msgstr "Viteza simulării: trage sau folosește rotița mouse-ului. Frezarea și firul își țin fiecare viteza lor. Dublu clic: timp real (1×) la freză, viteza potrivită programului la fir. Taste: + și −"
 
 msgid "Follow in editor"
 msgstr "Urmărește în editor"
