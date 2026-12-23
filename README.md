@@ -58,10 +58,6 @@ CutSight speaks English and Romanian. It follows the language of Windows; **Sett
 | Shift+F or Shift+click Fit | Frame the stock without distant retracts. Falls back to the full path if no stock is defined. |
 | Space · ← / → · Home / End · Esc | Play/pause · Previous/next move · Start/end · Hide the tool |
 
-## Before you cut
-
-**A simulation is not a proof.** CutSight can read a code differently from your machine, and it does not know the machine's own settings, offsets and kinematics. Read its messages, and check every program at the control the way you always do. CutSight comes without any warranty, as the [license](LICENSE) says; what is done with a program stays the responsibility of whoever runs it.
-
 ## Features
 
 - 🎨 **G-code colouring in Notepad++**: G0/G1/G2-G3/G40-G49, M-codes, axes, arc centres, feed/speed, tools, comments and macros each in their own colour; editable in the Style Configurator.
