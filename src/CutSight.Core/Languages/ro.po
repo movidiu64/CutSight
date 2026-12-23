@@ -1174,6 +1174,9 @@ msgstr "G275: linia de mijloc este pe alocuri curbată mai strâns decât lăți
 
 # ---- Interpreter.cs
 
+msgid "Read as {0}, the control of {1}."
+msgstr "Citit ca {0}, comanda mașinii {1}."
+
 msgid "Read as {0}."
 msgstr "Citit ca {0}."
 
@@ -2101,6 +2104,144 @@ msgstr "Numele dintre '<' și '>' este gol."
 msgid "The expression is nested too deep."
 msgstr "Expresia are prea multe niveluri."
 
+# ---- MachineCard.xaml
+
+msgid "Machines"
+msgstr "Mașini"
+
+msgid "The machine that your programs run on. A program that needs more than it has gets a warning with its line. Empty boxes are not checked."
+msgstr "Mașina pe care rulezi programele. Un program care cere mai mult decât are ea primește o atenționare cu linia lui. Căsuțele goale nu se verifică."
+
+msgid "Milling"
+msgstr "Frezare"
+
+msgid "Wire EDM"
+msgstr "Electroeroziune cu fir"
+
+msgid "Your machines first, then templates with the values their makers publish"
+msgstr "Întâi mașinile tale, apoi șabloane cu valorile publicate de producători"
+
+msgid "Name"
+msgstr "Nume"
+
+msgid "Under another name it is saved as another machine. A program can name it: (CUTSIGHT MACHINE name)"
+msgstr "Cu alt nume se salvează ca altă mașină. Un program o poate numi: (CUTSIGHT MACHINE nume)"
+
+msgid "X travel (mm)"
+msgstr "Cursa X (mm)"
+
+msgid "Y travel (mm)"
+msgstr "Cursa Y (mm)"
+
+msgid "Z travel (mm)"
+msgstr "Cursa Z (mm)"
+
+msgid "The length, e.g. 762, or its limits on the machine, e.g. -762..0. With the limits and G54 in Machine setup, X and Y are checked at their place too."
+msgstr "Lungimea, de ex. 762, sau limitele de pe mașină, de ex. -762..0. Cu limitele și cu G54 în Setări mașină, X și Y se verifică și la locul lor."
+
+msgid "Spindle (rpm)"
+msgstr "Turație (rot/min)"
+
+msgid "Feed (mm/min)"
+msgstr "Avans (mm/min)"
+
+msgid "Rapid (m/min)"
+msgstr "Rapid (m/min)"
+
+msgid "The highest speed"
+msgstr "Turația cea mai mare"
+
+msgid "The highest feed while cutting"
+msgstr "Avansul de lucru cel mai mare"
+
+msgid "For the estimated time; 10 when empty"
+msgstr "Pentru timpul estimat; 10 când e goală"
+
+msgid "Table to upper guide (mm)"
+msgstr "Masă – ghidaj sus (mm)"
+
+msgid "Table to lower guide (mm)"
+msgstr "Masă – ghidaj jos (mm)"
+
+msgid "TABLE TO UPPER on Sodick"
+msgstr "TABLE TO UPPER la Sodick"
+
+msgid "TABLE TO LOWER on Sodick, without a sign"
+msgstr "TABLE TO LOWER la Sodick, fără semn"
+
+msgid "U / V travel, each side (mm)"
+msgstr "Cursa U / V, pe o parte (mm)"
+
+msgid "Largest angle (°)"
+msgstr "Unghiul cel mai mare (°)"
+
+msgid "What the guides and nozzles of the machine take"
+msgstr "Cât permit ghidajele și duzele mașinii"
+
+msgid "A template: values published by the maker for this model. Check them against your machine."
+msgstr "Un șablon: valori publicate de producător pentru acest model. Verifică-le cu mașina ta."
+
+msgid "Delete"
+msgstr "Șterge"
+
+msgid "Save and use"
+msgstr "Salvează și folosește"
+
+# ---- MachineCard.xaml.cs
+
+msgid "Control, for programs that name this machine"
+msgstr "Comanda, pentru programele care numesc această mașină"
+
+msgid "Control, for programs that do not show theirs"
+msgstr "Comanda, pentru programele care nu o arată pe a lor"
+
+msgid "Not known"
+msgstr "Necunoscută"
+
+msgid "Not known: as Fanuc / Haas"
+msgstr "Necunoscută: ca Fanuc / Haas"
+
+msgid "No machine"
+msgstr "Nicio mașină"
+
+msgid "template"
+msgstr "șablon"
+
+msgid "Fanuc, in increments"
+msgstr "Fanuc, în incremente"
+
+msgid "A travel is a length (762) or its two limits (-762..0)."
+msgstr "O cursă este o lungime (762) sau cele două limite ale ei (-762..0)."
+
+msgid "Enter positive numbers, an angle under 90°, or leave the box empty."
+msgstr "Pune numere pozitive, un unghi sub 90° sau lasă căsuța goală."
+
+msgid "Give the machine a name."
+msgstr "Dă-i mașinii un nume."
+
+# ---- MachineCheck.cs
+
+msgid "The travels of {0} are not checked: the program tilts its working plane."
+msgstr "Cursele mașinii {0} nu sunt verificate: programul înclină planul de lucru."
+
+msgid "The part is {0:0.###} {1} high, but Z of {2} travels {3:0.###} {4}."
+msgstr "Piesa are {0:0.###} {1} înălțime, dar Z la {2} are cursa de {3:0.###} {4}."
+
+msgid "{0} needs {1:0.###} {2} (from line {3} to line {4}), but {5} travels {6:0.###} {7}."
+msgstr "{0} are nevoie de {1:0.###} {2} (de la linia {3} la linia {4}), dar {5} are cursa de {6:0.###} {7}."
+
+msgid "{0} goes to {1:0.###} {2} on the machine, past the limit of {3} at {4:0.###} {5}."
+msgstr "{0} ajunge la {1:0.###} {2} pe mașină, peste limita mașinii {3}, de {4:0.###} {5}."
+
+msgid "S{0:0} is more than the {1:0} rpm of {2} (lines over it: {3})."
+msgstr "S{0:0} este peste cele {1:0} rot/min ale mașinii {2} (linii peste: {3})."
+
+msgid "The feed of {0:0.###} {1}/min is more than the {2:0.###} {3}/min of {4} (lines over it: {5})."
+msgstr "Avansul de {0:0.###} {1}/min este peste cei {2:0.###} {3}/min ai mașinii {4} (linii peste: {5})."
+
+msgid "Compared with {0} by size only: where the zero of the program is on the machine is not known. For its limits too, write the travels as limits (-762..0) in Machines and G54 in Machine setup."
+msgstr "Comparat cu {0} doar după mărime: nu se știe unde este zeroul programului pe mașină. Ca să fie verificate și limitele, scrie cursele ca limite (-762..0) la Mașini și G54 în Setări mașină."
+
 # ---- Macro.cs
 
 msgid "#{0} is not a variable number."
@@ -2712,14 +2853,23 @@ msgstr "Linii după sfârșitul programului, care nu se execută niciodată (nu 
 
 # ---- ProgramSettings.cs
 
-msgid "it starts with none of STOCK, T1, G54 … G59, G54.1 P1, WIRE, GUIDES, RATE, CONTROL"
-msgstr "nu începe cu niciunul dintre STOCK, T1, G54 … G59, G54.1 P1, WIRE, GUIDES, RATE, CONTROL"
+msgid "it starts with none of STOCK, T1, G54 … G59, G54.1 P1, WIRE, GUIDES, RATE, MACHINE, CONTROL"
+msgstr "nu începe cu niciunul dintre STOCK, T1, G54 … G59, G54.1 P1, WIRE, GUIDES, RATE, MACHINE, CONTROL"
 
 msgid "the controls are {0}"
 msgstr "comenzile sunt {0}"
 
 msgid "the program is read for {0}"
 msgstr "programul se citește pentru {0}"
+
+msgid "it takes the name of a machine, as it is saved in the viewer or as a template, e.g. MACHINE Haas VF-2"
+msgstr "primește numele unei mașini, cum e salvată în CutSight sau ca șablon, de ex. MACHINE Haas VF-2"
+
+msgid "From the {0} comment: the machine is {1}."
+msgstr "Din comentariul {0}: mașina este {1}."
+
+msgid "{0} comment: there is no machine \"{1}\". Save it by this name in the viewer (Machines in the menu of the control), or use the name of a template."
+msgstr "Comentariul {0}: nu există mașina \"{1}\". Salveaz-o cu acest nume în CutSight (Mașini, în meniul comenzii) sau folosește numele unui șablon."
 
 msgid "a tool needs at least its diameter, e.g. T1 D10 FL30 SO45 (R = corner radius; BALL, DRILL …)"
 msgstr "o sculă are nevoie cel puțin de diametru, de exemplu T1 D10 FL30 SO45 (R = raza la colț; BALL, DRILL …)"
@@ -2850,6 +3000,9 @@ msgstr "Zero program"
 
 msgid "Work offset"
 msgstr "Origine piesă"
+
+msgid "Machine"
+msgstr "Mașină"
 
 msgid "Control"
 msgstr "Comandă"
@@ -3374,6 +3527,20 @@ msgstr "U V: cât este firul, pe cealaltă față (TN), față de X Y din planul
 msgid "Tilted plane: the position is on the part, not in the coordinates of the plane."
 msgstr "Plan înclinat: poziția este pe piesă, nu în coordonatele planului."
 
+# ---- ViewerControl.Machines.cs
+
+msgid "My wire machine"
+msgstr "Mașina mea cu fir"
+
+msgid "{0} {1:0.#} of {2:0.#}"
+msgstr "{0} {1:0.#} din {2:0.#}"
+
+msgid "Machine {0}"
+msgstr "Mașina {0}"
+
+msgid "Machine {0}: {1} {2}"
+msgstr "Mașina {0}: {1} {2}"
+
 # ---- ViewerControl.Passes.cs
 
 msgid "Contour {0}"
@@ -3644,8 +3811,8 @@ msgstr "Jos"
 msgid "Largest angle {0:0.##}° (line {1})"
 msgstr "Unghiul cel mai mare {0:0.##}° (linia {1})"
 
-msgid "{0}, estimated: set the guides in Machine setup"
-msgstr "{0}, estimat: pune ghidajele în Setări mașină"
+msgid "{0}, estimated: set the guides in Machines"
+msgstr "{0}, estimat: pune ghidajele la Mașini"
 
 msgid "{0}, with {1} {2} between the guides"
 msgstr "{0}, cu {1} {2} între ghidaje"
@@ -3880,20 +4047,17 @@ msgstr "Comanda pentru care se citește programul: găsită din program (Automat
 msgid "Auto"
 msgstr "Automat"
 
-msgid "Milling"
-msgstr "Frezare"
-
-msgid "Fanuc, in increments"
-msgstr "Fanuc, în incremente"
-
 msgid "Without a point, X1000 = 1 mm"
 msgstr "Fără punct, X1000 = 1 mm"
 
 msgid "DIN/ISO; Klartext is found by itself"
 msgstr "DIN/ISO; Klartext este recunoscut singur"
 
-msgid "Wire EDM"
-msgstr "Electroeroziune cu fir"
+msgid "Machines…"
+msgstr "Mașini…"
+
+msgid "Travels, spindle, control; saved by name"
+msgstr "Curse, turație, comandă; salvate după nume"
 
 msgid "Machine setup…"
 msgstr "Setări mașină…"
@@ -4090,9 +4254,6 @@ msgstr "Fir Ø (mm)"
 msgid "Gap/side (mm)"
 msgstr "Joc/parte (mm)"
 
-msgid "Feed (mm/min)"
-msgstr "Avans (mm/min)"
-
 msgid "As in the technology data of the machine: 150 mm at 2 mm/min take 75 minutes with all the passes together. Off: every pass runs at this feed."
 msgstr "Ca în datele tehnologice ale mașinii: 150 mm la 2 mm/min durează 75 de minute cu toate trecerile la un loc. Nebifat: fiecare trecere merge cu acest avans."
 
@@ -4104,30 +4265,6 @@ msgstr "Viteze cunoscute, dacă sunt. P3 F2: media la 3 treceri. C001 F2.5 (Fanu
 
 msgid "Several can be given: P1 F4  P2 F2.5  P3 F2. Contours and conditions that are not here use the feed above."
 msgstr "Pot fi mai multe: P1 F4  P2 F2.5  P3 F2. Contururile și condițiile care nu sunt aici folosesc avansul de mai sus."
-
-msgid "Guides of the wire, in mm from the table. With the travel of U / V and the largest angle, a warning shows where a taper needs more."
-msgstr "Ghidajele firului, în mm de la masă. Cu cursa U / V și unghiul cel mai mare, o atenționare arată unde o înclinare cere mai mult."
-
-msgid "Up to the upper guide (mm)"
-msgstr "Sus, la ghidajul de sus (mm)"
-
-msgid "Down to the lower guide (mm)"
-msgstr "Jos, la ghidajul de jos (mm)"
-
-msgid "TABLE TO UPPER on Sodick"
-msgstr "TABLE TO UPPER la Sodick"
-
-msgid "TABLE TO LOWER on Sodick, without a sign"
-msgstr "TABLE TO LOWER la Sodick, fără semn"
-
-msgid "U / V travel, each side (mm)"
-msgstr "Cursa U / V, pe o parte (mm)"
-
-msgid "Largest angle (°)"
-msgstr "Unghiul cel mai mare (°)"
-
-msgid "What the guides and nozzles of the machine take"
-msgstr "Cât permit ghidajele și duzele mașinii"
 
 msgid "Clear all"
 msgstr "Șterge tot"
@@ -4391,9 +4528,6 @@ msgstr "Scrie un diametru și un avans mai mari decât 0 și un joc care nu este
 
 msgid "Known speeds: write P and the number of passes, or a condition, each with its feed, e.g. P3 F2  C001 F2.5."
 msgstr "Viteze cunoscute: scrie P și numărul de treceri, sau o condiție, fiecare cu avansul ei, de exemplu P3 F2  C001 F2.5."
-
-msgid "Guides: enter positive numbers, an angle under 90°, or leave the box blank."
-msgstr "Ghidaje: scrie numere pozitive, un unghi sub 90° sau lasă câmpul gol."
 
 msgid "Tool 0 (no tool change before these moves)"
 msgstr "Scula 0 (nu există schimb de sculă înainte de aceste mișcări)"
@@ -4712,8 +4846,8 @@ msgstr "Ghidajul de sus este pus la {0:0.###} {1} deasupra mesei, dar piesa ajun
 msgid "The wire leans {0:0.##}° here, more than the {1:0.##}° set for the machine (lines over it: {2}, from line {3})."
 msgstr "Firul se înclină aici cu {0:0.##}°, mai mult decât cele {1:0.##}° puse pentru mașină (linii care depășesc: {2}, de la linia {3})."
 
-msgid "{0} needs about {1:0.###} {2} here, more than the {3:0.###} {4} it travels to each side (lines over it: {5}, from line {6}). Estimated for guides {7:0.###} {8} apart: set their heights in Machine setup."
-msgstr "{0} are nevoie aici de aproximativ {1:0.###} {2}, mai mult decât cursa de {3:0.###} {4} pe fiecare parte (linii care depășesc: {5}, de la linia {6}). Estimat pentru ghidaje aflate la {7:0.###} {8} unul de altul: pune înălțimile lor în Setări mașină."
+msgid "{0} needs about {1:0.###} {2} here, more than the {3:0.###} {4} it travels to each side (lines over it: {5}, from line {6}). Estimated for guides {7:0.###} {8} apart: set their heights in Machines."
+msgstr "{0} are nevoie aici de aproximativ {1:0.###} {2}, mai mult decât cursa de {3:0.###} {4} pe fiecare parte (linii care depășesc: {5}, de la linia {6}). Estimat pentru ghidaje aflate la {7:0.###} {8} unul de altul: pune înălțimile lor la Mașini."
 
 msgid "{0} needs {1:0.###} {2} here, more than the {3:0.###} {4} it travels to each side (lines over it: {5}, from line {6})."
 msgstr "{0} are nevoie aici de {1:0.###} {2}, mai mult decât cursa de {3:0.###} {4} pe fiecare parte (linii care depășesc: {5}, de la linia {6})."

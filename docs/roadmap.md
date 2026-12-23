@@ -61,7 +61,7 @@ Order: 3-axis milling first, then wire EDM in 2 and 4 axes, then turning. Small 
 - ✅ Charmilles twist (G32 with C, K, X, Y) and U / V on the secondary plane (R).
 - ✅ Independent U/V (G74) and two shapes in one program (G141 / G142, `XY : XY`), run together move by move.
 - ✅ Ruled surface between the lower and upper contours, in the stock and when measuring it.
-- ✅ Upper and lower guide, with a warning where a taper needs more than the travel of U / V or the largest angle (Machine setup, or a CUTSIGHT GUIDES comment).
+- ✅ Upper and lower guide, with a warning where a taper needs more than the travel of U / V or the largest angle (Machines, or a CUTSIGHT GUIDES comment).
 - The exact taper codes and plane parameters will be checked against the machine's own code manual.
 
 ## F7 – Turning (lathe)
@@ -149,7 +149,8 @@ wire leaning with taper in the stock, comparison with an STL part, error / warni
 - ✅ Setup sheet (PDF): picture, stock, tools, operations or wire passes, time, open problems.
 - ✅ The operations on the time slider: a piece in the colour of each, tool changes marked, name, tool and time under the mouse.
 - ✅ A warning for cutting with the spindle stopped, counter-clockwise (M04) or without S, and for an operation that stays above the material.
-- · Travel limits of the machine (X, Y, Z from the work offset): a program that does not fit is named with its line.
+- ✅ Machines saved by name and templates of known ones (travel of X / Y / Z, spindle, feed, control, guides of the wire): a program that does not fit is named with its line.
+- · Travel in 3+2 programs, whose working plane is tilted.
 - · A short list of what was checked for a program (rapids, holder, fixture, spindle, travel): in order, with problems, or not checked and why.
 - · Click on a machined surface → the line and tool that made it (time travel); time heatmap; geometry search (all Ø12
   holes, all R5 arcs).

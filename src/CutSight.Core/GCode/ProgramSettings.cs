@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text.RegularExpressions;
 using CutSight.Core.Geometry;
+using CutSight.Core.Machines;
 using CutSight.Core.Machining;
 using CutSight.Core.Toolpaths;
 
@@ -20,7 +21,7 @@ public sealed class ProgramSettings
     private static readonly Regex Comment = new(
         @"\(\s*CUTSIGHT\b[\s:]*(?<text>[^()]*)\)?|(?:;|\*\s*-)\s*CUTSIGHT\b[\s:]*(?<text>.*)$", Options);
 
-    private static readonly Regex Entry = new(@"^(?<key>STOCK|CONTROL|WIRE|GUIDES|RATE|G\s*(?:5[4-9]|154|54\.1)\s*(?:P\s*(?<p>\d+))?|T\s*(?<t>\d+))(?![\w.])\s*[:=]?\s*(?<rest>.*)$", Options);
+    private static readonly Regex Entry = new(@"^(?<key>STOCK|CONTROL|MACHINE|WIRE|GUIDES|RATE|G\s*(?:5[4-9]|154|54\.1)\s*(?:P\s*(?<p>\d+))?|T\s*(?<t>\d+))(?![\w.])\s*[:=]?\s*(?<rest>.*)$", Options);
     private static readonly Regex Word = new(@"\G\s*(?<letter>[A-Z])\s*=?\s*(?<value>[+-]?(?:\d+(?:[.,]\d*)?|[.,]\d+))", Options);
 
     private readonly Dictionary<int, Vec3> _workOffsets = [];
@@ -36,6 +37,9 @@ public sealed class ProgramSettings
 
     /// <summary>The control's id in <see cref="ControlCatalog"/>.</summary>
     public string? Control { get; private set; }
+
+    /// <summary>The name of the machine the program is for, among <see cref="InterpreterOptions.Machines"/>.</summary>
+    public string? Machine { get; private set; }
 
     /// <summary>Wire diameter, radial gap and part height, mm.</summary>
     public double? WireDiameter { get; private set; }
@@ -80,9 +84,11 @@ public sealed class ProgramSettings
         {
             var entry = Entry.Match(text);
             if (!entry.Success)
-                settings.Refuse(line, text, "it starts with none of STOCK, T1, G54 … G59, G54.1 P1, WIRE, GUIDES, RATE, CONTROL");
+                settings.Refuse(line, text, "it starts with none of STOCK, T1, G54 … G59, G54.1 P1, WIRE, GUIDES, RATE, MACHINE, CONTROL");
             else if (entry.Groups["key"].Value.Equals("CONTROL", StringComparison.OrdinalIgnoreCase))
                 settings.ReadControl(line, text, entry.Groups["rest"].Value);
+            else if (entry.Groups["key"].Value.Equals("MACHINE", StringComparison.OrdinalIgnoreCase))
+                settings.ReadMachine(line, text, entry.Groups["rest"].Value.Trim());
             else
                 entries.Add((line, text, entry));
         }
@@ -95,11 +101,11 @@ public sealed class ProgramSettings
     /// <summary>The options with these settings in the place of the viewer's.</summary>
     internal InterpreterOptions Apply(InterpreterOptions options)
     {
-        if (Control is not null)
-        {
-            var (dialect, machine) = ControlCatalog.All[Control];
-            options = options with { Dialect = dialect, Machine = machine };
-        }
+        var profile = MachineProfile.Find(options.Machines, Machine);
+        if (profile is not null)
+            options = profile.Wire ? options with { WireEdmMachine = profile } : options with { MillingMachine = profile };
+        if ((Control ?? profile?.Control) is { } control && ControlCatalog.All.TryGetValue(control, out var read))
+            options = options with { Dialect = read.Dialect, Machine = read.Machine };
         return options with
         {
             WireDiameter = WireDiameter ?? options.WireDiameter,
@@ -153,6 +159,29 @@ public sealed class ProgramSettings
         Given(line, "CONTROL");
         Control = id;
         Used(line, $"the program is read for {id}");
+    }
+
+    private void ReadMachine(int line, string text, string name)
+    {
+        if (name.Length == 0)
+        {
+            Refuse(line, text, "it takes the name of a machine, as it is saved in the viewer or as a template, e.g. MACHINE Haas VF-2");
+            return;
+        }
+        Given(line, "MACHINE");
+        (Machine, _machineLine) = (name, line);
+    }
+
+    private int _machineLine;
+
+    /// <summary>What to say about the machine that the program names.</summary>
+    internal Diagnostic? MachineMessage(InterpreterOptions options)
+    {
+        if (Machine is null)
+            return null;
+        return MachineProfile.Find(options.Machines, Machine) is { } machine
+            ? new Diagnostic(_machineLine, DiagnosticSeverity.Info, $"From the {Keyword} comment: the machine is {machine.Name}.", DiagnosticKind.Assumption)
+            : new Diagnostic(_machineLine, DiagnosticSeverity.Warning, $"{Keyword} comment: there is no machine \"{Machine}\". Save it by this name in the viewer (Machines in the menu of the control), or use the name of a template.");
     }
 
     private void Read(int line, string text, Match entry, double scale)

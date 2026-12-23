@@ -1,5 +1,6 @@
 using CutSight.Core.GCode;
 using CutSight.Core.Geometry;
+using CutSight.Core.Machines;
 using CutSight.Core.Wire;
 
 namespace CutSight.Core.Toolpaths;
@@ -106,6 +107,21 @@ public sealed class Toolpath
 
     /// <summary>The guides and the travel of the wire machine, as set for this program.</summary>
     public WireMachine WireMachine { get; init; } = new();
+
+    /// <summary>The machine chosen for this program, by its CUTSIGHT comment or in the viewer.</summary>
+    public MachineProfile? Machine { get; init; }
+
+    /// <summary>Rapid traverse the time is worked out with, mm/min.</summary>
+    public double RapidFeedRate { get; init; } = 10_000;
+
+    /// <summary>The work offsets are known, so the places of G54, G55 … are where they are drawn.</summary>
+    internal bool WorkOffsetsKnown { get; init; }
+
+    /// <summary>Where the zero of G54 is in machine coordinates, when it is set.</summary>
+    internal Vec3? WorkZero { get; init; }
+
+    /// <summary>Where "home in Z" is drawn.</summary>
+    internal double? HomeHeight { get; init; }
 
     /// <summary>The program split into tool runs, in order (a tool used twice appears twice).</summary>
     public IReadOnlyList<Operation> Operations { get; }

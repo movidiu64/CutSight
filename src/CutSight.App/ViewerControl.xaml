@@ -426,6 +426,7 @@
                                     <MenuItem Style="{StaticResource BarMenuItem}" Header="Charmilles Robofil, ISO" local:BarMenu.Icon="{StaticResource IconWire}" local:BarMenu.Detail="2020 / 4020 / 6020" IsCheckable="True" Tag="charmilles-wire" Click="ControlMenuItem_Click" />
                                     <MenuItem Style="{StaticResource BarMenuItem}" Header="Fanuc ROBOCUT" local:BarMenu.Icon="{StaticResource IconWire}" IsCheckable="True" Tag="fanuc-wire" Click="ControlMenuItem_Click" />
                                     <Separator Style="{StaticResource BarMenuSeparator}" />
+                                    <MenuItem Style="{StaticResource BarMenuItem}" Header="{l:T 'Machines…'}" local:BarMenu.Icon="{StaticResource IconMachine}" local:BarMenu.Detail="{l:T 'Travels, spindle, control; saved by name'}" Click="MachinesItem_Click" />
                                     <MenuItem Style="{StaticResource BarMenuItem}" Header="{l:T 'Machine setup…'}" local:BarMenu.Icon="{StaticResource IconSetup}" local:BarMenu.Detail="{l:T 'Work offsets, compensation, wire'}" Click="SetupItem_Click" />
                                 </ContextMenu>
                             </Button.ContextMenu>
@@ -658,6 +659,12 @@
                                     </StackPanel>
                                 </Border>
                             </Popup>
+                            <Popup x:Name="MachinePopup" StaysOpen="False" Opened="Machines_Opened"
+                                   PlacementTarget="{Binding ElementName=ControlMenuButton}" Placement="Bottom" AllowsTransparency="True">
+                                <Border Style="{StaticResource BarCard}">
+                                    <local:MachineCard x:Name="MachineCard" />
+                                </Border>
+                            </Popup>
                             <Popup x:Name="SetupPopup" StaysOpen="False" Opened="Setup_Opened"
                                    PlacementTarget="{Binding ElementName=ControlMenuButton}" Placement="Bottom" AllowsTransparency="True">
                                 <Border Style="{StaticResource BarCard}">
@@ -743,18 +750,6 @@
                                         <TextBlock Text="{l:T 'Known speeds, if any. P3 F2: average with 3 passes. C001 F2.5 (Fanuc S1 F2.5): one condition.'}" FontSize="11" TextWrapping="Wrap" Margin="0,4,0,0" />
                                         <TextBox x:Name="WireRatesBox" Margin="0,2,0,2"
                                                  ToolTip="{l:T 'Several can be given: P1 F4  P2 F2.5  P3 F2. Contours and conditions that are not here use the feed above.'}" />
-                                        <TextBlock Text="{l:T 'Guides of the wire, in mm from the table. With the travel of U / V and the largest angle, a warning shows where a taper needs more.'}"
-                                                   FontSize="11" Opacity="0.7" TextWrapping="Wrap" Margin="0,8,0,4" />
-                                        <UniformGrid Columns="2">
-                                            <TextBlock Text="{l:T 'Up to the upper guide (mm)'}" FontSize="11" />
-                                            <TextBlock Text="{l:T 'Down to the lower guide (mm)'}" FontSize="11" />
-                                            <TextBox x:Name="UpperGuideBox" Margin="0,2,6,4" ToolTip="{l:T 'TABLE TO UPPER on Sodick'}" />
-                                            <TextBox x:Name="LowerGuideBox" Margin="0,2,0,4" ToolTip="{l:T 'TABLE TO LOWER on Sodick, without a sign'}" />
-                                            <TextBlock Text="{l:T 'U / V travel, each side (mm)'}" FontSize="11" />
-                                            <TextBlock Text="{l:T 'Largest angle (°)'}" FontSize="11" />
-                                            <TextBox x:Name="WireTravelBox" Margin="0,2,6,2" />
-                                            <TextBox x:Name="WireAngleBox" Margin="0,2,0,2" ToolTip="{l:T 'What the guides and nozzles of the machine take'}" />
-                                        </UniformGrid>
                                         <TextBlock x:Name="SetupError" Foreground="#FF6B6B" FontSize="11" TextWrapping="Wrap" Margin="0,6,0,0"
                                                    Visibility="Collapsed" />
                                         <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,10,0,0">

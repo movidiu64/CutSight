@@ -75,7 +75,7 @@ public partial class ViewerControl
             string largest = T($"Largest angle {lean.Angle.Value:0.##}° (line {lean.Angle.Line + 1})");
             string travel = $"U {L(lean.U.Value)} · V {L(lean.V.Value)} {UnitName}";
             WireLeanText.Text = largest + Environment.NewLine + (lean.Estimated
-                ? T($"{travel}, estimated: set the guides in Machine setup")
+                ? T($"{travel}, estimated: set the guides in Machines")
                 : T($"{travel}, with {L(lean.Span)} {UnitName} between the guides"));
         }
         WireContours.ItemsSource = contours.Select(c => new

@@ -26,6 +26,8 @@ public partial class ViewerControl
             var window = new Window { Width = 1500, Height = 900, Content = viewer, WindowStartupLocation = WindowStartupLocation.CenterScreen };
             window.Show();
             await viewer.SavePictures(folder);
+            if (file is not null)
+                await viewer.TrySwitching(Path.GetDirectoryName(Path.GetFullPath(file))!);
             window.Close();
             await viewer.DisposeAsync();
             result = 0;
@@ -57,7 +59,7 @@ public partial class ViewerControl
             await Save(menu, "menu-" + name);
             menu.IsOpen = false;
         }
-        foreach (var (name, popup) in new[] { ("settings", SettingsPopup), ("stock", StockPopup), ("machine", SetupPopup), ("dxf", DxfPopup) })
+        foreach (var (name, popup) in new[] { ("settings", SettingsPopup), ("stock", StockPopup), ("machine", SetupPopup), ("machines", MachinePopup), ("dxf", DxfPopup) })
         {
             popup.IsOpen = true;
             await Save((FrameworkElement)popup.Child, "card-" + name);
@@ -117,6 +119,37 @@ public partial class ViewerControl
             if (what.ActualWidth == 0 || what.ActualHeight == 0)
                 throw new InvalidOperationException($"{name} has no size");
             await File.WriteAllBytesAsync(Path.Combine(folder, name + ".png"), Png(PictureOf(what)));
+        }
+    }
+
+    /// <summary>
+    /// From each program of a folder to the next, as when another document is chosen in Notepad++: at the end of its
+    /// simulation, with its last operation chosen. Nothing may still look for the program before. A mistake ends the run (see App).
+    /// </summary>
+    private async Task TrySwitching(string folder)
+    {
+        var programs = Directory.GetFiles(folder, "*.nc").Order(StringComparer.OrdinalIgnoreCase).ToList();
+        foreach (bool playing in new[] { true, false })
+        {
+            foreach (string program in programs.Concat(programs.AsEnumerable().Reverse()))
+            {
+                if (playing)
+                    JumpTo(_timeline.TotalSeconds);
+                else if (_toolpath.Operations.Count > 0)
+                    HighlightLine(_toolpath.Operations[^1].StartLine, fromEditor: true);
+                await OpenAndWait(program);
+            }
+        }
+
+        async Task OpenAndWait(string program)
+        {
+            OpenProgram(program);
+            _editorRevision = 1; // as if it came from the editor
+            for (int i = 0; i < 100 && _parseCancel is not null; i++)
+                await Task.Delay(50);
+            await Task.Delay(50);
+            if (_path != program || OperationsList.Items.Count != _toolpath.Operations.Count || _currentOperation >= _toolpath.Operations.Count)
+                throw new InvalidOperationException($"{Path.GetFileName(program)} is not shown after the program before it");
         }
     }
 

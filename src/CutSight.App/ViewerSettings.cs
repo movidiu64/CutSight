@@ -2,6 +2,7 @@ using System.IO;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using CutSight.App.Rendering;
+using CutSight.Core.Machines;
 using CutSight.Core.Updates;
 using CutSight.Core.Wire;
 
@@ -93,8 +94,15 @@ internal sealed class ViewerSettings
     /// <summary>Wire speeds by cutting condition (C001, S1) or, on average, by number of passes (P3), mm/min.</summary>
     public Dictionary<string, double>? WireRates { get; set; }
 
-    /// <summary>The guides of the wire machine, the travel of U / V and the largest angle, mm and degrees.</summary>
+    /// <summary>Only read: now part of a machine in <see cref="Machines"/>.</summary>
     public WireMachine? WireMachine { get; set; }
+
+    /// <summary>The machines saved by the user.</summary>
+    public List<MachineProfile>? Machines { get; set; }
+
+    /// <summary>Names of the machines in use, own ones or templates.</summary>
+    public string? MillingMachine { get; set; }
+    public string? WireEdmMachine { get; set; }
 
     /// <summary>Stock grid: cells along the longer side (see <see cref="CutSight.Core.Machining.StockGrid"/>), or 0 for what the program needs.</summary>
     public int StockCells { get; set; }

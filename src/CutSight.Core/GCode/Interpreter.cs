@@ -74,6 +74,13 @@ public sealed record InterpreterOptions
     /// <summary>Where the guides of the wire are, and how far U and V and the angle go.</summary>
     public Wire.WireMachine WireMachine { get; init; } = new();
 
+    /// <summary>The machine that milling programs run on, and the one for wire EDM.</summary>
+    public Machines.MachineProfile? MillingMachine { get; init; }
+    public Machines.MachineProfile? WireEdmMachine { get; init; }
+
+    /// <summary>The machines a program can name in a CUTSIGHT MACHINE comment.</summary>
+    public IReadOnlyList<Machines.MachineProfile> Machines { get; init; } = [];
+
     /// <summary>Tool table: overrides what is read from the program's comments.</summary>
     public IReadOnlyDictionary<int, ToolDefinition> Tools { get; init; } = new Dictionary<int, ToolDefinition>();
 
@@ -180,7 +187,11 @@ public sealed partial class Interpreter
         _options = settings?.Apply(_given) ?? _given;
         var state = new State(_options) { Settings = settings };
         if (settings is not null)
+        {
             state.Diagnostics.AddRange(settings.Messages);
+            if (settings.MachineMessage(_given) is { } about)
+                state.Diagnostics.Add(about);
+        }
         WireSetup WithHeight(WireSetup wire) => settings?.WithHeight(wire) ?? wire;
         // A Klartext program can only be a Heidenhain one, whatever control is chosen.
         var role = HeidenhainKlartext.StartLine(lines) is null ? KlartextRole.Program : KlartextPrograms.RoleOf(lines);
@@ -195,11 +206,18 @@ public sealed partial class Interpreter
         if (ReferenceEquals(_options.Dialect, Dialect.Generic)
             && ((_options.Machine == MachineKind.WireEdm && (_dialect.CharmillesWire || _dialect.FanucWire)) || (_options.Machine == MachineKind.Mill && _dialect.FanucWire)))
             _dialect = Dialect.Generic; // Sodick wire, or a mill, chosen for this file: not read as another wire control
+        // Nothing in the program says which control it is for: then it is the one of the machine.
+        bool machineControl = klartext is null && ReferenceEquals(_options.Dialect, Dialect.Generic) && ReferenceEquals(_dialect, Dialect.Generic)
+            && _options.Machine != MachineKind.WireEdm && _options.MillingMachine is { Wire: false, Control: string chosen }
+            && ControlCatalog.All.TryGetValue(chosen, out var ofMachine) && ofMachine.Machine == MachineKind.Mill
+            && (_options.Machine == MachineKind.Mill || !WireEdmDialect.Detect(lines));
+        if (machineControl)
+            _dialect = ControlCatalog.All[_options.MillingMachine!.Control!].Dialect;
         _numbersWithoutPointAreIncrements = _dialect.CharmillesWire ? CharmillesImplicitPoint(lines) : _dialect.NumbersWithoutPointAreIncrements;
         if (klartext is not null || !ReferenceEquals(_dialect, _options.Dialect))
         {
             string control = klartext is not null ? "Heidenhain Klartext" : _dialect.Name;
-            state.Info(0, $"Read as {control}.");
+            state.Info(0, machineControl ? (LocalText)$"Read as {control}, the control of {_options.MillingMachine!.Name}." : $"Read as {control}.");
         }
         state.ArcCenterAbsolute = _dialect.ArcCentersAbsolute;
         _heidenhain = _dialect.HeidenhainCycles ? HeidenhainIsoReader.Read(lines) : null;
@@ -751,6 +769,7 @@ public sealed partial class Interpreter
         }
         if (state.Fanuc && state.Wire is not null && state.RegisterOverrides.Count > 0)
             state.Wire = state.Wire with { Offsets = state.RegisterOverrides.ToDictionary(r => r.Key, r => new WireOffset(r.Key, r.Value, null)) };
+        double rapid = (state.IsWire ? _options.WireEdmMachine : _options.MillingMachine)?.Rapid ?? _options.RapidFeedRate;
         var toolpath = Finished();
         if (state.IsWire)
         {
@@ -769,13 +788,20 @@ public sealed partial class Interpreter
             state.Diagnostics.AddRange(Wire.WirePasses.Find(toolpath).SelectMany(s => s.Notes).Where(n => n.Severity == DiagnosticSeverity.Warning));
             state.Diagnostics.AddRange(Wire.WireLean.Check(toolpath).ToList());
         }
+        if (Machines.MachineCheck.Find(toolpath) is { } fit)
+            state.Diagnostics.AddRange(fit.Messages);
 
-        Toolpath Finished() => new(toolCentre, state.Diagnostics, ownLines, _options.RapidFeedRate, state.Moves, tools, state.ToolChanges, state.Wire, state.Dwells, taperPath)
+        Toolpath Finished() => new(toolCentre, state.Diagnostics, ownLines, rapid, state.Moves, tools, state.ToolChanges, state.Wire, state.Dwells, taperPath)
         {
             InchUnits = inch,
             Blank = state.Blank,
             Settings = settings,
-            WireMachine = _options.WireMachine,
+            WireMachine = _options.WireMachine.Or(state.IsWire ? _options.WireEdmMachine?.Guides ?? new() : new()),
+            Machine = state.IsWire ? _options.WireEdmMachine : _options.MillingMachine,
+            RapidFeedRate = rapid,
+            WorkOffsetsKnown = state.WorkOffsetsKnown,
+            WorkZero = state.WorkZero,
+            HomeHeight = state.SafeZ,
             Dialect = _dialect,
             Modes = state.Modes.Count == state.Moves.Count ? state.Modes : [],
         };
@@ -3886,6 +3912,9 @@ public sealed partial class Interpreter
         public List<ModalState> Modes { get; } = new();
 
         public bool WorkOffsetsKnown => WorkTable.Count > 0;
+
+        /// <summary>The zero of G54 on the machine, whose coordinates everything is drawn in; all zeros say that nobody set it.</summary>
+        public Vec3? WorkZero => (_drawnG54 ?? WorkTable.GetValueOrDefault(54)) is var zero && zero != Vec3.Zero ? zero : null;
 
         /// <summary>Works out the shift again; the machine stays where it is, so the position in program coordinates moves the other way.</summary>
         public void UpdateShift()

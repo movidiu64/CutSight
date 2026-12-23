@@ -95,7 +95,7 @@ public sealed record WireLean(WirePeak Angle, WirePeak U, WirePeak V, double Spa
                     continue;
                 var (first, count) = Over(s => Math.Abs(part(s)) * lean.Span, travel + 1e-3);
                 yield return Warn(peak.Line, lean.Estimated
-                    ? $"{axis} needs about {peak.Value * scale:0.###} {unit} here, more than the {travel * scale:0.###} {unit} it travels to each side (lines over it: {count}, from line {first + 1}). Estimated for guides {lean.Span * scale:0.###} {unit} apart: set their heights in Machine setup."
+                    ? $"{axis} needs about {peak.Value * scale:0.###} {unit} here, more than the {travel * scale:0.###} {unit} it travels to each side (lines over it: {count}, from line {first + 1}). Estimated for guides {lean.Span * scale:0.###} {unit} apart: set their heights in Machines."
                     : (LocalText)$"{axis} needs {peak.Value * scale:0.###} {unit} here, more than the {travel * scale:0.###} {unit} it travels to each side (lines over it: {count}, from line {first + 1}).");
             }
         }

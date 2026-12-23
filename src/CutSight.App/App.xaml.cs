@@ -108,6 +108,15 @@ public partial class App : Application
         if (pictures is not null)
         {
             ShutdownMode = ShutdownMode.OnExplicitShutdown;
+            // Nobody is there to read a message box: the error goes into the folder and ends the run.
+            DispatcherUnhandledException -= OnUnhandledException;
+            DispatcherUnhandledException += (_, error) =>
+            {
+                error.Handled = true;
+                Directory.CreateDirectory(pictures);
+                File.WriteAllText(Path.Combine(pictures, "error.txt"), error.Exception.ToString());
+                Shutdown(1);
+            };
             ViewerControl.SavePictures(file, pictures, language);
             return;
         }

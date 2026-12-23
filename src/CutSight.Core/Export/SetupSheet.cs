@@ -434,6 +434,7 @@ public sealed partial class SetupSheet
         }
         if (!_toolpath.Dialect.HeidenhainCycles) // a datum there, set at the machine
             Fact(T("Work offset"), string.Join(", ", _toolpath.ProgrammedMoves.Select(m => _toolpath.ModeOf(m)?.WorkName).OfType<string>().Distinct().Take(12)));
+        Fact(T("Machine"), _toolpath.Machine?.Name);
         Fact(T("Control"), _source.Control);
         Fact(T("Units"), _toolpath.InchUnits ? "inch" : "mm");
         if (_toolpath.IsWireEdm)
