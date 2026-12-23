@@ -31,7 +31,7 @@ An AI program on the same computer, such as Claude Desktop or Claude Code, can u
 | `program_lines` | The text of the program, also what is not saved yet in Notepad++ |
 | `operations` | The operations with tool, lines, time and lengths |
 | `simulate` | Puts the tool at a line, a time, the start or the end, or one move further or back |
-| `show` | The view (top, front, …), direction, zoom, stock on or off |
+| `show` | The view (top, front, …), direction, zoom, stock on or off, a section across X, Y or Z, the path of one operation only |
 | `measure_program` | What a line describes: start, end, length, angle, radius, diameter, centre; or the distance between two lines |
 | `holes` | Where a tool goes straight down: X, Y, depth, and each tool that goes there |
 | `measure_stock` | The stock at X, Y: its height and depth there, the width of the pocket, slot or wall, the diameter of a round hole or boss |

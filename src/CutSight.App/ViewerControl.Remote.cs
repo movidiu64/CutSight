@@ -441,6 +441,14 @@ public partial class ViewerControl
             StockCheck_Click(this, new RoutedEventArgs());
             await WhenReady();
         }
+        if (SectionForTool(request) is { } problem)
+            return RemoteAnswer.Fail(problem);
+        if (request.Whole("operation") is int operation)
+        {
+            if (operation != 0 && _toolpath.Operations.All(o => o.Number != operation))
+                return RemoteAnswer.Fail($"There is no operation {operation}. The tool operations lists them.");
+            ShowOnlyOperation(operation == 0 ? null : operation);
+        }
         if (request.Text("view") is not null)
             Fit();
         View.InvalidateVisual();
@@ -452,7 +460,50 @@ public partial class ViewerControl
             View.InvalidateVisual();
         }
         return new RemoteAnswer(string.Create(CultureInfo.InvariantCulture,
-            $"Seen from turn {_camera.Yaw / degree:0.#}°, tilt {_camera.Pitch / degree:0.#}°; stock {(StockCheck.IsChecked == true ? "shown" : "hidden")}."));
+            $"Seen from turn {_camera.Yaw / degree:0.#}°, tilt {_camera.Pitch / degree:0.#}°; stock {(StockCheck.IsChecked == true ? "shown" : "hidden")}; section {SectionText()}; ")
+            + (_renderer.HiddenOperations.Count == 0 ? "all operations shown." : $"{_renderer.HiddenOperations.Count} of {_toolpath.Operations.Count} operations hidden."));
+    }
+
+    /// <summary>Sets the section as a tool asks for it; returns why not.</summary>
+    private string? SectionForTool(RemoteRequest request)
+    {
+        var (section, at, flip) = (request.Text("section"), request.Number("section_at"), request.Flag("section_flip"));
+        if (section is null && at is null && flip is null)
+            return null;
+        if (section == "off")
+        {
+            SectionButton.IsChecked = false;
+            SectionChanged(this, new RoutedEventArgs());
+            return null;
+        }
+        if (section is null && SectionButton.IsChecked != true)
+            return "There is no section yet: give section too, x, y or z.";
+        int axis = section switch { null => SectionAxis.SelectedIndex, "x" => 0, "y" => 1, "z" => 2, _ => -1 };
+        if (axis < 0)
+            return "A section is across x, y or z, or off.";
+        if (SectionSpan(axis) is not var (min, max))
+            return "There is nothing to cut across that axis.";
+        if (at is double level && (level < min || level > max))
+            return string.Create(CultureInfo.InvariantCulture, $"The section can be from {"XYZ"[axis]}{min:0.###} to {"XYZ"[axis]}{max:0.###}.");
+        SectionButton.IsChecked = true;
+        SectionAxis.SelectedIndex = axis;
+        if (at is double place)
+            SectionPosition.Value = (place - min) / (max - min);
+        else if (section is not null)
+            SectionPosition.Value = 0.5;
+        if (flip is bool other)
+            SectionReverse.IsChecked = other;
+        SectionChanged(this, new RoutedEventArgs());
+        return null;
+    }
+
+    private string SectionText()
+    {
+        int axis = SectionAxis.SelectedIndex;
+        if (SectionButton.IsChecked != true || SectionSpan(axis) is not var (min, max))
+            return "off";
+        return string.Create(CultureInfo.InvariantCulture,
+            $"at {"XYZ"[axis]}{min + (max - min) * SectionPosition.Value:0.###}{(SectionReverse.IsChecked == true ? ", flipped" : "")}");
     }
 
     private RemoteAnswer NotDrawn => RemoteAnswer.Fail(View.ActualWidth < 1 || View.ActualHeight < 1

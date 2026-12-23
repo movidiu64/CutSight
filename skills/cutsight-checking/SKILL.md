@@ -18,7 +18,7 @@ CutSight reads the program and cuts a stock with it. You read what it found, com
 4. `program_lines` around what looks odd. Read the lines before you explain them.
 5. `simulate` to the lines that matter. It returns the state of the machine there: position, feed, tool, offsets.
 6. Sizes that the person or the drawing names: `holes` for positions and depths, `measure_program` for contours, `measure_stock` for what is really cut there (depth, width, diameter). With a model or an older program at hand, `compare`.
-7. `show`, then `screenshot`, to see the shape. From above for contours, from the front for depths.
+7. `show`, then `screenshot`, to see the shape. From above for contours, from the front for depths, with a `section` for what is inside, with one `operation` when paths cover each other.
 
 ## What to rely on
 

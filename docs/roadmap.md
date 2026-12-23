@@ -144,8 +144,7 @@ wire leaning with taper in the stock, comparison with an STL part, error / warni
 **Other ideas**
 - ✅ Updates from inside the viewer, finished versions or test builds.
 - ✅ Tools for AI programs on the same computer (MCP): see [ai-tools.md](ai-tools.md).
-- ✅ Tools for AI programs that answer in numbers: sizes on the program and on the stock, holes, the comparison with a part or another program.
-- Tools for AI programs for the view, next: a section, one operation only.
+- ✅ Tools for AI programs that answer in numbers: sizes on the program and on the stock, holes, the comparison with a part or another program; and for the view, a section and one operation only.
 - ✅ Setup sheet (PDF): picture, stock, tools, operations or wire passes, time, open problems.
 - · The operations on the time slider: a piece in the colour of each, tool changes marked, name, tool and time under the mouse.
 - · A warning for cutting with the spindle stopped, turning the wrong way for the tool, or without S.
