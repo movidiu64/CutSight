@@ -67,6 +67,24 @@ public partial class RandomProgramTests
         }
     }
 
+    /// <summary>Two shapes, one on each face, in the ways the controls have. Both paths of the wire are beside their own shape.</summary>
+    [Theory]
+    [InlineData("sodick-wire", WireShapes.Way.SodickBoth)]
+    [InlineData("sodick-wire", WireShapes.Way.SodickUV)]
+    [InlineData("fanuc-wire", WireShapes.Way.Fanuc)]
+    [InlineData("charmilles-wire", WireShapes.Way.CharmillesUV)]
+    [InlineData("charmilles-wire", WireShapes.Way.CharmillesTwist)]
+    internal void Wire_is_beside_both_shapes(string control, WireShapes.Way way)
+    {
+        for (int number = 0; number < Parts; number++)
+        {
+            var part = WireShapes.Random(number, way);
+            var path = Run(part.Program, control);
+            string? wrong = WrongMessage(path) ?? part.Wrong(path);
+            Assert.True(wrong is null, $"Part {number}, {control}: {wrong}\n\n{part.Program}");
+        }
+    }
+
     private static PartWriter WriterOf(string control, bool klartext) => control switch
     {
         "fanuc" => new FanucWriter(),
