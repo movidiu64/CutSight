@@ -316,7 +316,7 @@ public static class PathTransform
         private double Number(string text)
         {
             double value = double.Parse(text, NumberStyles.Float, CultureInfo.InvariantCulture);
-            return !text.Contains('.') && _dialect.NumbersWithoutPointAreIncrements ? value * _dialect.LeastIncrementMetric : value;
+            return !text.Contains('.') && _dialect.NumbersWithoutPointAreIncrements ? value * (path.InchUnits ? _dialect.LeastIncrementInch : _dialect.LeastIncrementMetric) : value;
         }
 
         /// <summary>A number in the style of the one that was there: its sign, its point, at least its digits.</summary>

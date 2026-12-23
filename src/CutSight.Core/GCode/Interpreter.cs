@@ -22,6 +22,9 @@ public sealed record InterpreterOptions
     /// </summary>
     public Vec3? InitialPosition { get; init; }
 
+    /// <summary>Where "machine home in Z" is drawn, mm; null takes it from the highest Z of the program. For comparing two forms of a program.</summary>
+    internal double? HomeHeight { get; init; }
+
     /// <summary>
     /// Cutter radius (mm) per D offset number, as set on the machine. Used for G41/G42 when the
     /// program does not set the offset itself (G10 L12).
@@ -213,7 +216,7 @@ public sealed partial class Interpreter
         state.Inch = inch;
         if (_heidenhain is { BlankMin: { } blankMin, BlankMax: { } blankMax })
             state.SetBlank(0, "G30 / G31", blankMin * (inch ? 25.4 : 1), blankMax * (inch ? 25.4 : 1));
-        state.SafeZ = SafeHeight(lines, inch);
+        state.SafeZ = _options.HomeHeight ?? SafeHeight(lines, inch);
 
         if (_dialect.CharmillesWire && _options.Machine != MachineKind.Mill)
         {

@@ -132,7 +132,7 @@ wire leaning with taper in the stock, comparison with an STL part, error / warni
 - ✅ Renumber / remove N, R ↔ IJK, shift of the origin, each with a preview, a check that the path stays the same, and undo.
 - ✅ Tidy spacing; mirror, rotate and scale in X and Y, refused when a variable, a cycle or a turned zero makes the
   result uncertain (a mirror also swaps climb and conventional milling).
-- ☆ G90 ↔ G91, mm ↔ inch.
+- ✅ G90 ↔ G91, mm ↔ inch, for milling programs without subprograms (G90 / G91) or variables.
 - · Reverse a contour.
 - · Extract one operation to a new document.
 

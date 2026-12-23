@@ -10,7 +10,7 @@ using CutSight.Core.Geometry;
 namespace CutSight.App;
 
 /// <summary>The tools of the Edit menu.</summary>
-public enum EditTool { Number, RemoveNumbers, Spaces, ToCentres, ToRadius, Shift, Mirror, Rotate, Scale }
+public enum EditTool { Number, RemoveNumbers, Spaces, ToCentres, ToRadius, Distances, Units, Shift, Mirror, Rotate, Scale }
 
 /// <summary>
 /// One editing tool: its settings, the lines it would change (as they are, as they would be) and why some stay.
@@ -54,12 +54,14 @@ public partial class EditCard : UserControl
             EditTool.ToCentres => "IconArcCentre",
             EditTool.ToRadius => "IconArcRadius",
             EditTool.Spaces => "IconSpaces",
+            EditTool.Distances => "IconDistances",
+            EditTool.Units => "IconUnits",
             EditTool.Mirror => "IconMirror",
             EditTool.Rotate => "IconRotate",
             EditTool.Scale => "IconScale",
             _ => "IconShift",
         });
-        foreach (var (panel, of) in new (WrapPanel, EditTool)[] { (NumberOptions, EditTool.Number), (SpaceOptions, EditTool.Spaces), (ShiftOptions, EditTool.Shift),
+        foreach (var (panel, of) in new (WrapPanel, EditTool)[] { (NumberOptions, EditTool.Number), (SpaceOptions, EditTool.Spaces), (DistanceOptions, EditTool.Distances), (ShiftOptions, EditTool.Shift),
                      (MirrorOptions, EditTool.Mirror), (RotateOptions, EditTool.Rotate), (ScaleOptions, EditTool.Scale) })
             panel.Visibility = tool == of ? Visibility.Visible : Visibility.Collapsed;
         // A change of the path is not done twice by mistake.
@@ -97,6 +99,8 @@ public partial class EditCard : UserControl
             EditTool.ToCentres => "Arcs with R to I J K",
             EditTool.ToRadius => "Arcs with I J K to R",
             EditTool.Spaces => "Tidy the spaces",
+            EditTool.Distances => "Places and distances (G90 / G91)",
+            EditTool.Units => "Millimetres and inches",
             EditTool.Mirror => "Mirror the program",
             EditTool.Rotate => "Rotate the program",
             EditTool.Scale => "Scale the program",
@@ -109,6 +113,8 @@ public partial class EditCard : UserControl
             EditTool.ToCentres => "The radius is replaced by the centre of the arc.",
             EditTool.ToRadius => "The centre is replaced by the radius. Half and full circles keep their centre: a radius does not hold them safely.",
             EditTool.Spaces => "Comments, macros and lines with a formula are left as they are.",
+            EditTool.Distances => "Drilling cycles and lines after a tool change stay as they are; G90 and G91 are written where the way changes.",
+            EditTool.Units => "G21 becomes G20, or back. Lengths, feeds and the tool sizes in comments follow. The offsets on the control are not touched.",
             EditTool.Mirror => "About the zero of the program. Arcs run the other way and G41 becomes G42: climb milling becomes conventional.",
             EditTool.Rotate => "About the zero of the program, in X and Y. Depths, tools and feeds stay.",
             EditTool.Scale => "From the zero of the program, in X and Y only. Depths, tools and feeds stay.",
@@ -155,6 +161,10 @@ public partial class EditCard : UserControl
             case EditTool.Spaces:
                 bool blanks = SpaceKind.SelectedIndex == 0;
                 return (text, options) => Spacing.Run(text, blanks, options);
+            case EditTool.Distances:
+                return DistanceKind.SelectedIndex == 0 ? DistanceForm.ToIncremental : DistanceForm.ToAbsolute;
+            case EditTool.Units:
+                return UnitForm.Swap;
             case EditTool.Mirror:
                 bool alongX = MirrorAxis.SelectedIndex == 0;
                 return (text, options) => PathTransform.Mirror(text, alongX, options);
@@ -225,6 +235,7 @@ public partial class EditCard : UserControl
             LocalText path = Tool switch
             {
                 EditTool.Shift => "the path was compared move by move: the same, only shifted",
+                EditTool.Units => "the path was compared move by move: the same, but for the rounding",
                 EditTool.Mirror => "the path was compared move by move: the same, only mirrored",
                 EditTool.Rotate => "the path was compared move by move: the same, only turned",
                 EditTool.Scale => "the path was compared move by move: the same, only scaled",
@@ -272,7 +283,7 @@ public partial class EditCard : UserControl
 
     private void Card_PreviewKeyDown(object sender, KeyEventArgs e)
     {
-        if (e.Key == Key.Escape && !NumberLines.IsDropDownOpen && !SpaceKind.IsDropDownOpen && !MirrorAxis.IsDropDownOpen)
+        if (e.Key == Key.Escape && !NumberLines.IsDropDownOpen && !SpaceKind.IsDropDownOpen && !MirrorAxis.IsDropDownOpen && !DistanceKind.IsDropDownOpen)
         {
             e.Handled = true;
             Close();

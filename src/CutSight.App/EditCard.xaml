@@ -43,6 +43,12 @@
                     <ComboBoxItem Content="{l:T 'No spaces: a shorter program'}" />
                 </ComboBox>
             </WrapPanel>
+            <WrapPanel x:Name="DistanceOptions" DockPanel.Dock="Top" Margin="0,8,0,0" Visibility="Collapsed">
+                <ComboBox x:Name="DistanceKind" SelectedIndex="0" Margin="0,0,0,4" SelectionChanged="Setting_Changed">
+                    <ComboBoxItem Content="{l:T 'Places (G90) to distances (G91)'}" />
+                    <ComboBoxItem Content="{l:T 'Distances (G91) to places (G90)'}" />
+                </ComboBox>
+            </WrapPanel>
             <WrapPanel x:Name="MirrorOptions" DockPanel.Dock="Top" Margin="0,8,0,0" Visibility="Collapsed">
                 <ComboBox x:Name="MirrorAxis" SelectedIndex="0" Margin="0,0,0,4" SelectionChanged="Setting_Changed">
                     <ComboBoxItem Content="{l:T 'X changes its sign: left and right'}" />

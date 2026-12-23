@@ -436,6 +436,26 @@ msgstr "Interferență la compensarea razei: {0}{1}; scula nu încape aici."
 msgid " (Fanuc alarm PS0041)"
 msgstr " (alarma Fanuc PS0041)"
 
+# ---- DistanceForm.cs
+
+msgid "Klartext has no G90 and G91: there a distance is written IX, IY, IZ."
+msgstr "Klartext nu are G90 și G91: acolo o distanță se scrie IX, IY, IZ."
+
+msgid "This is only done for milling programs of Fanuc, Haas and LinuxCNC."
+msgstr "Merge doar la programe de frezare Fanuc, Haas și LinuxCNC."
+
+msgid "Line {0} calls a subprogram or jumps: such a program is not changed."
+msgstr "Linia {0} apelează un subprogram sau sare: un astfel de program nu este schimbat."
+
+msgid "Stays as it is: a drilling cycle."
+msgstr "Rămâne cum este: un ciclu de găurire."
+
+msgid "Stays as it is: it has a variable or a formula."
+msgstr "Rămâne cum este: are o variabilă sau o formulă."
+
+msgid "Stays as it is: the place before this line is not known."
+msgstr "Rămâne cum este: poziția dinaintea acestei linii nu este știută."
+
 # ---- EditCard.xaml
 
 msgid "Close, change nothing (Esc)"
@@ -464,6 +484,12 @@ msgstr "Un spațiu între cuvinte"
 
 msgid "No spaces: a shorter program"
 msgstr "Fără spații: program mai scurt"
+
+msgid "Places (G90) to distances (G91)"
+msgstr "Poziții (G90) în distanțe (G91)"
+
+msgid "Distances (G91) to places (G90)"
+msgstr "Distanțe (G91) în poziții (G90)"
 
 msgid "X changes its sign: left and right"
 msgstr "X își schimbă semnul: stânga cu dreapta"
@@ -503,6 +529,12 @@ msgstr "Arce cu I J K în R"
 msgid "Tidy the spaces"
 msgstr "Aranjează spațiile"
 
+msgid "Places and distances (G90 / G91)"
+msgstr "Poziții și distanțe (G90 / G91)"
+
+msgid "Millimetres and inches"
+msgstr "Milimetri și inch"
+
 msgid "Mirror the program"
 msgstr "Oglindește programul"
 
@@ -529,6 +561,12 @@ msgstr "Centrul este înlocuit cu raza. Semicercurile și cercurile întregi î�
 
 msgid "Comments, macros and lines with a formula are left as they are."
 msgstr "Comentariile, macro-urile și liniile cu formule rămân cum sunt."
+
+msgid "Drilling cycles and lines after a tool change stay as they are; G90 and G91 are written where the way changes."
+msgstr "Ciclurile de găurire și liniile de după schimbarea sculei rămân cum sunt; G90 și G91 sunt scrise acolo unde se schimbă felul."
+
+msgid "G21 becomes G20, or back. Lengths, feeds and the tool sizes in comments follow. The offsets on the control are not touched."
+msgstr "G21 devine G20 sau invers. Lungimile, avansurile și mărimile sculelor din comentarii se schimbă și ele. Corecțiile din comandă nu sunt atinse."
 
 msgid "About the zero of the program. Arcs run the other way and G41 becomes G42: climb milling becomes conventional."
 msgstr "Față de zeroul programului. Arcele merg în sens invers, iar G41 devine G42: frezarea în sensul avansului devine contra avansului."
@@ -586,6 +624,9 @@ msgstr "{0} {1:linie se schimbă|linii se schimbă|de linii se schimbă}"
 
 msgid "the path was compared move by move: the same, only shifted"
 msgstr "traseul a fost comparat mișcare cu mișcare: este același, doar deplasat"
+
+msgid "the path was compared move by move: the same, but for the rounding"
+msgstr "traseul a fost comparat mișcare cu mișcare: același, în afară de rotunjire"
 
 msgid "the path was compared move by move: the same, only mirrored"
 msgstr "traseul a fost comparat mișcare cu mișcare: același, doar oglindit"
@@ -3093,6 +3134,32 @@ msgstr "Profilul de jos"
 msgid "Upper profile"
 msgstr "Profilul de sus"
 
+# ---- UnitForm.cs
+
+msgid "The program does not say its units: write G21 (mm) or G20 (inch) at its beginning first."
+msgstr "Programul nu își spune unitatea: scrie întâi G21 (mm) sau G20 (inch) la începutul lui."
+
+msgid "The program has both G20 and G21: it is not changed."
+msgstr "Programul are și G20, și G21: nu este schimbat."
+
+msgid "The program is in inches already (G20)."
+msgstr "Programul este deja în inch (G20)."
+
+msgid "The program is in millimetres already (G21)."
+msgstr "Programul este deja în milimetri (G21)."
+
+msgid "Line {0} has a variable or a formula, and nothing says if it is a length: the program is not changed."
+msgstr "Linia {0} are o variabilă sau o formulă și nimic nu spune dacă este o lungime: programul nu este schimbat."
+
+msgid "Line {0} has a macro call, polar coordinates or a scale: not all its numbers are lengths, so the program is not changed."
+msgstr "Linia {0} are un apel de macro, coordonate polare sau o scară: nu toate numerele sunt lungimi, deci programul nu este schimbat."
+
+msgid "T{0}: the size in its comment is not read the same any more: check it."
+msgstr "T{0}: mărimea din comentariul ei nu mai este citită la fel: verific-o."
+
+msgid "Line {0} would not run the same move in the other units (more than {1} mm off, or another feed). {2}"
+msgstr "Linia {0} nu ar face aceeași mișcare în cealaltă unitate (mai mult de {1} mm diferență sau alt avans). {2}"
+
 # ---- UpdateClient.cs
 
 msgid "The downloaded file is not the one of the release."
@@ -3624,8 +3691,8 @@ msgstr "PDF: piesă, semifabricat, scule, operații"
 msgid "File"
 msgstr "Fișier"
 
-msgid "Change the program: numbers, spaces, arcs, origin, mirror, rotate, scale. Every change is shown first, and its path is checked move by move."
-msgstr "Schimbă programul: numere, spații, arce, origine, oglindire, rotire, scalare. Fiecare schimbare este arătată întâi, iar traseul este verificat mișcare cu mișcare."
+msgid "Change the program: numbers, spaces, arcs, G90 / G91, units, origin, mirror, rotate, scale. Every change is shown first, and its path is checked move by move."
+msgstr "Schimbă programul: numere, spații, arce, G90 / G91, unități, origine, oglindire, rotire, scalare. Fiecare schimbare este arătată întâi, iar traseul este verificat mișcare cu mișcare."
 
 msgid "Number the lines…"
 msgstr "Numerotează liniile…"
@@ -3645,8 +3712,8 @@ msgstr "Aranjează spațiile…"
 msgid "One between words, or none"
 msgstr "Unul între cuvinte sau deloc"
 
-msgid "Arcs"
-msgstr "Arce"
+msgid "Way of writing"
+msgstr "Felul de scriere"
 
 msgid "R to I J K"
 msgstr "R în I J K"
@@ -3659,6 +3726,18 @@ msgstr "I J K în R"
 
 msgid "Centre replaced by the radius"
 msgstr "Centrul devine rază"
+
+msgid "G90 and G91…"
+msgstr "G90 și G91…"
+
+msgid "Places to distances, or back"
+msgstr "Poziții în distanțe sau invers"
+
+msgid "mm and inch"
+msgstr "mm și inch"
+
+msgid "G21 to G20, or back"
+msgstr "G21 în G20 sau invers"
 
 msgid "Position"
 msgstr "Poziție"

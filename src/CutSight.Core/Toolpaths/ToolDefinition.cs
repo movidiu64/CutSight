@@ -203,6 +203,11 @@ public sealed record ToolDefinition(
                 : ParseNumber(AnglePattern, comment) ?? (spot ? DefaultSpotAngle : 0));
     }
 
+    /// <summary>The lengths that are read from such a comment, where they stand in it.</summary>
+    internal static IEnumerable<Capture> Sizes(string comment) =>
+        new[] { DiameterPattern, CornerRadiusPattern, FluteLengthPattern, StickOutPattern }
+            .Select(p => p.Match(comment)).Where(m => m.Success).Select(m => (Capture)m.Groups[1]).DistinctBy(c => c.Index);
+
     /// <summary>
     /// The included angle of a chamfer mill or countersink: twice a TAPER= (per side), or the angle
     /// written (45° and less is meant per side: a 45° chamfer), 90° when there is none.

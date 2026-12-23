@@ -253,7 +253,7 @@
                                 </StackPanel>
                             </StackPanel>
                         </Button>
-                        <Button x:Name="EditMenuButton" Style="{StaticResource BarButton}" Click="BarMenu_Click" ToolTip="{l:T 'Change the program: numbers, spaces, arcs, origin, mirror, rotate, scale. Every change is shown first, and its path is checked move by move.'}">
+                        <Button x:Name="EditMenuButton" Style="{StaticResource BarButton}" Click="BarMenu_Click" ToolTip="{l:T 'Change the program: numbers, spaces, arcs, G90 / G91, units, origin, mirror, rotate, scale. Every change is shown first, and its path is checked move by move.'}">
                             <Button.ContextMenu>
                                 <ContextMenu Style="{StaticResource BarMenuStyle}">
                                     <MenuItem Style="{StaticResource BarMenuHeader}" Header="{l:T 'Lines'}" />
@@ -261,9 +261,11 @@
                                     <MenuItem Style="{StaticResource BarMenuItem}" Header="{l:T 'Remove the numbers'}" local:BarMenu.Icon="{StaticResource IconUnnumber}" local:BarMenu.Detail="{l:T 'Kept where a jump goes'}" Tag="RemoveNumbers" Click="EditItem_Click" />
                                     <MenuItem Style="{StaticResource BarMenuItem}" Header="{l:T 'Tidy the spaces…'}" local:BarMenu.Icon="{StaticResource IconSpaces}" local:BarMenu.Detail="{l:T 'One between words, or none'}" Tag="Spaces" Click="EditItem_Click" />
                                     <Separator Style="{StaticResource BarMenuSeparator}" />
-                                    <MenuItem Style="{StaticResource BarMenuHeader}" Header="{l:T 'Arcs'}" />
+                                    <MenuItem Style="{StaticResource BarMenuHeader}" Header="{l:T 'Way of writing'}" />
                                     <MenuItem Style="{StaticResource BarMenuItem}" Header="{l:T 'R to I J K'}" local:BarMenu.Icon="{StaticResource IconArcCentre}" local:BarMenu.Detail="{l:T 'Radius replaced by the centre'}" Tag="ToCentres" Click="EditItem_Click" />
                                     <MenuItem Style="{StaticResource BarMenuItem}" Header="{l:T 'I J K to R'}" local:BarMenu.Icon="{StaticResource IconArcRadius}" local:BarMenu.Detail="{l:T 'Centre replaced by the radius'}" Tag="ToRadius" Click="EditItem_Click" />
+                                    <MenuItem Style="{StaticResource BarMenuItem}" Header="{l:T 'G90 and G91…'}" local:BarMenu.Icon="{StaticResource IconDistances}" local:BarMenu.Detail="{l:T 'Places to distances, or back'}" Tag="Distances" Click="EditItem_Click" />
+                                    <MenuItem Style="{StaticResource BarMenuItem}" Header="{l:T 'mm and inch'}" local:BarMenu.Icon="{StaticResource IconUnits}" local:BarMenu.Detail="{l:T 'G21 to G20, or back'}" Tag="Units" Click="EditItem_Click" />
                                     <Separator Style="{StaticResource BarMenuSeparator}" />
                                     <MenuItem Style="{StaticResource BarMenuHeader}" Header="{l:T 'Position'}" />
                                     <MenuItem Style="{StaticResource BarMenuItem}" Header="{l:T 'Shift the origin…'}" local:BarMenu.Icon="{StaticResource IconShift}" local:BarMenu.Detail="{l:T 'Adds a distance in X, Y, Z'}" Tag="Shift" Click="EditItem_Click" />
