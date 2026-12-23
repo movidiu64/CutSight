@@ -98,10 +98,12 @@
             <TextBox x:Name="StlPath" IsReadOnly="True" />
         </DockPanel>
 
+        <CheckBox x:Name="WriteCheck" Margin="0,10,0,0"
+                  ToolTip="{l:T 'Apply puts the values in a CUTSIGHT comment at the top of the program, or changes the one that is there. After that a number can be changed right in the text. Undo in Notepad++ takes it back; without Notepad++ the file itself is changed. Off: the values are kept in the viewer, for every program without such a comment.'}">
+            <TextBlock Text="{l:T 'Write it in the program'}" TextWrapping="Wrap" />
+        </CheckBox>
         <TextBlock x:Name="ErrorText" Foreground="#FF6B6B" FontSize="11" TextWrapping="Wrap" Margin="0,6,0,0" Visibility="Collapsed" />
         <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,10,0,0">
-            <Button Content="{l:T 'Copy comment'}" Click="Copy_Click" Margin="0,0,6,0" Padding="8,3"
-                    ToolTip="{l:T 'Copies the vise and the clamps as comments for the program, e.g. (CUTSIGHT VISE Y Z-12 W150 T40). Pasted in the program, they hold for that program wherever it is opened.'}" />
             <Button Content="{l:T 'Apply'}" Style="{DynamicResource AccentButtonStyle}" Click="Apply_Click" Padding="12,3" IsDefault="True" />
         </StackPanel>
     </StackPanel>

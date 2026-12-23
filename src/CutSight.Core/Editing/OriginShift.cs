@@ -28,7 +28,9 @@ public static class OriginShift
     private static readonly Regex KlartextPlaces = new(@"^\s*/?\s*\d*\s*/?\s*(?:L|C|CC|CR|CT|APPR|DEP|BLK\s+FORM|PATTERN\s+DEF)(?![A-Z])", Options);
     private static readonly Regex KlartextCycle = new(@"^\s*\d*\s*(?:CYCL\s+DEF\s+(?<number>\d+)|PLANE(?<plane>))", Options);
 
-    private static readonly Regex StockComment = new(@"(?<=CUTSIGHT[\s:]+STOCK\b)[^();]*", Options);
+    private static readonly Regex StockComment = new(@"(?<=CUTSIGHT[\s:]+(?:STOCK|CLAMP)\b)[^();]*", Options);
+    private static readonly Regex ViseComment = new(@"(?<=CUTSIGHT[\s:]+VISE\s+(?<along>[XY])\s)[^();]*", Options);
+    private static readonly Regex ViseWord = new(@"(?<![A-Z])(?<letter>[ZC])\s*" + Value, Options);
 
     /// <param name="shift">What is added to X, Y and Z, in the program's units.</param>
     public static ProgramEdit Run(string program, Vec3 shift, InterpreterOptions? options = null)
@@ -49,7 +51,12 @@ public static class OriginShift
         for (int i = 0; i < after.Length; i++)
         {
             if (after[i].Contains("CUTSIGHT", StringComparison.OrdinalIgnoreCase))
+            {
                 after[i] = StockComment.Replace(after[i], m => KlartextWord.Replace(m.Value, w => Shifted(w, shift, path.Dialect)));
+                // C is the middle of the jaws along the side of the stock.
+                after[i] = ViseComment.Replace(after[i], m => ViseWord.Replace(m.Value, w => Shifted(w,
+                    w.Groups["letter"].Value is "Z" or "z" ? shift.Z : m.Groups["along"].Value is "X" or "x" ? shift.Y : shift.X, path.Dialect)));
+            }
         }
 
         double unit = path.InchUnits ? 25.4 : 1;
@@ -154,9 +161,10 @@ public static class OriginShift
 
     private static double Along(Vec3 v, char axis) => char.ToUpperInvariant(axis) switch { 'X' => v.X, 'Y' => v.Y, _ => v.Z };
 
-    private static string Shifted(Match word, Vec3 shift, Dialect dialect)
+    private static string Shifted(Match word, Vec3 shift, Dialect dialect) => Shifted(word, Along(shift, word.Groups["letter"].Value[0]), dialect);
+
+    private static string Shifted(Match word, double by, Dialect dialect)
     {
-        double by = Along(shift, word.Groups["letter"].Value[0]);
         var value = word.Groups["value"];
         return by == 0 ? word.Value : word.Value[..(value.Index - word.Index)] + Add(value.Value, by, dialect with { NumbersWithoutPointAreIncrements = false }, inComment: true);
     }

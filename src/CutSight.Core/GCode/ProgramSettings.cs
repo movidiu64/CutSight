@@ -18,7 +18,7 @@ public sealed class ProgramSettings
     private const string Keyword = "CUTSIGHT";
 
     /// <summary>In parentheses, after a semicolon, or in a Klartext structure line (<c>* - CUTSIGHT …</c>).</summary>
-    private static readonly Regex Comment = new(
+    internal static readonly Regex Comment = new(
         @"\(\s*CUTSIGHT\b[\s:]*(?<text>[^()]*)\)?|(?:;|\*\s*-)\s*CUTSIGHT\b[\s:]*(?<text>.*)$", Options);
 
     private static readonly Regex Entry = new(@"^(?<key>STOCK|VISE|CLAMP|CONTROL|MACHINE|WIRE|GUIDES|RATE|G\s*(?:5[4-9]|154|54\.1)\s*(?:P\s*(?<p>\d+))?|T\s*(?<t>\d+))(?![\w.])\s*[:=]?\s*(?<rest>.*)$", Options);
@@ -48,6 +48,9 @@ public sealed class ProgramSettings
     public double? WireDiameter { get; private set; }
     public double? WireGap { get; private set; }
     public double? PartHeight { get; private set; }
+
+    /// <summary>The average cutting speed of a contour with all its passes, mm/min.</summary>
+    public double? WireFeed { get; private set; }
 
     /// <summary>The guides of the wire, the travel of U / V and the largest angle.</summary>
     public Wire.WireMachine WireMachine { get; private set; } = new();
@@ -113,6 +116,8 @@ public sealed class ProgramSettings
         {
             WireDiameter = WireDiameter ?? options.WireDiameter,
             WireGap = WireGap ?? options.WireGap,
+            WireFeedRate = WireFeed ?? options.WireFeedRate,
+            WireFeedIsAverage = WireFeed is not null || options.WireFeedIsAverage,
             WireMachine = WireMachine.Or(options.WireMachine),
             WireRates = Merged(options.WireRates, _wireRates),
             WorkOffsets = Merged(options.WorkOffsets, _workOffsets),
@@ -129,19 +134,19 @@ public sealed class ProgramSettings
         return setup with { TableToProgram = bottom, TableToNext = bottom + height };
     }
 
-    /// <summary>The comment that gives a stock, ready to paste into a program of this control and these units.</summary>
-    public static string? StockComment(StockBox stock, Dialect dialect, bool inch)
+    /// <summary>
+    /// What such a comment sets, whether its values can be read or not: STOCK, T3, G55, G54.1 P2…; null for none of them.
+    /// </summary>
+    internal static string? KeyOf(string text)
     {
-        string N(double mm) => (inch ? mm / 25.4 : mm).ToString(inch ? "0.####" : "0.###", CultureInfo.InvariantCulture);
-        string text;
-        if (stock.Shape == StockShape.Box)
-            text = $"X{N(stock.Min.X)} Y{N(stock.Min.Y)} Z{N(stock.Min.Z)} X{N(stock.Max.X)} Y{N(stock.Max.Y)} Z{N(stock.Max.Z)}";
-        else if (stock.Shape == StockShape.Cylinder)
-            text = $"D{N(stock.Diameter)} X{N(stock.CentreX)} Y{N(stock.CentreY)} Z{N(stock.Min.Z)} Z{N(stock.Max.Z)}";
-        else
-            return null; // an STL has no place in a comment
-        text = $"{Keyword} STOCK {text}";
-        return dialect.HeidenhainCycles ? "; " + text : $"({text})";
+        if (Entry.Match(text) is not { Success: true } entry)
+            return null;
+        string key = entry.Groups["key"].Value.ToUpperInvariant();
+        if (entry.Groups["t"].Success)
+            return "T" + entry.Groups["t"].Value.TrimStart('0').PadLeft(1, '0');
+        if (key[0] != 'G' || key == "GUIDES")
+            return key;
+        return entry.Groups["p"].Success ? "G54.1 P" + entry.Groups["p"].Value.TrimStart('0').PadLeft(1, '0') : "G" + string.Concat(key.Where(char.IsDigit));
     }
 
     private static Dictionary<TKey, T> Merged<TKey, T>(IReadOnlyDictionary<TKey, T> own, Dictionary<TKey, T> over) where TKey : notnull
@@ -281,18 +286,19 @@ public sealed class ProgramSettings
         }
         else if (key == "WIRE")
         {
-            var (d, gap, height) = (One('D'), One('G'), One('H'));
-            if (words.Count == 0 || !Only("DGH") || words.DistinctBy(w => w.Letter).Count() != words.Count || d <= 0 || gap < 0 || height <= 0)
+            var (d, gap, height, feed) = (One('D'), One('G'), One('H'), One('F'));
+            if (words.Count == 0 || !Only("DGHF") || words.DistinctBy(w => w.Letter).Count() != words.Count || d <= 0 || gap < 0 || height <= 0 || feed <= 0)
             {
-                Refuse(line, text, "the wire takes D (diameter), G (gap on each side) and H (part height), e.g. WIRE D0.25 G0.02 H40");
+                Refuse(line, text, "the wire takes D (diameter), G (gap on each side), H (part height) and F (average speed of a contour with all its passes), e.g. WIRE D0.25 G0.02 H40 F2");
                 return;
             }
             Given(line, key);
-            (WireDiameter, WireGap, PartHeight) = (d ?? WireDiameter, gap ?? WireGap, height ?? PartHeight);
+            (WireDiameter, WireGap, PartHeight, WireFeed) = (d ?? WireDiameter, gap ?? WireGap, height ?? PartHeight, feed ?? WireFeed);
             var parts = new List<LocalText>();
             if (d is not null) parts.Add($"wire Ø{d:0.###} mm");
             if (gap is not null) parts.Add($"gap {gap:0.###} mm");
             if (height is not null) parts.Add($"part height {height:0.###} mm where the program sets none");
+            if (feed is not null) parts.Add($"{feed:0.####} mm/min on average with all the passes");
             Used(line, parts.Aggregate((all, part) => $"{all}, {part}"));
         }
         else if (key == "GUIDES")

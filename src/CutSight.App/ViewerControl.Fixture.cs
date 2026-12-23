@@ -1,6 +1,7 @@
 using System.IO;
 using System.Windows;
 using CutSight.Core;
+using CutSight.Core.Editing;
 using CutSight.Core.GCode;
 using CutSight.Core.Geometry;
 using CutSight.Core.Machining;
@@ -53,24 +54,16 @@ public partial class ViewerControl
     {
         FixtureCard.Applied += fixture =>
         {
-            _settings.Vise = fixture.Vise;
-            _settings.Clamps = [.. fixture.Clamps.Select(c => new[] { c.Min.X, c.Min.Y, c.Min.Z, c.Max.X, c.Max.Y, c.Max.Z })];
-            _settings.Save();
             FixturePopup.IsOpen = false;
-            CheckFixture();
-        };
-        FixtureCard.Copied += fixture =>
-        {
-            try
+            bool write = WritesInProgram;
+            if (!write || fixture.IsEmpty) // none in the program: those set here would come back
             {
-                Clipboard.SetText(string.Join(Environment.NewLine, fixture.Comments(_toolpath.Dialect, _toolpath.InchUnits)));
-                FixturePopup.IsOpen = false;
-                return null;
+                _settings.Vise = fixture.Vise;
+                _settings.Clamps = [.. fixture.Clamps.Select(c => new[] { c.Min.X, c.Min.Y, c.Min.Z, c.Max.X, c.Max.Y, c.Max.Z })];
+                _settings.Save();
             }
-            catch (System.Runtime.InteropServices.ExternalException)
-            {
-                return T("The clipboard is in use by another program. Try again.");
-            }
+            if (!write || !WriteSettings(SettingsComments.For(fixture, _toolpath.InchUnits), SettingsComments.Vise, SettingsComments.Clamp))
+                CheckFixture();
         };
         FixtureCard.StlChanged += choose =>
         {
@@ -96,7 +89,8 @@ public partial class ViewerControl
         Dispatcher.BeginInvoke(() => FixturePopup.IsOpen = true, System.Windows.Threading.DispatcherPriority.Input);
     }
 
-    private void Fixture_Opened(object? sender, EventArgs e) => FixtureCard.Show(OwnFixture, _settings.FixtureStl, _stock, FixtureFromProgram);
+    private void Fixture_Opened(object? sender, EventArgs e) => 
+        FixtureCard.Show(WritesInProgram && FixtureFromProgram ? _toolpath.Settings!.Fixture : OwnFixture, _settings.FixtureStl, _stock);
 
     /// <summary>Loads the fixture when it changed, draws it and checks the program against it in the background.</summary>
     private async void CheckFixture()

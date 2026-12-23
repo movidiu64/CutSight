@@ -102,6 +102,7 @@ wire leaning with taper in the stock, comparison with an STL part, error / warni
   Already there: the tool diameter from the tool comment (T1 D10), the Charmilles wire from (D0.30).
   The form is one for all: `(CUTSIGHT STOCK X-50 Y-40 Z-20 X50 Y40 Z0)`, see [settings-in-comments.md](settings-in-comments.md).
   The holder too (`HOLDER D32 L50 D50 L30`), with tips for them in Notepad++.
+- ✅ The cards of the viewer write and change these comments in the program; templates put them into other programs.
 
 **Measuring**
 - ✅ Measures taken from the G-code geometry, exact to the program's digits, as in CAD: hover shows the element and the snap

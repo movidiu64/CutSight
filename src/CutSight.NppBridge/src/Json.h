@@ -44,11 +44,13 @@ struct Diagnostics {
 };
 std::optional<Diagnostics> ReadDiagnostics(std::string_view json);
 
-// {"type":"edit","path":...,"revision":N,"text":"0\tN10 G0 X0\n4\t..."}: new text for some lines of a document.
+// {"type":"edit","path":...,"revision":N,"text":"0\tN10 G0 X0\n4\t...\n7\n"}: new text for some lines of a document, with \r
+// where it goes on a further line; a number without a tab takes the line away.
 struct Edit {
     std::string path;
     long long revision;
-    std::vector<std::pair<long long, std::string>> lines;  // number (from 0), new text without its line end
+    // Number (from 0), new text without its line end; none: the line is taken away.
+    std::vector<std::pair<long long, std::optional<std::string>>> lines;
 };
 std::optional<Edit> ReadEdit(std::string_view json);
 

@@ -76,22 +76,6 @@ public sealed record SimpleFixture(Vise? Vise, IReadOnlyList<StockBox> Clamps)
         return parts;
     }
 
-    /// <summary>The comments that give this fixture, ready to paste into a program of this control and these units, a line for each piece.</summary>
-    public IReadOnlyList<string> Comments(Dialect dialect, bool inch)
-    {
-        string N(double mm) => (inch ? mm / 25.4 : mm).ToString(inch ? "0.####" : "0.###", CultureInfo.InvariantCulture);
-        var texts = new List<string>();
-        if (Vise is { } v)
-            texts.Add($"VISE {(v.AlongX ? "X" : "Y")} Z{N(v.Top)} W{N(v.Width)} T{N(v.Thickness)}" + (v.Centre is double c ? $" C{N(c)}" : ""));
-        foreach (var clamp in Clamps)
-        {
-            texts.Add(clamp.Shape == StockShape.Cylinder
-                ? $"CLAMP D{N(clamp.Diameter)} X{N(clamp.CentreX)} Y{N(clamp.CentreY)} Z{N(clamp.Min.Z)} Z{N(clamp.Max.Z)}"
-                : $"CLAMP X{N(clamp.Min.X)} Y{N(clamp.Min.Y)} Z{N(clamp.Min.Z)} X{N(clamp.Max.X)} Y{N(clamp.Max.Y)} Z{N(clamp.Max.Z)}");
-        }
-        return [.. texts.Select(t => dialect.HeidenhainCycles ? $"; CUTSIGHT {t}" : $"(CUTSIGHT {t})")];
-    }
-
     private static IEnumerable<(Vec3, Vec3, Vec3)> Triangles(StockBox piece)
     {
         double z0 = piece.Min.Z, z1 = piece.Max.Z;

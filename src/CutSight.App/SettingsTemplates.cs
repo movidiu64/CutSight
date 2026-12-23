@@ -1,0 +1,73 @@
+using System.IO;
+using System.Text;
+
+namespace CutSight.App;
+
+/// <summary>
+/// The templates of settings: text files with CUTSIGHT comments in %APPDATA%\CutSight\Templates, one for each name, so
+/// they can be changed as any program and copied to another computer.
+/// </summary>
+internal static class SettingsTemplates
+{
+    private const string Extension = ".nc";
+
+    /// <summary>Another place for the pictures of the interface.</summary>
+    public static string Folder { get; set; } =
+        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "CutSight", "Templates");
+
+    public static IReadOnlyList<string> Names()
+    {
+        try
+        {
+            return Directory.Exists(Folder)
+                ? [.. Directory.EnumerateFiles(Folder, "*" + Extension).Select(f => Path.GetFileNameWithoutExtension(f)).Order(StringComparer.CurrentCultureIgnoreCase)] : [];
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return [];
+        }
+    }
+
+    public static string PathOf(string name) => Path.Combine(Folder, name + Extension);
+
+    /// <summary>The text of a template, or null when it cannot be read.</summary>
+    public static string? Read(string name)
+    {
+        try
+        {
+            return File.ReadAllText(PathOf(name));
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>Saves a template in the place of one with this name; the answer is why it did not work, or null.</summary>
+    public static string? Save(string name, string text)
+    {
+        if (name.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0 || name.StartsWith('.') || name.EndsWith('.'))
+            return T("The name is that of a file: it cannot have \\ / : * ? \" < > | in it.");
+        try
+        {
+            Directory.CreateDirectory(Folder);
+            File.WriteAllText(PathOf(name), text, new UTF8Encoding(false));
+            return null;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
+        {
+            return T($"The template could not be saved: {ex.Reason()}");
+        }
+    }
+
+    public static void Delete(string name)
+    {
+        try
+        {
+            File.Delete(PathOf(name));
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+        }
+    }
+}

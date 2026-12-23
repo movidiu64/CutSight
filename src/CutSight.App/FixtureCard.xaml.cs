@@ -21,9 +21,13 @@ public partial class FixtureCard : UserControl
         public string Z1 { get; set; } = "";
         public string Z2 { get; set; } = "";
 
+        /// <summary>A round clamp, as only a comment gives it: it stays one while it is as wide in X as in Y.</summary>
+        private bool Round { get; init; }
+
         public static ClampRow From(StockBox clamp) => new()
         {
             X1 = N(clamp.Min.X), X2 = N(clamp.Max.X), Y1 = N(clamp.Min.Y), Y2 = N(clamp.Max.Y), Z1 = N(clamp.Min.Z), Z2 = N(clamp.Max.Z),
+            Round = clamp.Shape == StockShape.Cylinder,
         };
 
         /// <summary>The clamp, its corners in any order; null when a number is missing or it has no size.</summary>
@@ -33,6 +37,8 @@ public partial class FixtureCard : UserControl
                 || Number(Z1) is not { } z1 || Number(Z2) is not { } z2)
                 return null;
             var clamp = new StockBox(new Vec3(Math.Min(x1, x2), Math.Min(y1, y2), Math.Min(z1, z2)), new Vec3(Math.Max(x1, x2), Math.Max(y1, y2), Math.Max(z1, z2)));
+            if (Round && Math.Abs(clamp.Size.X - clamp.Size.Y) < 0.002)
+                clamp = StockBox.Cylinder(Math.Round((x1 + x2) / 2, 4), Math.Round((y1 + y2) / 2, 4), clamp.Size.X, clamp.Min.Z, clamp.Max.Z);
             return clamp.IsValid ? clamp : null;
         }
     }
@@ -50,20 +56,15 @@ public partial class FixtureCard : UserControl
     /// <summary>The vise and the clamps to use from now on.</summary>
     public event Action<SimpleFixture>? Applied;
 
-    /// <summary>Copy these as comments; the answer is why it did not work, or null.</summary>
-    public event Func<SimpleFixture, string?>? Copied;
-
     /// <summary>The STL is to be chosen (true) or taken away.</summary>
     public event Action<bool>? StlChanged;
 
-    /// <param name="fixture">The vise and the clamps set in the viewer.</param>
+    /// <param name="fixture">The vise and the clamps to show: those of the program or those set in the viewer.</param>
     /// <param name="stl">The STL set in the viewer.</param>
     /// <param name="stock">The stock shown, for the first numbers of a vise and of a new clamp.</param>
-    /// <param name="fromProgram">The program has a fixture of its own, which wins.</param>
-    public void Show(SimpleFixture fixture, string? stl, StockBox? stock, bool fromProgram)
+    public void Show(SimpleFixture fixture, string? stl, StockBox? stock)
     {
         _stock = stock;
-        FromProgramText.Visibility = fromProgram ? Visibility.Visible : Visibility.Collapsed;
         var vise = fixture.Vise;
         ViseCheck.IsChecked = vise is not null;
         AlongXRadio.IsChecked = vise?.AlongX == true;
@@ -99,20 +100,10 @@ public partial class FixtureCard : UserControl
 
     private void ClearStl_Click(object sender, RoutedEventArgs e) => StlChanged?.Invoke(false);
 
-    private void Apply_Click(object sender, RoutedEventArgs e)
+    internal void Apply_Click(object sender, RoutedEventArgs e)
     {
         if (Typed() is { } fixture)
             Applied?.Invoke(fixture);
-    }
-
-    private void Copy_Click(object sender, RoutedEventArgs e)
-    {
-        if (Typed() is not { } fixture)
-            return;
-        if (fixture.IsEmpty)
-            Fail(T("There is no vise and no clamp here to copy."));
-        else if (Copied?.Invoke(fixture) is { } why)
-            Fail(why);
     }
 
     /// <summary>What is typed, or null (and a message) when something is missing.</summary>

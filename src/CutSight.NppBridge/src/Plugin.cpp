@@ -658,10 +658,22 @@ void ApplyEdit(const cutsight::json::Edit& edit) {
     const bool utf8 = SendMessageW(sci, SCI_GETCODEPAGE, 0, 0) == SC_CP_UTF8;
     g_editing = true;
     SendMessageW(sci, SCI_BEGINUNDOACTION, 0, 0);
-    for (const auto& [line, text] : edit.lines) {
-        const std::string bytes = utf8 ? text : Utf8ToAnsi(text);
+    const auto eolMode = SendMessageW(sci, SCI_GETEOLMODE, 0, 0);
+    const std::string eol = eolMode == SC_EOL_LF ? "\n" : eolMode == SC_EOL_CR ? "\r" : "\r\n";
+    // From the last one up: a line that is added or taken away moves those under it.
+    for (auto change = edit.lines.rbegin(); change != edit.lines.rend(); ++change) {
+        const auto& [line, text] = *change;
+        std::string bytes;
+        if (text) {
+            for (const char c : utf8 ? *text : Utf8ToAnsi(*text)) {
+                if (c == '\r') bytes += eol;
+                else bytes += c;
+            }
+        }
         const auto start = SendMessageW(sci, SCI_POSITIONFROMLINE, static_cast<WPARAM>(line), 0);
-        const auto end = SendMessageW(sci, SCI_GETLINEENDPOSITION, static_cast<WPARAM>(line), 0);
+        const auto end = !text && line + 1 < SendMessageW(sci, SCI_GETLINECOUNT, 0, 0)
+            ? SendMessageW(sci, SCI_POSITIONFROMLINE, static_cast<WPARAM>(line + 1), 0)
+            : SendMessageW(sci, SCI_GETLINEENDPOSITION, static_cast<WPARAM>(line), 0);
         SendMessageW(sci, SCI_SETTARGETSTART, static_cast<WPARAM>(start), 0);
         SendMessageW(sci, SCI_SETTARGETEND, static_cast<WPARAM>(end), 0);
         SendMessageW(sci, SCI_REPLACETARGET, bytes.size(), reinterpret_cast<LPARAM>(bytes.data()));

@@ -33,6 +33,7 @@
     <Geometry x:Key="IconSetup">M1.5,4.5 L8,4.5 M12,4.5 L14.5,4.5 M12,4.5 A2,2 0 1 1 8,4.5 A2,2 0 1 1 12,4.5 M1.5,11.5 L4,11.5 M8,11.5 L14.5,11.5 M8,11.5 A2,2 0 1 1 4,11.5 A2,2 0 1 1 8,11.5</Geometry>
     <Geometry x:Key="IconGear">M6.8,1.5 L9.2,1.5 L9.6,3.4 L11,4.2 L12.9,3.6 L14.1,5.7 L12.6,7 L12.6,9 L14.1,10.3 L12.9,12.4 L11,11.8 L9.6,12.6 L9.2,14.5 L6.8,14.5 L6.4,12.6 L5,11.8 L3.1,12.4 L1.9,10.3 L3.4,9 L3.4,7 L1.9,5.7 L3.1,3.6 L5,4.2 L6.4,3.4 Z M10.2,8 A2.2,2.2 0 1 1 5.8,8 A2.2,2.2 0 1 1 10.2,8</Geometry>
     <Geometry x:Key="IconPart">M8,1.5 L14.5,5 L14.5,11 L8,14.5 L1.5,11 L1.5,5 Z M1.5,5 L8,8.5 L14.5,5 M8,8.5 L8,14.5</Geometry>
+    <Geometry x:Key="IconTemplate">M5.5,1.5 L14,1.5 L14,11 L5.5,11 Z M5.5,4.5 L2.5,4.5 L2.5,14.5 L11,14.5 L11,11 M8,5 L11.5,5 M8,7.8 L11.5,7.8</Geometry>
     <Geometry x:Key="IconProgram">M3,1.5 L9.5,1.5 L13,5 L13,14.5 L3,14.5 Z M9.5,1.5 L9.5,5 L13,5 M5.5,8 L10.5,8 M5.5,11 L9,11</Geometry>
 
     <!-- An icon outside a menu (titles of the cards). -->

@@ -1,5 +1,6 @@
 using System.Text;
 using System.Text.Json;
+using CutSight.Core.Editing;
 
 namespace CutSight.Core.Bridge;
 
@@ -30,11 +31,18 @@ public sealed record OpenMessage(string Path) : BridgeMessage;
 /// New text for some lines of the document last sent (viewer → editor), put in as one step to undo. The editor
 /// does nothing when the document changed since <paramref name="Revision"/>.
 /// </summary>
-/// <param name="Text">One line for each: its zero-based number, a tab, the new text.</param>
+/// <param name="Text">
+/// One line for each: its zero-based number, a tab, the new text, with \r where that goes on a further line. The number
+/// alone, without a tab: the line is taken away.
+/// </param>
 public sealed record EditMessage(string Path, string Text, long Revision) : BridgeMessage
 {
     public static EditMessage For(string path, IReadOnlyDictionary<int, string> lines, long revision) =>
         new(path, string.Concat(lines.OrderBy(l => l.Key).Select(l => FormattableString.Invariant($"{l.Key}\t{l.Value}\n"))), revision);
+
+    public static EditMessage For(string path, ProgramEdit edit, long revision) =>
+        new(path, string.Concat(edit.Lines.Keys.Union(edit.Removed).Order().Select(l => edit.Removed.Contains(l)
+            ? FormattableString.Invariant($"{l}\n") : FormattableString.Invariant($"{l}\t{edit.Lines[l].Replace('\n', '\r')}\n"))), revision);
 }
 
 /// <summary>The lines of the operation the tool or the caret is in, both included (viewer → editor); -1 for none.</summary>

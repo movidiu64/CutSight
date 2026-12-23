@@ -1,3 +1,4 @@
+using CutSight.Core.Editing;
 using CutSight.Core.GCode;
 using CutSight.Core.Geometry;
 using CutSight.Core.Machining;
@@ -48,10 +49,9 @@ public class SimpleFixtureTests
     public void The_comments_written_give_the_same_fixture_back()
     {
         var fixture = new SimpleFixture(new Vise(true, -7.5, 125, 32, 12.5), [new StockBox(new Vec3(-20, 10, -20), new Vec3(15, 40, 12.25)), StockBox.Cylinder(-10, 25, 20, 0, 30)]);
-        var back = Read(string.Join("\n", fixture.Comments(Dialect.Generic, inch: false)));
+        var back = Read(string.Join("\n", SettingsComments.For(fixture, inch: false).Select(s => $"(CUTSIGHT {s.Text})")));
         Assert.Equal(fixture.Vise, back.Vise);
         Assert.Equal(fixture.Clamps, back.Clamps);
-        Assert.StartsWith("; CUTSIGHT VISE X ", fixture.Comments(Dialect.HeidenhainIso, inch: false)[0]);
     }
 
     [Fact]

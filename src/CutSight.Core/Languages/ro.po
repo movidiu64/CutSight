@@ -740,16 +740,13 @@ msgstr "Șterge"
 msgid "Browse…"
 msgstr "Alege…"
 
-msgid "Copy comment"
-msgstr "Copiază comentariul"
+msgid "Apply puts the values in a CUTSIGHT comment at the top of the program, or changes the one that is there. After that a number can be changed right in the text. Undo in Notepad++ takes it back; without Notepad++ the file itself is changed. Off: the values are kept in the viewer, for every program without such a comment."
+msgstr "Aplică pune valorile într-un comentariu CUTSIGHT sus în program sau îl schimbă pe cel care există. După aceea ajunge să modifici un număr direct în text. Undo din Notepad++ anulează schimbarea; fără Notepad++ se schimbă chiar fișierul. Debifat: valorile rămân în CutSight, pentru toate programele fără un astfel de comentariu."
 
-msgid "Copies the vise and the clamps as comments for the program, e.g. (CUTSIGHT VISE Y Z-12 W150 T40). Pasted in the program, they hold for that program wherever it is opened."
-msgstr "Copiază menghina și bridele ca niște comentarii pentru program, de exemplu (CUTSIGHT VISE Y Z-12 W150 T40). Lipite în program, sunt valabile pentru el oriunde este deschis."
+msgid "Write it in the program"
+msgstr "Scrie în program"
 
 # ---- FixtureCard.xaml.cs
-
-msgid "There is no vise and no clamp here to copy."
-msgstr "Nu este nicio menghină și nicio bridă de copiat."
 
 msgid "The vise needs the top of its jaws, their width and their thickness; the middle may be empty."
 msgstr "La menghină trebuie fața de sus a bacurilor, lățimea și grosimea lor; mijlocul poate rămâne gol."
@@ -2640,6 +2637,9 @@ msgstr "Linia {0} dă doar o coordonată a centrului: programul nu este rotit."
 msgid "The stock of this comment stays as it is: check it."
 msgstr "Semifabricatul din acest comentariu rămâne cum este: verifică-l."
 
+msgid "The vise of this comment stays as it is: check it."
+msgstr "Menghina din acest comentariu rămâne cum este: verific-o."
+
 msgid "The blank stays as it is: check it."
 msgstr "Semifabricatul rămâne cum este: verifică-l."
 
@@ -3162,8 +3162,8 @@ msgstr "menghină pe X, fața de sus a bacurilor la Z{0:0.###} mm, late de {1:0.
 msgid "vise along Y, top of the jaws Z{0:0.###} mm, {1:0.###} mm wide"
 msgstr "menghină pe Y, fața de sus a bacurilor la Z{0:0.###} mm, late de {1:0.###} mm"
 
-msgid "the wire takes D (diameter), G (gap on each side) and H (part height), e.g. WIRE D0.25 G0.02 H40"
-msgstr "firul primește D (diametru), G (joc pe fiecare parte) și H (înălțimea piesei), de exemplu WIRE D0.25 G0.02 H40"
+msgid "the wire takes D (diameter), G (gap on each side), H (part height) and F (average speed of a contour with all its passes), e.g. WIRE D0.25 G0.02 H40 F2"
+msgstr "firul primește D (diametrul), G (spațiul pe fiecare parte), H (înălțimea piesei) și F (viteza medie a unui contur cu toate trecerile), de ex. WIRE D0.25 G0.02 H40 F2"
 
 msgid "wire Ø{0:0.###} mm"
 msgstr "fir Ø{0:0.###} mm"
@@ -3173,6 +3173,9 @@ msgstr "joc {0:0.###} mm"
 
 msgid "part height {0:0.###} mm where the program sets none"
 msgstr "înălțimea piesei {0:0.###} mm unde programul nu o dă"
+
+msgid "{0:0.####} mm/min on average with all the passes"
+msgstr "{0:0.####} mm/min în medie cu toate trecerile"
 
 msgid "the guides take U (table to upper guide), L (table to lower guide), T (travel of U and V to each side) and A (largest angle), e.g. GUIDES U120 L27 T35 A30"
 msgstr "ghidajele primesc U (de la masă la ghidajul de sus), L (de la masă la cel de jos), T (cursa U și V pe fiecare parte) și A (unghiul cel mai mare), de exemplu GUIDES U120 L27 T35 A30"
@@ -3229,6 +3232,19 @@ msgstr "Cu numere noi programul nu ar mai parcurge același traseu ({0}): numere
 
 msgid "The blocks of a Klartext program always have numbers."
 msgstr "Blocurile unui program Klartext au mereu numere."
+
+# ---- SettingsComments.cs
+
+msgid "There are no CUTSIGHT comments in this template."
+msgstr "Acest șablon nu are comentarii CUTSIGHT."
+
+# ---- SettingsTemplates.cs
+
+msgid "The name is that of a file: it cannot have \\ / : * ? \" < > | in it."
+msgstr "Numele este al unui fișier: nu poate avea \\ / : * ? \" < > | în el."
+
+msgid "The template could not be saved: {0}"
+msgstr "Șablonul nu a putut fi salvat: {0}"
 
 # ---- SetupSheet.cs
 
@@ -3532,6 +3548,46 @@ msgstr "Treaptă pe Z"
 msgid "Distance"
 msgstr "Distanță"
 
+# ---- TemplateCard.xaml
+
+msgid "Templates of settings"
+msgstr "Șabloane de setări"
+
+msgid "All the CUTSIGHT comments of a program under one name: vise, clamps, tools, machine… Put into another program, they replace those of the same kind that it has."
+msgstr "Toate comentariile CUTSIGHT ale unui program sub un singur nume: menghină, bride, scule, mașină… Puse în alt program, le înlocuiesc pe cele de același fel de acolo."
+
+msgid "No template is saved yet."
+msgstr "Încă nu este salvat niciun șablon."
+
+msgid "Opens the template as a program, to change its numbers"
+msgstr "Deschide șablonul ca pe un program, ca să îi modifici numerele"
+
+msgid "Put into the program"
+msgstr "Pune în program"
+
+msgid "Save those of this program as:"
+msgstr "Salvează-le pe cele din acest program ca:"
+
+msgid "Save"
+msgstr "Salvează"
+
+# ---- TemplateCard.xaml.cs
+
+msgid "This program has {0} {1:setting|settings} in comments."
+msgstr "Acest program are {0} {1:setare|setări|de setări} în comentarii."
+
+msgid "This program has no CUTSIGHT comments yet. \"Write them all\" in the Edit menu puts them in."
+msgstr "Acest program nu are încă niciun comentariu CUTSIGHT. „Scrie-le pe toate” din meniul Editare le pune."
+
+msgid "Delete the template \"{0}\"?"
+msgstr "Ștergi șablonul „{0}”?"
+
+msgid "Give the template a name."
+msgstr "Dă un nume șablonului."
+
+msgid "There is a template \"{0}\" already. Replace it?"
+msgstr "Există deja un șablon „{0}”. Îl înlocuiești?"
+
 # ---- TiltedPlanes.cs
 
 msgid "PLANE AXIAL with several axes is read as on a machine whose C axis is the nearest to the workpiece."
@@ -3677,6 +3733,26 @@ msgstr "S-au găsit probleme: vezi Mesaje"
 msgid "Being checked…"
 msgstr "Se verifică…"
 
+# ---- ViewerControl.Comments.cs
+
+msgid "The program has these settings already."
+msgstr "Programul are deja aceste setări."
+
+msgid "The file was changed outside CutSight. Open it again first."
+msgstr "Fișierul a fost modificat în afara CutSight. Deschide-l întâi din nou."
+
+msgid "Written as CUTSIGHT comments in {0}."
+msgstr "Scris în comentarii CUTSIGHT în {0}."
+
+msgid "The program could not be saved: {0}"
+msgstr "Programul nu a putut fi salvat: {0}"
+
+msgid "Written in the program as CUTSIGHT comments; Undo in Notepad++ takes it back."
+msgstr "Scris în program, în comentarii CUTSIGHT; Undo din Notepad++ anulează."
+
+msgid "Notepad++ is not connected any more. Nothing was changed."
+msgstr "Notepad++ nu mai este conectat. Nu s-a schimbat nimic."
+
 # ---- ViewerControl.Compare.cs
 
 msgid "Part (STL)…"
@@ -3796,9 +3872,6 @@ msgstr "Nu s-a putut calcula: {0}"
 msgid "{0} sent to Notepad++; Undo there takes it back."
 msgstr "{0} trimise în Notepad++; Undo acolo le aduce înapoi."
 
-msgid "Notepad++ is not connected any more. Nothing was changed."
-msgstr "Notepad++ nu mai este conectat. Nu s-a schimbat nimic."
-
 msgid "{0} changed, saved to {1}"
 msgstr "{0} schimbate, salvat în {1}"
 
@@ -3808,13 +3881,7 @@ msgstr "{0} {1:linie|linii|de linii}"
 msgid "Save the changed program"
 msgstr "Salvează programul schimbat"
 
-msgid "The program could not be saved: {0}"
-msgstr "Programul nu a putut fi salvat: {0}"
-
 # ---- ViewerControl.Fixture.cs
-
-msgid "The clipboard is in use by another program. Try again."
-msgstr "Clipboardul este folosit de alt program. Mai încearcă o dată."
 
 msgid "Fixture (STL)"
 msgstr "Dispozitiv (STL)"
@@ -3953,6 +4020,9 @@ msgstr "Clic din nou pentru altă măsurătoare. Clic dreapta sau Esc șterge."
 
 msgid "Copied. Paste it in the MCP settings of the AI program, then start that program again."
 msgstr "Copiat. Lipește în setările MCP ale programului AI, apoi repornește-l."
+
+msgid "The clipboard is in use by another program. Try again."
+msgstr "Clipboardul este folosit de alt program. Mai încearcă o dată."
 
 # ---- ViewerControl.Section.cs
 
@@ -4293,6 +4363,21 @@ msgstr "Scalează…"
 msgid "Larger or smaller in X and Y"
 msgstr "Mai mare sau mai mic în X și Y"
 
+msgid "Settings in the program"
+msgstr "Setările în program"
+
+msgid "Write them all"
+msgstr "Scrie-le pe toate"
+
+msgid "Stock, tools, machine: comments on top"
+msgstr "Semifabricat, scule, mașină: comentarii sus"
+
+msgid "Templates…"
+msgstr "Șabloane…"
+
+msgid "Saved by name, for other programs"
+msgstr "Salvate după nume, pentru alte programe"
+
 msgid "Edit"
 msgstr "Editare"
 
@@ -4536,9 +4621,6 @@ msgstr "Scade-o ca să vezi traseul și scula în semifabricat. Se aplică imedi
 msgid "Opacity"
 msgstr "Opacitate"
 
-msgid "Copies this stock as a comment for the program, e.g. (CUTSIGHT STOCK X0 Y0 Z-20 X100 Y80 Z0). Pasted in the program, it holds for that program wherever it is opened."
-msgstr "Copiază acest semifabricat ca un comentariu pentru program, de exemplu (CUTSIGHT STOCK X0 Y0 Z-20 X100 Y80 Z0). Pus în program, este valabil oriunde se deschide programul."
-
 msgid "Auto size"
 msgstr "Mărime auto"
 
@@ -4773,15 +4855,6 @@ msgstr "Diametrul și lungimea fiecărei trepte, de la sculă în sus, de exempl
 msgid "Saved in the tool table by T number; it wins over the program's comment, for every program."
 msgstr "Se salvează în tabelul de scule după numărul T; are prioritate față de comentariul din program, pentru orice program."
 
-msgid "Use the program's"
-msgstr "Ca în program"
-
-msgid "Remove this tool from the tool table"
-msgstr "Scoate această sculă din tabelul de scule"
-
-msgid "Save"
-msgstr "Salvează"
-
 # ---- ViewerControl.xaml.cs
 
 msgid "Notepad++: connected"
@@ -4868,6 +4941,18 @@ msgstr "Din comentariul programului: {0}"
 msgid "Assumed Ø{0:0.###} mm flat end mill. Set the actual tool here."
 msgstr "Se presupune o freză plată Ø{0:0.###} mm. Dă aici scula reală."
 
+msgid "Use the program's"
+msgstr "Ca în program"
+
+msgid "Remove the comment"
+msgstr "Scoate comentariul"
+
+msgid "Remove this tool from the tool table"
+msgstr "Scoate această sculă din tabelul de scule"
+
+msgid "Take the CUTSIGHT comment of this tool out of the program"
+msgstr "Scoate din program comentariul CUTSIGHT al acestei scule"
+
 msgid "The diameter must be a number above 0."
 msgstr "Diametrul trebuie să fie un număr mai mare decât 0."
 
@@ -4936,12 +5021,6 @@ msgstr "Fiecare max trebuie să fie mai mare decât min."
 
 msgid "The diameter must be above 0 and Z max above Z min."
 msgstr "Diametrul trebuie să fie mai mare decât 0, iar Z max mai mare decât Z min."
-
-msgid "A stock from an STL cannot be written in a comment."
-msgstr "Un semifabricat din STL nu poate fi scris într-un comentariu."
-
-msgid "This program has no feed moves, so there is no automatic stock."
-msgstr "Acest program nu are mișcări de lucru, deci nu există semifabricat automat."
 
 msgid "Choose an STL file that can be read (Browse…)."
 msgstr "Alege un fișier STL care poate fi citit (Alege…)."

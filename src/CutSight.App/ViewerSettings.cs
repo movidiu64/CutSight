@@ -105,6 +105,9 @@ internal sealed class ViewerSettings
     public string? MillingMachine { get; set; }
     public string? WireEdmMachine { get; set; }
 
+    /// <summary>Apply in the cards writes into the program, in its CUTSIGHT comments, instead of the settings here.</summary>
+    public bool WriteInProgram { get; set; } = true;
+
     /// <summary>Stock grid: cells along the longer side (see <see cref="CutSight.Core.Machining.StockGrid"/>), or 0 for what the program needs.</summary>
     public int StockCells { get; set; }
 
