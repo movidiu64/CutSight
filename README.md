@@ -13,6 +13,8 @@ G-code simulator for 3-axis milling and Sodick / Charmilles / Fanuc wire EDM (2 
 [![Downloads](https://img.shields.io/github/downloads/movidiu64/CutSight/total)](https://github.com/movidiu64/CutSight/releases)
 [![Buy me a coffee](https://img.shields.io/badge/Buy%20me%20a%20coffee-ovidiu64-FFDD00?logo=buymeacoffee&logoColor=black)](https://buymeacoffee.com/ovidiu64)
 
+<img src="docs/window.png" width="900" alt="The CutSight window: a plate being milled, with the operations on the left, the program on the right and the time bar in the colours of the tools below">
+
 </div>
 
 CutSight shows what a CNC program will do while you edit it. Keep writing G-code in Notepad++; the CutSight window redraws the toolpath as you type, highlights the moves of the line under the caret, and takes you to the right line when you click a move in 3D. It is meant for machinists and programmers who edit programs by hand and want to see the result before the first cut.
