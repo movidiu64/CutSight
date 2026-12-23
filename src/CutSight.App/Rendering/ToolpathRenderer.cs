@@ -986,9 +986,11 @@ internal sealed partial class ToolpathRenderer : IDisposable
     /// Index of the move nearest to a point on screen (device-independent pixels, origin top
     /// left), or null if none is within <paramref name="maxDistance"/> pixels.
     /// </summary>
+    /// <param name="hides">What lies behind this place, seen in this direction, is hidden by the stock.</param>
     public int? Pick(Matrix4 viewProjection, float x, float y, float width, float height, float maxDistance = 8,
-        bool cuttingOnly = false)
+        bool cuttingOnly = false, (Vec3 At, Vec3 Direction)? hides = null)
     {
+        var (limit, away) = hides is { } h ? (ToLocal(h.At), new Vector3((float)h.Direction.X, (float)h.Direction.Y, (float)h.Direction.Z)) : default;
         int? best = null;
         float bestDistance = maxDistance;
         foreach (var s in _segments)
@@ -1003,6 +1005,13 @@ internal sealed partial class ToolpathRenderer : IDisposable
             float d = DistanceToSegment(new Vector2(x, y), pa, pb);
             if (d <= bestDistance)
             {
+                if (hides is not null)
+                {
+                    var along = pb - pa;
+                    float t = along.LengthSquared < 1e-12f ? 0 : Math.Clamp(Vector2.Dot(new Vector2(x, y) - pa, along) / along.LengthSquared, 0, 1);
+                    if (Vector3.Dot(a + (b - a) * t - limit, away) > 0)
+                        continue;
+                }
                 bestDistance = d;
                 best = s.Move;
             }

@@ -5,6 +5,7 @@ using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
+using CutSight.Core.Geometry;
 using CutSight.Core.Machining;
 using CutSight.Core.Remote;
 using CutSight.Core.Toolpaths;
@@ -120,6 +121,7 @@ public partial class ViewerControl
             CompareClose_Click(this, new RoutedEventArgs());
             (_otherPath, _otherText, _otherRun) = (null, null, null);
         }
+        await TryOrigin();
         await File.WriteAllTextAsync(Path.Combine(folder, "tools.txt"), await TryTools());
         TimeSlider.Value = TimeSlider.Maximum * 0.55;
         await Save(SimBar, "time-bar");
@@ -165,6 +167,28 @@ public partial class ViewerControl
     /// From each program of a folder to the next, as when another document is chosen in Notepad++: at the end of its
     /// simulation, with its last operation chosen. Nothing may still look for the program before. A mistake ends the run (see App).
     /// </summary>
+    /// <summary>A click from above on a cell that the program cut goes to a line of the operation that cut it.</summary>
+    private async Task TryOrigin()
+    {
+        if (_finalStock is not { } map || _lastStockRun?.IsOf(_toolpath) != true || _toolpath.IsWireEdm)
+            return;
+        for (int k = map.Nx * map.Ny / 3; k < map.Nx * map.Ny; k++)
+        {
+            var (i, j) = (k % map.Nx, k / map.Nx);
+            if (map.CutBy(i, j) == 0 || map[i, j] < map.Bottom + 0.1)
+                continue;
+            var down = new Vec3(0, 0, -1);
+            HighlightLine(-1, fromEditor: true);
+            ShowOrigin(map, map.Raycast(new Vec3(map.CellX(i), map.CellY(j), map.Top + 10), down)!.Value, down, onSection: false);
+            for (int wait = 0; wait < 200 && _highlightLine < 0; wait++)
+                await Task.Delay(50);
+            int at = _highlightLine;
+            if (!_toolpath.Operations.Any(o => o.Number == map.CutBy(i, j) && _toolpath.MovesOnLine(at).Any(m => m >= o.FirstMove && m <= o.LastMove)))
+                throw new InvalidOperationException($"a click on the stock went to line {at + 1}, not to operation {map.CutBy(i, j)}");
+            return;
+        }
+    }
+
     private async Task TrySwitching(string folder)
     {
         var programs = Directory.GetFiles(folder, "*.nc").Order(StringComparer.OrdinalIgnoreCase).ToList();

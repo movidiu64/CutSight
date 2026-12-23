@@ -1707,7 +1707,7 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
             return;
         }
         if (line < 0)
-            SelectionStatus.Text = T("Click a move to find its line.");
+            SelectionStatus.Text = T("Click a move or a cut surface to find its line.");
         else if (moves.Count == 0)
             SelectionStatus.Text = T($"Line {line + 1}: no motion");
         else
@@ -2425,22 +2425,6 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
             (float)(p.Y - ViewHost.ActualHeight / 2),
             (float)ViewHost.ActualHeight);
         View.InvalidateVisual();
-    }
-
-    private void PickAt(Point p)
-    {
-        float w = (float)ViewHost.ActualWidth, h = (float)ViewHost.ActualHeight;
-        var vp = _camera.ViewProjection(w / Math.Max(1, h));
-        int? index = _renderer.Pick(vp, (float)p.X, (float)p.Y, w, h);
-        if (index is int i)
-        {
-            var move = _renderer.MoveAt(i);
-            HighlightLine(move.Line, fromEditor: false);
-            int drawn = _renderer.DrawnIndex(i);
-            int centre = _renderer.Mode == PathMode.Programmed ? _toolpath.LastMoveFor(drawn) : drawn;
-            if (_simActive && !_playing && centre >= 0)
-                JumpTo(EndOf(centre)); // paused: put the tool at the end of the clicked move
-        }
     }
 
     private void OnKeyDown(object sender, KeyEventArgs e)

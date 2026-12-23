@@ -321,6 +321,9 @@ public sealed class StockRun
     /// <summary>Which of <see cref="Toolpath.Moves"/> took material away.</summary>
     internal bool[] Cuts { get; }
 
+    /// <summary>The run is of this very toolpath (not of the program before an edit).</summary>
+    public bool IsOf(Toolpath toolpath) => ReferenceEquals(toolpath, Toolpath);
+
     /// <summary>How many moves were taken over from the run before the edit instead of being cut again.</summary>
     public int ReusedMoves { get; }
 

@@ -58,6 +58,7 @@ CutSight speaks English and Romanian. It follows the language of Windows; **Sett
 | Right or middle drag, Shift + left drag | Pan |
 | Wheel | Zoom at the cursor |
 | Click a move | Go to its line in Notepad++ |
+| Click a cut surface | Go to the line that cut it, with its tool |
 | Click a code in the status line | Go to the line that set it (G90, F, G54, H …) |
 | F · 1 · 2 · 3 · 4 | Fit toolpath and visible stock · Iso · Top · Front · Right |
 | Shift+F or Shift+click Fit | Frame the stock without distant retracts. Falls back to the full path if no stock is defined. |
