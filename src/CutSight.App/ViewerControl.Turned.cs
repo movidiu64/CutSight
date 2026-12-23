@@ -55,6 +55,37 @@ public partial class ViewerControl
         }
     }
 
+    private static LocalText OnlyIfXAndZ(LocalText message) =>
+        $"{message} That is if X and Z rapid each at its own speed, as on most lathes; in a straight line this move is clear.";
+
+    /// <summary>What ran into the bar, in words.</summary>
+    private Diagnostic DescribeInBar(Collision c)
+    {
+        var tool = _toolpath.Tools.GetValueOrDefault(c.Tool);
+        LocalText message = c.Kind switch
+        {
+            CollisionKind.Rapid => (LocalText)$"Rapid move cuts {c.Depth:0.##} mm into the stock.",
+            CollisionKind.Shank => (LocalText)$"T{c.Tool}: what holds the insert (SH in its comment) runs into the part, {c.Depth:0.##} mm deep.",
+            _ when tool?.Turning is not null => (LocalText)$"T{c.Tool}: the bar is too short: what it is clamped in runs into the part, {c.Depth:0.##} mm deep (SO in its comment).",
+            _ => (LocalText)$"T{c.Tool}: the holder hits the material, {c.Depth:0.##} mm deep (stick-out {(tool?.EffectiveStickOut ?? 0):0.#} mm{(tool is { StickOut: > 0 } ? (LocalText)"" : ", assumed")}; SO in its comment).",
+        };
+        if (c.IfEachAxis)
+            return new Diagnostic(c.Line, DiagnosticSeverity.Warning, OnlyIfXAndZ(message));
+        return new Diagnostic(c.Line, c.Kind == CollisionKind.Holder && IsAssumed(tool, ToolPart.Holder) ? DiagnosticSeverity.Warning : DiagnosticSeverity.Error, message);
+    }
+
+    private static Diagnostic DescribeInChuck(FixtureHit h)
+    {
+        LocalText message = (h.Tailstock, h.Part) switch
+        {
+            (false, ToolPart.Cutter) => (LocalText)$"T{h.Tool} runs into the chuck, {h.Depth:0.##} mm deep.",
+            (false, _) => (LocalText)$"T{h.Tool}: what holds the tool runs into the chuck, {h.Depth:0.##} mm deep.",
+            (true, ToolPart.Cutter) => (LocalText)$"T{h.Tool} runs into the tailstock, {h.Depth:0.##} mm deep.",
+            _ => (LocalText)$"T{h.Tool}: what holds the tool runs into the tailstock, {h.Depth:0.##} mm deep.",
+        };
+        return h.IfEachAxis ? new Diagnostic(h.Line, DiagnosticSeverity.Warning, OnlyIfXAndZ(message)) : new Diagnostic(h.Line, DiagnosticSeverity.Error, message);
+    }
+
     /// <summary>The part shown: cut up to the tool while simulating, otherwise finished.</summary>
     private void UpdateTurnedView()
     {

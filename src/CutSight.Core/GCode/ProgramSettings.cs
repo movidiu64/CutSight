@@ -21,7 +21,7 @@ public sealed class ProgramSettings
     internal static readonly Regex Comment = new(
         @"\(\s*CUTSIGHT\b[\s:]*(?<text>[^()]*)\)?|(?:;|\*\s*-)\s*CUTSIGHT\b[\s:]*(?<text>.*)$", Options);
 
-    internal static readonly Regex Entry = new(@"^(?<key>STOCK|VISE|CLAMP|CONTROL|MACHINE|WIRE|GUIDES|RATE|G\s*(?:5[4-9]|154|54\.1)\s*(?:P\s*(?<p>\d+))?|T\s*(?<t>\d+))(?![\w.])\s*[:=]?\s*(?<rest>.*)$", Options);
+    internal static readonly Regex Entry = new(@"^(?<key>STOCK|VISE|CLAMP|CHUCK|TAILSTOCK|CONTROL|MACHINE|WIRE|GUIDES|RATE|G\s*(?:5[4-9]|154|54\.1)\s*(?:P\s*(?<p>\d+))?|T\s*(?<t>\d+))(?![\w.])\s*[:=]?\s*(?<rest>.*)$", Options);
     private static readonly Regex Word = new(@"\G\s*(?<letter>[A-Z])\s*=?\s*(?<value>[+-]?(?:\d+(?:[.,]\d*)?|[.,]\d+))", Options);
 
     private readonly Dictionary<int, Vec3> _workOffsets = [];
@@ -90,7 +90,7 @@ public sealed class ProgramSettings
         {
             var entry = Entry.Match(text);
             if (!entry.Success)
-                settings.Refuse(line, text, "it starts with none of STOCK, VISE, CLAMP, T1, G54 … G59, G54.1 P1, WIRE, GUIDES, RATE, MACHINE, CONTROL");
+                settings.Refuse(line, text, "it starts with none of STOCK, VISE, CLAMP, CHUCK, TAILSTOCK, T1, G54 … G59, G54.1 P1, WIRE, GUIDES, RATE, MACHINE, CONTROL");
             else if (entry.Groups["key"].Value.Equals("CONTROL", StringComparison.OrdinalIgnoreCase))
                 settings.ReadControl(line, text, entry.Groups["rest"].Value);
             else if (entry.Groups["key"].Value.Equals("MACHINE", StringComparison.OrdinalIgnoreCase))
@@ -252,6 +252,13 @@ public sealed class ProgramSettings
         double? One(char letter) => All(letter) is [var value] ? value : null;
         bool Only(string letters) => words.All(w => letters.Contains(w.Letter));
 
+        if (_lathe ? key is "VISE" or "CLAMP" : key is "CHUCK" or "TAILSTOCK")
+        {
+            Refuse(line, text, _lathe ? "a lathe holds the part in a chuck, e.g. CHUCK D160 Z-70, and at the other end with a centre, e.g. TAILSTOCK D60 Z0 L35"
+                : "only a lathe has one: for a mill there are VISE and CLAMP");
+            return;
+        }
+
         if (key == "STOCK")
         {
             if (_lathe && One('D') is null)
@@ -295,6 +302,31 @@ public sealed class ProgramSettings
             Given(line, key);
             Fixture = Fixture with { Vise = vise };
             Used(line, along ? (LocalText)$"vise along X, top of the jaws Z{top:0.###} mm, {width:0.###} mm wide" : $"vise along Y, top of the jaws Z{top:0.###} mm, {width:0.###} mm wide");
+        }
+        else if (key == "CHUCK")
+        {
+            if (!Only("DZLJ") || words.DistinctBy(w => w.Letter).Count() != words.Count || One('D') is not { } outside || One('Z') is not { } face
+                || new Chuck(outside, face, One('L'), One('J')) is not { IsValid: true } chuck)
+            {
+                Refuse(line, text, "a chuck needs D (its diameter) and Z (the end of its jaws); L is how far the jaws stand out of it and J their diameter, e.g. CHUCK D160 Z-70 L30 J110");
+                return;
+            }
+            Given(line, key);
+            Fixture = Fixture with { Chuck = chuck };
+            Used(line, chuck.JawLength is { } jaws ? (LocalText)$"chuck Ø{outside:0.###} mm, its jaws Ø{chuck.JawDiameter ?? outside:0.###} mm from Z{face - jaws:0.###} to Z{face:0.###} mm"
+                : $"chuck Ø{outside:0.###} mm up to Z{face:0.###} mm");
+        }
+        else if (key == "TAILSTOCK")
+        {
+            if (!Only("DZL") || words.DistinctBy(w => w.Letter).Count() != words.Count || One('D') is not { } body || One('Z') is not { } at || One('L') is not { } length
+                || new Tailstock(at, body, length) is not { IsValid: true } tailstock)
+            {
+                Refuse(line, text, "a tailstock needs Z (the face its centre stands in), D (the diameter of the body behind the point) and L (from the face to that body), e.g. TAILSTOCK D60 Z0 L35");
+                return;
+            }
+            Given(line, key);
+            Fixture = Fixture with { Tailstock = tailstock };
+            Used(line, $"tailstock with its centre at Z{at:0.###} mm, Ø{body:0.###} mm from {length:0.###} mm behind it");
         }
         else if (key == "WIRE")
         {

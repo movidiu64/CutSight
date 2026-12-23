@@ -50,7 +50,7 @@ public class SettingsHelpTests
         Assert.Equal(SettingsHelp.For("VISE"), SettingsHelp.For(" (cutsight vise "));
         Assert.DoesNotContain("`CLAMP", SettingsHelp.For("VISE"));
         Assert.Contains("`T1", SettingsHelp.For("holder"));
-        Assert.Null(SettingsHelp.For("TAILSTOCK"));
+        Assert.Null(SettingsHelp.For("TURRET"));
         Assert.DoesNotContain("](", SettingsHelp.For(""));
         Assert.DoesNotContain("Written by the viewer", SettingsHelp.For(null));
     }

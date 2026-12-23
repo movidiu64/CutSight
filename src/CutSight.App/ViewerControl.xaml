@@ -581,7 +581,7 @@
                                         <TextBlock x:Name="StockFromComment" TextWrapping="Wrap" FontSize="11" Foreground="#FFC857" Margin="0,0,0,6" Visibility="Collapsed"
                                                    Text="{l:T 'This program sets its stock in a CUTSIGHT comment, which wins over the choice here. Change or remove the comment to use another one.'}" />
                                         <RadioButton x:Name="StockAutoRadio" GroupName="stock" Margin="0,2">
-                                            <TextBlock TextWrapping="Wrap"
+                                            <TextBlock x:Name="StockAutoText" TextWrapping="Wrap"
                                                        Text="{l:T 'Auto: the blank in the program (BLK FORM, G30 / G31, G99), otherwise around the cuts, top at Z0 or at the highest cut'}" />
                                         </RadioButton>
                                         <CheckBox x:Name="StockWholeCheck" Margin="22,2,0,4" Click="StockWhole_Click" Visibility="Collapsed"
@@ -652,7 +652,7 @@
                                         </DockPanel>
                                         <DockPanel x:Name="StockFixtureRow" Margin="0,12,0,0">
                                             <TextBlock Text="{l:T 'Fixture'}" VerticalAlignment="Center" Width="82" />
-                                            <Button DockPanel.Dock="Right" Content="{l:T 'Vise and clamps…'}" Click="FixtureOpen_Click" Margin="6,0,0,0" Padding="8,2"
+                                            <Button x:Name="FixtureButton" DockPanel.Dock="Right" Content="{l:T 'Vise and clamps…'}" Click="FixtureOpen_Click" Margin="6,0,0,0" Padding="8,2"
                                                     ToolTip="{l:T 'From a few sizes or an STL; the tool, its shank and its holder are checked against them'}" />
                                             <TextBlock x:Name="FixtureSummary" FontSize="11" Opacity="0.7" TextWrapping="Wrap" VerticalAlignment="Center" />
                                         </DockPanel>
@@ -1290,7 +1290,7 @@
                             <StackPanel x:Name="LatheToolFields" Visibility="Collapsed">
                                 <TextBlock Text="{l:T 'Insert or tool'}" />
                                 <TextBox x:Name="ToolEditInsert" Margin="0,2" CharacterCasing="Upper" />
-                                <TextBlock Text="{l:T 'For example (click to take it). R is the nose radius, W a width, ID a tool that works inside, TIP the direction of the tip as on the control.'}"
+                                <TextBlock Text="{l:T 'For example (click to take it). R is the nose radius, W a width, ID a tool that works inside, TIP the direction of the tip as on the control, SH the size of its shank or the diameter of its bar, SO how far that stands out.'}"
                                            FontSize="11" Opacity="0.75" TextWrapping="Wrap" Margin="0,4,0,4" />
                                 <WrapPanel Button.Click="LatheToolExample_Click">
                                     <WrapPanel.Resources>
@@ -1300,8 +1300,8 @@
                                             <Setter Property="FontSize" Value="11" />
                                         </Style>
                                     </WrapPanel.Resources>
-                                    <Button Content="CNMG120408" />
-                                    <Button Content="ID CCMT09T304" />
+                                    <Button Content="CNMG120408 SH25" />
+                                    <Button Content="ID CCMT09T304 SH16 SO50" />
                                     <Button Content="GROOVE W3 R0.2" />
                                     <Button Content="THREAD 60DEG" />
                                     <Button Content="INSERT 35DEG R0.4" />

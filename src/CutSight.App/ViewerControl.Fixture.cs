@@ -28,13 +28,13 @@ public partial class ViewerControl
     private CancellationTokenSource? _fixtureCancel;
 
     /// <summary>The vise and the clamps set in the viewer.</summary>
-    private SimpleFixture OwnFixture => new(_settings.Vise,
+    private SimpleFixture OwnFixture => _toolpath.IsTurning ? SimpleFixture.None with { Chuck = _settings.Chuck, Tailstock = _settings.Tailstock } : new(_settings.Vise,
         [.. (_settings.Clamps ?? []).Where(c => c is { Length: 6 }).Select(c => new StockBox(new Vec3(c[0], c[1], c[2]), new Vec3(c[3], c[4], c[5]))).Where(c => c.IsValid)]);
 
-    private bool FixtureFromProgram => _toolpath.Settings?.Fixture.IsEmpty == false && !_toolpath.IsTurning;
+    private bool FixtureFromProgram => _toolpath.Settings?.Fixture.IsEmpty == false;
 
-    /// <summary>The vise and the clamps that hold for this program. On a wire machine only those that the program gives, on a lathe none.</summary>
-    private SimpleFixture Clamping => FixtureFromProgram ? _toolpath.Settings!.Fixture : _toolpath.IsWireEdm || _toolpath.IsTurning ? SimpleFixture.None : OwnFixture;
+    /// <summary>The vise and the clamps that hold for this program. On a wire machine only those that the program gives.</summary>
+    private SimpleFixture Clamping => FixtureFromProgram ? _toolpath.Settings!.Fixture : _toolpath.IsWireEdm ? SimpleFixture.None : OwnFixture;
 
     /// <summary>The STL that holds for this program: one with a fixture of its own needs no other.</summary>
     private string? FixtureStlPath => FixtureFromProgram || _toolpath.IsTurning ? null : _settings.FixtureStl;
@@ -58,11 +58,14 @@ public partial class ViewerControl
             bool write = WritesInProgram;
             if (!write || fixture.IsEmpty) // none in the program: those set here would come back
             {
-                _settings.Vise = fixture.Vise;
-                _settings.Clamps = [.. fixture.Clamps.Select(c => new[] { c.Min.X, c.Min.Y, c.Min.Z, c.Max.X, c.Max.Y, c.Max.Z })];
+                if (_toolpath.IsTurning)
+                    (_settings.Chuck, _settings.Tailstock) = (fixture.Chuck, fixture.Tailstock);
+                else
+                    (_settings.Vise, _settings.Clamps) = (fixture.Vise, [.. fixture.Clamps.Select(c => new[] { c.Min.X, c.Min.Y, c.Min.Z, c.Max.X, c.Max.Y, c.Max.Z })]);
                 _settings.Save();
             }
-            if (!write || !WriteSettings(SettingsComments.For(fixture, _toolpath.InchUnits), SettingsComments.Vise, SettingsComments.Clamp))
+            if (!write || !WriteSettings(SettingsComments.For(fixture, _toolpath.InchUnits),
+                _toolpath.IsTurning ? [SettingsComments.Chuck, SettingsComments.Tailstock] : [SettingsComments.Vise, SettingsComments.Clamp]))
                 CheckFixture();
         };
         FixtureCard.StlChanged += choose =>
@@ -90,7 +93,7 @@ public partial class ViewerControl
     }
 
     private void Fixture_Opened(object? sender, EventArgs e) => 
-        FixtureCard.Show(WritesInProgram && FixtureFromProgram ? _toolpath.Settings!.Fixture : OwnFixture, _settings.FixtureStl, _stock);
+        FixtureCard.Show(WritesInProgram && FixtureFromProgram ? _toolpath.Settings!.Fixture : OwnFixture, _settings.FixtureStl, _stock, _toolpath.IsTurning);
 
     /// <summary>Loads the fixture when it changed, draws it and checks the program against it in the background.</summary>
     private async void CheckFixture()
@@ -127,12 +130,13 @@ public partial class ViewerControl
         }
 
         var toolpath = _toolpath;
-        var fixture = _fixture;
+        var (fixture, bar) = (_fixture, _stock);
         var cancel = new CancellationTokenSource();
         _fixtureCancel = cancel;
         try
         {
-            var (run, passes) = await Task.Run(() => (FixtureCheck.Run(toolpath, fixture, cancel.Token), FixtureClearance.Find(toolpath, fixture, cancel.Token)));
+            var (run, passes) = await Task.Run(() => toolpath.IsTurning ? (LatheFixtureCheck.Run(toolpath, clamping, bar, cancel.Token), [])
+                : (FixtureCheck.Run(toolpath, fixture, cancel.Token), FixtureClearance.Find(toolpath, fixture, cancel.Token)));
             if (cancel.IsCancellationRequested || !ReferenceEquals(toolpath, _toolpath))
                 return;
             _fixtureHits = run.Hits;
@@ -166,8 +170,10 @@ public partial class ViewerControl
             return new Diagnostic(p.Line, DiagnosticSeverity.Warning, p.IfEachAxis ? NearerIfEachAxis(message) : message);
         }
 
-        static Diagnostic Describe(FixtureHit h)
+        Diagnostic Describe(FixtureHit h)
         {
+            if (_toolpath.IsTurning)
+                return DescribeInChuck(h);
             LocalText message = h.Part switch
             {
                 ToolPart.Cutter => (LocalText)$"T{h.Tool}: the cutter runs into the fixture, {h.Depth:0.##} mm deep.",

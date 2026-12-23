@@ -36,6 +36,9 @@ public sealed record StateLines(int Motion, int Feed, int Speed, int Spindle, in
 public sealed record ModalState(bool Incremental, int WorkCode, int Cycle, int? Offset, string? Condition = null,
     SpindleTurn Spindle = SpindleTurn.Stopped, int? Length = null)
 {
+    /// <summary>Turning: the program has sent the tailstock back (M22 on a Haas).</summary>
+    public bool TailstockBack { get; init; }
+
     /// <summary>The lines that set this state.</summary>
     public StateLines SetAt { get; init; } = StateLines.None;
 

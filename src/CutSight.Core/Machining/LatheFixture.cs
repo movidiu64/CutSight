@@ -1,0 +1,224 @@
+using CutSight.Core.Geometry;
+using CutSight.Core.Parts;
+using CutSight.Core.Toolpaths;
+
+namespace CutSight.Core.Machining;
+
+/// <summary>A chuck that holds the bar from outside, as it is seen by the tool. Sizes in mm.</summary>
+/// <param name="Diameter">Outside diameter, over everything that turns with it.</param>
+/// <param name="Face">Z of its foremost point: the end of the jaws, in program coordinates.</param>
+/// <param name="JawLength">How far the jaws stand out of the body; null: the chuck counts as one round piece.</param>
+/// <param name="JawDiameter">Diameter over the jaws where they are smaller than the body.</param>
+public sealed record Chuck(double Diameter, double Face, double? JawLength = null, double? JawDiameter = null)
+{
+    public bool IsValid => double.IsFinite(Face) && Diameter > 0 && JawLength is not <= 0 && JawDiameter is not <= 0 && (JawDiameter is null || JawLength is not null);
+}
+
+/// <summary>A tailstock whose centre stands in the face of the part. Sizes in mm.</summary>
+/// <param name="Rest">Z of the face that the centre stands in, in program coordinates.</param>
+/// <param name="Diameter">Diameter of the centre's body, or of the quill.</param>
+/// <param name="Length">From the face to where that body begins: up to there it is a point of 60°.</param>
+public sealed record Tailstock(double Rest, double Diameter, double Length)
+{
+    public bool IsValid => double.IsFinite(Rest) && Diameter > 0 && Length > 0;
+}
+
+/// <summary>What holds the part on a lathe, as round pieces about the spindle: a convex outline each, drawn all round or in three jaws.</summary>
+internal static class LatheFixture
+{
+    /// <summary>How much of a chuck and a tailstock is drawn behind what matters.</summary>
+    private const double Behind = 60;
+
+    /// <summary>How deep the point stands in its centre hole: assumed, and only for its drawing and the narrow end of the point.</summary>
+    private const double InCentreHole = 4;
+
+    private const int Sides = 72;
+
+    /// <summary>One round piece: its outline over the axis, and whether it is there only at the jaws.</summary>
+    public sealed record Piece(IReadOnlyList<TurnPoint> Outline, bool Jaws, bool Tail);
+
+    public static IReadOnlyList<Piece> Pieces(SimpleFixture fixture, StockBox? bar)
+    {
+        var pieces = new List<Piece>();
+        if (fixture.Chuck is { IsValid: true } chuck)
+        {
+            // The hole through it is not known: as wide as the bar, so that a drill through the part is not in the chuck.
+            double hole = (bar?.Diameter ?? 0) / 2, body = chuck.Diameter / 2, jaws = (chuck.JawDiameter ?? chuck.Diameter) / 2, from = chuck.Face - (chuck.JawLength ?? 0);
+            if (chuck.JawLength is not null && jaws > hole)
+                pieces.Add(new(Ring(from, chuck.Face, hole, jaws), true, false));
+            if (body > hole)
+                pieces.Add(new(Ring(from - Behind, from, hole, body), false, false));
+        }
+        if (fixture.Tailstock is { IsValid: true } tail)
+        {
+            double tip = tail.Rest - InCentreHole, end = tail.Rest + tail.Length, wide = Math.Min(tail.Diameter / 2, (end - tip) * Math.Tan(Math.PI / 6));
+            double full = tip + wide / Math.Tan(Math.PI / 6);
+            pieces.Add(new(full < end - 1e-6 ? [new(tip, 0), new(end, 0), new(end, wide), new(full, wide)] : [new(tip, 0), new(end, 0), new(end, wide)], false, true));
+            pieces.Add(new(Ring(end, end + Behind, 0, tail.Diameter / 2), false, true));
+        }
+        return pieces;
+    }
+
+    private static IReadOnlyList<TurnPoint> Ring(double from, double to, double inner, double outer) => [new(from, inner), new(to, inner), new(to, outer), new(from, outer)];
+
+    /// <summary>The pieces for the drawing. The quarter towards the viewer, which a section takes out of the part, holds no jaw.</summary>
+    public static StlMesh? Mesh(IReadOnlyList<Piece> pieces)
+    {
+        var triangles = new List<(Vec3, Vec3, Vec3)>();
+        var owner = new List<int>();
+        for (int k = 0; k < pieces.Count; k++)
+        {
+            foreach (var (from, to) in pieces[k].Jaws ? new[] { (91, 119), (211, 239), (331, 359) } : [(0, 360)])
+                Turn(pieces[k].Outline, from * Math.PI / 180, to * Math.PI / 180, triangles);
+            while (owner.Count < triangles.Count)
+                owner.Add(k);
+        }
+        return triangles.Count == 0 ? null : new StlMesh(triangles, [.. owner]);
+    }
+
+    private static void Turn(IReadOnlyList<TurnPoint> outline, double from, double to, List<(Vec3, Vec3, Vec3)> triangles)
+    {
+        bool whole = to - from > 6.28;
+        int steps = Math.Max(2, (int)Math.Ceiling((to - from) / Math.Tau * Sides));
+        var middle = new TurnPoint(outline.Average(p => p.Z), outline.Average(p => p.R));
+        Vec3 At(TurnPoint p, double angle) => new(p.R * Math.Cos(angle), p.R * Math.Sin(angle), p.Z);
+        for (int i = 0; i < steps; i++)
+        {
+            double a = from + (to - from) * i / steps, b = from + (to - from) * (i + 1) / steps;
+            var inside = At(middle, (a + b) / 2);
+            for (int k = 0; k < outline.Count; k++)
+            {
+                var (p, q) = (outline[k], outline[(k + 1) % outline.Count]);
+                Add(At(p, a), At(q, a), At(q, b), inside);
+                Add(At(p, a), At(q, b), At(p, b), inside);
+            }
+        }
+        for (int k = 1; k + 1 < outline.Count && !whole; k++)
+        {
+            Add(At(outline[0], from), At(outline[k], from), At(outline[k + 1], from), At(middle, (from + to) / 2));
+            Add(At(outline[0], to), At(outline[k], to), At(outline[k + 1], to), At(middle, (from + to) / 2));
+        }
+
+        // Turned so that it looks away from the inside; without those that have no area, at the axis.
+        void Add(Vec3 p, Vec3 q, Vec3 r, Vec3 inside)
+        {
+            var (u, v, away) = (q - p, r - p, p - inside);
+            var normal = new Vec3(u.Y * v.Z - u.Z * v.Y, u.Z * v.X - u.X * v.Z, u.X * v.Y - u.Y * v.X);
+            if (normal.Length < 1e-9)
+                return;
+            triangles.Add(normal.X * away.X + normal.Y * away.Y + normal.Z * away.Z >= 0 ? (p, q, r) : (p, r, q));
+        }
+    }
+}
+
+/// <summary>The tools of a lathe against its chuck and tailstock, in the plane of the moves.</summary>
+public static class LatheFixtureCheck
+{
+    /// <param name="fixture">With a chuck or a tailstock.</param>
+    /// <param name="bar">What the chuck holds.</param>
+    public static FixtureRun Run(Toolpath toolpath, SimpleFixture fixture, StockBox? bar, CancellationToken cancel = default)
+    {
+        var pieces = LatheFixture.Pieces(fixture, bar);
+        var hits = new List<FixtureHit>();
+        var contacts = new List<Contact>();
+        var met = new HashSet<int>();
+        // Below the axis too: a drill and the bar of a boring tool reach over it.
+        var solids = pieces.SelectMany((p, k) => new[] { (Outline: p.Outline, k, p.Tail), (p.Outline.Select(q => q with { R = -q.R }).Reverse().ToList(), k, p.Tail) }).ToList();
+        for (int i = 0; i < toolpath.Moves.Count && hits.Count < 200; i++)
+        {
+            cancel.ThrowIfCancellationRequested();
+            var move = toolpath.Moves[i];
+            if (move.NotCutting)
+                continue;
+            bool noTail = toolpath.ModeOf(move) is { TailstockBack: true };
+            var parts = TurnedStock.PartsOf(toolpath.ToolFor(move));
+            var (depth, part, isTail) = Deepest(move, parts, 0, 1, noTail, met);
+            if (depth > 0)
+            {
+                Report(new FixtureHit(i, move.Line, move.Tool, depth, part, Tailstock: isTail));
+                int stretches = (int)Math.Clamp(Math.Ceiling(move.Length / 0.5), 1, 64);
+                contacts.AddRange(Contact.Along(i, [.. Enumerable.Range(0, stretches).Select(k =>
+                    ((k + 0.5) / stretches, Deepest(move, parts, (double)k / stretches, (k + 1.0) / stretches, noTail, null) is { Depth: > 0 } at ? (ToolPart?)at.Part : null))]));
+            }
+            else if (toolpath.OtherRapid(i) is { } other)
+            {
+                foreach (var piece in other)
+                {
+                    if (Deepest(piece, parts, 0, 1, noTail, null) is not { Depth: > 0 } at)
+                        continue;
+                    Report(new FixtureHit(i, move.Line, move.Tool, at.Depth, at.Part, IfEachAxis: true, at.Tail));
+                    contacts.Add(new Contact(i, 0, 1, at.Part, [piece.Start, piece.End]));
+                }
+            }
+        }
+        var mesh = LatheFixture.Mesh(pieces);
+        return new FixtureRun(hits, contacts, mesh is null ? new HashSet<int>() : Enumerable.Range(0, mesh.Triangles.Count).Where(t => met.Contains(mesh.Pieces[t])).ToHashSet());
+
+        // A cycle has many moves on its line: the deepest one stands for them.
+        void Report(FixtureHit hit)
+        {
+            int same = hits.FindIndex(h => h.Line == hit.Line && h.Tailstock == hit.Tailstock && h.IfEachAxis == hit.IfEachAxis);
+            if (same < 0)
+                hits.Add(hit);
+            else if (hit.Depth > hits[same].Depth)
+                hits[same] = hit;
+        }
+
+        (double Depth, ToolPart Part, bool Tail) Deepest(Move move, IReadOnlyList<(IReadOnlyList<TurnPoint> Shape, ToolPart Part)> parts, double from, double to, bool noTail, HashSet<int>? met)
+        {
+            (double Depth, ToolPart Part, bool Tail) deepest = default;
+            foreach (var (shape, part) in parts)
+            {
+                foreach (var swept in TurnedSimulation.Sweeps(move, shape, from, to))
+                {
+                    foreach (var (outline, k, tail) in solids)
+                    {
+                        if (tail && noTail)
+                            continue;
+                        double depth = Overlap(swept, outline);
+                        if (depth <= MaterialSimulation.CollisionTolerance)
+                            continue;
+                        met?.Add(k);
+                        if (depth > deepest.Depth)
+                            deepest = (depth, part, tail);
+                    }
+                }
+            }
+            return deepest;
+        }
+    }
+
+    /// <summary>How deep two convex outlines stand in each other: the shortest way out; 0 when they are apart.</summary>
+    internal static double Overlap(IReadOnlyList<TurnPoint> a, IReadOnlyList<TurnPoint> b)
+    {
+        double least = double.PositiveInfinity;
+        foreach (var outline in new[] { a, b })
+        {
+            for (int i = 0; i < outline.Count; i++)
+            {
+                var (p, q) = (outline[i], outline[(i + 1) % outline.Count]);
+                double z = q.R - p.R, r = p.Z - q.Z, length = Math.Sqrt(z * z + r * r);
+                if (length < 1e-9)
+                    continue;
+                var (a0, a1) = Along(a, z / length, r / length);
+                var (b0, b1) = Along(b, z / length, r / length);
+                double shared = Math.Min(a1 - b0, b1 - a0);
+                if (shared <= 0)
+                    return 0;
+                least = Math.Min(least, shared);
+            }
+        }
+        return double.IsFinite(least) ? least : 0;
+
+        static (double From, double To) Along(IReadOnlyList<TurnPoint> outline, double z, double r)
+        {
+            var (from, to) = (double.PositiveInfinity, double.NegativeInfinity);
+            foreach (var p in outline)
+            {
+                double at = p.Z * z + p.R * r;
+                (from, to) = (Math.Min(from, at), Math.Max(to, at));
+            }
+            return (from, to);
+        }
+    }
+}

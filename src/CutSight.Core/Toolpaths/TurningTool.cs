@@ -47,6 +47,8 @@ public sealed record TurningTool(TurningToolKind Kind, double? NoseRadius = null
     private static readonly Regex InsideWords = new(@"\bID\b|\bBOR(?:E|ING)|\bINSIDE|\bINTERNAL|\bINTERIOR|\bINT\b|\bINT\.|\bALEZ|\b(?:11|16|22|27)\s*(?:IR|IL|NR)\b", Options);
     private static readonly Regex FaceWord = new(@"\bFACE\b|\bFACING|\bFRONTAL", Options);
     private static readonly Regex WidthWord = new(@"(?:\bWIDTH|\bWIDE|\bLATIME|\bLĂȚIME|\bLAT|\bW)\s*[=:]?\s*(\d+(?:\.\d*)?|\.\d+)", Options);
+    private static readonly Regex ShankWord = new(@"\bSH(?:ANK)?\s*[=:]?\s*(\d+(?:\.\d*)?|\.\d+)(?:\s*X\s*\d+(?:\.\d*)?)?", Options);
+    private static readonly Regex StickOutWord = new(@"\bSO\s*[=:]?\s*(\d+(?:\.\d*)?|\.\d+)", Options);
     private static readonly Regex Millimetres = new(@"(\d+(?:\.\d*)?|\.\d+)\s*MM\b", Options);
 
     /// <summary>
@@ -56,9 +58,16 @@ public sealed record TurningTool(TurningToolKind Kind, double? NoseRadius = null
     /// <param name="scale">Millimetres in the unit of the numbers.</param>
     public static TurningTool? FromComment(string comment, double scale = 1)
     {
-        static double? Number(Regex pattern, string text) => pattern.Match(text) is { Success: true } m
-            && double.TryParse(m.Groups[1].Value, NumberStyles.Float, CultureInfo.InvariantCulture, out double v) ? v : null;
+        double? shank = Number(ShankWord, comment) * scale, stickOut = Number(StickOutWord, comment) * scale;
+        comment = StickOutWord.Replace(ShankWord.Replace(comment, " "), " ");
+        return Read(comment, scale) is { } tool ? tool with { Shank = shank is > 0 ? shank : null, StickOut = stickOut is > 0 ? stickOut : null } : null;
+    }
 
+    private static double? Number(Regex pattern, string text) => pattern.Match(text) is { Success: true } m
+        && double.TryParse(m.Groups[1].Value, NumberStyles.Float, CultureInfo.InvariantCulture, out double v) ? v : null;
+
+    private static TurningTool? Read(string comment, double scale)
+    {
         int? tip = Number(TipNumber, comment) is double direction ? (int)direction : null;
         bool inside = InsideWords.IsMatch(comment);
         int guessedTip = inside ? 2 : 3;
@@ -94,6 +103,12 @@ public sealed record TurningTool(TurningToolKind Kind, double? NoseRadius = null
             new(TurningToolKind.Insert, shape is "R" or "r" ? edge / 2 : radius, tip ?? (inside ? 2 : null), Angles[char.ToUpperInvariant(shape[0])], Edge: edge) { Inside = inside, Code = code.ToUpperInvariant() };
     }
 
+    /// <summary>What holds the insert: the side of a square shank, or the diameter of a boring bar. Null when it is not known.</summary>
+    public double? Shank { get; init; }
+
+    /// <summary>How far a boring bar stands out of its holder, or a grooving blade out of its shank. Null when it is not known.</summary>
+    public double? StickOut { get; init; }
+
     /// <summary>The comment says that the tool works inside a hole.</summary>
     public bool Inside { get; init; }
 
@@ -126,6 +141,10 @@ public sealed record TurningTool(TurningToolKind Kind, double? NoseRadius = null
             words.Add("R" + number(r));
         if (Tip is int tip && tip != TurningOutline.DefaultTip(this))
             words.Add(FormattableString.Invariant($"TIP{tip}"));
+        if (Shank is double shank)
+            words.Add("SH" + number(shank));
+        if (StickOut is double stickOut)
+            words.Add("SO" + number(stickOut));
         return string.Join(' ', words);
     }
 

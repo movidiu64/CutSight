@@ -91,11 +91,16 @@ internal sealed class ToolMesh : IDisposable
     /// </summary>
     private static float[] BuildInsert(TurningTool tool, bool includeHolder, ToolPart? hit, Rgb hitColour)
     {
-        const float insert = 4.76f, shank = 20; // the usual thickness of an insert and a common shank
+        const float insert = 4.76f; // the usual thickness
+        float shank = (float)(tool.Shank ?? 20);
         var data = new List<float>();
         Plate(TurningOutline.Insert(tool), 0, insert, hit == ToolPart.Cutter ? hitColour : InsertColor);
         if (includeHolder)
-            Plate(TurningOutline.Shank(tool), 0.5f, shank, hit is ToolPart.Shank or ToolPart.Holder ? hitColour : HolderColor);
+        {
+            Plate(TurningOutline.Shank(tool), 0.5f, shank, hit is ToolPart.Shank ? hitColour : HolderColor);
+            if (TurningOutline.Clamping(tool) is { Count: > 0 } clamping)
+                Plate(clamping, 0.5f - shank / 2, 2 * shank, hit is ToolPart.Holder ? hitColour : HolderColor);
+        }
         return data.ToArray();
 
         // The operator, at +Y, looks at the cutting face.

@@ -124,7 +124,7 @@ public class RemoteTests
         await StartAsync(asker);
         var vise = (await asker.AskAsync("tools/call", """{"name":"settings_help","arguments":{"word":"vise"}}"""))["result"]!;
         Assert.Contains("VISE Y Z-12", (string?)vise["content"]![0]!["text"]);
-        var none = (await asker.AskAsync("tools/call", """{"name":"settings_help","arguments":{"word":"tailstock"}}"""))["result"]!;
+        var none = (await asker.AskAsync("tools/call", """{"name":"settings_help","arguments":{"word":"turret"}}"""))["result"]!;
         Assert.True((bool?)none["isError"]);
         Assert.Contains("STOCK, VISE", (string?)none["content"]![0]!["text"]);
     }

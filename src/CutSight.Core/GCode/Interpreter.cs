@@ -783,7 +783,7 @@ public sealed partial class Interpreter
         var machine = state.IsWire ? _options.WireEdmMachine : _dialect.Turning ? null : _options.MillingMachine;
         double rapid = machine?.Rapid ?? _options.RapidFeedRate;
         var rapidSpeeds = new Vec3(rapid, rapid, machine?.RapidZ ?? rapid);
-        var rapids = state.IsWire || _dialect.Turning ? RapidShape.Straight : machine?.Rapids ?? RapidPath.Of(_dialect);
+        var rapids = state.IsWire ? RapidShape.Straight : machine?.Rapids ?? RapidPath.Of(_dialect);
         if (rapids == RapidShape.EachAxis && rapid > 0)
             toolCentre = BendRapids(toolCentre, state, machine!, rapidSpeeds);
         var taperPath = state.Wire is { TableToProgram: double tpz, TableToNext: double tnz }
@@ -3765,6 +3765,9 @@ public sealed partial class Interpreter
 
         public SpindleTurn Turn { get; set; }
 
+        /// <summary>A lathe: M22, until M21.</summary>
+        public bool TailstockBack { get; set; }
+
         /// <summary>M03 / M04, also with the coolant (M13 / M14): they work before the moves of their block.</summary>
         public void StartSpindle(List<int> mCodes)
         {
@@ -4162,7 +4165,7 @@ public sealed partial class Interpreter
             MoveShifts.Add(Shift);
             NoteStates();
             var mode = new ModalState(!Absolute, WorkCode, Cycle, ActiveD, Condition, Turn,
-                LengthOn && LengthRegister != 0 && !IsWire ? LengthRegister : null) { SetAt = SetAtOf(move) };
+                LengthOn && LengthRegister != 0 && !IsWire ? LengthRegister : null) { SetAt = SetAtOf(move), TailstockBack = TailstockBack };
             Modes.Add(Modes.Count > 0 && Modes[^1] == mode ? Modes[^1] : mode); // the same instance while nothing changes
             return move;
         }

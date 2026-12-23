@@ -43,5 +43,6 @@ or was checked in its manual, is listed.
 |---|---|---|---|
 | T101 | Tool 1 with offset 1; the offset is taken with the tool | Simulated | ✅ |
 | M97 | Call of a local subprogram by its block number | Simulated | ✅ |
+| M21 / M22 | Tailstock forward / back | Simulated, for the check against a TAILSTOCK in a comment | ✅ |
 | M23 / M24 | Run-out at the end of a thread on / off | Simulated | ✅ |
 | M98 / M99 | Subprogram call and return | Simulated | ✅ |

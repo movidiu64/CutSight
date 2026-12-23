@@ -315,7 +315,7 @@ public partial class ViewerControl
         status["control"] = ControlChoice.ReadAs(_toolpath);
         status["kind"] = _toolpath.IsWireEdm ? "wire EDM" : _toolpath.IsTurning ? "lathe" : "mill";
         if (_toolpath.IsTurning)
-            status["coordinates"] = "In mm; x is a radius, though the program writes X as a diameter. The turned part is not cut yet: only the path is shown.";
+            status["coordinates"] = "In mm; x is a radius, though the program writes X as a diameter. Z is the axis of the spindle.";
         status["programUnits"] = _toolpath.InchUnits ? "inch" : "mm";
         status["lines"] = _toolpath.LineCount;
         status["moves"] = _toolpath.Moves.Count;

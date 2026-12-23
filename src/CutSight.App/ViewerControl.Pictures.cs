@@ -295,17 +295,23 @@ public partial class ViewerControl
     /// <summary>The tool of an operation of a lathe, changed in its card and read again from the program.</summary>
     private async Task TryLatheTool(string folder, string copy, Func<Task> read)
     {
+        FixturePopup.IsOpen = true;
+        await Task.Delay(300);
+        (FixtureCard.ChuckCheck.IsChecked, FixtureCard.ChuckFaceBox.Text, FixtureCard.TailCheck.IsChecked) = (true, "-90", true);
+        await File.WriteAllBytesAsync(Path.Combine(folder, "card-chuck.png"), Png(PictureOf((FrameworkElement)FixturePopup.Child)));
+        FixtureCard.Apply_Click(this, new RoutedEventArgs());
+        await read();
         OperationEdit_Click(new Button { Tag = OperationsList.Items[0] }, new RoutedEventArgs());
         ToolPopup.IsOpen = false; // that button is in no window: at the list instead
         ToolPopup.PlacementTarget = OperationsList;
         ToolPopup.IsOpen = true;
         await Task.Delay(500);
-        ToolEditInsert.Text = "DNMG150608";
+        ToolEditInsert.Text = "DNMG150608 SH25";
         await File.WriteAllBytesAsync(Path.Combine(folder, "card-tool.png"), Png(PictureOf((FrameworkElement)ToolPopup.Child)));
         ToolEditSave_Click(this, new RoutedEventArgs());
         await read();
         string text = await File.ReadAllTextAsync(copy);
-        foreach (string setting in new[] { "STOCK D50 B4", "DNMG150608" })
+        foreach (string setting in new[] { "STOCK D50 B4", "DNMG150608 SH25", "CHUCK D160 Z-90", "TAILSTOCK D60" })
         {
             if (!text.Contains(setting, StringComparison.Ordinal))
                 throw new InvalidOperationException($"{setting} is not in the program");

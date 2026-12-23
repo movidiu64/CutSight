@@ -686,14 +686,56 @@ msgstr "U / V în G91: se citesc ca distanța întreagă dintre punctele celor d
 
 # ---- FixtureCard.xaml
 
-msgid "Vise and clamps"
-msgstr "Menghină și bride"
-
 msgid "This program sets its fixture in CUTSIGHT comments, which win over what is chosen here."
 msgstr "Programul își dă dispozitivul în comentarii CUTSIGHT, care au întâietate față de ce alegi aici."
 
 msgid "Drawn with the stock and checked against the tool, shank and holder along every move. Sizes in mm, places in program coordinates."
 msgstr "Se desenează cu semifabricatul și se verifică față de sculă, coadă și suport la fiecare mișcare. Mărimile sunt în mm, pozițiile în coordonatele programului."
+
+msgid "Chuck, holding the bar from outside"
+msgstr "Universal, care strânge bara din exterior"
+
+msgid "Chuck Ø"
+msgstr "Universal Ø"
+
+msgid "End of jaws, Z"
+msgstr "Capăt bacuri, Z"
+
+msgid "Jaws stand out"
+msgstr "Ieșire bacuri"
+
+msgid "Jaws Ø"
+msgstr "Bacuri Ø"
+
+msgid "The foremost point of the jaws, towards the tool"
+msgstr "Punctul cel mai din față al bacurilor, spre sculă"
+
+msgid "How far the jaws stand out of the body of the chuck; empty: all of it counts as one round piece"
+msgstr "Cât ies bacurile din corpul universalului; gol: tot universalul se ia ca o singură piesă rotundă"
+
+msgid "Over the jaws; empty: as large as the chuck"
+msgstr "Peste bacuri; gol: cât universalul"
+
+msgid "Tailstock with a centre"
+msgstr "Păpușă mobilă cu vârf"
+
+msgid "Face of the part, Z"
+msgstr "Fața piesei, Z"
+
+msgid "Body Ø"
+msgstr "Corp Ø"
+
+msgid "Face to body"
+msgstr "Față – corp"
+
+msgid "Where the centre stands in the part"
+msgstr "Unde intră vârful în piesă"
+
+msgid "The body of a live centre, or the quill"
+msgstr "Corpul vârfului rotativ sau pinola"
+
+msgid "From the face of the part to where the body begins; up to there it is a point of 60°"
+msgstr "De la fața piesei până unde începe corpul; până acolo este un vârf de 60°"
 
 msgid "Vise, holding the stock between its jaws"
 msgstr "Menghină, ține semifabricatul între bacuri"
@@ -753,6 +795,18 @@ msgid "Write it in the program"
 msgstr "Scrie în program"
 
 # ---- FixtureCard.xaml.cs
+
+msgid "Chuck and tailstock"
+msgstr "Universal și păpușă mobilă"
+
+msgid "Vise and clamps"
+msgstr "Menghină și bride"
+
+msgid "The chuck needs its diameter and the end of its jaws; jaws with a diameter of their own also how far they stand out."
+msgstr "Universalul are nevoie de diametrul lui și de capătul bacurilor; pentru bacuri cu alt diametru trebuie și cât ies din universal."
+
+msgid "The tailstock needs the face of the part, the diameter of its body and the way from that face to the body."
+msgstr "Păpușa mobilă are nevoie de fața piesei, de diametrul corpului și de distanța de la față până la corp."
 
 msgid "The vise needs the top of its jaws, their width and their thickness; the middle may be empty."
 msgstr "La menghină trebuie fața de sus a bacurilor, lățimea și grosimea lor; mijlocul poate rămâne gol."
@@ -3051,26 +3105,17 @@ msgstr "Ø{0:0.###} {1}{2}"
 msgid "Rapid moves through the stock"
 msgstr "Mișcări rapide prin semifabricat"
 
-msgid "no contact, in a straight line"
-msgstr "nicio atingere, în linie dreaptă"
+msgid "no contact, in a straight line or with each axis at its own speed"
+msgstr "nicio atingere, nici în linie dreaptă, nici cu fiecare axă la viteza ei"
 
 msgid "Back edge of the insert against the contour"
 msgstr "Spatele plăcuței față de contur"
 
-msgid "Holder of the drills against the stock"
-msgstr "Suportul burghielor față de semifabricat"
-
-msgid "no contact"
-msgstr "niciun contact"
+msgid "Shanks, boring bars and holders against the stock"
+msgstr "Cozile, barele de alezat și suporții față de semifabricat"
 
 msgid "Spindle turning (M03, S)"
 msgstr "Axul pornit (M03, S)"
-
-msgid "Chuck, tailstock and tool holders"
-msgstr "Universalul, păpușa mobilă și suporții sculelor"
-
-msgid "they are not known"
-msgstr "nu sunt cunoscute"
 
 msgid "Shank against the stock"
 msgstr "Coada sculei față de semifabricat"
@@ -3105,14 +3150,20 @@ msgstr "nu sunt date pentru {0}, presupuse"
 msgid "the stock is off or not set"
 msgstr "semifabricatul este oprit sau nu este dat"
 
+msgid "contact if each axis rapids at its own speed"
+msgstr "atingere dacă fiecare axă merge în rapid cu viteza ei"
+
+msgid "no contact"
+msgstr "niciun contact"
+
+msgid "no contact, but the size is not given for {0} (SH for a shank or a bar, SO how far it stands out)"
+msgstr "nicio atingere, dar nu este dată mărimea pentru {0} (SH pentru coadă sau bară, SO cât iese)"
+
 msgid "the insert is not known for {0}"
 msgstr "plăcuța nu este cunoscută pentru {0}"
 
 msgid "with the usual position of the insert in its holder"
 msgstr "cu poziția obișnuită a plăcuței în suport"
-
-msgid "no contact, in a straight line or with each axis at its own speed"
-msgstr "nicio atingere, nici în linie dreaptă, nici cu fiecare axă la viteza ei"
 
 msgid "contact if each axis rapids at its own speed: set it in Machines"
 msgstr "atingere dacă în rapid fiecare axă merge cu viteza ei: alege în Mașini"
@@ -3150,14 +3201,26 @@ msgstr "H are alt număr decât scula: vezi Mesaje"
 msgid "H of the same number as the tool; its value is not known"
 msgstr "H are numărul sculei; valoarea lui nu se știe"
 
+msgid "Tools against the chuck and the tailstock"
+msgstr "Sculele față de universal și păpușa mobilă"
+
 msgid "Tool and holder against the fixture"
 msgstr "Scula și suportul față de dispozitiv"
+
+msgid "no chuck given (Stock setup)"
+msgstr "niciun universal dat (setarea semifabricatului)"
 
 msgid "no fixture chosen (Stock setup)"
 msgstr "niciun dispozitiv ales (setarea semifabricatului)"
 
 msgid "the fixture could not be used: see Messages"
 msgstr "dispozitivul nu a putut fi folosit: vezi Mesaje"
+
+msgid "no contact; no tailstock is given"
+msgstr "nicio atingere; nu este dată o păpușă mobilă"
+
+msgid "{0}; only the insert of {1}, its shank is not given (SH)"
+msgstr "{0}; doar plăcuța la {1}, coada nu este dată (SH)"
 
 msgid "no contact, closest T{0} at {1:0.0##} {2} on line {3}"
 msgstr "niciun contact, cel mai aproape T{0} la {1:0.0##} {2} pe linia {3}"
@@ -3247,8 +3310,8 @@ msgstr "Aceasta nu se face pentru programe de strung: acolo X este diametru, iar
 
 # ---- ProgramSettings.cs
 
-msgid "it starts with none of STOCK, VISE, CLAMP, T1, G54 … G59, G54.1 P1, WIRE, GUIDES, RATE, MACHINE, CONTROL"
-msgstr "nu începe cu niciunul dintre STOCK, VISE, CLAMP, T1, G54 … G59, G54.1 P1, WIRE, GUIDES, RATE, MACHINE, CONTROL"
+msgid "it starts with none of STOCK, VISE, CLAMP, CHUCK, TAILSTOCK, T1, G54 … G59, G54.1 P1, WIRE, GUIDES, RATE, MACHINE, CONTROL"
+msgstr "nu începe cu niciunul dintre STOCK, VISE, CLAMP, CHUCK, TAILSTOCK, T1, G54 … G59, G54.1 P1, WIRE, GUIDES, RATE, MACHINE, CONTROL"
 
 msgid "the controls are {0}"
 msgstr "comenzile sunt {0}"
@@ -3292,6 +3355,12 @@ msgstr "viteza firului {0}"
 msgid "after the first word only letters with numbers are read, e.g. X10 Y-5"
 msgstr "după primul cuvânt se citesc numai litere cu numere, de exemplu X10 Y-5"
 
+msgid "a lathe holds the part in a chuck, e.g. CHUCK D160 Z-70, and at the other end with a centre, e.g. TAILSTOCK D60 Z0 L35"
+msgstr "strungul ține piesa într-un universal, de exemplu CHUCK D160 Z-70, iar la celălalt capăt cu un vârf, de exemplu TAILSTOCK D60 Z0 L35"
+
+msgid "only a lathe has one: for a mill there are VISE and CLAMP"
+msgstr "doar strungul are așa ceva: la freză sunt VISE și CLAMP"
+
 msgid "a lathe turns a round bar: its diameter and length (D50 L80, face at Z0; or D50 Z-80 Z1), and B for a hole along the axis (D50 B20 Z-80 Z1)"
 msgstr "la strung semifabricatul este o bară rotundă: diametrul și lungimea ei (D50 L80, cu fața la Z0; sau D50 Z-80 Z1) și B pentru o gaură pe axă (D50 B20 Z-80 Z1)"
 
@@ -3324,6 +3393,21 @@ msgstr "menghină pe X, fața de sus a bacurilor la Z{0:0.###} mm, late de {1:0.
 
 msgid "vise along Y, top of the jaws Z{0:0.###} mm, {1:0.###} mm wide"
 msgstr "menghină pe Y, fața de sus a bacurilor la Z{0:0.###} mm, late de {1:0.###} mm"
+
+msgid "a chuck needs D (its diameter) and Z (the end of its jaws); L is how far the jaws stand out of it and J their diameter, e.g. CHUCK D160 Z-70 L30 J110"
+msgstr "universalul are nevoie de D (diametrul lui) și Z (capătul bacurilor); L este cât ies bacurile din el, iar J diametrul lor, de exemplu CHUCK D160 Z-70 L30 J110"
+
+msgid "chuck Ø{0:0.###} mm, its jaws Ø{1:0.###} mm from Z{2:0.###} to Z{3:0.###} mm"
+msgstr "universal Ø{0:0.###} mm, cu bacuri Ø{1:0.###} mm de la Z{2:0.###} la Z{3:0.###} mm"
+
+msgid "chuck Ø{0:0.###} mm up to Z{1:0.###} mm"
+msgstr "universal Ø{0:0.###} mm până la Z{1:0.###} mm"
+
+msgid "a tailstock needs Z (the face its centre stands in), D (the diameter of the body behind the point) and L (from the face to that body), e.g. TAILSTOCK D60 Z0 L35"
+msgstr "păpușa mobilă are nevoie de Z (fața în care intră vârful), D (diametrul corpului din spatele vârfului) și L (de la față până la corp), de exemplu TAILSTOCK D60 Z0 L35"
+
+msgid "tailstock with its centre at Z{0:0.###} mm, Ø{1:0.###} mm from {2:0.###} mm behind it"
+msgstr "păpușă mobilă cu vârful la Z{0:0.###} mm, corp Ø{1:0.###} mm de la {2:0.###} mm în spatele lui"
 
 msgid "the wire takes D (diameter), G (gap on each side), H (part height) and F (average speed of a contour with all its passes), e.g. WIRE D0.25 G0.02 H40 F2"
 msgstr "firul primește D (diametrul), G (spațiul pe fiecare parte), H (înălțimea piesei) și F (viteza medie a unui contur cu toate trecerile), de ex. WIRE D0.25 G0.02 H40 F2"
@@ -3685,6 +3769,12 @@ msgstr "menghină pe X, bacuri sus la Z{0}"
 
 msgid "vise along Y, top of the jaws Z{0}"
 msgstr "menghină pe Y, bacuri sus la Z{0}"
+
+msgid "chuck Ø{0:0.###}, jaws to Z{1:0.###}"
+msgstr "universal Ø{0:0.###}, bacuri până la Z{1:0.###}"
+
+msgid "tailstock at Z{0:0.###}"
+msgstr "păpușă mobilă la Z{0:0.###}"
 
 msgid "{0} {1:clamp|clamps}"
 msgstr "{0} {1:bridă|bride|de bride}"
@@ -4589,6 +4679,36 @@ msgstr "Suprafață tăiată de {0}."
 msgid "Rapid checks use an estimated bar, Ø{0}, Z{1} to Z{2} {3}. Give the real one in Stock setup or in a comment, such as (CUTSIGHT STOCK D50 Z-100 Z1)."
 msgstr "Verificarea rapidelor folosește o bară estimată, Ø{0}, Z{1} până la Z{2} {3}. Dă bara reală în setarea semifabricatului sau într-un comentariu, de exemplu (CUTSIGHT STOCK D50 Z-100 Z1)."
 
+msgid "{0} That is if X and Z rapid each at its own speed, as on most lathes; in a straight line this move is clear."
+msgstr "{0} Asta dacă X și Z merg în rapid fiecare cu viteza ei, ca la cele mai multe strunguri; în linie dreaptă mișcarea este liberă."
+
+msgid "Rapid move cuts {0:0.##} mm into the stock."
+msgstr "Mișcarea rapidă intră {0:0.##} mm în semifabricat."
+
+msgid "T{0}: what holds the insert (SH in its comment) runs into the part, {1:0.##} mm deep."
+msgstr "T{0}: coada sau bara care ține plăcuța (SH în comentariul ei) intră în piesă, {1:0.##} mm."
+
+msgid "T{0}: the bar is too short: what it is clamped in runs into the part, {1:0.##} mm deep (SO in its comment)."
+msgstr "T{0}: bara este prea scurtă: suportul în care e prinsă intră în piesă, {1:0.##} mm (SO în comentariul ei)."
+
+msgid "T{0}: the holder hits the material, {1:0.##} mm deep (stick-out {2:0.#} mm{3}; SO in its comment)."
+msgstr "T{0}: suportul lovește materialul, {1:0.##} mm adâncime (ieșire {2:0.#} mm{3}; SO în comentariul ei)."
+
+msgid ", assumed"
+msgstr ", presupusă"
+
+msgid "T{0} runs into the chuck, {1:0.##} mm deep."
+msgstr "T{0} intră în universal, {1:0.##} mm."
+
+msgid "T{0}: what holds the tool runs into the chuck, {1:0.##} mm deep."
+msgstr "T{0}: suportul sculei intră în universal, {1:0.##} mm."
+
+msgid "T{0} runs into the tailstock, {1:0.##} mm deep."
+msgstr "T{0} intră în păpușa mobilă, {1:0.##} mm."
+
+msgid "T{0}: what holds the tool runs into the tailstock, {1:0.##} mm deep."
+msgstr "T{0}: suportul sculei intră în păpușa mobilă, {1:0.##} mm."
+
 # ---- ViewerControl.Update.cs
 
 msgid "Looking for a newer version…"
@@ -5030,9 +5150,6 @@ msgstr "Cu mișcările rapide"
 msgid "This program sets its stock in a CUTSIGHT comment, which wins over the choice here. Change or remove the comment to use another one."
 msgstr "Acest program își dă semifabricatul într-un comentariu CUTSIGHT, care are prioritate față de alegerea de aici. Schimbă sau șterge comentariul ca să folosești altul."
 
-msgid "Auto: the blank in the program (BLK FORM, G30 / G31, G99), otherwise around the cuts, top at Z0 or at the highest cut"
-msgstr "Automat: semifabricatul din program (BLK FORM, G30 / G31, G99), altfel în jurul tăierilor, cu partea de sus la Z0 sau la cea mai înaltă tăiere"
-
 msgid "The blank in this program is far larger than what it cuts, so the stock goes around the cuts. On: the blank as written, for this file."
 msgstr "Semifabricatul din acest program este mult mai mare decât ce taie, așa că se ia în jurul tăierilor. Bifat: semifabricatul cum este scris, pentru acest fișier."
 
@@ -5065,9 +5182,6 @@ msgstr "În coordonatele programului; materialul este partea ei de sus, văzută
 
 msgid "From an STL (casting, earlier operation):"
 msgstr "Din STL (piesă turnată, operație anterioară):"
-
-msgid "Vise and clamps…"
-msgstr "Menghină și bride…"
 
 msgid "From a few sizes or an STL; the tool, its shank and its holder are checked against them"
 msgstr "Din câteva cote sau un STL; scula, coada și suportul ei se verifică față de ele"
@@ -5282,8 +5396,8 @@ msgstr "Ce s-a schimbat, înainte → în programul acesta"
 msgid "Insert or tool"
 msgstr "Plăcuța sau scula"
 
-msgid "For example (click to take it). R is the nose radius, W a width, ID a tool that works inside, TIP the direction of the tip as on the control."
-msgstr "De exemplu (un clic o preia). R este raza vârfului, W o lățime, ID o sculă care lucrează la interior, TIP direcția vârfului, ca la comandă."
+msgid "For example (click to take it). R is the nose radius, W a width, ID a tool that works inside, TIP the direction of the tip as on the control, SH the size of its shank or the diameter of its bar, SO how far that stands out."
+msgstr "De exemplu (clic ca să îl iei). R este raza vârfului, W o lățime, ID o sculă care lucrează la interior, TIP direcția vârfului ca la comandă, SH mărimea cozii sau diametrul barei, SO cât iese aceasta."
 
 msgid "It is written in the program, in a CUTSIGHT comment."
 msgstr "Se scrie în program, într-un comentariu CUTSIGHT."
@@ -5470,14 +5584,23 @@ msgstr " (lungimea tăișului {0:0.#}, ieșirea {1:0.#} mm; dă valorile reale d
 msgid " (flute length {0:0.#}, stick-out {1:0.#} mm, partly assumed; set the real ones with the tool's pencil)"
 msgstr " (lungimea tăișului {0:0.#}, ieșirea {1:0.#} mm, parțial presupuse; dă valorile reale din creionul sculei)"
 
-msgid "Rapid move cuts {0:0.##} mm into the stock."
-msgstr "Mișcarea rapidă intră {0:0.##} mm în semifabricat."
-
 msgid "T{0}: material stands {1:0.##} mm above the flutes, the shank rubs{2}."
 msgstr "T{0}: materialul trece cu {1:0.##} mm peste tăiș, coada sculei freacă{2}."
 
 msgid "T{0}: the holder hits the material, {1:0.##} mm deep{2}."
 msgstr "T{0}: suportul lovește materialul, {1:0.##} mm adâncime{2}."
+
+msgid "Auto: a bar a little larger than what is cut, estimated from the program"
+msgstr "Automat: o bară puțin mai mare decât ce se taie, estimată din program"
+
+msgid "Auto: the blank in the program (BLK FORM, G30 / G31, G99), otherwise around the cuts, top at Z0 or at the highest cut"
+msgstr "Automat: semifabricatul din program (BLK FORM, G30 / G31, G99), altfel în jurul tăierilor, cu partea de sus la Z0 sau la cea mai înaltă tăiere"
+
+msgid "Chuck and tailstock…"
+msgstr "Universal și păpușă…"
+
+msgid "Vise and clamps…"
+msgstr "Menghină și bride…"
 
 msgid "The whole blank of the program ({0} × {1} × {2} {3})"
 msgstr "Tot semifabricatul din program ({0} × {1} × {2} {3})"
@@ -5845,8 +5968,11 @@ msgstr "Introducerea automată / tăierea automată a firului (ghid p. 13)"
 msgid "with an M06 in the program, the moves before it do not cut; after M12 neither"
 msgstr "cu un M06 în program, mișcările dinaintea lui nu taie; nici cele de după M12"
 
-msgid "simulated as a straight line"
-msgstr "simulat ca linie dreaptă"
+msgid "Rapid, each axis at its own speed or in a straight line (parameter 1401 LRP, p. 365)"
+msgstr "Rapid, fiecare axă cu viteza ei sau în linie dreaptă (parametrul 1401 LRP, p. 365)"
+
+msgid "drawn as a straight line; the checks try the other way too"
+msgstr "desenat în linie dreaptă; verificările încearcă și celălalt drum"
 
 msgid "Straight line at feed; I, K, C or R at its end cut a corner"
 msgstr "Linie dreaptă în avans; I, K, C sau R la capătul ei taie un colț"
@@ -6192,6 +6318,12 @@ msgstr "Al doilea arbore, indexare din mers, alimentator de bare"
 
 msgid "Call of a local subprogram by its block number"
 msgstr "Apelul unui subprogram din același fișier, după numărul blocului"
+
+msgid "Tailstock forward / back"
+msgstr "Păpușa mobilă înainte / înapoi"
+
+msgid "simulated, for the check against a TAILSTOCK in a comment"
+msgstr "simulat, pentru verificarea față de un TAILSTOCK din comentariu"
 
 msgid "Run-out at the end of a thread on / off"
 msgstr "Ieșirea la capătul filetului pornită / oprită"

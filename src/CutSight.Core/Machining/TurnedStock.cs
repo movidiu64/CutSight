@@ -89,12 +89,13 @@ public sealed class TurnedStock
         _rings[i].Sum(r => Math.PI * ((double)r.Outer * r.Outer - (double)r.Inner * r.Inner)) * (i == 0 || i == _rings.Length - 1 ? Step / 2 : Step));
 
     /// <summary>Takes away what a convex shape covers. The other side of the axis counts too: the part turns through it.</summary>
-    public TurnedCut Cut(IReadOnlyList<TurnPoint> shape, int by) => Take(shape, 0, by, remove: true);
+    /// <param name="turns">A tool that turns itself cuts on both sides of the axis; an insert only on the side it stands on.</param>
+    public TurnedCut Cut(IReadOnlyList<TurnPoint> shape, int by, bool turns = true) => Take(shape, 0, by, remove: true, turns);
 
     /// <summary>How deep a convex shape stands in the material, when it is a little smaller all round: what only touches is clear.</summary>
-    public TurnedCut Probe(IReadOnlyList<TurnPoint> shape, double smallerBy) => Take(shape, smallerBy, 0, remove: false);
+    public TurnedCut Probe(IReadOnlyList<TurnPoint> shape, double smallerBy, bool turns = true) => Take(shape, smallerBy, 0, remove: false, turns);
 
-    private TurnedCut Take(IReadOnlyList<TurnPoint> shape, double smallerBy, int by, bool remove)
+    private TurnedCut Take(IReadOnlyList<TurnPoint> shape, double smallerBy, int by, bool remove, bool turns)
     {
         double from = shape.Min(p => p.Z) + smallerBy, to = shape.Max(p => p.Z) - smallerBy;
         int first = Math.Max(0, (int)Math.Ceiling((from - Bar.Min.Z) / Step - 1e-6)), last = Math.Min(_rings.Length - 1, (int)Math.Floor((to - Bar.Min.Z) / Step + 1e-6));
@@ -125,7 +126,7 @@ public sealed class TurnedStock
             double low = _low[i] + smallerBy, high = _high[i] - smallerBy;
             if (high <= low)
                 continue;
-            (low, high) = low >= 0 ? (low, high) : high <= 0 ? (-high, -low) : (0, Math.Max(-low, high));
+            (low, high) = low >= 0 ? (low, high) : high <= 0 ? (-high, -low) : (0, turns ? Math.Max(-low, high) : high);
             double taken = remove ? Remove(i, (float)low, (float)high, by) : Covered(i, low, high);
             if (taken <= Touch)
                 continue;
@@ -169,6 +170,26 @@ public sealed class TurnedStock
     }
 
     // ---------------------------------------------------------------- the shapes of the tools
+
+    /// <summary>
+    /// All of a tool that can run into something: what cuts, and of what holds it the parts whose size the program gives (a drill always has a
+    /// holder, of a common size when nothing is said).
+    /// </summary>
+    internal static IReadOnlyList<(IReadOnlyList<TurnPoint> Shape, ToolPart Part)> PartsOf(ToolDefinition tool)
+    {
+        var parts = new List<(IReadOnlyList<TurnPoint> Shape, ToolPart Part)> { (ShapeOf(tool), ToolPart.Cutter) };
+        if (tool.Turning is not { } insert)
+        {
+            parts.AddRange(tool.HolderCylinders.Select(h =>
+                ((IReadOnlyList<TurnPoint>)[new(h.Bottom, -h.Radius), new(h.Bottom + 30, -h.Radius), new(h.Bottom + 30, h.Radius), new(h.Bottom, h.Radius)], ToolPart.Holder)));
+            return parts;
+        }
+        if (insert.Shank is not null)
+            parts.Add((TurningOutline.Shank(insert), ToolPart.Shank));
+        if (insert.Shank is not null && TurningOutline.Clamping(insert) is { Count: > 0 } clamping)
+            parts.Add((clamping, ToolPart.Holder));
+        return parts;
+    }
 
     /// <summary>What a tool covers in the plane of the moves, about its programmed point; null for one that cannot be shown.</summary>
     public static IReadOnlyList<TurnPoint> ShapeOf(ToolDefinition tool)

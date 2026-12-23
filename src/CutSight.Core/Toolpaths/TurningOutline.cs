@@ -19,6 +19,13 @@ public static class TurningOutline
     public const double AssumedWidth = 3;
 
     private const double DefaultEdge = 12, BladeLength = 25, ThreadHeight = 6;
+
+    // A common shank and bar, for the drawing of a tool that does not say its own.
+    private const double AssumedShank = 20, AssumedBar = 12, ShankLength = 80;
+
+    /// <summary>How far the corner of the insert stands out beside a boring bar, of its diameter: 11 mm from the middle of a 16 mm bar.</summary>
+    private const double Set = 0.2;
+
     private const int ArcSteps = 24;
 
     /// <summary>The direction the tool is drawn and cuts in when neither the program nor its comment says it.</summary>
@@ -45,7 +52,7 @@ public static class TurningOutline
         var shape = tool.Kind switch
         {
             TurningToolKind.Thread => Thread(tool.Angle is > 0 and < 180 and var flank ? flank : 60, nose),
-            TurningToolKind.Groove => Blade(tool.Width ?? AssumedWidth, nose, neutral, tool.Face),
+            TurningToolKind.Groove => Blade(tool.Width ?? AssumedWidth, nose, neutral, tool.Face, tool.Inside ? BladeLength : tool.StickOut ?? BladeLength),
             _ when tool.Angle >= 180 => Round(Math.Max(nose, 0.1), neutral),
             _ => Corner(tool.Angle ?? AssumedAngle, nose, tool.Edge ?? DefaultEdge, neutral),
         };
@@ -53,24 +60,41 @@ public static class TurningOutline
     }
 
     /// <summary>
-    /// What holds the insert, for the drawing: a shank across the axis, or a bar along it for a tool that works inside. The real one is not known.
+    /// What holds the insert: a shank across the axis, or a bar along it for a tool that works inside. Of a common size where the tool does not say
+    /// its own (<see cref="TurningTool.Shank"/>): then it is only good for the drawing.
     /// </summary>
     public static IReadOnlyList<TurnPoint> Shank(TurningTool tool)
     {
-        const double shank = 20, bar = 12, length = 80;
+        double shank = tool.Shank ?? AssumedShank, bar = tool.Shank ?? AssumedBar;
         int tip = tool.Tip ?? DefaultTip(tool);
         bool neutral = tip is 5 or 6 or 7 or 8;
         var insert = Insert(tool with { Tip = neutral ? 8 : 3, Inside = false });
         double top = insert.Max(p => p.R), side = insert.Max(p => p.Z);
         bool corner = tool.Kind == TurningToolKind.Insert && tool.Angle is not >= 180;
         double from = corner ? 0.55 * top : top, back = corner ? 0.55 * side : side;
-        bool along = tool.Kind == TurningToolKind.Groove ? tool.Face || tool.Inside : tool.Inside;
+        bool along = IsBar(tool);
+        double length = along ? Math.Max((tool.StickOut ?? ShankLength) - back, 1) : ShankLength;
         double left = corner && !neutral ? 1 + Math.Max(0, Math.Tan(Lean(tool.Angle ?? AssumedAngle) * Math.PI / 180) * top) : neutral ? -shank / 2 : 0;
         TurnPoint[] shape = along && !neutral
-            ? [new(back, 1), new(back + length, 1), new(back + length, 1 + bar), new(back, 1 + bar)]
+            ? [new(back, Set * bar), new(back + length, Set * bar), new(back + length, (1 + Set) * bar), new(back, (1 + Set) * bar)]
             : along ? [new(-6, from), new(length, from), new(length, from + bar), new(-6, from + bar)]
             : [new(left, from), new(left + shank, from), new(left + shank, from + length), new(left, from + length)];
         return [.. shape.Select(p => Place(tool, tip, p))];
+    }
+
+    /// <summary>The insert is held by a bar along the axis, not by a shank across it.</summary>
+    private static bool IsBar(TurningTool tool) => tool.Kind == TurningToolKind.Groove ? tool.Face || tool.Inside : tool.Inside;
+
+    /// <summary>What the bar of a tool that works inside is clamped in, when it is known how far it stands out; empty otherwise.</summary>
+    public static IReadOnlyList<TurnPoint> Clamping(TurningTool tool)
+    {
+        if (!IsBar(tool) || tool.StickOut is not double reach)
+            return [];
+        var bar = Shank(tool);
+        double low = bar.Min(p => p.R), high = bar.Max(p => p.R), wall = 0.5 * (high - low);
+        bool away = bar.Max(p => p.Z) > -bar.Min(p => p.Z); // from the chuck
+        double from = away ? reach : -reach, to = from + (away ? 40 : -40);
+        return [new(from, low - wall), new(to, low - wall), new(to, high + wall), new(from, high + wall)];
     }
 
     /// <summary>A point of the outline for direction 3 (or 8), turned over for the direction of the tool.</summary>
@@ -130,10 +154,10 @@ public static class TurningOutline
     }
 
     /// <summary>A grooving blade; one that cuts into the face stands along the axis.</summary>
-    private static List<TurnPoint> Blade(double width, double nose, bool neutral, bool face)
+    private static List<TurnPoint> Blade(double width, double nose, bool neutral, bool face, double reach)
     {
         double r = Math.Min(nose, width / 2), left = neutral ? -width / 2 : 0;
-        var shape = new List<TurnPoint> { new(left, BladeLength) };
+        var shape = new List<TurnPoint> { new(left, reach) };
         for (int i = 0; i <= ArcSteps && r > 1e-9; i++)
             shape.Add(new TurnPoint(left + r, r) + Along(-90 - 90.0 * i / ArcSteps, r));
         if (r <= 1e-9)
@@ -142,7 +166,7 @@ public static class TurningOutline
             shape.Add(new TurnPoint(left + width - r, r) + Along(-180 - 90.0 * i / ArcSteps, r));
         if (r <= 1e-9)
             shape.Add(new(left + width, 0));
-        shape.Add(new(left + width, BladeLength));
+        shape.Add(new(left + width, reach));
         if (!face || neutral) // a neutral one is turned by its direction
             return shape;
         shape = [.. shape.Select(p => new TurnPoint(p.R, p.Z))];

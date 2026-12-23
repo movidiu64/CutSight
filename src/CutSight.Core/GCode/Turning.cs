@@ -284,6 +284,8 @@ public sealed partial class Interpreter
         var lathe = s.Lathe!;
         if (lathe.Haas && (mCodes.Contains(23) || mCodes.Contains(24)))
             lathe.RunOut = mCodes.Contains(24) ? 0 : 1; // the run-out of threads off and on
+        if (lathe.Haas && (mCodes.Contains(21) || mCodes.Contains(22)))
+            s.TailstockBack = mCodes.Contains(22);
         if (lathe.SystemB)
         {
             for (int i = 0; i < gCodes.Count; i++)

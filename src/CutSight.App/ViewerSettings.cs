@@ -145,6 +145,10 @@ internal sealed class ViewerSettings
     /// <summary>Clamps, each from X, Y, Z to X, Y, Z in program coordinates, mm.</summary>
     public List<double[]>? Clamps { get; set; }
 
+    /// <summary>The chuck and the tailstock of the lathe.</summary>
+    public Chuck? Chuck { get; set; }
+    public Tailstock? Tailstock { get; set; }
+
     private static string FilePath =>
         Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "CutSight", "viewer.json");
 

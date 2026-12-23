@@ -12,7 +12,7 @@ point that the program gives. The codes are those of G code system A; system B i
 
 | Code | On the control | CutSight | Status |
 |---|---|---|---|
-| G00 | Rapid | Simulated as a straight line | ⚠️ |
+| G00 | Rapid, each axis at its own speed or in a straight line (parameter 1401 LRP, p. 365) | Drawn as a straight line; the checks try the other way too | ⚠️ |
 | G01 | Straight line at feed; I, K, C or R at its end cut a corner | Simulated | ✅ |
 | G02 / G03 | Arc clockwise / counter-clockwise, seen with X up and Z to the right; I and K from its start, or R | Simulated | ✅ |
 | I / K / C / R in a G01 block | Chamfer or round between a move along Z and one along X (p. 129) | Simulated | ✅ |

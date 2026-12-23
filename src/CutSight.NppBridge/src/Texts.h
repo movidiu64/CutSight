@@ -50,13 +50,17 @@ inline const char* Romanian(std::string_view english) {
          "Program liber, sub licența GNU GPL v3."},
 
         // Tips of the CUTSIGHT comments (CodeTip.h)
-        {"CUTSIGHT - A setting for the viewer: STOCK, VISE, CLAMP, T1, G54, WIRE, GUIDES, RATE, MACHINE or CONTROL",
-         "CUTSIGHT - O setare pentru CutSight: STOCK, VISE, CLAMP, T1, G54, WIRE, GUIDES, RATE, MACHINE sau CONTROL"},
+        {"CUTSIGHT - A setting for the viewer: STOCK, VISE, CLAMP, CHUCK, TAILSTOCK, T1, G54, WIRE, GUIDES, RATE, MACHINE or CONTROL",
+         "CUTSIGHT - O setare pentru CutSight: STOCK, VISE, CLAMP, CHUCK, TAILSTOCK, T1, G54, WIRE, GUIDES, RATE, MACHINE sau CONTROL"},
         {"MACHINE - The machine the program is for, as it is saved in CutSight or as a template: MACHINE Haas VF-2",
          "MACHINE - Mașina pentru care este programul, cum e salvată în CutSight sau ca șablon: MACHINE Haas VF-2"},
         {"STOCK - Two corners: X0 Y0 Z-20 X100 Y80 Z0. A round bar: D60 L40 (top at Z0) or D60 Z-40 Z0. On a lathe B is a hole: D50 B20 Z-80 Z1",
          "STOCK - Semifabricatul, două colțuri: X0 Y0 Z-20 X100 Y80 Z0. O bară rotundă: D60 L40 (fața de sus la Z0) "
          "sau D60 Z-40 Z0. La strung, B este o gaură: D50 B20 Z-80 Z1"},
+        {"CHUCK - The chuck of a lathe: D diameter, Z end of the jaws, L how far they stand out of it, J diameter over the jaws: CHUCK D160 Z-70 L30 J110",
+         "CHUCK - Universalul strungului: D diametrul, Z capătul bacurilor, L cât ies ele din universal, J diametrul peste bacuri: CHUCK D160 Z-70 L30 J110"},
+        {"TAILSTOCK - The centre at the free end of a turned part: Z face it stands in, D diameter of its body, L from the face to that body: TAILSTOCK D60 Z0 L35",
+         "TAILSTOCK - Vârful de la capătul liber al piesei strunjite: Z fața în care intră, D diametrul corpului, L de la față până la corp: TAILSTOCK D60 Z0 L35"},
         {"VISE - A vise that holds the stock: the axis it presses along, X or Y, Z top of the jaws, W width and T thickness of a jaw, C the position of their middle (not a distance): VISE Y Z-12 W150 T40",
          "VISE - O menghină care ține semifabricatul: axa pe care strânge, X sau Y, Z fața de sus a bacurilor, W lățimea și "
          "T grosimea unui bac, C poziția mijlocului lor (nu o distanță): VISE Y Z-12 W150 T40"},

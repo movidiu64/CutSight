@@ -45,6 +45,7 @@ public partial class FixtureCard : UserControl
 
     private readonly ObservableCollection<ClampRow> _clamps = [];
     private StockBox? _stock;
+    private bool _lathe;
 
     public FixtureCard()
     {
@@ -59,12 +60,17 @@ public partial class FixtureCard : UserControl
     /// <summary>The STL is to be chosen (true) or taken away.</summary>
     public event Action<bool>? StlChanged;
 
+    /// <param name="lathe">A chuck and a tailstock instead of the vise, the clamps and the STL.</param>
     /// <param name="fixture">The vise and the clamps to show: those of the program or those set in the viewer.</param>
     /// <param name="stl">The STL set in the viewer.</param>
     /// <param name="stock">The stock shown, for the first numbers of a vise and of a new clamp.</param>
-    public void Show(SimpleFixture fixture, string? stl, StockBox? stock)
+    public void Show(SimpleFixture fixture, string? stl, StockBox? stock, bool lathe)
     {
-        _stock = stock;
+        (_stock, _lathe) = (stock, lathe);
+        LatheFields.Visibility = lathe ? Visibility.Visible : Visibility.Collapsed;
+        MillFields.Visibility = lathe ? Visibility.Collapsed : Visibility.Visible;
+        CardTitle.Text = lathe ? T("Chuck and tailstock") : T("Vise and clamps");
+        ShowLathe(fixture, stock);
         var vise = fixture.Vise;
         ViseCheck.IsChecked = vise is not null;
         AlongXRadio.IsChecked = vise?.AlongX == true;
@@ -78,6 +84,46 @@ public partial class FixtureCard : UserControl
             _clamps.Add(ClampRow.From(clamp));
         ShowStl(stl);
         ErrorText.Visibility = Visibility.Collapsed;
+    }
+
+    /// <summary>Those of the program; for a new one sizes to begin with, which are to be put right.</summary>
+    private void ShowLathe(SimpleFixture fixture, StockBox? bar)
+    {
+        var (chuck, tail) = (fixture.Chuck, fixture.Tailstock);
+        (ChuckCheck.IsChecked, TailCheck.IsChecked) = (chuck is not null, tail is not null);
+        double back = bar is null ? -100 : Math.Ceiling(bar.Min.Z);
+        chuck ??= new Chuck(160, back + 5, 30, 110);
+        tail ??= new Tailstock(0, 60, 35);
+        (ChuckDiameterBox.Text, ChuckFaceBox.Text) = (N(chuck.Diameter), N(chuck.Face));
+        JawLengthBox.Text = chuck.JawLength is double length ? N(length) : "";
+        JawDiameterBox.Text = chuck.JawDiameter is double jaws ? N(jaws) : "";
+        (TailFaceBox.Text, TailDiameterBox.Text, TailLengthBox.Text) = (N(tail.Rest), N(tail.Diameter), N(tail.Length));
+    }
+
+    private SimpleFixture? TypedLathe()
+    {
+        Chuck? chuck = null;
+        Tailstock? tail = null;
+        if (ChuckCheck.IsChecked == true)
+        {
+            var (length, jaws) = (Number(JawLengthBox.Text), Number(JawDiameterBox.Text));
+            chuck = Number(ChuckDiameterBox.Text) is { } diameter && Number(ChuckFaceBox.Text) is { } face ? new Chuck(diameter, face, length, jaws) : null;
+            if (chuck is not { IsValid: true } || (length is null && !string.IsNullOrWhiteSpace(JawLengthBox.Text)) || (jaws is null && !string.IsNullOrWhiteSpace(JawDiameterBox.Text)))
+            {
+                Fail(T("The chuck needs its diameter and the end of its jaws; jaws with a diameter of their own also how far they stand out."));
+                return null;
+            }
+        }
+        if (TailCheck.IsChecked == true)
+        {
+            tail = Number(TailFaceBox.Text) is { } rest && Number(TailDiameterBox.Text) is { } body && Number(TailLengthBox.Text) is { } point ? new Tailstock(rest, body, point) : null;
+            if (tail is not { IsValid: true })
+            {
+                Fail(T("The tailstock needs the face of the part, the diameter of its body and the way from that face to the body."));
+                return null;
+            }
+        }
+        return SimpleFixture.None with { Chuck = chuck, Tailstock = tail };
     }
 
     public void ShowStl(string? path) => StlPath.Text = path ?? "";
@@ -110,6 +156,8 @@ public partial class FixtureCard : UserControl
     private SimpleFixture? Typed()
     {
         ErrorText.Visibility = Visibility.Collapsed;
+        if (_lathe)
+            return TypedLathe();
         Vise? vise = null;
         if (ViseCheck.IsChecked == true)
         {

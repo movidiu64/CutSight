@@ -72,7 +72,8 @@ Order: 3-axis milling first, then wire EDM in 2 and 4 axes, then turning. Small 
 - ✅ Stock as a bar turned about Z: a profile (radius along Z) cut by the shape of the tool, shown revolved, with a quarter cut away.
 - ✅ Tool shapes: turning insert (angle, nose radius), grooving, threading, drill on the axis.
 - ✅ Rapids through the material, the back edge of the insert against the contour, the holder of a drill.
-- Chuck and tailstock as fixtures; shanks of tools and boring bars; setup sheet and measuring on the turned part.
+- ✅ Chuck and tailstock from a few sizes, shanks and boring bars with their stick-out.
+- Setup sheet and measuring on the turned part.
 - Later: driven tools (C axis, Y axis), sub-spindle.
 
 ## Proposals (December 2026)

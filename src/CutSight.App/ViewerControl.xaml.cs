@@ -1197,6 +1197,8 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
 
     private Diagnostic DescribeCollision(Collision c)
     {
+        if (_toolpath.IsTurning)
+            return DescribeInBar(c);
         var tool = _toolpath.Tools.GetValueOrDefault(c.Tool);
         LocalText lengths = tool is null ? "" : tool.FluteLength > 0 && tool.StickOut > 0
             ? (LocalText)$" (flute length {tool.EffectiveFluteLength:0.#}, stick-out {tool.EffectiveStickOut:0.#} mm; set the real ones with the tool's pencil)"
@@ -1265,10 +1267,14 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
     {
         // A lathe has a bar on its axis, and nothing else.
         bool lathe = _toolpath.IsTurning;
-        foreach (var part in new FrameworkElement[] { StockManualRadio, StockBlockFields, StockStlRadio, StockStlFields, StockFixtureRow, StockQualityRow,
+        foreach (var part in new FrameworkElement[] { StockManualRadio, StockBlockFields, StockStlRadio, StockStlFields, StockQualityRow,
             StockRoundX, StockRoundY, StockRoundXText, StockRoundYText, StockRoundCentreText })
             part.Visibility = lathe ? Visibility.Collapsed : Visibility.Visible;
         StockRoundBore.Visibility = StockRoundBoreText.Visibility = lathe ? Visibility.Visible : Visibility.Collapsed;
+        FixtureSummary.Text = FixtureText() ?? T("none");
+        StockAutoText.Text = lathe ? T("Auto: a bar a little larger than what is cut, estimated from the program")
+            : T("Auto: the blank in the program (BLK FORM, G30 / G31, G99), otherwise around the cuts, top at Z0 or at the highest cut");
+        FixtureButton.Content = lathe ? T("Chuck and tailstock…") : T("Vise and clamps…");
         if (lathe)
         {
             StockWholeCheck.Visibility = StockSetupError.Visibility = Visibility.Collapsed;
@@ -1289,7 +1295,6 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
         if (WritesInProgram && _toolpath.Settings?.Stock is { } own)
             (own.Shape == StockShape.Cylinder ? StockRoundRadio : StockManualRadio).IsChecked = true;
         StockStlPath.Text = _settings.StockStl ?? "";
-        FixtureSummary.Text = FixtureText() ?? T("none");
         StockSetupError.Visibility = Visibility.Collapsed;
         FillStockQuality();
         var current = _toolpath.Settings?.Stock ?? ManualStock() ?? _stock;
