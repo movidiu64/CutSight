@@ -69,8 +69,10 @@ Order: 3-axis milling first, then wire EDM in 2 and 4 axes, then turning. Small 
 - ✅ Fanuc lathe programs, systems A and B, and Haas: XZ plane, X on the diameter, G96 / G97 constant surface speed, feed per revolution, G50 speed limit.
 - ✅ Cycles G70–G76 (finishing, rough turning and facing, pattern repeat, peck drilling and grooving, threading) and G90 / G92 / G94, drilling cycles.
 - ✅ Tool nose radius compensation G41 / G42 with the tip direction (0–9).
-- Stock as a bar turned about Z: a 2D profile (radius along Z) cut by the insert shape, shown revolved; chuck and tailstock as fixtures.
-- Tool shapes: turning insert (angle, nose radius), grooving, threading, drill on the axis.
+- ✅ Stock as a bar turned about Z: a profile (radius along Z) cut by the shape of the tool, shown revolved, with a quarter cut away.
+- ✅ Tool shapes: turning insert (angle, nose radius), grooving, threading, drill on the axis.
+- ✅ Rapids through the material, the back edge of the insert against the contour, the holder of a drill.
+- Chuck and tailstock as fixtures; shanks of tools and boring bars; setup sheet and measuring on the turned part.
 - Later: driven tools (C axis, Y axis), sub-spindle.
 
 ## Proposals (December 2026)

@@ -60,7 +60,7 @@ public partial class ViewerControl
             // The finished part as shown (pieces may be taken out of it), or cut now when the stock is not shown.
             var part = _finalStock?.Clone();
             var checks = ChecksInput();
-            if (part is null && _stock is { } stock)
+            if (part is null && !toolpath.IsTurning && _stock is { } stock)
             {
                 int cells = StockCells;
                 var run = await Task.Run(() => MaterialSimulation.Run(toolpath, stock, cells));

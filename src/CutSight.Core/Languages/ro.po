@@ -3051,14 +3051,32 @@ msgstr "Ø{0:0.###} {1}{2}"
 msgid "Rapid moves through the stock"
 msgstr "Mișcări rapide prin semifabricat"
 
+msgid "no contact, in a straight line"
+msgstr "nicio atingere, în linie dreaptă"
+
+msgid "Back edge of the insert against the contour"
+msgstr "Spatele plăcuței față de contur"
+
+msgid "Holder of the drills against the stock"
+msgstr "Suportul burghielor față de semifabricat"
+
+msgid "no contact"
+msgstr "niciun contact"
+
+msgid "Spindle turning (M03, S)"
+msgstr "Axul pornit (M03, S)"
+
+msgid "Chuck, tailstock and tool holders"
+msgstr "Universalul, păpușa mobilă și suporții sculelor"
+
+msgid "they are not known"
+msgstr "nu sunt cunoscute"
+
 msgid "Shank against the stock"
 msgstr "Coada sculei față de semifabricat"
 
 msgid "Holder against the stock"
 msgstr "Suportul față de semifabricat"
-
-msgid "Spindle turning (M03, S)"
-msgstr "Axul pornit (M03, S)"
 
 msgid "Tool length (G43, H)"
 msgstr "Lungimea sculei (G43, H)"
@@ -3087,11 +3105,14 @@ msgstr "nu sunt date pentru {0}, presupuse"
 msgid "the stock is off or not set"
 msgstr "semifabricatul este oprit sau nu este dat"
 
+msgid "the insert is not known for {0}"
+msgstr "plăcuța nu este cunoscută pentru {0}"
+
+msgid "with the usual position of the insert in its holder"
+msgstr "cu poziția obișnuită a plăcuței în suport"
+
 msgid "no contact, in a straight line or with each axis at its own speed"
 msgstr "nicio atingere, nici în linie dreaptă, nici cu fiecare axă la viteza ei"
-
-msgid "no contact"
-msgstr "niciun contact"
 
 msgid "contact if each axis rapids at its own speed: set it in Machines"
 msgstr "atingere dacă în rapid fiecare axă merge cu viteza ei: alege în Mașini"
@@ -3271,8 +3292,14 @@ msgstr "viteza firului {0}"
 msgid "after the first word only letters with numbers are read, e.g. X10 Y-5"
 msgstr "după primul cuvânt se citesc numai litere cu numere, de exemplu X10 Y-5"
 
+msgid "a lathe turns a round bar: its diameter and length (D50 L80, face at Z0; or D50 Z-80 Z1), and B for a hole along the axis (D50 B20 Z-80 Z1)"
+msgstr "la strung semifabricatul este o bară rotundă: diametrul și lungimea ei (D50 L80, cu fața la Z0; sau D50 Z-80 Z1) și B pentru o gaură pe axă (D50 B20 Z-80 Z1)"
+
 msgid "a block needs two corners (X0 Y0 Z-20 X100 Y80 Z0), a round bar its diameter and length (D60 L40, top at Z0; or D60 Z-40 Z0; X Y = centre)"
 msgstr "un bloc are nevoie de două colțuri (X0 Y0 Z-20 X100 Y80 Z0), o bară rotundă de diametru și lungime (D60 L40, partea de sus la Z0; sau D60 Z-40 Z0; X Y = centrul)"
+
+msgid "stock Ø{0:0.###} × {1:0.###} mm with a hole Ø{2:0.###}, Z{3:0.###} to Z{4:0.###}"
+msgstr "semifabricat Ø{0:0.###} × {1:0.###} mm cu gaură Ø{2:0.###}, Z{3:0.###} până la Z{4:0.###}"
 
 msgid "stock Ø{0:0.###} × {1:0.###} mm, Z{2:0.###} to Z{3:0.###}"
 msgstr "semifabricat Ø{0:0.###} × {1:0.###} mm, de la Z{2:0.###} la Z{3:0.###}"
@@ -3951,6 +3978,14 @@ msgstr "G76 pornește din materialul filetului: punctul de start nu este în afa
 msgid "R{0:0.###} of the drilling cycle is read as a position: as a distance from the start point (Fanuc) it would go away from the hole."
 msgstr "R{0:0.###} al ciclului de găurire se citește ca poziție: ca distanță de la punctul de start (Fanuc) s-ar îndepărta de gaură."
 
+# ---- TurningCheck.cs
+
+msgid "T{0}: the path goes down at {1:0.#}°, but the back edge of the {2:0.#}° insert leaves only {3:0.#}° in a common holder: it cuts into the contour there."
+msgstr "T{0}: traseul coboară la {1:0.#}°, dar spatele plăcuței de {2:0.#}° permite doar {3:0.#}° într-un suport obișnuit: acolo taie din contur."
+
+msgid "A drill that works beside the axis needs a driven tool: what it cuts is not round, and is not shown in the stock."
+msgstr "Un burghiu care lucrează în afara axei are nevoie de sculă antrenată: ce taie nu este rotund și nu apare pe semifabricat."
+
 # ---- TurningPath.cs
 
 msgid "{0} works on the axis and nothing says what it is: a drill Ø10 is assumed. Write it in a comment, such as (CUTSIGHT T{1} D8.5 DRILL)."
@@ -4549,6 +4584,11 @@ msgstr "Suprafața este a semifabricatului brut: nicio mișcare din program nu a
 msgid "This surface was cut by {0}."
 msgstr "Suprafață tăiată de {0}."
 
+# ---- ViewerControl.Turned.cs
+
+msgid "Rapid checks use an estimated bar, Ø{0}, Z{1} to Z{2} {3}. Give the real one in Stock setup or in a comment, such as (CUTSIGHT STOCK D50 Z-100 Z1)."
+msgstr "Verificarea rapidelor folosește o bară estimată, Ø{0}, Z{1} până la Z{2} {3}. Dă bara reală în setarea semifabricatului sau într-un comentariu, de exemplu (CUTSIGHT STOCK D50 Z-100 Z1)."
+
 # ---- ViewerControl.Update.cs
 
 msgid "Looking for a newer version…"
@@ -5014,6 +5054,12 @@ msgstr "Diametru"
 msgid "Z min/max"
 msgstr "Z min/max"
 
+msgid "Hole Ø"
+msgstr "Gaură Ø"
+
+msgid "A hole along the axis that is there before the program starts; 0 for a full bar."
+msgstr "O gaură pe axă care există înainte de program; 0 pentru o bară plină."
+
 msgid "In program coordinates; its top, seen from above, is the material."
 msgstr "În coordonatele programului; materialul este partea ei de sus, văzută de sus."
 
@@ -5462,6 +5508,9 @@ msgstr "Fiecare max trebuie să fie mai mare decât min."
 
 msgid "The diameter must be above 0 and Z max above Z min."
 msgstr "Diametrul trebuie să fie mai mare decât 0, iar Z max mai mare decât Z min."
+
+msgid "The diameter must be above 0 and larger than the hole, and Z max above Z min."
+msgstr "Diametrul trebuie să fie peste 0 și mai mare decât gaura, iar Z max mai mare decât Z min."
 
 msgid "Choose an STL file that can be read (Browse…)."
 msgstr "Alege un fișier STL care poate fi citit (Alege…)."

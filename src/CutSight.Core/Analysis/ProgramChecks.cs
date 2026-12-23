@@ -55,6 +55,9 @@ public sealed record CheckInput
     /// <summary>The finished run of the stock; null when there is none (yet).</summary>
     public StockRun? Stock { get; init; }
 
+    /// <summary>The same for a lathe.</summary>
+    public TurnedRun? Turned { get; init; }
+
     /// <summary>The run is on its way.</summary>
     public bool StockRunning { get; init; }
 
@@ -101,6 +104,13 @@ public static class ProgramChecks
         else if (toolpath.IsTurning)
         {
             checks.Add(Tools(toolpath));
+            var turned = ReferenceEquals(input.Turned?.Toolpath, toolpath) ? input.Turned : null;
+            checks.Add(InBar("Rapid moves through the stock", turned, input, r => Turned(r, CollisionKind.Rapid) ?? Estimated(input, "no contact, in a straight line")));
+            checks.Add(InBar("Back edge of the insert against the contour", turned, input, BackEdge));
+            if (toolpath.Moves.Any(m => !m.NotCutting && toolpath.ToolFor(m).Turning is null))
+                checks.Add(InBar("Holder of the drills against the stock", turned, input, r => Turned(r, CollisionKind.Holder) ?? Estimated(input, "no contact")));
+            checks.Add(InBar("Spindle turning (M03, S)", turned, input, r => Spindle(toolpath, TurningCheck.Spindle(r))));
+            checks.Add(new("Chuck, tailstock and tool holders", CheckState.NotChecked, "they are not known"));
         }
         else
         {
@@ -147,6 +157,27 @@ public static class ProgramChecks
         return new(name, check(run));
     }
 
+    /// <summary>The same for the bar of a lathe.</summary>
+    private static ProgramCheck InBar(LocalText name, TurnedRun? run, CheckInput input, Func<TurnedRun, Finding> check) =>
+        run is not null ? new(name, check(run)) : input.StockRunning ? new(name, CheckState.Running) : new(name, CheckState.NotChecked, "the stock is off or not set");
+
+    private static Finding? Turned(TurnedRun run, CollisionKind kind)
+    {
+        var hits = run.Collisions.Where(c => c.Kind == kind).ToList();
+        return hits.Count == 0 ? null
+            : Problem(hits.Exists(c => kind == CollisionKind.Rapid || run.Toolpath.Tools.GetValueOrDefault(c.Tool) is { StickOut: > 0 }), hits.Select(c => c.Line));
+    }
+
+    private static Finding BackEdge(TurnedRun run)
+    {
+        if (Found([.. TurningCheck.BackEdge(run)]) is { } found)
+            return found;
+        var unknown = run.Toolpath.Moves.Where(m => !m.IsRapid && !m.NotCutting && run.Toolpath.ToolFor(m).Turning is { Kind: TurningToolKind.Insert, ShapeUnknown: true }).DistinctBy(m => m.Tool).ToList();
+        return unknown.Count > 0
+            ? new(CheckState.Limited, $"the insert is not known for {Numbers(unknown.Select(m => m.Tool))}", unknown.Select(m => m.Line))
+            : new(CheckState.InOrder, "with the usual position of the insert in its holder");
+    }
+
     private static Finding Rapids(StockRun run, CheckInput input) =>
         Hits(run, CollisionKind.Rapid) ?? IfEachAxis(run, CollisionKind.Rapid)
             ?? Estimated(input, HasOtherRapids(run.Toolpath) ? "no contact, in a straight line or with each axis at its own speed" : "no contact");
@@ -188,11 +219,12 @@ public static class ProgramChecks
     private static Finding Estimated(CheckInput input, LocalText? inOrder = null) =>
         input.StockEstimated ? new(CheckState.Limited, "nothing found, but with a stock estimated from the path") : new(CheckState.InOrder, inOrder);
 
-    private static Finding Spindle(StockRun run)
+    private static Finding Spindle(StockRun run) => Spindle(run.Toolpath, CutCheck.Spindle(run));
+
+    private static Finding Spindle(Toolpath toolpath, IReadOnlyList<Diagnostic> found)
     {
-        if (run.Toolpath.Modes.Count != run.Toolpath.ProgrammedMoves.Count)
+        if (toolpath.Modes.Count != toolpath.ProgrammedMoves.Count)
             return new(CheckState.NotChecked, "not known for this program");
-        var found = CutCheck.Spindle(run);
         return Found(found) ?? (found.Count > 0 ? new Finding(CheckState.NotChecked, "the program never starts it", [found[0].Line]) : new Finding(CheckState.InOrder));
     }
 

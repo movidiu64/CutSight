@@ -13,7 +13,7 @@ public static class ViewerTools
 
     /// <summary>For the AI program: what CutSight is and how the tools go together.</summary>
     public const string Instructions =
-        "CutSight simulates G-code for 3-axis mills and wire EDM machines. The tools use the CutSight window that is open on this computer, "
+        "CutSight simulates G-code for 3-axis mills, 2-axis lathes and wire EDM machines. The tools use the CutSight window that is open on this computer, "
         + "which the person sees change. Lines of a program are counted from 1, lengths are millimetres. "
         + "Usual order: open_program (or status for the one already open), messages, operations, simulate to a line, screenshot. "
         + "For sizes use holes, measure_program and measure_stock, not a picture. "
@@ -79,8 +79,9 @@ public static class ViewerTools
             """),
         Create(MeasureStock, "Measure the stock", readOnly: true,
             "The stock at a point, as it is cut now (the finished part, or up to where the simulation is): the height of the surface, its depth, and the free space "
-            + "or material around the point along X and Y; a round hole or boss also with its diameter and centre. Worked out from the tool path, to about 0.005 mm, not from the grid.", """
-            {"type":"object","properties":{"x":{"type":"number"},"y":{"type":"number"},"z":{"type":"number","description":"Measure at this height; left out, over the floor (halfway up its walls) and just under the surface"}},"required":["x","y"],"additionalProperties":false}
+            + "or material around the point along X and Y; a round hole or boss also with its diameter and centre. Worked out from the tool path, to about 0.005 mm, not from the grid. "
+            + "Give x and y. For a lathe give only z: the diameters of the material there, from the axis out.", """
+            {"type":"object","properties":{"x":{"type":"number"},"y":{"type":"number"},"z":{"type":"number","description":"Measure at this height; left out, over the floor (halfway up its walls) and just under the surface"}},"additionalProperties":false}
             """),
         Create(Compare, "Compare the stock", readOnly: false,
             "The stock against a part (STL, in the coordinates of the program) or against the stock that another program leaves: how much is in tolerance, cut too deep "

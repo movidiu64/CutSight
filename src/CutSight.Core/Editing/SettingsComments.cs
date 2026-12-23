@@ -225,7 +225,7 @@ public static class SettingsComments
     private static string? Piece(string key, StockBox piece, bool inch) => piece.Shape switch
     {
         StockShape.Box => $"{key} X{N(piece.Min.X, inch)} Y{N(piece.Min.Y, inch)} Z{N(piece.Min.Z, inch)} X{N(piece.Max.X, inch)} Y{N(piece.Max.Y, inch)} Z{N(piece.Max.Z, inch)}",
-        StockShape.Cylinder => $"{key} D{N(piece.Diameter, inch)} X{N(piece.CentreX, inch)} Y{N(piece.CentreY, inch)} Z{N(piece.Min.Z, inch)} Z{N(piece.Max.Z, inch)}",
+        StockShape.Cylinder => $"{key} D{N(piece.Diameter, inch)}{(piece.Bore > 0 ? $" B{N(piece.Bore, inch)}" : piece.CentreX == 0 && piece.CentreY == 0 ? "" : $" X{N(piece.CentreX, inch)} Y{N(piece.CentreY, inch)}")} Z{N(piece.Min.Z, inch)} Z{N(piece.Max.Z, inch)}",
         _ => null,
     };
 

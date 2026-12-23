@@ -21,6 +21,7 @@ In Heidenhain programs, where a comment starts with a semicolon:
 | `STOCK X0 Y0 Z-20 X100 Y80 Z0` | A block, from two opposite corners |
 | `STOCK D60 L40` | A round bar along Z, its top at Z0; with one Z, that is the top (`D60 L40 Z2`) |
 | `STOCK D60 Z-40 Z0 X10 Y5` | The same from bottom to top, with its centre |
+| `STOCK D50 B20 Z-80 Z1` | On a lathe: a bar with a hole along its axis. `B` is the diameter of the hole; without it the bar is solid |
 | `VISE Y Z-12 W150 T40` | A vise that holds the stock between its jaws: the axis it presses along (`X` or `Y`), top of the jaws, width and thickness of a jaw; `C50` puts the middle of the jaws at X50 (at Y50 when they press along X), a position in the program and not a distance; without it, they stand at the middle of the stock |
 | `CLAMP X-20 Y10 Z-20 X15 Y40 Z12` | A clamp, from two opposite corners; a line for each. Round, as a bolt: `CLAMP D20 X-10 Y25 Z0 Z30` |
 | `T1 D10 R1 FL30 SO45` | A tool: diameter, corner radius, flute length, stick-out; `BALL`, `DRILL`, `SPOT`, `CHAMFER` as in CAM tool comments |

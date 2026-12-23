@@ -131,6 +131,20 @@ public static class Measurements
 
     // ---------------------------------------------------------------- the stock
 
+    /// <summary>A turned part across its axis: the diameters of the material there, from the axis out.</summary>
+    public static JsonObject Turned(TurnedStock part, double z)
+    {
+        var answer = new JsonObject { ["z"] = Number(z) };
+        int slice = (int)Math.Round((z - part.Bar.Min.Z) / part.Step);
+        if (slice < 0 || slice >= part.Slices)
+        {
+            answer["place"] = "outside the stock";
+            return answer;
+        }
+        answer["material"] = new JsonArray([.. part.RingsOf(slice).Select(r => new JsonObject { ["fromDiameter"] = Number(2 * r.Inner, 3), ["toDiameter"] = Number(2 * r.Outer, 3) })]);
+        return answer;
+    }
+
     /// <summary>
     /// The stock at a point: how high it is there, and the sizes through the point along X and Y. Without a height, of the free space
     /// over a floor (halfway up its walls) and of the material just under the surface; with one, of what is at that height.

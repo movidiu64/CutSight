@@ -47,7 +47,7 @@ public partial class ViewerControl
 
     private async Task SavePictures(string folder)
     {
-        for (int i = 0; i < 100 && (_parseCancel is not null || (_stock is not null && _finalStock is null)); i++)
+        for (int i = 0; i < 100 && (_parseCancel is not null || StockIsPending); i++)
             await Task.Delay(100);
         await Task.Delay(500);
         // A line is chosen only by the user or the editor: otherwise the caret jumps in Notepad++ while typing.
@@ -109,7 +109,7 @@ public partial class ViewerControl
             await Save(EditCard, "edit-" + tool.ToString().ToLowerInvariant());
         }
         EditCard.Close();
-        if (_stock is not null && _path is { } own && _text is { } text)
+        if (_stock is not null && !_toolpath.IsTurning && _path is { } own && _text is { } text)
         {
             // Against a version of itself that cut higher and slower.
             CompareWithProgram(own, Regex.Replace(Regex.Replace(text, @"(?<=\bF)(\d+)", m => (int.Parse(m.Value) + 1).ToString()), @"(?<=Z-)[1-9]", "1"), "another version");
@@ -226,12 +226,28 @@ public partial class ViewerControl
         await Read();
         var (stock, wire) = (_stock ?? throw new InvalidOperationException("there is no stock to write"), _toolpath.IsWireEdm);
         StockPopup.IsOpen = true;
-        StockManualRadio.IsChecked = true;
-        FillStockFields(new StockBox(stock.Min, stock.Max + new Core.Geometry.Vec3(1, 2, 0.5)));
+        bool lathe = _toolpath.IsTurning;
+        if (lathe)
+        {
+            await Task.Delay(300);
+            StockRoundRadio.IsChecked = true;
+            StockRoundBore.Text = "4";
+            await File.WriteAllBytesAsync(Path.Combine(folder, "card-bar.png"), Png(PictureOf((FrameworkElement)StockPopup.Child)));
+        }
+        else
+        {
+            StockManualRadio.IsChecked = true;
+            FillStockFields(new StockBox(stock.Min, stock.Max + new Core.Geometry.Vec3(1, 2, 0.5)));
+        }
         StockApply_Click(this, new RoutedEventArgs());
         await Read();
         if (_toolpath.Settings?.Stock is null || StockIsManual)
             throw new InvalidOperationException("the stock is not in the program");
+        if (lathe)
+        {
+            await TryLatheTool(folder, copy, Read);
+            return;
+        }
         SetupPopup.IsOpen = true;
         await Task.Delay(300);
         WorkX55.Text = "150";
@@ -271,9 +287,30 @@ public partial class ViewerControl
         async Task Read()
         {
             await Task.Delay(200);
-            for (int i = 0; i < 100 && (_parseCancel is not null || (_stock is not null && _finalStock is null)); i++)
+            for (int i = 0; i < 100 && (_parseCancel is not null || StockIsPending); i++)
                 await Task.Delay(100);
         }
+    }
+
+    /// <summary>The tool of an operation of a lathe, changed in its card and read again from the program.</summary>
+    private async Task TryLatheTool(string folder, string copy, Func<Task> read)
+    {
+        OperationEdit_Click(new Button { Tag = OperationsList.Items[0] }, new RoutedEventArgs());
+        ToolPopup.IsOpen = false; // that button is in no window: at the list instead
+        ToolPopup.PlacementTarget = OperationsList;
+        ToolPopup.IsOpen = true;
+        await Task.Delay(500);
+        ToolEditInsert.Text = "DNMG150608";
+        await File.WriteAllBytesAsync(Path.Combine(folder, "card-tool.png"), Png(PictureOf((FrameworkElement)ToolPopup.Child)));
+        ToolEditSave_Click(this, new RoutedEventArgs());
+        await read();
+        string text = await File.ReadAllTextAsync(copy);
+        foreach (string setting in new[] { "STOCK D50 B4", "DNMG150608" })
+        {
+            if (!text.Contains(setting, StringComparison.Ordinal))
+                throw new InvalidOperationException($"{setting} is not in the program");
+        }
+        await File.WriteAllBytesAsync(Path.Combine(folder, "viewer-comments.png"), Png(PictureOf(this)));
     }
 
     /// <summary>

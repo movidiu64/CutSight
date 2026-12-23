@@ -54,9 +54,9 @@ inline const char* Romanian(std::string_view english) {
          "CUTSIGHT - O setare pentru CutSight: STOCK, VISE, CLAMP, T1, G54, WIRE, GUIDES, RATE, MACHINE sau CONTROL"},
         {"MACHINE - The machine the program is for, as it is saved in CutSight or as a template: MACHINE Haas VF-2",
          "MACHINE - Mașina pentru care este programul, cum e salvată în CutSight sau ca șablon: MACHINE Haas VF-2"},
-        {"STOCK - Two corners: X0 Y0 Z-20 X100 Y80 Z0. A round bar: D60 L40 (top at Z0) or D60 Z-40 Z0",
+        {"STOCK - Two corners: X0 Y0 Z-20 X100 Y80 Z0. A round bar: D60 L40 (top at Z0) or D60 Z-40 Z0. On a lathe B is a hole: D50 B20 Z-80 Z1",
          "STOCK - Semifabricatul, două colțuri: X0 Y0 Z-20 X100 Y80 Z0. O bară rotundă: D60 L40 (fața de sus la Z0) "
-         "sau D60 Z-40 Z0"},
+         "sau D60 Z-40 Z0. La strung, B este o gaură: D50 B20 Z-80 Z1"},
         {"VISE - A vise that holds the stock: the axis it presses along, X or Y, Z top of the jaws, W width and T thickness of a jaw, C the position of their middle (not a distance): VISE Y Z-12 W150 T40",
          "VISE - O menghină care ține semifabricatul: axa pe care strânge, X sau Y, Z fața de sus a bacurilor, W lățimea și "
          "T grosimea unui bac, C poziția mijlocului lor (nu o distanță): VISE Y Z-12 W150 T40"},

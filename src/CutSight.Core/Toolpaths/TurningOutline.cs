@@ -19,7 +19,7 @@ public static class TurningOutline
     public const double AssumedWidth = 3;
 
     private const double DefaultEdge = 12, BladeLength = 25, ThreadHeight = 6;
-    private const int ArcSteps = 8;
+    private const int ArcSteps = 24;
 
     /// <summary>The direction the tool is drawn and cuts in when neither the program nor its comment says it.</summary>
     public static int DefaultTip(TurningTool tool) => tool.Kind == TurningToolKind.Thread ? tool.Inside ? 6 : 8 : tool.Inside ? 2 : 3;
@@ -125,7 +125,7 @@ public static class TurningOutline
 
     private static List<TurnPoint> Round(double radius, bool neutral)
     {
-        const int sides = 48;
+        const int sides = 144;
         return [.. Enumerable.Range(0, sides).Select(i => new TurnPoint(neutral ? 0 : radius, radius) + Along(-360.0 * i / sides, radius))];
     }
 

@@ -18,6 +18,14 @@ public partial class ViewerControl
     private void RefreshSection()
     {
         bool on = SectionButton.IsChecked == true;
+        if (_toolpath.IsTurning)
+        {
+            // The quarter towards the viewer is cut away, instead of a plane that moves.
+            SectionBar.Visibility = Visibility.Collapsed;
+            _renderer.SetSection(-1, 0, false);
+            UpdateStockView();
+            return;
+        }
         SectionBar.Visibility = on ? Visibility.Visible : Visibility.Collapsed;
         int axis = SectionAxis.SelectedIndex;
         var span = SectionSpan(axis);

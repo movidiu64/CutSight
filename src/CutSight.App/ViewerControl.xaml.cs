@@ -1088,16 +1088,22 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
         _previousMaterial = _material ?? _previousMaterial; // its saved states still hold before the first change
         _material = null;
         _finalStock = null;
+        (_turnedRun, _turnedSimulation) = (null, null);
         ForgetOtherPart();
         _stockMessages = [];
         _stockContacts = [];
         ShowContacts();
-        _stock = _toolpath.IsTurning ? null : StockIsManual ? ManualStock() : AutomaticStock(); // the turned part is not cut yet
+        _stock = StockIsManual ? _toolpath.IsTurning ? ManualBar() : ManualStock() : AutomaticStock();
         RefreshSection();
-        if (StockIsManual && !_toolpath.IsTurning && _stock is null && StockCheck.IsChecked == true)
+        if (StockIsManual && _stock is null && StockCheck.IsChecked == true)
             _stockMessages = [new Diagnostic(0, DiagnosticSeverity.Error, "Manual stock unavailable. Check Stock setup. Material removal and stock collisions were not evaluated.")];
         if (StockCheck.IsChecked == true && _stock is not null)
-            RunStock(_toolpath, _stock);
+        {
+            if (_toolpath.IsTurning)
+                RunTurned(_toolpath, _stock);
+            else
+                RunStock(_toolpath, _stock);
+        }
         ShowMessages();
         UpdateStockView();
         if (Clamping.Vise is not null && _stock != _fixtureStock)
@@ -1105,7 +1111,7 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
     }
 
     /// <summary>The stock set in the viewer holds, unless the program gives its own in a CUTSIGHT comment.</summary>
-    private bool StockIsManual => _settings.StockManual && _toolpath.Settings?.Stock is null;
+    private bool StockIsManual => (_toolpath.IsTurning ? _settings.StockLathe is not null : _settings.StockManual) && _toolpath.Settings?.Stock is null;
 
     /// <summary>The stock when none is set here; the whole blank of the program when that was asked for this file.</summary>
     private StockBox? AutomaticStock() => StockBox.Automatic(_toolpath, WholeBlank);
@@ -1211,6 +1217,13 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
     /// <summary>Stock shown: cut up to the tool while simulating, otherwise the finished part.</summary>
     private void UpdateStockView()
     {
+        if (_toolpath.IsTurning)
+        {
+            _renderer.SetStock(null);
+            UpdateTurnedView();
+            return;
+        }
+        _renderer.SetTurned(null, false);
         Heightmap? shown;
         if (StockCheck.IsChecked != true || _stock is null)
         {
@@ -1250,6 +1263,20 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
 
     private void StockSetup_Opened(object sender, RoutedEventArgs e)
     {
+        // A lathe has a bar on its axis, and nothing else.
+        bool lathe = _toolpath.IsTurning;
+        foreach (var part in new FrameworkElement[] { StockManualRadio, StockBlockFields, StockStlRadio, StockStlFields, StockFixtureRow, StockQualityRow,
+            StockRoundX, StockRoundY, StockRoundXText, StockRoundYText, StockRoundCentreText })
+            part.Visibility = lathe ? Visibility.Collapsed : Visibility.Visible;
+        StockRoundBore.Visibility = StockRoundBoreText.Visibility = lathe ? Visibility.Visible : Visibility.Collapsed;
+        if (lathe)
+        {
+            StockWholeCheck.Visibility = StockSetupError.Visibility = Visibility.Collapsed;
+            bool set = StockIsManual || (WritesInProgram && _toolpath.Settings?.Stock is not null);
+            (StockAutoRadio.IsChecked, StockRoundRadio.IsChecked) = (!set, set);
+            FillRoundFields(_stock ?? AutomaticStock());
+            return;
+        }
         StockAutoRadio.IsChecked = !_settings.StockManual;
         bool oversized = StockBox.Fitted(_toolpath) is not null && _path is not null;
         StockWholeCheck.Visibility = oversized ? Visibility.Visible : Visibility.Collapsed;
@@ -1305,6 +1332,7 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
         StockRoundD.Text = bar is null ? "" : F(bar.Diameter);
         StockRoundZMin.Text = bar is null ? "" : F(bar.Min.Z);
         StockRoundZMax.Text = bar is null ? "" : F(bar.Max.Z);
+        StockRoundBore.Text = F(bar?.Bore ?? 0);
     }
 
     private void StockPopup_Closed(object sender, EventArgs e) => StockSetupButton.IsChecked = false;
@@ -1326,7 +1354,7 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
         FillStockFields(auto);
         FillRoundFields(auto?.AsCylinder());
         if (StockAutoRadio.IsChecked == true)
-            StockManualRadio.IsChecked = true;
+            (_toolpath.IsTurning ? StockRoundRadio : StockManualRadio).IsChecked = true;
     }
 
     private static DateTime WrittenAt(string? path)
@@ -1389,8 +1417,40 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
         return null;
     }
 
+    private void ApplyBar()
+    {
+        StockBox? typed = null;
+        if (StockRoundRadio.IsChecked == true)
+        {
+            if (StockNumbers(StockRoundD, StockRoundBore, StockRoundZMin, StockRoundZMax) is not { } v)
+                return;
+            typed = StockBox.Cylinder(0, 0, v[0], v[2], v[3]) with { Bore = v[1] };
+            if (v[0] <= 0 || !typed.IsValid)
+            {
+                ShowStockError("The diameter must be above 0 and larger than the hole, and Z max above Z min.");
+                return;
+            }
+            if (!WritesInProgram)
+                _settings.StockLathe = v;
+        }
+        else if (!WritesInProgram)
+        {
+            _settings.StockLathe = null;
+        }
+        StockSetupButton.IsChecked = false;
+        StockCheck.IsChecked = true;
+        if (!WritesInProgram || !WriteSettings(typed is not null && SettingsComments.For(typed, _toolpath.InchUnits) is { } text ? [text] : [], SettingsComments.Stock))
+            RecomputeStock();
+        SaveSettings();
+    }
+
     private void StockApply_Click(object sender, RoutedEventArgs e)
     {
+        if (_toolpath.IsTurning)
+        {
+            ApplyBar();
+            return;
+        }
         bool write = WritesInProgram, stl = StockStlRadio.IsChecked == true;
         StockBox? typed = null;
         if (StockManualRadio.IsChecked == true)
@@ -1660,9 +1720,10 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
     /// </summary>
     private void UseViewOf(Toolpath toolpath)
     {
-        StockCheck.IsEnabled = StockSetupButton.IsEnabled = CompareButton.IsEnabled = !toolpath.IsTurning;
+        CompareButton.IsEnabled = PieceButton.IsEnabled = !toolpath.IsTurning;
         if (_camera.Lathe == toolpath.IsTurning)
             return;
+        SectionButton.IsChecked = toolpath.IsTurning; // a part is seen best with a quarter cut away
         _camera.Lathe = toolpath.IsTurning;
         SetView(toolpath.IsTurning ? StandardView.Front : StandardView.Isometric);
     }
@@ -1725,7 +1786,7 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
             : StockIsManual ? "set" : StockBox.FromProgram(_toolpath) is null ? "auto" : StockIsFitted ? "around the cuts" : "from the program";
         return (stock.Shape == StockShape.Cylinder ? T($"Stock Ø{size.X:0.###} × {size.Z:0.###} mm ({from})")
                 : T($"Stock {size.X:0.###} × {size.Y:0.###} × {size.Z:0.###} mm ({from})"))
-            + " · " + (_finalStock is null ? T("cutting…") : T($"cell {_finalStock.Cell:0.###} mm"));
+            + (StockIsPending ? " · " + T("cutting…") : _finalStock is null ? "" : " · " + T($"cell {_finalStock.Cell:0.###} mm"));
     }
 
     private static string Describe(Toolpath t, IReadOnlyList<Diagnostic> messages)

@@ -419,6 +419,8 @@ internal sealed partial class ToolpathRenderer : IDisposable
         var stock = _stockMap;
         SetStock(null);
         SetStock(stock); // new origin and colours
+        _moveOperations = toolpath.IsTurning ? MaterialSimulation.OperationOfMoves(toolpath) : [];
+        MakeTurned();
         _path.Clear();
         _moveFirstVertex = new int[_drawn.Count + 1];
         var segments = new List<PickSegment>(_drawn.Count * 2);
@@ -859,6 +861,9 @@ internal sealed partial class ToolpathRenderer : IDisposable
         foreach (var retired in _retiredStock)
             retired.Dispose();
         _retiredStock.Clear();
+        foreach (var retired in _retiredTurned)
+            retired.Dispose();
+        _retiredTurned.Clear();
         foreach (var retired in _retiredFixtures)
             retired.Dispose();
         _retiredFixtures.Clear();
@@ -959,7 +964,7 @@ internal sealed partial class ToolpathRenderer : IDisposable
 
     private void DrawStock(Matrix4 viewProjection, Vector3 towardsViewer, float alpha)
     {
-        if (_stockMesh is null || _meshShader is null || _shader is null)
+        if ((_stockMesh is null && _turnedMesh is null) || _meshShader is null || _shader is null)
             return;
         // Pushed back a little, so that path lines lying on a cut floor stay visible.
         _meshShader.Use();
@@ -975,10 +980,10 @@ internal sealed partial class ToolpathRenderer : IDisposable
             // Clear: first only the depth of the nearest surface, then its colour blended once,
             // so the faces behind it do not pile up into a darker, muddled block.
             GL.ColorMask(false, false, false, false);
-            _stockMesh.Draw();
+            DrawPart();
             GL.ColorMask(true, true, true, true);
         }
-        _stockMesh.Draw();
+        DrawPart();
         GL.Disable(EnableCap.PolygonOffsetFill);
         _shader.Use();
     }
@@ -1133,6 +1138,9 @@ internal sealed partial class ToolpathRenderer : IDisposable
             mesh.Dispose();
         _meshShader?.Dispose();
         _stockMesh?.Dispose();
+        _turnedMesh?.Dispose();
+        foreach (var retired in _retiredTurned)
+            retired.Dispose();
         _fixture?.Dispose();
         foreach (var retired in _retiredFixtures)
             retired.Dispose();

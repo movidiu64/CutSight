@@ -23,7 +23,8 @@ public partial class ViewerControl
     private CheckInput ChecksInput() => new()
     {
         Stock = _finalStock is null ? null : _lastStockRun,
-        StockRunning = _finalStock is null && _stock is not null && StockCheck.IsChecked == true,
+        Turned = _turnedRun,
+        StockRunning = StockIsPending && StockCheck.IsChecked == true,
         StockEstimated = StockIsEstimated(_toolpath),
         FixtureChosen = HasFixture,
         FixtureHits = _fixtureHits,

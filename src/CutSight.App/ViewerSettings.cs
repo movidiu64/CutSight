@@ -122,6 +122,9 @@ internal sealed class ViewerSettings
 
     public double[]? StockMax { get; set; }
 
+    /// <summary>The bar of a lathe when it is set by hand: diameter, hole, Z min and max, mm; null for the automatic one.</summary>
+    public double[]? StockLathe { get; set; }
+
     /// <summary>With <see cref="StockManual"/>: a round bar instead of the block.</summary>
     public bool StockRound { get; set; }
 

@@ -1,0 +1,282 @@
+using CutSight.Core.Geometry;
+using CutSight.Core.Toolpaths;
+
+namespace CutSight.Core.Machining;
+
+/// <summary>Material in one slice of a turned part, from one radius to another, and the moves that cut it there (−1: the blank).</summary>
+public readonly record struct TurnedRing(float Inner, float Outer, int InnerBy = -1, int OuterBy = -1);
+
+/// <summary>What a cut took from the slices.</summary>
+/// <param name="Radial">The most in one slice, along the radius, mm.</param>
+/// <param name="Axial">How long the part is that lost material, mm.</param>
+public readonly record struct TurnedCut(double Radial, double Axial)
+{
+    /// <summary>How deep the tool went, from the side it is the least: a wall that is only touched has no depth.</summary>
+    public double Depth => Math.Min(Radial, Axial);
+}
+
+/// <summary>
+/// The stock of a lathe: slices across the spindle's axis, each with the rings of material left in it. The part turns, so what the insert covers
+/// at one side goes away all round; a thread is drawn as rings, one a turn.
+/// </summary>
+public sealed class TurnedStock
+{
+    private const float Touch = 1e-5f;
+
+    /// <summary>The rings of each slice, from the axis out. The arrays are replaced and never changed, so a copy shares them.</summary>
+    private readonly TurnedRing[][] _rings;
+
+    /// <summary>The last move that took something from a slice, −1 for none: the one that made a wall beside an empty slice.</summary>
+    private readonly int[] _lastBy;
+
+    private readonly double[] _low, _high; // of the shape being cut, at each slice
+
+    public TurnedStock(StockBox bar)
+    {
+        Bar = bar;
+        double length = bar.Max.Z - bar.Min.Z;
+        int parts = Math.Clamp((int)Math.Ceiling(length / 0.01), 1, 4000);
+        Step = length / parts;
+        TurnedRing[] full = [new TurnedRing((float)(bar.Bore / 2), (float)(bar.Diameter / 2))];
+        _rings = new TurnedRing[parts + 1][];
+        Array.Fill(_rings, full);
+        _lastBy = new int[parts + 1];
+        Array.Fill(_lastBy, -1);
+        (_low, _high) = (new double[parts + 1], new double[parts + 1]);
+    }
+
+    private TurnedStock(TurnedStock other)
+    {
+        (Bar, Step) = (other.Bar, other.Step);
+        _rings = (TurnedRing[][])other._rings.Clone();
+        _lastBy = (int[])other._lastBy.Clone();
+        (_low, _high) = (new double[_rings.Length], new double[_rings.Length]);
+    }
+
+    public StockBox Bar { get; }
+
+    /// <summary>From one slice to the next, mm.</summary>
+    public double Step { get; }
+
+    public int Slices => _rings.Length;
+
+    /// <summary>Goes up with every cut that took something.</summary>
+    public int Version { get; private set; }
+
+    public double ZOf(int slice) => Bar.Min.Z + slice * Step;
+
+    public IReadOnlyList<TurnedRing> RingsOf(int slice) => _rings[slice];
+
+    public int LastCutOf(int slice) => _lastBy[slice];
+
+    public TurnedStock Clone() => new(this);
+
+    public void CopyFrom(TurnedStock other)
+    {
+        Array.Copy(other._rings, _rings, _rings.Length);
+        Array.Copy(other._lastBy, _lastBy, _lastBy.Length);
+        Version++;
+    }
+
+    public bool SolidAt(double z, double radius)
+    {
+        int slice = (int)Math.Round((z - Bar.Min.Z) / Step);
+        return z >= Bar.Min.Z && z <= Bar.Max.Z && slice >= 0 && slice < _rings.Length && Array.Exists(_rings[slice], r => radius >= r.Inner && radius <= r.Outer);
+    }
+
+    /// <summary>Volume of the material left, mm³.</summary>
+    public double Volume => Enumerable.Range(0, _rings.Length).Sum(i =>
+        _rings[i].Sum(r => Math.PI * ((double)r.Outer * r.Outer - (double)r.Inner * r.Inner)) * (i == 0 || i == _rings.Length - 1 ? Step / 2 : Step));
+
+    /// <summary>Takes away what a convex shape covers. The other side of the axis counts too: the part turns through it.</summary>
+    public TurnedCut Cut(IReadOnlyList<TurnPoint> shape, int by) => Take(shape, 0, by, remove: true);
+
+    /// <summary>How deep a convex shape stands in the material, when it is a little smaller all round: what only touches is clear.</summary>
+    public TurnedCut Probe(IReadOnlyList<TurnPoint> shape, double smallerBy) => Take(shape, smallerBy, 0, remove: false);
+
+    private TurnedCut Take(IReadOnlyList<TurnPoint> shape, double smallerBy, int by, bool remove)
+    {
+        double from = shape.Min(p => p.Z) + smallerBy, to = shape.Max(p => p.Z) - smallerBy;
+        int first = Math.Max(0, (int)Math.Ceiling((from - Bar.Min.Z) / Step - 1e-6)), last = Math.Min(_rings.Length - 1, (int)Math.Floor((to - Bar.Min.Z) / Step + 1e-6));
+        if (first > last)
+            return default;
+        for (int i = first; i <= last; i++)
+            (_low[i], _high[i]) = (double.PositiveInfinity, double.NegativeInfinity);
+        for (int k = 0; k < shape.Count; k++)
+        {
+            var (a, b) = (shape[k], shape[(k + 1) % shape.Count]);
+            if (a.Z > b.Z)
+                (a, b) = (b, a);
+            int i0 = Math.Max(first, (int)Math.Ceiling((a.Z - Bar.Min.Z) / Step - 1e-6)), i1 = Math.Min(last, (int)Math.Floor((b.Z - Bar.Min.Z) / Step + 1e-6));
+            double slope = b.Z - a.Z > 1e-9 ? (b.R - a.R) / (b.Z - a.Z) : 0;
+            for (int i = i0; i <= i1; i++)
+            {
+                double r = a.R + slope * Math.Clamp(ZOf(i) - a.Z, 0, b.Z - a.Z);
+                double other = slope == 0 ? b.R : r; // an edge across the axis covers from one end to the other
+                _low[i] = Math.Min(_low[i], Math.Min(r, other));
+                _high[i] = Math.Max(_high[i], Math.Max(r, other));
+            }
+        }
+
+        double deepest = 0;
+        int touched = 0;
+        for (int i = first; i <= last; i++)
+        {
+            double low = _low[i] + smallerBy, high = _high[i] - smallerBy;
+            if (high <= low)
+                continue;
+            (low, high) = low >= 0 ? (low, high) : high <= 0 ? (-high, -low) : (0, Math.Max(-low, high));
+            double taken = remove ? Remove(i, (float)low, (float)high, by) : Covered(i, low, high);
+            if (taken <= Touch)
+                continue;
+            deepest = Math.Max(deepest, taken);
+            touched++;
+        }
+        if (remove && touched > 0)
+            Version++;
+        return new TurnedCut(deepest, touched * Step);
+    }
+
+    private double Covered(int slice, double low, double high)
+    {
+        double sum = 0;
+        foreach (var ring in _rings[slice])
+            sum += Math.Max(0, Math.Min(ring.Outer, high) - Math.Max(ring.Inner, low));
+        return sum;
+    }
+
+    private double Remove(int slice, float low, float high, int by)
+    {
+        double taken = Covered(slice, low, high);
+        if (taken <= Touch)
+            return 0;
+        var left = new List<TurnedRing>(2);
+        foreach (var ring in _rings[slice])
+        {
+            if (ring.Outer <= low || ring.Inner >= high)
+            {
+                left.Add(ring);
+                continue;
+            }
+            if (low - ring.Inner > Touch)
+                left.Add(ring with { Outer = low, OuterBy = by });
+            if (ring.Outer - high > Touch)
+                left.Add(ring with { Inner = high, InnerBy = by });
+        }
+        _rings[slice] = [.. left];
+        _lastBy[slice] = by;
+        return taken;
+    }
+
+    // ---------------------------------------------------------------- the shapes of the tools
+
+    /// <summary>What a tool covers in the plane of the moves, about its programmed point; null for one that cannot be shown.</summary>
+    public static IReadOnlyList<TurnPoint> ShapeOf(ToolDefinition tool)
+    {
+        if (tool.Turning is { } insert)
+            return TurningOutline.Insert(insert);
+        double r = Math.Max(tool.Diameter / 2, 0.05), length = tool.EffectiveStickOut;
+        var half = new List<TurnPoint>();
+        switch (tool.Shape)
+        {
+            case ToolShape.Drill:
+                half.Add(new(0, 0));
+                half.Add(new(Math.Min(r / Math.Tan(tool.EffectivePointAngle / 2 * Math.PI / 180), length), r));
+                break;
+            case ToolShape.Ball:
+                for (int i = 0; i <= 12; i++)
+                    half.Add(new(r * (1 - Math.Cos(i * Math.PI / 24)), r * Math.Sin(i * Math.PI / 24)));
+                break;
+            default:
+                half.Add(new(0, r));
+                break;
+        }
+        half.Add(new(length, r));
+        return [.. half, .. half.AsEnumerable().Reverse().Where(p => p.R > 0).Select(p => p with { R = -p.R })];
+    }
+
+    /// <summary>The convex shape round one that moved from one place to another.</summary>
+    public static IReadOnlyList<TurnPoint> Sweep(IReadOnlyList<TurnPoint> shape, Vec3 from, Vec3 to)
+    {
+        var (a, b) = (new TurnPoint(from.Z, from.X), new TurnPoint(to.Z, to.X));
+        if (a == b)
+            return [.. shape.Select(p => p + a)];
+        var points = shape.Select(p => p + a).Concat(shape.Select(p => p + b)).OrderBy(p => p.Z).ThenBy(p => p.R).ToArray();
+        var hull = new List<TurnPoint>(points.Length);
+        for (int pass = 0; pass < 2; pass++)
+        {
+            int start = hull.Count;
+            foreach (var p in points)
+            {
+                while (hull.Count - start >= 2 && Turn(hull[^2], hull[^1], p) <= 0)
+                    hull.RemoveAt(hull.Count - 1);
+                hull.Add(p);
+            }
+            hull.RemoveAt(hull.Count - 1); // the first of the other half
+            Array.Reverse(points);
+        }
+        return hull;
+
+        static double Turn(TurnPoint o, TurnPoint p, TurnPoint q) => (p.Z - o.Z) * (q.R - o.R) - (p.R - o.R) * (q.Z - o.Z);
+    }
+
+    // ---------------------------------------------------------------- the blank
+
+    /// <summary>The bar when none is given: round the cuts, between the way the tool cuts and the way it comes back free.</summary>
+    public static StockBox? Automatic(Toolpath toolpath)
+    {
+        double low = double.PositiveInfinity, high = double.NegativeInfinity, face = double.NegativeInfinity;
+        double outside = 0, inside = double.PositiveInfinity;
+        bool cuts = false, hole = false;
+        for (int i = 0; i < toolpath.Moves.Count; i++)
+        {
+            var move = toolpath.Moves[i];
+            if (move.NotCutting || move.IsRapid)
+                continue;
+            // A way back with feed, out and off the face before the next rapid, is not where the bar is.
+            if (Math.Abs(move.End.X) > Math.Abs(move.Start.X) && move.End.Z > move.Start.Z && (i + 1 == toolpath.Moves.Count || toolpath.Moves[i + 1].IsRapid))
+                continue;
+            cuts = true;
+            var (z0, z1, r0, r1) = (Math.Min(move.Start.Z, move.End.Z), Math.Max(move.Start.Z, move.End.Z), Math.Min(Math.Abs(move.Start.X), Math.Abs(move.End.X)), Math.Max(Math.Abs(move.Start.X), Math.Abs(move.End.X)));
+            low = Math.Min(low, z0);
+            high = Math.Max(high, z1);
+            var tool = toolpath.ToolFor(move);
+            if (tool.Turning is not { } insert)
+            {
+                (hole, outside) = (true, Math.Max(outside, tool.Diameter / 2 + 1));
+                continue;
+            }
+            bool bores = insert.Inside || insert.Tip is 1 or 2 or 6;
+            if (z1 - z0 > r1 - r0)
+            {
+                if (bores)
+                    inside = Math.Min(inside, r0);
+                outside = Math.Max(outside, r1);
+            }
+            else if (!bores)
+            {
+                face = Math.Max(face, Math.Max(move.Start.Z, move.End.Z));
+                if (!insert.Inside)
+                    outside = Math.Max(outside, r0);
+            }
+        }
+        if (!cuts)
+            return null;
+
+        // The tool comes back over the bar: it is no larger than that.
+        double free = double.PositiveInfinity, near = double.PositiveInfinity;
+        foreach (var move in toolpath.Moves.Where(m => !m.NotCutting && m.IsRapid))
+        {
+            double r = Math.Min(Math.Abs(move.Start.X), Math.Abs(move.End.X)), z = Math.Min(move.Start.Z, move.End.Z);
+            if (r > outside + 1e-6 && z < high)
+                free = Math.Min(free, r);
+            if (double.IsFinite(face) && z > face + 1e-6 && r < outside)
+                near = Math.Min(near, z);
+        }
+        double radius = outside + (double.IsFinite(free) ? Math.Min((free - outside) / 2, 2.5) : 1);
+        double top = double.IsFinite(face) ? face + Math.Min(double.IsFinite(near) ? (near - face) / 2 : 1, 1) : Math.Min(high, Math.Max(0, low + 1));
+        double bore = !hole && double.IsFinite(inside) ? Math.Max(0, 2 * inside - 2) : 0;
+        double bottom = Math.Min(low, top - 1) - Math.Max(5, (top - low) * 0.1);
+        return StockBox.Cylinder(0, 0, 2 * radius, bottom, top) with { Bore = bore };
+    }
+}

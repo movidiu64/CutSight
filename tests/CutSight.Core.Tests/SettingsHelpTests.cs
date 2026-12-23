@@ -32,7 +32,7 @@ public class SettingsHelpTests
     [Fact]
     public void Every_example_is_read_without_a_warning()
     {
-        var examples = SettingsHelp.Rows.SelectMany(r => SettingsHelp.Quoted().Matches(r.Row).Select(m => (Text: m.Groups[1].Value, Lathe: r.Row.Contains("A lathe tool"))))
+        var examples = SettingsHelp.Rows.SelectMany(r => SettingsHelp.Quoted().Matches(r.Row).Select(m => (Text: m.Groups[1].Value, Lathe: r.Row.Contains("A lathe tool") || r.Row.Contains("On a lathe"))))
             .Where(e => e.Text.Contains(' ') && ProgramSettings.KeyOf(e.Text) is not null).ToList();
         Assert.True(examples.Count >= SettingsHelp.Rows.Count);
         Assert.All(examples, e =>

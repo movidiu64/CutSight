@@ -254,6 +254,11 @@ public sealed class ProgramSettings
 
         if (key == "STOCK")
         {
+            if (_lathe && One('D') is null)
+            {
+                Refuse(line, text, "a lathe turns a round bar: its diameter and length (D50 L80, face at Z0; or D50 Z-80 Z1), and B for a hole along the axis (D50 B20 Z-80 Z1)");
+                return;
+            }
             if (StockFrom() is not { IsValid: true } stock)
             {
                 Refuse(line, text, "a block needs two corners (X0 Y0 Z-20 X100 Y80 Z0), a round bar its diameter and length (D60 L40, top at Z0; or D60 Z-40 Z0; X Y = centre)");
@@ -261,8 +266,9 @@ public sealed class ProgramSettings
             }
             Given(line, key);
             Stock = stock;
-            Used(line, stock.Shape == StockShape.Cylinder
-                ? (LocalText)$"stock Ø{stock.Diameter:0.###} × {stock.Size.Z:0.###} mm, Z{stock.Min.Z:0.###} to Z{stock.Max.Z:0.###}"
+            Used(line, stock.Bore > 0
+                ? (LocalText)$"stock Ø{stock.Diameter:0.###} × {stock.Size.Z:0.###} mm with a hole Ø{stock.Bore:0.###}, Z{stock.Min.Z:0.###} to Z{stock.Max.Z:0.###}"
+                : stock.Shape == StockShape.Cylinder ? (LocalText)$"stock Ø{stock.Diameter:0.###} × {stock.Size.Z:0.###} mm, Z{stock.Min.Z:0.###} to Z{stock.Max.Z:0.###}"
                 : $"stock {stock.Size.X:0.###} × {stock.Size.Y:0.###} × {stock.Size.Z:0.###} mm, from X{stock.Min.X:0.###} Y{stock.Min.Y:0.###} Z{stock.Min.Z:0.###}");
         }
         else if (key == "CLAMP")
@@ -349,7 +355,7 @@ public sealed class ProgramSettings
             double[] x = All('X'), y = All('Y'), z = All('Z');
             if (One('D') is double diameter)
             {
-                if (!Only("DLXYZ") || x.Length > 1 || y.Length > 1 || diameter <= 0)
+                if (!Only(_lathe && key == "STOCK" ? "DBLZ" : "DLXYZ") || x.Length > 1 || y.Length > 1 || diameter <= 0)
                     return null;
                 var (bottom, top) = (z, One('L')) switch
                 {
@@ -358,7 +364,7 @@ public sealed class ProgramSettings
                     ([var a], double length) => (a - length, a), // Z is the top
                     _ => (0.0, 0.0),
                 };
-                return StockBox.Cylinder(One('X') ?? 0, One('Y') ?? 0, diameter, bottom, top);
+                return StockBox.Cylinder(One('X') ?? 0, One('Y') ?? 0, diameter, bottom, top) with { Bore = One('B') ?? 0 };
             }
             if (!Only("XYZ") || x.Length != 2 || y.Length != 2 || z.Length != 2)
                 return null;
