@@ -79,10 +79,12 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
         CloseOnSecondClick(DisplayMenuButton, DisplayMenuButton.ContextMenu);
         CloseOnSecondClick(StockSetupButton, StockPopup);
         CloseOnSecondClick(ControlMenuButton, SetupPopup);
+        CloseOnSecondClick(ControlMenuButton, MachinePopup);
         CloseOnSecondClick(ControlMenuButton, ControlMenuButton.ContextMenu);
         CloseOnSecondClick(CompareButton, _compareMenu);
         CloseOnSecondClick(SettingsButton, SettingsPopup);
         SetUpSettings();
+        SetUpMachines();
         if (!settings.Temporary)
             View.Start(new GLWpfControlSettings { MajorVersion = 3, MinorVersion = 3, RenderContinuously = false });
 
@@ -598,11 +600,6 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
         WireFeedBox.Text = _settings.WireFeedRate.ToString(CultureInfo.InvariantCulture);
         WireAverageCheck.IsChecked = !_settings.WireFeedPerPass;
         WireRatesBox.Text = WireRates.Format(_settings.WireRates ?? []);
-        var machine = _settings.WireMachine ?? new();
-        UpperGuideBox.Text = machine.UpperGuide?.ToString(CultureInfo.InvariantCulture) ?? "";
-        LowerGuideBox.Text = machine.LowerGuide?.ToString(CultureInfo.InvariantCulture) ?? "";
-        WireTravelBox.Text = machine.Travel?.ToString(CultureInfo.InvariantCulture) ?? "";
-        WireAngleBox.Text = machine.MaxAngle?.ToString(CultureInfo.InvariantCulture) ?? "";
         CornersStraightRadio.IsChecked = _settings.StraightOutsideCorners;
         CornersArcRadio.IsChecked = !_settings.StraightOutsideCorners;
         HaasDiameterCheck.IsChecked = _settings.HaasDiameterOffsets;
@@ -618,7 +615,7 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
         WireGapBox.Text = "0";
         WireFeedBox.Text = "3";
         WireAverageCheck.IsChecked = true;
-        WireRatesBox.Text = UpperGuideBox.Text = LowerGuideBox.Text = WireTravelBox.Text = WireAngleBox.Text = "";
+        WireRatesBox.Text = "";
     }
 
     private void SetupApply_Click(object sender, RoutedEventArgs e)
@@ -664,22 +661,6 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
             SetupError.Visibility = Visibility.Visible;
             return;
         }
-        bool guidesRead = true;
-        double? Guide(TextBox box, bool zero = false)
-        {
-            if (string.IsNullOrWhiteSpace(box.Text))
-                return null;
-            guidesRead &= ReadWire(box, out double value) && (value > 0 || (zero && value == 0));
-            return value;
-        }
-        var machine = new WireMachine(Guide(UpperGuideBox), Guide(LowerGuideBox, zero: true), Guide(WireTravelBox), Guide(WireAngleBox));
-        if (!guidesRead || machine.MaxAngle >= 90)
-        {
-            SetupError.Text = T("Guides: enter positive numbers, an angle under 90°, or leave the box blank.");
-            SetupError.Visibility = Visibility.Visible;
-            return;
-        }
-        _settings.WireMachine = machine == new WireMachine() ? null : machine;
         _settings.WireFeedPerPass = WireAverageCheck.IsChecked != true;
         _settings.WireRates = rates.Count == 0 ? null : new Dictionary<string, double>(rates);
         _settings.WireDiameter = automatic ? null : diameter;
@@ -1481,7 +1462,7 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
     }
 
     /// <summary>How a program is read: its control, and the tools, offsets and wire set in the viewer.</summary>
-    private InterpreterOptions OptionsFor(string? path, CancellationToken cancel) => ControlChoice.Apply(_options, ControlFor(path)) with
+    private InterpreterOptions OptionsFor(string? path, CancellationToken cancel) => ControlChoice.Apply(WithMachines(_options), ControlFor(path)) with
     {
         CancellationToken = cancel,
         WireDiameter = _settings.WireDiameter,
@@ -1489,7 +1470,6 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
         WireFeedRate = _settings.WireFeedRate,
         WireFeedIsAverage = !_settings.WireFeedPerPass,
         WireRates = _settings.WireRates ?? [],
-        WireMachine = _settings.WireMachine ?? new(),
         Tools = new Dictionary<int, ToolDefinition>(_toolTable.Tools),
         SubprogramSource = SubprogramFiles(path),
         NamedSubprogramSource = NamedSubprogramFiles(path),
@@ -1572,7 +1552,7 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
         // A caret message can arrive while a new document is being interpreted.
         // Refresh both the highlighted path and the readout from this same result.
         HighlightLine(_highlightLine, fromEditor: true);
-        _timeline = new ToolpathTimeline(toolpath, _options.RapidFeedRate);
+        _timeline = new ToolpathTimeline(toolpath, toolpath.RapidFeedRate);
         _settingSlider = true;
         try
         {
@@ -1684,7 +1664,8 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
             T($"Feed {s.FeedLength * k:0.#} {u} · rapid {s.RapidLength * k:0.#} {u}"),
             T($"Estimated time {ToolpathTimeline.FormatDuration(s.EstimatedTime)} (no acceleration)"),
             t.Bounds.IsEmpty ? T("No motion") : T($"Size X {(size.X * k).ToString(f, c)} · Y {(size.Y * k).ToString(f, c)} · Z {(size.Z * k).ToString(f, c)} {u}"),
-            T($"{errors} {errors:error|errors} · {warnings} {warnings:warning|warnings}"));
+            T($"{errors} {errors:error|errors} · {warnings} {warnings:warning|warnings}"))
+            + (DescribeMachine(t) is { } machine ? Environment.NewLine + machine : "");
     }
 
     private void HighlightLine(int line, bool fromEditor)
