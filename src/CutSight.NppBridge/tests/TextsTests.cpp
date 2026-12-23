@@ -68,7 +68,7 @@ int main(int argc, char** argv) {
                 ++codes;
             }
     CHECK(codes == 30);
-    for (const char* comment : {"(CUTSIGHT)", "(CUTSIGHT STOCK)", "(CUTSIGHT WIRE)", "(CUTSIGHT RATE)", "(CUTSIGHT CONTROL)",
+    for (const char* comment : {"(CUTSIGHT)", "(CUTSIGHT STOCK)", "(CUTSIGHT WIRE)", "(CUTSIGHT GUIDES)", "(CUTSIGHT RATE)", "(CUTSIGHT CONTROL)",
                                 "(CUTSIGHT G55)", "(CUTSIGHT T1)"}) {
         auto tip = SettingTip(comment, 3);
         CHECK(tip != nullptr);

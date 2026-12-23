@@ -26,6 +26,7 @@ Ce îi trebuie simulării și nu este în program se poate scrie chiar în progr
 | `T1 D10 FL30 SO45 HOLDER D32 L50 D50 L30` | La fel, cu suportul ei: un diametru și o lungime pentru fiecare treaptă, de la sculă în sus. Fără el, o mandrină cu bucșă elastică pe măsura sculei |
 | `G55 X100 Y0 Z0`, `G54.1 P2 X50` | O origine; o axă lipsă este 0. Contează doar diferențele față de G54 |
 | `WIRE D0.25 G0.02 H40` | La fir: diametrul firului, spațiul de scânteie pe fiecare parte, înălțimea piesei (doar unde programul nu o dă); oricare dintre ele |
+| `GUIDES U120 L27 T35 A30` | La fir: de la masă până la ghidajul de sus și până la cel de jos, cursa U și V pe fiecare parte, unghiul cel mai mare al firului în grade; oricare dintre ele. O înclinare care cere mai mult primește o atenționare |
 | `RATE C001 F2.5 C002 F6` | La fir: viteza fiecărei condiții de tăiere (mm/min sau inci), pentru timp, unde programul nu dă F; `S1 F2.5` la Fanuc. `RATE P3 F2`: un contur cu 3 treceri, cu lungimea socotită o dată, la 2 mm/min pentru toate împreună |
 | `CONTROL haas` | Comanda: `fanuc`, `fanuc-increments`, `haas`, `heidenhain-iso`, `philips-432`, `linuxcnc`, `sodick-wire`, `charmilles-wire`, `fanuc-wire` |
 

@@ -34,7 +34,17 @@ With taper, the upper and the lower profile are both drawn, listed and measured,
 
 <Image src={wire4} alt="A punch square at the bottom and round at the top" />
 
-The travel limits of U and V are not checked.
+### Does the machine reach it?
+
+The **Wire** page shows the largest angle of the wire and how far U and V go for it. In **Machine setup → Wire EDM** you can give what your machine has:
+
+- the height of the upper guide above the table and of the lower one below it (on Sodick: TABLE TO UPPER and TABLE TO LOWER),
+- the travel of U and V to each side,
+- the largest angle that the guides and nozzles take.
+
+A taper that needs more gets a warning on its line, and so does an upper guide that is set lower than the top of the part. In the simulation the wire is then drawn from guide to guide, with a ring at each. Without the two heights, the travel is estimated for guides as close to the part as they can stand (0.8 in more than its thickness), and the page says so.
+
+In the program: `(CUTSIGHT GUIDES U120 L27 T35 A30)`.
 
 ## Time
 

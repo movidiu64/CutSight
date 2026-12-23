@@ -443,6 +443,11 @@ public sealed partial class SetupSheet
                 Fact(T("Heights"), $"TP {L(tp)}" + (setup.TableToNext is double tn ? $", TN {L(tn)}" : "") + (setup.Thickness is double part ? ", " + T($"part {L(part)} {UnitName}") : ""));
             var tapers = _toolpath.ProgrammedMoves.Where(m => !m.IsRapid && m.Taper != 0).Select(m => Math.Abs(m.Taper)).ToList();
             Fact(T("Taper"), tapers.Count == 0 ? null : Range(tapers, "0.###") + "°");
+            if (WireLean.Find(_toolpath) is { } lean)
+            {
+                string travel = $"U {L(lean.U.Value)}, V {L(lean.V.Value)} {UnitName}";
+                Fact(T("U / V travel"), lean.Estimated ? T($"{travel} (estimated)") : travel);
+            }
             Fact(T("Cut length"), T($"{WireGeometry.CutLength(_toolpath) * Unit:0.#} {UnitName}, all passes"));
         }
         else if (_toolpath.ProgrammedMoves.Any(m => !m.IsRapid))

@@ -25,6 +25,7 @@ In Heidenhain programs, where a comment starts with a semicolon:
 | `T1 D10 FL30 SO45 HOLDER D32 L50 D50 L30` | The same with its holder: a diameter and a length for each step, from the tool up. Without it, a collet chuck sized after the tool |
 | `G55 X100 Y0 Z0`, `G54.1 P2 X50` | A work offset; an axis left out is 0. Only the differences to G54 matter |
 | `WIRE D0.25 G0.02 H40` | Wire EDM: wire diameter, gap on each side, height of the part (only where the program sets none); any of them |
+| `GUIDES U120 L27 T35 A30` | Wire EDM: from the table up to the upper guide and down to the lower one, travel of U and V to each side, largest angle of the wire in degrees; any of them. A taper that needs more gets a warning |
 | `RATE C001 F2.5 C002 F6` | Wire EDM: the speed each cutting condition reaches (mm/min, or inches), for the time where the program gives no F; `S1 F2.5` on Fanuc. `RATE P3 F2`: a contour with 3 passes takes its length, counted once, at 2 mm/min for all of them together |
 | `CONTROL haas` | The control: `fanuc`, `fanuc-increments`, `haas`, `heidenhain-iso`, `philips-432`, `linuxcnc`, `sodick-wire`, `charmilles-wire`, `fanuc-wire` |
 

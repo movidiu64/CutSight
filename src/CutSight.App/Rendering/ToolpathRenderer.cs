@@ -709,15 +709,24 @@ internal sealed partial class ToolpathRenderer : IDisposable
         var tool = toolpath.ToolFor(centreMove);
 
         // A tapered wire leans: drawn as a line through the point in the program plane and the
-        // matching point on the other face, a little past both faces.
-        if (tool.Shape == ToolShape.Wire && toolpath.OtherEnd(position.MoveIndex, position.Fraction) is Vec3 b
+        // matching point on the other face, from guide to guide, or a little past both faces when the guides are not known.
+        var a = position.Position;
+        var other = tool.Shape == ToolShape.Wire ? toolpath.OtherEnd(position.MoveIndex, position.Fraction) : null;
+        var guides = tool.Shape == ToolShape.Wire ? WireLean.Guides(toolpath, a, other ?? a) : null;
+        if (guides is var (lowerGuide, upperGuide))
+        {
+            AddGuide(lowerGuide);
+            AddGuide(upperGuide);
+        }
+        if (other is Vec3 b
             && toolpath.Wire is { TableToProgram: double tpz, TableToNext: double tnz } && Math.Abs(tnz - tpz) > 1e-9)
         {
-            var a = position.Position;
             double past = 10 / Math.Abs(tnz - tpz);
             var direction = b - a;
             var top = ToLocal(a - direction * past);
             var bottom = ToLocal(b + direction * past);
+            if (guides is var (from, to))
+                (top, bottom) = (ToLocal(to), ToLocal(from));
             _partial.AddLine(top, bottom, TaperColor, 0, (bottom - top).Length, false);
             _simTool = null;
             return;
@@ -726,6 +735,16 @@ internal sealed partial class ToolpathRenderer : IDisposable
         if (!_toolMeshes.TryGetValue((tool, ShowHolder), out var mesh))
             _toolMeshes[(tool, ShowHolder)] = mesh = new ToolMesh(tool, ShowHolder);
         _simTool = mesh;
+
+        // A guide of the wire: a ring round it.
+        void AddGuide(Vec3 at)
+        {
+            const int sides = 24;
+            const double radius = 3;
+            Vector3 Point(int i) => ToLocal(new Vec3(at.X + radius * Math.Cos(i * Math.Tau / sides), at.Y + radius * Math.Sin(i * Math.Tau / sides), at.Z));
+            for (int i = 0; i < sides; i++)
+                _partial.AddLine(Point(i), Point(i + 1), TaperColor);
+        }
     }
 
     public void ClearSimulation()
