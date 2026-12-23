@@ -18,6 +18,11 @@ public partial class MachineCard : UserControl
         public override string ToString() => Name;
     }
 
+    private sealed record RapidItem(RapidShape? Shape, string Name)
+    {
+        public override string ToString() => Name;
+    }
+
     private IReadOnlyList<MachineProfile> _own = [];
     private string? _milling, _wireEdm;
     private bool _loading;
@@ -49,6 +54,13 @@ public partial class MachineCard : UserControl
     private void ShowKind()
     {
         MillFields.Visibility = Wire ? Visibility.Collapsed : Visibility.Visible;
+        RapidFields.Visibility = MillFields.Visibility;
+        RapidList.ItemsSource ??= new RapidItem[]
+        {
+            new(null, T("As its control does; not known: checked both ways")),
+            new(RapidShape.Straight, T("In a straight line")),
+            new(RapidShape.EachAxis, T("Each axis at its own speed")),
+        };
         WireFields.Visibility = Wire ? Visibility.Visible : Visibility.Collapsed;
         // Among the wire controls the program itself decides, unless it names the machine.
         ControlText.Text = Wire ? T("Control, for programs that name this machine") : T("Control, for programs that do not show theirs");
@@ -102,6 +114,8 @@ public partial class MachineCard : UserControl
         SpindleBox.Text = N(m?.Spindle);
         FeedBox.Text = N(m?.Feed);
         RapidBox.Text = N(m?.Rapid / 1000);
+        RapidZBox.Text = N(m?.RapidZ / 1000);
+        RapidList.SelectedItem = RapidList.Items.OfType<RapidItem>().FirstOrDefault(r => r.Shape == m?.Rapids) ?? RapidList.Items[0];
         UpperGuideBox.Text = N(m?.Guides?.UpperGuide);
         LowerGuideBox.Text = N(m?.Guides?.LowerGuide);
         WireTravelBox.Text = N(m?.Guides?.Travel);
@@ -125,7 +139,7 @@ public partial class MachineCard : UserControl
         var travels = new[] { XBox, YBox, ZBox }.Select(Travel).ToArray();
         double?[] numbers = Wire
             ? [Number(UpperGuideBox), Number(LowerGuideBox, zero: true), Number(WireTravelBox), Number(WireAngleBox)]
-            : [Number(SpindleBox), Number(FeedBox), Number(RapidBox)];
+            : [Number(SpindleBox), Number(FeedBox), Number(RapidBox), Number(RapidZBox)];
         if (wrong is null && Wire && numbers[3] >= 90)
             wrong = WireAngleBox;
         if (wrong is not null)
@@ -137,11 +151,12 @@ public partial class MachineCard : UserControl
             return;
         }
 
+        var rapids = Wire ? null : (RapidList.SelectedItem as RapidItem)?.Shape;
         string? control = (ControlList.SelectedItem as ControlItem)?.Id;
         string name = NameBox.Text.Trim();
         if (name.Length == 0)
         {
-            if (control is not null || travels.Any(t => t is not null) || numbers.Any(n => n is not null))
+            if (control is not null || rapids is not null || travels.Any(t => t is not null) || numbers.Any(n => n is not null))
             {
                 Fail(T("Give the machine a name."));
                 NameBox.Focus();
@@ -154,6 +169,7 @@ public partial class MachineCard : UserControl
         {
             Name = name, Wire = Wire, Control = control, X = travels[0], Y = travels[1], Z = travels[2],
             Spindle = Wire ? null : numbers[0], Feed = Wire ? null : numbers[1], Rapid = Wire ? null : numbers[2] * 1000,
+            RapidZ = Wire ? null : numbers[3] * 1000, Rapids = rapids,
             Guides = Wire && numbers.Any(n => n is not null) ? new WireMachine(numbers[0], numbers[1], numbers[2], numbers[3]) : null,
         };
         // A template taken as it is stays a template.

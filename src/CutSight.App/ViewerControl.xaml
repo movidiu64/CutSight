@@ -1230,6 +1230,33 @@
                             <Rectangle Width="10" Height="10" Fill="#5994F2" Margin="0,0,4,0" VerticalAlignment="Center" />
                             <TextBlock x:Name="CompareLeft" />
                         </StackPanel>
+                        <StackPanel x:Name="ChangesPanel" MaxWidth="480" HorizontalAlignment="Left" Margin="0,8,0,0" Visibility="Collapsed">
+                            <TextBlock Text="{l:T 'What changed, before → in this program'}" FontSize="12" FontWeight="SemiBold" />
+                            <ScrollViewer x:Name="ChangesScroll" VerticalScrollBarVisibility="Auto" MaxHeight="150" Margin="0,2,0,0">
+                                <ItemsControl x:Name="ChangesList" Margin="0,0,14,0">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <DockPanel Margin="0,2,0,1">
+                                                <TextBlock Text="{Binding Name}" FontSize="12" FontWeight="SemiBold" MinWidth="34" Margin="0,0,8,0" />
+                                                <ItemsControl ItemsSource="{Binding Changes}">
+                                                    <ItemsControl.ItemsPanel>
+                                                        <ItemsPanelTemplate>
+                                                            <WrapPanel />
+                                                        </ItemsPanelTemplate>
+                                                    </ItemsControl.ItemsPanel>
+                                                    <ItemsControl.ItemTemplate>
+                                                        <DataTemplate>
+                                                            <TextBlock Text="{Binding Text}" Foreground="{Binding Colour}" FontSize="12" TextWrapping="Wrap" Margin="0,0,14,0"
+                                                                       Background="Transparent" Cursor="{Binding Hand}" ToolTip="{Binding Tip}" MouseLeftButtonUp="Change_Click" />
+                                                        </DataTemplate>
+                                                    </ItemsControl.ItemTemplate>
+                                                </ItemsControl>
+                                            </DockPanel>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </ScrollViewer>
+                        </StackPanel>
                         <TextBlock x:Name="CompareNote" FontSize="11" Opacity="0.65" TextWrapping="Wrap" MaxWidth="480" Margin="0,6,0,0" />
                     </StackPanel>
                 </Border>

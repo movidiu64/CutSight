@@ -1,4 +1,5 @@
 using System.IO;
+using System.Text.RegularExpressions;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
@@ -6,6 +7,7 @@ using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using CutSight.Core.Machining;
 using CutSight.Core.Remote;
+using CutSight.Core.Toolpaths;
 using CutSight.Core.Updates;
 
 namespace CutSight.App;
@@ -106,9 +108,32 @@ public partial class ViewerControl
             await Save(EditCard, "edit-" + tool.ToString().ToLowerInvariant());
         }
         EditCard.Close();
+        if (_stock is not null && _path is { } own && _text is { } text)
+        {
+            // Against a version of itself that cut higher and slower.
+            CompareWithProgram(own, Regex.Replace(Regex.Replace(text, @"(?<=\bF)(\d+)", m => (int.Parse(m.Value) + 1).ToString()), @"(?<=Z-)[1-9]", "1"), "another version");
+            for (int i = 0; i < 200 && ChangesPanel.Visibility != Visibility.Visible; i++)
+                await Task.Delay(50);
+            if (ChangesPanel.Visibility != Visibility.Visible)
+                throw new InvalidOperationException("what changed between two versions is not shown");
+            await Save(CompareCard, "card-compare");
+            CompareClose_Click(this, new RoutedEventArgs());
+            (_otherPath, _otherText, _otherRun) = (null, null, null);
+        }
         await File.WriteAllTextAsync(Path.Combine(folder, "tools.txt"), await TryTools());
         TimeSlider.Value = TimeSlider.Maximum * 0.55;
         await Save(SimBar, "time-bar");
+        if (_toolpath.Moves.Count > 10)
+        {
+            // The same with places where the tool hits, a sure one and one that is not.
+            int middle = _toolpath.Moves.Count / 2;
+            _fixtureContacts = [new Contact(middle, 0, 1, ToolPart.Cutter), new Contact(middle / 2, 0, 1, ToolPart.Cutter, [default, default])];
+            ShowContacts();
+            await Save(SimBar, "time-bar-hits");
+            await Save(InfoPanel, "panel-hits");
+            _fixtureContacts = [];
+            ShowContacts();
+        }
         MeasureButton.IsChecked = false;
         MeasureButton_Click(this, new RoutedEventArgs());
         _update = null; // its dot on the gear

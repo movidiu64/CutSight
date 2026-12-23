@@ -25,7 +25,8 @@ the 15 levels.
 
 | Area | CutSight | Status |
 |---|---|---|
-| G00–G03, G17–G19, helices, R arcs (R < 0 for > 180°) | Simulated (I J K from the start point, as programs have them) | 🔸 |
+| G00 | Rapid; a straight line or each axis at its own speed, by parameter No. 1401 bit 1 (LRP) | Simulated: with corners when Machines says so; otherwise a straight line, and the way with corners is checked too. Without acceleration | 🔸 |
+| G01–G03, G17–G19, helices, R arcs (R < 0 for > 180°) | Simulated (I J K from the start point, as programs have them) | 🔸 |
 | Numbers without a point | Standard notation (No. 3401 DPI = 0): least input increments, X1000 = 1 mm; calculator type (DPI = 1): X1000 = 1000 mm; with a point always as written; one program may mix both (common §8.3) | Control menu: "Fanuc" as written (calculator type), "Fanuc increments" the standard notation | ✅ |
 | G04 X (s) / P (ms) | Simulated; programs have P in ms, without a point | 🔸 |
 | ,C / ,R at the end of a G01 block | Chamfer / corner round to the next move, also next to arcs (general knowledge, not read in the manual yet) | Simulated in G17 (,R also next to arcs); a chamfer next to an arc, or a corner in G18 / G19, stays sharp with a message | ❔ |

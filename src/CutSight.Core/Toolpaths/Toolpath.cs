@@ -40,7 +40,8 @@ public sealed class Toolpath
             if (move.IsRapid)
             {
                 rapidLength += length;
-                if (rapidFeedRate > 0) minutes += paced / rapidFeedRate;
+                double rapid = move.RapidSpeed > 0 ? move.RapidSpeed : rapidFeedRate;
+                if (rapid > 0) minutes += paced / rapid;
             }
             else
             {
@@ -113,6 +114,38 @@ public sealed class Toolpath
 
     /// <summary>Rapid traverse the time is worked out with, mm/min.</summary>
     public double RapidFeedRate { get; init; } = 10_000;
+
+    /// <summary>How the machine runs a rapid of more than one axis. <see cref="Moves"/> has the corners when they are known.</summary>
+    public RapidShape Rapids { get; init; }
+
+    /// <summary>Rapid speed of X, Y and Z, mm/min, for the corners of a rapid.</summary>
+    internal Vec3 RapidSpeeds { get; init; } = new(10_000, 10_000, 10_000);
+
+    /// <summary>
+    /// The way a rapid of <see cref="Moves"/> would take if the axes ran each at its own speed, where that is not known and
+    /// it would not be the straight line; otherwise null. Where the first move comes from is not known, so it has none.
+    /// </summary>
+    internal IReadOnlyList<Move>? OtherRapid(int index) =>
+        Rapids == RapidShape.NotKnown && index > 0 && !IsWireEdm ? RapidPath.Pieces(Moves[index], RapidSpeeds) : null;
+
+    /// <summary>The points of a rapid of the program with the corners the machine makes, its start first; null when it is a straight line or not known.</summary>
+    public IReadOnlyList<Vec3>? RapidWay(Move move) =>
+        Rapids == RapidShape.EachAxis && RapidPath.Pieces(move, RapidSpeeds) is { } pieces ? [move.Start, .. pieces.Select(p => p.End)] : null;
+
+    /// <summary>How far along its programmed rapid the tool is, by length, when it is on this part of a move of <see cref="Moves"/>: the rapid may have corners.</summary>
+    public double PartOfRapid(int index, double fraction)
+    {
+        double before = 0, whole = 0;
+        int from = index;
+        while (from > 0 && Moves[from - 1].ProgramIndex == Moves[index].ProgramIndex)
+            from--;
+        for (int i = from; i < Moves.Count && Moves[i].ProgramIndex == Moves[index].ProgramIndex; i++)
+        {
+            before += i < index ? Moves[i].Length : i == index ? Moves[i].Length * fraction : 0;
+            whole += Moves[i].Length;
+        }
+        return whole > 0 ? before / whole : fraction;
+    }
 
     /// <summary>The work offsets are known, so the places of G54, G55 … are where they are drawn.</summary>
     internal bool WorkOffsetsKnown { get; init; }
@@ -244,7 +277,7 @@ public sealed class Toolpath
     }
 
     /// <summary>True when compensation changed the path somewhere.</summary>
-    public bool HasCompensation => !ReferenceEquals(Moves, ProgrammedMoves);
+    public bool HasCompensation { get; init; }
 
     public IReadOnlyList<Diagnostic> Diagnostics { get; }
 

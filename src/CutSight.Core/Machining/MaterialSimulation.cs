@@ -20,7 +20,8 @@ public enum CollisionKind
 /// <param name="Line">Program line.</param>
 /// <param name="Depth">How deep into the material, mm (the most on that line).</param>
 /// <param name="Tool">Tool number.</param>
-public readonly record struct Collision(int MoveIndex, int Line, CollisionKind Kind, double Depth, int Tool);
+/// <param name="IfEachAxis">Not on the straight line, only if the axes of the machine run each at its own rapid speed (<see cref="RapidShape.NotKnown"/>).</param>
+public readonly record struct Collision(int MoveIndex, int Line, CollisionKind Kind, double Depth, int Tool, bool IfEachAxis = false);
 
 /// <summary>
 /// Material removal along a toolpath, to any point of its run. Going forward cuts on from where
@@ -155,10 +156,12 @@ public sealed class MaterialSimulation
         var collisions = new List<Collision>();
         var saved = new SortedList<int, (Heightmap Map, int Collisions)>();
         var cuts = new bool[toolpath.Moves.Count];
+        var hits = new List<(int Move, bool IfEachAxis)>();
         Heightmap? map = null;
         int start = 0;
 
-        if (previous is not null && previous.Stock == stock && previous.Cells == maxCellsPerSide)
+        if (previous is not null && previous.Stock == stock && previous.Cells == maxCellsPerSide
+            && previous.Toolpath.Rapids == toolpath.Rapids && previous.Toolpath.RapidSpeeds == toolpath.RapidSpeeds)
         {
             int same = FirstDifference(previous.Toolpath, previous.Operations, toolpath, operation);
             // The last saved state at or before the first change (the saved maps are never changed: copied on use).
@@ -176,9 +179,10 @@ public sealed class MaterialSimulation
                 // Collisions before it stay, with the line numbers of the program as it is now.
                 for (int k = 0; k < saved[start].Collisions; k++)
                 {
-                    var c = previous.Collisions[k];
+                    var c = previous.AllCollisions[k];
                     collisions.Add(c with { Line = toolpath.Moves[c.MoveIndex].Line });
                 }
+                hits.AddRange(previous.HitMoves.TakeWhile(h => h.Move < start));
             }
             else
             {
@@ -192,21 +196,23 @@ public sealed class MaterialSimulation
         int count = (int)Math.Clamp(SavedBytes / bytes, 2, 64);
         int every = Math.Max(1, toolpath.Moves.Count / count);
 
-        void Report(int index, Move move, CollisionKind kind, double depth)
+        void Report(int index, Move move, CollisionKind kind, double depth, bool ifEachAxis = false)
         {
             if (depth < CollisionTolerance)
                 return;
-            // The same line and kind among the last three is one collision (only those: a full scan is slow
+            if (hits.Count == 0 || hits[^1] != (index, ifEachAxis))
+                hits.Add((index, ifEachAxis));
+            // The same line and kind among the last six is one collision (only those: a full scan is slow
             // on a program that runs through the material at rapid all along).
-            for (int k = collisions.Count - 1; k >= Math.Max(0, collisions.Count - 3); k--)
+            for (int k = collisions.Count - 1; k >= Math.Max(0, collisions.Count - 6); k--)
             {
-                if (collisions[k].Line == move.Line && collisions[k].Kind == kind)
+                if (collisions[k].Line == move.Line && collisions[k].Kind == kind && collisions[k].IfEachAxis == ifEachAxis)
                 {
                     collisions[k] = collisions[k] with { Depth = Math.Max(collisions[k].Depth, depth) };
                     return;
                 }
             }
-            collisions.Add(new Collision(index, move.Line, kind, depth, move.Tool));
+            collisions.Add(new Collision(index, move.Line, kind, depth, move.Tool, ifEachAxis));
         }
 
         for (int i = start; i < toolpath.Moves.Count; i++)
@@ -218,14 +224,23 @@ public sealed class MaterialSimulation
             var move = toolpath.Moves[i];
             if (move.NotCutting)
                 continue;
+            // The other way the rapid may take, against the material as it is before the move.
+            var other = toolpath.OtherRapid(i) is { } pieces ? map.Probe(pieces, toolpath.ToolFor(move)) : default;
             var result = WireTaperCut.Cut(map, toolpath, i, operation[i]);
             cuts[i] = result.Deepest >= CollisionTolerance;
             if (move.IsRapid)
                 Report(i, move, CollisionKind.Rapid, result.Deepest);
             Report(i, move, CollisionKind.Shank, result.Shank);
             Report(i, move, CollisionKind.Holder, result.Holder);
+            // Said only where the straight line is clear: otherwise the move is wrong anyway.
+            if (result.Deepest < CollisionTolerance)
+                Report(i, move, CollisionKind.Rapid, other.Deepest, ifEachAxis: true);
+            if (result.Shank < CollisionTolerance)
+                Report(i, move, CollisionKind.Shank, other.Shank, ifEachAxis: true);
+            if (result.Holder < CollisionTolerance)
+                Report(i, move, CollisionKind.Holder, other.Holder, ifEachAxis: true);
         }
-        return new StockRun(map, collisions, cuts, toolpath, operation, stock, maxCellsPerSide, saved, start);
+        return new StockRun(map, collisions, cuts, toolpath, operation, stock, maxCellsPerSide, saved, start, hits);
     }
 
     /// <summary>
@@ -273,10 +288,14 @@ public sealed class MaterialSimulation
 public sealed class StockRun
 {
     internal StockRun(Heightmap result, IReadOnlyList<Collision> collisions, bool[] cuts, Toolpath toolpath, byte[] operations,
-        StockBox stock, int cells, SortedList<int, (Heightmap Map, int Collisions)> saved, int reusedMoves)
+        StockBox stock, int cells, SortedList<int, (Heightmap Map, int Collisions)> saved, int reusedMoves,
+        IReadOnlyList<(int Move, bool IfEachAxis)> hitMoves)
     {
+        HitMoves = hitMoves;
         Result = result;
-        Collisions = collisions;
+        AllCollisions = collisions;
+        Collisions = [.. collisions.Where(c => !c.IfEachAxis)];
+        RapidCollisions = [.. collisions.Where(c => c.IfEachAxis)];
         Cuts = cuts;
         Toolpath = toolpath;
         Operations = operations;
@@ -290,6 +309,15 @@ public sealed class StockRun
 
     public IReadOnlyList<Collision> Collisions { get; }
 
+    /// <summary>What the rapids would run into if the axes ran each at its own speed, where that is not known (<see cref="Collision.IfEachAxis"/>).</summary>
+    public IReadOnlyList<Collision> RapidCollisions { get; }
+
+    /// <summary>The first rapid in the material, on the straight line or the other way.</summary>
+    public Collision? AnyRapid => AllCollisions.Where(c => c.Kind == CollisionKind.Rapid).Select(c => (Collision?)c).FirstOrDefault();
+
+    /// <summary>Both, in the order of the program: a saved state counts them so.</summary>
+    internal IReadOnlyList<Collision> AllCollisions { get; }
+
     /// <summary>Which of <see cref="Toolpath.Moves"/> took material away.</summary>
     internal bool[] Cuts { get; }
 
@@ -301,4 +329,65 @@ public sealed class StockRun
     internal StockBox Stock { get; }
     internal int Cells { get; }
     internal SortedList<int, (Heightmap Map, int Collisions)> Saved { get; }
+
+    /// <summary>Every move that ran into material, in order; <see cref="AllCollisions"/> has one for each line and kind.</summary>
+    internal IReadOnlyList<(int Move, bool IfEachAxis)> HitMoves { get; }
+
+    private const int Pieces = 64;       // of a move, to find where it begins to hit
+    private const int MostDivided = 500; // moves; past them the whole move counts
+
+    /// <summary>
+    /// Where along the moves the tool ran into material. The moves that did are cut again in short pieces, each from the
+    /// last state saved before it, so this costs nothing for a program without collisions.
+    /// </summary>
+    public IReadOnlyList<Contact> FindContacts(CancellationToken cancel = default)
+    {
+        var contacts = new List<Contact>();
+        Heightmap? map = null;
+        int at = 0, divided = 0;
+        foreach (var (index, ifEachAxis) in HitMoves)
+        {
+            var move = Toolpath.Moves[index];
+            if (ifEachAxis)
+            {
+                // Clear on the straight line; the other way is shown whole.
+                if (Toolpath.OtherRapid(index) is { } other)
+                    contacts.Add(new Contact(index, 0, 1, ToolPart.Cutter, [move.Start, .. other.Select(p => p.End)]));
+                continue;
+            }
+            if (Toolpath.IsWireEdm || ++divided > MostDivided)
+            {
+                contacts.Add(new Contact(index, 0, 1, ToolPart.Cutter));
+                continue;
+            }
+            var (saved, state) = Saved.LastOrDefault(s => s.Key <= index);
+            if (map is null || saved > at)
+                (map, at) = state.Map is null ? (new Heightmap(Stock, Cells), 0) : (state.Map.Clone(), saved);
+            for (; at < index; at++)
+            {
+                if ((at & 63) == 0)
+                    cancel.ThrowIfCancellationRequested();
+                if (!Toolpath.Moves[at].NotCutting)
+                    WireTaperCut.Cut(map, Toolpath, at, Operations[at]);
+            }
+
+            var tool = Toolpath.ToolFor(move);
+            int count = (int)Math.Clamp(Math.Ceiling(move.Length / Math.Max(map.Cell, 0.2)), 1, Pieces);
+            var places = new List<(double At, ToolPart? Part)>(count);
+            var from = move.Start;
+            for (int k = 1; k <= count; k++)
+            {
+                var to = ToolpathTimeline.PointAt(move, (double)k / count);
+                var cut = map.Cut(count == 1 ? move : move with { Start = from, End = to }, tool, Operations[index]);
+                ToolPart? part = cut.Holder >= MaterialSimulation.CollisionTolerance ? ToolPart.Holder
+                    : cut.Shank >= MaterialSimulation.CollisionTolerance ? ToolPart.Shank
+                    : move.IsRapid && cut.Deepest >= MaterialSimulation.CollisionTolerance ? ToolPart.Cutter : null;
+                places.Add(((k - 0.5) / count, part));
+                from = to;
+            }
+            at = index + 1;
+            contacts.AddRange(Contact.Along(index, places));
+        }
+        return contacts;
+    }
 }

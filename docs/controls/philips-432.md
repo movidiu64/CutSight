@@ -11,7 +11,7 @@ programs sometimes have them.
 |---|---|---|---|
 | G0–G3, G90 / G91 | As usual; I / J / K absolute with G90, from the start point with G91 (p. 3-4, 5-16) | Simulated | ✅ |
 | G2 / G3 with B5= | An arc by its angle, up to 999999° with a pitch (K in G17): a helix (p. 5-16, 5-27); a positive pitch goes into the part in the example (p. 5-28) | Simulated, up to 1000 turns; with an end point and a pitch as many turns as the depth takes | ✅ |
-| G0 positioning logic | Towards the part the plane first, then the tool axis; away from it the tool axis first (p. 5-1 – 5-2) | Simulated in G17 (and the vertical head); not with G43 / G44 in the block | ✅ |
+| G0 positioning logic | Towards the part the plane first, then the tool axis; away from it the tool axis first; in the plane a straight line (p. 5-1 – 5-2) | Simulated in G17 (and the vertical head); not with G43 / G44 in the block | ✅ |
 | G2 / G3 direction | Clockwise seen looking in the negative direction of the axis at right angles to the plane (p. 5-15) | Simulated | ✅ |
 | G4 | Dwell X in seconds, 0.1 to 900 s (p. 5-30) | Simulated | ✅ |
 | G11 | One point with a chamfer (K, its own length) or a rounding (R) to the next move; two points (X1= Y1= or B1= L1=); two lines by their angles (B, B1=); K1= / R1= after the second (p. 9-24 – 9-32) | Simulated in the main plane; corners in G17 | ✅ |

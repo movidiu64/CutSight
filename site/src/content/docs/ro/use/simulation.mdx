@@ -38,9 +38,13 @@ Un suport se scrie cu un diametru și o lungime pentru fiecare treaptă, de la s
 
 O lungime pe care nu a dat-o nimeni este presupusă, iar mesajul este atunci doar o atenționare și spune asta. Ca să fii sigur, pune lungimea tăișului și ieșirea.
 
+Locul unde lovește ceva este **roșu**: bucata de traseu, și înăuntrul unei bride sau al semifabricatului, brida sau bacul, partea de sculă cât timp este acolo și un semn pe bara de timp. Trage cursorul la un semn roșu ca să vezi ce se întâmplă. **Galben-portocaliu** este ce doar poate lovi: o lungime presupusă sau un rapid care poate nu merge în linie dreaptă.
+
 ## Încape pe mașină?
 
 **Mașini**, în meniul comenzii, ține mașinile tale după nume: cursa pe X, Y și Z, turația și avansul cele mai mari, avansul rapid și comanda. Alege una sau pornește de la un [șablon](https://github.com/movidiu64/CutSight/blob/main/docs/machines.md); ce schimbi se salvează ca mașină a ta. De atunci fiecare program se verifică pe ea, iar pagina Program arată cât ia din fiecare cursă. Frezarea și electroeroziunea cu fir au fiecare mașina ei.
+
+O mașină spune și cum face un **G0 cu mai multe axe**: în linie dreaptă sau fiecare axă cu viteza ei. În al doilea caz scula merge întâi oblic, apoi pe axa care a rămas, așa că poate da într-o bridă pe care linia dreaptă o ocolește. La Haas este Setting 335, la Fanuc parametrul 1401 (LRP). Cât timp nu este ales, CutSight desenează linia dreaptă, verifică ambele drumuri și îți spune când numai celălalt atinge ceva. Colțurile ies din rapidul pe X / Y și pe Z; accelerația nu se ia în calcul.
 
 O cursă poate fi o lungime, ca `762`, sau cele două limite de pe mașină, ca `-762..0`. După lungime, CutSight vede doar dacă programul este prea mare. Cu limitele, și cu G54 pus în **Setări mașină**, vede și dacă X și Y rămân între ele acolo unde este prinsă piesa. Cât de jos poate ajunge Z depinde de lungimea sculei, așa că Z se verifică doar după lungime.
 

@@ -109,7 +109,8 @@ public partial class ViewerControl
         }
         if (CompareButton.IsChecked == true)
         {
-            CompareTitle.Text = T($"Compare with {(_part is null ? Path.GetFileName(_otherPath) : _partName)}");
+            CompareTitle.Text = T($"Compare with {(_part is null ? OtherName : _partName)}");
+            UpdateChanges();
             UpdateComparison(_renderer.StockMap);
         }
         _lastSent = null;

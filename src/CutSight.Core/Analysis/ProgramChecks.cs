@@ -67,6 +67,9 @@ public sealed record CheckInput
     /// <summary>What the check of the fixture found; null when it is on its way or the fixture could not be read.</summary>
     public IReadOnlyList<FixtureHit>? FixtureHits { get; init; }
 
+    /// <summary>How close each tool passes to it (<see cref="FixtureClearance"/>).</summary>
+    public IReadOnlyList<FixturePass> FixturePasses { get; init; } = [];
+
     /// <summary>The check of the fixture is on its way.</summary>
     public bool FixtureRunning { get; init; }
 }
@@ -139,7 +142,17 @@ public static class ProgramChecks
     }
 
     private static Finding Rapids(StockRun run, CheckInput input) =>
-        Hits(run, CollisionKind.Rapid) ?? Estimated(input, "no contact");
+        Hits(run, CollisionKind.Rapid) ?? IfEachAxis(run, CollisionKind.Rapid)
+            ?? Estimated(input, HasOtherRapids(run.Toolpath) ? "no contact, in a straight line or with each axis at its own speed" : "no contact");
+
+    /// <summary>Contact only if the axes run each at its own speed, which is not known for this machine: a warning.</summary>
+    private static Finding? IfEachAxis(StockRun run, CollisionKind kind) =>
+        run.RapidCollisions.Where(c => c.Kind == kind).Select(c => c.Line).ToList() is { Count: > 0 } lines ? IfEachAxis(lines) : null;
+
+    private static Finding IfEachAxis(IReadOnlyList<int> lines) =>
+        new(CheckState.Warning, "contact if each axis rapids at its own speed: set it in Machines", lines);
+
+    private static bool HasOtherRapids(Toolpath toolpath) => Enumerable.Range(0, toolpath.Moves.Count).Any(i => toolpath.OtherRapid(i) is not null);
 
     private static Finding Reach(StockRun run, CollisionKind kind, CheckInput input)
     {
@@ -147,6 +160,8 @@ public static class ProgramChecks
         var assumed = run.Toolpath.Moves.Where(m => !m.IsRapid && !m.NotCutting && !LengthKnown(m.Tool)).DistinctBy(m => m.Tool).ToList();
         if (Hits(run, kind, c => !LengthKnown(c.Tool)) is { } hits)
             return hits;
+        if (IfEachAxis(run, kind) is { } possible)
+            return possible;
         if (assumed.Count == 0)
             return Estimated(input, holder ? "no contact, stick-out given for all tools" : "no contact, flute length given for all tools");
         string tools = Numbers(assumed.Select(m => m.Tool));
@@ -196,11 +211,22 @@ public static class ProgramChecks
             return new(name, CheckState.Running);
         if (input.FixtureHits is not { } hits)
             return new(name, CheckState.NotChecked, "the fixture could not be used: see Messages");
+        if (hits.Any(h => !h.IfEachAxis))
+            return new(name, Problem(true, hits.Where(h => !h.IfEachAxis).Select(h => h.Line)));
         if (hits.Count > 0)
-            return new(name, Problem(true, hits.Select(h => h.Line)));
+            return new(name, IfEachAxis([.. hits.Select(h => h.Line)]));
         var assumed = toolpath.Moves.Where(m => !m.IsRapid && !m.NotCutting && !(toolpath.Tools.GetValueOrDefault(m.Tool) is { StickOut: > 0 })).DistinctBy(m => m.Tool).ToList();
-        return assumed.Count == 0 ? new(name, CheckState.InOrder, "no contact, stick-out given for all tools")
-            : new(name, new Finding(CheckState.Limited, $"no contact, but stick-out assumed for {Numbers(assumed.Select(m => m.Tool))}", assumed.Select(m => m.Line)));
+        LocalText no = "no contact";
+        IEnumerable<int> lines = assumed.Select(m => m.Line);
+        if (input.FixturePasses.MinBy(p => p.Distance) is { } closest)
+        {
+            // The list then goes to that place: it is the one to look at.
+            double distance = toolpath.InchUnits ? closest.Distance / 25.4 : closest.Distance;
+            no = $"no contact, closest T{closest.Tool} at {distance:0.0##} {(toolpath.InchUnits ? "in" : "mm")} on line {closest.Line + 1}";
+            lines = [closest.Line];
+        }
+        return assumed.Count == 0 ? new(name, new Finding(CheckState.InOrder, $"{no}, stick-out given for all tools", lines))
+            : new(name, new Finding(CheckState.Limited, $"{no}, but stick-out assumed for {Numbers(assumed.Select(m => m.Tool))}", lines));
     }
 
     private static ProgramCheck Passes(Toolpath toolpath)

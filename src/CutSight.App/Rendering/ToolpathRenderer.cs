@@ -184,7 +184,7 @@ internal sealed partial class ToolpathRenderer : IDisposable
 
     private readonly LineBuffer _path = new();
     private readonly LineBuffer _partial = new();
-    private readonly Dictionary<(ToolDefinition, bool), ToolMesh> _toolMeshes = new();
+    private readonly Dictionary<(ToolDefinition, bool, (ToolPart, bool)?), ToolMesh> _toolMeshes = new();
     private IReadOnlyList<Move> _drawn = [];
     private ShaderProgram? _meshShader;
     private int[] _moveFirstVertex = [0];
@@ -309,13 +309,14 @@ internal sealed partial class ToolpathRenderer : IDisposable
     public bool ShowFixture { get; set; } = true;
 
     /// <summary>The fixture (vise, clamps) to draw, in program coordinates; null for none.</summary>
-    public void SetFixture(StlMesh? fixture)
+    /// <param name="struck">Its triangles that the tool runs into, drawn red.</param>
+    public void SetFixture(StlMesh? fixture, IReadOnlySet<int>? struck = null)
     {
-        if (ReferenceEquals(_fixture?.Mesh, fixture))
+        if (ReferenceEquals(_fixture?.Mesh, fixture) && (_fixture?.Struck ?? 0) == (struck?.Count ?? 0))
             return;
         if (_fixture is not null)
             _retiredFixtures.Add(_fixture); // freed in Render, where the GL context is current
-        _fixture = fixture is null ? null : new FixtureMesh(fixture);
+        _fixture = fixture is null ? null : new FixtureMesh(fixture, struck);
     }
 
     /// <summary>The stock mesh built again (cells taken out of the map).</summary>
@@ -411,6 +412,8 @@ internal sealed partial class ToolpathRenderer : IDisposable
             : (toolpath.TaperPath ?? []).Where(m => Cuts(m) && m.SourceIndex >= 0);
         _other = otherFace.Select((m, i) => m with { Index = i }).ToList();
         _otherOf = _other.ToLookup(m => m.SourceIndex);
+        if (!ReferenceEquals(toolpath, _contactsOf))
+            (_contacts, _contactsOf) = (NoContacts, null); // they were of another program
         BuildColours(toolpath);
         BuildOperationColours(toolpath);
         var stock = _stockMap;
@@ -437,7 +440,7 @@ internal sealed partial class ToolpathRenderer : IDisposable
 
         void AddMove(Move move, Rgb color, int pick)
         {
-            var points = ArcMath.Tessellate(move, chordTolerance);
+            var points = toolpath.RapidWay(move) ?? ArcMath.Tessellate(move, chordTolerance);
             float distance = 0;
             var a = ToLocal(points[0]);
             for (int i = 1; i < points.Count; i++)
@@ -453,6 +456,7 @@ internal sealed partial class ToolpathRenderer : IDisposable
         _segments = segments.ToArray();
         _moveFirstVertex[^1] = _path.VertexCount;
         ClearSimulation();
+        BuildContacts(toolpath);
 
         // Where G41/G42 is active, the other path is drawn faintly: the tool centre next to the
         // programmed path, or the programmed contour next to the tool centre.
@@ -646,6 +650,11 @@ internal sealed partial class ToolpathRenderer : IDisposable
         }
         if (_errorLines.Count > 0)
             legend.Add(new LegendEntry(ErrorColor, T("Error")));
+        var hits = _contacts.SelectMany(c => c).ToList();
+        if (hits.Any(c => c.Sure))
+            legend.Add(new LegendEntry(HitColour, T("Hits")));
+        if (hits.Any(c => !c.Sure))
+            legend.Add(new LegendEntry(MayHitColour, T("May hit")));
         Legend = legend;
     }
 
@@ -675,6 +684,8 @@ internal sealed partial class ToolpathRenderer : IDisposable
             move = toolpath.ProgrammedMoves[Math.Clamp(centreMove.ProgramIndex, 0, toolpath.ProgrammedMoves.Count - 1)];
             if (centreMove.Source is MoveSource.CornerArc or MoveSource.Connector)
                 fraction = 1;
+            else if (centreMove.IsRapid)
+                fraction = toolpath.PartOfRapid(position.MoveIndex, fraction);
         }
         else
         {
@@ -701,6 +712,19 @@ internal sealed partial class ToolpathRenderer : IDisposable
 
         void AddPartial(Move part, Rgb color, double fraction)
         {
+            if (toolpath.RapidWay(part) is { } way)
+            {
+                // A rapid with corners, as far as the tool is: the fraction is by length.
+                double left = fraction * way.Zip(way.Skip(1), Vec3.Distance).Sum(), done = 0;
+                for (int i = 1; i < way.Count && left > 0; i++)
+                {
+                    double length = Vec3.Distance(way[i - 1], way[i]), now = Math.Min(left, length);
+                    _partial.AddLine(ToLocal(way[i - 1]), ToLocal(Vec3.Lerp(way[i - 1], way[i], now / length)), color, (float)done, (float)(done + now), true);
+                    done += now;
+                    left -= now;
+                }
+                return;
+            }
             int steps = part.IsArc ? Math.Max(2, (int)Math.Ceiling(48 * fraction)) : 1;
             var previous = ToLocal(part.Start);
             float distance = 0;
@@ -740,8 +764,11 @@ internal sealed partial class ToolpathRenderer : IDisposable
             return;
         }
 
-        if (!_toolMeshes.TryGetValue((tool, ShowHolder), out var mesh))
-            _toolMeshes[(tool, ShowHolder)] = mesh = new ToolMesh(tool, ShowHolder);
+        // The part of it that hits is red; a holder that hits is drawn also when holders are not.
+        var hit = ContactAt(position.MoveIndex, position.Fraction);
+        bool holder = ShowHolder || hit?.Part == ToolPart.Holder;
+        if (!_toolMeshes.TryGetValue((tool, holder, hit), out var mesh))
+            _toolMeshes[(tool, holder, hit)] = mesh = new ToolMesh(tool, holder, hit?.Part, hit?.Sure == true ? HitColour : MayHitColour);
         _simTool = mesh;
 
         // A guide of the wire: a ring round it.
@@ -791,7 +818,7 @@ internal sealed partial class ToolpathRenderer : IDisposable
 
         void Add(Move move)
         {
-            var points = ArcMath.Tessellate(move, chordTolerance);
+            var points = toolpath.RapidWay(move) ?? ArcMath.Tessellate(move, chordTolerance);
             for (int i = 1; i < points.Count; i++)
                 _highlight.AddLine(ToLocal(points[i - 1]), ToLocal(points[i]), HighlightColor);
             var end = ToLocal(move.End);
@@ -838,17 +865,7 @@ internal sealed partial class ToolpathRenderer : IDisposable
         bool clearStock = stockAlpha < 0.999f;
         if (!clearStock)
             DrawStock(viewProjection, towardsViewer, 1f);
-        if (_fixture is not null && ShowFixture)
-        {
-            _meshShader!.Use();
-            _meshShader.Set("uMvp", viewProjection);
-            _meshShader.Set("uOffset", new Vector3((float)-Origin.X, (float)-Origin.Y, (float)-Origin.Z));
-            Turn(_meshShader, null);
-            _meshShader.Set("uLight", towardsViewer.Normalized());
-            _meshShader.Set("uAlpha", 1f);
-            _fixture.Draw();
-            _shader!.Use();
-        }
+        DrawFixture(viewProjection, towardsViewer, struck: false);
 
         _shader.Set("uAlpha", 1f);
         _axes.Draw(PrimitiveType.Lines);
@@ -884,6 +901,8 @@ internal sealed partial class ToolpathRenderer : IDisposable
             _shader.Use();
         }
 
+        DrawFixture(viewProjection, towardsViewer, struck: true);
+
         // A clear stock goes last, over the path and tool already drawn.
         if (clearStock)
             DrawStock(viewProjection, towardsViewer, stockAlpha);
@@ -894,6 +913,7 @@ internal sealed partial class ToolpathRenderer : IDisposable
             _sectionFace.Draw(PrimitiveType.Triangles);
             _shader.Set("uAlpha", 1f);
         }
+        DrawContacts(viewProjection);
         GL.Disable(EnableCap.DepthTest);
         _highlight.Draw(PrimitiveType.Lines);
         _shader.Set("uPointSize", 9f);
@@ -912,6 +932,28 @@ internal sealed partial class ToolpathRenderer : IDisposable
         shader.Set("uTurnZ", Direction(frame?.Z ?? new Vec3(0, 0, 1)));
 
         static Vector3 Direction(Vec3 v) => new((float)v.X, (float)v.Y, (float)v.Z);
+    }
+
+    /// <summary>The fixture, solid; its pieces that the tool runs into half clear, over the path and the tool inside them.</summary>
+    private void DrawFixture(Matrix4 viewProjection, Vector3 towardsViewer, bool struck)
+    {
+        if (_fixture is null || !ShowFixture)
+            return;
+        _meshShader!.Use();
+        _meshShader.Set("uMvp", viewProjection);
+        _meshShader.Set("uOffset", new Vector3((float)-Origin.X, (float)-Origin.Y, (float)-Origin.Z));
+        Turn(_meshShader, null);
+        _meshShader.Set("uLight", towardsViewer.Normalized());
+        _meshShader.Set("uAlpha", struck ? 0.5f : 1f);
+        if (struck)
+        {
+            // Only their nearest surface, as with a clear stock.
+            GL.ColorMask(false, false, false, false);
+            _fixture.Draw(struck);
+            GL.ColorMask(true, true, true, true);
+        }
+        _fixture.Draw(struck);
+        _shader!.Use();
     }
 
     private void DrawStock(Matrix4 viewProjection, Vector3 towardsViewer, float alpha)
@@ -1088,6 +1130,7 @@ internal sealed partial class ToolpathRenderer : IDisposable
         _highlightPoints.Dispose();
         _measureLines.Dispose();
         _measurePoints.Dispose();
+        _contactLines.Dispose();
         _shader?.Dispose();
     }
 

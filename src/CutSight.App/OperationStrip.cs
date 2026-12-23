@@ -13,12 +13,14 @@ internal sealed class OperationStrip : FrameworkElement
 {
     private const double Gap = 2;
     private const double Narrowest = 2; // an operation with hardly a move is still seen
+    private const double NarrowestMark = 3;
     private const double Coming = 0.38;
 
     private static readonly Brush Empty = Frozen(Color.FromRgb(0x4A, 0x51, 0x5E));
     private static readonly Brush HiddenPath = Frozen(Color.FromRgb(0x8A, 0x91, 0x9C));
 
     private List<((double Start, double End) Time, Brush Brush, bool Hidden)> _pieces = [];
+    private List<((double Start, double End) Time, Brush Brush)> _marks = [];
     private Slider? _slider;
 
     /// <summary>Shows operations on a slider whose values are the seconds of the run. Those with a hidden path are grey.</summary>
@@ -32,6 +34,13 @@ internal sealed class OperationStrip : FrameworkElement
             slider.SizeChanged += (_, _) => InvalidateVisual(); // this one may be drawn before the slider has its new size
             slider.ValueChanged += (_, _) => InvalidateVisual();
         }
+        InvalidateVisual();
+    }
+
+    /// <summary>Marks over the operations: where the tool hits something, in seconds of the run.</summary>
+    public void Mark(IEnumerable<((double Start, double End) Time, Brush Brush)> marks)
+    {
+        _marks = [.. marks];
         InvalidateVisual();
     }
 
@@ -63,6 +72,12 @@ internal sealed class OperationStrip : FrameworkElement
             double from = X(time.Start), to = Math.Max(X(time.End) - (i + 1 < _pieces.Count ? Gap : 0), from + Narrowest);
             Piece(from, Math.Min(to, now), brush, 1);
             Piece(Math.Max(from, now), to, brush, Coming);
+        }
+        foreach (var (time, brush) in _marks)
+        {
+            double from = X(time.Start), to = X(time.End), middle = (from + to) / 2;
+            from = Math.Min(from, middle - NarrowestMark / 2);
+            context.DrawRectangle(brush, null, new Rect(from, 0, Math.Max(to, middle + NarrowestMark / 2) - from, ActualHeight));
         }
         context.Pop();
 

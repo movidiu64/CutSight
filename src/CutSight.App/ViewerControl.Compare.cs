@@ -4,6 +4,9 @@ using System.IO;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
+using System.Windows.Media;
+using CutSight.Core.Analysis;
+using CutSight.Core.Editing;
 using CutSight.Core.GCode;
 using CutSight.Core.Machining;
 using CutSight.Core.Parts;
@@ -24,6 +27,15 @@ public partial class ViewerControl
 
     /// <summary>The program compared with, instead of a part; its stock is cut in the background from this program's stock.</summary>
     private string? _otherPath;
+
+    /// <summary>Its text, when it is an earlier version of the program shown; null for the file as it was last seen.</summary>
+    private string? _otherText;
+
+    /// <summary>What that version is called.</summary>
+    private LocalText? _otherVersion;
+
+    /// <summary>What the other program is called where the comparison speaks of it.</summary>
+    private string OtherName => _otherVersion?.Local ?? Path.GetFileName(_otherPath) ?? "";
     private ProgramPart? _otherPart;
     private Toolpath? _otherToolpath;
     private StockRun? _otherRun; // kept: after an edit only what changed is cut again
@@ -32,6 +44,11 @@ public partial class ViewerControl
 
     /// <summary>Programs shown in this session, the latest first, with their text (it may not be saved yet).</summary>
     private readonly List<(string Path, string Text, DateTime SeenAt)> _programs = [];
+
+    /// <summary>The text each of them had when it was first shown: the version before what was changed since, in the editor or by CAM.</summary>
+    private readonly Dictionary<string, string> _firstTexts = new(StringComparer.OrdinalIgnoreCase);
+
+    private int _changesVersion;
 
     private readonly ContextMenu _compareMenu = new() { Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom };
 
@@ -45,8 +62,12 @@ public partial class ViewerControl
         if (text is null)
             return;
         _programs.Insert(0, (path, text, DateTime.UtcNow));
+        _firstTexts.TryAdd(path, text);
         if (_programs.Count > ProgramsRemembered)
+        {
+            _firstTexts.Remove(_programs[^1].Path);
             _programs.RemoveAt(_programs.Count - 1);
+        }
     }
 
     private static bool SamePath(string? a, string? b) => string.Equals(a, b, StringComparison.OrdinalIgnoreCase);
@@ -87,6 +108,7 @@ public partial class ViewerControl
             if (dialog.ShowDialog() == true)
                 CompareWithProgram(dialog.FileName);
         });
+        AddVersions();
         var others = _programs.Where(p => !SamePath(p.Path, _path)).ToList();
         if (others.Count > 0)
         {
@@ -94,8 +116,31 @@ public partial class ViewerControl
             menu.Items.Add(new MenuItem { Header = T("Shown before"), Style = (Style)FindResource("BarMenuHeader") });
         }
         foreach (var (path, _, _) in others)
-            Add(Path.GetFileName(path), "IconProgram", null, path, _otherPath is not null && SamePath(path, _otherPath), () => CompareWithProgram(path));
+            Add(Path.GetFileName(path), "IconProgram", null, path, _otherPath is not null && _otherText is null && SamePath(path, _otherPath), () => CompareWithProgram(path));
         menu.IsOpen = true;
+
+        // Earlier versions of this program, where they are not what is shown.
+        void AddVersions()
+        {
+            if (_path is not { } own || _text is not { } text)
+                return;
+            string? saved = null;
+            try
+            {
+                saved = File.Exists(own) ? ProgramFile.Read(File.ReadAllBytes(own)).Text : null;
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+            }
+            if (saved is not null && !SameText(saved, text))
+                Add(T("This program as it is saved"), "IconProgram", T("What you changed since"), own, _otherText == saved, () => CompareWithProgram(own, saved, $"{Path.GetFileName(own)}, as saved"));
+            if (_firstTexts.TryGetValue(own, out var first) && !SameText(first, text) && (saved is null || !SameText(first, saved)))
+                Add(T("This program as it was first shown"), "IconProgram", T("Before the changes made or loaded since"), own, _otherText == first, () => CompareWithProgram(own, first, $"{Path.GetFileName(own)}, as first shown"));
+        }
+
+        // Accents in comments can come differently from the editor and from the file.
+        static bool SameText(string a, string b) => Plain(a) == Plain(b);
+        static string Plain(string text) => string.Concat(text.ReplaceLineEndings("\n").Where(char.IsAscii));
 
         void Add(string text, string icon, string? detail, string? tip, bool isChecked, Action action)
         {
@@ -108,12 +153,15 @@ public partial class ViewerControl
         }
     }
 
-    private void CompareWithProgram(string path)
+    /// <param name="text">An earlier version of it; null for the file, or as it was last shown.</param>
+    private void CompareWithProgram(string path, string? text = null, LocalText? version = null)
     {
         _otherPath = path;
+        _otherText = text;
+        _otherVersion = version;
         _otherRun = null;
         _part = null;
-        CompareTitle.Text = T($"Compare with {Path.GetFileName(path)}");
+        CompareTitle.Text = T($"Compare with {OtherName}");
         CompareTitle.ToolTip = path;
         StartComparing();
     }
@@ -183,6 +231,8 @@ public partial class ViewerControl
         _otherCancel = null;
         _otherPart = null;
         _otherProblem = null;
+        _otherToolpath = null;
+        UpdateChanges();
     }
 
     /// <summary>Cuts the other program from this program's stock, in the background.</summary>
@@ -194,13 +244,14 @@ public partial class ViewerControl
         var options = OptionsFor(path, cancel.Token);
         var (_, seen, seenAt) = _programs.FirstOrDefault(p => SamePath(p.Path, path));
         var previous = _otherRun;
+        var version = _otherText;
         try
         {
             var (toolpath, run) = await Task.Run(() =>
             {
                 // As last shown (perhaps not saved yet), unless the file was written since.
                 bool fromFile = seen is null || (File.Exists(path) && File.GetLastWriteTimeUtc(path) > seenAt);
-                var read = Interpreter.Run(fromFile ? File.ReadAllText(path) : seen!, options);
+                var read = Interpreter.Run(version ?? (fromFile ? File.ReadAllText(path) : seen!), options);
                 return (read, MaterialSimulation.Run(read, stock, cells, cancel.Token, previous));
             }, cancel.Token);
             if (cancel.IsCancellationRequested)
@@ -225,6 +276,7 @@ public partial class ViewerControl
             _otherProblem = $"The program could not be read: {ex.Reason()}";
         }
         UpdateStockView();
+        UpdateChanges();
     }
 
     /// <summary>A piece taken out of this program's stock is taken out of the other's too.</summary>
@@ -275,7 +327,7 @@ public partial class ViewerControl
             if (_otherCancel is null)
                 RunOther(_otherPath, shown.Stock);
             CompareFigures.Visibility = Visibility.Collapsed;
-            CompareNote.Text = T($"Cutting the stock with {Path.GetFileName(_otherPath)}…");
+            CompareNote.Text = T($"Cutting the stock with {OtherName}…");
         }
         else
         {
@@ -302,8 +354,75 @@ public partial class ViewerControl
         CompareLeft.Text = Share(s.Left, program ? T("left higher here") : T("left")) + Most(s.MostLeft, s.LeftAt);
         CompareFigures.Visibility = Visibility.Visible;
         CompareNote.Text = program
-            ? T($"The stock of this program against the one {Path.GetFileName(_otherPath)} leaves, both cut from this program's stock with the same zero. Walls are compared to within a grid cell ({shown.Cell / unit:0.###} {name}).")
-                + (_otherProblem is null ? "" : $" {Path.GetFileName(_otherPath)}: {_otherProblem.Local}")
+            ? T($"The stock of this program against the one {OtherName} leaves, both cut from this program's stock with the same zero. Walls are compared to within a grid cell ({shown.Cell / unit:0.###} {name}).")
+                + (_otherProblem is null ? "" : $" {OtherName}: {_otherProblem.Local}")
             : T("Seen from above, cell by cell: the part in program coordinates (as exported from CAM). Undercuts are not compared.");
+    }
+
+    // ---------------------------------------------------------------- what changed, tool by tool
+
+    /// <summary>What changed from the other program to this one, for each tool; hidden without another program.</summary>
+    private async void UpdateChanges()
+    {
+        int version = ++_changesVersion;
+        ChangesPanel.Visibility = Visibility.Collapsed;
+        if (_otherPath is null || _otherToolpath is not { } before || CompareButton.IsChecked != true || _parseCancel is not null)
+            return;
+        var (now, fixture, passes) = (_toolpath, _fixture, _fixturePasses);
+        if (fixture is not null && _fixtureHits is null)
+            return; // comes back when the fixture is checked
+        IReadOnlyList<ToolChanges> changes;
+        try
+        {
+            changes = await Task.Run(() => ProgramChanges.Find(before, now, fixture is null ? null : FixtureClearance.Find(before, fixture), passes));
+        }
+        catch (Exception ex) when (ex is ArgumentException or InvalidOperationException)
+        {
+            return; // nothing to show; the comparison of the stock stays
+        }
+        if (version != _changesVersion)
+            return;
+        ChangesList.ItemsSource = ChangeRow.For(changes);
+        ChangesPanel.Visibility = Visibility.Visible;
+    }
+
+    private void Change_Click(object sender, MouseButtonEventArgs e)
+    {
+        if ((sender as FrameworkElement)?.DataContext is ChangeItem { Line: int line } && _parseCancel is null)
+            HighlightLine(line, fromEditor: false);
+    }
+}
+
+/// <summary>A tool in the list of what changed, with its changes one after the other.</summary>
+internal sealed record ChangeRow(string Name, IReadOnlyList<ChangeItem> Changes)
+{
+    /// <summary>The tools that changed, and on one row at the end those that did not.</summary>
+    public static List<ChangeRow> For(IReadOnlyList<ToolChanges> changes)
+    {
+        var rows = changes.Where(c => c.Changes.Count > 0).Select(c => new ChangeRow(c.Name ?? T("Program"), [.. c.Changes.Select(x => new ChangeItem(x.Text.Local, x.Look, x.Line))])).ToList();
+        var same = changes.Where(c => c.Changes.Count == 0).Select(c => c.Name).ToList();
+        if (rows.Count == 0)
+            rows.Add(new ChangeRow("", [new ChangeItem(T("Nothing: every tool makes the same moves with the same feeds and speeds."), false, null)]));
+        else if (same.Count > 0)
+            rows.Add(new ChangeRow("", [new ChangeItem(T($"The same as before: {string.Join(", ", same)}"), false, null)]));
+        return rows;
+    }
+}
+
+internal sealed record ChangeItem(string Text, bool Look, int? Line)
+{
+    private static readonly Brush Amber = Frozen(Color.FromRgb(0xFF, 0xC8, 0x57)), Plain = Frozen(Color.FromRgb(0xE2, 0xE6, 0xEC));
+
+    public Brush Colour => Look ? Amber : Plain;
+
+    public Cursor? Hand => Line is null ? null : Cursors.Hand;
+
+    public string? Tip => Line is null ? null : T("Click: go to the line");
+
+    private static SolidColorBrush Frozen(Color colour)
+    {
+        var brush = new SolidColorBrush(colour);
+        brush.Freeze();
+        return brush;
     }
 }

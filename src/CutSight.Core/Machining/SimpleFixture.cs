@@ -56,10 +56,12 @@ public sealed record SimpleFixture(Vise? Vise, IReadOnlyList<StockBox> Clamps)
     public StlMesh? Mesh(StockBox? stock, StlMesh? more = null)
     {
         IEnumerable<StockBox> pieces = Vise is not null && stock is not null ? Vise.Jaws(stock).Concat(Clamps) : Clamps;
-        var triangles = pieces.Where(p => p.IsValid).SelectMany(Triangles).ToList();
+        // Each piece by itself, also where two touch: one that is hit is marked without its neighbour.
+        int own = more?.Triangles.Count ?? 0;
+        var triangles = pieces.Where(p => p.IsValid).SelectMany((p, k) => Triangles(p).Select(t => (Triangle: t, Piece: own + k))).ToList();
         if (triangles.Count == 0)
             return more;
-        return new StlMesh(more is null ? triangles : [.. more.Triangles, .. triangles]);
+        return new StlMesh([.. more?.Triangles ?? [], .. triangles.Select(t => t.Triangle)], [.. more?.Pieces ?? [], .. triangles.Select(t => t.Piece)]);
     }
 
     /// <summary>In a few words, for the setup sheet.</summary>

@@ -98,6 +98,9 @@ public partial class ViewerControl
         _fixtureCancel?.Cancel();
         _fixtureCancel = null;
         _fixtureHits = null;
+        _fixturePasses = [];
+        _fixtureContacts = [];
+        ShowContacts();
         _fixtureStock = _stock;
         LoadFixtureStl(FixtureStlPath);
         var clamping = Clamping;
@@ -114,7 +117,10 @@ public partial class ViewerControl
         _fixtureMessages = notes;
         ShowMessages();
         if (_fixture is null)
+        {
+            UpdateChanges();
             return;
+        }
 
         var toolpath = _toolpath;
         var fixture = _fixture;
@@ -122,20 +128,32 @@ public partial class ViewerControl
         _fixtureCancel = cancel;
         try
         {
-            var hits = await Task.Run(() => FixtureCheck.Check(toolpath, fixture, cancel.Token));
+            var (run, passes) = await Task.Run(() => (FixtureCheck.Run(toolpath, fixture, cancel.Token), FixtureClearance.Find(toolpath, fixture, cancel.Token)));
             if (cancel.IsCancellationRequested || !ReferenceEquals(toolpath, _toolpath))
                 return;
-            _fixtureHits = hits;
-            _fixtureMessages = [.. notes, .. hits.Select(h => new Diagnostic(h.Line, DiagnosticSeverity.Error, h.Part switch
+            _fixtureHits = run.Hits;
+            _fixtureContacts = run.Contacts;
+            _renderer.SetFixture(fixture, run.Struck);
+            ShowContacts();
+            _fixturePasses = passes;
+            _fixtureMessages = [.. notes, .. run.Hits.Select(Describe)];
+            ShowMessages();
+            UpdateChanges();
+        }
+        catch (OperationCanceledException)
+        {
+        }
+
+        static Diagnostic Describe(FixtureHit h)
+        {
+            LocalText message = h.Part switch
             {
                 ToolPart.Cutter => (LocalText)$"T{h.Tool}: the cutter runs into the fixture, {h.Depth:0.##} mm deep.",
                 ToolPart.Shank => (LocalText)$"T{h.Tool}: the shank runs into the fixture, {h.Depth:0.##} mm deep.",
                 _ => (LocalText)$"T{h.Tool}: the holder runs into the fixture, {h.Depth:0.##} mm deep.",
-            }))];
-            ShowMessages();
-        }
-        catch (OperationCanceledException)
-        {
+            };
+            return h.IfEachAxis ? new Diagnostic(h.Line, DiagnosticSeverity.Warning, OnlyIfEachAxis(message))
+                : new Diagnostic(h.Line, DiagnosticSeverity.Error, message);
         }
     }
 

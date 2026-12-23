@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text.RegularExpressions;
 using CutSight.Core.GCode;
+using CutSight.Core.Toolpaths;
 using CutSight.Core.Wire;
 
 namespace CutSight.Core.Machines;
@@ -56,8 +57,14 @@ public sealed record MachineProfile
     /// <summary>Highest feed while cutting.</summary>
     public double? Feed { get; init; }
 
-    /// <summary>Rapid traverse, for the time.</summary>
+    /// <summary>Rapid traverse of X and Y (and of Z, unless <see cref="RapidZ"/> is set), for the time and the path of the rapids.</summary>
     public double? Rapid { get; init; }
+
+    /// <summary>Rapid traverse of Z, where it is another one.</summary>
+    public double? RapidZ { get; init; }
+
+    /// <summary>How a rapid of more than one axis runs; null: as the manual of the control says, if it does.</summary>
+    public RapidShape? Rapids { get; init; }
 
     /// <summary>Wire EDM: the guides, the travel of U / V and the largest angle.</summary>
     public WireMachine? Guides { get; init; }

@@ -19,7 +19,7 @@ named parameters (`#<depth>`), G33.1, G59.1–G59.3 and G64 P. Another program c
 | `if`, `while`, `do`, `repeat` | With elseif / else, break and continue (*O*) | Simulated | ✅ |
 | `O100` … M99, M98 P L | Fanuc's subprograms: they share #1–#30 with the program; L0 does not run them (*O*) | Simulated; M99 in the main program ends the simulation instead of starting again | ✅ |
 | `(MSG, …)`, `(DEBUG, …)`, `(PRINT, …)`, `(LOG, …)` | Messages and log files (*overview*) | Read as comments | ❌ |
-| G0, G1 | Rapid and feed move; the axes need a motion code in force (*G*) | Simulated | ✅ |
+| G0, G1 | Rapid and feed move, both coordinated: a straight line; the axes need a motion code in force (*G*) | Simulated | ✅ |
 | G2, G3 | Centre with I / J / K or radius R; P turns; the two radii may differ by 0.005 mm or 0.1 % (*G*) | Simulated | ✅ |
 | `@` and `^` | Polar coordinates about X0 Y0; with G91 they add to the point's own (*overview*) | Simulated | ✅ |
 | G4 | Pause, P in seconds (*G*) | Simulated | ✅ |

@@ -630,6 +630,46 @@ public sealed partial class Heightmap
         return CutPath(move, profile, operation, fraction);
     }
 
+    /// <summary>What <see cref="Cut"/> would find along these moves of an upright tool, without taking anything away.</summary>
+    internal CutResult Probe(IReadOnlyList<Move> moves, ToolDefinition tool)
+    {
+        if (moves.All(m => Math.Min(m.Start.Z, m.End.Z) >= Top))
+            return default;
+        // The cells that the cutter can reach are kept and put back.
+        var bounds = moves.Aggregate(Bounds3.Empty, (b, m) => b.Union(ArcMath.Bounds(m)));
+        var (i0, j0, i1, j1) = CellsIn((bounds.Min.X, bounds.Min.Y, bounds.Max.X, bounds.Max.Y), new ToolProfile(tool).Radius + Cell);
+        int width = Math.Max(0, i1 - i0 + 1), rows = width == 0 ? 0 : Math.Max(0, j1 - j0 + 1);
+        var kept = (Heights: Keep(_height), CutBy: Keep(_cutBy), GapLow: Keep(_gapLow), GapHigh: Keep(_gapHigh), Layers: Keep(_layers), Dirty);
+
+        var result = default(CutResult);
+        foreach (var move in moves)
+            result = result.Max(Cut(move, tool, 0));
+
+        PutBack(kept.Heights, _height);
+        PutBack(kept.CutBy, _cutBy);
+        PutBack(kept.GapLow, _gapLow);
+        PutBack(kept.GapHigh, _gapHigh);
+        PutBack(kept.Layers, _layers);
+        Dirty = kept.Dirty;
+        return result;
+
+        T[]? Keep<T>(T[]? cells)
+        {
+            if (cells is null)
+                return null;
+            var copy = new T[width * rows];
+            for (int j = 0; j < rows; j++)
+                Array.Copy(cells, (j0 + j) * Nx + i0, copy, j * width, width);
+            return copy;
+        }
+
+        void PutBack<T>(T[]? copy, T[]? cells)
+        {
+            for (int j = 0; copy is not null && j < rows; j++)
+                Array.Copy(copy, j * width, cells!, (j0 + j) * Nx + i0, width);
+        }
+    }
+
     /// <summary>Sideways allowance for rapids, mm.</summary>
     public const double RapidSideTolerance = 0.02;
 
