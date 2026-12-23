@@ -1923,6 +1923,9 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
         _simActive = false;
         _simTime = 0; // stepping after Stop starts from the beginning, as the clock shows
         _simLine = -1;
+        _settingSlider = true;
+        TimeSlider.Value = 0;
+        _settingSlider = false;
         _renderer.ClearSimulation();
         UpdateStockView();
         UpdateMachine();
