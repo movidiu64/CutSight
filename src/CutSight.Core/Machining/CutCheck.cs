@@ -12,7 +12,7 @@ public static class CutCheck
     /// <param name="run">The finished run of the stock.</param>
     /// <param name="estimatedStock">The stock is a guess: a first operation above it may well be facing.</param>
     public static IReadOnlyList<Diagnostic> Find(StockRun run, bool estimatedStock) =>
-        run.Toolpath.IsWireEdm ? [] : [.. Spindle(run), .. Heights(run, estimatedStock)];
+        run.Toolpath.IsWireEdm ? [] : [.. Spindle(run), .. Lengths(run), .. Heights(run, estimatedStock)];
 
     /// <summary>Only what is about the spindle.</summary>
     internal static IReadOnlyList<Diagnostic> Spindle(StockRun run)
@@ -28,6 +28,58 @@ public static class CutCheck
         var found = new List<Diagnostic>();
         CheckHeights(run, estimatedStock, found);
         return found;
+    }
+
+    /// <summary>The program works with tool lengths (G43 H): one that never does leaves them to the control, or is only a part of one.</summary>
+    internal static bool UsesLengths(Toolpath toolpath) => toolpath.Modes.Any(m => m.Length is not null);
+
+    /// <summary>
+    /// Only what is about the tool length: a tool that comes down to the part without G43, or with the H of another tool.
+    /// Without its length the spindle nose goes where the tip should, so that the tool is as much too deep as it stands out.
+    /// </summary>
+    internal static IReadOnlyList<Diagnostic> Lengths(StockRun run)
+    {
+        var toolpath = run.Toolpath;
+        var found = new List<Diagnostic>();
+        if (toolpath.Modes.Count != toolpath.ProgrammedMoves.Count || !UsesLengths(toolpath))
+            return found;
+        var tools = toolpath.Operations.Select(o => o.Tool).ToHashSet();
+        int before = 0; // the tool before this one
+        foreach (var operation in toolpath.Operations)
+        {
+            bool without = false, other = false;
+            for (int i = Math.Max(0, operation.FirstMove); i <= operation.LastMove && !(without && other); i++)
+            {
+                var move = toolpath.Moves[i];
+                if (move.ProgramIndex >= toolpath.Modes.Count || !(run.Cuts[i] || ComesDown(move)))
+                    continue;
+                if (toolpath.Modes[move.ProgramIndex].Length is not { } length)
+                {
+                    if (!without)
+                        Add(DiagnosticSeverity.Warning, $"T{move.Tool} goes down to Z{move.End.Z:0.###} mm without its length: there is no G43 with H in force here, though the program uses it elsewhere. On the machine the tool can go too deep.");
+                    without = true;
+                }
+                else if (length != move.Tool && move.Tool != 0 && !other)
+                {
+                    other = true;
+                    if (length == before && toolpath.Dialect.HaasRules == true)
+                        Add(DiagnosticSeverity.Warning, $"T{move.Tool} works with H{length}, the length of T{length}: there is no G43 H{move.Tool} after the tool change. A Haas with NGC 100.21 or newer takes the new length by itself, an older one does not.");
+                    else if (tools.Contains(length))
+                        Add(DiagnosticSeverity.Warning, $"T{move.Tool} works with H{length}, the length of T{length}: there is no G43 H{move.Tool} after the tool change, or its H is wrong.");
+                    else if (toolpath.Dialect.HaasRules == true)
+                        Add(DiagnosticSeverity.Warning, $"T{move.Tool} works with H{length}: with Setting 15 (H and T agreement) on, a Haas stops with alarm 332.");
+                    else
+                        Add(DiagnosticSeverity.Info, $"T{move.Tool} works with H{length}: check that its length is in that register.");
+                }
+
+                void Add(DiagnosticSeverity severity, LocalText text) => found.Add(new Diagnostic(move.Line, severity, text, DiagnosticKind.Check));
+            }
+            before = operation.Tool;
+        }
+        return found;
+
+        bool ComesDown(Move move) => move.Frame is null && move.End.Z < move.Start.Z - 1e-6
+            && move.End.Z < run.Stock.Max.Z + toolpath.ToolFor(move).EffectiveStickOut;
     }
 
     private static void CheckSpindle(Toolpath toolpath, bool[] cuts, List<Diagnostic> found)

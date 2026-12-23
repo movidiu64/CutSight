@@ -40,7 +40,7 @@ named parameters (`#<depth>`), G33.1, G59.1–G59.3 and G64 P. Another program c
 | G40 | Cutter compensation off (*G*) | Simulated | ✅ |
 | G41, G42 | Compensation with the radius of tool D, or of the tool in the spindle (*G*) | Simulated, with the lead-in of the other controls (at right angles to the first move) | ⚠️ |
 | G41.1, G42.1 | Compensation with the diameter D (*G*) | Simulated, with the same lead-in | ⚠️ |
-| G43, G43.1, G43.2, G49 | Tool length offsets (*G*) | The path shows the tool tip | ⚠️ |
+| G43, G43.1, G43.2, G49 | Tool length offsets; G43 without H, or with H0, takes the tool in the spindle (*G*) | The path shows the tool tip; a warning for a tool that comes down without a length or with that of another tool | ⚠️ |
 | G52 | Shift of the coordinate system, in the same registers as G92 (*coordinates*) | Simulated | ✅ |
 | G53 | Move in machine coordinates (*G*) | Z as a move home, X / Y left out | ⚠️ |
 | G54–G59, G59.1, G59.2, G59.3 | Nine coordinate systems (*G*) | Simulated from G10 or the setup (G54–G59), as differences to G54 | ✅ |

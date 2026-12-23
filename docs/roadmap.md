@@ -152,6 +152,12 @@ wire leaning with taper in the stock, comparison with an STL part, error / warni
 - ✅ Machines saved by name and templates of known ones (travel of X / Y / Z, spindle, feed, control, guides of the wire): a program that does not fit is named with its line.
 - · Travel in 3+2 programs, whose working plane is tilted.
 - ✅ A short list of what was checked for a program (rapids, holder, fixture, spindle, travel): in order, with problems, or not checked and why.
+- ✅ A warning for a tool without its length (no G43) or with the H of another tool.
+- · Clamps and a vise from a few sizes, without an STL.
+- · Rapid moves of machines whose axes run each at its own speed: G00 is then no straight line.
+- · What changed between two versions of a program, for each tool: lowest Z, feeds, distance to the clamps.
+- · The closest passes to the clamps and the vise, also when nothing touches.
+- · Click on G90, F or G54 in the status line → the line that set it.
 - · Click on a machined surface → the line and tool that made it (time travel); time heatmap; geometry search (all Ø12
   holes, all R5 arcs).
 - · STEP import (needs Open CASCADE, see F4).

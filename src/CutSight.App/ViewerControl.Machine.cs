@@ -65,7 +65,7 @@ public partial class ViewerControl
         else
         {
             toolText = $"T{m.Tool} Ø{(_toolpath.InchUnits ? tool.Diameter / 25.4 : tool.Diameter).ToString(_toolpath.InchUnits ? "0.####" : "0.###", CultureInfo.InvariantCulture)}"
-                + (mode?.Offset is int d ? $" D{d}" : "") + (m.SpindleSpeed > 0 ? $"  S{m.SpindleSpeed:0}" : "")
+                + (mode?.Length is int l ? $" H{l}" : "") + (mode?.Offset is int d ? $" D{d}" : "") + (m.SpindleSpeed > 0 ? $"  S{m.SpindleSpeed:0}" : "")
                 + mode?.Spindle switch { SpindleTurn.Clockwise => " M03", SpindleTurn.CounterClockwise => " M04", SpindleTurn.Stopped => " M05", _ => "" };
         }
         string Height(double? z) => z is double at ? L(at) : "—";

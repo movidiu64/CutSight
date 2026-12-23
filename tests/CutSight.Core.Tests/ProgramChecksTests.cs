@@ -12,7 +12,7 @@ public class ProgramChecksTests
 {
     private const string Reading = "Reading the program", Tools = "Tool sizes", Rapids = "Rapid moves through the stock",
         Shank = "Shank against the stock", Holder = "Holder against the stock", Fixture = "Tool and holder against the fixture",
-        Spindle = "Spindle turning (M03, S)", Nothing = "Operations that cut nothing", Travel = "Travel of the machine",
+        Spindle = "Spindle turning (M03, S)", Length = "Tool length (G43, H)", Nothing = "Operations that cut nothing", Travel = "Travel of the machine",
         Speeds = "Spindle speed and feed of the machine", Passes = "Passes, offsets and start holes", Lean = "Lean of the wire, U and V";
 
     private static readonly StockBox Block = new(new Vec3(0, 0, -20), new Vec3(60, 40, 0));
@@ -28,7 +28,7 @@ public class ProgramChecksTests
         T1 M06
         {start}
         G00 X-10 Y20
-        Z5
+        G43 H1 Z5
         {down}
         G01 X70 F500
         G00 Z50
@@ -47,7 +47,7 @@ public class ProgramChecksTests
     {
         var options = new InterpreterOptions { MillingMachine = Whole, WorkOffsets = new Dictionary<int, Vec3> { [54] = new(-300, -200, -300) } };
         var checks = Find(Slot(), options, i => i with { FixtureChosen = true, FixtureHits = [] });
-        Assert.Equal([Reading, Tools, Rapids, Shank, Holder, Fixture, Spindle, Nothing, Travel, Speeds], checks.Keys);
+        Assert.Equal([Reading, Tools, Rapids, Shank, Holder, Fixture, Spindle, Length, Nothing, Travel, Speeds], checks.Keys);
         Assert.All(checks.Values.Where(c => c.Name.English != Travel), c => Assert.Equal(CheckState.InOrder, c.State));
         Assert.Equal("no contact, stick-out given for all tools", checks[Holder].Note!.English); // the data it was checked with
         Assert.Equal((CheckState.Limited, "with the data of Test, Z by its length only"), (checks[Travel].State, checks[Travel].Note!.English));
@@ -57,7 +57,7 @@ public class ProgramChecksTests
     public void What_was_not_checked_says_why()
     {
         var checks = Find(Slot(), cut: false);
-        foreach (string name in new[] { Rapids, Shank, Holder, Spindle, Nothing })
+        foreach (string name in new[] { Rapids, Shank, Holder, Spindle, Length, Nothing })
             Assert.Equal((CheckState.NotChecked, "the stock is off or not set"), (checks[name].State, checks[name].Note!.English));
         Assert.Equal("no fixture chosen (Stock setup)", checks[Fixture].Note!.English);
         Assert.Equal((CheckState.NotChecked, "no machine chosen (Machines)"), (checks[Travel].State, checks[Travel].Note!.English));

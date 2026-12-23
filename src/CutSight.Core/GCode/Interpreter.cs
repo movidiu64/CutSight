@@ -1054,7 +1054,11 @@ public sealed partial class Interpreter
                         s.WarnOnce("haas-comp-plane", line, "Haas: cutter compensation (G41 / G42) works in the XY plane (G17) only; in G18 / G19 the control stops with an alarm. The path is still drawn with compensation in this plane.");
                     break;
                 case 430 or 440 when !s.IsWire:
-                    s.InfoOnce("length-offset", line, "G43/G44: the path shows the programmed tool tip. Machine H length offsets are not simulated.");
+                    s.LengthOn = true;
+                    s.InfoOnce("length-offset", line, "G43 / G44: the path shows the tool tip. The right length is assumed in the H register: the values in the control are not known here.");
+                    break;
+                case 490 when !s.IsWire:
+                    s.LengthOn = false;
                     break;
                 case 930 or 940 or 950:
                     s.FeedMode = s.IsWire ? FeedPerMinute : g;
@@ -1178,6 +1182,8 @@ public sealed partial class Interpreter
             s.PendingTool = (int)Math.Round(t.Value);
         if (words.TryGetValue('D', out var d) && !gCodes.Contains(100))
             s.ActiveD = (int)Math.Round(d.Value);
+        if (words.TryGetValue('H', out var lengthWord) && !gCodes.Contains(100))
+            s.LengthRegister = (int)Math.Round(lengthWord.Value);
         if (s.IsWire && words.TryGetValue('H', out var hw))
         {
             // The wire offset register; each one is a pass (1st cut, 2nd cut…).
@@ -1225,6 +1231,9 @@ public sealed partial class Interpreter
             s.Tool = s.PendingTool;
             s.ToolChanges.Add(new ToolChange(line, s.Tool, s.Moves.Count));
         }
+        // LinuxCNC: G43 without H, or with H0, takes the length of the tool in the spindle, and keeps it when the tool changes.
+        if (_dialect.LinuxCnc && gCodes.Contains(430) && !(words.TryGetValue('H', out var ownLength) && ownLength.Value != 0))
+            s.LengthRegister = s.Tool;
 
         // Philips: G41 / G42 after a G43 / G44 approach compensates from the approach on (the
         // approach goes to the programmed point again: the compensation puts the tool beside it).
@@ -3350,6 +3359,12 @@ public sealed partial class Interpreter
         public Dictionary<int, double> DWear { get; } = new();
         public Dictionary<int, ToolDefinition> Tools { get; } = new();
         public int? ActiveD { get; set; }
+
+        /// <summary>G43 / G44 in force.</summary>
+        public bool LengthOn { get; set; }
+
+        /// <summary>The last H on a mill; H0 is no length.</summary>
+        public int LengthRegister { get; set; }
         public (int Tool, int UntilLine)? ToolCommentWindow { get; set; }
 
         public List<Move> Moves { get; } = new();
@@ -3792,6 +3807,7 @@ public sealed partial class Interpreter
                 case 4014: return WorkCode >= 1000 ? 54.1 : WorkCode;
                 case 4107: return ActiveD ?? 0;
                 case 4109: return Feed * scale;
+                case 4111: return LengthRegister;
                 case 4119: return Spindle;
                 case 4120: return Tool;
                 case (>= 200 and <= 499) or 3901 or 3902: return _common.GetValueOrDefault(n);
@@ -4027,7 +4043,8 @@ public sealed partial class Interpreter
         {
             Moves.Add(Tilt is null ? move : move with { Tilt = Tilt });
             MoveShifts.Add(Shift);
-            var mode = new ModalState(!Absolute, WorkCode, Cycle, ActiveD, Condition, Turn);
+            var mode = new ModalState(!Absolute, WorkCode, Cycle, ActiveD, Condition, Turn,
+                LengthOn && LengthRegister != 0 && !IsWire ? LengthRegister : null);
             Modes.Add(Modes.Count > 0 && Modes[^1] == mode ? Modes[^1] : mode); // the same instance while nothing changes
             return move;
         }

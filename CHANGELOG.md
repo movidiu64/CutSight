@@ -7,6 +7,7 @@ a new major version may need changes on your side, minor versions add features, 
 
 ### Added
 - The Program page says what was checked and what was not: the reading of the program, tool sizes, rapid moves, shank and holder against the stock, fixture, spindle, operations that cut nothing, travel and speeds of the machine; for wire EDM the passes with their offsets and start holes, the lean of the wire, rapid moves and travel. Each one is in order, with problems, or not checked, with the data that was used or is missing (no fixture, no machine, a stick-out that is only assumed). A click goes to the first line, the next click to the next one. The list is in the setup sheet too, and AI programs get it with the status.
+- Warnings for the tool length on mills, once the stock is cut: a tool that comes down to the part without G43 H in a program that uses it elsewhere, and one that works with the H of another tool, as when the G43 after a tool change was forgotten. On a Haas any H other than the number of the tool gets it (alarm 332 with Setting 15 on). The status line shows the H in force. The value in the register of the machine is not known and stays yours to check.
 
 ### Fixed
 - After Stop, or with another program opened during a simulation, the time bar goes back to its start as the clock does. Before, its handle stayed at the end with the time at 00:00.

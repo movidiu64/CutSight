@@ -103,6 +103,7 @@ public static class ProgramChecks
             checks.Add(InStock("Holder against the stock", toolpath, run, input, r => Reach(r, CollisionKind.Holder, input)));
             checks.Add(Fixture(toolpath, input));
             checks.Add(InStock("Spindle turning (M03, S)", toolpath, run, input, Spindle));
+            checks.Add(InStock("Tool length (G43, H)", toolpath, run, input, Length));
             checks.Add(InStock("Operations that cut nothing", toolpath, run, input, r => Found(CutCheck.Heights(r, input.StockEstimated)) ?? Estimated(input)));
         }
         checks.AddRange(Machine(toolpath));
@@ -172,6 +173,18 @@ public static class ProgramChecks
             return new(CheckState.NotChecked, "not known for this program");
         var found = CutCheck.Spindle(run);
         return Found(found) ?? (found.Count > 0 ? new Finding(CheckState.NotChecked, "the program never starts it", [found[0].Line]) : new Finding(CheckState.InOrder));
+    }
+
+    private static Finding Length(StockRun run)
+    {
+        if (run.Toolpath.Dialect is { HeidenhainCycles: true } or { PhilipsCycles: true })
+            return new(CheckState.NotChecked, "this control takes the length with the tool call");
+        if (!CutCheck.UsesLengths(run.Toolpath))
+            return new(CheckState.NotChecked, "the program never turns it on (G43 H)");
+        var found = CutCheck.Lengths(run);
+        return Found(found) ?? (found.Count > 0
+            ? new Finding(CheckState.Limited, "H of another number than the tool: see Messages", found.Select(d => d.Line))
+            : new Finding(CheckState.InOrder, "H of the same number as the tool; its value is not known"));
     }
 
     private static ProgramCheck Fixture(Toolpath toolpath, CheckInput input)

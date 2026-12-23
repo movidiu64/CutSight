@@ -21,7 +21,7 @@ see [fanuc-mill.md](fanuc-mill.md). Rows marked 🔸 are known only from how pro
 | G29 | Return from the reference point (p. 324) | Not simulated | ❌ |
 | G31, G35–G37, G136 | Skip, probing (p. 324–329, 374) | Not simulated | ❌ |
 | G40–G42 | Cutter compensation (p. 331); a negative offset works as the other side; no program stop or end with it on (p. 200) | Simulated; M00 / M01 / M02 / M30 with compensation on get a warning | ✅ |
-| G43 / G44 / G49 | Tool length (p. 331) | Path shown at the programmed tip; H not used | ⚠️ |
+| G43 / G44 / G49 | Tool length (p. 331; 2025 edition p. 346, 353): H0 and M30 cancel it too; H should be the number of the tool, with Setting 15 on alarm 332 otherwise (p. 209, 475); from NGC 100.21.000.1100 the length changes with the tool by itself | Path shown at the programmed tip; a warning for a tool that comes down without a length or with another H than its number; the lengths of the control are not known | ⚠️ |
 | G47 | Text engraving (p. 332) | Left out with a message | ❌ |
 | G50 / G51 | Scaling (p. 337–338) | Simulated | ✅ |
 | G52 | Shift added to all work offsets, with Setting 33 FANUC or HAAS; G52 X0 / Y0 / Z0 cancels that axis; a G92 sets it to zero (p. 343, 453) | Simulated; G92 sets it to zero | ✅ |

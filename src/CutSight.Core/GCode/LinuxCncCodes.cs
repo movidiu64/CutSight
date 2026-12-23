@@ -77,7 +77,8 @@ public sealed partial class Interpreter
         LinuxCncCompensation(gCodes, words, line, s);
         foreach (int code in gCodes.Where(g => g is 431 or 432).ToList())
         {
-            s.InfoOnce("length-offset", line, "G43.1 / G43.2: the path shows the programmed tool tip. Tool length offsets are not simulated.");
+            s.InfoOnce("length-offset", line, "G43.1 / G43.2: the path shows the tool tip. The length given is assumed to be the right one.");
+            (s.LengthOn, s.LengthRegister) = (true, s.Tool); // a length of its own for this tool
             gCodes.Remove(code);
             skip = true;
         }
