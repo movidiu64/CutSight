@@ -38,7 +38,7 @@ public sealed class MaterialSimulation
     private readonly int _checkpointEvery;
     private readonly SortedDictionary<int, Heightmap> _saved = new();
     private int _done;              // moves cut completely
-    private double _partial;        // fraction of move _done already cut
+    private double _partial;        // fraction of move _done already cut; over 1, also of the swing after it
 
     public MaterialSimulation(Toolpath toolpath, StockBox stock, int maxCellsPerSide = Heightmap.DefaultMaxCellsPerSide,
         MaterialSimulation? previous = null)
@@ -77,7 +77,8 @@ public sealed class MaterialSimulation
     public Heightmap Current { get; }
 
     /// <summary>Cuts everything up to a move and a fraction of it (the simulation's position).</summary>
-    public void AdvanceTo(int moveIndex, double fraction)
+    /// <param name="swing">Once the move is done: how much of the wire's swing after it is cut (<see cref="TimelinePosition.Swing"/>).</param>
+    public void AdvanceTo(int moveIndex, double fraction, double swing = 1)
     {
         var moves = _toolpath.Moves;
         if (moves.Count == 0)
@@ -85,9 +86,13 @@ public sealed class MaterialSimulation
         if (moveIndex >= moves.Count)
         {
             moveIndex = moves.Count - 1;
-            fraction = 1;
+            (fraction, swing) = (1, 1);
         }
-        if (fraction >= 1)
+        if (fraction >= 1 && swing < 1)
+        {
+            fraction = 1 + Math.Max(swing, 0);
+        }
+        else if (fraction >= 1)
         {
             moveIndex++;
             fraction = 0;
@@ -105,7 +110,7 @@ public sealed class MaterialSimulation
 
         while (_done < moveIndex)
         {
-            CutMove(_done, 1);
+            CutMove(_done, 2);
             _done++;
             _partial = 0;
             if (_done % _checkpointEvery == 0 && !_saved.ContainsKey(_done) && _saved.Count <= _maxSaved * 2)
@@ -123,7 +128,7 @@ public sealed class MaterialSimulation
         var move = _toolpath.Moves[index];
         if (move.NotCutting)
             return default;
-        return WireTaperCut.Cut(Current, _toolpath, index, _operation[index], fraction);
+        return WireTaperCut.Cut(Current, _toolpath, index, _operation[index], Math.Min(fraction, 1), Math.Max(fraction - 1, 0));
     }
 
     /// <summary>The whole program at once: the finished part, and the rapids, shanks and holders that met material.</summary>

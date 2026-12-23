@@ -127,10 +127,14 @@ public sealed record WireLean(WirePeak Angle, WirePeak U, WirePeak V, double Spa
             // Between two straight lines it is largest at an end.
             int steps = move.IsArc || toolpath.OtherMoves(i).Skip(1).Any() || toolpath.OtherMoves(i).Any(m => m.IsArc) ? 16 : 1;
             for (int k = 0; k <= steps; k++)
+                Add((double)k / steps, 0);
+            for (int k = 1; k <= 16 && toolpath.Swings(i).Count > 0; k++)
+                Add(1, k / 16.0);
+
+            void Add(double fraction, double swing)
             {
-                double fraction = (double)k / steps;
-                if (toolpath.OtherEnd(i, fraction) is not { } other)
-                    continue;
+                if (toolpath.OtherEnd(i, fraction, swing) is not { } other)
+                    return;
                 var here = ToolpathTimeline.PointAt(move, fraction);
                 found.Add((move.Line, new Vec3((other.X - here.X) / (tn - tp), (other.Y - here.Y) / (tn - tp), 0)));
             }

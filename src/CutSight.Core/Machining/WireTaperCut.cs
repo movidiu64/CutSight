@@ -9,13 +9,13 @@ namespace CutSight.Core.Machining;
 /// </summary>
 public static class WireTaperCut
 {
-    /// <summary>Cuts a move of a wire (or its first part) into the stock.</summary>
-    internal static CutResult Cut(Heightmap map, Toolpath toolpath, int index, byte operation, double fraction = 1)
+    /// <summary>Cuts a move of a wire (or its first part, or all of it and a part of the swing after it) into the stock.</summary>
+    internal static CutResult Cut(Heightmap map, Toolpath toolpath, int index, byte operation, double fraction = 1, double swing = 1)
     {
         var move = toolpath.Moves[index];
         var tool = toolpath.ToolFor(move);
         if (WireRuledCut.Applies(toolpath, index) && toolpath.Wire is { TableToProgram: double tp, TableToNext: double tn })
-            return map.CutRuled(WireRuledCut.Pieces(toolpath, index, Math.Min(fraction, 1), map.Cell), tool.CuttingRadius, tp, tn, operation);
+            return map.CutRuled(WireRuledCut.Pieces(toolpath, index, Math.Min(fraction, 1), map.Cell, swing: swing), tool.CuttingRadius, tp, tn, operation);
         return map.Cut(move, tool, operation, fraction);
     }
 

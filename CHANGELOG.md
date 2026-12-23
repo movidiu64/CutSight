@@ -14,6 +14,7 @@ a new major version may need changes on your side, minor versions add features, 
 - The simulation speed is kept apart for milling and for wire EDM. A wire program starts at a speed that fits it, worked out from its contours and its time, until you move the slider; a double-click goes back to that. For wire the slider goes up to 10000×.
 
 ### Fixed
+- Wire EDM with taper: in a corner that is sharp on one face and round on the other, the wire jumped to the other side of the round in the simulation. Now it stands in the sharp corner and swings round the arc, cutting as it goes. The estimated time has these corners too, each as long as half its arc; an average speed for the whole contour already has them in it.
 - Shift of the origin: a 0 written without a point (`X0`) gets one when it becomes another number (`X5.`). Without it, some controls read `X5` as 0.005 mm.
 - The time slider is no longer cut off at its end when the window is narrow and the texts are large.
 - AI programs get a picture of the window also while Notepad++ is minimised.
