@@ -1138,6 +1138,9 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
     private static LocalText OnlyIfEachAxis(LocalText message) =>
         $"{message} That is if X, Y and Z rapid each at its own speed; in a straight line this move is clear. Machines tells CutSight how yours does it.";
 
+    private static LocalText NearerIfEachAxis(LocalText message) =>
+        $"{message} That is if X, Y and Z rapid each at its own speed. Machines tells CutSight how yours does it.";
+
     private Diagnostic DescribeCollision(Collision c)
     {
         var tool = _toolpath.Tools.GetValueOrDefault(c.Tool);

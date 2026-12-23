@@ -3126,6 +3126,15 @@ msgstr "dispozitivul nu a putut fi folosit: vezi Mesaje"
 msgid "no contact, closest T{0} at {1:0.0##} {2} on line {3}"
 msgstr "niciun contact, cel mai aproape T{0} la {1:0.0##} {2} pe linia {3}"
 
+msgid "{0:0.00} in"
+msgstr "{0:0.00} in"
+
+msgid "{0:0.##} mm"
+msgstr "{0:0.##} mm"
+
+msgid "no contact, but nearer than {0}: T{1} at {2:0.0##} {3} on line {4}"
+msgstr "niciun contact, dar mai aproape de {0}: T{1} la {2:0.0##} {3} pe linia {4}"
+
 msgid "{0}, stick-out given for all tools"
 msgstr "{0}, ieșirea este dată la toate sculele"
 
@@ -4028,6 +4037,24 @@ msgstr "Menghina nu se verifică: locul ei îl dă semifabricatul, iar acum nu e
 
 msgid "The vise is not checked: the top of its jaws, Z{0:0.###} mm, is not above the bottom of the stock, Z{1:0.###} mm."
 msgstr "Menghina nu se verifică: fața de sus a bacurilor, Z{0:0.###} mm, nu este deasupra feței de jos a semifabricatului, Z{1:0.###} mm."
+
+msgid "T{0}: the cutter touches the fixture."
+msgstr "T{0}: tăișul sculei atinge dispozitivul."
+
+msgid "T{0}: the shank touches the fixture."
+msgstr "T{0}: coada sculei atinge dispozitivul."
+
+msgid "T{0}: the holder touches the fixture."
+msgstr "T{0}: suportul sculei atinge dispozitivul."
+
+msgid "T{0}: the cutter passes only {1:0.0#} mm from the fixture."
+msgstr "T{0}: tăișul sculei trece la numai {1:0.0#} mm de dispozitiv."
+
+msgid "T{0}: the shank passes only {1:0.0#} mm from the fixture."
+msgstr "T{0}: coada sculei trece la numai {1:0.0#} mm de dispozitiv."
+
+msgid "T{0}: the holder passes only {1:0.0#} mm from the fixture."
+msgstr "T{0}: suportul sculei trece la numai {1:0.0#} mm de dispozitiv."
 
 msgid "T{0}: the cutter runs into the fixture, {1:0.##} mm deep."
 msgstr "T{0}: freza intră în dispozitiv, {1:0.##} mm adâncime."
@@ -5122,6 +5149,9 @@ msgstr "Verificarea mișcărilor rapide folosește un semifabricat estimat, cu p
 
 msgid "{0} That is if X, Y and Z rapid each at its own speed; in a straight line this move is clear. Machines tells CutSight how yours does it."
 msgstr "{0} Asta dacă în rapid X, Y și Z merg fiecare cu viteza ei; în linie dreaptă mișcarea este liberă. Alege în Mașini cum face mașina ta."
+
+msgid "{0} That is if X, Y and Z rapid each at its own speed. Machines tells CutSight how yours does it."
+msgstr "{0} Asta dacă în rapid X, Y și Z merg fiecare cu viteza ei. Alege în Mașini cum face mașina ta."
 
 msgid " (flute length {0:0.#}, stick-out {1:0.#} mm; set the real ones with the tool's pencil)"
 msgstr " (lungimea tăișului {0:0.#}, ieșirea {1:0.#} mm; dă valorile reale din creionul sculei)"

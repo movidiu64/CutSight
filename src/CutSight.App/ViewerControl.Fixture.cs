@@ -136,12 +136,30 @@ public partial class ViewerControl
             _renderer.SetFixture(fixture, run.Struck);
             ShowContacts();
             _fixturePasses = passes;
-            _fixtureMessages = [.. notes, .. run.Hits.Select(Describe)];
+            _fixtureMessages = [.. notes, .. run.Hits.Select(Describe), .. FixtureClearance.TightPasses(passes, run.Hits).Select(Near)];
             ShowMessages();
             UpdateChanges();
         }
         catch (OperationCanceledException)
         {
+        }
+
+        static Diagnostic Near(FixturePass p)
+        {
+            LocalText message = p.Distance < 0.05
+                ? p.Part switch
+                {
+                    ToolPart.Cutter => (LocalText)$"T{p.Tool}: the cutter touches the fixture.",
+                    ToolPart.Shank => (LocalText)$"T{p.Tool}: the shank touches the fixture.",
+                    _ => (LocalText)$"T{p.Tool}: the holder touches the fixture.",
+                }
+                : p.Part switch
+                {
+                    ToolPart.Cutter => (LocalText)$"T{p.Tool}: the cutter passes only {p.Distance:0.0#} mm from the fixture.",
+                    ToolPart.Shank => (LocalText)$"T{p.Tool}: the shank passes only {p.Distance:0.0#} mm from the fixture.",
+                    _ => (LocalText)$"T{p.Tool}: the holder passes only {p.Distance:0.0#} mm from the fixture.",
+                };
+            return new Diagnostic(p.Line, DiagnosticSeverity.Warning, p.IfEachAxis ? NearerIfEachAxis(message) : message);
         }
 
         static Diagnostic Describe(FixtureHit h)
