@@ -7,11 +7,15 @@ The control is found from what only it writes: O-codes (`o100 sub`, `o<hole> cal
 named parameters (`#<depth>`), G33.1, G59.1–G59.3 and G64 P. Another program can be read as LinuxCNC with the
 **Control** button. Where LinuxCNC stops with an error, CutSight gives the error and goes on with the next line.
 
+Marked *rs274*: seen with LinuxCNC's own interpreter without a machine (2.10.0~pre2, December 2026), where the pages say nothing
+or something else. `tools/linuxcnc_compare.py` compares its moves with those of CutSight for any program; the programs in
+`tests/programs/linuxcnc` give the same.
+
 | Code | On the control | CutSight | Status |
 |---|---|---|---|
 | Lines | Upper and lower case, blanks anywhere; comments in ( ) and after `;`; a program ends at M2, M30 or the second % (*overview*) | Simulated | ✅ |
 | Numbered parameters | #1–#30 belong to the subroutine; the others are 0 until they get a value; parameters set on a line change after all its values are read; `##2` (*overview*) | Simulated; the values a machine keeps from one program to the next are not known (0) | ✅ |
-| Named parameters | `#<name>` belongs to the subroutine and must have a value; `#<_name>` is global; EXISTS (*overview*) | Simulated | ✅ |
+| Named parameters | `#<name>` belongs to the subroutine and must have a value; `#<_name>` is global; EXISTS, also of a number (*overview*, *rs274*) | Simulated | ✅ |
 | Predefined parameters | `#<_x>`, `#<_metric>`, `#<_feed>`, `#<_current_tool>`, `#<_task>` …; #5211–#5390 offsets, #5061–#5070 probe, #5420 position (*overview*) | Simulated, `#<_task>` is 0 (a preview); `#<_ini[…]>` and `#<_hal[…]>` are read as 0, with a warning | ⚠️ |
 | Expressions | `**`, then `* / MOD`, `+ -`, comparisons, and AND OR XOR (logical); FIX rounds down, FUP up; ATAN[ ]/[ ] in four quadrants (*overview*) | Simulated | ✅ |
 | `sub`, `endsub`, `return`, `call` | Up to 30 values become #1–#30, the others are the caller's; a value comes back in `#<_value>`; 10 levels (*O*) | Simulated; also the number worked out: `o[#1 + 100] call` | ✅ |
@@ -46,10 +50,10 @@ named parameters (`#<depth>`), G33.1, G59.1–G59.3 and G64 P. Another program c
 | G54–G59, G59.1, G59.2, G59.3 | Nine coordinate systems (*G*) | Simulated from G10 or the setup (G54–G59), as differences to G54 | ✅ |
 | G61, G61.1, G64 | Exact path or blending within P and Q (*G*) | Accepted: the path is drawn exactly | ⚠️ |
 | G70, G71, G71.1, G71.2, G72, G72.1, G72.2, G76 | Lathe cycles (*G*) | Left out with a warning | ❌ |
-| G73, G83 | Peck drilling with Q; back 0.254 mm, or to R and down to 0.254 mm above the last depth (*G*) | Simulated | ✅ |
+| G73, G83 | Peck drilling with Q; back 0.254 mm, or to R and down to 0.254 mm above the last depth (*G*); newer versions 1 mm (*rs274*) | Simulated with 0.254 mm | ⚠️ |
 | G74, G84 | Tapping, left and right hand, out at feed (*G*) | Simulated | ✅ |
 | G81, G82, G85, G86, G89 | Drilling and boring, with a pause P (*G*) | Simulated | ✅ |
-| Cycle rules | R and Z stay; with G91 R counts from the tool, Z from R, and L repeats; from below R up to it first; G98 back to where the cycle began if that is higher than R (*G*) | Simulated | ✅ |
+| Cycle rules | R and Z stay; with G91 R counts from where the tool was when the cycles began (*rs274*), Z from R, and L repeats, with `^` round the circle (*rs274*); from below R up to it first; G98 back to where the cycle began if that is higher than R (*G*) | Simulated | ✅ |
 | G80 | Cycle off; no motion code in force after it (*G*) | Simulated, axes after it are an error | ✅ |
 | G87, G88 | Do not exist (*G*) | An error | ✅ |
 | G90, G91, G90.1, G91.1 | Absolute and incremental positions and arc centres (*G*) | Simulated | ✅ |
@@ -57,7 +61,7 @@ named parameters (`#<depth>`), G33.1, G59.1–G59.3 and G64 P. Another program c
 | G92.1, G92.2, G92.3 | The G92 offset off and forgotten, off, and on again (*G*) | Simulated | ✅ |
 | G93, G94, G95 | Feed as inverse time, per minute, per turn (*G*) | Simulated | ✅ |
 | G96, G97 | Constant surface speed and rpm (*G*) | G96 is left out with a warning | ❌ |
-| G98, G99 | Cycles: back to the first level or to R (*G*) | Simulated | ✅ |
+| G98, G99 | Cycles: back to the first level or to R (*G*). G99 when the program has neither (*rs274*) | Simulated, with a note when the program has neither: the machine may have G98 from its settings or from the program before | ✅ |
 | M0, M1, M60 | Stops (*M*) | Passed | ✅ |
 | M2, M30 | Program end (*M*) | Simulated | ✅ |
 | M3, M4, M5, M19 | Spindle; $ picks one (*M*) | S is used for the feed; one spindle; a cut with it stopped gets a warning | ⚠️ |

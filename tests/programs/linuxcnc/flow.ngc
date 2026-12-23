@@ -1,0 +1,38 @@
+; subroutines, loops and named parameters: rows of slots, each deeper
+o<slot> sub
+  #<length> = #3
+  G0 X#1 Y#2
+  G0 Z1
+  #<depth> = 0
+  o110 while [#<depth> LT #4]
+    #<depth> = [#<depth> + 0.75]
+    o120 if [#<depth> GT #4]
+      #<depth> = #4
+    o120 endif
+    G1 Z[0 - #<depth>] F100
+    G1 X[#1 + #<length>] F350
+    G1 X#1
+  o110 endwhile
+  G0 Z5
+o<slot> endsub
+
+G21 G90 G17
+S4000 M3
+G0 Z5
+#<_row> = 0
+o200 repeat [3]
+  o<slot> call [2 * #<_row>] [#<_row> * 7] [20 - 3 * #<_row>] [1 + #<_row> / 2]
+  #<_row> = [#<_row> + 1]
+o200 endrepeat
+#5 = 0
+o300 do
+  #5 = [#5 + 1]
+  o310 if [#5 EQ 2]
+    o300 continue
+  o310 endif
+  G0 X[30 + 5 * SIN[#5 * 30]] Y[SQRT[#5] * 4]
+o300 while [#5 LT 4]
+o400 if [EXISTS[#<_row>] AND EXISTS[#5]]
+  G0 X0 Y0
+o400 endif
+M2

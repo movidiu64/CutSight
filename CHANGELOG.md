@@ -12,6 +12,7 @@ a new major version may need changes on your side, minor versions add features, 
 - A warning when the jaws of the vise stand beside the stock, or hold less than half of what they could: a wrong `C`.
 
 ### Fixed
+- LinuxCNC, compared with its own interpreter: drilling cycles without G98 or G99 go back to R after each hole, as LinuxCNC does, not to the height they began at, with a note to write the one you want; G98 after G99 goes up on the way to the next hole; with G91 and G99 the holes of a series no longer climb from line to line; holes repeated round a circle (`G91 G81 ^60 L6`) are on the circle; `EXISTS[#1]` is read.
 - For AI programs: after another program had written a file that was open in Notepad++, `open_program` answered for the file, and the tools after it for the text in Notepad++. It now answers for the text that stays, and `status` says when the file on the disk is another one.
 
 ## [0.6.0] - 2026-12-23

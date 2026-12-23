@@ -18,6 +18,12 @@ internal sealed record LinuxCncNamedExpr(string Name) : Expr
     public override double? Eval(IMacroVariables vars) => ((ILinuxCncParameters)vars).GetNamed(Name);
 }
 
+/// <summary>EXISTS of a numbered parameter: 1 for a number that a parameter can have, whether it got a value or not.</summary>
+internal sealed record LinuxCncNumberExistsExpr(Expr Index) : Expr
+{
+    public override double? Eval(IMacroVariables vars) => Or0(Index.Eval(vars)) is >= 1 and <= 5601 ? 1 : 0;
+}
+
 /// <summary>EXISTS[#&lt;name&gt;].</summary>
 internal sealed record LinuxCncExistsExpr(string Name) : Expr
 {
@@ -359,10 +365,10 @@ internal sealed class LinuxCncParser
         }
         if (Take("exists"))
         {
-            if (!Take("[#") || Peek() != '<')
+            if (!Take("[#"))
                 throw Unexpected("EXISTS[#<name>] is expected");
-            string name = Name();
-            return Take("]") ? new LinuxCncExistsExpr(name) : throw Unexpected("']' is expected");
+            Expr exists = Peek() == '<' ? new LinuxCncExistsExpr(Name()) : new LinuxCncNumberExistsExpr(Value());
+            return Take("]") ? exists : throw Unexpected("']' is expected");
         }
         if (Functions.FirstOrDefault(Take) is { } function)
         {

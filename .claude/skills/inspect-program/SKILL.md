@@ -9,6 +9,7 @@ description: See what CutSight makes of an NC program without the viewer - contr
 dotnet run tools/inspect.cs -- program.nc --check                  # summary, messages, Analyze
 dotnet run tools/inspect.cs -- program.nc --moves 40-55            # the moves of those lines (tool centre)
 dotnet run tools/inspect.cs -- program.nc --moves 40-55 --programmed   # before compensation
+dotnet run tools/inspect.cs -- program.nc --csv moves.csv --json moves.json   # all moves, arcs as arcs
 dotnet run tools/inspect.cs -- program.nc --png /tmp/path.png --view iso   # look at it with Read
 ```
 
@@ -38,4 +39,7 @@ done
 git worktree remove /tmp/before
 ```
 
-Every difference must be one you meant.
+Every difference must be one you meant. The programs in `tests/programs` and `samples` are compared in every test run
+([how](../../../tests/programs/README.md)); add one there for what must not change again.
+
+For LinuxCNC there is a judge from outside: `tools/linuxcnc_compare.py` runs its own interpreter on the same program.

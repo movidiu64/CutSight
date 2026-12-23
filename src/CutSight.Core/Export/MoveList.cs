@@ -1,0 +1,154 @@
+using System.Globalization;
+using System.Text;
+using System.Text.Json;
+using CutSight.Core.Geometry;
+using CutSight.Core.Toolpaths;
+
+namespace CutSight.Core.Export;
+
+/// <summary>
+/// The moves of a program as text, CSV or JSON, for comparing: as they were interpreted, with arcs still arcs (centre
+/// and plane), before the viewer cuts them into short lines. Lengths in mm, feeds in mm/min, lines one-based as in the editor.
+/// </summary>
+public static class MoveList
+{
+    /// <summary>The paths of a program: as programmed; of the tool centre, when compensation changed it; of the wire on the other face, when it leans.</summary>
+    public static IEnumerable<(string Name, IReadOnlyList<Move> Moves)> Paths(Toolpath path)
+    {
+        yield return ("programmed", path.ProgrammedMoves);
+        if (!ReferenceEquals(path.Moves, path.ProgrammedMoves) && !path.Moves.SequenceEqual(path.ProgrammedMoves))
+            yield return ("centre", path.Moves);
+        if (path.TaperPath is { } other)
+            yield return ("other-face", other);
+    }
+
+    /// <summary>One move in a line that people can read: <c>12 G2 (0, 0, -1) -> (10, 0, -1) centre (5, 0, -1) XY F200 S1000 T1</c>.</summary>
+    public static string Text(Move m)
+    {
+        string arc = m.IsArc ? $" centre {Point(m.Center)} {m.Plane}" : "";
+        string other = m.Other is { } o
+            ? $" other face {Code(o.Kind)} {Point(o.Start)} -> {Point(o.End)}{(o.Kind is MoveKind.ArcClockwise or MoveKind.ArcCounterClockwise ? $" centre {Point(o.Center)}" : "")}"
+            : m.Taper != 0 ? $" taper {N(m.Taper)}" : "";
+        return $"{m.Line + 1,5} {Code(m.Kind)} {Point(m.Start)} -> {Point(m.End)}{arc}{other}"
+            + (m.IsRapid ? "" : $" F{N(m.Feed)}") + (m.SpindleSpeed == 0 ? "" : $" S{N(m.SpindleSpeed)}") + $" T{m.Tool}"
+            + (m.Compensation == CutterCompensation.Off ? "" : $" {m.Compensation} r{N(m.CompensationRadius)}")
+            + (m.IsCorner ? $" {m.Source}" : "") + (m.NotCutting ? " not cutting" : "") + (m.Frame is null ? "" : " tilted");
+    }
+
+    private static readonly string[] Columns =
+    [
+        "path", "line", "motion", "x0", "y0", "z0", "x1", "y1", "z1", "cx", "cy", "cz", "plane", "feed", "speed", "tool",
+        "compensation", "radius", "source", "cutting", "taper", "tilted",
+    ];
+
+    /// <summary>All paths, one move in a row, with commas and points whatever the language of the system. The centre is empty for straight moves.</summary>
+    public static void WriteCsv(TextWriter writer, Toolpath path)
+    {
+        writer.WriteLine(string.Join(',', Columns));
+        foreach (var (name, moves) in Paths(path))
+        {
+            foreach (var m in moves)
+            {
+                string[] centre = m.IsArc ? [N(m.Center.X, 6), N(m.Center.Y, 6), N(m.Center.Z, 6)] : ["", "", ""];
+                writer.WriteLine(string.Join(',', [name, $"{m.Line + 1}", Code(m.Kind), N(m.Start.X, 6), N(m.Start.Y, 6), N(m.Start.Z, 6),
+                    N(m.End.X, 6), N(m.End.Y, 6), N(m.End.Z, 6), .. centre, $"{m.Plane}", N(m.Feed, 6), N(m.SpindleSpeed, 6), $"{m.Tool}",
+                    $"{m.Compensation}", N(m.CompensationRadius, 6), $"{m.Source}", m.NotCutting ? "no" : "yes", N(m.Taper, 6), m.Frame is null ? "no" : "yes"]));
+            }
+        }
+    }
+
+    /// <summary>The control, the messages and all paths, a move in a line.</summary>
+    public static void WriteJson(Stream stream, Toolpath path)
+    {
+        // Moves one in a line: a file that can be read and compared, and still JSON.
+        void Raw(string text) => stream.Write(Encoding.UTF8.GetBytes(text));
+        void Lines<T>(IReadOnlyList<T> items, Action<Utf8JsonWriter, T> write)
+        {
+            for (int i = 0; i < items.Count; i++)
+            {
+                Raw(i == 0 ? "\n    " : ",\n    ");
+                using var json = new Utf8JsonWriter(stream);
+                json.WriteStartObject();
+                write(json, items[i]);
+                json.WriteEndObject();
+            }
+            Raw(items.Count == 0 ? "]" : "\n  ]");
+        }
+
+        Raw($"{{\n  \"control\": {JsonSerializer.Serialize(path.Dialect.Name)},\n  \"machine\": \"{(path.IsWireEdm ? "wire" : "mill")}\",\n  \"inch\": {(path.InchUnits ? "true" : "false")},\n  \"messages\": [");
+        Lines(path.Diagnostics, (json, d) =>
+        {
+            json.WriteNumber("line", d.Line + 1);
+            json.WriteString("severity", d.Severity.ToString());
+            json.WriteString("kind", d.Kind.ToString());
+            json.WriteString("text", d.Message);
+        });
+        foreach (var (name, moves) in Paths(path))
+        {
+            Raw($",\n  \"{name}\": [");
+            Lines(moves, (json, m) =>
+            {
+                json.WriteNumber("line", m.Line + 1);
+                json.WriteString("motion", Code(m.Kind));
+                At("start", m.Start);
+                At("end", m.End);
+                if (m.IsArc)
+                {
+                    At("centre", m.Center);
+                    json.WriteString("plane", m.Plane.ToString());
+                }
+                json.WriteNumber("feed", Rounded(m.Feed, 6));
+                json.WriteNumber("speed", Rounded(m.SpindleSpeed, 6));
+                json.WriteNumber("tool", m.Tool);
+                if (m.Compensation != CutterCompensation.Off)
+                {
+                    json.WriteString("compensation", m.Compensation.ToString());
+                    json.WriteNumber("radius", Rounded(m.CompensationRadius, 6));
+                }
+                if (m.Source != MoveSource.Program)
+                    json.WriteString("source", m.Source.ToString());
+                if (m.NotCutting)
+                    json.WriteBoolean("cutting", false);
+                if (m.Taper != 0)
+                    json.WriteNumber("taper", Rounded(m.Taper, 6));
+                if (m.Frame is not null)
+                    json.WriteBoolean("tilted", true);
+                if (m.Other is { } o)
+                {
+                    json.WriteStartObject("otherFace");
+                    json.WriteString("motion", Code(o.Kind));
+                    At("start", o.Start);
+                    At("end", o.End);
+                    if (o.Kind is MoveKind.ArcClockwise or MoveKind.ArcCounterClockwise)
+                        At("centre", o.Center);
+                    json.WriteEndObject();
+                }
+
+                void At(string property, Vec3 p)
+                {
+                    json.WriteStartArray(property);
+                    json.WriteNumberValue(Rounded(p.X, 6));
+                    json.WriteNumberValue(Rounded(p.Y, 6));
+                    json.WriteNumberValue(Rounded(p.Z, 6));
+                    json.WriteEndArray();
+                }
+            });
+        }
+        Raw("\n}\n");
+    }
+
+    private static string Code(MoveKind kind) => kind switch
+    {
+        MoveKind.Rapid => "G0",
+        MoveKind.Linear => "G1",
+        MoveKind.ArcClockwise => "G2",
+        _ => "G3",
+    };
+
+    private static string Point(Vec3 p) => $"({N(p.X)}, {N(p.Y)}, {N(p.Z)})";
+
+    private static string N(double v, int digits = 4) => Rounded(v, digits).ToString("0.######", CultureInfo.InvariantCulture);
+
+    /// <summary>Rounded, and never -0.</summary>
+    private static double Rounded(double v, int digits) => Math.Round(v, digits) + 0.0;
+}

@@ -213,6 +213,7 @@ public sealed partial class Interpreter
             && (_options.Machine == MachineKind.Mill || !WireEdmDialect.Detect(lines));
         if (machineControl)
             _dialect = ControlCatalog.All[_options.MillingMachine!.Control!].Dialect;
+        state.ReturnToInitial = !_dialect.LinuxCnc; // LinuxCNC starts with G99, the others with G98
         _numbersWithoutPointAreIncrements = _dialect.CharmillesWire ? CharmillesImplicitPoint(lines) : _dialect.NumbersWithoutPointAreIncrements;
         if (klartext is not null || !ReferenceEquals(_dialect, _options.Dialect))
         {
@@ -1104,8 +1105,8 @@ public sealed partial class Interpreter
                 case 20: s.Motion = MotionCw; s.EndCycle(); break;
                 case 30: s.Motion = MotionCcw; s.EndCycle(); break;
                 case 800: s.EndCycle(); break;
-                case 980: s.ReturnToInitial = true; break;
-                case 990: s.ReturnToInitial = false; break;
+                case 980: (s.ReturnToInitial, s.ReturnLevelGiven) = (true, true); break;
+                case 990: (s.ReturnToInitial, s.ReturnLevelGiven) = (false, true); break;
                 case 540 when words.TryGetValue('P', out var p54):
                     SelectWork(1000 + (int)Math.Round(p54.Value), line, s); // G54 Pn = G54.1 Pn
                     break;
@@ -2640,8 +2641,12 @@ public sealed partial class Interpreter
             : words.TryGetValue('K', out var k) ? (int)Math.Round(k.Value)
             : words.TryGetValue('L', out var l) ? (int)Math.Round(l.Value)
             : 1;
+        if (_dialect.LinuxCnc && !s.ReturnLevelGiven)
+            s.InfoOnce("lcnc-return", line, "No G98 or G99 before this cycle: G99 is assumed, back to R after each hole, as LinuxCNC starts. The machine may have G98 from its settings or from the program before; write the one you want.");
         for (int n = 0; n < repeats; n++)
         {
+            if (n > 0 && s.LinuxCncPolarStep is { } step)
+                PutPolar(words, step.Radius, step.Angle, s); // each repeat goes on by the angle, round the circle
             var hole = Target(words, s); // X / Y only (Z is the depth); polar coordinates too
             DrillHole(hole.X, hole.Y, rLevel, bottom, line, s);
         }
@@ -2793,7 +2798,8 @@ public sealed partial class Interpreter
         Vec3 At(double zLevel) => new(x, y, zLevel);
         double returnLevel = !s.ReturnToInitial ? rLevel : _dialect.LinuxCnc ? Math.Max(s.CycleInitialZ, rLevel) : s.CycleInitialZ;
 
-        AddLinear(MoveKind.Rapid, At(s.Position.Z), line, s); // to the hole at the current level
+        // To the hole at the current level. LinuxCNC goes up on the way when the tool is at R and G98 now holds.
+        AddLinear(MoveKind.Rapid, At(_dialect.LinuxCnc && s.Position.Z <= rLevel + 1e-9 ? returnLevel : s.Position.Z), line, s);
         AddLinear(MoveKind.Rapid, At(rLevel), line, s);
         RequireFeed(line, s);
 
@@ -3454,6 +3460,12 @@ public sealed partial class Interpreter
         public double? CycleBottom { get; set; }
         public double? CycleQ { get; set; }
         public bool ReturnToInitial { get; set; } = true;
+
+        /// <summary>The program has G98 or G99.</summary>
+        public bool ReturnLevelGiven { get; set; }
+
+        /// <summary>LinuxCNC, @ and ^ of this block with G91: how much farther (mm) and how many degrees on, again at each repeat of a cycle.</summary>
+        public (double Radius, double Angle)? LinuxCncPolarStep { get; set; }
 
         /// <summary>G80 or a motion G-code ends the cycle and forgets its R, Z and Q.</summary>
         public void EndCycle()

@@ -1637,6 +1637,9 @@ msgstr "G87: Z{0:0.###} nu este deasupra nivelului R{1:0.###} (alezarea din spat
 msgid "Hole bottom Z{0:0.###} is not below the R level R{1:0.###}."
 msgstr "Fundul găurii Z{0:0.###} nu este sub nivelul R{1:0.###}."
 
+msgid "No G98 or G99 before this cycle: G99 is assumed, back to R after each hole, as LinuxCNC starts. The machine may have G98 from its settings or from the program before; write the one you want."
+msgstr "Niciun G98 sau G99 înaintea acestui ciclu: se presupune G99, revenire la R după fiecare gaură, așa cum pornește LinuxCNC. Mașina poate avea G98 din setările ei sau din programul de dinainte; scrie-l pe cel dorit."
+
 msgid "{0} (bolt hole pattern) without an active drilling cycle; nothing is drilled."
 msgstr "{0} (model de găuri) fără un ciclu de găurire activ; nu se găurește nimic."
 
@@ -6310,8 +6313,11 @@ msgstr "acceptat: traseul este desenat exact"
 msgid "Lathe cycles (*G*)"
 msgstr "Cicluri de strung (*G*)"
 
-msgid "Peck drilling with Q; back 0.254 mm, or to R and down to 0.254 mm above the last depth (*G*)"
-msgstr "Găurire cu pasul Q; înapoi 0.254 mm, sau la R și în jos până la 0.254 mm deasupra ultimei adâncimi (*G*)"
+msgid "Peck drilling with Q; back 0.254 mm, or to R and down to 0.254 mm above the last depth (*G*); newer versions 1 mm (*rs274*)"
+msgstr "Găurire cu pasul Q; înapoi 0.254 mm, sau la R și în jos până la 0.254 mm deasupra ultimei adâncimi (*G*); versiunile mai noi 1 mm (*rs274*)"
+
+msgid "simulated with 0.254 mm"
+msgstr "simulat cu 0.254 mm"
 
 msgid "Tapping, left and right hand, out at feed (*G*)"
 msgstr "Filetare pe stânga și pe dreapta, ieșire în avans (*G*)"
@@ -6349,8 +6355,11 @@ msgstr "Viteză de așchiere constantă și rot/min (*G*)"
 msgid "G96 is left out with a warning"
 msgstr "G96 se ignoră, cu o atenționare"
 
-msgid "Cycles: back to the first level or to R (*G*)"
-msgstr "Cicluri: revenire la primul nivel sau la R (*G*)"
+msgid "Cycles: back to the first level or to R (*G*). G99 when the program has neither (*rs274*)"
+msgstr "Cicluri: revenire la primul nivel sau la R (*G*). G99 când programul nu are niciunul (*rs274*)"
+
+msgid "simulated, with a note when the program has neither: the machine may have G98 from its settings or from the program before"
+msgstr "simulat, cu o notă când programul nu are niciunul: mașina poate avea G98 din setările ei sau din programul de dinainte"
 
 msgid "Stops (*M*)"
 msgstr "Opriri (*M*)"

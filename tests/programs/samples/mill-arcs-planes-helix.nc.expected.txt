@@ -1,0 +1,26 @@
+checked      no, only recorded from CutSight: it shows a change, not that the moves are right
+control      Generic ISO / Fanuc
+warning      line 3 [General]: G20 / G21 belong in a block of their own (only G17–G19, G90, G91 may join them): with moves or other codes in it the machine may behave unexpectedly.
+programmed:
+    6 G0 (0, 0, 50) -> (0, 0, 10) S12000 T2
+    8 G0 (0, 0, 10) -> (5, 0, 1) S12000 T2
+    9 G1 (5, 0, 1) -> (5, 0, 0) F200 S12000 T2
+   10 G3 (5, 0, 0) -> (5, 0, -1) centre (0, 0, 0) XY F400 S12000 T2
+   11 G3 (5, 0, -1) -> (5, 0, -2) centre (0, 0, -1) XY F400 S12000 T2
+   12 G3 (5, 0, -2) -> (5, 0, -3) centre (0, 0, -2) XY F400 S12000 T2
+   13 G3 (5, 0, -3) -> (5, 0, -3) centre (0, 0, -3) XY F400 S12000 T2
+   14 G0 (5, 0, -3) -> (5, 0, 5) S12000 T2
+   16 G0 (5, 0, 5) -> (20, 0, 5) S12000 T2
+   17 G1 (20, 0, 5) -> (20, 0, -1) F200 S12000 T2
+   18 G2 (20, 0, -1) -> (30, -10, -1) centre (20, -10, -1) XY F600 S12000 T2
+   19 G1 (30, -10, -1) -> (40, -10, -1) F600 S12000 T2
+   20 G3 (40, -10, -1) -> (50, 0, -1) centre (50, -10, -1) XY F600 S12000 T2
+   21 G0 (50, 0, -1) -> (50, 0, 10) S12000 T2
+   23 G0 (50, 0, 10) -> (-10, -30, 5) S12000 T2
+   24 G1 (-10, -30, 5) -> (-10, -30, 0) F200 S12000 T2
+   25 G2 (-10, -30, 0) -> (10, -30, 0) centre (0, -30, 0) ZX F500 S12000 T2
+   26 G0 (10, -30, 0) -> (10, -30, 10) S12000 T2
+   28 G0 (10, -30, 10) -> (30, -10, 5) S12000 T2
+   29 G1 (30, -10, 5) -> (30, -10, 0) F200 S12000 T2
+   30 G3 (30, -10, 0) -> (30, 10, 0) centre (30, 0, 0) YZ F500 S12000 T2
+   31 G0 (30, 10, 0) -> (30, 10, 25) S12000 T2
