@@ -17,8 +17,9 @@ public enum SpindleTurn
 /// <param name="Offset">The D (milling) or H (wire) register in force, if any.</param>
 /// <param name="Condition">Wire: the cutting condition in force (C002, S2), if the program names one.</param>
 /// <param name="Spindle">Milling: stopped until M03 / M04, and again after M05 or the change to another tool.</param>
+/// <param name="Length">Milling: the H register of the tool length in force (G43 / G44), null without one (G49, H0).</param>
 public sealed record ModalState(bool Incremental, int WorkCode, int Cycle, int? Offset, string? Condition = null,
-    SpindleTurn Spindle = SpindleTurn.Stopped)
+    SpindleTurn Spindle = SpindleTurn.Stopped, int? Length = null)
 {
     public string WorkName => WorkCode >= 1000 ? $"G54.1 P{WorkCode - 1000}" : WorkCode > 99 ? $"G{WorkCode / 10}.{WorkCode % 10}" : $"G{WorkCode}";
 

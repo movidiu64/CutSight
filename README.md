@@ -87,7 +87,7 @@ CutSight speaks English and Romanian. It follows the language of Windows; **Sett
 
 - In **Machine setup → Wire EDM**, enter wire diameter and radial spark gap in mm. The cut width is diameter plus twice the gap. H controls path compensation separately, so a finishing allowance can remain on a rough pass. With diameter blank and gap zero, CutSight estimates the cut width from twice the absolute H value.
 - Where F is missing, wire time uses the configured estimate (default 3 mm/min). The feed is taken as the average of a contour with all its passes, its length counted once (150 mm at 2 mm/min are 75 minutes for three passes together); it can be given by number of passes (`P3 F2`), for a cutting condition (`C001 F2.5`), or meant for each pass; the condition tables in a program do not predict them. Generic G04 uses seconds for X or decimal P and milliseconds for integer P. Heidenhain ISO G04 F uses seconds.
-- Milling shows tool-tip coordinates. Machine H length compensation is incomplete. Check diagnostics and verify programs on the intended control.
+- Milling shows tool-tip coordinates. The lengths in the H registers of the machine are not known: a missing G43 or the H of another tool gets a warning, a wrong value in the register does not. Check diagnostics and verify programs on the intended control.
 - The Notepad++ link accepts documents up to 64 MiB. Larger documents clear the view and report the limit.
 
 ## Controls

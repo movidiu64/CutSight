@@ -114,4 +114,68 @@ public class CutCheckTests
         Assert.Empty(CutCheck.Find(after, false));
         Assert.Equal(before.Cuts, after.Cuts);
     }
+
+    private static string[] TwoTools(string first, string second, string change = "G0 Z100", string number = "T2 M6 (D6 FLAT)") =>
+        ["T1 M6 (D10 FLAT)", "G49 S3000 M3", "G0 X10 Y10", first, "G1 Z-2 F100", "X40", change, number, "S3000 M3", "G0 X30 Y30", second, "G1 Z-2 F100", "X40", "G0 Z100", "M30"];
+
+    [Theory]
+    [InlineData("G43 H1 Z5", "G43 H2 Z5")]
+    [InlineData("G43 H1 Z5", "Z5 H2")] // G43 stays on, H alone changes the length
+    [InlineData("Z5", "Z5")] // never used: left to the control, or a part of a program
+    [InlineData("G49 Z5", "H0 Z5")]
+    public void Each_tool_with_its_own_length_is_fine(string first, string second) =>
+        Assert.Empty(Check(TwoTools(first, second)));
+
+    [Fact]
+    public void A_length_left_from_the_tool_before_is_told_where_the_tool_comes_down()
+    {
+        var found = Assert.Single(Check(TwoTools("G43 H1 Z5", "Z5")));
+        Assert.Equal(10, found.Line); // the rapid to Z5, before any cut
+        Assert.StartsWith("T2 works with H1, the length of T1", found.Text);
+    }
+
+    [Theory]
+    [InlineData("G0 G49 Z100", "Z5")]
+    [InlineData("G0 Z100 H0", "Z5")]
+    [InlineData("G0 G49 Z100", "H2 Z5")] // H without G43
+    public void A_tool_without_its_length_is_told(string change, string second)
+    {
+        var found = Assert.Single(Check(TwoTools("G43 H1 Z5", second, change)));
+        Assert.Equal(10, found.Line);
+        Assert.StartsWith("T2 goes down to Z5 mm without its length", found.Text);
+    }
+
+    [Fact]
+    public void The_length_may_come_at_a_height_where_nothing_can_be_hit()
+    {
+        Assert.Empty(Check(TwoTools("G43 H1 Z5", "Z90\nG43 H2 Z5", "G0 G49 Z200")));
+        Assert.Single(Check(TwoTools("G43 H1 Z5", "Z10\nG43 H2 Z5", "G0 G49 Z200"))); // Z10: the tool stands out more than that
+    }
+
+    [Fact]
+    public void An_H_that_is_of_no_tool_depends_on_the_control()
+    {
+        string[] program = TwoTools("G43 H1 Z5", "G43 H22 Z5");
+        Assert.Contains("check that its length", Assert.Single(Check(program)).Text);
+        var haas = CutCheck.Find(MaterialSimulation.Run(Interpreter.Run(string.Join("\n", program), new InterpreterOptions { Dialect = Dialect.Haas }), Block, 200), false);
+        Assert.Equal(DiagnosticSeverity.Warning, haas.Single().Severity);
+        Assert.Contains("alarm 332", haas.Single().Message);
+    }
+
+    [Fact]
+    public void A_new_Haas_changes_the_length_with_the_tool()
+    {
+        var found = CutCheck.Find(MaterialSimulation.Run(Interpreter.Run(string.Join("\n", TwoTools("G43 H1 Z5", "Z5")), new InterpreterOptions { Dialect = Dialect.Haas }), Block, 200), false);
+        Assert.Contains("NGC 100.21", Assert.Single(found).Message);
+    }
+
+    [Fact]
+    public void LinuxCnc_takes_the_tool_in_the_spindle_without_H()
+    {
+        List<Diagnostic> Read(string second) => [.. CutCheck.Find(MaterialSimulation.Run(Interpreter.Run(
+            string.Join("\n", TwoTools("G43 Z5", second)), new InterpreterOptions { Dialect = Dialect.LinuxCncNgc }), Block, 200), false)];
+        Assert.Empty(Read("G43 Z5"));
+        Assert.Empty(Read("G43 H0 Z5"));
+        Assert.StartsWith("T2 works with H1", Assert.Single(Read("Z5")).Message); // the change does not take the new length
+    }
 }

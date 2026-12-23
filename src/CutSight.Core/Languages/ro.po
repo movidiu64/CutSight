@@ -389,6 +389,21 @@ msgstr "G06 / G16 (arc tangent) are nevoie de o mișcare de contur înainte, de 
 
 # ---- CutCheck.cs
 
+msgid "T{0} goes down to Z{1:0.###} mm without its length: there is no G43 with H in force here, though the program uses it elsewhere. On the machine the tool can go too deep."
+msgstr "T{0} coboară la Z{1:0.###} mm fără lungimea ei: aici nu este activ niciun G43 cu H, deși programul îl folosește în alte locuri. Pe mașină scula poate intra prea adânc."
+
+msgid "T{0} works with H{1}, the length of T{2}: there is no G43 H{3} after the tool change. A Haas with NGC 100.21 or newer takes the new length by itself, an older one does not."
+msgstr "T{0} lucrează cu H{1}, lungimea sculei T{2}: lipsește G43 H{3} după schimbarea sculei. Un Haas cu NGC 100.21 sau mai nou ia singur lungimea nouă, unul mai vechi nu."
+
+msgid "T{0} works with H{1}, the length of T{2}: there is no G43 H{3} after the tool change, or its H is wrong."
+msgstr "T{0} lucrează cu H{1}, lungimea sculei T{2}: lipsește G43 H{3} după schimbarea sculei sau H este greșit."
+
+msgid "T{0} works with H{1}: with Setting 15 (H and T agreement) on, a Haas stops with alarm 332."
+msgstr "T{0} lucrează cu H{1}: cu Setarea 15 (H și T la fel) pornită, un Haas se oprește cu alarma 332."
+
+msgid "T{0} works with H{1}: check that its length is in that register."
+msgstr "T{0} lucrează cu H{1}: verifică dacă lungimea ei este în acel registru."
+
 msgid "The program cuts without ever starting the spindle: there is no M03 / M04 and no S in it."
 msgstr "Programul taie fără să pornească vreodată axul principal: nu are nici M03 / M04, nici S."
 
@@ -1273,8 +1288,8 @@ msgstr "Planul se schimbă cu compensarea razei (G41 / G42) activă: comanda se 
 msgid "Haas: cutter compensation (G41 / G42) works in the XY plane (G17) only; in G18 / G19 the control stops with an alarm. The path is still drawn with compensation in this plane."
 msgstr "Haas: compensarea razei (G41 / G42) lucrează numai în planul XY (G17); în G18 / G19 comanda se oprește cu alarmă. Traseul este desenat totuși cu compensare în acest plan."
 
-msgid "G43/G44: the path shows the programmed tool tip. Machine H length offsets are not simulated."
-msgstr "G43/G44: traseul arată vârful programat al sculei. Corecțiile de lungime H din mașină nu se simulează."
+msgid "G43 / G44: the path shows the tool tip. The right length is assumed in the H register: the values in the control are not known here."
+msgstr "G43 / G44: traseul arată vârful sculei. Se presupune că în registrul H este lungimea bună: valorile din comandă nu se știu aici."
 
 msgid "{0} ({1}) is not simulated yet: its moves are left out."
 msgstr "{0} ({1}) nu se simulează încă: mișcările lui se ignoră."
@@ -1879,8 +1894,8 @@ msgstr "{0} (plan din U, V și W) nu se simulează."
 msgid "G7 (X as a diameter) is for lathes and is not simulated: X is read as it is written."
 msgstr "G7 (X ca diametru) este pentru strunguri și nu se simulează: X se citește cum este scris."
 
-msgid "G43.1 / G43.2: the path shows the programmed tool tip. Tool length offsets are not simulated."
-msgstr "G43.1 / G43.2: traseul arată vârful programat al sculei. Corecțiile de lungime nu se simulează."
+msgid "G43.1 / G43.2: the path shows the tool tip. The length given is assumed to be the right one."
+msgstr "G43.1 / G43.2: traseul arată vârful sculei. Se presupune că lungimea dată este cea bună."
 
 msgid "{0}: its offset is not known, so this part is drawn on top of G54. Set it with G10 L2 / L20 in the program or in the viewer (Setup)."
 msgstr "{0}: decalarea nu este cunoscută, așa că această parte este desenată peste G54. Dă-o cu G10 L2 / L20 în program sau în fereastră (Setări mașină)."
@@ -2865,6 +2880,9 @@ msgstr "Suportul față de semifabricat"
 msgid "Spindle turning (M03, S)"
 msgstr "Axul pornit (M03, S)"
 
+msgid "Tool length (G43, H)"
+msgstr "Lungimea sculei (G43, H)"
+
 msgid "Operations that cut nothing"
 msgstr "Operații care nu taie nimic"
 
@@ -2912,6 +2930,18 @@ msgstr "nu se știe la acest program"
 
 msgid "the program never starts it"
 msgstr "programul nu îl pornește nicăieri"
+
+msgid "this control takes the length with the tool call"
+msgstr "comanda aceasta ia lungimea odată cu apelul sculei"
+
+msgid "the program never turns it on (G43 H)"
+msgstr "programul nu o pornește nicăieri (G43 H)"
+
+msgid "H of another number than the tool: see Messages"
+msgstr "H are alt număr decât scula: vezi Mesaje"
+
+msgid "H of the same number as the tool; its value is not known"
+msgstr "H are numărul sculei; valoarea lui nu se știe"
 
 msgid "Tool and holder against the fixture"
 msgstr "Scula și suportul față de dispozitiv"
@@ -5283,11 +5313,11 @@ msgstr "Compensarea razei; o corecție negativă lucrează ca partea cealaltă; 
 msgid "simulated; M00 / M01 / M02 / M30 with compensation on get a warning"
 msgstr "simulat; M00 / M01 / M02 / M30 cu compensarea activă primesc o atenționare"
 
-msgid "Tool length"
-msgstr "Lungimea sculei"
+msgid "Tool length: H0 and M30 cancel it too; H should be the number of the tool, with Setting 15 on alarm 332 otherwise; from NGC 100.21.000.1100 the length changes with the tool by itself"
+msgstr "Lungimea sculei: și H0 sau M30 o anulează; H trebuie să fie numărul sculei, altfel alarma 332 cu Setarea 15 pornită; de la NGC 100.21.000.1100 lungimea se schimbă singură odată cu scula"
 
-msgid "path shown at the programmed tip; H not used"
-msgstr "traseul apare la vârful programat; H nu se folosește"
+msgid "path shown at the programmed tip; a warning for a tool that comes down without a length or with another H than its number; the lengths of the control are not known"
+msgstr "traseul arată vârful programat; atenționare pentru o sculă care coboară fără lungime sau cu alt H decât numărul ei; lungimile din comandă nu se știu"
 
 msgid "Text engraving"
 msgstr "Gravare de text"
@@ -5853,11 +5883,11 @@ msgstr "Compensare cu diametrul D (*G*)"
 msgid "simulated, with the same lead-in"
 msgstr "simulat, cu aceeași intrare"
 
-msgid "Tool length offsets (*G*)"
-msgstr "Corecții de lungime (*G*)"
+msgid "Tool length offsets; G43 without H, or with H0, takes the tool in the spindle (*G*)"
+msgstr "Corecții de lungime; G43 fără H sau cu H0 ia scula din ax (*G*)"
 
-msgid "the path shows the tool tip"
-msgstr "traseul arată vârful sculei"
+msgid "the path shows the tool tip; a warning for a tool that comes down without a length or with that of another tool"
+msgstr "traseul arată vârful sculei; atenționare pentru o sculă care coboară fără lungime sau cu lungimea alteia"
 
 msgid "Shift of the coordinate system, in the same registers as G92 (*coordinates*)"
 msgstr "Deplasarea sistemului de coordonate, în aceleași registre ca G92 (*coordinates*)"

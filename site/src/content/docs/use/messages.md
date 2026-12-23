@@ -8,7 +8,7 @@ The button with the counters on the bar opens the messages. Click one to go to i
 | | |
 |---|---|
 | **Error** | The program is wrong, or the control would stop: an arc that does not end on its circle, a tool that does not fit in the contour, a jump to a block that is not there. |
-| **Warning** | It may run, but look at it: conflicting codes, a rapid move into the stock, a cut with the spindle stopped, an operation that stays above the material, something CutSight cannot be sure of. |
+| **Warning** | It may run, but look at it: conflicting codes, a rapid move into the stock, a cut with the spindle stopped, a tool without its length (G43) or with the H of another one, an operation that stays above the material, something CutSight cannot be sure of. |
 | **◇ Assumption** | CutSight chose a value that the program does not give: the tool, the stock, a wire feed. Check it, or give the real one. |
 | **⊘ Not simulated** | The code was read but left out, or is shown simplified. What you see is not all that the machine does. |
 
