@@ -1,0 +1,49 @@
+name: A program is read wrong
+description: The path, a code, a cycle or a message is not what the machine does
+labels: [bug, control]
+body:
+  - type: markdown
+    attributes:
+      value: "**An issue is public.** Leave out names, part numbers and anything that is not yours to share. A few lines with other numbers that go wrong the same way are just as good."
+  - type: dropdown
+    id: control
+    attributes:
+      label: Control
+      options:
+        - Fanuc (milling)
+        - Haas
+        - Heidenhain ISO
+        - Heidenhain Klartext
+        - MAHO / Philips 432
+        - LinuxCNC
+        - Sodick (wire)
+        - Charmilles (wire)
+        - Fanuc (wire)
+        - Another one (name it below)
+    validations:
+      required: true
+  - type: textarea
+    id: program
+    attributes:
+      label: The shortest part of the program that shows it
+      render: text
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What the machine does, and what CutSight shows
+      description: If you know the page of the manual that says so, name it.
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: CutSight version
+      placeholder: 0.4.0
+    validations:
+      required: true
+  - type: textarea
+    id: more
+    attributes:
+      label: Pictures, or anything else

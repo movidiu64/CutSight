@@ -1,0 +1,31 @@
+name: Something else does not work
+description: The viewer, the plugin of Notepad++, an update, a crash
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what you expected
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps
+      placeholder: |
+        1.
+        2.
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: CutSight, Windows and Notepad++ version
+      placeholder: CutSight 0.4.0, Windows 11, Notepad++ 8.8 x64, docked
+    validations:
+      required: true
+  - type: textarea
+    id: more
+    attributes:
+      label: Error message, pictures
+      description: An issue is public. Leave out private programs, paths and names.

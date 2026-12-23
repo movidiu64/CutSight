@@ -36,6 +36,19 @@ The **Control** button in the viewer chooses one for the file instead; the choic
 | 🔸 | Known from how programs for the control are written: the format is right; how the control runs it is not confirmed by the manual yet |
 | ❔ | Simulated, but the behaviour is not confirmed by a source yet |
 
+## Still to check
+
+- **HEIDENHAIN**: a move with an undefined Q (the control does not make it; CutSight reads 0), and the older cycles G83 / G85, which are in the Cycle Programming manual (read as programs have them).
+- **Haas**: the way between the strokes in G150 pockets, and the G73 back-off between pecks (Setting 22, fixed at 0.5 mm here).
+- **Philips 432**: the G41 / G42 start-up and the G40 end at the intersection of the offset moves (drawn at right angles), the machine constants behind G73 A4= (factor or percentage, tool axis scaled or not) and I of G87 / G89.
+- **LinuxCNC**: the lead-in of G41 / G42 (drawn at right angles to the first move), the knots of G5.2 / G5.3 curves; the machine's own values (INI file, HAL, stored offsets) are not known.
+- **Fanuc**: the rules of `,C` / `,R` corners and the order in which GOTO looks for a block number, macro argument specification II (repeated I / J / K), the interference check between blocks further apart (No. 19625) and the circular angle check, G28 / G30 to the machine's reference position.
+- **Charmilles wire**: the D offsets are in the machine's table, so every D is drawn as half the wire (Ø0.25, or a (D0.30) comment) plus the gap; taper (A with G28–G30) against a program that ran, G38 / G39 at the start / end of the segment, and how the offset works with twist (G32) are not confirmed.
+- **Fanuc wire**: no operator's manual has been read yet; the page rests on a Fanuc patent and on programs that owners published. The side G51 / G52 lean to, G10 P R, numbers without a point and M15 are to be checked.
+- **Sodick wire**: numbers without a point in metric (the Mark 25 manual gives only 4-place inch), the G148–G749 machine settings and the other FLAG words are not in the manuals; the way G141 / G142 blocks are written (`XY : XY`) is not checked against the manual; the full LN2W programming manual is still to be found.
+
+Do you run one of these machines, or have its manual? An [issue](https://github.com/movidiu64/CutSight/issues) with what the control does, and the page of the manual if there is one, settles a point better than anything else.
+
 ## Sources
 
 - Page numbers refer to the manual named at the top of each file.

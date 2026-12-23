@@ -278,12 +278,18 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
         if (e.ChangedButton != MouseButton.Left || IsInsideButton(e.OriginalSource as DependencyObject)
             || sender is not ListBoxItem { DataContext: OperationRow row })
             return;
-        var others = _toolpath.Operations.Select(o => o.Number).Where(n => n != row.Operation.Number).ToHashSet();
         var hidden = _renderer.HiddenOperations;
-        bool alone = !hidden.Contains(row.Operation.Number) && others.IsSubsetOf(hidden);
-        hidden.Clear();
-        if (!alone)
-            hidden.UnionWith(others);
+        bool alone = !hidden.Contains(row.Operation.Number)
+            && _toolpath.Operations.All(o => o.Number == row.Operation.Number || hidden.Contains(o.Number));
+        ShowOnlyOperation(alone ? null : row.Operation.Number);
+    }
+
+    /// <summary>Leaves only the path of this operation, or shows them all.</summary>
+    private void ShowOnlyOperation(int? number)
+    {
+        _renderer.HiddenOperations.Clear();
+        if (number is int only)
+            _renderer.HiddenOperations.UnionWith(_toolpath.Operations.Select(o => o.Number).Where(n => n != only));
         RebuildPath();
     }
 

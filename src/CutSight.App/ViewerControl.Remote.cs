@@ -100,6 +100,10 @@ public partial class ViewerControl
             ViewerTools.Operations => Json(OperationsForTool()),
             ViewerTools.Simulate => SimulateForTool(request),
             ViewerTools.Show => await ShowForTool(request),
+            ViewerTools.MeasureProgram => MeasureProgramForTool(request),
+            ViewerTools.Holes => Json(Measurements.Holes(_toolpath, Math.Max(0, request.Whole("skip") ?? 0))),
+            ViewerTools.MeasureStock => MeasureStockForTool(request),
+            ViewerTools.Compare => await CompareForTool(request),
             ViewerTools.Screenshot => PictureForTool(view: request.Text("what") == "view"),
             _ => RemoteAnswer.Fail("This version of CutSight does not have the tool."),
         };
@@ -126,13 +130,29 @@ public partial class ViewerControl
     /// </summary>
     private string? OpenForTool(string? path)
     {
+        if (ReadableByTool(path) is { } problem)
+            return problem;
+        try
+        {
+            OpenProgram(path!);
+            return null;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return "The file could not be read: " + ex.Message;
+        }
+    }
+
+    /// <summary>Why a tool must not read this file, or null.</summary>
+    private static string? ReadableByTool(string? path, bool parts = false)
+    {
         if (path is null || !Path.IsPathFullyQualified(path) || path.StartsWith(@"\\", StringComparison.Ordinal) || path.StartsWith("//", StringComparison.Ordinal))
             return @"Give the full path with the drive, such as C:\NC\O1001.nc. The person can open files of the network in CutSight.";
         string extension = Path.GetExtension(path).ToLowerInvariant();
         bool program = extension.Length == 0 ? NumberedProgram().IsMatch(Path.GetFileName(path))
-            : extension != ".txt" && ProgramExtensions.Contains(extension);
+            : (extension != ".txt" && ProgramExtensions.Contains(extension)) || (parts && extension == ".stl");
         if (!program)
-            return "Only files that are NC programs by their name can be opened this way. The person can open others in CutSight.";
+            return $"Only files that are NC programs{(parts ? " or STL parts" : "")} by their name can be opened this way. The person can open others in CutSight.";
         try
         {
             var file = new FileInfo(path);
@@ -140,7 +160,6 @@ public partial class ViewerControl
                 return "There is no such file.";
             if (file.Length > LargestProgram)
                 return "The file is too large.";
-            OpenProgram(path);
             return null;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
@@ -194,10 +213,9 @@ public partial class ViewerControl
 
     private static JsonObject Box(Vec3 min, Vec3 max) => new() { ["min"] = Point(min), ["max"] = Point(max) };
 
-    private static JsonArray Point(Vec3 p) => new(Round(p.X), Round(p.Y), Round(p.Z));
+    private static JsonArray Point(Vec3 p) => Measurements.Point(p);
 
-    /// <summary>A number for JSON, which has none for infinity.</summary>
-    private static JsonNode? Round(double value) => double.IsFinite(value) ? JsonValue.Create(Math.Round(value, 4)) : null;
+    private static JsonNode? Round(double value) => Measurements.Number(value);
 
     private JsonObject SimulationForTool()
     {
@@ -289,6 +307,73 @@ public partial class ViewerControl
         };
     })]);
 
+    private RemoteAnswer MeasureProgramForTool(RemoteRequest request)
+    {
+        if (request.Whole("line") is not int line)
+            return RemoteAnswer.Fail("Give line, counted from 1.");
+        int? other = request.Whole("other_line");
+        return Measurements.Program(_toolpath, line, other) is { } measured ? Json(measured)
+            : RemoteAnswer.Fail($"Line {(other is int second && Measurements.Program(_toolpath, line) is not null ? second : line)} makes no move.");
+    }
+
+    private RemoteAnswer MeasureStockForTool(RemoteRequest request)
+    {
+        if (request.Number("x") is not double x || request.Number("y") is not double y)
+            return RemoteAnswer.Fail("Give x and y, in millimetres.");
+        // Hidden, the stock is only there as the finished part.
+        if ((_renderer.StockMap ?? (_simActive ? null : _finalStock)) is not { } map || ProbeFor(map) is not { } probe)
+            return RemoteAnswer.Fail(_finalStock is null ? "There is no stock." : "The stock is hidden: show it with the tool show, or leave the simulation.");
+        return Json(Measurements.Stock(probe, map, x, y, request.Number("z")));
+    }
+
+    private async Task<RemoteAnswer> CompareForTool(RemoteRequest request)
+    {
+        if (_finalStock is null)
+            return RemoteAnswer.Fail("There is no stock to compare.");
+        if (_renderer.StockMap is null)
+            return RemoteAnswer.Fail("The stock is hidden: show it with the tool show.");
+        if (request.Text("path") is { } path)
+        {
+            if (ReadableByTool(path, parts: true) is { } problem)
+                return RemoteAnswer.Fail(problem);
+            if (!Path.GetExtension(path).Equals(".stl", StringComparison.OrdinalIgnoreCase))
+            {
+                CompareWithProgram(path);
+            }
+            else
+            {
+                try
+                {
+                    LoadPart(path);
+                }
+                catch (Exception ex) when (ex is IOException or FormatException or UnauthorizedAccessException or ArgumentException)
+                {
+                    return RemoteAnswer.Fail("The part could not be read: " + ex.Message);
+                }
+                StartComparing();
+            }
+        }
+        else if (_part is null && _otherPath is null)
+        {
+            return RemoteAnswer.Fail("Nothing is being compared. Give the path of a part (.stl) or of another program.");
+        }
+        else if (CompareButton.IsChecked != true)
+        {
+            StartComparing();
+        }
+        long end = Environment.TickCount64 + (long)ReadingTime.TotalMilliseconds;
+        while (_part is null && _otherPart is null && _otherProblem is null && Environment.TickCount64 < end)
+            await Task.Delay(50); // the other program is cut in the background
+        if (!await WhenReady() || _renderer.StockMap is not { } map || ReferenceFor(map) is not { } with)
+            return RemoteAnswer.Fail(_otherProblem?.English ?? "The comparison is not ready. Try again in a moment.");
+        double tolerance = request.Number("tolerance") is double t and >= 0 ? t : CompareToleranceMm();
+        var answer = Measurements.Comparison(with.Compare(map, tolerance), tolerance, map.Cell);
+        answer.Insert(0, "with", _part is not null ? _partName : Path.GetFileName(_otherPath));
+        if (_part is null && _otherProblem is { } note)
+            answer["note"] = note.English;
+        return Json(answer);
+    }
+
     private RemoteAnswer SimulateForTool(RemoteRequest request)
     {
         if (_timeline.MoveCount == 0)
@@ -356,6 +441,14 @@ public partial class ViewerControl
             StockCheck_Click(this, new RoutedEventArgs());
             await WhenReady();
         }
+        if (SectionForTool(request) is { } problem)
+            return RemoteAnswer.Fail(problem);
+        if (request.Whole("operation") is int operation)
+        {
+            if (operation != 0 && _toolpath.Operations.All(o => o.Number != operation))
+                return RemoteAnswer.Fail($"There is no operation {operation}. The tool operations lists them.");
+            ShowOnlyOperation(operation == 0 ? null : operation);
+        }
         if (request.Text("view") is not null)
             Fit();
         View.InvalidateVisual();
@@ -367,10 +460,55 @@ public partial class ViewerControl
             View.InvalidateVisual();
         }
         return new RemoteAnswer(string.Create(CultureInfo.InvariantCulture,
-            $"Seen from turn {_camera.Yaw / degree:0.#}°, tilt {_camera.Pitch / degree:0.#}°; stock {(StockCheck.IsChecked == true ? "shown" : "hidden")}."));
+            $"Seen from turn {_camera.Yaw / degree:0.#}°, tilt {_camera.Pitch / degree:0.#}°; stock {(StockCheck.IsChecked == true ? "shown" : "hidden")}; section {SectionText()}; ")
+            + (_renderer.HiddenOperations.Count == 0 ? "all operations shown." : $"{_renderer.HiddenOperations.Count} of {_toolpath.Operations.Count} operations hidden."));
     }
 
-    private static RemoteAnswer NotDrawn => RemoteAnswer.Fail("The 3D view of CutSight has no room on the screen, so there is no picture.");
+    /// <summary>Sets the section as a tool asks for it; returns why not.</summary>
+    private string? SectionForTool(RemoteRequest request)
+    {
+        var (section, at, flip) = (request.Text("section"), request.Number("section_at"), request.Flag("section_flip"));
+        if (section is null && at is null && flip is null)
+            return null;
+        if (section == "off")
+        {
+            SectionButton.IsChecked = false;
+            SectionChanged(this, new RoutedEventArgs());
+            return null;
+        }
+        if (section is null && SectionButton.IsChecked != true)
+            return "There is no section yet: give section too, x, y or z.";
+        int axis = section switch { null => SectionAxis.SelectedIndex, "x" => 0, "y" => 1, "z" => 2, _ => -1 };
+        if (axis < 0)
+            return "A section is across x, y or z, or off.";
+        if (SectionSpan(axis) is not var (min, max))
+            return "There is nothing to cut across that axis.";
+        if (at is double level && (level < min || level > max))
+            return string.Create(CultureInfo.InvariantCulture, $"The section can be from {"XYZ"[axis]}{min:0.###} to {"XYZ"[axis]}{max:0.###}.");
+        SectionButton.IsChecked = true;
+        SectionAxis.SelectedIndex = axis;
+        if (at is double place)
+            SectionPosition.Value = (place - min) / (max - min);
+        else if (section is not null)
+            SectionPosition.Value = 0.5;
+        if (flip is bool other)
+            SectionReverse.IsChecked = other;
+        SectionChanged(this, new RoutedEventArgs());
+        return null;
+    }
+
+    private string SectionText()
+    {
+        int axis = SectionAxis.SelectedIndex;
+        if (SectionButton.IsChecked != true || SectionSpan(axis) is not var (min, max))
+            return "off";
+        return string.Create(CultureInfo.InvariantCulture,
+            $"at {"XYZ"[axis]}{min + (max - min) * SectionPosition.Value:0.###}{(SectionReverse.IsChecked == true ? ", flipped" : "")}");
+    }
+
+    private RemoteAnswer NotDrawn => RemoteAnswer.Fail(View.ActualWidth < 1 || View.ActualHeight < 1
+        ? "The 3D view of CutSight has no room in its window, so there is no picture. Make the window or the panel of Notepad++ larger."
+        : "The graphics card did not draw the 3D view, so there is no picture. Bring CutSight to the front and try again.");
 
     private RemoteAnswer PictureForTool(bool view)
     {

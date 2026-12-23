@@ -8,7 +8,9 @@
 G-code simulator for 3-axis milling and Sodick / Charmilles / Fanuc wire EDM (2 and 4 axes, taper), with live Notepad++ integration.
 
 [![License: GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-blue)](LICENSE)
+[![Windows build](https://github.com/movidiu64/CutSight/actions/workflows/windows.yml/badge.svg?branch=main)](https://github.com/movidiu64/CutSight/actions/workflows/windows.yml?query=branch%3Amain)
 [![Release](https://img.shields.io/github/v/release/movidiu64/CutSight)](https://github.com/movidiu64/CutSight/releases/latest)
+[![Downloads](https://img.shields.io/github/downloads/movidiu64/CutSight/total)](https://github.com/movidiu64/CutSight/releases)
 [![Buy me a coffee](https://img.shields.io/badge/Buy%20me%20a%20coffee-ovidiu64-FFDD00?logo=buymeacoffee&logoColor=black)](https://buymeacoffee.com/ovidiu64)
 
 </div>
@@ -23,6 +25,40 @@ CutSight shows what a CNC program will do while you edit it. Keep writing G-code
 > CutSight is a help for checking, not a proof. It comes without any warranty, and its author and contributors accept no liability for damage of any kind caused by errors in it or by wrong interpretation of a program, a manual or a result, to the extent the law allows (sections 15 and 16 of the [license](LICENSE)). Whoever runs a program is responsible for it.
 
 > **Status: early development.** Backplot, cutter compensation, material removal, tool models, comparison with an STL or another program, and Sodick, Charmilles and Fanuc wire simulation are available. Machine kinematics are still pending. See the [roadmap](docs/roadmap.md).
+
+## Quick start
+
+Choose one Windows x64 ZIP from [Releases](https://github.com/movidiu64/CutSight/releases).
+
+| Package | What you need |
+|---|---|
+| `CutSight-<version>-win-x64.zip` | Notepad++ x64 and the [.NET 10 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/10.0). Smallest download. |
+| `CutSight-<version>-plugin-portable-win-x64.zip` | Notepad++ x64. Includes the same viewer and .NET runtime as the full portable package. |
+| `CutSight-<version>-portable-win-x64.zip` | Includes portable Notepad++ x64, the plugin, viewer and .NET runtime. |
+
+**With an existing editor** close Notepad++ and copy the entire `CutSight` folder from either plugin ZIP into its `plugins` folder. Check that you have `plugins\CutSight\CutSight.dll` and `plugins\CutSight\viewer\CutSight.exe`. When switching packages, move the old CutSight folder out of `plugins` first to avoid mixing runtime files. Restart Notepad++.
+
+**With the full portable ZIP** unzip anywhere you can write and start `Notepad++\notepad++.exe`. No installation or admin rights are needed. See `PORTABLE.txt` in the ZIP.
+
+Open a program and click **CutSight** in the toolbar or **CutSight → CutSight viewer** in the menu. The viewer opens next to the text. Click the same button to hide it.
+
+Prefer a separate window (a second monitor, say)? Untick **CutSight → Dock viewer next to the text**. In its own window, **On top** (or T) keeps the viewer in front of every other window. The viewer also runs on its own: start `CutSight.exe` and open a file (Ctrl+O), or drag one onto it. With Notepad++ connected, a file opened in the viewer opens in Notepad++ too.
+
+CutSight speaks English and Romanian. It follows the language of Windows; **Settings** (the gear on the bar) has the choice, with the size of the texts and the direction of the mouse wheel.
+
+**Updates** are in the same card. Once a day at most, CutSight asks GitHub for the list of versions, and a dot on the gear says that there is a newer one; **Update and restart** downloads it, checks it and puts it in place of the old one, with the plugin of Notepad++ too (which is used after Notepad++ is started again). *Finished versions* or *Test builds* says which ones are offered. Nothing about you or your programs is sent, and the look at the start can be turned off.
+
+**Claude and other AI programs** on the same computer can use the open window, if you allow it in Settings: open a program, read its messages, measure the program and the stock, move the simulation and take pictures of it, but not change it. See [docs/ai-tools.md](docs/ai-tools.md).
+
+| In the 3D view | |
+|---|---|
+| Left drag | Orbit |
+| Right or middle drag, Shift + left drag | Pan |
+| Wheel | Zoom at the cursor |
+| Click a move | Go to its line in Notepad++ |
+| F · 1 · 2 · 3 · 4 | Fit toolpath and visible stock · Iso · Top · Front · Right |
+| Shift+F or Shift+click Fit | Frame the stock without distant retracts. Falls back to the full path if no stock is defined. |
+| Space · ← / → · Home / End · Esc | Play/pause · Previous/next move · Start/end · Hide the tool |
 
 ## Features
 
@@ -67,83 +103,19 @@ How far each control is checked. Every code is listed, with its source, in [docs
 | [Fanuc 0i-F / 31i-B milling](docs/controls/fanuc-mill.md) | **65 %** | 96 % | 10 | 8 | 6 | 2 | 1 |
 | [Fanuc wire EDM (ROBOCUT)](docs/controls/fanuc-wire.md) | **62 %** | 93 % | 8 | 0 | 0 | 5 | 1 |
 
-The Fanuc page lists mostly what CutSight simulates, so its Simulated share is not complete coverage. The figures come from `python tools/control_status.py`.
-
-Still to check:
-
-- **HEIDENHAIN**: a move with an undefined Q (the control does not make it; CutSight reads 0), and the older cycles G83 / G85, which are in the Cycle Programming manual (read as programs have them).
-- **Haas**: the way between the strokes in G150 pockets, and the G73 back-off between pecks (Setting 22, fixed at 0.5 mm here).
-- **Philips 432**: the G41 / G42 start-up and the G40 end at the intersection of the offset moves (drawn at right angles), the machine constants behind G73 A4= (factor or percentage, tool axis scaled or not) and I of G87 / G89.
-- **LinuxCNC**: the lead-in of G41 / G42 (drawn at right angles to the first move), the knots of G5.2 / G5.3 curves; the machine's own values (INI file, HAL, stored offsets) are not known.
-- **Fanuc**: the rules of `,C` / `,R` corners and the order in which GOTO looks for a block number, macro argument specification II (repeated I / J / K), the interference check between blocks further apart (No. 19625) and the circular angle check, G28 / G30 to the machine's reference position.
-- **Charmilles wire**: the D offsets are in the machine's table, so every D is drawn as half the wire (Ø0.25, or a (D0.30) comment) plus the gap; taper (A with G28–G30) against a program that ran, G38 / G39 at the start / end of the segment, and how the offset works with twist (G32) are not confirmed.
-- **Fanuc wire**: no operator's manual has been read yet; the page rests on a Fanuc patent and on programs that owners published. The side G51 / G52 lean to, G10 P R, numbers without a point and M15 are to be checked.
-- **Sodick wire**: numbers without a point in metric (the Mark 25 manual gives only 4-place inch), the G148–G749 machine settings and the other FLAG words are not in the manuals; the way G141 / G142 blocks are written (`XY : XY`) is not checked against the manual; the full LN2W programming manual is still to be found.
-
-## Quick start
-
-Choose one Windows x64 ZIP from [Releases](https://github.com/movidiu64/CutSight/releases).
-
-| Package | What you need |
-|---|---|
-| `CutSight-<version>-win-x64.zip` | Notepad++ x64 and the [.NET 10 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/10.0). Smallest download. |
-| `CutSight-<version>-plugin-portable-win-x64.zip` | Notepad++ x64. Includes the same viewer and .NET runtime as the full portable package. |
-| `CutSight-<version>-portable-win-x64.zip` | Includes portable Notepad++ x64, the plugin, viewer and .NET runtime. |
-
-**With an existing editor** close Notepad++ and copy the entire `CutSight` folder from either plugin ZIP into its `plugins` folder. Check that you have `plugins\CutSight\CutSight.dll` and `plugins\CutSight\viewer\CutSight.exe`. When switching packages, move the old CutSight folder out of `plugins` first to avoid mixing runtime files. Restart Notepad++.
-
-**With the full portable ZIP** unzip anywhere you can write and start `Notepad++\notepad++.exe`. No installation or admin rights are needed. See `PORTABLE.txt` in the ZIP.
-
-Open a program and click **CutSight** in the toolbar or **CutSight → CutSight viewer** in the menu. The viewer opens next to the text. Click the same button to hide it.
-
-Prefer a separate window (a second monitor, say)? Untick **CutSight → Dock viewer next to the text**. In its own window, **On top** (or T) keeps the viewer in front of every other window. The viewer also runs on its own: start `CutSight.exe` and open a file (Ctrl+O), or drag one onto it. With Notepad++ connected, a file opened in the viewer opens in Notepad++ too.
-
-CutSight speaks English and Romanian. It follows the language of Windows; **Settings** (the gear on the bar) has the choice, with the size of the texts and the direction of the mouse wheel.
-
-**Updates** are in the same card. Once a day at most, CutSight asks GitHub for the list of versions, and a dot on the gear says that there is a newer one; **Update and restart** downloads it, checks it and puts it in place of the old one, with the plugin of Notepad++ too (which is used after Notepad++ is started again). *Finished versions* or *Test builds* says which ones are offered. Nothing about you or your programs is sent, and the look at the start can be turned off.
-
-**Claude and other AI programs** on the same computer can use the open window, if you allow it in Settings: open a program, read its messages, move the simulation and take pictures of it, but not change it. See [docs/ai-tools.md](docs/ai-tools.md).
-
-| In the 3D view | |
-|---|---|
-| Left drag | Orbit |
-| Right or middle drag, Shift + left drag | Pan |
-| Wheel | Zoom at the cursor |
-| Click a move | Go to its line in Notepad++ |
-| F · 1 · 2 · 3 · 4 | Fit toolpath and visible stock · Iso · Top · Front · Right |
-| Shift+F or Shift+click Fit | Frame the stock without distant retracts. Falls back to the full path if no stock is defined. |
-| Space · ← / → · Home / End · Esc | Play/pause · Previous/next move · Start/end · Hide the tool |
+The Fanuc page lists mostly what CutSight simulates, so its Simulated share is not complete coverage. The figures come from `python tools/control_status.py`. What is still to be checked, and how you can help with it, is in [docs/controls](docs/controls/README.md#still-to-check).
 
 ## Documentation
 
 - [Architecture](docs/architecture.md): the parts and how they talk.
 - [Bridge protocol](docs/bridge-protocol.md): the messages between Notepad++ and the viewer.
 - [CutSight for AI programs](docs/ai-tools.md): how Claude and others use the open window (MCP).
+- [Settings in the program](docs/settings-in-comments.md): stock, tools and offsets in `CUTSIGHT` comments.
+- [Controls](docs/controls/README.md): what each code does, from which source, and what is still to be checked.
+- [Building](docs/building.md): build, tests, tools, translations.
 - [Roadmap](docs/roadmap.md): what comes next.
 
 The [changelog](CHANGELOG.md) lists what changed in each version.
-
-## Development
-
-| Part | Stack |
-|---|---|
-| `src/CutSight.Core` | C# / .NET 10: interpreter, geometry, bridge protocol (no UI) |
-| `src/CutSight.App` | WPF + OpenTK (GLWpfControl), OpenGL 3.3 |
-| `src/CutSight.NppBridge` | C++17 Notepad++ plugin, CMake, no dependencies |
-| `tests/CutSight.Core.Tests` | xUnit |
-
-Requirements: .NET 10 SDK, Visual Studio 2022 (17.12+) or newer with the C++ workload, CMake 3.20+.
-
-```sh
-dotnet test tests/CutSight.Core.Tests
-dotnet run --project src/CutSight.App -- samples/mill-3axis-pocket-profile.nc
-
-cmake -S src/CutSight.NppBridge -B build-npp -A x64
-cmake --build build-npp --config Release
-ctest --test-dir build-npp -C Release
-```
-
-To try the plugin, copy `build-npp/Release/CutSight.dll` to `plugins\CutSight\CutSight.dll` in a Notepad++ (a portable copy is handy) and the published viewer to `plugins\CutSight\viewer\`.
 
 ## Support
 
@@ -162,5 +134,7 @@ Both portable packages include the .NET runtime (MIT). The full package also inc
 The connection for AI programs uses the [MCP C# SDK](https://github.com/modelcontextprotocol/csharp-sdk) (Apache-2.0).
 
 The Notepad++ plugin is compiled against headers from [Notepad++](https://github.com/notepad-plus-plus/notepad-plus-plus) (GPL-3.0) and [Scintilla](https://www.scintilla.org/) (Scintilla license); see `src/CutSight.NppBridge/third_party`.
+
+CutSight is an independent project, not made or endorsed by any maker of controls or machines, nor by Notepad++. Their names are trademarks of their owners and are used only to say which programs CutSight reads.
 
 © 2026 Ovidiu ([movidiu64](https://github.com/movidiu64))

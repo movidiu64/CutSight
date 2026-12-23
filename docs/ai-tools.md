@@ -1,6 +1,6 @@
 # CutSight for AI programs (MCP)
 
-An AI program on the same computer, such as Claude Desktop or Claude Code, can use the CutSight window that is open: open a program, read its messages, move the simulation to a line, turn the part and take a picture. It does so through the [Model Context Protocol](https://modelcontextprotocol.io), which many of these programs know.
+An AI program on the same computer, such as Claude Desktop or Claude Code, can use the CutSight window that is open: open a program, read its messages, move the simulation to a line, measure the program and the stock, turn the part and take a picture. It does so through the [Model Context Protocol](https://modelcontextprotocol.io), which many of these programs know.
 
 ## Turn it on
 
@@ -31,7 +31,11 @@ An AI program on the same computer, such as Claude Desktop or Claude Code, can u
 | `program_lines` | The text of the program, also what is not saved yet in Notepad++ |
 | `operations` | The operations with tool, lines, time and lengths |
 | `simulate` | Puts the tool at a line, a time, the start or the end, or one move further or back |
-| `show` | The view (top, front, …), direction, zoom, stock on or off |
+| `show` | The view (top, front, …), direction, zoom, stock on or off, a section across X, Y or Z, the path of one operation only |
+| `measure_program` | What a line describes: start, end, length, angle, radius, diameter, centre; or the distance between two lines |
+| `holes` | Where a tool goes straight down: X, Y, depth, and each tool that goes there |
+| `measure_stock` | The stock at X, Y: its height and depth there, the width of the pocket, slot or wall, the diameter of a round hole or boss |
+| `compare` | The stock against a part (STL) or the stock of another program: how much is the same, too deep or left, and the worst places |
 | `screenshot` | A picture of the CutSight window or of the 3D view, and of nothing else on the screen |
 
 Lines are counted from 1 and lengths are millimetres, also for inch programs.
@@ -39,7 +43,7 @@ Lines are counted from 1 and lengths are millimetres, also for inch programs.
 ## What it cannot do
 
 - It cannot change a program or write a file. Changes stay with you, in Notepad++.
-- `open_program` takes only files that are NC programs by their name (`.nc`, `.iso`, `.h`, …, or a number such as `O1001`), on a drive of this computer.
+- `open_program` takes only files that are NC programs by their name (`.nc`, `.iso`, `.h`, …, or a number such as `O1001`), on a drive of this computer. `compare` takes `.stl` files too.
 - Nothing listens on the network. The AI program starts `CutSight.exe --mcp` itself and talks to it directly; that process reaches the window through a named pipe that only programs of the same Windows user can open.
 
 **What it reads leaves the computer if the AI does.** CutSight sends nothing by itself, but an AI program passes messages, lines and pictures on to its service. Leave this off for programs that must not get there.

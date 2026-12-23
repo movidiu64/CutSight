@@ -19,17 +19,27 @@ public partial class ViewerControl
     {
         bool on = SectionButton.IsChecked == true;
         SectionBar.Visibility = on ? Visibility.Visible : Visibility.Collapsed;
-        var bounds = _toolpath.Bounds;
-        if (StockCheck.IsChecked == true && _stock is { } stock)
-            bounds = bounds.Union(new Bounds3(stock.Min, stock.Max));
         int axis = SectionAxis.SelectedIndex;
-        double Coordinate(Vec3 p) => axis switch { 0 => p.X, 1 => p.Y, _ => p.Z };
-        double min = Coordinate(bounds.Min), max = Coordinate(bounds.Max);
-        bool valid = on && !bounds.IsEmpty && max > min;
+        var span = SectionSpan(axis);
+        bool valid = on && span is not null;
+        var (min, max) = span ?? default;
         SectionPosition.IsEnabled = valid;
         double level = valid ? min + (max - min) * SectionPosition.Value : 0;
         SectionValue.Text = valid ? $"{L(level)} {UnitName}" : T("No span");
         _renderer.SetSection(valid ? axis : -1, level, SectionReverse.IsChecked == true);
+    }
+
+    /// <summary>From where to where the section can go along an axis (0 X, 1 Y, 2 Z): over the path and the stock shown.</summary>
+    private (double Min, double Max)? SectionSpan(int axis)
+    {
+        var bounds = _toolpath.Bounds;
+        if (StockCheck.IsChecked == true && _stock is { } stock)
+            bounds = bounds.Union(new Bounds3(stock.Min, stock.Max));
+        if (bounds.IsEmpty)
+            return null;
+        double Coordinate(Vec3 p) => axis switch { 0 => p.X, 1 => p.Y, _ => p.Z };
+        double min = Coordinate(bounds.Min), max = Coordinate(bounds.Max);
+        return max > min ? (min, max) : null;
     }
 
     private (float Yaw, float Pitch)? _cubeView;
