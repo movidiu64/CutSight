@@ -22,6 +22,7 @@ internal sealed class OperationStrip : FrameworkElement
         {
             _slider = slider;
             slider.Loaded += (_, _) => InvalidateVisual();
+            slider.SizeChanged += (_, _) => InvalidateVisual(); // this one may be drawn before the slider has its new size
         }
         InvalidateVisual();
     }
