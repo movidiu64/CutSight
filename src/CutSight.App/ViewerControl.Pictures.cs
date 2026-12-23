@@ -191,7 +191,10 @@ public partial class ViewerControl
             if (OperationsList.Items.Count > 0)
             {
                 OperationEdit_Click(new Button { Tag = OperationsList.Items[0] }, new RoutedEventArgs());
-                await Task.Delay(300);
+                ToolPopup.IsOpen = false; // that button is in no window: at the list instead
+                ToolPopup.PlacementTarget = OperationsList;
+                ToolPopup.IsOpen = true;
+                await Task.Delay(500);
                 ToolEditStickOut.Text = "55";
                 await File.WriteAllBytesAsync(Path.Combine(folder, "card-tool.png"), Png(PictureOf((FrameworkElement)ToolPopup.Child)));
                 ToolEditSave_Click(this, new RoutedEventArgs());
