@@ -130,9 +130,10 @@ wire leaning with taper in the stock, comparison with an STL part, error / warni
 
 **NC tools (editing)**
 - ✅ Renumber / remove N, R ↔ IJK, shift of the origin, each with a preview, a check that the path stays the same, and undo.
-- ☆ Tidy spacing.
-- · Mirror, rotate, scale, G90 ↔ G91, mm ↔ inch, reverse a contour: only on programs read completely, refused when
-  macros, cycles or compensation make the result uncertain (a mirror also swaps climb and conventional milling).
+- ✅ Tidy spacing; mirror, rotate and scale in X and Y, refused when a variable, a cycle or a turned zero makes the
+  result uncertain (a mirror also swaps climb and conventional milling).
+- ✅ G90 ↔ G91, mm ↔ inch, for milling programs without subprograms (G90 / G91) or variables.
+- · Reverse a contour.
 - · Extract one operation to a new document.
 
 **Precision and speed**
@@ -146,9 +147,8 @@ wire leaning with taper in the stock, comparison with an STL part, error / warni
 - ✅ Tools for AI programs on the same computer (MCP): see [ai-tools.md](ai-tools.md).
 - ✅ Tools for AI programs that answer in numbers: sizes on the program and on the stock, holes, the comparison with a part or another program; and for the view, a section and one operation only.
 - ✅ Setup sheet (PDF): picture, stock, tools, operations or wire passes, time, open problems.
-- · The operations on the time slider: a piece in the colour of each, tool changes marked, name, tool and time under the mouse.
-- · A warning for cutting with the spindle stopped, turning the wrong way for the tool, or without S.
-- A warning for an operation that cuts nothing, such as a finishing pass that stays at the top of the stock.
+- ✅ The operations on the time slider: a piece in the colour of each, tool changes marked, name, tool and time under the mouse.
+- ✅ A warning for cutting with the spindle stopped, counter-clockwise (M04) or without S, and for an operation that stays above the material.
 - · Travel limits of the machine (X, Y, Z from the work offset): a program that does not fit is named with its line.
 - · A short list of what was checked for a program (rapids, holder, fixture, spindle, travel): in order, with problems, or not checked and why.
 - · Click on a machined surface → the line and tool that made it (time travel); time heatmap; geometry search (all Ø12

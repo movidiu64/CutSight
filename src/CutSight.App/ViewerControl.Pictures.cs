@@ -91,12 +91,16 @@ public partial class ViewerControl
         foreach (var tool in Enum.GetValues<EditTool>())
         {
             EditCard.Open(tool);
+            EditCard.RotateAngle.Text = "30"; // so that there is something to see
+            EditCard.ScaleFactor.Text = "2";
             UpdateEditCard();
             await Task.Delay(1500);
             await Save(EditCard, "edit-" + tool.ToString().ToLowerInvariant());
         }
         EditCard.Close();
         await File.WriteAllTextAsync(Path.Combine(folder, "tools.txt"), await TryTools());
+        TimeSlider.Value = TimeSlider.Maximum * 0.55;
+        await Save(SimBar, "time-bar");
         _settings.InterfaceScale = 1.3;
         ApplyScale();
         await Save(this, "viewer-130");

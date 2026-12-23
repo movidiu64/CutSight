@@ -15,6 +15,51 @@
         <SolidColorBrush x:Key="BarPressed" Color="#40FFFFFF" />
         <SolidColorBrush x:Key="BarChecked" Color="#663A8EE6" />
         <SolidColorBrush x:Key="BarCheckedBorder" Color="#AA5AA8FF" />
+        <!-- The time slider: only its handle, narrow so that short operations are seen beside it, with a dark edge
+             that keeps it apart from any colour. The bar behind it is the OperationStrip. -->
+        <Style x:Key="TimeSliderSide" TargetType="RepeatButton">
+            <Setter Property="Focusable" Value="False" />
+            <Setter Property="IsTabStop" Value="False" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="RepeatButton">
+                        <Border Background="Transparent" />
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <ControlTemplate x:Key="TimeSliderTemplate" TargetType="Slider">
+            <Grid Background="Transparent">
+                <Track x:Name="PART_Track">
+                    <Track.DecreaseRepeatButton>
+                        <RepeatButton Command="Slider.DecreaseLarge" Style="{StaticResource TimeSliderSide}" />
+                    </Track.DecreaseRepeatButton>
+                    <Track.IncreaseRepeatButton>
+                        <RepeatButton Command="Slider.IncreaseLarge" Style="{StaticResource TimeSliderSide}" />
+                    </Track.IncreaseRepeatButton>
+                    <Track.Thumb>
+                        <Thumb x:Name="Handle" Width="14" Focusable="False">
+                            <Thumb.Template>
+                                <ControlTemplate TargetType="Thumb">
+                                    <Grid Background="Transparent">
+                                        <Border x:Name="Pill" Width="8" Height="22" CornerRadius="4" Background="#FFFFFF"
+                                                BorderBrush="#1C2129" BorderThickness="2" />
+                                    </Grid>
+                                    <ControlTemplate.Triggers>
+                                        <Trigger Property="IsMouseOver" Value="True">
+                                            <Setter TargetName="Pill" Property="Width" Value="10" />
+                                        </Trigger>
+                                        <Trigger Property="IsDragging" Value="True">
+                                            <Setter TargetName="Pill" Property="Width" Value="10" />
+                                        </Trigger>
+                                    </ControlTemplate.Triggers>
+                                </ControlTemplate>
+                            </Thumb.Template>
+                        </Thumb>
+                    </Track.Thumb>
+                </Track>
+            </Grid>
+        </ControlTemplate>
         <Style x:Key="BarButtonBase" TargetType="ButtonBase">
             <Setter Property="Foreground" Value="#F2F2F2" />
             <Setter Property="Background" Value="Transparent" />
@@ -211,8 +256,15 @@
                     </StackPanel>
                     <TextBlock x:Name="SimClock" DockPanel.Dock="Right" Margin="10,0,4,0" VerticalAlignment="Center"
                                FontFamily="Consolas" Text="00:00 / 00:00" />
-                    <Slider x:Name="TimeSlider" Minimum="0" Maximum="1" Margin="6,0" VerticalAlignment="Center"
-                            IsMoveToPointEnabled="True" ValueChanged="TimeSlider_ValueChanged" />
+                    <!-- No least width: on a narrow view the bar gets shorter, its end is not cut off. -->
+                    <Grid Margin="6,0" ClipToBounds="True" Background="Transparent">
+                        <!-- The bar itself: the operations, each in the colour of its tool, as long as it takes. -->
+                        <local:OperationStrip x:Name="TimeStrip" Height="10" VerticalAlignment="Center" IsHitTestVisible="False" />
+                        <Slider x:Name="TimeSlider" Minimum="0" Maximum="1" MinWidth="0" Height="26" VerticalAlignment="Center"
+                                Template="{StaticResource TimeSliderTemplate}"
+                                IsMoveToPointEnabled="True" ValueChanged="TimeSlider_ValueChanged"
+                                MouseMove="TimeSlider_MouseMove" MouseLeave="TimeSlider_MouseLeave" />
+                    </Grid>
                 </DockPanel>
             </Border>
 
@@ -247,19 +299,25 @@
                                 </StackPanel>
                             </StackPanel>
                         </Button>
-                        <Button x:Name="EditMenuButton" Style="{StaticResource BarButton}" Click="BarMenu_Click" ToolTip="{l:T 'Change the program: line numbers, arcs, origin. Every change is shown first and checked: the tool path stays the same.'}">
+                        <Button x:Name="EditMenuButton" Style="{StaticResource BarButton}" Click="BarMenu_Click" ToolTip="{l:T 'Change the program: numbers, spaces, arcs, G90 / G91, units, origin, mirror, rotate, scale. Every change is shown first, and its path is checked move by move.'}">
                             <Button.ContextMenu>
                                 <ContextMenu Style="{StaticResource BarMenuStyle}">
-                                    <MenuItem Style="{StaticResource BarMenuHeader}" Header="{l:T 'Line numbers'}" />
+                                    <MenuItem Style="{StaticResource BarMenuHeader}" Header="{l:T 'Lines'}" />
                                     <MenuItem Style="{StaticResource BarMenuItem}" Header="{l:T 'Number the lines…'}" local:BarMenu.Icon="{StaticResource IconNumber}" local:BarMenu.Detail="{l:T 'N10, N20… · jumps follow'}" Tag="Number" Click="EditItem_Click" />
                                     <MenuItem Style="{StaticResource BarMenuItem}" Header="{l:T 'Remove the numbers'}" local:BarMenu.Icon="{StaticResource IconUnnumber}" local:BarMenu.Detail="{l:T 'Kept where a jump goes'}" Tag="RemoveNumbers" Click="EditItem_Click" />
+                                    <MenuItem Style="{StaticResource BarMenuItem}" Header="{l:T 'Tidy the spaces…'}" local:BarMenu.Icon="{StaticResource IconSpaces}" local:BarMenu.Detail="{l:T 'One between words, or none'}" Tag="Spaces" Click="EditItem_Click" />
                                     <Separator Style="{StaticResource BarMenuSeparator}" />
-                                    <MenuItem Style="{StaticResource BarMenuHeader}" Header="{l:T 'Arcs'}" />
+                                    <MenuItem Style="{StaticResource BarMenuHeader}" Header="{l:T 'Way of writing'}" />
                                     <MenuItem Style="{StaticResource BarMenuItem}" Header="{l:T 'R to I J K'}" local:BarMenu.Icon="{StaticResource IconArcCentre}" local:BarMenu.Detail="{l:T 'Radius replaced by the centre'}" Tag="ToCentres" Click="EditItem_Click" />
                                     <MenuItem Style="{StaticResource BarMenuItem}" Header="{l:T 'I J K to R'}" local:BarMenu.Icon="{StaticResource IconArcRadius}" local:BarMenu.Detail="{l:T 'Centre replaced by the radius'}" Tag="ToRadius" Click="EditItem_Click" />
+                                    <MenuItem Style="{StaticResource BarMenuItem}" Header="{l:T 'G90 and G91…'}" local:BarMenu.Icon="{StaticResource IconDistances}" local:BarMenu.Detail="{l:T 'Places to distances, or back'}" Tag="Distances" Click="EditItem_Click" />
+                                    <MenuItem Style="{StaticResource BarMenuItem}" Header="{l:T 'mm and inch'}" local:BarMenu.Icon="{StaticResource IconUnits}" local:BarMenu.Detail="{l:T 'G21 to G20, or back'}" Tag="Units" Click="EditItem_Click" />
                                     <Separator Style="{StaticResource BarMenuSeparator}" />
                                     <MenuItem Style="{StaticResource BarMenuHeader}" Header="{l:T 'Position'}" />
                                     <MenuItem Style="{StaticResource BarMenuItem}" Header="{l:T 'Shift the origin…'}" local:BarMenu.Icon="{StaticResource IconShift}" local:BarMenu.Detail="{l:T 'Adds a distance in X, Y, Z'}" Tag="Shift" Click="EditItem_Click" />
+                                    <MenuItem Style="{StaticResource BarMenuItem}" Header="{l:T 'Mirror…'}" local:BarMenu.Icon="{StaticResource IconMirror}" local:BarMenu.Detail="{l:T 'X or Y changes its sign'}" Tag="Mirror" Click="EditItem_Click" />
+                                    <MenuItem Style="{StaticResource BarMenuItem}" Header="{l:T 'Rotate…'}" local:BarMenu.Icon="{StaticResource IconRotate}" local:BarMenu.Detail="{l:T 'By an angle about the zero'}" Tag="Rotate" Click="EditItem_Click" />
+                                    <MenuItem Style="{StaticResource BarMenuItem}" Header="{l:T 'Scale…'}" local:BarMenu.Icon="{StaticResource IconScale}" local:BarMenu.Detail="{l:T 'Larger or smaller in X and Y'}" Tag="Scale" Click="EditItem_Click" />
                                 </ContextMenu>
                             </Button.ContextMenu>
                             <StackPanel>

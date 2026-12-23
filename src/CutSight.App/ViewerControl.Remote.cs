@@ -290,7 +290,7 @@ public partial class ViewerControl
     {
         var (first, last) = Core.Toolpaths.Operation.LinesOf(_toolpath.Operations, i, _toolpath.ProgrammedMoves);
         var tool = _toolpath.Tools.GetValueOrDefault(operation.Tool);
-        double seconds = operation.FirstMove < 0 ? 0 : _timeline.StartOf(operation.LastMove + 1) - (operation.FirstMove == 0 ? 0 : _timeline.StartOf(operation.FirstMove));
+        var (start, end) = _timeline.SpanOf(operation);
         return (JsonNode)new JsonObject
         {
             ["number"] = operation.Number,
@@ -300,7 +300,7 @@ public partial class ViewerControl
             ["comment"] = tool?.Description,
             ["firstLine"] = first + 1,
             ["lastLine"] = last + 1,
-            ["seconds"] = Round(seconds),
+            ["seconds"] = Round(end - start),
             ["feedMm"] = Round(operation.FeedLength),
             ["rapidMm"] = Round(operation.RapidLength),
             ["hidden"] = _renderer.HiddenOperations.Contains(operation.Number),

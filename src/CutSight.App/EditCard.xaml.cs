@@ -10,7 +10,7 @@ using CutSight.Core.Geometry;
 namespace CutSight.App;
 
 /// <summary>The tools of the Edit menu.</summary>
-public enum EditTool { Number, RemoveNumbers, ToCentres, ToRadius, Shift }
+public enum EditTool { Number, RemoveNumbers, Spaces, ToCentres, ToRadius, Distances, Units, Shift, Mirror, Rotate, Scale }
 
 /// <summary>
 /// One editing tool: its settings, the lines it would change (as they are, as they would be) and why some stay.
@@ -53,16 +53,24 @@ public partial class EditCard : UserControl
             EditTool.RemoveNumbers => "IconUnnumber",
             EditTool.ToCentres => "IconArcCentre",
             EditTool.ToRadius => "IconArcRadius",
+            EditTool.Spaces => "IconSpaces",
+            EditTool.Distances => "IconDistances",
+            EditTool.Units => "IconUnits",
+            EditTool.Mirror => "IconMirror",
+            EditTool.Rotate => "IconRotate",
+            EditTool.Scale => "IconScale",
             _ => "IconShift",
         });
-        NumberOptions.Visibility = tool == EditTool.Number ? Visibility.Visible : Visibility.Collapsed;
-        ShiftOptions.Visibility = tool == EditTool.Shift ? Visibility.Visible : Visibility.Collapsed;
-        if (tool == EditTool.Shift)
-            ShiftX.Text = ShiftY.Text = ShiftZ.Text = "0"; // a shift is not done twice by mistake
+        foreach (var (panel, of) in new (WrapPanel, EditTool)[] { (NumberOptions, EditTool.Number), (SpaceOptions, EditTool.Spaces), (DistanceOptions, EditTool.Distances), (ShiftOptions, EditTool.Shift),
+                     (MirrorOptions, EditTool.Mirror), (RotateOptions, EditTool.Rotate), (ScaleOptions, EditTool.Scale) })
+            panel.Visibility = tool == of ? Visibility.Visible : Visibility.Collapsed;
+        // A change of the path is not done twice by mistake.
+        ShiftX.Text = ShiftY.Text = ShiftZ.Text = RotateAngle.Text = "0";
+        ScaleFactor.Text = "1";
         _loading = false;
         Working();
         Visibility = Visibility.Visible;
-        var first = tool switch { EditTool.Number => NumberStart, EditTool.Shift => ShiftX, _ => null };
+        var first = tool switch { EditTool.Number => NumberStart, EditTool.Shift => ShiftX, EditTool.Rotate => RotateAngle, EditTool.Scale => ScaleFactor, _ => null };
         Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Input, () =>
         {
             if (first is null)
@@ -90,6 +98,12 @@ public partial class EditCard : UserControl
             EditTool.RemoveNumbers => "Remove the line numbers",
             EditTool.ToCentres => "Arcs with R to I J K",
             EditTool.ToRadius => "Arcs with I J K to R",
+            EditTool.Spaces => "Tidy the spaces",
+            EditTool.Distances => "Places and distances (G90 / G91)",
+            EditTool.Units => "Millimetres and inches",
+            EditTool.Mirror => "Mirror the program",
+            EditTool.Rotate => "Rotate the program",
+            EditTool.Scale => "Scale the program",
             _ => "Shift the origin",
         };
         LocalText hint = Tool switch
@@ -98,6 +112,12 @@ public partial class EditCard : UserControl
             EditTool.RemoveNumbers => "A number that something jumps to stays.",
             EditTool.ToCentres => "The radius is replaced by the centre of the arc.",
             EditTool.ToRadius => "The centre is replaced by the radius. Half and full circles keep their centre: a radius does not hold them safely.",
+            EditTool.Spaces => "Comments, macros and lines with a formula are left as they are.",
+            EditTool.Distances => "Drilling cycles and lines after a tool change stay as they are; G90 and G91 are written where the way changes.",
+            EditTool.Units => "G21 becomes G20, or back. Lengths, feeds and the tool sizes in comments follow. The offsets on the control are not touched.",
+            EditTool.Mirror => "About the zero of the program. Arcs run the other way and G41 becomes G42: climb milling becomes conventional.",
+            EditTool.Rotate => "About the zero of the program, in X and Y. Depths, tools and feeds stay.",
+            EditTool.Scale => "From the zero of the program, in X and Y only. Depths, tools and feeds stay.",
             _ => "Added to every absolute coordinate: with Z 5 the program runs 5 higher. Incremental moves and depths stay.",
         };
         (TitleText.Text, HintText.Text) = (title.Local, hint.Local);
@@ -138,6 +158,28 @@ public partial class EditCard : UserControl
                 return ArcForm.ToCentres;
             case EditTool.ToRadius:
                 return ArcForm.ToRadius;
+            case EditTool.Spaces:
+                bool blanks = SpaceKind.SelectedIndex == 0;
+                return (text, options) => Spacing.Run(text, blanks, options);
+            case EditTool.Distances:
+                return DistanceKind.SelectedIndex == 0 ? DistanceForm.ToIncremental : DistanceForm.ToAbsolute;
+            case EditTool.Units:
+                return UnitForm.Swap;
+            case EditTool.Mirror:
+                bool alongX = MirrorAxis.SelectedIndex == 0;
+                return (text, options) => PathTransform.Mirror(text, alongX, options);
+            case EditTool.Rotate:
+                if (!Read(RotateAngle, out double degrees))
+                    return Wrong("The angle must be a number.");
+                if (degrees % 360 == 0)
+                    return Wrong("Write the angle, in degrees.", Plain);
+                return (text, options) => PathTransform.Rotate(text, degrees, options);
+            case EditTool.Scale:
+                if (!Read(ScaleFactor, out double factor) || factor <= 0)
+                    return Wrong("The factor must be a number above 0.");
+                if (factor == 1)
+                    return Wrong("Write the factor: 1 changes nothing.", Plain);
+                return (text, options) => PathTransform.Scale(text, factor, options);
             default:
                 if (!Read(ShiftX, out double x) || !Read(ShiftY, out double y) || !Read(ShiftZ, out double z))
                     return Wrong("X, Y and Z must be numbers.");
@@ -190,7 +232,15 @@ public partial class EditCard : UserControl
         else
         {
             LocalText lines = $"{edit.Lines.Count} {edit.Lines.Count:line changes|lines change}";
-            LocalText path = Tool == EditTool.Shift ? "the path was compared move by move: the same, only shifted" : "the path was compared move by move: the same";
+            LocalText path = Tool switch
+            {
+                EditTool.Shift => "the path was compared move by move: the same, only shifted",
+                EditTool.Units => "the path was compared move by move: the same, but for the rounding",
+                EditTool.Mirror => "the path was compared move by move: the same, only mirrored",
+                EditTool.Rotate => "the path was compared move by move: the same, only turned",
+                EditTool.Scale => "the path was compared move by move: the same, only scaled",
+                _ => "the path was compared move by move: the same",
+            };
             Say($"{lines} · {path}", Plain);
         }
     }
@@ -233,7 +283,7 @@ public partial class EditCard : UserControl
 
     private void Card_PreviewKeyDown(object sender, KeyEventArgs e)
     {
-        if (e.Key == Key.Escape && !NumberLines.IsDropDownOpen)
+        if (e.Key == Key.Escape && !NumberLines.IsDropDownOpen && !SpaceKind.IsDropDownOpen && !MirrorAxis.IsDropDownOpen && !DistanceKind.IsDropDownOpen)
         {
             e.Handled = true;
             Close();

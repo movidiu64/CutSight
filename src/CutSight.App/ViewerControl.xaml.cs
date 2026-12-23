@@ -186,15 +186,15 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
         var rows = new List<OperationRow>(_toolpath.Operations.Count);
         foreach (var op in _toolpath.Operations)
         {
-            double seconds = op.FirstMove < 0 ? 0 : _timeline.StartOf(op.LastMove + 1)
-                - (op.FirstMove == 0 ? 0 : _timeline.StartOf(op.FirstMove));
+            var (start, end) = _timeline.SpanOf(op);
             var tool = _toolpath.Tools.GetValueOrDefault(op.Tool);
             if (tool is null && op.FirstMove >= 0)
                 tool = _toolpath.ToolFor(_toolpath.Moves[op.FirstMove]);
-            rows.Add(new OperationRow(op, tool, _renderer.ToolColour(op.Tool), seconds, _renderer.HiddenOperations.Contains(op.Number),
+            rows.Add(new OperationRow(op, tool, _renderer.ToolColour(op.Tool), end - start, _renderer.HiddenOperations.Contains(op.Number),
                 !_toolpath.IsWireEdm && InToolTable(op.Tool), _toolpath.InchUnits, _toolpath.WireRegister(op.Tool)));
         }
         OperationsList.ItemsSource = rows;
+        TimeStrip.Show(rows.Select(r => (_timeline.SpanOf(r.Operation), (Brush)r.Brush, r.Hidden)), TimeSlider);
         int hidden = rows.Count(r => r.Hidden);
         OpsHeader.Text = rows.Count == 0 ? T("Operations") : hidden > 0 ? T($"Operations ({rows.Count - hidden} of {rows.Count})") : T($"Operations ({rows.Count})");
         OpsPillText.Text = rows.Count == 0 ? T("Operations") : T($"{rows.Count} {rows.Count:operation|operations}");
@@ -1009,8 +1009,9 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
             _lastStockRun = run;
             var (map, collisions) = (run.Result, run.Collisions);
             _finalStock = map;
-            var messages = collisions.Select(DescribeCollision).ToList();
-            if (!StockIsManual && !toolpath.IsWireEdm && (StockIsFitted || StockBox.FromProgram(toolpath) is null) && collisions.Any(c => c.Kind == CollisionKind.Rapid))
+            bool estimated = StockIsEstimated(toolpath);
+            List<Diagnostic> messages = [.. collisions.Select(DescribeCollision), .. CutCheck.Find(run, estimated)];
+            if (estimated && !toolpath.IsWireEdm && collisions.Any(c => c.Kind == CollisionKind.Rapid))
             {
                 messages.Insert(0, new Diagnostic(collisions.First(c => c.Kind == CollisionKind.Rapid).Line,
                     DiagnosticSeverity.Info, $"Rapid checks use estimated stock with top Z{L(stock.Max.Z)} {UnitName}. Verify the actual blank in Stock setup."));
@@ -1023,6 +1024,9 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
         {
         }
     }
+
+    /// <summary>The stock is a guess from the path: neither the program nor the user gives it.</summary>
+    private bool StockIsEstimated(Toolpath toolpath) => !StockIsManual && (StockIsFitted || StockBox.FromProgram(toolpath) is null);
 
     private Diagnostic DescribeCollision(Collision c)
     {
@@ -1992,6 +1996,26 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
         _simTime = e.NewValue;
         ApplySimulation(fromSlider: true);
     }
+
+    private readonly ToolTip _timeTip = new() { Placement = System.Windows.Controls.Primitives.PlacementMode.Top, IsHitTestVisible = false };
+
+    /// <summary>Over the time bar: the operation there, its tool and time, the moment and the line of the program.</summary>
+    private void TimeSlider_MouseMove(object sender, MouseEventArgs e)
+    {
+        if (OperationStrip.TrackOf(TimeSlider) is not { } track || _toolpath.Moves.Count == 0)
+            return;
+        double seconds = Math.Clamp(track.ValueFromPoint(e.GetPosition(track)), 0, _timeline.TotalSeconds);
+        if (!double.IsFinite(seconds) || _timeline.OperationAt(seconds) is not { } operation
+            || OperationsList.Items.OfType<OperationRow>().FirstOrDefault(r => r.Operation == operation) is not { } row)
+            return;
+        int line = _toolpath.Moves[Math.Max(0, _timeline.Locate(seconds).MoveIndex)].Line + 1;
+        _timeTip.Content = $"{row.Title}\n{row.Detail} · {row.Time}\n" + T($"Here: {ToolpathTimeline.FormatDuration(TimeSpan.FromSeconds(Math.Min(seconds, 1e9)))}, line {line}");
+        _timeTip.PlacementTarget = TimeSlider;
+        _timeTip.HorizontalOffset = e.GetPosition(TimeSlider).X - _timeTip.ActualWidth / 2;
+        _timeTip.IsOpen = true;
+    }
+
+    private void TimeSlider_MouseLeave(object sender, MouseEventArgs e) => _timeTip.IsOpen = false;
 
     private void SpeedSlider_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
     {

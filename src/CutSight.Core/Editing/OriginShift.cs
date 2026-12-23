@@ -158,11 +158,11 @@ public static class OriginShift
     {
         double by = Along(shift, word.Groups["letter"].Value[0]);
         var value = word.Groups["value"];
-        return by == 0 ? word.Value : word.Value[..(value.Index - word.Index)] + Add(value.Value, by, dialect with { NumbersWithoutPointAreIncrements = false });
+        return by == 0 ? word.Value : word.Value[..(value.Index - word.Index)] + Add(value.Value, by, dialect with { NumbersWithoutPointAreIncrements = false }, inComment: true);
     }
 
     /// <summary>A number with something added, written the way it was: its sign, its digits after the point.</summary>
-    internal static string Add(string number, double by, Dialect dialect)
+    internal static string Add(string number, double by, Dialect dialect, bool inComment = false)
     {
         bool hasPoint = number.Contains('.'), plus = number.StartsWith('+');
         double value = double.Parse(number, NumberStyles.Float, CultureInfo.InvariantCulture);
@@ -172,7 +172,8 @@ public static class OriginShift
         double sum = (double)((decimal)value + (decimal)by);
         string text = sum.ToString("0." + new string('0', digits) + new string('#', Math.Max(0, 6 - digits)), CultureInfo.InvariantCulture);
         if (sum == 0) text = text.TrimStart('-');
-        if ((hasPoint || dialect.NumbersWithoutPointAreIncrements) && !text.Contains('.'))
+        // A 0 without a point says nothing of how the program writes numbers, and "X5" is 0.005 mm on some machines.
+        if ((hasPoint || dialect.NumbersWithoutPointAreIncrements || (value == 0 && sum != 0 && !inComment && !dialect.HeidenhainCycles)) && !text.Contains('.'))
             text += ".";
         return plus && sum >= 0 ? "+" + text : text;
     }

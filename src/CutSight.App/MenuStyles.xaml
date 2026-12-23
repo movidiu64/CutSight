@@ -11,6 +11,12 @@
     <Geometry x:Key="IconArcCentre">M1.5,13 A11,11 0 0 1 12.5,2 M10.2,12.7 L14.8,12.7 M12.5,10.4 L12.5,15</Geometry>
     <Geometry x:Key="IconArcRadius">M1.5,13 A11,11 0 0 1 12.5,2 M12.5,13 L5,5.5 M5,8.7 L5,5.5 L8.2,5.5</Geometry>
     <Geometry x:Key="IconShift">M2,7.5 L2,14 L8.5,14 M5.5,10.5 L13.5,2.5 M8.8,2.5 L13.5,2.5 L13.5,7.2</Geometry>
+    <Geometry x:Key="IconSpaces">M1.5,4 L1.5,12 M14.5,4 L14.5,12 M4.5,8 L11.5,8 M6.5,6 L4.5,8 L6.5,10 M9.5,6 L11.5,8 L9.5,10</Geometry>
+    <Geometry x:Key="IconDistances">M1.5,14.5 L1.5,10.5 M8,14.5 L8,10.5 M14.5,14.5 L14.5,10.5 M1.5,12.5 L14.5,12.5 M1.5,7 A3.3,4 0 0 1 8,7 A3.3,4 0 0 1 14.5,7</Geometry>
+    <Geometry x:Key="IconUnits">M1,5 L15,5 L15,11.5 L1,11.5 Z M4,5 L4,8 M6.8,5 L6.8,7 M9.5,5 L9.5,8 M12.3,5 L12.3,7</Geometry>
+    <Geometry x:Key="IconMirror">M8,1 L8,3.4 M8,5.2 L8,7.6 M8,9.4 L8,11.8 M8,13.6 L8,15 M5.5,3.5 L5.5,12.5 L1,12.5 Z M10.5,3.5 L10.5,12.5 L15,12.5 Z</Geometry>
+    <Geometry x:Key="IconRotate">M13.5,8 A5.5,5.5 0 1 1 8,2.5 L11.2,2.5 M8.8,0.2 L11.2,2.5 L8.8,4.8</Geometry>
+    <Geometry x:Key="IconScale">M1.5,8.5 L7.5,8.5 L7.5,14.5 L1.5,14.5 Z M1.5,5.5 L1.5,1.5 L14.5,1.5 L14.5,14.5 L10.5,14.5 M8.5,7.5 L12,4 M9.2,4 L12,4 L12,6.8</Geometry>
     <Geometry x:Key="IconContour">M1.5,13 L5,13 L5,8 C5,5 6.5,3.5 9.5,3.5 L14.5,3.5</Geometry>
     <Geometry x:Key="IconToolCentre">M12.5,8 A4.5,4.5 0 1 1 3.5,8 A4.5,4.5 0 1 1 12.5,8 M8,1 L8,15 M1,8 L15,8</Geometry>
     <Geometry x:Key="IconFacesBoth">M4,2 L14.5,2 L12,6 L1.5,6 Z M4,10 L14.5,10 L12,14 L1.5,14 Z</Geometry>

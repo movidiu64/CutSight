@@ -24,9 +24,17 @@ Meniul **Editare** din CutSight schimbă tot programul:
 |---|---|
 | **Numerotează liniile** | De la cât, din cât în cât, toate liniile sau doar cele cu număr. GOTO, M97 și M99 P se schimbă și ele. |
 | **Scoate numerele** | Un număr la care sare ceva rămâne. |
+| **Aranjează spațiile** | Un spațiu între cuvinte sau niciunul, pentru un program mai scurt. |
 | **R în I J K**, **I J K în R** | Felul în care sunt scrise arcele. |
+| **G90 și G91** | X Y Z ca distanțe în loc de poziții, sau invers. Ciclurile de găurire și primele mișcări după schimbarea sculei rămân. |
+| **mm și inch** | G21 în G20 sau invers, cu avansurile și mărimile sculelor din comentarii. Corecțiile din comandă rămân cum sunt. |
 | **Deplasează originea** | Adaugă o distanță pe X, Y, Z la fiecare coordonată absolută. |
+| **Oglindește** | X sau Y își schimbă semnul. Arcele merg în sens invers și G41 devine G42, deci frezarea în sensul avansului devine contra avansului. |
+| **Rotește** | Cu un unghi, în jurul zeroului programului; plus este invers acelor de ceas. |
+| **Scalează** | Mai mare sau mai mic în X și Y. Adâncimile, sculele și avansurile rămân. |
 
 <Image src={edit} alt="Scoaterea numerelor de linie: fiecare linie cum e și cum va fi, cu traseul comparat mișcare cu mișcare" />
 
 Vezi fiecare linie înainte și după. Programul schimbat este citit din nou, iar traseul lui comparat mișcare cu mișcare cu cel dinainte. **Aplică în Notepad++** face schimbarea; un singur <kbd>Ctrl</kbd> + <kbd>Z</kbd> o anulează toată, iar fișierul nu este salvat până nu îl salvezi tu.
+
+Un program care nu poate fi schimbat sigur este refuzat, cu linia și motivul: o coordonată dintr-o variabilă, un zero rotit chiar de program, o mișcare într-un plan înclinat.

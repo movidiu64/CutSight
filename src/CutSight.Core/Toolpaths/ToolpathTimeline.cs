@@ -46,6 +46,27 @@ public sealed class ToolpathTimeline
     /// <summary>Seconds from the program start to the start of a move.</summary>
     public double StartOf(int moveIndex) => _start[Math.Clamp(moveIndex, 0, _start.Length - 1)];
 
+    /// <summary>When an operation runs, in seconds from the program start; the first one has the waiting before its first move too.</summary>
+    public (double Start, double End) SpanOf(Operation operation)
+    {
+        if (operation.FirstMove < 0)
+            return default;
+        double end = StartOf(operation.LastMove + 1);
+        return (operation.FirstMove == 0 ? 0 : Math.Min(StartOf(operation.FirstMove), end), end);
+    }
+
+    /// <summary>The operation that runs at a moment; null when there are none.</summary>
+    public Operation? OperationAt(double seconds)
+    {
+        Operation? at = null;
+        foreach (var operation in _toolpath.Operations)
+        {
+            if (operation.FirstMove >= 0 && (at is null || SpanOf(operation).Start <= seconds))
+                at = operation;
+        }
+        return at;
+    }
+
     public TimelinePosition Locate(double seconds)
     {
         var moves = _toolpath.Moves;
