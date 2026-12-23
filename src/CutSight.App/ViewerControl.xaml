@@ -211,8 +211,9 @@
                     </StackPanel>
                     <TextBlock x:Name="SimClock" DockPanel.Dock="Right" Margin="10,0,4,0" VerticalAlignment="Center"
                                FontFamily="Consolas" Text="00:00 / 00:00" />
-                    <Grid Margin="6,0">
-                        <Slider x:Name="TimeSlider" Minimum="0" Maximum="1" VerticalAlignment="Center"
+                    <!-- No least width: on a narrow view the bar gets shorter, its end is not cut off. -->
+                    <Grid Margin="6,0" ClipToBounds="True">
+                        <Slider x:Name="TimeSlider" Minimum="0" Maximum="1" MinWidth="0" VerticalAlignment="Center"
                                 IsMoveToPointEnabled="True" ValueChanged="TimeSlider_ValueChanged"
                                 MouseMove="TimeSlider_MouseMove" MouseLeave="TimeSlider_MouseLeave" />
                         <!-- The operations, each in the colour of its tool, as long as it takes. -->
