@@ -37,6 +37,7 @@ internal abstract class PartWriter
                 case Step.Holes s: Holes(s); Height = 50; break;
                 case Step.Repeat s: Subprograms.Add([.. s.By.Select(p => Increment(p, s.Feed))]); Call(Subprograms.Count, s.Times); break;
                 case Step.Pocket s: Pocket(s); break;
+                case Step.Region s: Region(s); break;
                 case Step.Loop s: Loops++; Loop(s); break;
             }
         }
@@ -62,6 +63,11 @@ internal abstract class PartWriter
     protected abstract void Call(int subprogram, int times);
     protected abstract void Loop(Step.Loop s);
     protected virtual void Pocket(Step.Pocket s) => throw new NotSupportedException();
+    protected virtual void Region(Step.Region s) => throw new NotSupportedException();
+
+    /// <summary>The outline goes round counter-clockwise.</summary>
+    protected static bool IsCounterClockwise(Outline shape) =>
+        shape.Sides.Sum(s => s.From.X * s.To.Y - s.From.Y * s.To.X) > 0;
 }
 
 /// <summary>Fanuc; Haas and LinuxCNC change what they have otherwise.</summary>
@@ -168,6 +174,19 @@ internal sealed class HaasWriter : FanucWriter
     }
 
     /// <summary>A circle with G12 / G13, in passes with L or with one block for each depth; the others with G150.</summary>
+    protected override void Region(Step.Region s) => General(s.Inside, s.Shape.Sides, s.Depth, s.Infeed, (s.AlongX ? "J" : "I") + N(s.Beside * Radius), s.Finish, s.Feed);
+
+    private void General(P2 start, IReadOnlyList<Side> outline, double depth, double infeed, string step, double finish, double feed)
+    {
+        // The cutter is inside: left of an outline that goes round counter-clockwise.
+        string side = IsCounterClockwise(new Outline(outline, true, 0, default, default)) ? "G41" : "G42";
+        _outlines.AddRange(["O3000", $"G1 {XY(outline[0].From)}",
+            .. outline.Select(s => s.Center is { } c ? $"{(s.Ccw ? "G3" : "G2")} {XY(s.To)} R{N((s.From - c).Length)}" : $"G1 {XY(s.To)}"), "M99"]);
+        Add($"G10 L12 P1 R{N(Radius)}", $"G0 {XY(start)}", "G0 Z2.",
+            $"G150 P3000 Z{N(-depth)} Q{N(infeed)} R1. {step}{(finish > 0 ? $" K{N(finish)}" : "")} {side} D1 F{N(feed)}",
+            $"G40 G1 {XY(start)}", "G0 Z50.");
+    }
+
     protected override void Pocket(Step.Pocket s)
     {
         var (shape, step) = (s.Shape, N(s.Beside * Radius));
@@ -190,20 +209,20 @@ internal sealed class HaasWriter : FanucWriter
         // The outline from the middle of its lower side; the cutter is inside.
         double x = shape.Length / 2, y = shape.Width / 2, r = shape.Corner;
         (double X, double Y)[] corners = [(x, -y), (x, y), (-x, y), (-x, -y)];
-        var outline = new List<string> { $"G1 {XY(shape.At(0, -y))}" };
+        var outline = new List<Side>();
+        var at = shape.At(0, -y);
         for (int i = 0; i < 4; i++)
         {
             var (cx, cy) = corners[s.Climb ? i : 3 - i];
-            var (alongX, alongY) = (shape.At(cx - Math.Sign(cx) * r, cy), shape.At(cx, cy - Math.Sign(cy) * r));
-            bool fromX = i % 2 == 0;
-            outline.Add($"G1 {XY(fromX ? alongX : alongY)}");
-            outline.Add($"{(s.Climb ? "G3" : "G2")} {XY(fromX ? alongY : alongX)} R{N(r)}");
+            var (inX, inY) = (cx - Math.Sign(cx) * r, cy - Math.Sign(cy) * r);
+            var (before, after) = (shape.At(inX, cy), shape.At(cx, inY));
+            if (i % 2 == 1)
+                (before, after) = (after, before);
+            outline.Add(new Side(at, before, null, false));
+            outline.Add(new Side(before, at = after, shape.At(inX, inY), s.Climb));
         }
-        outline.Add($"G1 {XY(shape.At(0, -y))}");
-        _outlines.AddRange(["O3000", .. outline, "M99"]);
-        Add($"G10 L12 P1 R{N(Radius)}", "G0 Z2.",
-            $"G150 P3000 Z{N(-s.Depth)} Q{N(s.Infeed)} R1. {(s.Hold < 2 ? "I" : "J")}{step}{(s.Finish > 0 ? $" K{N(s.Finish)}" : "")} {(s.Climb ? "G41" : "G42")} D1 F{N(s.Feed)}",
-            $"G40 G1 {XY(shape.Center)}", "G0 Z50.");
+        outline.Add(new Side(at, shape.At(0, -y), null, false));
+        General(shape.Center, outline, s.Depth, s.Infeed, (s.Hold < 2 ? "I" : "J") + step, s.Finish, s.Feed);
     }
 }
 
@@ -329,6 +348,7 @@ internal class HeidenhainIsoWriter : PartWriter
         Add("G00 G40 G90 M30 *");
         for (int i = 0; i < Subprograms.Count; i++)
             Add([$"G98 L{i + 1} *", .. Subprograms[i], "G90 *", "G98 L0 *"]);
+        Add([.. ContourLabels(i => $"G98 L{i} *", "G98 L0 *")]);
         Add("N99999999 %PART G71 *");
     }
 
@@ -372,9 +392,8 @@ internal class HeidenhainIsoWriter : PartWriter
         var sides = s.Shape.Sides;
         Rapid(XY(s.Shape.Before));
         Rapid($"Z{V(s.Z)}");
-        Add($"G01 {(s.Shape.Left ? "G41" : "G42")} {XY(sides[0].From)} F{s.Feed} *");
-        foreach (var side in sides)
-            Add(side.Center is { } c ? $"{(side.Ccw ? "G03" : "G02")} {XY(side.To)} R{V((side.From - c).Length)} *" : $"G01 {XY(side.To)} *");
+        Add(CompensatedLine(s.Shape.Left, sides[0].From, s.Feed));
+        Add([.. sides.Select(SideOf)]);
         Add($"G01 G40 {XY(s.Shape.After)} *");
         Rapid("Z+50");
     }
@@ -423,6 +442,41 @@ internal class HeidenhainIsoWriter : PartWriter
         Rapid("Z+50");
     }
 
+    /// <summary>Cycles 14, 20 and 22, then 23 and 24 for what was left. The outline is a pocket and the circle an island by RL / RR and their direction.</summary>
+    protected override void Region(Step.Region s)
+    {
+        Contours(s.Island is null ? "1" : "2");
+        Definition(20, [(1, -s.Depth), (2, s.Beside), (3, s.Finish), (4, s.Finish / 2), (5, 0), (6, 2), (7, 50), (8, 0), (9, s.Climb ? 1 : -1)]);
+        Definition(22, [(10, -s.Infeed), (11, 150), (12, s.Feed), (18, 0), (19, 0), (208, 5000)]);
+        CallHere();
+        if (s.Finish > 0)
+        {
+            Definition(23, [(11, 150), (12, s.Feed), (208, 5000)]);
+            CallHere();
+            Definition(24, [(9, s.Climb ? 1 : -1), (10, -s.Infeed), (11, 150), (12, s.Feed), (14, 0)]);
+            CallHere();
+        }
+        Rapid("Z+50");
+        var circle = Enumerable.Range(0, 2).Select(i =>
+            new Side(s.Inside + new P2(i == 0 ? 1 : -1, 0) * (s.Island ?? 0), s.Inside + new P2(i == 0 ? -1 : 1, 0) * (s.Island ?? 0), s.Inside, s.Climb)).ToList();
+        _contours.Add((s.Shape.Sides, IsCounterClockwise(s.Shape)));
+        if (s.Island is not null)
+            _contours.Add((circle, !s.Climb)); // the tool stays outside
+    }
+
+    private readonly List<(IReadOnlyList<Side> Sides, bool Left)> _contours = [];
+
+    /// <summary>The labels with the contours of cycle 14, from 30 on.</summary>
+    protected IEnumerable<string> ContourLabels(Func<int, string> label, string end) => _contours.SelectMany((contour, i) => (string[])
+        [label(30 + i), CompensatedLine(contour.Left, contour.Sides[0].From, null), .. contour.Sides.Select(SideOf), end]);
+
+    protected virtual string CompensatedLine(bool left, P2 to, double? feed) => $"G01 {(left ? "G41" : "G42")} {XY(to)}{(feed is { } f ? $" F{f}" : "")} *";
+    protected virtual string SideOf(Side side) =>
+        side.Center is { } c ? $"{(side.Ccw ? "G03" : "G02")} {XY(side.To)} R{V((side.From - c).Length)} *" : $"G01 {XY(side.To)} *";
+    protected virtual void Contours(string count) => Add($"G37 P01 30{(count == "2" ? " P02 31" : "")} *");
+    protected virtual void CallHere() => Add("G79 *");
+    protected virtual void Definition(int cycle, IReadOnlyList<(int, double)> values) => Add($"G{(cycle < 100 ? 100 + cycle : cycle)} {Q(values)} *");
+
     protected virtual void Cycle(int number, IReadOnlyList<(int, double)> values, P2 at) =>
         Add($"G{number} {Q(values)} *", $"G00 G40 G90 {XY(at)} M99 *");
 
@@ -449,6 +503,7 @@ internal sealed class KlartextWriter : HeidenhainIsoWriter
         Add("L M30");
         for (int i = 0; i < Subprograms.Count; i++)
             Add([$"LBL {i + 1}", .. Subprograms[i], "LBL 0"]);
+        Add([.. ContourLabels(i => $"LBL {i}", "LBL 0")]);
         Add("END PGM PART MM");
     }
 
@@ -491,9 +546,8 @@ internal sealed class KlartextWriter : HeidenhainIsoWriter
         var sides = s.Shape.Sides;
         Rapid(XY(s.Shape.Before));
         Rapid($"Z{V(s.Z)}");
-        Add($"L {XY(sides[0].From)} {(s.Shape.Left ? "RL" : "RR")} F{s.Feed}");
-        foreach (var side in sides)
-            Add(side.Center is { } c ? $"CR {XY(side.To)} R{V((side.From - c).Length)} {(side.Ccw ? "DR+" : "DR-")}" : $"L {XY(side.To)}");
+        Add(CompensatedLine(s.Shape.Left, sides[0].From, s.Feed));
+        Add([.. sides.Select(SideOf)]);
         Add($"L {XY(s.Shape.After)} R0");
         Rapid("Z+50");
     }
@@ -505,7 +559,13 @@ internal sealed class KlartextWriter : HeidenhainIsoWriter
         Rapid("Z+50");
     }
 
-    private void Definition(int cycle, IReadOnlyList<(int, double)> values)
+    protected override string CompensatedLine(bool left, P2 to, double? feed) => $"L {XY(to)} {(left ? "RL" : "RR")}{(feed is { } f ? $" F{f}" : "")}";
+    protected override string SideOf(Side side) =>
+        side.Center is { } c ? $"CR {XY(side.To)} R{V((side.From - c).Length)} {(side.Ccw ? "DR+" : "DR-")}" : $"L {XY(side.To)}";
+    protected override void Contours(string count) => Add("CYCL DEF 14.0 CONTOUR", $"CYCL DEF 14.1 CONTOUR LABEL 30{(count == "2" ? " /31" : "")}");
+    protected override void CallHere() => Add("CYCL CALL");
+
+    protected override void Definition(int cycle, IReadOnlyList<(int, double)> values)
     {
         Add($"CYCL DEF {cycle} CYCLE ~");
         Add([.. values.Select((q, i) => $"Q{q.Item1}={V(q.Item2)} ;VALUE{(i < values.Count - 1 ? " ~" : "")}")]);

@@ -48,6 +48,9 @@ internal abstract record Step
     /// <param name="Plunge">How the cycle goes down, where it can choose: 0 straight, 1 on a helix, 2 to and fro.</param>
     public sealed record Pocket(Box Shape, double Depth, double Infeed, double Beside, double Finish, bool Climb, int Hold, int Plunge, double Feed) : Step;
 
+    /// <summary>An outline of lines and arcs cleared by a cycle, round an island or without one.</summary>
+    public sealed record Region(RandomParts.Outline Shape, P2 Inside, double? Island, double Depth, double Infeed, double Beside, double Finish, bool Climb, bool AlongX, double Feed) : Step;
+
     /// <summary>Points on a circle worked out in a loop of the program.</summary>
     public sealed record Loop(int Count, double Radius, double Angle, P2 Center, double Feed) : Step;
 }
@@ -236,6 +239,30 @@ internal sealed class RandomParts(int seed)
             new Step.Pocket(shape, depth, Number(0.8, 6), Number(0.6, 1.35), Chance(0.5) ? 0 : Number(0.1, 0.5), Chance(0.5), _random.Next(5), _random.Next(3), 400),
             new Step.Frame(Placement.None),
         ];
+    }
+
+    /// <summary>
+    /// One outline of <see cref="Shape"/> to be cleared, in a frame. The paths are at most a tool radius apart: further apart, the
+    /// control may leave material in acute corners (Heidenhain, Cycle Programming 3/2014, p. 190).
+    /// </summary>
+    public List<Step> Region(bool island, string order)
+    {
+        while (true)
+        {
+            P2 middle = new(Number(-5, 5), Number(-5, 5));
+            var shape = Shape(Radius, middle);
+            double room = shape.Sides.Min(s => RandomProgramTests.Distance(middle, s));
+            if (room < (island ? 3.5 : 1.5) * Radius + 1)
+                continue; // no way round the island, or the start is too near to a wall
+            double? round = island ? Number(1, room - 2.5 * Radius) : null;
+            var frame = Chance(0.5) ? Placement.None : new Placement(new P2(Number(-5, 5), Number(-5, 5)), Number(-180, 180), Chance(0.5), Chance(0.5));
+            return
+            [
+                new Step.Frame(frame with { Order = order == "*" ? new string([.. "DTSM".OrderBy(_ => _random.Next())]) : order }),
+                new Step.Region(shape, middle, round, Number(1, 12), Number(0.8, 6), Number(0.6, 1), Chance(0.5) ? 0 : Number(0.1, 0.5), Chance(0.5), Chance(0.5), 400),
+                new Step.Frame(Placement.None),
+            ];
+        }
     }
 
     private void Cuts(List<Step> steps, bool corners)

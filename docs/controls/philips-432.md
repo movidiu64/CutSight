@@ -41,7 +41,7 @@ programs sometimes have them.
 | G83 | K first step, smaller by I each time, constant I steps below I (I0: all K); J0 back to the clearance and down again to the clearance above the last depth; J other than 0: back by J (p. 8-3 – 8-5) | Simulated | ✅ |
 | G84 | Tapping with J the pitch, I revolutions of slowing down (p. 8-5) | Simulated (feed = J × S) | ✅ |
 | G87 | Rectangular pocket X Y, corners R, depth Z, clearance B, layers K, step I % of the tool diameter, J-1 clockwise (p. 8-17) | Simulated: rectangles from the inside out, the contour last, no finishing cut; I left out (a machine constant) is drawn as 75 % | ✅ |
-| G88 | Groove: the longer of X and Y is its direction and the sign its side of the entering point; to and fro through the middle, then round the sides (p. 8-21) | Simulated | ✅ |
+| G88 | Groove: the longer of X and Y is its direction and the sign its side of the entering point; to and fro through the middle, then round the sides (p. 8-21) | Simulated; one wider than three tool diameters gets a warning: a ridge is left | ✅ |
 | G89 | Circular pocket R, circles from the middle out (p. 8-25) | Simulated | ✅ |
 | B1= with G79 | Turns the pocket or groove (p. 8-28) | Simulated | ✅ |
 | G92 / G93 | Zero shift from the last datum / from the mounting datum C; with B4= the axes are turned about the new datum, by more / to an angle (p. 4-6, 9-19) | Simulated; a shift while the axes are turned, which the control does not allow, gets a warning | ✅ |

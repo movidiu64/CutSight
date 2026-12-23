@@ -65,7 +65,7 @@ Klartext: HEIDENHAIN TNC 640 User's Manual, HEIDENHAIN Conversational Programmin
 | G99 | Tool definition T L R | Simulated (radius) | ✅ |
 | G120 | Contour data (cycle 20): Q1 depth, Q2 overlap, Q3 / Q4 allowances, Q5 surface, Q6 / Q7 clearances, Q8 inside corner radius of the tool centre, Q9 climb (+1) or up-cut (7.4) | In force for G121–G124 | ✅ |
 | G121 | Pilot drilling (cycle 21) where the rough-out tool Q13 goes down (7.5) | Simulated; the points are those of the G122 drawn here, which may not be the control's | ⚠️ |
-| G122 | Rough-out (cycle 22) at each depth Q10 from the inside out (7.6) | Simulated; the order of the paths is an assumption, the shape is the same. Q19: down along the first path at 3° (ANGLE is in the control's tool table). Q18 (coarse tool) is named: the whole contour is cleared again | ✅ |
+| G122 | Rough-out (cycle 22) at each depth Q10 from the inside out (7.6) | Simulated; the order of the paths is an assumption, the shape is the same. Q19: down along the first path at 3° (ANGLE is in the control's tool table). Q2 over 1 gets a note: material may be left in acute corners (p. 190). Q18 (coarse tool) is named: the whole contour is cleared again | ✅ |
 | G123 | Floor finishing (cycle 23) (7.7) | Simulated, straight down instead of on a vertical arc | ✅ |
 | G124 | Side finishing (cycle 24): each wall on its own, on and off on an arc, Q14 stays on (7.8) | Simulated; Q9 is read as climb / up-cut for pockets and islands alike | ✅ |
 | G125 | Contour train (cycle 25): an open contour, the first label only, Q15 climb (+1), up-cut (−1) or to and fro (0) (7.9) | Simulated, straight down at the start of the contour and up at its end | ✅ |

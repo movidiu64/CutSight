@@ -312,12 +312,14 @@ public partial class RandomProgramTests
     }
 
     /// <summary>A side whose middle, moved to the left by the offset, is not on the path; null when all are.</summary>
-    internal static string? Beside(IReadOnlyList<Move> path, IEnumerable<Side> sides, double offset, double tolerance)
+    internal static string? Beside(IReadOnlyList<Move> path, IReadOnlyList<Side> sides, double offset, double tolerance)
     {
         foreach (var side in sides)
         {
             var (point, left) = side.Middle;
             var wanted = point + left * offset;
+            if (sides.Any(s => Distance(wanted, s) < Math.Abs(offset) - tolerance / 2))
+                continue; // the next side is too near for the tool to come here
             double away = path.Min(m => Distance(wanted, new Side(Flat(m.Start), Flat(m.End), m.IsArc ? Flat(m.Center) : null, m.Kind == MoveKind.ArcCounterClockwise)));
             if (away > tolerance)
                 return $"the path is {away:0.####} away from ({wanted.X:0.###}, {wanted.Y:0.###}), beside the side to ({side.To.X:0.###}, {side.To.Y:0.###})";
@@ -332,7 +334,16 @@ public partial class RandomProgramTests
         if (!m.IsArc)
             return Flat(m.Start) + (Flat(m.End) - Flat(m.Start)) * part;
         var (center, arm) = (Flat(m.Center), Flat(m.Start) - Flat(m.Center));
-        double angle = Math.Atan2(arm.Y, arm.X) + part * Sweep(arm, Flat(m.End) - center, m.Kind == MoveKind.ArcCounterClockwise);
+        double angle = Math.Atan2(arm.Y, arm.X) + part * ArcMath.Sweep(m); // as it is cut: a full circle when it ends where it starts
+        return center + new P2(Math.Cos(angle), Math.Sin(angle)) * arm.Length;
+    }
+
+    private static P2 On(Side s, double part)
+    {
+        if (s.Center is not { } center)
+            return s.From + (s.To - s.From) * part;
+        var arm = s.From - center;
+        double angle = Math.Atan2(arm.Y, arm.X) + part * Sweep(arm, s.To - center, s.Ccw);
         return center + new P2(Math.Cos(angle), Math.Sin(angle)) * arm.Length;
     }
 
@@ -342,7 +353,7 @@ public partial class RandomProgramTests
         return ccw ? (angle < 0 ? angle + 2 * Math.PI : angle) : angle > 0 ? angle - 2 * Math.PI : angle;
     }
 
-    private static double Distance(P2 p, Side s)
+    internal static double Distance(P2 p, Side s)
     {
         double ends = Math.Min((p - s.From).Length, (p - s.To).Length);
         if (s.Center is { } c)
