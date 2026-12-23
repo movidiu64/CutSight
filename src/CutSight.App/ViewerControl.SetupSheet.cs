@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.IO;
 using System.Windows;
+using CutSight.Core.Analysis;
 using CutSight.Core.Export;
 using CutSight.Core.Machining;
 using CutSight.Core.Toolpaths;
@@ -58,15 +59,17 @@ public partial class ViewerControl
             };
             // The finished part as shown (pieces may be taken out of it), or cut now when the stock is not shown.
             var part = _finalStock?.Clone();
+            var checks = ChecksInput();
             if (part is null && _stock is { } stock)
             {
                 int cells = StockCells;
                 var run = await Task.Run(() => MaterialSimulation.Run(toolpath, stock, cells));
                 part = run.Result;
+                checks = checks with { Stock = run, StockRunning = false };
                 if (_stockMessages.Count == 0)
                     messages.AddRange([.. run.Collisions.Select(DescribeCollision), .. CutCheck.Find(run, StockIsEstimated(toolpath))]);
             }
-            await Task.Run(() => SaveWhole(path, SetupSheet.Create(source with { Part = part, Messages = messages }).Save));
+            await Task.Run(() => SaveWhole(path, SetupSheet.Create(source with { Part = part, Messages = messages, Checks = ProgramChecks.Find(toolpath, checks) }).Save));
             SelectionStatus.Text = T($"Setup sheet saved to {path}");
             Process.Start(new ProcessStartInfo(path) { UseShellExecute = true })?.Dispose();
         }

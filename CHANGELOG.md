@@ -5,6 +5,9 @@ a new major version may need changes on your side, minor versions add features, 
 
 ## [Unreleased]
 
+### Added
+- The Program page says what was checked and what was not: the reading of the program, tool sizes, rapid moves, shank and holder against the stock, fixture, spindle, operations that cut nothing, travel and speeds of the machine; for wire EDM the passes with their offsets and start holes, the lean of the wire, rapid moves and travel. Each one is in order, with problems, or not checked, with the data that was used or is missing (no fixture, no machine, a stick-out that is only assumed). A click goes to the first line, the next click to the next one. The list is in the setup sheet too, and AI programs get it with the status.
+
 ## [0.5.0] - 2026-12-23
 
 ### Added

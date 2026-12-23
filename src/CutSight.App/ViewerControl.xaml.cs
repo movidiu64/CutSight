@@ -1211,6 +1211,7 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
     {
         _fixtureCancel?.Cancel();
         _fixtureCancel = null;
+        _fixtureHits = null;
         string? path = _settings.FixtureStl;
         // Read again when another file is chosen or the file was saved again (as for an STL stock).
         var file = (path, WrittenAt(path));
@@ -1245,11 +1246,13 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
         var fixture = _fixture;
         var cancel = new CancellationTokenSource();
         _fixtureCancel = cancel;
+        UpdateChecks();
         try
         {
             var hits = await Task.Run(() => FixtureCheck.Check(toolpath, fixture, cancel.Token));
             if (cancel.IsCancellationRequested || !ReferenceEquals(toolpath, _toolpath))
                 return;
+            _fixtureHits = hits;
             _fixtureMessages = hits.Select(h => new Diagnostic(h.Line, DiagnosticSeverity.Error, h.Part switch
             {
                 ToolPart.Cutter => (LocalText)$"T{h.Tool}: the cutter runs into the fixture, {h.Depth:0.##} mm deep.",
@@ -1525,6 +1528,7 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
         _documentTooLarge = tooLarge;
         // The time belongs to the moves: whatever looks for the current move from here on finds one of this program.
         _toolpath = toolpath;
+        _fixtureHits = null; // those of the program before
         _timeline = new ToolpathTimeline(toolpath, toolpath.RapidFeedRate);
         FollowKept(newFile || tooLarge);
         _programHoles = null;
@@ -1634,6 +1638,7 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
                 summary += Environment.NewLine + T($"Path at or above stock top Z{L(stock.Max.Z)} {UnitName}. No material removed.");
         }
         Summary.Text = summary;
+        UpdateChecks();
         RefreshMessages(messages);
         int errors = messages.Count(d => d.Severity == DiagnosticSeverity.Error);
         int warnings = messages.Count(d => d.Severity == DiagnosticSeverity.Warning);

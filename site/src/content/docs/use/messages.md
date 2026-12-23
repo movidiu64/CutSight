@@ -14,6 +14,19 @@ The button with the counters on the bar opens the messages. Click one to go to i
 
 **Read the last two even when there are no errors.** They say where the picture can differ from the machine.
 
+## What was checked
+
+No message does not mean that everything is right: perhaps it was not checked. The **Program** page has a list with each check, and the setup sheet has it too:
+
+| | |
+|---|---|
+| **✓** | In order, with the data written under it. |
+| **◇** | Nothing found, but a value was assumed or a part was left out: the stock is estimated, the stick-out of T3 is not given. |
+| **⚠ ⛔** | Problems were found. A click goes to the first line, the next click to the next one. |
+| **○** | Not checked, and why: no fixture chosen, no machine, the stock is off. |
+
+To have more of it checked, give the real tools and stock, a fixture and your machine. When a line of the program could not be read, nothing below it is shown as simply in order.
+
 ## Analyze
 
 **Messages → Analyze** goes through the program once more and looks for what is allowed but rarely meant:

@@ -14,6 +14,19 @@ Butonul cu numărătorile de pe bară deschide mesajele. Apasă pe unul ca să a
 
 **Citește-le pe ultimele două și când nu sunt erori.** Ele spun unde imaginea poate fi alta decât pe mașină.
 
+## Ce s-a verificat
+
+Dacă nu apare niciun mesaj, nu înseamnă că totul este bine: poate nu s-a verificat. Pagina **Program** are o listă cu fiecare verificare, iar fișa de reglaj o are și ea:
+
+| | |
+|---|---|
+| **✓** | În ordine, cu datele scrise dedesubt. |
+| **◇** | Nu s-a găsit nimic, dar o valoare a fost presupusă sau ceva a rămas pe dinafară: semifabricatul este estimat, ieșirea sculei T3 nu este dată. |
+| **⚠ ⛔** | S-au găsit probleme. Un clic duce la prima linie, următorul clic la următoarea. |
+| **○** | Neverificat, și de ce: niciun dispozitiv ales, nicio mașină, semifabricatul este oprit. |
+
+Ca să se verifice mai mult, dă sculele și semifabricatul adevărate, un dispozitiv și mașina ta. Când o linie din program nu a putut fi citită, nimic de sub ea nu apare simplu în ordine.
+
 ## Analizează
 
 **Mesaje → Analizează** mai trece o dată prin program și caută ce este permis, dar rar dorit:

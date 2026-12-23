@@ -11,13 +11,21 @@ public static class CutCheck
 {
     /// <param name="run">The finished run of the stock.</param>
     /// <param name="estimatedStock">The stock is a guess: a first operation above it may well be facing.</param>
-    public static IReadOnlyList<Diagnostic> Find(StockRun run, bool estimatedStock)
+    public static IReadOnlyList<Diagnostic> Find(StockRun run, bool estimatedStock) =>
+        run.Toolpath.IsWireEdm ? [] : [.. Spindle(run), .. Heights(run, estimatedStock)];
+
+    /// <summary>Only what is about the spindle.</summary>
+    internal static IReadOnlyList<Diagnostic> Spindle(StockRun run)
     {
-        var toolpath = run.Toolpath;
         var found = new List<Diagnostic>();
-        if (toolpath.IsWireEdm)
-            return found;
-        CheckSpindle(toolpath, run.Cuts, found);
+        CheckSpindle(run.Toolpath, run.Cuts, found);
+        return found;
+    }
+
+    /// <summary>Only the operations that stay above the material.</summary>
+    internal static IReadOnlyList<Diagnostic> Heights(StockRun run, bool estimatedStock)
+    {
+        var found = new List<Diagnostic>();
         CheckHeights(run, estimatedStock, found);
         return found;
     }

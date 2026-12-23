@@ -2233,14 +2233,14 @@ msgstr "{0} are nevoie de {1:0.###} {2} (de la linia {3} la linia {4}), dar {5} 
 msgid "{0} goes to {1:0.###} {2} on the machine, past the limit of {3} at {4:0.###} {5}."
 msgstr "{0} ajunge la {1:0.###} {2} pe mașină, peste limita mașinii {3}, de {4:0.###} {5}."
 
+msgid "Compared with {0} by size only: where the zero of the program is on the machine is not known. For its limits too, write the travels as limits (-762..0) in Machines and G54 in Machine setup."
+msgstr "Comparat cu {0} doar după mărime: nu se știe unde este zeroul programului pe mașină. Ca să fie verificate și limitele, scrie cursele ca limite (-762..0) la Mașini și G54 în Setări mașină."
+
 msgid "S{0:0} is more than the {1:0} rpm of {2} (lines over it: {3})."
 msgstr "S{0:0} este peste cele {1:0} rot/min ale mașinii {2} (linii peste: {3})."
 
 msgid "The feed of {0:0.###} {1}/min is more than the {2:0.###} {3}/min of {4} (lines over it: {5})."
 msgstr "Avansul de {0:0.###} {1}/min este peste cei {2:0.###} {3}/min ai mașinii {4} (linii peste: {5})."
-
-msgid "Compared with {0} by size only: where the zero of the program is on the machine is not known. For its limits too, write the travels as limits (-762..0) in Machines and G54 in Machine setup."
-msgstr "Comparat cu {0} doar după mărime: nu se știe unde este zeroul programului pe mașină. Ca să fie verificate și limitele, scrie cursele ca limite (-762..0) la Mașini și G54 în Setări mașină."
 
 # ---- Macro.cs
 
@@ -2851,6 +2851,140 @@ msgstr "Mișcări incrementale (G91) după început: {0}, liniile {1}. Verifică
 msgid "{0} line(s) after the end of the program are never run (no call reaches them), lines {1}."
 msgstr "Linii după sfârșitul programului, care nu se execută niciodată (nu ajunge niciun apel la ele): {0}, liniile {1}."
 
+# ---- ProgramChecks.cs
+
+msgid "Rapid moves through the stock"
+msgstr "Mișcări rapide prin semifabricat"
+
+msgid "Shank against the stock"
+msgstr "Coada sculei față de semifabricat"
+
+msgid "Holder against the stock"
+msgstr "Suportul față de semifabricat"
+
+msgid "Spindle turning (M03, S)"
+msgstr "Axul pornit (M03, S)"
+
+msgid "Operations that cut nothing"
+msgstr "Operații care nu taie nimic"
+
+msgid "only for what could be read of the program"
+msgstr "doar pentru ce s-a putut citi din program"
+
+msgid "Reading the program"
+msgstr "Citirea programului"
+
+msgid "codes not simulated on {0} {1:line|lines}: see Messages"
+msgstr "coduri nesimulate pe {0} {1:linie|linii|de linii}: vezi Mesaje"
+
+msgid "Tool sizes"
+msgstr "Mărimile sculelor"
+
+msgid "not given in the program, assumed"
+msgstr "nu sunt date în program, presupuse"
+
+msgid "not given for {0}, assumed"
+msgstr "nu sunt date pentru {0}, presupuse"
+
+msgid "the stock is off or not set"
+msgstr "semifabricatul este oprit sau nu este dat"
+
+msgid "no contact"
+msgstr "niciun contact"
+
+msgid "no contact, stick-out given for all tools"
+msgstr "niciun contact, cu ieșirea dată la toate sculele"
+
+msgid "no contact, flute length given for all tools"
+msgstr "niciun contact, cu lungimea tăișului dată la toate sculele"
+
+msgid "no contact, but stick-out assumed for {0}"
+msgstr "niciun contact, dar ieșirea este presupusă la {0}"
+
+msgid "no contact, but flute length assumed for {0}"
+msgstr "niciun contact, dar lungimea tăișului este presupusă la {0}"
+
+msgid "nothing found, but with a stock estimated from the path"
+msgstr "nimic găsit, dar cu un semifabricat estimat după traseu"
+
+msgid "not known for this program"
+msgstr "nu se știe la acest program"
+
+msgid "the program never starts it"
+msgstr "programul nu îl pornește nicăieri"
+
+msgid "Tool and holder against the fixture"
+msgstr "Scula și suportul față de dispozitiv"
+
+msgid "no fixture chosen (Stock setup)"
+msgstr "niciun dispozitiv ales (setarea semifabricatului)"
+
+msgid "the fixture could not be read"
+msgstr "dispozitivul nu a putut fi citit"
+
+msgid "Passes, offsets and start holes"
+msgstr "Treceri, corecții și găuri de start"
+
+msgid "no contour found"
+msgstr "nu s-a găsit niciun contur"
+
+msgid "Lean of the wire, U and V"
+msgstr "Înclinarea firului, U și V"
+
+msgid "the heights of the two faces are not known (TP, TN)"
+msgstr "înălțimile celor două fețe nu sunt cunoscute (TP, TN)"
+
+msgid "the travel of U / V and the largest angle are not set (Machines)"
+msgstr "cursa U / V și unghiul cel mai mare nu sunt date (Mașini)"
+
+msgid "the angle only: the travel of U / V is not set (Machines)"
+msgstr "doar unghiul: cursa U / V nu este dată (Mașini)"
+
+msgid "U / V only: the largest angle is not set (Machines)"
+msgstr "doar U / V: unghiul cel mai mare nu este dat (Mașini)"
+
+msgid "with estimated heights of the guides (Machines)"
+msgstr "cu înălțimi estimate ale ghidajelor (Mașini)"
+
+msgid "Travel of the machine"
+msgstr "Cursele mașinii"
+
+msgid "Spindle speed and feed of the machine"
+msgstr "Turația și avansul mașinii"
+
+msgid "no machine chosen (Machines)"
+msgstr "nicio mașină aleasă (Mașini)"
+
+msgid "the program tilts its working plane"
+msgstr "programul înclină planul de lucru"
+
+msgid "not known for {0}"
+msgstr "nu se știu pentru {0}"
+
+msgid "without {0}: not known for {1}"
+msgstr "fără {0}: nu se știe pentru {1}"
+
+msgid "by size only: where the zero is on the machine is not known"
+msgstr "doar după mărime: nu se știe unde este originea pe mașină"
+
+msgid "with the data of {0}"
+msgstr "cu datele de la {0}"
+
+msgid "with the data of {0}, Z by its length only"
+msgstr "cu datele de la {0}, Z doar după lungime"
+
+msgid "the speed only: the highest feed is not set (Machines)"
+msgstr "doar turația: avansul maxim nu este dat (Mașini)"
+
+msgid "the feed only: the highest speed is not set (Machines)"
+msgstr "doar avansul: turația maximă nu este dată (Mașini)"
+
+msgid "line {0}"
+msgstr "linia {0}"
+
+msgid "{0} {1:line|lines}, from line {2}"
+msgstr "{0} {1:linie|linii|de linii}, de la linia {2}"
+
 # ---- ProgramSettings.cs
 
 msgid "it starts with none of STOCK, T1, G54 … G59, G54.1 P1, WIRE, GUIDES, RATE, MACHINE, CONTROL"
@@ -3190,6 +3324,33 @@ msgstr "Măsurat"
 msgid "before a change"
 msgstr "dinainte de modificare"
 
+msgid "What was checked"
+msgstr "Ce s-a verificat"
+
+msgid "Check"
+msgstr "Verificare"
+
+msgid "Result"
+msgstr "Rezultat"
+
+msgid "Note"
+msgstr "Notă"
+
+msgid "In order"
+msgstr "În ordine"
+
+msgid "Nothing found"
+msgstr "Nimic găsit"
+
+msgid "Warning"
+msgstr "Atenție"
+
+msgid "Error"
+msgstr "Eroare"
+
+msgid "Not checked"
+msgstr "Neverificat"
+
 msgid "Open problems"
 msgstr "Probleme rămase"
 
@@ -3198,12 +3359,6 @@ msgstr "Linia"
 
 msgid "Message"
 msgstr "Mesaj"
-
-msgid "Error"
-msgstr "Eroare"
-
-msgid "Warning"
-msgstr "Atenție"
 
 msgid "and {0} more in CutSight"
 msgstr "și încă {0} în CutSight"
@@ -3366,6 +3521,23 @@ msgstr "Raportul programului · nicio observație"
 
 msgid "{0} · {1} of {2} shown"
 msgstr "{0} · apar {1} din {2}"
+
+# ---- ViewerControl.Checks.cs
+
+msgid "Click: go to the line"
+msgstr "Clic: mergi la linie"
+
+msgid "Click: go to the first line, click again for the next one"
+msgstr "Clic: mergi la prima linie; încă un clic, la următoarea"
+
+msgid "Nothing found, but with something assumed or left out"
+msgstr "Nimic găsit, dar ceva a fost presupus sau lăsat deoparte"
+
+msgid "Problems found: see Messages"
+msgstr "S-au găsit probleme: vezi Mesaje"
+
+msgid "Being checked…"
+msgstr "Se verifică…"
 
 # ---- ViewerControl.Compare.cs
 
@@ -4753,9 +4925,6 @@ msgstr "Presupusă"
 
 msgid "pass {0}"
 msgstr "trecerea {0}"
-
-msgid "line {0}"
-msgstr "linia {0}"
 
 msgid "Operation {0}: {1}\nStarts at line {2}\nFeed {3:0.#} mm · rapid {4:0.#} mm · {5}\nClick: go to the tool change\nDouble click: show only this operation, or all again"
 msgstr "Operația {0}: {1}\nÎncepe la linia {2}\nAvans {3:0.#} mm · rapid {4:0.#} mm · {5}\nClic: mergi la schimbul de sculă\nDublu clic: arată numai această operație, sau din nou pe toate"
