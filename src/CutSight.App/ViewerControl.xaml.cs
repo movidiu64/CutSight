@@ -237,7 +237,7 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
     /// <summary>Marks the lines of the current operation in the editor.</summary>
     private void PublishOperation()
     {
-        if (_editorRevision is not long revision || !_bridge.IsConnected || _parseCancel is not null)
+        if (_editorRevision is not long revision || _parseCancel is not null)
             return;
         var message = new OperationMessage(_path ?? "", -1, -1, 0, "", revision);
         if (_currentOperation >= 0 && OperationsList.SelectedItem is OperationRow row)
@@ -251,7 +251,7 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
                 Text = T($"Operation {row.Operation.Number} of {_toolpath.Operations.Count}: {row.Title.Replace("  ", " ")}, {row.Time}"),
             };
         }
-        if (message == _lastOperation)
+        if (!_bridge.IsConnected || message == _lastOperation)
             return;
         _lastOperation = message;
         _ = _bridge.SendAsync(message);
@@ -1523,7 +1523,9 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
             return;
 
         _documentTooLarge = tooLarge;
+        // The time belongs to the moves: whatever looks for the current move from here on finds one of this program.
         _toolpath = toolpath;
+        _timeline = new ToolpathTimeline(toolpath, toolpath.RapidFeedRate);
         FollowKept(newFile || tooLarge);
         _programHoles = null;
         // Program picks are moves of the old path; stock points stay while editing the same file.
@@ -1547,12 +1549,7 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
         UpdateControlMenu();
         FindPasses();
         _renderer.SetToolpath(toolpath);
-        CheckFixture();
         LegendList.ItemsSource = _renderer.Legend;
-        // A caret message can arrive while a new document is being interpreted.
-        // Refresh both the highlighted path and the readout from this same result.
-        HighlightLine(_highlightLine, fromEditor: true);
-        _timeline = new ToolpathTimeline(toolpath, toolpath.RapidFeedRate);
         _settingSlider = true;
         try
         {
@@ -1582,6 +1579,11 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
         UpdateOperations();
         UpdateWirePanel();
         UpdateEditCard();
+        // Only now, with the operations and passes of this program: these also tell the editor which lines are the current operation.
+        // A caret message can arrive while a new document is being interpreted.
+        // Refresh both the highlighted path and the readout from this same result.
+        HighlightLine(_highlightLine, fromEditor: true);
+        CheckFixture();
         RecomputeStock(); // also shows the summary and messages
         // Only now: before RecomputeStock the material simulation is still the previous program's.
         if (resume)
@@ -1595,9 +1597,9 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
 
     private void PublishDiagnostics(IReadOnlyList<Diagnostic> messages)
     {
+        PublishOperation();
         if (_editorRevision is not long revision || !_bridge.IsConnected || _parseCancel is not null)
             return;
-        PublishOperation();
         var items = messages.Where(d => d.Line >= 0 && d.Severity != DiagnosticSeverity.Info)
             .Select(d => new EditorDiagnostic(d.Line, d.Severity == DiagnosticSeverity.Error ? "error" : "warning", d.Text.Local))
             .ToArray();
