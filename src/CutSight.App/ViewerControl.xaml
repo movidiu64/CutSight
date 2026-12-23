@@ -15,6 +15,51 @@
         <SolidColorBrush x:Key="BarPressed" Color="#40FFFFFF" />
         <SolidColorBrush x:Key="BarChecked" Color="#663A8EE6" />
         <SolidColorBrush x:Key="BarCheckedBorder" Color="#AA5AA8FF" />
+        <!-- The time slider: only its handle, narrow so that short operations are seen beside it, with a dark edge
+             that keeps it apart from any colour. The bar behind it is the OperationStrip. -->
+        <Style x:Key="TimeSliderSide" TargetType="RepeatButton">
+            <Setter Property="Focusable" Value="False" />
+            <Setter Property="IsTabStop" Value="False" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="RepeatButton">
+                        <Border Background="Transparent" />
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <ControlTemplate x:Key="TimeSliderTemplate" TargetType="Slider">
+            <Grid Background="Transparent">
+                <Track x:Name="PART_Track">
+                    <Track.DecreaseRepeatButton>
+                        <RepeatButton Command="Slider.DecreaseLarge" Style="{StaticResource TimeSliderSide}" />
+                    </Track.DecreaseRepeatButton>
+                    <Track.IncreaseRepeatButton>
+                        <RepeatButton Command="Slider.IncreaseLarge" Style="{StaticResource TimeSliderSide}" />
+                    </Track.IncreaseRepeatButton>
+                    <Track.Thumb>
+                        <Thumb x:Name="Handle" Width="14" Focusable="False">
+                            <Thumb.Template>
+                                <ControlTemplate TargetType="Thumb">
+                                    <Grid Background="Transparent">
+                                        <Border x:Name="Pill" Width="8" Height="22" CornerRadius="4" Background="#FFFFFF"
+                                                BorderBrush="#1C2129" BorderThickness="2" />
+                                    </Grid>
+                                    <ControlTemplate.Triggers>
+                                        <Trigger Property="IsMouseOver" Value="True">
+                                            <Setter TargetName="Pill" Property="Width" Value="10" />
+                                        </Trigger>
+                                        <Trigger Property="IsDragging" Value="True">
+                                            <Setter TargetName="Pill" Property="Width" Value="10" />
+                                        </Trigger>
+                                    </ControlTemplate.Triggers>
+                                </ControlTemplate>
+                            </Thumb.Template>
+                        </Thumb>
+                    </Track.Thumb>
+                </Track>
+            </Grid>
+        </ControlTemplate>
         <Style x:Key="BarButtonBase" TargetType="ButtonBase">
             <Setter Property="Foreground" Value="#F2F2F2" />
             <Setter Property="Background" Value="Transparent" />
@@ -212,12 +257,13 @@
                     <TextBlock x:Name="SimClock" DockPanel.Dock="Right" Margin="10,0,4,0" VerticalAlignment="Center"
                                FontFamily="Consolas" Text="00:00 / 00:00" />
                     <!-- No least width: on a narrow view the bar gets shorter, its end is not cut off. -->
-                    <Grid Margin="6,0" ClipToBounds="True">
-                        <Slider x:Name="TimeSlider" Minimum="0" Maximum="1" MinWidth="0" VerticalAlignment="Center"
+                    <Grid Margin="6,0" ClipToBounds="True" Background="Transparent">
+                        <!-- The bar itself: the operations, each in the colour of its tool, as long as it takes. -->
+                        <local:OperationStrip x:Name="TimeStrip" Height="10" VerticalAlignment="Center" IsHitTestVisible="False" />
+                        <Slider x:Name="TimeSlider" Minimum="0" Maximum="1" MinWidth="0" Height="26" VerticalAlignment="Center"
+                                Template="{StaticResource TimeSliderTemplate}"
                                 IsMoveToPointEnabled="True" ValueChanged="TimeSlider_ValueChanged"
                                 MouseMove="TimeSlider_MouseMove" MouseLeave="TimeSlider_MouseLeave" />
-                        <!-- The operations, each in the colour of its tool, as long as it takes. -->
-                        <local:OperationStrip x:Name="TimeStrip" Height="4" VerticalAlignment="Bottom" IsHitTestVisible="False" />
                     </Grid>
                 </DockPanel>
             </Border>
