@@ -19,18 +19,13 @@ internal static class WireRuledCut
         return !move.NotCutting && (!move.IsRapid || move.Other is not null) && toolpath.Wire is { Thickness: not null } && toolpath.WireLeans(index);
     }
 
-    /// <summary>A move (or its first part) in pieces that are straight on both faces.</summary>
-    public static IEnumerable<RuledPiece> Pieces(Toolpath toolpath, int index, double fraction, double cell, double tolerance = 0.002)
+    /// <summary>A move (or its first part) in pieces that are straight on both faces; when it is done, the swing after it too, or its first part.</summary>
+    public static IEnumerable<RuledPiece> Pieces(Toolpath toolpath, int index, double fraction, double cell, double tolerance = 0.002, double swing = 1)
     {
         var move = toolpath.Moves[index];
-        var others = toolpath.OtherMoves(index).ToList();
         // Corners on the other face only: the wire swings round them when this end has arrived.
-        var swings = new List<Move>();
-        if (!move.IsCorner && others.Exists(o => !o.IsCorner))
-        {
-            swings = others.FindAll(o => o.IsCorner);
-            others.RemoveAll(o => o.IsCorner);
-        }
+        var swings = toolpath.Swings(index);
+        var others = toolpath.OtherMoves(index).Except(swings).ToList();
         double total = others.Sum(o => o.Length);
         double from = 0, done = 0;
         var a = move.Start;
@@ -69,11 +64,20 @@ internal static class WireRuledCut
         if (fraction < 1)
             yield break;
         a = move.End;
-        foreach (var swing in swings)
+        double left = swing * swings.Sum(s => s.Length);
+        foreach (var corner in swings)
         {
-            var points = ArcMath.Tessellate(swing, tolerance);
-            for (int n = 1; n < points.Count; n++)
-                yield return new RuledPiece(a.X, a.Y, a.X, a.Y, points[n - 1].X, points[n - 1].Y, points[n].X, points[n].Y);
+            if (left <= 0)
+                yield break;
+            double share = corner.Length > left ? left / corner.Length : 1;
+            left -= corner.Length;
+            int parts = corner.IsArc ? Math.Max(1, (int)Math.Ceiling(ArcMath.SegmentCount(corner, tolerance) * share)) : 1;
+            for (int n = 1; n <= parts; n++)
+            {
+                var start = ToolpathTimeline.PointAt(corner, share * (n - 1) / parts);
+                var end = ToolpathTimeline.PointAt(corner, share * n / parts);
+                yield return new RuledPiece(a.X, a.Y, a.X, a.Y, start.X, start.Y, end.X, end.Y);
+            }
         }
     }
 

@@ -31,7 +31,8 @@ public sealed class StockProbe
     /// <param name="map">The heightmap of the same cut, used to search.</param>
     /// <param name="moveCount">Moves cut completely (from the start of <see cref="Toolpath.Moves"/>).</param>
     /// <param name="partial">Fraction of the next move that is cut too.</param>
-    public StockProbe(Toolpath toolpath, Heightmap map, int moveCount, double partial = 0)
+    /// <param name="swing">When all of it is: how much of the wire's swing after it (<see cref="TimelinePosition.Swing"/>).</param>
+    public StockProbe(Toolpath toolpath, Heightmap map, int moveCount, double partial = 0, double swing = 1)
     {
         _map = map;
         _stock = map.Stock;
@@ -49,7 +50,7 @@ public sealed class StockProbe
             _smallestRadius = Math.Min(_smallestRadius, Math.Max(profile.Radius, 1e-3));
             if (WireRuledCut.Applies(toolpath, i) && toolpath.Wire is { TableToProgram: double tp, TableToNext: double tn } && Math.Abs(tn - tp) > 1e-9)
             {
-                foreach (var piece in WireRuledCut.Pieces(toolpath, i, fraction, map.Cell, tolerance: 0.001))
+                foreach (var piece in WireRuledCut.Pieces(toolpath, i, fraction, map.Cell, tolerance: 0.001, swing: i < count ? 1 : swing))
                     _leaning.Add(new LeaningSweep(piece, tp, tn, profile.Radius, _stock));
                 continue;
             }

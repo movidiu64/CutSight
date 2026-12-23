@@ -770,14 +770,13 @@ public sealed partial class Interpreter
             state.Diagnostics.AddRange(Wire.WireLean.Check(toolpath).ToList());
         }
 
-        Toolpath Finished() => new(toolCentre, state.Diagnostics, ownLines, _options.RapidFeedRate, state.Moves, tools, state.ToolChanges, state.Wire, state.Dwells)
+        Toolpath Finished() => new(toolCentre, state.Diagnostics, ownLines, _options.RapidFeedRate, state.Moves, tools, state.ToolChanges, state.Wire, state.Dwells, taperPath)
         {
             InchUnits = inch,
             Blank = state.Blank,
             Settings = settings,
             WireMachine = _options.WireMachine,
             Dialect = _dialect,
-            TaperPath = taperPath,
             Modes = state.Modes.Count == state.Moves.Count ? state.Modes : [],
         };
         state.DescribeBlank(settings?.Stock is not null ? "The stock of the CUTSIGHT comment is used instead."

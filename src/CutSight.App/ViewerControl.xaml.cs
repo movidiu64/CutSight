@@ -315,7 +315,7 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
 
     private StockProbe? _probe;
     private Heightmap? _probeMap;
-    private (int Moves, double Partial) _probeAt;
+    private (int Moves, double Partial, double Swing) _probeAt;
 
     private void MeasureButton_Click(object sender, RoutedEventArgs e)
     {
@@ -502,15 +502,15 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
     /// <summary>The exact probe for the stock shown now (rebuilt when the cut moves on).</summary>
     private StockProbe? ProbeFor(Heightmap map)
     {
-        (int, double) at = (_toolpath.Moves.Count, 0);
+        (int, double, double) at = (_toolpath.Moves.Count, 0, 1);
         if (_simActive && ReferenceEquals(map, _material?.Current))
         {
             var position = _timeline.Locate(_simTime);
-            at = position.Fraction >= 1 ? (position.MoveIndex + 1, 0) : (position.MoveIndex, position.Fraction);
+            at = position.IsDone ? (position.MoveIndex + 1, 0, 1) : (position.MoveIndex, position.Fraction, position.Swing);
         }
         if (_probe is null || !ReferenceEquals(_probeMap, map) || _probeAt != at)
         {
-            _probe = new StockProbe(_toolpath, map, at.Item1, at.Item2);
+            _probe = new StockProbe(_toolpath, map, at.Item1, at.Item2, at.Item3);
             _probeMap = map;
             _probeAt = at;
         }
@@ -1083,7 +1083,7 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
                 _previousMaterial = null;
             }
             var position = _timeline.Locate(_simTime);
-            _material.AdvanceTo(position.MoveIndex, position.Fraction);
+            _material.AdvanceTo(position.MoveIndex, position.Fraction, position.Swing);
             shown = _material.Current;
         }
         else
@@ -1968,7 +1968,7 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
         if (_timeline.MoveCount == 0)
             return;
         var p = _timeline.Locate(_simActive ? _simTime : 0);
-        int index = _simActive && p.Fraction >= 1 - 1e-6 ? p.MoveIndex + 1 : p.MoveIndex;
+        int index = _simActive && p.Fraction >= 1 - 1e-6 && p.Swing >= 1 - 1e-6 ? p.MoveIndex + 1 : p.MoveIndex;
         Pause();
         JumpTo(EndOf(Math.Min(index, _timeline.MoveCount - 1)));
     }

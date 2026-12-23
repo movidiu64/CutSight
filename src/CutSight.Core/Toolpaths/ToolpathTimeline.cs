@@ -5,7 +5,12 @@ namespace CutSight.Core.Toolpaths;
 /// <summary>Where the tool is at a moment of the run.</summary>
 /// <param name="MoveIndex">Index in <see cref="Toolpath.Moves"/>; -1 before the first move.</param>
 /// <param name="Fraction">How far along that move, 0 to 1.</param>
-public readonly record struct TimelinePosition(int MoveIndex, double Fraction, Vec3 Position);
+/// <param name="Swing">Once the move is done: how far a leaning wire has swung round the corners that are only on the other face, 0 to 1 (<see cref="Toolpath.Swings"/>).</param>
+public readonly record struct TimelinePosition(int MoveIndex, double Fraction, Vec3 Position, double Swing = 1)
+{
+    /// <summary>The move is done, with the swing after it.</summary>
+    public bool IsDone => Fraction >= 1 && Swing >= 1;
+}
 
 /// <summary>
 /// The run of a toolpath over time, without acceleration: feed moves at their F, rapids at the
@@ -29,7 +34,7 @@ public sealed class ToolpathTimeline
             _start[i] = t;
             var m = toolpath.Moves[i];
             double rate = m.IsRapid ? rapidFeedRate : m.Feed > 0 ? m.Feed : FallbackFeed;
-            t += Math.Max(m.Length / Math.Max(rate, 1e-9) * 60, 1e-6) + toolpath.PauseBefore(i + 1);
+            t += Math.Max((m.Length + toolpath.SwingLength(i)) / Math.Max(rate, 1e-9) * 60, 1e-6) + toolpath.PauseBefore(i + 1);
         }
         _start[^1] = t;
     }
@@ -88,8 +93,14 @@ public sealed class ToolpathTimeline
 
         // During a dwell the tool stays at the end of the move, without slowing its feed.
         double duration = _start[lo + 1] - _start[lo] - _toolpath.PauseBefore(lo + 1);
-        double fraction = duration > 0 ? Math.Clamp((seconds - _start[lo]) / duration, 0, 1) : 1;
-        return new TimelinePosition(lo, fraction, PointAt(moves[lo], fraction));
+        double part = duration > 0 ? Math.Clamp((seconds - _start[lo]) / duration, 0, 1) : 1;
+        double length = moves[lo].Length, swing = _toolpath.SwingLength(lo);
+        if (swing <= 0)
+            return new TimelinePosition(lo, part, PointAt(moves[lo], part));
+        // First the move, then the wire swings round while this end of it stands.
+        double run = length / (length + swing);
+        double fraction = part < run ? part / run : 1;
+        return new TimelinePosition(lo, fraction, PointAt(moves[lo], fraction), part < run ? 0 : (part - run) / (1 - run));
     }
 
     public static Vec3 PointAt(Move move, double fraction) =>

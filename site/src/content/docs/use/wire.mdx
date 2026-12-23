@@ -50,9 +50,11 @@ In the program: `(CUTSIGHT GUIDES U120 L27 T35 A30)`.
 
 A wire takes hours where a mill takes minutes, so the speed slider keeps one speed for wire and another for milling. A wire program starts at a speed that fits it: a contour takes a few seconds on the screen. Once you move the slider, your speed is kept for all wire programs; a double-click on it goes back to the one that fits each program.
 
+A corner can be sharp on one face of a tapered cut and round on the other. There the wire stands in the sharp corner and swings round the arc. For the time, such a corner counts as half its arc, because the wire cuts half as much wall there.
+
 ## Time
 
-Where the program gives no feed, the time comes from the one in **Machine setup**. It is the average of a contour **with all its passes, its length counted once**: 150 mm at 2 mm/min take 75 minutes with all three passes together. You can also give an average for a number of passes, or the speed of a cutting condition:
+Where the program gives no feed, the time comes from the one in **Machine setup**. It is the average of a contour **with all its passes, its length counted once**: 150 mm at 2 mm/min take 75 minutes with all three passes together, the corners that are round on one face only included. You can also give an average for a number of passes, or the speed of a cutting condition:
 
 ```
 (CUTSIGHT RATE P3 F2)
