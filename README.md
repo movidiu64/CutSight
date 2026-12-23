@@ -75,6 +75,7 @@ CutSight speaks English and Romanian. It follows the language of Windows; **Sett
 - 🛠️ **Cutter radius compensation**: G41/G42 computed with look-ahead, so you see the real tool-centre path next to the programmed contour, and get an error where the tool does not fit. The radius comes from G10 L12 or the tool comment, e.g. `(T1 D10 FLAT END MILL)`.
 - 🧵 **Wire passes**: each contour with its roughing, finishing passes and tabs, how much every pass takes and leaves, shown or hidden one by one, with the stock after any of them.
 - 📏 **Measuring**: points, lines and arcs of the program as in CAD, walls and pockets of the stock; dimensions kept in the view with their nominal (`30 ±0.02`, `30 H7`) and deviation, measured again as the program is edited.
+- 🏭 **Machines**: your machines saved by name, or [templates](docs/machines.md) with the values their makers publish. A program that needs more travel, spindle speed or feed, or for wire more U / V or angle, gets a warning with its line.
 - 🩺 **Program checks**: arcs whose end point is off the circle, R too small for the chord, feed moves without F, conflicting codes; everything the simulator does not handle yet is listed instead of silently guessed.
 - ⏱️ **Summary**: feed and rapid length, run-time estimate, size of the toolpath.
 - 📄 **Setup sheet**: a PDF for the machine with the part, the stock and its zero, tools with holders, operations or wire passes, times and open problems.

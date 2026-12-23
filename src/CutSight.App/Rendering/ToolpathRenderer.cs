@@ -684,14 +684,22 @@ internal sealed partial class ToolpathRenderer : IDisposable
 
         // The current move up to the tool, on the faces that are drawn.
         if (ShowsProgramFace || !Cuts(move))
-            AddPartial(move, ColorFor(move));
+            AddPartial(move, ColorFor(move), fraction);
         if (ShowsOtherFace)
         {
-            foreach (var part in _otherOf[move.Index].Where(m => m.Source is not (MoveSource.CornerArc or MoveSource.Connector)))
-                AddPartial(part, OtherColour(move));
+            foreach (var part in _otherOf[move.Index].Where(m => !m.IsCorner))
+                AddPartial(part, OtherColour(move), fraction);
+            // Round the corners after it, which come once the move itself is done.
+            var corners = _otherOf[move.Index].Where(m => m.IsCorner).ToList();
+            double left = (centreMove.IsCorner ? position.Fraction : position.Fraction >= 1 ? position.Swing : 0) * corners.Sum(m => m.Length);
+            foreach (var corner in corners.TakeWhile(_ => left > 0))
+            {
+                AddPartial(corner, OtherColour(move), Math.Min(left / corner.Length, 1));
+                left -= corner.Length;
+            }
         }
 
-        void AddPartial(Move part, Rgb color)
+        void AddPartial(Move part, Rgb color, double fraction)
         {
             int steps = part.IsArc ? Math.Max(2, (int)Math.Ceiling(48 * fraction)) : 1;
             var previous = ToLocal(part.Start);
@@ -711,7 +719,7 @@ internal sealed partial class ToolpathRenderer : IDisposable
         // A tapered wire leans: drawn as a line through the point in the program plane and the
         // matching point on the other face, from guide to guide, or a little past both faces when the guides are not known.
         var a = position.Position;
-        var other = tool.Shape == ToolShape.Wire ? toolpath.OtherEnd(position.MoveIndex, position.Fraction) : null;
+        var other = tool.Shape == ToolShape.Wire ? toolpath.OtherEnd(position.MoveIndex, position.Fraction, position.Swing) : null;
         var guides = tool.Shape == ToolShape.Wire ? WireLean.Guides(toolpath, a, other ?? a) : null;
         if (guides is var (lowerGuide, upperGuide))
         {

@@ -38,6 +38,14 @@ Un suport se scrie cu un diametru și o lungime pentru fiecare treaptă, de la s
 
 O lungime pe care nu a dat-o nimeni este presupusă, iar mesajul este atunci doar o atenționare și spune asta. Ca să fii sigur, pune lungimea tăișului și ieșirea.
 
+## Încape pe mașină?
+
+**Mașini**, în meniul comenzii, ține mașinile tale după nume: cursa pe X, Y și Z, turația și avansul cele mai mari, avansul rapid și comanda. Alege una sau pornește de la un [șablon](https://github.com/movidiu64/CutSight/blob/main/docs/machines.md); ce schimbi se salvează ca mașină a ta. De atunci fiecare program se verifică pe ea, iar pagina Program arată cât ia din fiecare cursă. Frezarea și electroeroziunea cu fir au fiecare mașina ei.
+
+O cursă poate fi o lungime, ca `762`, sau cele două limite de pe mașină, ca `-762..0`. După lungime, CutSight vede doar dacă programul este prea mare. Cu limitele, și cu G54 pus în **Setări mașină**, vede și dacă X și Y rămân între ele acolo unde este prinsă piesa. Cât de jos poate ajunge Z depinde de lungimea sculei, așa că Z se verifică doar după lungime.
+
+Șabloanele au valorile publicate de producători și căsuțe goale unde nu publică nimic. Opțiunile și anii de fabricație diferă: verifică-le cu mașina ta. Un program își poate numi mașina: `(CUTSIGHT MACHINE Haas VF-2)`.
+
 ## Planuri înclinate
 
 Programele cu PLANE sau ciclul 19 la Heidenhain, sau cu G68.2 la Fanuc, se taie din partea înclinată. Cum se rotesc axele mașinii până acolo nu se simulează.

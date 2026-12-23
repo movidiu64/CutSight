@@ -28,6 +28,7 @@ Ce îi trebuie simulării și nu este în program se poate scrie chiar în progr
 | `WIRE D0.25 G0.02 H40` | La fir: diametrul firului, spațiul de scânteie pe fiecare parte, înălțimea piesei (doar unde programul nu o dă); oricare dintre ele |
 | `GUIDES U120 L27 T35 A30` | La fir: de la masă până la ghidajul de sus și până la cel de jos, cursa U și V pe fiecare parte, unghiul cel mai mare al firului în grade; oricare dintre ele. O înclinare care cere mai mult primește o atenționare |
 | `RATE C001 F2.5 C002 F6` | La fir: viteza fiecărei condiții de tăiere (mm/min sau inci), pentru timp, unde programul nu dă F; `S1 F2.5` la Fanuc. `RATE P3 F2`: un contur cu 3 treceri, cu lungimea socotită o dată, la 2 mm/min pentru toate împreună |
+| `MACHINE Haas VF-2` | Mașina, cu numele din **Mașini** sau al unui [șablon](https://github.com/movidiu64/CutSight/blob/main/docs/machines.md): se verifică pe cursele, turația, avansul și ghidajele ei și se folosește comanda ei, dacă nu este dat `CONTROL` |
 | `CONTROL haas` | Comanda: `fanuc`, `fanuc-increments`, `haas`, `heidenhain-iso`, `philips-432`, `linuxcnc`, `sodick-wire`, `charmilles-wire`, `fanuc-wire` |
 
 - Pozițiile sunt în coordonatele programului și în unitățile lui (mm, sau inci cu G20 / G70 / INCH).

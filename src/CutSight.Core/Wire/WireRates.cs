@@ -33,12 +33,20 @@ public static class WireRates
         {
             if (average(shape.Rounds) is not double speed)
                 continue;
+            // The average has the time in the corners that are round on the other face only.
             foreach (var pass in shape.Passes)
             {
+                double length = 0, swings = 0;
+                for (int i = pass.FirstMove; i <= pass.LastMove; i++)
+                {
+                    length += toolpath.ProgrammedMoves[i].Length;
+                    swings += SwingLength(toolpath, i);
+                }
+                double corners = length > 0 ? 1 + swings / length : 1;
                 for (int i = pass.Span.First; i <= pass.Span.Last; i++)
                 {
                     if (toolpath.ProgrammedMoves[i].EstimatedFeed)
-                        feeds[i] = pass.Kind == WirePassKind.Tab ? speed : speed * shape.Rounds;
+                        feeds[i] = (pass.Kind == WirePassKind.Tab ? speed : speed * shape.Rounds) * (i >= pass.FirstMove && i <= pass.LastMove ? corners : 1);
                 }
             }
         }
@@ -64,10 +72,19 @@ public static class WireRates
                 var move = toolpath.ProgrammedMoves[i];
                 if (move.Feed <= 0)
                     return null;
-                minutes += move.Length / move.Feed;
+                minutes += (move.Length + SwingLength(toolpath, i)) / move.Feed;
             }
         }
         return minutes;
+    }
+
+    /// <summary>What the corners on the other face alone add to a programmed move for the time (<see cref="Toolpath.SwingLength"/>).</summary>
+    private static double SwingLength(Toolpath toolpath, int programmed)
+    {
+        double length = 0;
+        for (int i = toolpath.LastMoveFor(programmed); i >= 0 && toolpath.Moves[i].ProgramIndex == programmed; i--)
+            length += toolpath.SwingLength(i);
+        return length;
     }
 
     /// <summary>The speeds of a text, by condition; null when it cannot be read. An empty text gives none.</summary>

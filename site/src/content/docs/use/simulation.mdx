@@ -38,6 +38,14 @@ A holder is written as a diameter and a length for each step, from the tool up: 
 
 A length that nobody gave is assumed, and then the message is a warning and says so. Set the flute length and the stick-out to be sure.
 
+## Does it fit the machine?
+
+**Machines**, in the menu of the control, keeps your machines by name: the travel of X, Y and Z, the highest spindle speed and feed, the rapid and the control. Pick one, or start from a [template](https://github.com/movidiu64/CutSight/blob/main/docs/machines.md); what you change is saved as a machine of your own. From then on every program is checked against it, and the Program page shows how much of each travel it takes. Milling and wire EDM each have their machine.
+
+A travel can be a length, such as `762`, or the two limits on the machine, such as `-762..0`. By length, CutSight only sees whether the program is too large. With the limits, and with G54 in **Machine setup**, it also sees whether X and Y stay inside them where the part is clamped. How deep Z can go depends on the length of the tool, so Z is checked by its length only.
+
+The templates have the values that the makers publish, and empty boxes where they publish none. Options and model years differ: check them against your machine. A program can name its machine: `(CUTSIGHT MACHINE Haas VF-2)`.
+
 ## Tilted planes
 
 Programs with Heidenhain PLANE or cycle 19, or Fanuc G68.2, are cut from the tilted side. How the axes of the machine turn there is not simulated.

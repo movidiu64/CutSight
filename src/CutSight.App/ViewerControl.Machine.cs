@@ -58,7 +58,7 @@ public partial class ViewerControl
         {
             string offset = tool.WireOffset is double h ? L(h) : "—";
             toolText = $"{_toolpath.WireRegister(mode?.Offset ?? m.Tool)} {offset}" + (m.Taper != 0 ? FormattableString.Invariant($"  A{m.Taper:0.###}°") : "")
-                + (_toolpath.OtherEnd(index, playing ? playback!.Value.Fraction : 1) is { } other ? $"  U{L(other.X - p.X)} V{L(other.Y - p.Y)}" : "")
+                + ((playing ? _toolpath.OtherEnd(index, playback!.Value.Fraction, playback.Value.Swing) : _toolpath.OtherEnd(index, 1)) is { } other ? $"  U{L(other.X - p.X)} V{L(other.Y - p.Y)}" : "")
                 + (mode?.Condition is { } condition ? "  " + condition : "")
                 + (m.NotCutting ? "  " + T("unthreaded") : "");
         }

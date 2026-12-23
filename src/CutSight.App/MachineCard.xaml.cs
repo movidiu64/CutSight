@@ -50,6 +50,8 @@ public partial class MachineCard : UserControl
     {
         MillFields.Visibility = Wire ? Visibility.Collapsed : Visibility.Visible;
         WireFields.Visibility = Wire ? Visibility.Visible : Visibility.Collapsed;
+        // Among the wire controls the program itself decides, unless it names the machine.
+        ControlText.Text = Wire ? T("Control, for programs that name this machine") : T("Control, for programs that do not show theirs");
         ControlList.ItemsSource = new ControlItem[] { new(null, Wire ? T("Not known") : T("Not known: as Fanuc / Haas")) }
             .Concat(ControlCatalog.All.Where(c => c.Value.Machine == (Wire ? MachineKind.WireEdm : MachineKind.Mill))
                 .Select(c => new ControlItem(c.Key, NameOf(c.Key)))).ToList();

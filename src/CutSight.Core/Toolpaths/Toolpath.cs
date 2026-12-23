@@ -18,9 +18,10 @@ public sealed class Toolpath
     internal Toolpath(IReadOnlyList<Move> moves, IReadOnlyList<Diagnostic> diagnostics, int lineCount, double rapidFeedRate,
         IReadOnlyList<Move>? programmedMoves = null, IReadOnlyDictionary<int, ToolDefinition>? tools = null,
         IReadOnlyList<ToolChange>? toolChanges = null, WireSetup? wire = null,
-        IReadOnlyDictionary<int, double>? dwells = null)
+        IReadOnlyDictionary<int, double>? dwells = null, IReadOnlyList<Move>? taperPath = null)
     {
         Moves = moves;
+        TaperPath = taperPath;
         Tools = tools ?? new Dictionary<int, ToolDefinition>();
         ProgrammedMoves = programmedMoves ?? moves;
         Diagnostics = diagnostics;
@@ -35,16 +36,16 @@ public sealed class Toolpath
             list.Add(move.Index);
 
             bounds = bounds.Union(ArcMath.Bounds(move));
-            double length = move.Length;
+            double length = move.Length, paced = length + SwingLength(move.Index);
             if (move.IsRapid)
             {
                 rapidLength += length;
-                if (rapidFeedRate > 0) minutes += length / rapidFeedRate;
+                if (rapidFeedRate > 0) minutes += paced / rapidFeedRate;
             }
             else
             {
                 feedLength += length;
-                if (move.Feed > 0) minutes += length / move.Feed;
+                if (move.Feed > 0) minutes += paced / move.Feed;
             }
         }
 
@@ -158,13 +159,31 @@ public sealed class Toolpath
     /// Wire taper: the wire's path on the other face of the part (at TN), one entry per move of
     /// <see cref="Moves"/> (<see cref="Move.SourceIndex"/>) plus the joins; null when the wire stands upright.
     /// </summary>
-    public IReadOnlyList<Move>? TaperPath { get; init; }
+    public IReadOnlyList<Move>? TaperPath { get; }
 
     private ILookup<int, Move>? _otherMoves;
 
     /// <summary>The pieces of <see cref="TaperPath"/> that run with a move of <see cref="Moves"/>, in order.</summary>
     public IEnumerable<Move> OtherMoves(int index) =>
         (_otherMoves ??= (TaperPath ?? []).ToLookup(m => m.SourceIndex))[index];
+
+    /// <summary>
+    /// The corners that are only on the other face, after a move of <see cref="Moves"/>: there the wire swings round
+    /// while this end of it stands at the end of the move (a sharp corner here, a round one there).
+    /// </summary>
+    public IReadOnlyList<Move> Swings(int index)
+    {
+        if (TaperPath is null || Moves[index].IsCorner)
+            return [];
+        var pieces = OtherMoves(index).ToList();
+        return pieces.Exists(p => !p.IsCorner) ? pieces.FindAll(p => p.IsCorner) : [];
+    }
+
+    /// <summary>
+    /// What the <see cref="Swings"/> after a move add to its length for the time, at the feed of the move: half of theirs,
+    /// because the wire cuts half as much wall there as on a straight stretch as long.
+    /// </summary>
+    internal double SwingLength(int index) => TaperPath is null ? 0 : Swings(index).Sum(m => m.Length) / 2;
 
     private Vec3?[]? _otherEnds;
 
@@ -201,20 +220,20 @@ public sealed class Toolpath
     /// <summary>
     /// Where the wire is on the other face (TN) when a move of <see cref="Moves"/> has run a fraction of its
     /// way; null when it stands upright. Both ends of the wire set off and arrive together; round a corner that is
-    /// only on the other face, that end goes while this one stands at the end of its move.
+    /// only on the other face (<see cref="Swings"/>), that end goes while this one stands at the end of its move.
     /// </summary>
-    public Vec3? OtherEnd(int index, double fraction)
+    /// <param name="swing">Once the move is done: how far the wire has swung round those corners, 0 to 1.</param>
+    public Vec3? OtherEnd(int index, double fraction, double swing = 1)
     {
         if (!WireLeans(index))
             return null;
-        if (fraction >= 1)
+        var swings = Swings(index);
+        if (fraction >= 1 && (swing >= 1 || swings.Count == 0))
             return OtherEnds()[index];
-        var pieces = OtherMoves(index).ToList();
+        var pieces = fraction >= 1 ? swings : OtherMoves(index).Except(swings).ToList();
         if (pieces.Count == 0)
             return OtherEnds()[index];
-        if (!Moves[index].IsCorner && pieces.Exists(p => !p.IsCorner))
-            pieces.RemoveAll(p => p.IsCorner);
-        double at = Math.Max(fraction, 0) * pieces.Sum(p => p.Length);
+        double at = Math.Max(fraction >= 1 ? swing : fraction, 0) * pieces.Sum(p => p.Length);
         foreach (var piece in pieces)
         {
             if (at <= piece.Length && piece.Length > 0)

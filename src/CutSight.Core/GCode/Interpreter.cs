@@ -217,7 +217,7 @@ public sealed partial class Interpreter
         if (klartext is not null || !ReferenceEquals(_dialect, _options.Dialect))
         {
             string control = klartext is not null ? "Heidenhain Klartext" : _dialect.Name;
-            state.Info(0, machineControl ? $"Read as {control}, the control of {_options.MillingMachine!.Name}." : $"Read as {control}.");
+            state.Info(0, machineControl ? (LocalText)$"Read as {control}, the control of {_options.MillingMachine!.Name}." : $"Read as {control}.");
         }
         state.ArcCenterAbsolute = _dialect.ArcCentersAbsolute;
         _heidenhain = _dialect.HeidenhainCycles ? HeidenhainIsoReader.Read(lines) : null;
@@ -791,7 +791,7 @@ public sealed partial class Interpreter
         if (Machines.MachineCheck.Find(toolpath) is { } fit)
             state.Diagnostics.AddRange(fit.Messages);
 
-        Toolpath Finished() => new(toolCentre, state.Diagnostics, ownLines, rapid, state.Moves, tools, state.ToolChanges, state.Wire, state.Dwells)
+        Toolpath Finished() => new(toolCentre, state.Diagnostics, ownLines, rapid, state.Moves, tools, state.ToolChanges, state.Wire, state.Dwells, taperPath)
         {
             InchUnits = inch,
             Blank = state.Blank,
@@ -803,7 +803,6 @@ public sealed partial class Interpreter
             WorkZero = state.WorkZero,
             HomeHeight = state.SafeZ,
             Dialect = _dialect,
-            TaperPath = taperPath,
             Modes = state.Modes.Count == state.Moves.Count ? state.Modes : [],
         };
         state.DescribeBlank(settings?.Stock is not null ? "The stock of the CUTSIGHT comment is used instead."

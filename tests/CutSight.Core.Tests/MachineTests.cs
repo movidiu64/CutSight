@@ -1,3 +1,4 @@
+using System.Text.Json;
 using CutSight.Core.GCode;
 using CutSight.Core.Geometry;
 using CutSight.Core.Machines;
@@ -146,6 +147,18 @@ public class MachineTests
             Assert.True(machine.Control is null || ControlCatalog.All.ContainsKey(machine.Control));
             string travels = $"| {machine.Name} | {machine.X} | {machine.Y} | {machine.Z} |";
             Assert.True(docs.Contains(travels), travels);
+        }
+    }
+
+    [Fact]
+    public void Machines_are_the_same_after_saving_and_after_the_boxes_of_the_window()
+    {
+        var limits = Small with { X = AxisTravel.Parse("-762..0") };
+        foreach (var machine in MachineTemplates.All.Append(limits))
+        {
+            Assert.Equal(machine, JsonSerializer.Deserialize<MachineProfile>(JsonSerializer.Serialize(machine)));
+            foreach (var travel in new[] { machine.X, machine.Y, machine.Z }.OfType<AxisTravel>())
+                Assert.Equal(travel, AxisTravel.Parse(travel.ToString()));
         }
     }
 }

@@ -95,7 +95,7 @@ public sealed record WireLean(WirePeak Angle, WirePeak U, WirePeak V, double Spa
                     continue;
                 var (first, count) = Over(s => Math.Abs(part(s)) * lean.Span, travel + 1e-3);
                 yield return Warn(peak.Line, lean.Estimated
-                    ? $"{axis} needs about {peak.Value * scale:0.###} {unit} here, more than the {travel * scale:0.###} {unit} it travels to each side (lines over it: {count}, from line {first + 1}). Estimated for guides {lean.Span * scale:0.###} {unit} apart: set their heights in Machine setup."
+                    ? $"{axis} needs about {peak.Value * scale:0.###} {unit} here, more than the {travel * scale:0.###} {unit} it travels to each side (lines over it: {count}, from line {first + 1}). Estimated for guides {lean.Span * scale:0.###} {unit} apart: set their heights in Machines."
                     : (LocalText)$"{axis} needs {peak.Value * scale:0.###} {unit} here, more than the {travel * scale:0.###} {unit} it travels to each side (lines over it: {count}, from line {first + 1}).");
             }
         }
@@ -127,10 +127,14 @@ public sealed record WireLean(WirePeak Angle, WirePeak U, WirePeak V, double Spa
             // Between two straight lines it is largest at an end.
             int steps = move.IsArc || toolpath.OtherMoves(i).Skip(1).Any() || toolpath.OtherMoves(i).Any(m => m.IsArc) ? 16 : 1;
             for (int k = 0; k <= steps; k++)
+                Add((double)k / steps, 0);
+            for (int k = 1; k <= 16 && toolpath.Swings(i).Count > 0; k++)
+                Add(1, k / 16.0);
+
+            void Add(double fraction, double swing)
             {
-                double fraction = (double)k / steps;
-                if (toolpath.OtherEnd(i, fraction) is not { } other)
-                    continue;
+                if (toolpath.OtherEnd(i, fraction, swing) is not { } other)
+                    return;
                 var here = ToolpathTimeline.PointAt(move, fraction);
                 found.Add((move.Line, new Vec3((other.X - here.X) / (tn - tp), (other.Y - here.Y) / (tn - tp), 0)));
             }

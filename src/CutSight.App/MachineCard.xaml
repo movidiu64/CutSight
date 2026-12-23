@@ -41,7 +41,7 @@
 
         <TextBlock Style="{StaticResource FieldName}" Text="{l:T 'Name'}" />
         <TextBox x:Name="NameBox" Margin="0,2,0,0" ToolTip="{l:T 'Under another name it is saved as another machine. A program can name it: (CUTSIGHT MACHINE name)'}" />
-        <TextBlock Style="{StaticResource FieldName}" Text="{l:T 'Control, for programs that do not show theirs'}" />
+        <TextBlock x:Name="ControlText" Style="{StaticResource FieldName}" />
         <ComboBox x:Name="ControlList" HorizontalAlignment="Stretch" Margin="0,2,0,0" />
         <UniformGrid Columns="3">
             <TextBlock Style="{StaticResource FieldName}" Text="{l:T 'X travel (mm)'}" />
