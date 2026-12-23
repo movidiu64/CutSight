@@ -9,15 +9,23 @@ internal sealed class FixtureMesh : IDisposable
     private const int FloatsPerVertex = 9;
     private static readonly Rgb Colour = new(0.55f, 0.47f, 0.36f);
 
+    private static readonly Rgb StruckColour = new(0.86f, 0.30f, 0.26f);
+
     private readonly float[] _data;
+    private readonly int _firstStruck = -1; // vertex
     private int _vao, _vbo;
 
-    public FixtureMesh(StlMesh mesh)
+    public FixtureMesh(StlMesh mesh, IReadOnlySet<int>? struck)
     {
-        Mesh = mesh;
+        (Mesh, Struck) = (mesh, struck?.Count ?? 0);
         var data = new List<float>(mesh.Triangles.Count * 3 * FloatsPerVertex);
-        foreach (var (a, b, c) in mesh.Triangles)
+        // The pieces that are hit come last: they are drawn on their own, half clear.
+        foreach (int t in Enumerable.Range(0, mesh.Triangles.Count).OrderBy(t => struck?.Contains(t) == true))
         {
+            if (struck?.Contains(t) == true && _firstStruck < 0)
+                _firstStruck = data.Count / FloatsPerVertex;
+            var (a, b, c) = mesh.Triangles[t];
+            var colour = struck?.Contains(t) == true ? StruckColour : Colour;
             var u = b - a;
             var v = c - a;
             var n = new CutSight.Core.Geometry.Vec3(u.Y * v.Z - u.Z * v.Y, u.Z * v.X - u.X * v.Z, u.X * v.Y - u.Y * v.X);
@@ -29,7 +37,7 @@ internal sealed class FixtureMesh : IDisposable
             {
                 data.Add((float)p.X); data.Add((float)p.Y); data.Add((float)p.Z);
                 data.Add(nx); data.Add(ny); data.Add(nz);
-                data.Add(Colour.R); data.Add(Colour.G); data.Add(Colour.B);
+                data.Add(colour.R); data.Add(colour.G); data.Add(colour.B);
             }
         }
         _data = data.ToArray();
@@ -37,8 +45,15 @@ internal sealed class FixtureMesh : IDisposable
 
     public StlMesh Mesh { get; }
 
-    public void Draw()
+    /// <summary>How many of its triangles are of pieces that are hit.</summary>
+    public int Struck { get; }
+
+    /// <summary>Draws the pieces that are clear of the tool, or those that it runs into.</summary>
+    public void Draw(bool struck)
     {
+        int all = _data.Length / FloatsPerVertex, first = _firstStruck < 0 ? all : _firstStruck;
+        if ((struck ? all - first : first) == 0)
+            return;
         if (_vao == 0)
         {
             _vao = GL.GenVertexArray();
@@ -54,7 +69,7 @@ internal sealed class FixtureMesh : IDisposable
                 GL.EnableVertexAttribArray(i);
         }
         GL.BindVertexArray(_vao);
-        GL.DrawArrays(PrimitiveType.Triangles, 0, _data.Length / FloatsPerVertex);
+        GL.DrawArrays(PrimitiveType.Triangles, struck ? first : 0, struck ? all - first : first);
     }
 
     public void Dispose()

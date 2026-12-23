@@ -3758,6 +3758,12 @@ msgstr "Profilul de jos"
 msgid "Upper profile"
 msgstr "Profilul de sus"
 
+msgid "Hits"
+msgstr "Lovește"
+
+msgid "May hit"
+msgstr "Poate lovi"
+
 # ---- UnitForm.cs
 
 msgid "The program does not say its units: write G21 (mm) or G20 (inch) at its beginning first."

@@ -99,6 +99,8 @@ public partial class ViewerControl
         _fixtureCancel = null;
         _fixtureHits = null;
         _fixturePasses = [];
+        _fixtureContacts = [];
+        ShowContacts();
         _fixtureStock = _stock;
         LoadFixtureStl(FixtureStlPath);
         var clamping = Clamping;
@@ -126,12 +128,15 @@ public partial class ViewerControl
         _fixtureCancel = cancel;
         try
         {
-            var (hits, passes) = await Task.Run(() => (FixtureCheck.Check(toolpath, fixture, cancel.Token), FixtureClearance.Find(toolpath, fixture, cancel.Token)));
+            var (run, passes) = await Task.Run(() => (FixtureCheck.Run(toolpath, fixture, cancel.Token), FixtureClearance.Find(toolpath, fixture, cancel.Token)));
             if (cancel.IsCancellationRequested || !ReferenceEquals(toolpath, _toolpath))
                 return;
-            _fixtureHits = hits;
+            _fixtureHits = run.Hits;
+            _fixtureContacts = run.Contacts;
+            _renderer.SetFixture(fixture, run.Struck);
+            ShowContacts();
             _fixturePasses = passes;
-            _fixtureMessages = [.. notes, .. hits.Select(Describe)];
+            _fixtureMessages = [.. notes, .. run.Hits.Select(Describe)];
             ShowMessages();
             UpdateChanges();
         }

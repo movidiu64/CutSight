@@ -7,6 +7,7 @@ using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using CutSight.Core.Machining;
 using CutSight.Core.Remote;
+using CutSight.Core.Toolpaths;
 using CutSight.Core.Updates;
 
 namespace CutSight.App;
@@ -122,6 +123,17 @@ public partial class ViewerControl
         await File.WriteAllTextAsync(Path.Combine(folder, "tools.txt"), await TryTools());
         TimeSlider.Value = TimeSlider.Maximum * 0.55;
         await Save(SimBar, "time-bar");
+        if (_toolpath.Moves.Count > 10)
+        {
+            // The same with places where the tool hits, a sure one and one that is not.
+            int middle = _toolpath.Moves.Count / 2;
+            _fixtureContacts = [new Contact(middle, 0, 1, ToolPart.Cutter), new Contact(middle / 2, 0, 1, ToolPart.Cutter, [default, default])];
+            ShowContacts();
+            await Save(SimBar, "time-bar-hits");
+            await Save(InfoPanel, "panel-hits");
+            _fixtureContacts = [];
+            ShowContacts();
+        }
         MeasureButton.IsChecked = false;
         MeasureButton_Click(this, new RoutedEventArgs());
         _update = null; // its dot on the gear

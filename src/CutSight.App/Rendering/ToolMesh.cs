@@ -20,7 +20,8 @@ internal sealed class ToolMesh : IDisposable
     private readonly float[] _data;
     private int _vao, _vbo;
 
-    public ToolMesh(ToolDefinition tool, bool includeHolder)
+    /// <param name="hit">The part that runs into something, drawn in <paramref name="hitColour"/>.</param>
+    public ToolMesh(ToolDefinition tool, bool includeHolder, ToolPart? hit = null, Rgb hitColour = default)
     {
         Tool = tool;
         var profile = tool.Profile().ToList();
@@ -31,12 +32,12 @@ internal sealed class ToolMesh : IDisposable
             var top = profile[^1];
             profile.Add(new ProfilePoint(0, top.Z, ToolPart.Shank));
         }
-        _data = Build(profile);
+        _data = Build(profile, hit, hitColour);
     }
 
     public ToolDefinition Tool { get; }
 
-    private static float[] Build(IReadOnlyList<ProfilePoint> profile)
+    private static float[] Build(IReadOnlyList<ProfilePoint> profile, ToolPart? hit, Rgb hitColour)
     {
         var data = new List<float>(profile.Count * Sides * 6 * FloatsPerVertex);
         for (int i = 1; i < profile.Count; i++)
@@ -51,7 +52,7 @@ internal sealed class ToolMesh : IDisposable
 
             // Outward normal of the profile segment in the (r, z) half-plane.
             float nr = (float)(dz / length), nz = (float)(-dr / length);
-            var color = b.Part switch
+            var color = b.Part == hit ? hitColour : b.Part switch
             {
                 ToolPart.Cutter => CutterColor,
                 ToolPart.Shank => ShankColor,

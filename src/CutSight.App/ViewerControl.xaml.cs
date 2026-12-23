@@ -1042,6 +1042,8 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
         _finalStock = null;
         ForgetOtherPart();
         _stockMessages = [];
+        _stockContacts = [];
+        ShowContacts();
         _stock = StockIsManual ? ManualStock() : AutomaticStock();
         RefreshSection();
         if (StockIsManual && _stock is null && StockCheck.IsChecked == true)
@@ -1117,6 +1119,12 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
             _stockMessages = messages;
             ShowMessages();
             UpdateStockView();
+
+            var contacts = await Task.Run(() => run.FindContacts(cancel.Token));
+            if (cancel.IsCancellationRequested || !ReferenceEquals(toolpath, _toolpath))
+                return;
+            _stockContacts = contacts;
+            ShowContacts();
         }
         catch (OperationCanceledException)
         {
@@ -1143,12 +1151,7 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
             _ => (LocalText)$"T{c.Tool}: the holder hits the material, {c.Depth:0.##} mm deep{lengths}.",
         };
         // With lengths that are only assumed (no FL / SO for the tool) it is a warning: the real tool may well be longer.
-        bool assumed = c.Kind switch
-        {
-            CollisionKind.Shank => tool is null || tool.FluteLength <= 0,
-            CollisionKind.Holder => tool is null || tool.StickOut <= 0,
-            _ => false,
-        };
+        bool assumed = IsAssumed(tool, c.Kind switch { CollisionKind.Shank => ToolPart.Shank, CollisionKind.Holder => ToolPart.Holder, _ => ToolPart.Cutter });
         if (c.IfEachAxis)
             return new Diagnostic(c.Line, DiagnosticSeverity.Warning, OnlyIfEachAxis(message));
         return new Diagnostic(c.Line, assumed ? DiagnosticSeverity.Warning : DiagnosticSeverity.Error, message);
@@ -1532,6 +1535,7 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
         // The time belongs to the moves: whatever looks for the current move from here on finds one of this program.
         _toolpath = toolpath;
         (_fixtureHits, _fixturePasses, _fixtureMessages) = (null, [], []); // those of the program before
+        (_stockContacts, _fixtureContacts) = ([], []);
         _timeline = new ToolpathTimeline(toolpath, toolpath.RapidFeedRate);
         FollowKept(newFile || tooLarge);
         _programHoles = null;

@@ -7,8 +7,12 @@ namespace CutSight.Core.Parts;
 /// <summary>A triangle mesh read from an STL file (binary or ASCII), in the file's units (mm assumed).</summary>
 public sealed class StlMesh
 {
-    public StlMesh(IReadOnlyList<(Vec3 A, Vec3 B, Vec3 C)> triangles)
+    private readonly Lazy<int[]> _pieces;
+
+    /// <param name="pieces">Which piece each triangle belongs to, when that is known; otherwise worked out from the corners they share.</param>
+    public StlMesh(IReadOnlyList<(Vec3 A, Vec3 B, Vec3 C)> triangles, int[]? pieces = null)
     {
+        _pieces = pieces is null ? new(FindPieces) : new(pieces);
         Triangles = triangles;
         var bounds = Bounds3.Empty;
         foreach (var (a, b, c) in triangles)
@@ -19,6 +23,35 @@ public sealed class StlMesh
     public IReadOnlyList<(Vec3 A, Vec3 B, Vec3 C)> Triangles { get; }
 
     public Bounds3 Bounds { get; }
+
+    /// <summary>A number for each triangle, the same for all those of one body (a clamp, a jaw).</summary>
+    public IReadOnlyList<int> Pieces => _pieces.Value;
+
+    private int[] FindPieces()
+    {
+        // Triangles with a corner in common belong together.
+        var first = new Dictionary<Vec3, int>();
+        var with = Enumerable.Range(0, Triangles.Count).ToArray();
+        for (int t = 0; t < with.Length; t++)
+        {
+            var (a, b, c) = Triangles[t];
+            foreach (var corner in new[] { a, b, c })
+            {
+                if (first.TryGetValue(corner, out int other))
+                    with[Root(t)] = Root(other);
+                else
+                    first[corner] = t;
+            }
+        }
+        return [.. with.Select((_, t) => Root(t))];
+
+        int Root(int t)
+        {
+            while (with[t] != t)
+                t = with[t] = with[with[t]];
+            return t;
+        }
+    }
 
     public static StlMesh Load(string path) => Read(File.ReadAllBytes(path));
 
