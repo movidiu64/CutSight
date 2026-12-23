@@ -27,7 +27,7 @@
         </Border>
         <StackPanel x:Name="TemplateButtons" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,8,0,0">
             <Button Content="{l:T 'Delete'}" Click="Delete_Click" Margin="0,0,6,0" Padding="8,3" />
-            <Button Content="{l:T 'Open'}" Click="Open_Click" Margin="0,0,6,0" Padding="8,3"
+            <Button Content="{l:T 'Open…'}" Click="Open_Click" Margin="0,0,6,0" Padding="8,3"
                     ToolTip="{l:T 'Opens the template as a program, to change its numbers'}" />
             <Button x:Name="InsertButton" Content="{l:T 'Put into the program'}" Style="{DynamicResource AccentButtonStyle}" Click="Insert_Click" Padding="12,3" />
         </StackPanel>

@@ -3559,6 +3559,9 @@ msgstr "Toate comentariile CUTSIGHT ale unui program sub un singur nume: menghin
 msgid "No template is saved yet."
 msgstr "Încă nu este salvat niciun șablon."
 
+msgid "Open…"
+msgstr "Deschide…"
+
 msgid "Opens the template as a program, to change its numbers"
 msgstr "Deschide șablonul ca pe un program, ca să îi modifici numerele"
 
@@ -4266,9 +4269,6 @@ msgstr "Mută cursorul din Notepad++ odată cu scula"
 
 msgid "Open a program (Ctrl+O), export its contour, make its setup sheet"
 msgstr "Deschide un program (Ctrl+O), exportă conturul, fă fișa de reglaj"
-
-msgid "Open…"
-msgstr "Deschide…"
 
 msgid "A program, also opened in Notepad++"
 msgstr "Un program, deschis și în Notepad++"
