@@ -1,4 +1,8 @@
 using System.Globalization;
+using System.Windows;
+using System.Windows.Documents;
+using System.Windows.Input;
+using CutSight.Core.GCode;
 using CutSight.Core.Toolpaths;
 
 namespace CutSight.App;
@@ -7,16 +11,19 @@ namespace CutSight.App;
 /// The machine state at the selected move or the playback position, in the status bar like a position
 /// readout: line, motion, position, feed, spindle, tool, and the modes in force (G90 / G91, work offset,
 /// compensation, canned cycle). Wire programs show the H offset, taper cutting condition, U / V, TP / TN and whether the wire is threaded.
+/// A click on one of them goes to the line of the program that set it.
 /// </summary>
 public partial class ViewerControl
 {
     private void UpdateMachine(TimelinePosition? playback = null)
     {
+        if (playback is null && _stateLine >= 0 && _stateLine == _highlightLine)
+            return; // the readout asked about stays while its lines are looked at
         bool playing = playback is { MoveIndex: >= 0 };
         int index = playing ? playback!.Value.MoveIndex : _toolpath.MovesOnLine(_highlightLine).LastOrDefault(-1);
         if (index < 0 || index >= _toolpath.Moves.Count)
         {
-            MachineReadout.Text = "";
+            ShowReadout([]);
             MachineReadout.ToolTip = null;
             return;
         }
@@ -49,32 +56,106 @@ public partial class ViewerControl
         string feed = m.IsRapid ? "F " + T("rapid") : $"F{(_toolpath.InchUnits ? m.Feed / 25.4 : m.Feed):0.##}";
         if (_toolpath.Wire is { } heights && (heights.TableToProgram ?? heights.TableToNext) is not null)
             plane = $"TP {Height(heights.TableToProgram)} TN {Height(heights.TableToNext)}";
-        string modes = mode is null ? plane : $"{(mode.Incremental ? "G91" : "G90")} {mode.WorkName} {plane}";
-        if (mode is { Cycle: > 0 })
-            modes += " " + mode.CycleName;
+        var set = mode?.SetAt ?? StateLines.None;
 
-        string toolText;
+        // Each part with the line that set it, and the space before it.
+        var parts = new List<(string Space, string Text, int Line)>
+        {
+            ("", $"L{m.Line + 1}", m.Line), ("  ", motion, set.Motion), ("  ", position, -1), ("  ", feed, m.IsRapid ? -1 : set.Feed),
+        };
         if (_toolpath.Wire is not null)
         {
             string offset = tool.WireOffset is double h ? L(h) : "—";
-            toolText = $"{_toolpath.WireRegister(mode?.Offset ?? m.Tool)} {offset}" + (m.Taper != 0 ? FormattableString.Invariant($"  A{m.Taper:0.###}°") : "")
-                + ((playing ? _toolpath.OtherEnd(index, playback!.Value.Fraction, playback.Value.Swing) : _toolpath.OtherEnd(index, 1)) is { } other ? $"  U{L(other.X - p.X)} V{L(other.Y - p.Y)}" : "")
-                + (mode?.Condition is { } condition ? "  " + condition : "")
-                + (m.NotCutting ? "  " + T("unthreaded") : "");
+            parts.Add(("  ", $"{_toolpath.WireRegister(mode?.Offset ?? m.Tool)} {offset}", set.Offset));
+            string lean = (m.Taper != 0 ? FormattableString.Invariant($"A{m.Taper:0.###}°") : "")
+                + ((playing ? _toolpath.OtherEnd(index, playback!.Value.Fraction, playback.Value.Swing) : _toolpath.OtherEnd(index, 1)) is { } other ? $"  U{L(other.X - p.X)} V{L(other.Y - p.Y)}" : "");
+            if (lean.Trim().Length > 0)
+                parts.Add(("  ", lean.Trim(), -1));
+            if (mode?.Condition is { } condition)
+                parts.Add(("  ", condition, set.Condition));
+            if (m.NotCutting)
+                parts.Add(("  ", T("unthreaded"), -1));
         }
         else
         {
-            toolText = $"T{m.Tool} Ø{(_toolpath.InchUnits ? tool.Diameter / 25.4 : tool.Diameter).ToString(_toolpath.InchUnits ? "0.####" : "0.###", CultureInfo.InvariantCulture)}"
-                + (mode?.Length is int l ? $" H{l}" : "") + (mode?.Offset is int d ? $" D{d}" : "") + (m.SpindleSpeed > 0 ? $"  S{m.SpindleSpeed:0}" : "")
-                + mode?.Spindle switch { SpindleTurn.Clockwise => " M03", SpindleTurn.CounterClockwise => " M04", SpindleTurn.Stopped => " M05", _ => "" };
+            parts.Add(("  ", $"T{m.Tool} Ø{(_toolpath.InchUnits ? tool.Diameter / 25.4 : tool.Diameter).ToString(_toolpath.InchUnits ? "0.####" : "0.###", CultureInfo.InvariantCulture)}", set.Tool));
+            if (mode?.Length is int l)
+                parts.Add((" ", $"H{l}", set.Length));
+            if (mode?.Offset is int d)
+                parts.Add((" ", $"D{d}", set.Offset));
+            if (m.SpindleSpeed > 0)
+                parts.Add(("  ", $"S{m.SpindleSpeed:0}", set.Speed));
+            if (mode is not null)
+                parts.Add((" ", mode.Spindle switch { SpindleTurn.Clockwise => "M03", SpindleTurn.CounterClockwise => "M04", _ => "M05" }, set.Spindle));
         }
         string Height(double? z) => z is double at ? L(at) : "—";
         string compText = comp == "G40" ? comp : $"{comp} R{L(m.CompensationRadius)}";
-        MachineReadout.Text = $"L{m.Line + 1}  {motion}  {position}  {feed}  {toolText}  {compText}  {modes}";
+        parts.Add(("  ", compText, set.Compensation));
+        if (mode is not null)
+        {
+            parts.Add(("  ", mode.Incremental ? "G91" : "G90", set.Distance));
+            parts.Add((" ", mode.WorkName, set.Work));
+        }
+        parts.Add((mode is null ? "  " : " ", plane, _toolpath.IsWireEdm ? -1 : set.Plane));
+        if (mode is { Cycle: > 0 })
+            parts.Add((" ", mode.CycleName, set.Motion));
+        ShowReadout(parts);
         MachineReadout.ToolTip = (playing ? T("Playback position") : T("End of the selected move"))
             + $" · {UnitName}" + Environment.NewLine
             + T("Motion, position, feed, tool, compensation, then the modes in force (distance mode, work offset, plane, cycle).")
+            + Environment.NewLine + T("Click a code to go to the line that set it.")
             + (_toolpath.IsWireEdm ? Environment.NewLine + T("U V: how far the wire is on the other face (TN) from X Y on the program plane (TP).") : "")
             + (m.Frame is null ? "" : Environment.NewLine + T("Tilted plane: the position is on the part, not in the coordinates of the plane."));
+    }
+
+    // The readout as pairs of runs, a space and a part. They stay while it changes, many times a second when it plays.
+    private readonly List<(Run Space, Run Part)> _readout = [];
+    private string _readoutText = "";
+
+    /// <summary>The line a click in the readout went to: it is not followed by the tool, and the readout stays; -1 for none.</summary>
+    private int _stateLine = -1;
+
+    private void ShowReadout(IReadOnlyList<(string Space, string Text, int Line)> parts)
+    {
+        while (_readout.Count < parts.Count)
+        {
+            var part = new Run();
+            part.MouseEnter += (_, _) => part.TextDecorations = part.Tag is >= 0 ? TextDecorations.Underline : null;
+            part.MouseLeave += (_, _) => part.TextDecorations = null;
+            part.MouseLeftButtonDown += (_, _) => ShowStateLine(part.Tag as int? ?? -1);
+            part.ToolTipOpening += (_, _) => part.ToolTip = StateTip(part.Text, part.Tag as int? ?? -1);
+            _readout.Add((new Run(), part));
+            MachineReadout.Inlines.Add(_readout[^1].Space);
+            MachineReadout.Inlines.Add(part);
+        }
+        for (int i = 0; i < _readout.Count; i++)
+        {
+            var (space, part) = _readout[i];
+            var (gap, text, line) = i < parts.Count ? parts[i] : ("", "", -1);
+            if (space.Text != gap)
+                space.Text = gap;
+            if (part.Text != text)
+                part.Text = text;
+            if (part.Tag is int before && before == line)
+                continue;
+            part.Tag = line;
+            part.Cursor = line >= 0 ? Cursors.Hand : null;
+            part.ToolTip = line >= 0 ? " " : null; // written when it opens; without one, that of the whole readout
+        }
+        _readoutText = string.Concat(parts.Select(p => p.Space + p.Text));
+    }
+
+    private string StateTip(string state, int line) =>
+        T($"{state}: set on line {line + 1}. A click goes there.") + Environment.NewLine + LineText(line);
+
+    /// <summary>Goes to the line that set a state, also in Notepad++. The simulation stops where it is.</summary>
+    private void ShowStateLine(int line)
+    {
+        if (line < 0)
+            return;
+        Pause();
+        _stateLine = line;
+        _simLine = -1; // playing on marks the line of the tool again
+        HighlightLine(line, fromEditor: false);
     }
 }

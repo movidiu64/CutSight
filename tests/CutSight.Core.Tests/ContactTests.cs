@@ -1,3 +1,4 @@
+using CutSight.Core.Analysis;
 using CutSight.Core.GCode;
 using CutSight.Core.Geometry;
 using CutSight.Core.Machining;
@@ -109,5 +110,28 @@ public class ContactTests
         Assert.True(after.ReusedMoves > 0);
         Assert.Equal(before.FindContacts()[0], after.FindContacts()[0]);
         Assert.Equal(before.FindContacts().Count + 1, after.FindContacts().Count);
+    }
+
+    [Fact]
+    public void A_pass_nearer_than_a_millimetre_is_a_warning()
+    {
+        // The clamp ends at Z10; the tool goes over it.
+        var fixture = new SimpleFixture(null, [Block(40, -10, -20, 60, 10, 10)]).Mesh(null)!;
+        Assert.Equal((1, CheckState.Warning), Over("10."));    // slides on it
+        Assert.Equal((1, CheckState.Warning), Over("10.6"));
+        Assert.Equal((0, CheckState.InOrder), Over("11.5"));
+        Assert.Equal((0, CheckState.Error), Over("9."));       // that one is a hit already
+
+        (int Tight, CheckState State) Over(string z)
+        {
+            var tp = Interpreter.Run($"(CUTSIGHT T1 D10 FL30 SO45)\nT1 M6\nG0 X0 Y0 Z50.\nZ{z}\nG1 X100. F500\nG0 Z50.");
+            var hits = FixtureCheck.Check(tp, fixture);
+            var passes = FixtureClearance.Find(tp, fixture);
+            var check = ProgramChecks.Find(tp, new CheckInput { FixtureChosen = true, FixtureHits = hits, FixturePasses = passes })
+                .Single(c => c.Name.English.Contains("fixture"));
+            if (check.State == CheckState.Warning)
+                Assert.Equal([4], check.Lines);
+            return (FixtureClearance.TightPasses(passes, hits).Count, check.State);
+        }
     }
 }

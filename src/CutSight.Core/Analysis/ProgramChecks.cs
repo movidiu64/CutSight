@@ -224,6 +224,12 @@ public static class ProgramChecks
             double distance = toolpath.InchUnits ? closest.Distance / 25.4 : closest.Distance;
             no = $"no contact, closest T{closest.Tool} at {distance:0.0##} {(toolpath.InchUnits ? "in" : "mm")} on line {closest.Line + 1}";
             lines = [closest.Line];
+            if (FixtureClearance.TightPasses(input.FixturePasses, hits) is { Count: > 0 } tight)
+            {
+                LocalText limit = toolpath.InchUnits ? (LocalText)$"{FixtureClearance.Tight / 25.4:0.00} in" : $"{FixtureClearance.Tight:0.##} mm";
+                return new(name, new Finding(CheckState.Warning,
+                    $"no contact, but nearer than {limit}: T{closest.Tool} at {distance:0.0##} {(toolpath.InchUnits ? "in" : "mm")} on line {closest.Line + 1}", tight.Select(p => p.Line)));
+            }
         }
         return assumed.Count == 0 ? new(name, new Finding(CheckState.InOrder, $"{no}, stick-out given for all tools", lines))
             : new(name, new Finding(CheckState.Limited, $"{no}, but stick-out assumed for {Numbers(assumed.Select(m => m.Tool))}", lines));

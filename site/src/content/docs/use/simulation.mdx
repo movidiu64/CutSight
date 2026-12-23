@@ -9,6 +9,8 @@ import simulate from '../../../assets/view-simulate.webp';
 
 Press <kbd>Space</kbd> to run. The slider goes to any point of the program, and the stock is always the one at that point. The bar itself shows the operations, each in the colour of its tool and as long as it takes, bright up to the handle and dim after it; with the mouse over it you see the tool, its time and the line. A double click on the speed gives real time (1×). Times have no acceleration in them, so a program with many short moves takes longer on the machine.
 
+The line at the bottom right shows the machine at that point: motion, position, feed, tool, spindle, G90 / G91, work offset and the rest. Click one of them to go to the line of the program that set it, for example the G54 or the F in force. The simulation stops where it is, and the readout stays.
+
 <Image src={simulate} alt="An end mill in its holder cutting a round pocket" />
 
 ## Stock
@@ -34,7 +36,7 @@ A holder is written as a diameter and a length for each step, from the tool up: 
 - A **rapid move** that goes through material.
 - The **shank** above the flutes that rubs on material.
 - The **holder** that touches the stock.
-- Any of them against the **fixture**.
+- Any of them against the **fixture**: a contact is an error, a pass nearer than 1 mm a warning.
 
 A length that nobody gave is assumed, and then the message is a warning and says so. Set the flute length and the stick-out to be sure.
 

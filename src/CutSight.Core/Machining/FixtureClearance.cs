@@ -16,6 +16,13 @@ public sealed record FixturePass(int Tool, double Distance, int MoveIndex, int L
 /// </summary>
 public static class FixtureClearance
 {
+    /// <summary>Nearer than this (mm) is a warning also without a contact: a clamp is seldom placed, and a tool seldom measured, better than that.</summary>
+    public const double Tight = 1;
+
+    /// <summary>The closest passes of the tools that go by nearer than <see cref="Tight"/> and hit nothing.</summary>
+    public static IReadOnlyList<FixturePass> TightPasses(IReadOnlyList<FixturePass> passes, IReadOnlyList<FixtureHit> hits) =>
+        [.. passes.Where(p => p.Distance < Tight && hits.All(h => h.Tool != p.Tool))];
+
     /// <summary>The closest pass of every tool that moves, by tool number. Empty for wire EDM and with a tilted working plane.</summary>
     public static IReadOnlyList<FixturePass> Find(Toolpath toolpath, StlMesh fixture, CancellationToken cancel = default)
     {
