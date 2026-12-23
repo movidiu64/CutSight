@@ -174,7 +174,11 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
         double rightTop = barRight > Body.ActualWidth - InfoPanel.Width * scale - 20 ? barBottom : 10;
         OpsPanel.Margin = new Thickness(10, leftTop, 10, 10);
         InfoPanel.Margin = new Thickness(10, rightTop, 10, 10);
-        InfoPanel.MaxHeight = OpsPanel.MaxHeight = Math.Max(80, (Body.ActualHeight - Math.Max(leftTop, rightTop) - 10) / scale);
+        double room = Body.ActualHeight - Math.Max(leftTop, rightTop) - 10;
+        OpsPanel.MaxHeight = Math.Max(80, room / scale);
+        // The cube stays free under the panel, unless too little is left to read.
+        double aboveCube = room - ViewCube.Height - 10;
+        InfoPanel.MaxHeight = Math.Max(80, (aboveCube >= 280 ? aboveCube : room) / scale);
         EditCard.MaxHeight = Math.Max(160, Body.ActualHeight * 0.55 / scale);
     }
 

@@ -12,6 +12,7 @@ a new major version may need changes on your side, minor versions add features, 
 
 ### Fixed
 - After Stop, or with another program opened during a simulation, the time bar goes back to its start as the clock does. Before, its handle stayed at the end with the time at 00:00.
+- The panel on the right no longer runs under the view cube in a small window; it scrolls instead.
 
 ## [0.5.0] - 2026-12-23
 
