@@ -18,7 +18,8 @@ public class MeasurementsTests
         "T1 M6 (D10 FLAT END MILL)", "G0 X30 Y30 Z5", "G1 Z-5 F100", "X34", "G3 I-4", "G1 X40", "G3 I-10", "G0 Z5",
         "X75 Y50", "G1 Z-3", "X110", "G0 Z5",
         "T2 M6 (D8 DRILL)", "G0 X70 Y20", "G81 Z-25 R2 F100", "G80",
-        "T3 M6 (D12 SPOT DRILL)", "G0 X70 Y20", "G81 Z-1 R2 F100", "X90 Y20", "G80"));
+        "T3 M6 (D12 SPOT DRILL)", "G0 X70 Y20", "G81 Z-1 R2 F100", "X90 Y20", "G80",
+        "T4 M6 (D5 DRILL)", "G0 X90 Y35", "G81 Z-12 R2 F100", "G80"));
 
     private static JsonObject At(double x, double y, double? z = null)
     {
@@ -53,6 +54,18 @@ public class MeasurementsTests
         Assert.Equal(20, Value(hole["depthBelowTop"]), 3);
         Assert.Equal(8, Value(hole["freeSpace"]!["round"]!["diameter"]), 2);
         Assert.Null(hole["materialUnder"]);
+    }
+
+    [Theory]
+    [InlineData(90, 35)]
+    [InlineData(91, 35.5)] // on the cone the tip leaves
+    public void A_blind_hole_is_measured_above_the_cone_of_the_drill(double x, double y)
+    {
+        var hole = At(x, y);
+        if (y == 35)
+            Assert.Equal(12, Value(hole["depthBelowTop"]), 3);
+        Assert.Equal(5, Value(hole["freeSpace"]!["round"]!["diameter"]), 2);
+        Assert.Equal(35, Value(hole["freeSpace"]!["round"]!["centreY"]), 2);
     }
 
     [Fact]

@@ -173,11 +173,29 @@ public static class Measurements
             if (low.Material)
                 return null;
             if (low.A is Vec3 a)
-                lowest = Math.Min(lowest, probe.SurfaceAt(a.X - dx * 0.05, a.Y - dy * 0.05) ?? stock.Max.Z);
+                lowest = Math.Min(lowest, Rim(probe, a, -dx, -dy) ?? stock.Max.Z);
             if (low.B is Vec3 b)
-                lowest = Math.Min(lowest, probe.SurfaceAt(b.X + dx * 0.05, b.Y + dy * 0.05) ?? stock.Max.Z);
+                lowest = Math.Min(lowest, Rim(probe, b, dx, dy) ?? stock.Max.Z);
         }
         return lowest < double.MaxValue && lowest > floor + 2 * StockMeasure.Clearance ? floor + (lowest - floor) / 2 : null;
+    }
+
+    /// <summary>
+    /// How high a wall goes, from a point at its foot: up as long as it rises, so that the cone a drill leaves
+    /// or a round corner at the floor does not pass for the wall. Null outside the stock.
+    /// </summary>
+    private static double? Rim(StockProbe probe, Vec3 foot, double dx, double dy)
+    {
+        const double step = 0.05;
+        const int most = 2000;
+        double? height = probe.SurfaceAt(foot.X + dx * step, foot.Y + dy * step);
+        for (int k = 2; k <= most && height is not null; k++)
+        {
+            if (probe.SurfaceAt(foot.X + dx * step * k, foot.Y + dy * step * k) is not double next || next <= height + 1e-6)
+                break;
+            height = next;
+        }
+        return height;
     }
 
     private static JsonObject Section(StockProbe probe, Vec3 at)

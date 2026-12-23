@@ -148,6 +148,7 @@ wire leaning with taper in the stock, comparison with an STL part, error / warni
 - ✅ Setup sheet (PDF): picture, stock, tools, operations or wire passes, time, open problems.
 - · The operations on the time slider: a piece in the colour of each, tool changes marked, name, tool and time under the mouse.
 - · A warning for cutting with the spindle stopped, turning the wrong way for the tool, or without S.
+- A warning for an operation that cuts nothing, such as a finishing pass that stays at the top of the stock.
 - · Travel limits of the machine (X, Y, Z from the work offset): a program that does not fit is named with its line.
 - · A short list of what was checked for a program (rapids, holder, fixture, spindle, travel): in order, with problems, or not checked and why.
 - · Click on a machined surface → the line and tool that made it (time travel); time heatmap; geometry search (all Ø12
