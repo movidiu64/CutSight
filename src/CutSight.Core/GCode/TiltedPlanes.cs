@@ -100,7 +100,7 @@ public sealed partial class Interpreter
                 turn = Axes(x, new Vec3(x.Y * other.Z - x.Z * other.Y, x.Z * other.X - x.X * other.Z, x.X * other.Y - x.Y * other.X));
                 break;
             }
-            case "AXIAL" when !plane.Values.Keys.Any(k => k[0] == 'I'):
+            case "AXIAL" when MirroredTilt(line, s) && !plane.Values.Keys.Any(k => k[0] == 'I'):
                 if (plane.Values.Keys.Count(k => Math.Abs(V(k)) > 1e-9) > 1)
                     s.InfoOnce("hh-axial", line, "PLANE AXIAL with several axes is read as on a machine whose C axis is the nearest to the workpiece.");
                 turn = Spatial(V("A"), V("B"), V("C"));
@@ -115,6 +115,14 @@ public sealed partial class Interpreter
             return;
         }
         s.TiltBy(tilt, line, isRelative: plane.Kind.StartsWith("RELATIV", StringComparison.Ordinal));
+    }
+
+    /// <summary>A mirror from before the tilt mirrors the plane too, but not one of cycle 19 or PLANE AXIAL (9/2016, p. 459): that is said. Always true.</summary>
+    private static bool MirroredTilt(int line, State s)
+    {
+        if (s.MirrorX || s.MirrorY || s.MirrorZ)
+            s.WarnOnce("hh-mirror-tilt", line, "The mirror (cycle 8) does not turn the plane of cycle 19 and PLANE AXIAL round on the control; here the plane is mirrored too. Check this one on the machine.");
+        return true;
     }
 
     private sealed partial class State

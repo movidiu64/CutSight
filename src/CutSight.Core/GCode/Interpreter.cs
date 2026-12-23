@@ -1713,7 +1713,10 @@ public sealed partial class Interpreter
             double Spatially(char letter) => words.Remove(letter, out var angle) ? angle.Value : 0;
             var (a, b, c) = (Spatially('A'), Spatially('B'), Spatially('C'));
             if (Math.Abs(a) + Math.Abs(b) + Math.Abs(c) > 1e-9)
+            {
+                MirroredTilt(line, s);
                 s.TiltBy(Spatial(a, b, c), line);
+            }
             else
                 s.Untilt(line);
             skip = true;

@@ -1,4 +1,5 @@
 using System.Globalization;
+using CutSight.Core.Geometry;
 
 namespace CutSight.Core.Tests;
 
@@ -30,6 +31,9 @@ internal abstract record Step
 
     /// <summary>The coordinates after it are mirrored, scaled, turned and shifted, in this order; <see cref="Placement.None"/> ends it.</summary>
     public sealed record Frame(Placement At) : Step;
+
+    /// <summary>The working plane is tilted; null ends it. A second one in a row stands in the first.</summary>
+    public sealed record Tilt(RandomParts.ProgrammedPlane? Plane) : Step;
 
     /// <summary>A closed contour cut with G41 / G42 from the middle of its first side, with a way in and out.</summary>
     public sealed record Contour(RandomParts.Outline Shape, double Z, double Feed) : Step;
@@ -165,6 +169,80 @@ internal sealed class RandomParts(int seed)
     private P2 Point() => new(Number(-80, 80), Number(-80, 80));
     private static P2 Rounded(P2 p) => new(Math.Round(p.X, 4), Math.Round(p.Y, 4));
     private static P2 Polar(double radius, double angle) => new(radius * Math.Cos(angle), radius * Math.Sin(angle));
+
+    /// <summary>The ways to give a tilted plane.</summary>
+    public enum TiltKind { Spatial, Euler, Vector, Points, Cycle19, Relative }
+
+    /// <summary>A plane by three angles and its origin. The axes are worked out here from the angles.</summary>
+    internal sealed record ProgrammedPlane(TiltKind Kind, double A, double B, double C, Vec3 Origin)
+    {
+        /// <summary>The plane's X, Y and Z seen in what it stands in.</summary>
+        public (Vec3 X, Vec3 Y, Vec3 Z) Axes
+        {
+            get
+            {
+                Vec3 x = new(1, 0, 0), y = new(0, 1, 0), z = new(0, 0, 1);
+                // Euler: about Z, then about the X and the Z that have turned with it. The others: about the fixed X, Y and Z.
+                if (Kind == TiltKind.Euler)
+                {
+                    foreach (int i in (int[])[0, 1, 2])
+                    {
+                        var (axis, angle) = (i == 1 ? x : z, i == 0 ? A : i == 1 ? B : C);
+                        (x, y, z) = (About(x, axis, angle), About(y, axis, angle), About(z, axis, angle));
+                    }
+                    return (x, y, z);
+                }
+                foreach (var (axis, angle) in ((Vec3, double)[])[(new Vec3(1, 0, 0), A), (new Vec3(0, 1, 0), B), (new Vec3(0, 0, 1), C)])
+                    (x, y, z) = (About(x, axis, angle), About(y, axis, angle), About(z, axis, angle));
+                return (x, y, z);
+            }
+        }
+
+        public Vec3 ToOuter(Vec3 p)
+        {
+            var (x, y, z) = Axes;
+            return Origin + x * p.X + y * p.Y + z * p.Z;
+        }
+
+        public Vec3 ToPlane(Vec3 p)
+        {
+            var (x, y, z) = Axes;
+            var v = p - Origin;
+            return new Vec3(Dot(v, x), Dot(v, y), Dot(v, z));
+        }
+
+        private static double Dot(Vec3 a, Vec3 b) => a.X * b.X + a.Y * b.Y + a.Z * b.Z;
+
+        /// <summary>A direction turned about an axis, the right hand's way.</summary>
+        private static Vec3 About(Vec3 v, Vec3 axis, double degrees)
+        {
+            var (sin, cos) = Math.SinCos(degrees * Math.PI / 180);
+            var cross = new Vec3(axis.Y * v.Z - axis.Z * v.Y, axis.Z * v.X - axis.X * v.Z, axis.X * v.Y - axis.Y * v.X);
+            return v * cos + cross * sin + axis * (Dot(axis, v) * (1 - cos));
+        }
+    }
+
+    /// <summary>One or two tilted planes, each with cuts, a contour and holes in it.</summary>
+    /// <param name="kinds">The ways the control has to give a plane.</param>
+    /// <param name="shift">The datum can be shifted and turned before the tilt and in it.</param>
+    public List<Step> Tilted(bool corners, IReadOnlyList<TiltKind> kinds, bool shift)
+    {
+        ProgrammedPlane Plane(TiltKind kind, bool origin) => new(kind, Number(-85, 85), Number(5, 85), Number(-180, 180),
+            origin ? new Vec3(Number(-30, 30), Number(-30, 30), Number(-30, 30)) : Vec3.Zero);
+        var steps = new List<Step>();
+        if (shift && Chance(0.5))
+            steps.Add(new Step.Frame(new Placement(Rounded(Point() * 0.5), Chance(0.5) ? Number(-180, 180) : 0)));
+        steps.Add(new Step.Tilt(Plane(kinds[_random.Next(kinds.Count)], origin: !shift)));
+        if (shift && Chance(0.3))
+            steps.Add(new Step.Tilt(Plane(TiltKind.Relative, origin: false)));
+        steps.Add(new Step.RapidZ(50));
+        Cuts(steps, corners);
+        if (shift)
+            steps.Add(new Step.Frame(new Placement(Rounded(Point() * 0.5), Number(-180, 180), Chance(0.5), Chance(0.5))));
+        steps.Add(new Step.Contour(Shape(Radius, Point()), -2, 300));
+        steps.Add(new Step.Holes([.. Enumerable.Range(0, 3).Select(_ => Point())], Number(-20, -4), Chance(0.5), Chance(0.5) ? Number(3, 8) : null, 120));
+        return steps;
+    }
 
     /// <summary>A part to be milled.</summary>
     /// <param name="frames">What the control can do: 0 only a shift and a turn, 1 also mirror and scale.</param>

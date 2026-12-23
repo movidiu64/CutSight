@@ -1,3 +1,4 @@
+using CutSight.Core.Geometry;
 using static CutSight.Core.Tests.RandomParts;
 
 namespace CutSight.Core.Tests;
@@ -38,6 +39,7 @@ internal abstract class PartWriter
                 case Step.Repeat s: Subprograms.Add([.. s.By.Select(p => Increment(p, s.Feed))]); Call(Subprograms.Count, s.Times); break;
                 case Step.Pocket s: Pocket(s); break;
                 case Step.Region s: Region(s); break;
+                case Step.Tilt s: Tilt(s.Plane); break;
                 case Step.Loop s: Loops++; Loop(s); break;
             }
         }
@@ -64,6 +66,7 @@ internal abstract class PartWriter
     protected abstract void Loop(Step.Loop s);
     protected virtual void Pocket(Step.Pocket s) => throw new NotSupportedException();
     protected virtual void Region(Step.Region s) => throw new NotSupportedException();
+    protected virtual void Tilt(ProgrammedPlane? plane) => throw new NotSupportedException();
 
     /// <summary>The outline goes round counter-clockwise.</summary>
     protected static bool IsCounterClockwise(Outline shape) =>
@@ -137,6 +140,10 @@ internal class FanucWriter : PartWriter
         Approach("G40", XY(s.Shape.After));
         Add("G0 Z50.");
     }
+
+    protected override void Tilt(ProgrammedPlane? plane) => Add(plane is { } p
+        ? [$"G68.2 X{N(p.Origin.X)} Y{N(p.Origin.Y)} Z{N(p.Origin.Z)} I{N(p.A)} J{N(p.B)} K{N(p.C)}", "G53.1"]
+        : ["G69"]);
 
     protected virtual void Approach(string compensation, string to) => Add($"{compensation} G1 {to}");
     protected virtual string ArcOf(Side side, P2 center) => $"R{N((side.From - center).Length)}";
@@ -387,6 +394,32 @@ internal class HeidenhainIsoWriter : PartWriter
         }
     }
 
+    private static string Fine(double v) => Math.Round(v, 9).ToString("+0.0########;-0.0########", System.Globalization.CultureInfo.InvariantCulture);
+    private static string Fine(string name, Vec3 v) => $"{name}X{Fine(v.X)} {name}Y{Fine(v.Y)} {name}Z{Fine(v.Z)}";
+
+    protected override void Tilt(ProgrammedPlane? plane)
+    {
+        if (plane is not { } p)
+        {
+            Block("PLANE RESET STAY");
+            return;
+        }
+        var (x, y, z) = p.Axes;
+        if (p.Kind == TiltKind.Cycle19)
+            Cycle19(p);
+        else
+            Block("PLANE " + p.Kind switch
+            {
+                TiltKind.Euler => $"EULER EULPR{V(p.A)} EULNU{V(p.B)} EULROT{V(p.C)}",
+                TiltKind.Vector => $"VECTOR {Fine("B", x)} {Fine("N", z)}",
+                TiltKind.Points => $"POINTS {Fine("P1", z * 5)} {Fine("P2", z * 5 + x * 20)} {Fine("P3", z * 5 + y * 30 - x * 4)}",
+                _ => $"{(p.Kind == TiltKind.Relative ? "RELATIV" : "SPATIAL")} SPA{V(p.A)} SPB{V(p.B)} SPC{V(p.C)}",
+            } + " STAY");
+    }
+
+    protected virtual void Block(string text) => Add(text + " *");
+    protected virtual void Cycle19(ProgrammedPlane p) => Add($"G80 A{V(p.A)} B{V(p.B)} C{V(p.C)} *");
+
     protected override void Contour(Step.Contour s)
     {
         var sides = s.Shape.Sides;
@@ -558,6 +591,9 @@ internal sealed class KlartextWriter : HeidenhainIsoWriter
         Add([.. s.At.Select(p => $"L {XY(p)} R0 FMAX M99")]);
         Rapid("Z+50");
     }
+
+    protected override void Block(string text) => Add(text);
+    protected override void Cycle19(ProgrammedPlane p) => Add("CYCL DEF 19.0 WORKING PLANE", $"CYCL DEF 19.1 A{V(p.A)} B{V(p.B)} C{V(p.C)}");
 
     protected override string CompensatedLine(bool left, P2 to, double? feed) => $"L {XY(to)} {(left ? "RL" : "RR")}{(feed is { } f ? $" F{f}" : "")}";
     protected override string SideOf(Side side) =>

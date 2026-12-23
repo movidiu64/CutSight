@@ -41,8 +41,8 @@ public partial class RandomProgramTests
             string program = WriterOf(control, klartext).Write(steps, random.Radius);
             var path = Run(program, control);
             string? wrong = WrongMessage(path)
-                ?? WrongMove(path, Moves(steps, scalesHeight: control != "philips-432"))
-                ?? WrongContour(path, steps);
+                ?? WrongMove(path.ProgrammedMoves, Moves(steps, scalesHeight: control != "philips-432"))
+                ?? WrongContour(path.Moves, steps);
             Assert.True(wrong is null, $"Part {number}, {control}: {wrong}\n\n{program}");
         }
     }
@@ -183,9 +183,9 @@ public partial class RandomProgramTests
     }
 
     /// <summary>The first programmed move that is not the expected one. Rapids are compared by where they end, holes by what they cut.</summary>
-    private static string? WrongMove(Toolpath path, List<Expected> expected)
+    private static string? WrongMove(IEnumerable<Move> path, List<Expected> expected)
     {
-        var moves = path.ProgrammedMoves.Where(m => m.IsArc || m.Start != m.End).ToList();
+        var moves = path.Where(m => m.IsArc || m.Start != m.End).ToList();
         int i = 0;
         static bool At(Vec3 p, P2 to) => Math.Abs(p.X - to.X) < Near && Math.Abs(p.Y - to.Y) < Near;
         string Got() => i < moves.Count ? Export.MoveList.Text(moves[i]) : "nothing";
@@ -258,10 +258,10 @@ public partial class RandomProgramTests
     /// The tool centre round each contour is as far from it as the cutter radius, never nearer and never further, on the right
     /// side of every side.
     /// </summary>
-    private static string? WrongContour(Toolpath path, IEnumerable<Step> steps)
+    private static string? WrongContour(IEnumerable<Move> path, IEnumerable<Step> steps)
     {
         var frame = Placement.None;
-        var cuts = Compensated(path.Moves);
+        var cuts = Compensated(path);
         int n = 0;
         foreach (var step in steps)
         {
