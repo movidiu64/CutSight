@@ -1,0 +1,49 @@
+---
+title: Electroeroziune cu fir
+description: Treceri, corecții, găuri de start, conic, patru axe și timpi pentru programe de fir Sodick, Charmilles și Fanuc.
+---
+
+import { Image } from 'astro:assets';
+import wire from '../../../../assets/view-wire.webp';
+import wire4 from '../../../../assets/view-wire4b.webp';
+import panel from '../../../../assets/panel-wire-ro.png';
+
+Un program de fir Sodick, Charmilles sau Fanuc este recunoscut singur, iar în panou apare pagina **Fir**.
+
+## Pune firul
+
+În meniul comenzii, **Setări mașină**, la electroeroziune: diametrul firului și spațiul de scânteie pe fiecare parte. Tăietura este lată cât firul și cele două spații. Corecțiile (H sau D) vin din program și sunt altceva. Lăsată goală, lățimea se estimează din corecție. În program: `(CUTSIGHT WIRE D0.25 G0.02 H40)`.
+
+## Treceri
+
+**Fir → Treceri** arată fiecare contur cu degroșarea, finisările și punțile lui, oricare ar fi ordinea lor în program. Pentru fiecare trecere: corecția, condiția, timpul, cât ia și cât lasă.
+
+<Image src={panel} alt="Pagina Fir: un contur cu o trecere de degroșare și una de finisare" />
+
+- Ochiul ascunde o trecere. *Degroșare* sau *Finisare* le arată doar pe acelea.
+- Butonul de la capătul rândului arată semifabricatul cum este după trecerea aceea.
+
+**Corecții** arată registrele programului, iar **Găuri de start** fiecare loc în care se introduce firul.
+
+## Scoate piesa
+
+Apasă **Scoate** și apoi pe o bucată tăiată liber. Rămâne scoasă până la **Pune la loc**, așa că poți privi și măsura deschiderea.
+
+<Image src={wire} alt="O placă de matriță cu miezul scos" />
+
+## Conic și patru axe
+
+La tăierea conică, profilul de sus și cel de jos sunt amândouă desenate, listate și măsurate, iar pereții se înclină ca firul. Merg și două forme diferite, câte una pe fiecare față: Sodick G141 / G142 și U / V, Charmilles G32, Fanuc U / V.
+
+<Image src={wire4} alt="Un poanson pătrat jos și rotund sus" />
+
+Limitele de cursă ale axelor U și V nu se verifică.
+
+## Timpul
+
+Unde programul nu dă avansul, timpul vine din cel pus în **Setări mașină**. Este media unui contur **cu toate trecerile lui, cu lungimea socotită o singură dată**: 150 mm la 2 mm/min țin 75 de minute cu toate cele trei treceri împreună. Poți da și o medie pentru un număr de treceri, sau viteza unei condiții de tăiere:
+
+```
+(CUTSIGHT RATE P3 F2)
+(CUTSIGHT RATE C001 F2.5 C002 F6)
+```

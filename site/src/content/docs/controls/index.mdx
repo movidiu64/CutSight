@@ -1,0 +1,24 @@
+---
+title: Supported controls
+description: The controls CutSight reads, how far each was checked, and what the marks in the tables mean.
+---
+
+import Controls from '../../../components/Controls.astro';
+
+CutSight finds the control from the program. The button with its name on the bar shows what was found and lets you choose another; the choice is kept for that file. Programs that nothing tells apart are read as Fanuc / Haas.
+
+<Controls to="./" />
+
+- **Confirmed** is the share of what CutSight simulates that matches the control's manual. A simplified code, or one known only from how programs are written, counts half.
+- **Simulated** is the share of the listed codes that CutSight simulates at all. The rest are left out with a message in the program.
+- The Fanuc milling page lists mostly what CutSight simulates, so its second figure is not complete coverage.
+
+## Marks
+
+| | |
+|---|---|
+| ✅ | Matches the source |
+| ⚠️ | Simulated in part or simplified; the program gets a message |
+| ❌ | Not simulated; left out with a message |
+| 🔸 | Known from how programs for the control are written, not confirmed by the manual |
+| ❔ | Simulated, but not confirmed by a source |

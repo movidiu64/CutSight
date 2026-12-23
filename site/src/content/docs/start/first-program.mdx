@@ -1,0 +1,49 @@
+---
+title: Your first program
+description: Five minutes with a sample plate - open it, follow the caret, run the simulation, change a line and see what happens.
+---
+
+import { Image } from 'astro:assets';
+import { Steps } from '@astrojs/starlight/components';
+import win from '../../../assets/window-en.png';
+
+This takes about five minutes. Use the sample below, a plate with an outside profile, a round pocket, three slots and four holes, or a program of your own.
+
+<p><a href="../../samples/guide-plate.nc" download>Download guide-plate.nc</a></p>
+
+<Steps>
+
+1. **Open it in Notepad++** and press the **CutSight** button. The path appears next to the text, with the finished part under it.
+
+2. **Move the caret** through the program with the arrow keys. The moves of the line you are on light up in the view. Select several lines to see them together.
+
+3. **Click a move in the view.** The caret jumps to its line.
+
+4. **Press <kbd>Space</kbd>** to run the program. The tool cuts the stock as it goes. <kbd>←</kbd> and <kbd>→</kbd> go one move at a time, <kbd>+</kbd> and <kbd>−</kbd> change the speed, <kbd>Esc</kbd> stops and shows the finished part again.
+
+5. **Change something.** On line `N360`, write `Z-9.` in place of `Z-4.` and look at the middle slot: it is redrawn as you type.
+
+6. **Make a mistake.** On line `N100`, change `I12.` to `I11.`. The arc no longer ends on its circle: a mark appears in the margin of Notepad++ and a message in the panel. Click the message to go to the line, then undo with <kbd>Ctrl</kbd> + <kbd>Z</kbd>.
+
+</Steps>
+
+## What is on the screen
+
+Here with another small program, four drilled and tapped holes:
+
+<Image src={win} alt="The CutSight window with the bar at the top, the operations on the left, the program panel on the right and the playback bar below" />
+
+- **At the top**, the bar: files, editing, display, section, stock, measuring, comparing, the control, the messages, the settings.
+- **On the left**, the operations with their tool and time. Click one to go to it, press the eye to hide its path, double-click it to see only its path.
+- **On the right**, the program: sizes, times, the stock, and the messages.
+- **Below**, the playback. **Follow in editor** moves the caret of Notepad++ along with the tool.
+
+## If the part does not look right
+
+The stock and the tools are usually the reason. When the program does not say what they are, CutSight estimates them and tells you so in the messages.
+
+- **Stock**: the small arrow next to **Stock** on the bar opens its sizes.
+- **Tools**: the pencil next to an operation opens its tool: diameter, shape, lengths, holder.
+- **Control**: the button with the name of a control shows what was found, and lets you choose another.
+
+You can also write these [in the program itself](../../reference/settings-in-comments/), as the sample does.

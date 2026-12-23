@@ -1,0 +1,22 @@
+---
+title: Actualizări
+description: Cum găsește CutSight o versiune mai nouă și o pune la loc, și cum oprești asta.
+---
+
+**De la versiunea 0.4, CutSight se actualizează singur**, cu tot cu pluginul din Notepad++. Un punct pe rotița dințată spune că există o versiune mai nouă.
+
+1. Deschide **Setări** (rotița dințată de pe bară) și caută **Actualizări**.
+2. Apasă **Actualizează și repornește**. Versiunea nouă se descarcă, se verifică și ia locul celei vechi.
+3. Repornește Notepad++ când îți convine: de atunci folosește pluginul nou.
+
+O versiune mai veche de 0.4 se înlocuiește de mână, ca la [prima instalare](../install/).
+
+## Versiuni finale sau de test
+
+*Versiuni finale* este alegerea obișnuită. *Versiuni de test* au ce s-a lucrat ultima dată, înainte să fie gata: bune ca să încerci ceva ce ai cerut, nu pentru lucrări serioase.
+
+## Ce se trimite
+
+Cel mult o dată pe zi, CutSight cere de la GitHub lista de versiuni. Nu trimite nimic despre tine sau despre programele tale. Ca să oprești asta, debifează **Caută la pornire o versiune mai nouă**; **Caută acum** merge în continuare.
+
+[Ce s-a schimbat în fiecare versiune (în engleză)](https://github.com/movidiu64/CutSight/blob/main/CHANGELOG.md)

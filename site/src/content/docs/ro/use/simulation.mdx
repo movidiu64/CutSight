@@ -1,0 +1,43 @@
+---
+title: Simulare și semifabricat
+description: Pui semifabricatul, sculele și suporturile, rulezi programul și citești ce spun verificările de coliziune.
+---
+
+import { Image } from 'astro:assets';
+import stock from '../../../../assets/card-stock-ro.png';
+import simulate from '../../../../assets/view-simulate.webp';
+
+Apasă <kbd>Space</kbd> ca să rulezi. Cu cursorul de jos ajungi în orice punct al programului, iar semifabricatul este mereu cel din punctul acela. Două clicuri pe viteză dau timpul real (1×). Timpii nu au accelerări, așa că un program cu multe mișcări scurte durează mai mult pe mașină.
+
+<Image src={simulate} alt="O freză în suportul ei taie un buzunar rotund" />
+
+## Semifabricatul
+
+Singur, CutSight ia semifabricatul scris în program (BLK FORM, G30 / G31, G99). Dacă nu există, pune un bloc în jurul tăierilor, cu fața de sus la Z0 sau la cea mai înaltă tăiere. **Asta e o presupunere**: pentru verificări de coliziune pe care să te bazezi, pune-l pe cel adevărat.
+
+<Image src={stock} alt="Fereastra semifabricatului: automat, bloc, bară rotundă, din STL, dispozitiv, precizie și opacitate" />
+
+- **Bloc** sau **bară rotundă** pe Z, în coordonatele programului.
+- **Din STL**: o piesă turnată sau piesa după o operație anterioară. Contează forma ei văzută de sus.
+- **Dispozitiv**: o menghină sau bride, ca STL. Scula, coada și suportul sunt verificate față de el.
+- **Precizie**: cât de fin se taie semifabricatul. *Automat* o ia după scula cea mai subțire.
+- **Copiază comentariul** îți dă semifabricatul acesta ca o linie de pus [în program](../../reference/settings-in-comments/), ca să meargă cu el oriunde.
+
+## Scule și suporturi
+
+Scula se citește din comentariul de la chemarea ei, de exemplu `(D10 FLAT END MILL)`. Fără comentariu este luată ca freză cilindrică Ø10, cu un mesaj. Creionul de lângă o operație deschide scula: forma, diametrul, raza la colț, lungimea tăișului, ieșirea și suportul.
+
+Un suport se scrie cu un diametru și o lungime pentru fiecare treaptă, de la sculă în sus: `D32 L50 D50 L30`. Sculele salvate se țin minte după număr, pentru toate programele.
+
+## Ce se verifică
+
+- O **mișcare rapidă** prin material.
+- **Coada** de deasupra tăișului, dacă freacă de material.
+- **Suportul**, dacă atinge semifabricatul.
+- Toate acestea și față de **dispozitiv**.
+
+O lungime pe care nu a dat-o nimeni este presupusă, iar mesajul este atunci doar o atenționare și spune asta. Ca să fii sigur, pune lungimea tăișului și ieșirea.
+
+## Planuri înclinate
+
+Programele cu PLANE sau ciclul 19 la Heidenhain, sau cu G68.2 la Fanuc, se taie din partea înclinată. Cum se rotesc axele mașinii până acolo nu se simulează.

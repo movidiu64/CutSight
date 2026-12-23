@@ -1,0 +1,54 @@
+---
+title: The 3D view
+description: Mouse, keys, what the colours mean, sections and the display menu.
+---
+
+import { Image } from 'astro:assets';
+import section from '../../../assets/view-section.webp';
+import display from '../../../assets/menu-display-en.png';
+
+## Mouse
+
+| | |
+|---|---|
+| Left drag | Turn |
+| Right or middle drag, or <kbd>Shift</kbd> + left drag | Move |
+| Wheel | Zoom at the cursor |
+| Click a move | Go to its line |
+| Click a face, edge or corner of the cube | Look from there |
+
+If your wheel zooms the wrong way, **Settings → Mouse** turns it round.
+
+## Keys
+
+| | |
+|---|---|
+| <kbd>F</kbd> | Fit the path and the stock |
+| <kbd>Shift</kbd> + <kbd>F</kbd> | Fit the stock alone, without far retracts |
+| <kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> <kbd>4</kbd> | Iso, top, front, right |
+| <kbd>Space</kbd> | Play or pause |
+| <kbd>←</kbd> <kbd>→</kbd> | One move back or forward |
+| <kbd>Home</kbd> <kbd>End</kbd> | Start or end of the program |
+| <kbd>Esc</kbd> | Stop and hide the tool |
+| <kbd>+</kbd> <kbd>−</kbd> | Speed |
+| <kbd>C</kbd> | Colours of the path |
+| <kbd>M</kbd> | Stock on or off |
+| <kbd>D</kbd> | Measure |
+| <kbd>I</kbd> <kbd>O</kbd> | Fold the program panel, the operations |
+| <kbd>T</kbd> | Keep the window on top |
+
+## What the lines show
+
+Rapid moves are dashed orange, straight cuts blue, arcs green. With G41 / G42 the thin light line is the way of the tool centre.
+
+The **Display** menu changes this: the path as programmed or the centre of the tool, colours by motion, by feed or by tool, the holder, and a see-through tool.
+
+<Image src={display} alt="The Display menu: path, line colours and tool" />
+
+## Look inside the part
+
+**Section** cuts the view along X, Y or Z. Drag the slider to move the cut, and flip it to see the other side.
+
+<Image src={section} alt="The plate cut through the pocket and the boss" />
+
+To see the path inside the stock without a section, lower **Opacity** in the stock card.

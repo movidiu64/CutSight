@@ -1,0 +1,32 @@
+---
+title: În Notepad++
+description: Ce adaugă pluginul în editor - culori, semne, explicații și unelte de editare care verifică traseul.
+---
+
+import { Image } from 'astro:assets';
+import edit from '../../../../assets/edit-removenumbers-ro.png';
+
+## În timp ce scrii
+
+- **Imaginea urmează textul.** Ce scrii se desenează imediat, înainte să salvezi. Și altă filă cu un program schimbă imaginea; un fișier care nu este program o lasă cum e.
+- **Semnele din margine** arată erorile și atenționările. Ține mouse-ul pe linie ca să le citești.
+- **O dungă colorată în margine** marchează liniile operației în care ești.
+- **Explicații**: ține mouse-ul pe un cod G sau M ca să citești ce face pe comanda *aceasta*, ce face CutSight cu el și dacă a fost verificat cu manualul.
+- **Culori și pliere**: mișcările, axele, avansul, sculele și comentariile au fiecare culoarea lor, iar programul se pliază la fiecare schimbare de sculă. Culorile se schimbă din configuratorul de stiluri al Notepad++, la **G-code**.
+
+Ca să trimiți programul doar când vrei tu, debifează **CutSight → Trimite la fiecare modificare** și folosește **Trimite documentul curent**.
+
+## Unelte de editare
+
+Meniul **Editare** din CutSight schimbă tot programul:
+
+| | |
+|---|---|
+| **Numerotează liniile** | De la cât, din cât în cât, toate liniile sau doar cele cu număr. GOTO, M97 și M99 P se schimbă și ele. |
+| **Scoate numerele** | Un număr la care sare ceva rămâne. |
+| **R în I J K**, **I J K în R** | Felul în care sunt scrise arcele. |
+| **Deplasează originea** | Adaugă o distanță pe X, Y, Z la fiecare coordonată absolută. |
+
+<Image src={edit} alt="Scoaterea numerelor de linie: fiecare linie cum e și cum va fi, cu traseul comparat mișcare cu mișcare" />
+
+Vezi fiecare linie înainte și după. Programul schimbat este citit din nou, iar traseul lui comparat mișcare cu mișcare cu cel dinainte. **Aplică în Notepad++** face schimbarea; un singur <kbd>Ctrl</kbd> + <kbd>Z</kbd> o anulează toată, iar fișierul nu este salvat până nu îl salvezi tu.

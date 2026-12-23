@@ -1,0 +1,45 @@
+---
+import { LinkButton as Button } from '@astrojs/starlight/components';
+import ProgramView from './ProgramView.astro';
+
+const { data } = Astro.locals.starlightRoute.entry;
+const { title = data.title, tagline, actions = [] } = data.hero ?? {};
+---
+
+<div class="top">
+  <h1 id="_top" data-page-title>{title}</h1>
+  <div class="side">
+    <p set:html={tagline} />
+    <div class="actions">
+      {actions.map(({ text, link, variant, icon }) => <Button href={link} variant={variant} icon={icon?.name}>{text}</Button>)}
+    </div>
+  </div>
+</div>
+<ProgramView />
+
+<style>
+  .top {
+    display: grid;
+    gap: 1rem 3rem;
+    padding-block: clamp(1rem, 4vw, 2.75rem) 1.75rem;
+  }
+  h1 {
+    margin: 0;
+    font-size: clamp(2.25rem, 1.3rem + 3.6vw, 3.75rem);
+    font-weight: 600;
+    line-height: 1.04;
+    letter-spacing: -0.015em;
+    color: var(--sl-color-white);
+  }
+  p {
+    margin: 0;
+    max-width: 34rem;
+    font-size: var(--sl-text-xl);
+    line-height: 1.45;
+    color: var(--sl-color-gray-2);
+  }
+  .actions { display: flex; flex-wrap: wrap; gap: 0.75rem; margin-top: 1.25rem; }
+  @media (min-width: 60rem) {
+    .top { grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); align-items: end; }
+  }
+</style>

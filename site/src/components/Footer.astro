@@ -1,0 +1,38 @@
+---
+import Default from '@astrojs/starlight/components/Footer.astro';
+
+const { lang, hasSidebar } = Astro.locals.starlightRoute;
+const ro = lang === 'ro';
+const code = 'https://github.com/movidiu64/CutSight';
+---
+
+<Default><slot /></Default>
+<div class="note">
+  {ro
+    ? <p>CutSight ajută la verificare, nu este o dovadă. Verifică singur orice program înainte de mașină. Fără garanție, GPL-3.0.</p>
+    : <p>CutSight helps you check, it is not a proof. Check every program yourself before the machine. No warranty, GPL-3.0.</p>}
+  <p>
+    {/* On a phone the home page has no menu, so no choice of language either. */}
+    {!hasSidebar && <a href={ro ? '../' : './ro/'}>{ro ? 'English' : 'Română'}</a>}
+    <a href={code}>{ro ? 'Codul sursă' : 'Source code'}</a>
+    <a href={`${code}/issues`}>{ro ? 'Semnalează o problemă' : 'Report a problem'}</a>
+    <a href={`${code}/blob/main/CHANGELOG.md`}>{ro ? 'Ce s-a schimbat' : 'What changed'}</a>
+  </p>
+  <p>
+    {ro
+      ? 'Proiect independent. Numele comenzilor și ale mașinilor aparțin proprietarilor lor și spun doar ce programe citește CutSight.'
+      : 'An independent project. Names of controls and machines belong to their owners and only say which programs CutSight reads.'}
+  </p>
+</div>
+
+<style>
+  .note {
+    margin-top: 2rem;
+    padding-top: 1.25rem;
+    border-top: 1px solid var(--sl-color-hairline);
+    font-size: var(--sl-text-sm);
+    color: var(--sl-color-gray-3);
+  }
+  p { margin: 0 0 0.5rem; }
+  a { margin-inline-end: 1.25rem; color: var(--sl-color-gray-2); }
+</style>

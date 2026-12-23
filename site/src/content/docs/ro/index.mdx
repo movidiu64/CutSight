@@ -1,0 +1,49 @@
+---
+title: CutSight, simulator de cod G pentru Notepad++
+description: Vezi ce face un program CNC în timp ce îl modifici. Frezare în 3 axe și electroeroziune cu fir, lângă program, în Notepad++. Gratuit, cu codul deschis.
+template: splash
+hero:
+  title: Vezi tăierea înaintea mașinii
+  tagline: CutSight arată ce face programul CNC în timp ce îl modifici în Notepad++. Pentru frezare în 3 axe și electroeroziune cu fir. Gratuit, cu codul deschis, pentru Windows.
+  actions:
+    - text: Instalează CutSight
+      link: ./start/install/
+      icon: right-arrow
+    - text: Primul program
+      link: ./start/first-program/
+      variant: secondary
+---
+
+import { Image } from 'astro:assets';
+import Controls from '../../../components/Controls.astro';
+import simulate from '../../../assets/view-simulate.webp';
+import compare from '../../../assets/view-compare.webp';
+import wire from '../../../assets/view-wire4b.webp';
+
+:::caution[Verifică singur orice program]
+CutSight este făcut după manualele comenzilor, dar poate avea greșeli, iar mașina ta poate avea alte setări decât cele presupuse. Un program care aici arată bine poate totuși rupe o sculă, o piesă sau o mașină, sau poate răni pe cineva. Cine rulează un program răspunde de el.
+:::
+
+## Urmărește scula, taie semifabricatul
+
+Scula și suportul ei merg pe traseu, iar semifabricatul se taie pe măsură ce trec. O mișcare rapidă prin material, o coadă care freacă sau un suport care atinge apar ca mesaj la linia lor. [Mai mult despre simulare](./use/simulation/)
+
+<Image src={simulate} alt="O freză în suportul ei taie într-o placă un buzunar rotund cu un cep în mijloc" />
+
+## Compară cu piesa sau cu programul dinainte
+
+Încarcă modelul (STL) sau alt program: verde este la fel, roșu este tăiat mai adânc aici, albastru a rămas mai sus aici. Sau măsoară pereți, buzunare și găuri, fiecare cu cota din desen. [Mai mult despre măsurare și comparare](./use/measure/)
+
+<Image src={compare} alt="Placa terminată, verde, cu un canal albastru unde celălalt program taie mai adânc" />
+
+## Și electroeroziune cu fir, conic și în patru axe
+
+Treceri cu corecțiile lor, găuri de start, timpi și bucățile scoase din bloc. Piesa de mai jos este pătrată jos și rotundă sus, tăiată dintr-o singură trecere. [Mai mult despre fir](./use/wire/)
+
+<Image src={wire} alt="Un poanson pătrat jos și rotund sus, tăiat cu firul înclinat" />
+
+## Comenzi numerice
+
+CutSight recunoaște comanda din program. *Confirmat* înseamnă cât din ce simulează a fost verificat cu un manual, iar *simulat* cât din codurile listate simulează. Restul primește un mesaj în program, nu este ghicit pe tăcute. [Cum se calculează](./controls/)
+
+<Controls to="./controls/" />

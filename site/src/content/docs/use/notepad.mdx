@@ -1,0 +1,32 @@
+---
+title: In Notepad++
+description: What the plugin adds to the editor - colours, marks, tips, and editing tools that check the path.
+---
+
+import { Image } from 'astro:assets';
+import edit from '../../../assets/edit-removenumbers-en.png';
+
+## While you type
+
+- **The view follows the text.** What you type is drawn at once, before you save. Another tab with a program changes the view too; a file that is not a program leaves it as it is.
+- **Marks in the margin** show errors and warnings. Hold the mouse over the line to read them.
+- **A coloured bar in the margin** marks the lines of the operation you are in.
+- **Tips**: hold the mouse over a G or M code to read what it does on *this* control, what CutSight does with it, and whether that was checked against the manual.
+- **Colours and folding**: motion, axes, feed, tools and comments each have a colour, and the program folds at each tool change. Change the colours in **Settings → Style Configurator → G-code**.
+
+To send programs only when you ask, untick **CutSight → Live sync** and use **Send current document**.
+
+## Editing tools
+
+The **Edit** menu of the viewer changes the whole program:
+
+| | |
+|---|---|
+| **Number the lines** | From, by, every line or only those with a number. GOTO, M97 and M99 P follow. |
+| **Remove the numbers** | A number that something jumps to stays. |
+| **R to I J K**, **I J K to R** | The way arcs are written. |
+| **Shift the origin** | Adds a distance in X, Y, Z to every absolute coordinate. |
+
+<Image src={edit} alt="Remove the line numbers: each line as it is and as it will be, with the path compared move by move" />
+
+You see every line before and after. The changed program is read again and its path compared move by move with the one before. **Apply in Notepad++** makes the change; one <kbd>Ctrl</kbd> + <kbd>Z</kbd> takes it all back, and the file is not saved until you save it.

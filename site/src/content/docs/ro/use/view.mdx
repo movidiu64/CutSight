@@ -1,0 +1,54 @@
+---
+title: Imaginea 3D
+description: Mouse-ul, tastele, ce înseamnă culorile, secțiunile și meniul de afișare.
+---
+
+import { Image } from 'astro:assets';
+import section from '../../../../assets/view-section.webp';
+import display from '../../../../assets/menu-display-ro.png';
+
+## Mouse-ul
+
+| | |
+|---|---|
+| Tragi cu butonul stâng | Rotești |
+| Tragi cu butonul drept sau din mijloc, ori <kbd>Shift</kbd> + butonul stâng | Muți |
+| Rotița | Apropii și depărtezi la cursor |
+| Apeși pe o mișcare | Mergi la linia ei |
+| Apeși pe o față, o muchie sau un colț al cubului | Privești de acolo |
+
+Dacă rotița merge invers decât vrei, o întorci din **Setări → Mouse**.
+
+## Tastele
+
+| | |
+|---|---|
+| <kbd>F</kbd> | Încadrează traseul și semifabricatul |
+| <kbd>Shift</kbd> + <kbd>F</kbd> | Încadrează doar semifabricatul, fără retragerile îndepărtate |
+| <kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> <kbd>4</kbd> | Izometric, de sus, din față, din dreapta |
+| <kbd>Space</kbd> | Pornește sau oprește pe loc |
+| <kbd>←</kbd> <kbd>→</kbd> | O mișcare înapoi sau înainte |
+| <kbd>Home</kbd> <kbd>End</kbd> | Începutul sau sfârșitul programului |
+| <kbd>Esc</kbd> | Oprește și ascunde scula |
+| <kbd>+</kbd> <kbd>−</kbd> | Viteza |
+| <kbd>C</kbd> | Culorile traseului |
+| <kbd>M</kbd> | Arată sau ascunde semifabricatul |
+| <kbd>D</kbd> | Măsoară |
+| <kbd>I</kbd> <kbd>O</kbd> | Strânge panoul programului, operațiile |
+| <kbd>T</kbd> | Ține fereastra deasupra |
+
+## Ce arată liniile
+
+Mișcările rapide sunt portocalii, întrerupte, tăierile drepte albastre, arcele verzi. Cu G41 / G42, linia subțire deschisă la culoare este drumul centrului sculei.
+
+Meniul **Afișare** schimbă asta: traseul cum este programat sau centrul sculei, culori după mișcare, după avans sau după sculă, suportul, scula transparentă.
+
+<Image src={display} alt="Meniul Afișare: traseul, culorile liniilor și scula" />
+
+## În interiorul piesei
+
+**Secțiune** taie imaginea pe X, Y sau Z. Tragi cursorul ca să muți tăietura și o întorci ca să vezi partea cealaltă.
+
+<Image src={section} alt="Placa tăiată prin buzunar și prin cep" />
+
+Ca să vezi traseul din material fără secțiune, scade **Opacitate** în fereastra semifabricatului.

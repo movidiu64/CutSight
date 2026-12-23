@@ -1,0 +1,8 @@
+node_modules/
+dist/
+.astro/
+# Written by sync-docs.mjs from ../docs
+src/content/docs/controls/*.md
+src/content/docs/reference/settings-in-comments.md
+src/content/docs/reference/ai-programs.md
+src/data/controls.json
