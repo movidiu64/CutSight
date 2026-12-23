@@ -25,19 +25,6 @@ public sealed record TurningTool(TurningToolKind Kind, double? NoseRadius = null
 {
     private const RegexOptions Options = RegexOptions.IgnoreCase | RegexOptions.CultureInvariant;
 
-    /// <summary>The corner angle of each insert shape (ISO 1832, first letter).</summary>
-    private static readonly Dictionary<char, double> Angles = new()
-    {
-        ['A'] = 85, ['B'] = 82, ['C'] = 80, ['D'] = 55, ['E'] = 75, ['H'] = 120, ['K'] = 55, ['L'] = 90, ['M'] = 86,
-        ['O'] = 135, ['P'] = 108, ['R'] = 360, ['S'] = 90, ['T'] = 60, ['V'] = 35, ['W'] = 80,
-    };
-
-    // ISO 1832: shape, clearance, tolerance, type, then edge length, thickness and corner radius in tenths: CNMG120408.
-    private static readonly Regex IsoInsert = new(@"\b([ABCDEHKLMOPRSTVW])[ABCDEFGNOP][ACEFGHJKLMNU][AFGJMNQRTUWX]\s*-?\s*(\d{2})\s?([T\d]\d)\s?(\d{2}|M0)(?!\d)", Options);
-
-    // The same in inches (ANSI): inscribed circle in 1/8", thickness in 1/16", corner radius in 1/64": CNMG-432.
-    private static readonly Regex AnsiInsert = new(@"\b([ABCDEHKLMOPRSTVW])[ABCDEFGNOP][ACEFGHJKLMNU][AFGJMNQRTUWX]\s*-?\s*(\d(?:\.\d+)?|\(\d(?:\.\d+)?\))(\d|\(\d\.\d+\)|\.5\d?)([\dV])(?![\d])", Options);
-
     private static readonly Regex Nose = new(@"(?:\bNOSE\s*(?:RAD(?:IUS)?\.?)?|\bNR|\bRAZA(?:\s*VARF(?:ULUI)?)?|\bRAD(?:IUS)?\.?|\bR)\s*[=:]?\s*(\d+(?:\.\d*)?|\.\d+)", Options);
     private static readonly Regex TipNumber = new(@"\bTIP\s*(?:DIR(?:ECTION)?\.?)?\s*[=:]?\s*([0-9])(?![\d.])", Options);
     private static readonly Regex CornerDegrees = new(@"(\d+(?:\.\d*)?)\s*(?:°|DEG\b|GRD\b|GRADE\b)", Options);
@@ -49,43 +36,70 @@ public sealed record TurningTool(TurningToolKind Kind, double? NoseRadius = null
     private static readonly Regex WidthWord = new(@"(?:\bWIDTH|\bWIDE|\bLATIME|\bLĂȚIME|\bLAT|\bW)\s*[=:]?\s*(\d+(?:\.\d*)?|\.\d+)", Options);
     private static readonly Regex ShankWord = new(@"\bSH(?:ANK)?\s*[=:]?\s*(\d+(?:\.\d*)?|\.\d+)(?:\s*X\s*\d+(?:\.\d*)?)?", Options);
     private static readonly Regex StickOutWord = new(@"\bSO\s*[=:]?\s*(\d+(?:\.\d*)?|\.\d+)", Options);
+    private static readonly Regex ApproachWord = new(@"\bKR\s*[=:]?\s*(\d+(?:\.\d*)?)", Options);
+    private static readonly Regex HeadOffsetWord = new(@"\bWF\s*[=:]?\s*(\d+(?:\.\d*)?|\.\d+)", Options);
+    private static readonly Regex HeadLengthWord = new(@"\bLH\s*[=:]?\s*(\d+(?:\.\d*)?|\.\d+)", Options);
     private static readonly Regex Millimetres = new(@"(\d+(?:\.\d*)?|\.\d+)\s*MM\b", Options);
 
     /// <summary>
-    /// Reads a lathe tool from a comment: an insert code (CNMG120408, CNMG-432), or words such as "OD GROOVE W3 R0.2",
-    /// "THREAD 60DEG", "R0.8 TIP3". Null when nothing in it is of a lathe tool.
+    /// Reads a lathe tool from a comment: an insert code (CNMG120408, CNMG-432), the code of its holder (PCLNR2525M12, A25R-SCLCR09), or words such
+    /// as "OD GROOVE W3 R0.2", "THREAD 60DEG", "R0.8 TIP3". Null when nothing in it is of a lathe tool.
     /// </summary>
     /// <param name="scale">Millimetres in the unit of the numbers.</param>
     public static TurningTool? FromComment(string comment, double scale = 1)
     {
-        double? shank = Number(ShankWord, comment) * scale, stickOut = Number(StickOutWord, comment) * scale;
-        comment = StickOutWord.Replace(ShankWord.Replace(comment, " "), " ");
-        return Read(comment, scale) is { } tool ? tool with { Shank = shank is > 0 ? shank : null, StickOut = stickOut is > 0 ? stickOut : null } : null;
+        double? Taken(Regex word, double unit)
+        {
+            double? value = Number(word, comment) * unit;
+            comment = word.Replace(comment, " ");
+            return value is > 0 ? value : null;
+        }
+        double? shank = Taken(ShankWord, scale), stickOut = Taken(StickOutWord, scale), offset = Taken(HeadOffsetWord, scale), head = Taken(HeadLengthWord, scale);
+        double? approach = Taken(ApproachWord, 1);
+        InsertHolder? holder = null;
+        if (InsertHolder.Find(comment) is { } found)
+        {
+            holder = found.Holder;
+            comment = comment.Remove(found.Match.Index, found.Match.Length).Insert(found.Match.Index, " ");
+        }
+        var tool = Read(comment, scale, holder?.IsBar == true);
+        if (holder is not null && tool is null or { Kind: TurningToolKind.Insert, Insert: null })
+        {
+            // The holder says which insert it takes, all but its nose.
+            var insert = holder!.InsertSize is { } size ? InsertCode.Usual(holder.Shape) with { Size = size } : null;
+            double corner = InsertCode.AngleOf(holder.Shape);
+            tool ??= Read("INSERT " + comment, scale, holder.IsBar)!;
+            tool = tool with
+            {
+                Angle = corner, Edge = insert?.Edge, Inside = holder.IsBar || tool.Inside,
+                Approach = tool.Angle is >= 45 and <= 120 and var degrees && Math.Abs(degrees - corner) > 0.5 ? degrees : null,
+            };
+        }
+        return tool is null ? null : tool with
+        {
+            Holder = tool.Kind == TurningToolKind.Insert ? holder : null,
+            Shank = shank ?? holder?.Shank, StickOut = stickOut, HeadOffset = offset, HeadLength = head,
+            Approach = approach is > 20 and < 160 ? approach : tool.Approach,
+        };
     }
 
     private static double? Number(Regex pattern, string text) => pattern.Match(text) is { Success: true } m
         && double.TryParse(m.Groups[1].Value, NumberStyles.Float, CultureInfo.InvariantCulture, out double v) ? v : null;
 
-    private static TurningTool? Read(string comment, double scale)
+    private static TurningTool? Read(string comment, double scale, bool bar)
     {
         int? tip = Number(TipNumber, comment) is double direction ? (int)direction : null;
-        bool inside = InsideWords.IsMatch(comment);
+        bool inside = bar || InsideWords.IsMatch(comment);
         int guessedTip = inside ? 2 : 3;
-        if (IsoInsert.Match(comment) is { Success: true } iso)
+        if (InsertCode.Find(comment) is ({ } code, { } match))
         {
-            string rest = comment.Remove(iso.Index, iso.Length);
-            double radius = double.TryParse(iso.Groups[4].Value, NumberStyles.Integer, CultureInfo.InvariantCulture, out double tenths) ? tenths / 10 : 0;
-            return Insert(iso.Groups[1].Value, Number(Nose, rest) * scale ?? radius, double.Parse(iso.Groups[2].Value, CultureInfo.InvariantCulture), iso.Value);
-        }
-        if (AnsiInsert.Match(comment) is { Success: true } ansi)
-        {
-            string rest = comment.Remove(ansi.Index, ansi.Length);
-            double radius = ansi.Groups[4].Value.Equals("V", StringComparison.OrdinalIgnoreCase) ? 0.1 : double.Parse(ansi.Groups[4].Value, CultureInfo.InvariantCulture) * 25.4 / 64;
-            double circle = double.Parse(ansi.Groups[2].Value.Trim('(', ')'), CultureInfo.InvariantCulture) * 25.4 / 8;
-            // The edge from the inscribed circle, which is what the code gives.
-            double corner = Angles[char.ToUpperInvariant(ansi.Groups[1].Value[0])] * Math.PI / 180;
-            double edge = corner is > 1 and < 1.1 ? circle * Math.Sqrt(3) : corner < Math.PI / 2 ? circle / Math.Sin(corner) : circle;
-            return Insert(ansi.Groups[1].Value, Number(Nose, rest) * scale ?? radius, edge, ansi.Value);
+            string rest = comment.Remove(match.Index, match.Length);
+            // Degrees beside the code can only be those of the holder: "DNMG150608 93DEG".
+            double? approach = Number(CornerDegrees, rest) is double degrees && (degrees is >= 45 and <= 120) && Math.Abs(degrees - code.Angle) > 0.5 ? degrees : null;
+            return new TurningTool(TurningToolKind.Insert, code.Shape == 'R' ? code.NoseRadius : Number(Nose, rest) * scale ?? code.NoseRadius, tip ?? (inside ? 2 : null), code.Angle, Edge: code.Edge)
+            {
+                Inside = inside, Insert = code, Approach = approach,
+            };
         }
         if (GrooveWords.IsMatch(comment))
         {
@@ -97,10 +111,6 @@ public sealed record TurningTool(TurningToolKind Kind, double? NoseRadius = null
         if (tip is not null || InsertWords.IsMatch(comment))
             return new TurningTool(TurningToolKind.Insert, Number(Nose, comment) * scale, tip ?? guessedTip, Number(CornerDegrees, comment)) { Inside = inside };
         return null;
-
-        // The nose of a round insert is half the insert.
-        TurningTool Insert(string shape, double radius, double edge, string code) =>
-            new(TurningToolKind.Insert, shape is "R" or "r" ? edge / 2 : radius, tip ?? (inside ? 2 : null), Angles[char.ToUpperInvariant(shape[0])], Edge: edge) { Inside = inside, Code = code.ToUpperInvariant() };
     }
 
     /// <summary>What holds the insert: the side of a square shank, or the diameter of a boring bar. Null when it is not known.</summary>
@@ -118,8 +128,27 @@ public sealed record TurningTool(TurningToolKind Kind, double? NoseRadius = null
     /// <summary>Nothing says what the insert looks like.</summary>
     public bool ShapeUnknown => Kind switch { TurningToolKind.Insert => Angle is null, TurningToolKind.Groove => Width is null, _ => false };
 
-    /// <summary>The ISO or ANSI code it was read from: CNMG120408.</summary>
-    public string? Code { get; init; }
+    /// <summary>The insert by its code, CNMG120408; null when only words say what it is.</summary>
+    public InsertCode? Insert { get; init; }
+
+    /// <summary>The ISO or ANSI code of the insert.</summary>
+    public string? Code => Insert?.ToString();
+
+    /// <summary>The holder by its code, PCLNR2525M12; null when it is not given.</summary>
+    public InsertHolder? Holder { get; init; }
+
+    /// <summary>The angle between the main edge and the feed, degrees, when it is given beside or instead of the holder.</summary>
+    public double? Approach { get; init; }
+
+    /// <summary>From the tip to the far side of the shank, or to the middle of a boring bar, mm; null for the usual one of its size.</summary>
+    public double? HeadOffset { get; init; }
+
+    /// <summary>From the tip to where the full shank begins, mm; null for a usual one.</summary>
+    public double? HeadLength { get; init; }
+
+    /// <summary>The holder takes another insert than this one.</summary>
+    public bool HolderDoesNotFit => Holder is { } holder && Insert is { } insert
+        && (holder.Shape != insert.Shape || (holder.InsertSize is { } size && size != insert.Size));
 
     /// <summary>The words that <see cref="FromComment"/> reads as this tool.</summary>
     internal string ToComment(Func<double, string> number)
@@ -129,22 +158,30 @@ public sealed record TurningTool(TurningToolKind Kind, double? NoseRadius = null
             words.Add(Code);
         else
             words.Add(Kind switch { TurningToolKind.Groove => "GROOVE", TurningToolKind.Thread => "THREAD", _ => "INSERT" });
+        if (Holder is not null)
+            words.Add(Holder.ToString());
+        if (Approach is double approach)
+            words.Add(FormattableString.Invariant($"KR{approach:0.###}"));
         if (Face)
             words.Add("FACE");
-        if (Inside)
+        if (Inside && Holder?.IsBar != true)
             words.Add("ID");
         if (Kind == TurningToolKind.Groove && Width is double w)
             words.Add("W" + number(w));
         if (Code is null && Angle is double a)
             words.Add(FormattableString.Invariant($"{a:0.###}DEG"));
-        if (NoseRadius is double r && (Code is null || FromComment(Code)?.NoseRadius is not double own || Math.Abs(own - r) > 1e-6))
+        if (NoseRadius is double r && (Insert is null || Math.Abs(Insert.NoseRadius - r) > 1e-6))
             words.Add("R" + number(r));
         if (Tip is int tip && tip != TurningOutline.DefaultTip(this))
             words.Add(FormattableString.Invariant($"TIP{tip}"));
-        if (Shank is double shank)
+        if (Shank is double shank && !(Holder?.Shank is double own && Math.Abs(own - shank) < 1e-6))
             words.Add("SH" + number(shank));
         if (StickOut is double stickOut)
             words.Add("SO" + number(stickOut));
+        if (HeadOffset is double offset)
+            words.Add("WF" + number(offset));
+        if (HeadLength is double head)
+            words.Add("LH" + number(head));
         return string.Join(' ', words);
     }
 

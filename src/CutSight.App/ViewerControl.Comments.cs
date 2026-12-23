@@ -17,7 +17,7 @@ public partial class ViewerControl
     /// <summary>Apply in the cards changes the comments of the program, not the settings of the viewer.</summary>
     private bool WritesInProgram => _settings.WriteInProgram && CanWrite;
 
-    private CheckBox[] WriteChecks => [StockWriteCheck, SetupWriteCheck, ToolWriteCheck, FixtureCard.WriteCheck, MachineCard.WriteCheck];
+    private CheckBox[] WriteChecks => [StockWriteCheck, SetupWriteCheck, ToolCard.WriteCheck, FixtureCard.WriteCheck, MachineCard.WriteCheck];
 
     private void SetUpComments()
     {
@@ -63,7 +63,7 @@ public partial class ViewerControl
         // Kept in the viewer, the values of a card do not count while the program has its own.
         StockFromComment.Visibility = Shown(!writes && _toolpath.Settings?.Stock is not null);
         FixtureCard.FromProgramText.Visibility = Shown(!writes && FixtureFromProgram);
-        ToolEditTable.Visibility = Shown(!writes);
+        ToolCard.ShowWrites();
     }
 
     /// <summary>Gives these settings of the program these texts and no others; false when it has them already.</summary>

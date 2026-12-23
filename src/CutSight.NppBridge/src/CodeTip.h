@@ -72,7 +72,8 @@ inline const char* SettingTip(std::string_view line, size_t position) {
             if (starts("T"))
                 return "T - A tool: D diameter, R corner radius, FL flute length, SO stick-out, BALL / DRILL / SPOT / CHAMFER\n"
                        "HOLDER D32 L50 D50 L30 - its holder: diameter and length of each step, from the tool up\n"
-                       "On a lathe the insert: T1 CNMG120408, GROOVE W3 R0.2, THREAD 60DEG, R0.8 TIP3, ID for one that works inside";
+                       "On a lathe the insert: T1 CNMG120408, GROOVE W3 R0.2, THREAD 60DEG, R0.8 TIP3, ID for one that works inside\n"
+                       "With its holder: T1 CNMG120408 PCLNR2525M12, or KR the angle of the edge, SH shank or bar, SO stick-out";
             return nullptr;
         }
         open = close < text.size() ? text.find_first_of("(;", close) : std::string_view::npos;

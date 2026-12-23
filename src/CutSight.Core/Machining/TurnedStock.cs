@@ -185,7 +185,11 @@ public sealed class TurnedStock
             return parts;
         }
         if (insert.Shank is not null)
+        {
             parts.Add((TurningOutline.Shank(insert), ToolPart.Shank));
+            if (TurningOutline.Head(insert) is { Count: > 2 } head)
+                parts.Add((head, ToolPart.Shank));
+        }
         if (insert.Shank is not null && TurningOutline.Clamping(insert) is { Count: > 0 } clamping)
             parts.Add((clamping, ToolPart.Holder));
         return parts;

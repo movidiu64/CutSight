@@ -42,6 +42,7 @@ export default defineConfig({
           { slug: 'use/simulation' },
           { slug: 'use/messages' },
           { slug: 'use/measure' },
+          { slug: 'use/tools' },
           { slug: 'use/turning' },
           { slug: 'use/wire' },
         ]),

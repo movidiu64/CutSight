@@ -25,16 +25,19 @@ The second one has a hole of 20 mm. Without either, the bar is estimated from th
 
 ## Inserts
 
-The shape of the insert decides what is left in a corner and whether its back edge rubs. It is read from the comment of the tool in the program, or given with the pencil of an operation, which writes it there:
+The shape of the insert decides what is left in a corner and whether its back edge rubs. It is read from the comment of the tool in the program, or chosen in [Tools](../tools/), which writes it there:
 
 | In the comment | Tool |
 |---|---|
 | `T1 CNMG120408` | An insert by its ISO code, or ANSI as `CNMG-432` |
+| `T1 CNMG120408 PCLNR2525M12` | The same with its holder, or its boring bar: `CCMT09T304 A16R-SCLCR09` |
 | `T2 INSERT 35DEG R0.4` | An insert by its angle and nose radius |
 | `T3 GROOVE W3 R0.2` | A grooving or parting tool, 3 mm wide |
 | `T4 THREAD 60DEG` | A threading tool |
 | `T5 ID CCMT09T304 SH16 SO50` | A boring bar of 16 mm that stands out 50 mm |
 | `T6 D10 DRILL` | A drill on the axis |
+
+The holder sets the angle of the insert, and with it how steeply the contour can go down behind the nose: 5° for a CNMG in a PCLNR, 32° for a DNMG in a DDJNR. Without one, that of common holders is taken.
 
 The direction of the tip (`TIP3`) is worked out from the kind of tool and can be given too. G41 and G42 use the nose radius; the corrected path is drawn beside the programmed one.
 

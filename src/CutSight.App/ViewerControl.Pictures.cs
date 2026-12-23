@@ -65,6 +65,7 @@ public partial class ViewerControl
             await Save(menu, "menu-" + name);
             menu.IsOpen = false;
         }
+        ToolLibrary.FilePath = Path.Combine(folder, "tool-library.json");
         SettingsTemplates.Folder = Path.Combine(folder, "templates");
         SettingsTemplates.Save("Vise 150, HAAS VF-2", "G21\r\n(CUTSIGHT MACHINE HAAS VF-2)\r\n(CUTSIGHT VISE Y Z-10 W150 T40)\r\n(CUTSIGHT T1 D10 FL30 SO45)\r\n");
         SettingsTemplates.Save("Plate on clamps", "G21\r\n(CUTSIGHT CLAMP X-30 Y10 Z-20 X10 Y35 Z15)\r\n");
@@ -79,6 +80,7 @@ public partial class ViewerControl
             }
             popup.IsOpen = false;
         }
+        await TryToolCard(Save);
         // The longest texts of an update, and a download half way.
         _update = new Release("", new Version(9, 9, 9), "", DateTimeOffset.Now, "", []);
         Fail("The folder of CutSight cannot be written without administrator rights. Download the version from its page and copy it there.");
@@ -268,9 +270,9 @@ public partial class ViewerControl
                 ToolPopup.PlacementTarget = OperationsList;
                 ToolPopup.IsOpen = true;
                 await Task.Delay(500);
-                ToolEditStickOut.Text = "55";
+                ToolCard.StickOutBox.Text = "55";
                 await File.WriteAllBytesAsync(Path.Combine(folder, "card-tool.png"), Png(PictureOf((FrameworkElement)ToolPopup.Child)));
-                ToolEditSave_Click(this, new RoutedEventArgs());
+                ToolCard.Use_Click(this, new RoutedEventArgs());
                 await Read();
             }
         }
@@ -292,6 +294,61 @@ public partial class ViewerControl
         }
     }
 
+    /// <summary>
+    /// The card of the tools with every tool that it offers: each is read, drawn and written as the same text. One is saved by name, found again and
+    /// taken out, and one of another kind cannot be used in this program.
+    /// </summary>
+    private async Task TryToolCard(Func<FrameworkElement, string, Task> save)
+    {
+        static void Check(bool good, string what)
+        {
+            if (!good)
+                throw new InvalidOperationException("the tools: " + what);
+        }
+
+        var program = SavedTool.UseOf(_toolpath);
+        ToolPopup.PlacementTarget = ControlMenuButton;
+        ToolPopup.IsOpen = true;
+        await Task.Delay(300);
+        await save((FrameworkElement)ToolPopup.Child, "card-tools");
+        foreach (var (use, radio) in new[] { (ToolUse.Milling, ToolCard.MillRadio), (ToolUse.Turning, ToolCard.TurnRadio), (ToolUse.Wire, ToolCard.WireRadio) })
+        {
+            radio.IsChecked = true;
+            ToolCard.Use_Chosen(radio, new RoutedEventArgs());
+            foreach (var item in ToolCard.ToolList.Items.OfType<ToolCard.Item>().Where(i => i is { IsTool: true, InProgram: null }).ToList())
+            {
+                ToolCard.ToolList.SelectedItem = item;
+                Check(ToolCard.CodeBox.Text.Length > 0 && ToolCard.Drawing.Children.Count > 0, $"{item.Text} is not shown");
+                Check(ToolCard.UseButton.IsEnabled == SavedTool.Fits(item.Tool!, use, program), $"{item.Text} in a program for {program}");
+                string text = ToolCard.CodeBox.Text;
+                ToolCard.CodeBox.Text = "";
+                ToolCard.CodeBox.Text = text;
+                Check(ToolCard.CodeBox.Text == text && ToolCard.ErrorText.Visibility != Visibility.Visible, $"{text} is not read again");
+            }
+            if (program == ToolUse.Turning && use == ToolUse.Turning)
+            {
+                foreach (var (name, text) in new[] { ("bar", "DCMT11T304 A20S-SDUCR11 SO60"), ("facing", "CNMG120408 PCKNR2525M12"), ("groove", "GROOVE W3 R0.2 SH20 SO15"), ("thread", "THREAD 60DEG SH20"), ("drill", "D8.5 DRILL") })
+                {
+                    ToolCard.CodeBox.Text = text;
+                    await save((FrameworkElement)ToolPopup.Child, "card-tools-" + name);
+                }
+            }
+            else if (use != program)
+            {
+                await save((FrameworkElement)ToolPopup.Child, "card-tools-other-" + use.ToString().ToLowerInvariant());
+            }
+        }
+        int before = ToolCard.ToolList.Items.Count;
+        ToolCard.NameBox.Text = "Wire of the shop";
+        ToolCard.WireBox.Text = "0.33";
+        ToolCard.Save_Click(this, new RoutedEventArgs());
+        Check(ToolCard.ToolList.SelectedItem is ToolCard.Item { Name: "Wire of the shop" } && ToolLibrary.Load().Any(t => t.Text.StartsWith("D0.33", StringComparison.Ordinal) || t.Inch), "the saved one is not in the list");
+        await save((FrameworkElement)ToolPopup.Child, "card-tools-saved");
+        ToolCard.Delete_Click(this, new RoutedEventArgs());
+        Check(ToolCard.ToolList.Items.Count == before && ToolLibrary.Load().Count == 0, "the deleted one is still there");
+        ToolPopup.IsOpen = false;
+    }
+
     /// <summary>The tool of an operation of a lathe, changed in its card and read again from the program.</summary>
     private async Task TryLatheTool(string folder, string copy, Func<Task> read)
     {
@@ -306,12 +363,12 @@ public partial class ViewerControl
         ToolPopup.PlacementTarget = OperationsList;
         ToolPopup.IsOpen = true;
         await Task.Delay(500);
-        ToolEditInsert.Text = "DNMG150608 SH25";
+        ToolCard.CodeBox.Text = "DNMG150608 DDJNR2525M15";
         await File.WriteAllBytesAsync(Path.Combine(folder, "card-tool.png"), Png(PictureOf((FrameworkElement)ToolPopup.Child)));
-        ToolEditSave_Click(this, new RoutedEventArgs());
+        ToolCard.Use_Click(this, new RoutedEventArgs());
         await read();
         string text = await File.ReadAllTextAsync(copy);
-        foreach (string setting in new[] { "STOCK D50 B4", "DNMG150608 SH25", "CHUCK D160 Z-90", "TAILSTOCK D60" })
+        foreach (string setting in new[] { "STOCK D50 B4", "DNMG150608 DDJNR2525M15", "CHUCK D160 Z-90", "TAILSTOCK D60" })
         {
             if (!text.Contains(setting, StringComparison.Ordinal))
                 throw new InvalidOperationException($"{setting} is not in the program");

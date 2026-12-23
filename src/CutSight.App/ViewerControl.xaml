@@ -435,6 +435,7 @@
                                     <MenuItem Style="{StaticResource BarMenuItem}" Header="Fanuc ROBOCUT" local:BarMenu.Icon="{StaticResource IconWire}" IsCheckable="True" Tag="fanuc-wire" Click="ControlMenuItem_Click" />
                                     <Separator Style="{StaticResource BarMenuSeparator}" />
                                     <MenuItem Style="{StaticResource BarMenuItem}" Header="{l:T 'Machines…'}" local:BarMenu.Icon="{StaticResource IconMachine}" local:BarMenu.Detail="{l:T 'Travels, spindle, control; saved by name'}" Click="MachinesItem_Click" />
+                                    <MenuItem Style="{StaticResource BarMenuItem}" Header="{l:T 'Tools…'}" local:BarMenu.Icon="{StaticResource IconTools}" local:BarMenu.Detail="{l:T 'Mills, inserts and holders, wires; saved by name'}" Click="ToolsItem_Click" />
                                     <MenuItem Style="{StaticResource BarMenuItem}" Header="{l:T 'Machine setup…'}" local:BarMenu.Icon="{StaticResource IconSetup}" local:BarMenu.Detail="{l:T 'Work offsets, compensation, wire'}" Click="SetupItem_Click" />
                                 </ContextMenu>
                             </Button.ContextMenu>
@@ -1188,7 +1189,7 @@
                                         <Button Grid.Column="4" Content="&#xE70F;" Click="OperationEdit_Click" Tag="{Binding}"
                                                 FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="11" Padding="3" MinWidth="0"
                                                 Background="Transparent" BorderThickness="0" VerticalAlignment="Center" Opacity="0.75"
-                                                ToolTip="{l:T 'Edit this tool: diameter, shape, corner radius, point angle'}" />
+                                                ToolTip="{l:T 'Edit this tool: its shape and sizes, with a drawing'}" />
                                     </Grid>
                                 </DataTemplate>
                             </ListBox.ItemTemplate>
@@ -1281,85 +1282,10 @@
                         HorizontalAlignment="Right" VerticalAlignment="Bottom"
                         MouseDown="ViewCube_MouseDown" MouseMove="ViewCube_MouseMove" MouseUp="ViewCube_MouseUp" />
 
-                <!-- Tool editor, opened from the pencil of an operation. -->
-                <Popup x:Name="ToolPopup" StaysOpen="False" Placement="Right" AllowsTransparency="True" HorizontalOffset="6">
+                <!-- The tools: opened from the menu, or from the pencil of an operation. -->
+                <Popup x:Name="ToolPopup" StaysOpen="False" AllowsTransparency="True">
                     <Border Style="{StaticResource BarCard}">
-                        <StackPanel Width="260">
-                            <TextBlock x:Name="ToolEditTitle" Text="T1" FontWeight="SemiBold" />
-                            <TextBlock x:Name="ToolEditSource" FontSize="11" Opacity="0.75" TextWrapping="Wrap" Margin="0,2,0,8" />
-                            <StackPanel x:Name="LatheToolFields" Visibility="Collapsed">
-                                <TextBlock Text="{l:T 'Insert or tool'}" />
-                                <TextBox x:Name="ToolEditInsert" Margin="0,2" CharacterCasing="Upper" />
-                                <TextBlock Text="{l:T 'For example (click to take it). R is the nose radius, W a width, ID a tool that works inside, TIP the direction of the tip as on the control, SH the size of its shank or the diameter of its bar, SO how far that stands out.'}"
-                                           FontSize="11" Opacity="0.75" TextWrapping="Wrap" Margin="0,4,0,4" />
-                                <WrapPanel Button.Click="LatheToolExample_Click">
-                                    <WrapPanel.Resources>
-                                        <Style TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
-                                            <Setter Property="Margin" Value="0,0,4,4" />
-                                            <Setter Property="Padding" Value="6,1" />
-                                            <Setter Property="FontSize" Value="11" />
-                                        </Style>
-                                    </WrapPanel.Resources>
-                                    <Button Content="CNMG120408 SH25" />
-                                    <Button Content="ID CCMT09T304 SH16 SO50" />
-                                    <Button Content="GROOVE W3 R0.2" />
-                                    <Button Content="THREAD 60DEG" />
-                                    <Button Content="INSERT 35DEG R0.4" />
-                                    <Button Content="DRILL D10" />
-                                </WrapPanel>
-                                <TextBlock Text="{l:T 'It is written in the program, in a CUTSIGHT comment.'}" FontSize="11" Opacity="0.6" TextWrapping="Wrap" Margin="0,6,0,0" />
-                            </StackPanel>
-                            <StackPanel x:Name="MillToolFields">
-                            <Grid>
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="110" />
-                                    <ColumnDefinition Width="*" />
-                                </Grid.ColumnDefinitions>
-                                <Grid.RowDefinitions>
-                                    <RowDefinition Height="Auto" />
-                                    <RowDefinition Height="Auto" />
-                                    <RowDefinition Height="Auto" />
-                                    <RowDefinition Height="Auto" />
-                                    <RowDefinition Height="Auto" />
-                                    <RowDefinition Height="Auto" />
-                                    <RowDefinition Height="Auto" />
-                                </Grid.RowDefinitions>
-                                <TextBlock Text="{l:T 'Shape'}" VerticalAlignment="Center" />
-                                <ComboBox x:Name="ToolEditShape" Grid.Column="1" Margin="0,2" SelectionChanged="ToolEditShape_Changed">
-                                    <ComboBoxItem Content="{l:T 'Flat end mill'}" />
-                                    <ComboBoxItem Content="{l:T 'Ball nose'}" />
-                                    <ComboBoxItem Content="{l:T 'Bull nose'}" />
-                                    <ComboBoxItem Content="{l:T 'Drill / spot drill'}" />
-                                </ComboBox>
-                                <TextBlock Grid.Row="1" Text="{l:T 'Diameter'}" VerticalAlignment="Center" />
-                                <TextBox x:Name="ToolEditDiameter" Grid.Row="1" Grid.Column="1" Margin="0,2" />
-                                <TextBlock Grid.Row="2" Text="{l:T 'Corner radius'}" VerticalAlignment="Center" />
-                                <TextBox x:Name="ToolEditCorner" Grid.Row="2" Grid.Column="1" Margin="0,2" />
-                                <TextBlock Grid.Row="3" Text="{l:T 'Point angle °'}" VerticalAlignment="Center" />
-                                <TextBox x:Name="ToolEditAngle" Grid.Row="3" Grid.Column="1" Margin="0,2"
-                                         ToolTip="{l:T '118 for a twist drill, 90 for a spot drill'}" />
-                                <TextBlock Grid.Row="4" Text="{l:T 'Flute length'}" VerticalAlignment="Center" />
-                                <TextBox x:Name="ToolEditFlute" Grid.Row="4" Grid.Column="1" Margin="0,2" ToolTip="{l:T '0 = 2.5 × diameter; for a drill the usual length of its size (DIN 338 / 345)'}" />
-                                <TextBlock Grid.Row="5" Text="{l:T 'Stick-out'}" VerticalAlignment="Center" />
-                                <TextBox x:Name="ToolEditStickOut" Grid.Row="5" Grid.Column="1" Margin="0,2" ToolTip="{l:T '0 = 4 × diameter'}" />
-                                <TextBlock Grid.Row="6" Text="{l:T 'Holder'}" VerticalAlignment="Center" />
-                                <TextBox x:Name="ToolEditHolder" Grid.Row="6" Grid.Column="1" Margin="0,2"
-                                         ToolTip="{l:T 'Diameter and length of each step from the tool up, e.g. D32 L50 D50 L30. Empty = a collet chuck sized after the tool'}" />
-                            </Grid>
-                            <CheckBox x:Name="ToolWriteCheck" Margin="0,10,0,0"
-                                      ToolTip="{l:T 'Apply puts the values in a CUTSIGHT comment at the top of the program, or changes the one that is there. After that a number can be changed right in the text. Undo in Notepad++ takes it back; without Notepad++ the file itself is changed. Off: the values are kept in the viewer, for every program without such a comment.'}">
-                                <TextBlock Text="{l:T 'Write it in the program'}" TextWrapping="Wrap" />
-                            </CheckBox>
-                            </StackPanel>
-                            <TextBlock x:Name="ToolEditError" Foreground="#FF6B6B" FontSize="11" TextWrapping="Wrap" Margin="0,6,0,0"
-                                       Visibility="Collapsed" />
-                            <TextBlock x:Name="ToolEditTable" Text="{l:T 'Saved in the tool table by T number; it wins over the program\'s comment, for every program.'}"
-                                       FontSize="11" Opacity="0.6" TextWrapping="Wrap" Margin="0,8,0,0" />
-                            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,10,0,0">
-                                <Button x:Name="ToolEditReset" Click="ToolEditReset_Click" Margin="0,0,6,0" Padding="8,3" />
-                                <Button Content="{l:T 'Save'}" Style="{DynamicResource AccentButtonStyle}" Click="ToolEditSave_Click" Padding="14,3" IsDefault="True" />
-                            </StackPanel>
-                        </StackPanel>
+                        <local:ToolCard x:Name="ToolCard" />
                     </Border>
                 </Popup>
 

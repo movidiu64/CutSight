@@ -228,12 +228,12 @@ public sealed class TurnedSimulation
         if (tip is not (1 or 2 or 3 or 4))
             return null;
         double z = tip is 1 or 4 ? -1 : 1, r = tip is 1 or 2 ? -1 : 1;
-        double steepest = 0;
+        double steepest = double.NegativeInfinity;
         var points = ArcMath.Tessellate(move);
         for (int i = 1; i < points.Count; i++)
         {
             double dz = -z * (points[i].Z - points[i - 1].Z), dr = -r * (points[i].X - points[i - 1].X); // towards the chuck, towards the axis
-            if (dz > 0 && dr > 0)
+            if (dz > 1e-9 && dr > -1e-9)
                 steepest = Math.Max(steepest, Math.Atan2(dr, dz) * 180 / Math.PI);
         }
         // Nearly square to the axis it is the main edge that is concerned, which leans back from there.

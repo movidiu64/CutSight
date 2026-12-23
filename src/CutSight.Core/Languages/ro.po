@@ -3970,6 +3970,268 @@ msgstr "PLANE {0} nu dă un plan (vectori sau puncte pe o singură dreaptă, sau
 msgid "Tilted working plane: how the machine's axes turn into it is not simulated. The tool is taken to stand no lower over the datum after the turn than before it."
 msgstr "Plan de lucru înclinat: nu se simulează cum se rotesc axele mașinii în el. Se presupune că după rotire scula nu stă mai jos față de origine decât înainte."
 
+# ---- ToolCard.xaml
+
+msgid "Turning"
+msgstr "Strunjire"
+
+msgid "As the control counts them, with X up and the chuck on the left"
+msgstr "Cum le numără comanda, cu X în sus și universalul la stânga"
+
+msgid "Shape of the insert"
+msgstr "Forma plăcuței"
+
+msgid "Relief angle"
+msgstr "Unghi de așezare"
+
+msgid "N has none and is turned over: for roughing. B, C and P cut lighter and go into boring bars"
+msgstr "N nu are și se întoarce pe ambele fețe: pentru degroșare. B, C și P taie mai ușor și merg la bare de alezat"
+
+msgid "Edge length"
+msgstr "Lungimea muchiei"
+
+msgid "Corner angle °"
+msgstr "Unghiul la vârf °"
+
+msgid "For an insert without a code: the angle between its two edges"
+msgstr "Pentru o plăcuță fără cod: unghiul dintre cele două muchii"
+
+msgid "Width"
+msgstr "Lățime"
+
+msgid "Diameter"
+msgstr "Diametru"
+
+msgid "Wire Ø"
+msgstr "Ø fir"
+
+msgid "Spark gap, each side"
+msgstr "Joc, pe fiecare parte"
+
+msgid "What the spark takes beside the wire: the cut is wider by it on each side"
+msgstr "Cât ia scânteia pe lângă fir: tăietura este mai lată cu atât pe fiecare parte"
+
+msgid "Point angle °"
+msgstr "Unghi la vârf °"
+
+msgid "118 for a twist drill, 90 for a spot drill"
+msgstr "118 pentru un burghiu obișnuit, 90 pentru unul de centrare"
+
+msgid "Thread angle °"
+msgstr "Unghiul filetului °"
+
+msgid "Nose radius"
+msgstr "Raza la vârf"
+
+msgid "Works"
+msgstr "Lucrează"
+
+msgid "The letter of the style in the code of the holder, and the angle that it gives the edge (ISO 5608). Only those in which this insert can cut"
+msgstr "Litera tipului din codul suportului și unghiul la care ține muchia (ISO 5608). Numai cele în care plăcuța aceasta poate tăia"
+
+msgid "Hand"
+msgstr "Partea"
+
+msgid "Flute length"
+msgstr "Lungimea tăișului"
+
+msgid "0 = 2.5 × diameter; for a drill the usual length of its size (DIN 338 / 345)"
+msgstr "0 = 2.5 × diametrul; la burghiu, lungimea obișnuită pentru mărimea lui (DIN 338 / 345)"
+
+msgid "Angle of the edge °"
+msgstr "Unghiul muchiei °"
+
+msgid "Empty: that of the holder. Otherwise the angle between the main edge and the feed, from the catalogue of the holder (KR)"
+msgstr "Gol: cel al suportului. Altfel, unghiul dintre muchia principală și avans, din catalogul suportului (KR)"
+
+msgid "Tip to the side (WF)"
+msgstr "Vârf la latură (WF)"
+
+msgid "From the tip to the far side of the shank, or to the middle of a boring bar: f or WF in the catalogue. Empty: as usual for its size"
+msgstr "De la vârf la latura din spate a cozii sau la mijlocul barei de alezat: f sau WF în catalog. Gol: cel obișnuit pentru mărimea ei"
+
+msgid "Length of the head (LH)"
+msgstr "Lungimea capului (LH)"
+
+msgid "From the tip to where the full shank begins: LH or l3 in the catalogue. Empty: as usual"
+msgstr "De la vârf până unde începe coada plină: LH sau l3 în catalog. Gol: cea obișnuită"
+
+msgid "Holder: diameter and length of each step, from the tool up"
+msgstr "Suport: diametrul și lungimea fiecărei trepte, de la sculă în sus"
+
+msgid "Diameter and length of each step from the tool up, e.g. D32 L50 D50 L30. Empty = a collet chuck sized after the tool"
+msgstr "Diametrul și lungimea fiecărei trepte, de la sculă în sus, de exemplu D32 L50 D50 L30. Gol = un suport cu bucșă elastică, pe măsura sculei"
+
+msgid "In one line, as the program has it: a code or words can be typed here too"
+msgstr "Într-un rând, ca în program: aici se poate scrie și direct un cod sau cuvinte"
+
+msgid "Save the tool"
+msgstr "Salvează scula"
+
+msgid "Kept in CutSight under this name, for other programs"
+msgstr "Rămâne în CutSight cu acest nume, pentru alte programe"
+
+msgid "Use in the program"
+msgstr "Folosește în program"
+
+msgid "as"
+msgstr "ca"
+
+# ---- ToolCard.xaml.cs
+
+msgid "In this program"
+msgstr "În acest program"
+
+msgid "not known"
+msgstr "necunoscută"
+
+msgid "Saved"
+msgstr "Salvate"
+
+msgid "Tool table, for every program"
+msgstr "Tabelul de scule, pentru orice program"
+
+msgid "To start from"
+msgstr "De la care să pornești"
+
+msgid "spot drill"
+msgstr "burghiu de centruit"
+
+msgid "in the face"
+msgstr "frontal"
+
+msgid "Outside"
+msgstr "Exterior"
+
+msgid "Boring bar"
+msgstr "Bară de alezat"
+
+msgid "Groove"
+msgstr "Canelare"
+
+msgid "Thread"
+msgstr "Filetare"
+
+msgid "Drill"
+msgstr "Burghiu"
+
+msgid "Flat"
+msgstr "Plană"
+
+msgid "Ball"
+msgstr "Sferică"
+
+msgid "Corner radius"
+msgstr "Rază la colț"
+
+msgid "Spot, chamfer"
+msgstr "Centruit, teșit"
+
+msgid "By its angle"
+msgstr "După unghi"
+
+msgid "facing"
+msgstr "frontal"
+
+msgid "straight"
+msgstr "drept"
+
+msgid "Not given"
+msgstr "Nu e dat"
+
+msgid "R, right"
+msgstr "R, dreapta"
+
+msgid "L, left"
+msgstr "L, stânga"
+
+msgid "N, neutral"
+msgstr "N, neutru"
+
+msgid "Bar Ø"
+msgstr "Ø bară"
+
+msgid "Direction of the tip"
+msgstr "Direcția vârfului"
+
+msgid "0 = 4 × diameter"
+msgstr "0 = 4 × diametrul"
+
+msgid "How far the bar stands out of what holds it, from the tip"
+msgstr "Cât iese bara din ce o ține, de la vârf"
+
+msgid "How far the blade stands out of its shank"
+msgstr "Cât iese lama din coada ei"
+
+msgid "It cuts {0} wide."
+msgstr "Taie lat de {0}."
+
+msgid "A {0} insert does not go into the holder {1}."
+msgstr "Plăcuța {0} nu intră în suportul {1}."
+
+msgid "W · 80° trigon"
+msgstr "W · 80° trigon"
+
+msgid "T · 60° triangle"
+msgstr "T · 60° triunghi"
+
+msgid "S · 90° square"
+msgstr "S · 90° pătrat"
+
+msgid "R · round"
+msgstr "R · rotundă"
+
+msgid "{0} · {1:0}° rhombus"
+msgstr "{0} · {1:0}° romb"
+
+msgid "A holder is written with a diameter and a length for each step, from the tool up, e.g. D32 L50 D50 L30."
+msgstr "Un suport se scrie cu diametrul și lungimea fiecărei trepte, de la sculă în sus, de exemplu D32 L50 D50 L30."
+
+msgid "The corner radius must be above 0 and at most half the diameter."
+msgstr "Raza la colț trebuie să fie peste 0 și cel mult jumătate din diametru."
+
+msgid "This value cannot be right: a size is a number above 0."
+msgstr "Valoarea nu poate fi bună: o mărime este un număr peste 0."
+
+msgid "One square is {0} {1}"
+msgstr "Un pătrat are {0} {1}"
+
+msgid "Nose R{0}"
+msgstr "Vârf R{0}"
+
+msgid "Nose, sharp"
+msgstr "Vârf ascuțit"
+
+msgid "Open a program with tools to use it there."
+msgstr "Deschide un program cu scule ca să o folosești în el."
+
+msgid "The open program is for {0}: this tool cannot be used in it."
+msgstr "Programul deschis este pentru {0}: scula aceasta nu se poate folosi în el."
+
+msgid "wire EDM"
+msgstr "electroeroziune cu fir"
+
+msgid "turning"
+msgstr "strunjire"
+
+msgid "milling"
+msgstr "frezare"
+
+msgid "It is written in the program, in a CUTSIGHT comment."
+msgstr "Se scrie în program, într-un comentariu CUTSIGHT."
+
+msgid "Saved in the tool table by T number; it wins over the program's comment, for every program."
+msgstr "Se salvează în tabelul de scule după numărul T; are prioritate față de comentariul din program, pentru orice program."
+
+msgid "Not read as a lathe tool. Write the code of its insert, or one of the examples with your sizes."
+msgstr "Nu se poate citi ca sculă de strung. Scrie codul plăcuței sau unul din exemple, cu dimensiunile tale."
+
+msgid "A wire is written with its diameter, and its gap if it is known: D0.25 G0.02."
+msgstr "Un fir se scrie cu diametrul lui și cu jocul, dacă se știe: D0.25 G0.02."
+
+msgid "Not read as a mill or a drill. It needs its diameter: D10, D10 R1, D8.5 DRILL."
+msgstr "Nu se citește ca freză sau burghiu. Are nevoie de diametru: D10, D10 R1, D8.5 DRILL."
+
 # ---- ToolDefinition.cs
 
 msgid "ball"
@@ -3995,6 +4257,11 @@ msgstr "cuțit de strung"
 
 msgid "flat"
 msgstr "plată"
+
+# ---- ToolLibrary.cs
+
+msgid "The tool could not be saved: {0}"
+msgstr "Scula nu a putut fi salvată: {0}"
 
 # ---- ToolpathRenderer.cs
 
@@ -4190,11 +4457,37 @@ msgstr "R{0:0.###} al ciclului de găurire se citește ca poziție: ca distanț�
 
 # ---- TurningCheck.cs
 
-msgid "T{0}: the path goes down at {1:0.#}°, but the back edge of the {2:0.#}° insert leaves only {3:0.#}° in a common holder: it cuts into the contour there."
-msgstr "T{0}: traseul coboară la {1:0.#}°, dar spatele plăcuței de {2:0.#}° permite doar {3:0.#}° într-un suport obișnuit: acolo taie din contur."
+msgid "a common holder"
+msgstr "un suport obișnuit"
+
+msgid "its holder ({0:0.#}°)"
+msgstr "suportul ei ({0:0.#}°)"
+
+msgid "T{0}: in {1} the {2:0.#}° insert cuts with its other edge when it turns along the axis: it is set for facing."
+msgstr "T{0}: în {1}, plăcuța de {2:0.#}° taie cu cealaltă muchie când strunjește de-a lungul axei: este așezată pentru strunjire frontală."
+
+msgid "T{0}: the path goes down at {1:0.#}°, but the back edge of the {2:0.#}° insert leaves only {3:0.#}° in {4}: it cuts into the contour there."
+msgstr "T{0}: traseul coboară la {1:0.#}°, dar muchia din spate a plăcuței de {2:0.#}° permite numai {3:0.#}° în {4}: acolo taie în contur."
+
+msgid "T{0}: a {1} insert does not go into the holder {2}."
+msgstr "T{0}: plăcuța {1} nu intră în suportul {2}."
 
 msgid "A drill that works beside the axis needs a driven tool: what it cuts is not round, and is not shown in the stock."
 msgstr "Un burghiu care lucrează în afara axei are nevoie de sculă antrenată: ce taie nu este rotund și nu apare pe semifabricat."
+
+# ---- TurningOutline.cs
+
+msgid "It cuts a square shoulder."
+msgstr "Taie un umăr drept."
+
+msgid "No square shoulder: its edge leaves a slope of {0:0.#}°."
+msgstr "Fără umăr drept: muchia lasă o pantă de {0:0.#}°."
+
+msgid "{0} Only for facing: along the axis its other edge rubs."
+msgstr "{0} Numai pentru strunjire frontală: de-a lungul axei freacă cealaltă muchie."
+
+msgid "{0} Behind it the contour can go down by {1:0.#}° at most."
+msgstr "{0} În spatele lui conturul poate coborî cu cel mult {1:0.#}°."
 
 # ---- TurningPath.cs
 
@@ -4791,6 +5084,47 @@ msgstr "Suprafața este a semifabricatului brut: nicio mișcare din program nu a
 msgid "This surface was cut by {0}."
 msgstr "Suprafață tăiată de {0}."
 
+# ---- ViewerControl.Tools.cs
+
+msgid "From the program's CUTSIGHT comment."
+msgstr "Din comentariul CUTSIGHT al programului."
+
+msgid "From Machine setup, for every wire program."
+msgstr "Din „Setări mașină”, pentru orice program de fir."
+
+msgid "The diameter of the wire is not known: it is worked out from the offset of the program."
+msgstr "Diametrul firului nu este cunoscut: se calculează din corecția programului."
+
+msgid "Tool 0 (no tool change before these moves)"
+msgstr "Scula 0 (nu există schimb de sculă înainte de aceste mișcări)"
+
+msgid "From the program's CUTSIGHT comment: {0}"
+msgstr "Din comentariul CUTSIGHT al programului: {0}"
+
+msgid "From the tool table."
+msgstr "Din tabelul de scule."
+
+msgid "From the program comment: {0}"
+msgstr "Din comentariul programului: {0}"
+
+msgid "Nothing in the program says what this tool is."
+msgstr "Nimic din program nu spune ce sculă este."
+
+msgid "Assumed Ø{0:0.###} mm flat end mill. Set the actual tool here."
+msgstr "Se presupune o freză plată Ø{0:0.###} mm. Dă aici scula reală."
+
+msgid "Use the program's"
+msgstr "Ca în program"
+
+msgid "Remove the comment"
+msgstr "Scoate comentariul"
+
+msgid "Remove this tool from the tool table"
+msgstr "Scoate această sculă din tabelul de scule"
+
+msgid "Take the CUTSIGHT comment of this tool out of the program"
+msgstr "Scoate din program comentariul CUTSIGHT al acestei scule"
+
 # ---- ViewerControl.Turned.cs
 
 msgid "Rapid checks use an estimated bar, Ø{0}, Z{1} to Z{2} {3}. Give the real one in Stock setup or in a comment, such as (CUTSIGHT STOCK D50 Z-100 Z1)."
@@ -5162,9 +5496,6 @@ msgstr "Fără punct, X1000 = 1 mm"
 msgid "DIN/ISO; Klartext is found by itself"
 msgstr "DIN/ISO; Klartext este recunoscut singur"
 
-msgid "Turning"
-msgstr "Strunjire"
-
 msgid "G code systems A and B; X is a diameter"
 msgstr "Sistemele A și B de coduri G; X este diametru"
 
@@ -5173,6 +5504,12 @@ msgstr "Mașini…"
 
 msgid "Travels, spindle, control; saved by name"
 msgstr "Curse, turație, comandă; salvate după nume"
+
+msgid "Tools…"
+msgstr "Scule…"
+
+msgid "Mills, inserts and holders, wires; saved by name"
+msgstr "Freze, plăcuțe și suporturi, fire; salvate cu nume"
 
 msgid "Machine setup…"
 msgstr "Setări mașină…"
@@ -5290,9 +5627,6 @@ msgstr "max"
 
 msgid "Round bar, axis along Z:"
 msgstr "Bară rotundă, cu axa pe Z:"
-
-msgid "Diameter"
-msgstr "Diametru"
 
 msgid "Z min/max"
 msgstr "Z min/max"
@@ -5495,8 +5829,8 @@ msgstr "Arată traseul tuturor operațiilor"
 msgid "Show or hide this operation's path"
 msgstr "Arată sau ascunde traseul acestei operații"
 
-msgid "Edit this tool: diameter, shape, corner radius, point angle"
-msgstr "Modifică scula: diametru, formă, rază la colț, unghi la vârf"
+msgid "Edit this tool: its shape and sizes, with a drawing"
+msgstr "Modifică scula: forma și mărimile ei, cu desen"
 
 msgid "Take out another"
 msgstr "Scoate încă una"
@@ -5518,54 +5852,6 @@ msgstr "Toleranță ±"
 
 msgid "What changed, before → in this program"
 msgstr "Ce s-a schimbat, înainte → în programul acesta"
-
-msgid "Insert or tool"
-msgstr "Plăcuța sau scula"
-
-msgid "For example (click to take it). R is the nose radius, W a width, ID a tool that works inside, TIP the direction of the tip as on the control, SH the size of its shank or the diameter of its bar, SO how far that stands out."
-msgstr "De exemplu (clic ca să îl iei). R este raza vârfului, W o lățime, ID o sculă care lucrează la interior, TIP direcția vârfului ca la comandă, SH mărimea cozii sau diametrul barei, SO cât iese aceasta."
-
-msgid "It is written in the program, in a CUTSIGHT comment."
-msgstr "Se scrie în program, într-un comentariu CUTSIGHT."
-
-msgid "Shape"
-msgstr "Formă"
-
-msgid "Flat end mill"
-msgstr "Freză plată"
-
-msgid "Ball nose"
-msgstr "Freză sferică"
-
-msgid "Bull nose"
-msgstr "Freză torică"
-
-msgid "Drill / spot drill"
-msgstr "Burghiu / burghiu de centrare"
-
-msgid "Corner radius"
-msgstr "Rază la colț"
-
-msgid "Point angle °"
-msgstr "Unghi la vârf °"
-
-msgid "118 for a twist drill, 90 for a spot drill"
-msgstr "118 pentru un burghiu obișnuit, 90 pentru unul de centrare"
-
-msgid "Flute length"
-msgstr "Lungimea tăișului"
-
-msgid "0 = 2.5 × diameter; for a drill the usual length of its size (DIN 338 / 345)"
-msgstr "0 = 2.5 × diametrul; la burghiu, lungimea obișnuită pentru mărimea lui (DIN 338 / 345)"
-
-msgid "0 = 4 × diameter"
-msgstr "0 = 4 × diametrul"
-
-msgid "Diameter and length of each step from the tool up, e.g. D32 L50 D50 L30. Empty = a collet chuck sized after the tool"
-msgstr "Diametrul și lungimea fiecărei trepte, de la sculă în sus, de exemplu D32 L50 D50 L30. Gol = un suport cu bucșă elastică, pe măsura sculei"
-
-msgid "Saved in the tool table by T number; it wins over the program's comment, for every program."
-msgstr "Se salvează în tabelul de scule după numărul T; are prioritate față de comentariul din program, pentru orice program."
 
 # ---- ViewerControl.xaml.cs
 
@@ -5637,54 +5923,6 @@ msgstr "Scrie un diametru și un avans mai mari decât 0 și un joc care nu este
 
 msgid "Known speeds: write P and the number of passes, or a condition, each with its feed, e.g. P3 F2  C001 F2.5."
 msgstr "Viteze cunoscute: scrie P și numărul de treceri, sau o condiție, fiecare cu avansul ei, de exemplu P3 F2  C001 F2.5."
-
-msgid "Tool 0 (no tool change before these moves)"
-msgstr "Scula 0 (nu există schimb de sculă înainte de aceste mișcări)"
-
-msgid "From the program's CUTSIGHT comment, which wins over the tool table: {0}"
-msgstr "Din comentariul CUTSIGHT al programului, care are prioritate față de tabelul de scule: {0}"
-
-msgid "From the tool table."
-msgstr "Din tabelul de scule."
-
-msgid "From the program comment: {0}"
-msgstr "Din comentariul programului: {0}"
-
-msgid "Assumed Ø{0:0.###} mm flat end mill. Set the actual tool here."
-msgstr "Se presupune o freză plată Ø{0:0.###} mm. Dă aici scula reală."
-
-msgid "Use the program's"
-msgstr "Ca în program"
-
-msgid "Remove the comment"
-msgstr "Scoate comentariul"
-
-msgid "Remove this tool from the tool table"
-msgstr "Scoate această sculă din tabelul de scule"
-
-msgid "Take the CUTSIGHT comment of this tool out of the program"
-msgstr "Scoate din program comentariul CUTSIGHT al acestei scule"
-
-msgid "From the program's CUTSIGHT comment: {0}"
-msgstr "Din comentariul CUTSIGHT al programului: {0}"
-
-msgid "Nothing in the program says what this tool is."
-msgstr "Nimic din program nu spune ce sculă este."
-
-msgid "Not read as a lathe tool. Write the code of its insert, or one of the examples with your sizes."
-msgstr "Nu se poate citi ca sculă de strung. Scrie codul plăcuței sau unul din exemple, cu dimensiunile tale."
-
-msgid "The diameter must be a number above 0."
-msgstr "Diametrul trebuie să fie un număr mai mare decât 0."
-
-msgid "A bull nose needs a corner radius above 0 and at most half the diameter."
-msgstr "O freză torică are nevoie de o rază la colț mai mare decât 0 și cel mult jumătate din diametru."
-
-msgid "The point angle must be between 0° and 180°."
-msgstr "Unghiul la vârf trebuie să fie între 0° și 180°."
-
-msgid "A holder is written with a diameter and a length for each step, from the tool up, e.g. D32 L50 D50 L30."
-msgstr "Un suport se scrie cu diametrul și lungimea fiecărei trepte, de la sculă în sus, de exemplu D32 L50 D50 L30."
 
 msgid "An STL is a part, stock or fixture: load it with Compare, or in the stock setup."
 msgstr "Un STL este o piesă, un semifabricat sau un dispozitiv: încarcă-l din Compară sau din setarea semifabricatului."

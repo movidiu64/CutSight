@@ -1,0 +1,32 @@
+---
+title: Tools
+description: Mills, drills, inserts with their holders and wires in one card, drawn to scale, saved by name and written into the program.
+---
+
+In the menu of the control, **Tools…**, or the pencil next to an operation. One card has the tools for milling, turning and wire EDM; it opens with those of the program.
+
+## Choose one
+
+The list on the left has the tools of the program, the ones you saved, and common ones to start from. On top, choose the kind: flat or ball, a boring bar, a groove, a thread, a drill. The drawing beside the values is to scale and follows every change; the red cross is the point that the program moves.
+
+The line under the values is the tool as the program has it. A code can be typed or pasted there too, such as `DNMG150608 DDJNR2525M15` or `D10 R1 FL22 SO40`, and the values follow.
+
+## Inserts and holders
+
+- **Shape, relief angle, edge length, nose radius** are the parts of the ISO code of the insert. An insert without a code is given by its angle.
+- **Holder** is the letter of its style, with the angle it gives the edge. Only those in which this insert can cut are offered.
+- **Direction of the tip** is counted as on the control: 3 outside and 2 inside, both towards the chuck.
+- Under the drawing it says what the insert reaches: whether it leaves a square shoulder, and how steeply the contour can go down behind it. The dashed line in the drawing is that limit, and a path that goes over it gets a warning on its line.
+- **Tip to the side (WF)** and **Length of the head (LH)** are in the catalogue of the holder. Without them the usual ones for its size are drawn.
+
+## Put it into the program
+
+**Use in the program** writes the tool in a [CUTSIGHT comment](../../reference/settings-in-comments/) for the T number beside the button. From then on you can change a number in the text.
+
+A tool goes only into a program of its kind. No wire on a lathe and no insert on a mill; a drill fits both a lathe and a mill.
+
+For milling, with **Write it in the program** unticked, the tool is kept by its number for every program. Those are in the list as **Tool table**.
+
+## Keep it
+
+Give it a name and press **Save the tool**. It is then in the list for every program of its kind. The saved tools are in `%APPDATA%\CutSight\tool-library.json`, which can be copied to another computer.

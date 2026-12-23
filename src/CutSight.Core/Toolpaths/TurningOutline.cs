@@ -23,8 +23,8 @@ public static class TurningOutline
     // A common shank and bar, for the drawing of a tool that does not say its own.
     private const double AssumedShank = 20, AssumedBar = 12, ShankLength = 80;
 
-    /// <summary>How far the corner of the insert stands out beside a boring bar, of its diameter: 11 mm from the middle of a 16 mm bar.</summary>
-    private const double Set = 0.2;
+    /// <summary>From the middle of a boring bar to the tip, of its diameter: 11 mm for a bar of 16, 17 mm for one of 25.</summary>
+    private const double BarOffset = 0.7;
 
     private const int ArcSteps = 24;
 
@@ -32,17 +32,37 @@ public static class TurningOutline
     public static int DefaultTip(TurningTool tool) => tool.Kind == TurningToolKind.Thread ? tool.Inside ? 6 : 8 : tool.Inside ? 2 : 3;
 
     /// <summary>
-    /// How far the main edge leans back from a square shoulder, degrees: common holders set an 80° insert at 95°, a 55° or 35° one
-    /// at 93°, a triangle at 91° and a square at 75°.
+    /// How far the main edge leans back from a square shoulder, degrees. The holder or its angle says it; without them it is that of common
+    /// holders: an 80° insert at 95°, a 55° or 35° one at 93°, a triangle at 91° and a square at 75°.
     /// </summary>
-    private static double Lean(double angle) => angle switch { <= 55 => 3, <= 60 => 1, <= 82 => 5, 90 => -15, _ => 85 - angle };
+    private static double Lean(TurningTool tool)
+    {
+        double angle = tool.Angle ?? AssumedAngle;
+        return tool.Approach is double approach ? approach - 90
+            : tool.Holder is { } holder && angle < 180 ? holder.Lean(angle)
+            : angle switch { <= 55 => 3, <= 60 => 1, <= 82 => 5, 90 => -15, >= 180 => 0, _ => 85 - angle };
+    }
+
+    /// <summary>The angle between the main edge and the feed, given or that of common holders; null for a tool that has none.</summary>
+    public static double? ApproachAngle(TurningTool tool) =>
+        tool is { Kind: TurningToolKind.Insert, Angle: > 0 and < 180 } ? 90 + Lean(tool) : null;
 
     /// <summary>
     /// Degrees from the axis that a tool turning towards the chuck (or a boring bar) can go down into the part before the back edge of its
-    /// insert rubs; null when the insert is not known, or has no such edge.
+    /// insert rubs; below 0 when it rubs on a cylinder already. Null when the insert is not known, or has no such edge.
     /// </summary>
     public static double? BackClearance(TurningTool tool) =>
-        tool is { Kind: TurningToolKind.Insert, Angle: > 0 and < 180 and var angle } ? 90 - angle - Lean(angle) : null;
+        tool is { Kind: TurningToolKind.Insert, Angle: > 0 and < 180 and var angle } ? 90 - angle - Lean(tool) : null;
+
+    /// <summary>What the edges of an insert can cut in its holder, in a sentence; null for other tools.</summary>
+    public static LocalText? Abilities(TurningTool tool)
+    {
+        if (BackClearance(tool) is not double back || ApproachAngle(tool) is not double approach)
+            return null;
+        LocalText shoulder = approach >= 90 ? "It cuts a square shoulder." : (LocalText)$"No square shoulder: its edge leaves a slope of {approach:0.#}°.";
+        return back <= 0 ? (LocalText)$"{shoulder} Only for facing: along the axis its other edge rubs."
+            : $"{shoulder} Behind it the contour can go down by {back:0.#}° at most.";
+    }
 
     public static IReadOnlyList<TurnPoint> Insert(TurningTool tool)
     {
@@ -54,7 +74,7 @@ public static class TurningOutline
             TurningToolKind.Thread => Thread(tool.Angle is > 0 and < 180 and var flank ? flank : 60, nose),
             TurningToolKind.Groove => Blade(tool.Width ?? AssumedWidth, nose, neutral, tool.Face, tool.Inside ? BladeLength : tool.StickOut ?? BladeLength),
             _ when tool.Angle >= 180 => Round(Math.Max(nose, 0.1), neutral),
-            _ => Corner(tool.Angle ?? AssumedAngle, nose, tool.Edge ?? DefaultEdge, neutral),
+            _ => Corner(tool, nose, neutral),
         };
         return [.. shape.Select(p => Place(tool, tip, p))];
     }
@@ -67,23 +87,88 @@ public static class TurningOutline
     {
         double shank = tool.Shank ?? AssumedShank, bar = tool.Shank ?? AssumedBar;
         int tip = tool.Tip ?? DefaultTip(tool);
-        bool neutral = tip is 5 or 6 or 7 or 8;
-        var insert = Insert(tool with { Tip = neutral ? 8 : 3, Inside = false });
-        double top = insert.Max(p => p.R), side = insert.Max(p => p.Z);
-        bool corner = tool.Kind == TurningToolKind.Insert && tool.Angle is not >= 180;
-        double from = corner ? 0.55 * top : top, back = corner ? 0.55 * side : side;
-        bool along = IsBar(tool);
-        double length = along ? Math.Max((tool.StickOut ?? ShankLength) - back, 1) : ShankLength;
-        double left = corner && !neutral ? 1 + Math.Max(0, Math.Tan(Lean(tool.Angle ?? AssumedAngle) * Math.PI / 180) * top) : neutral ? -shank / 2 : 0;
-        TurnPoint[] shape = along && !neutral
-            ? [new(back, Set * bar), new(back + length, Set * bar), new(back + length, (1 + Set) * bar), new(back, (1 + Set) * bar)]
-            : along ? [new(-6, from), new(length, from), new(length, from + bar), new(-6, from + bar)]
-            : [new(left, from), new(left + shank, from), new(left + shank, from + length), new(left, from + length)];
+        bool neutral = tip is 5 or 6 or 7 or 8, along = IsBar(tool);
+        TurnPoint[] shape;
+        if (tool.Kind == TurningToolKind.Insert)
+        {
+            var (_, low, high, far) = HeadSpace(tool, neutral);
+            shape = along && !neutral ? Box(far, Math.Max(tool.StickOut ?? ShankLength, far + 1), low, high) : Box(low, high, far, far + ShankLength);
+        }
+        else
+        {
+            var insert = Insert(tool with { Tip = neutral ? 8 : 3, Inside = false });
+            double top = insert.Max(p => p.R), side = insert.Max(p => p.Z), left = neutral ? -shank / 2 : 0;
+            double length = along ? Math.Max((tool.StickOut ?? ShankLength) - side, 1) : ShankLength;
+            shape = along && !neutral ? Box(side, side + length, (BarOffset - 0.5) * bar, (BarOffset + 0.5) * bar)
+                : along ? Box(-6, length, top, top + bar) : Box(left, left + shank, top, top + length);
+        }
+        return [.. shape.Select(p => Place(tool, tip, p))];
+
+        static TurnPoint[] Box(double z0, double z1, double r0, double r1) => [new(z0, r0), new(z1, r0), new(z1, r1), new(z0, r1)];
+    }
+
+    /// <summary>
+    /// The head between the insert and the full shank: its sides run back from the two edges of the insert, as the holder's angle has them. Empty for
+    /// tools that have none of their own.
+    /// </summary>
+    public static IReadOnlyList<TurnPoint> Head(TurningTool tool)
+    {
+        if (tool.Kind != TurningToolKind.Insert)
+            return [];
+        int tip = tool.Tip ?? DefaultTip(tool);
+        bool neutral = tip is 5 or 6 or 7 or 8, bar = IsBar(tool) && !neutral;
+        var (seat, low, high, far) = HeadSpace(tool, neutral);
+        double angle = tool.Angle is > 0 and < 180 and var a ? a : 85, main = neutral && !HasApproach(tool) ? -angle / 2 : Lean(tool), back = main + angle;
+        const double long_ = 1000;
+        // What lies between the two sides, up to the shank and no wider than it.
+        List<TurnPoint> shape = [seat, seat + Along(main, long_), seat + Along((main + back) / 2, 2 * long_), seat + Along(back, long_)];
+        shape = bar ? Below(Below(shape, p => far - p.Z), p => high - p.R)
+            : Below(Below(Below(shape, p => far - p.R), p => high - p.Z), p => p.Z - Math.Min(low, seat.Z));
         return [.. shape.Select(p => Place(tool, tip, p))];
     }
 
+    private static bool HasApproach(TurningTool tool) => tool.Approach is not null || tool.Holder is not null;
+
+    /// <summary>
+    /// Where the head has its corner under the nose, the two sides of the shank (along the axis; of a bar across it), and how far from the tip the full
+    /// shank begins.
+    /// </summary>
+    private static (TurnPoint Seat, double Low, double High, double Far) HeadSpace(TurningTool tool, bool neutral)
+    {
+        var insert = Insert(tool with { Tip = neutral ? 8 : 3, Inside = false });
+        double nose = Math.Max(tool.NoseRadius ?? 0, 0), angle = tool.Angle is > 0 and < 180 and var a ? a : 180;
+        double main = neutral && !HasApproach(tool) ? -angle / 2 : Lean(tool), inside = Math.Min(1, (tool.Edge ?? DefaultEdge) / 8);
+        var seat = angle >= 180 ? new TurnPoint(neutral ? 0 : 0.6 * nose, 0.6 * nose)
+            : new TurnPoint(neutral ? 0 : nose, nose) + Along(main + angle / 2, (inside - nose) / Math.Sin(angle / 2 * Math.PI / 180));
+        if (IsBar(tool) && !neutral)
+        {
+            double bar = tool.Shank ?? AssumedBar, middle = tool.HeadOffset ?? BarOffset * bar;
+            return (seat, middle - bar / 2, middle + bar / 2, tool.HeadLength ?? Math.Max(insert.Max(p => p.Z) + 2, bar / 2));
+        }
+        double shank = tool.Shank ?? AssumedShank;
+        double side = tool.HeadOffset ?? (neutral || tool.Holder?.Style is { Offset: false, Angle: > 40 and < 75 } || tool.Holder is { Hand: 'N' } ? 0.5
+            : tool.Holder?.Style is { Offset: false } ? 0.88 : 1.27) * shank;
+        return (seat, side - shank, side, tool.HeadLength ?? Math.Max(insert.Max(p => p.R) + 5, 1.1 * shank));
+    }
+
+    /// <summary>The part of a convex shape where a linear measure is not below zero.</summary>
+    private static List<TurnPoint> Below(List<TurnPoint> shape, Func<TurnPoint, double> room)
+    {
+        var left = new List<TurnPoint>();
+        for (int i = 0; i < shape.Count; i++)
+        {
+            var (a, b) = (shape[i], shape[(i + 1) % shape.Count]);
+            double ra = room(a), rb = room(b);
+            if (ra >= 0)
+                left.Add(a);
+            if (ra * rb < 0)
+                left.Add(new(a.Z + (b.Z - a.Z) * ra / (ra - rb), a.R + (b.R - a.R) * ra / (ra - rb)));
+        }
+        return left;
+    }
+
     /// <summary>The insert is held by a bar along the axis, not by a shank across it.</summary>
-    private static bool IsBar(TurningTool tool) => tool.Kind == TurningToolKind.Groove ? tool.Face || tool.Inside : tool.Inside;
+    public static bool IsBar(TurningTool tool) => tool.Kind == TurningToolKind.Groove ? tool.Face || tool.Inside : tool.Inside;
 
     /// <summary>What the bar of a tool that works inside is clamped in, when it is known how far it stands out; empty otherwise.</summary>
     public static IReadOnlyList<TurnPoint> Clamping(TurningTool tool)
@@ -122,17 +207,45 @@ public static class TurningOutline
         return new(length * Math.Sin(a), length * Math.Cos(a));
     }
 
-    /// <summary>A corner of a rhombic, square or triangular insert: the nose, the two edges, and the far corner of a rhomb.</summary>
-    private static List<TurnPoint> Corner(double angle, double nose, double edge, bool neutral)
+    /// <summary>An insert by the corner that cuts: the nose, the edge on either side of it, and the rest of its shape.</summary>
+    private static List<TurnPoint> Corner(TurningTool tool, double nose, bool neutral)
     {
-        double main = neutral ? -angle / 2 : Lean(angle), back = main + angle;
+        double angle = tool.Angle ?? AssumedAngle, edge = tool.Edge ?? DefaultEdge;
+        double main = neutral && !HasApproach(tool) ? -angle / 2 : Lean(tool), back = main + angle;
         var centre = new TurnPoint(neutral ? 0 : nose, nose);
-        var shape = new List<TurnPoint>();
         // The sharp corner that the nose rounds off; the edges are measured from it.
         var corner = centre + Along((main + back) / 2, -nose / Math.Sin(angle / 2 * Math.PI / 180));
-        if (Math.Abs(angle - 60) > 1e-9)
-            shape.Add(corner + Along(main, edge) + Along(back, edge));
-        shape.Add(corner + Along(main, edge));
+        var (a, b) = (corner + Along(main, edge), corner + Along(back, edge));
+        var shape = new List<TurnPoint>();
+        switch (tool.Insert?.Shape)
+        {
+            case 'W': // three corners of this angle, and one of 160° between each two
+                double turn = 180 - angle, blunt = 120 - turn, at = back;
+                var p = b;
+                for (int i = 0; i < 3; i++)
+                {
+                    at -= i % 2 == 0 ? blunt : turn;
+                    p += Along(at, edge);
+                    shape.Add(p);
+                }
+                break;
+            case 'P' or 'H' or 'O': // the same all round
+                int sides = (int)Math.Round(360 / (180 - angle));
+                double way = back;
+                var q = b;
+                for (int i = 0; i < sides - 3; i++)
+                {
+                    way -= 180 - angle;
+                    q += Along(way, edge);
+                    shape.Add(q);
+                }
+                break;
+            default:
+                if (Math.Abs(angle - 60) > 1e-9)
+                    shape.Add(a + Along(back, edge));
+                break;
+        }
+        shape.Add(a);
         if (nose > 1e-9)
         {
             // Round from square to the main edge to square to the back one.
@@ -143,7 +256,7 @@ public static class TurningOutline
         {
             shape.Add(corner);
         }
-        shape.Add(corner + Along(back, edge));
+        shape.Add(b);
         return shape;
     }
 

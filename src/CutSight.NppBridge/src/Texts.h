@@ -78,11 +78,13 @@ inline const char* Romanian(std::string_view english) {
          "G54 ... G59, G54.1 P - O origine a piesei: G55 X100 Y0 Z0"},
         {"T - A tool: D diameter, R corner radius, FL flute length, SO stick-out, BALL / DRILL / SPOT / CHAMFER\n"
          "HOLDER D32 L50 D50 L30 - its holder: diameter and length of each step, from the tool up\n"
-         "On a lathe the insert: T1 CNMG120408, GROOVE W3 R0.2, THREAD 60DEG, R0.8 TIP3, ID for one that works inside",
+         "On a lathe the insert: T1 CNMG120408, GROOVE W3 R0.2, THREAD 60DEG, R0.8 TIP3, ID for one that works inside\n"
+         "With its holder: T1 CNMG120408 PCLNR2525M12, or KR the angle of the edge, SH shank or bar, SO stick-out",
          "T - O sculă: D diametrul, R raza la colț, FL lungimea tăișului, SO ieșirea din suport, "
          "BALL / DRILL / SPOT / CHAMFER\n"
          "HOLDER D32 L50 D50 L30 - suportul ei: diametrul și lungimea fiecărei trepte, de la sculă în sus\n"
-         "La strung plăcuța: T1 CNMG120408, GROOVE W3 R0.2, THREAD 60DEG, R0.8 TIP3, ID pentru una care lucrează la interior"},
+         "La strung plăcuța: T1 CNMG120408, GROOVE W3 R0.2, THREAD 60DEG, R0.8 TIP3, ID pentru una care lucrează la interior\n"
+         "Cu suportul ei: T1 CNMG120408 PCLNR2525M12, sau KR unghiul muchiei, SH coada sau bara, SO cât iese"},
 
         // The short list of codes (CodeTip.h)
         {"G00 - Rapid positioning", "G00 - Mișcare rapidă"},

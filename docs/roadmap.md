@@ -71,6 +71,7 @@ Order: 3-axis milling first, then wire EDM in 2 and 4 axes, then turning. Small 
 - ✅ Tool nose radius compensation G41 / G42 with the tip direction (0–9).
 - ✅ Stock as a bar turned about Z: a profile (radius along Z) cut by the shape of the tool, shown revolved, with a quarter cut away.
 - ✅ Tool shapes: turning insert (angle, nose radius), grooving, threading, drill on the axis.
+- ✅ Tools for milling, turning and wire in one card: inserts and holders by their ISO codes, drawn to scale, saved by name, only into programs of their kind.
 - ✅ Rapids through the material, the back edge of the insert against the contour, the holder of a drill.
 - ✅ Chuck and tailstock from a few sizes, shanks and boring bars with their stick-out.
 - ✅ Setup sheet with the part in half section and its diameters; measuring with diameters, on the program and on the part.
