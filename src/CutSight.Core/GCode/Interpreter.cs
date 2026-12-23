@@ -718,7 +718,7 @@ public sealed partial class Interpreter
         cancel.ThrowIfCancellationRequested();
         // Fanuc and Haas check every offset move's direction (Fanuc §6.7.6: PS0041 also without real overcutting).
         bool directionCheck = !_dialect.HeidenhainCycles && !_dialect.PhilipsCycles && !_dialect.LinuxCnc && !state.IsWire;
-        var toolCentre = CutterCompensator.Apply(state.Moves, state.Diagnostics, _options.OutsideCorners == OutsideCorners.Straight, directionCheck);
+        var toolCentre = CutterCompensator.Apply(state.Moves, state.Diagnostics, _options.OutsideCorners == OutsideCorners.Straight && !_dialect.LinuxCnc, directionCheck, _dialect.LinuxCnc);
         if (state.Moves.Exists(m => m.Tilt is not null))
         {
             static Move Placed(Move m) => m.Tilt is { } tilt ? tilt.Place(m) : m;
@@ -3379,6 +3379,7 @@ public sealed partial class Interpreter
         /// <summary>The cutter radius of a tool from the program, the setup or the tool table, mm.</summary>
         public double? KnownToolRadius(int tool) =>
             DGeometry.TryGetValue(tool, out double radius) ? radius
+                : _options.CutterRadii.TryGetValue(tool, out double set) ? set
                 : _options.Tools.TryGetValue(tool, out var configured) ? configured.Diameter / 2
                 : Tools.TryGetValue(tool, out var own) ? own.Diameter / 2 : null;
 
@@ -4126,13 +4127,16 @@ public sealed partial class Interpreter
             if (ActiveD == 0)
                 return 0; // D0 cancels the offset
 
-            var c = CultureInfo.InvariantCulture;
+            double wear = 0;
             if (ActiveD is int d)
             {
+                wear = DWear.GetValueOrDefault(d);
                 if (DGeometry.TryGetValue(d, out double geometry))
-                    return geometry + DWear.GetValueOrDefault(d);
+                    return geometry + wear;
+                if (wear != 0)
+                    InfoOnce($"wear-only-{d}", line, $"D{d}: its wear {wear:0.####} from the program (G10 L13) is added to the cutter radius, which the program does not give.");
                 if (_options.CutterRadii.TryGetValue(d, out double configured))
-                    return configured;
+                    return configured + wear;
             }
             double diameter = _options.Tools.TryGetValue(Tool, out var configuredTool) ? configuredTool.Diameter
                 : Tools.TryGetValue(Tool, out var tool) ? tool.Diameter
@@ -4142,7 +4146,7 @@ public sealed partial class Interpreter
                 // Asked on every compensated move: the message is only written the first time.
                 if (_radiusNoted.Add((Tool, ActiveD)))
                     InfoOnce($"radius-comment-{Tool}-{ActiveD}", line, $"Cutter radius {diameter / 2:0.###} for T{Tool} taken from the {(Settings?.Tools.ContainsKey(Tool) == true ? (LocalText)"CUTSIGHT comment" : _options.Tools.ContainsKey(Tool) ? "tool table" : "tool comment")}{(ActiveD is int dn ? (LocalText)$" (D{dn} has no value in the program)" : "")}.");
-                return diameter / 2;
+                return diameter / 2 + wear;
             }
 
             LocalText offset = ActiveD is int dm ? (LocalText)$"D{dm}" : "this tool";

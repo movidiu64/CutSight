@@ -427,6 +427,9 @@ msgstr "T{0} nu taie nimic: toată operația este la fața de sus a semifabricat
 msgid "Cutter compensation must be cancelled on a straight move (G0/G1), not on an arc (Fanuc alarm PS0034); the tool jumps onto the programmed arc."
 msgstr "Compensarea razei trebuie anulată pe o mișcare dreaptă (G0/G1), nu pe un arc (alarma Fanuc PS0034); scula sare pe arcul programat."
 
+msgid "The entry move of the cutter compensation is {0:0.###} mm long, not more than the cutter radius {1:0.###}: LinuxCNC stops with an error."
+msgstr "Mișcarea de intrare a compensării are {0:0.###} mm, nu mai mult decât raza sculei {1:0.###}: LinuxCNC se oprește cu eroare."
+
 msgid "Cutter compensation must start on a straight move (G0/G1), not on an arc (Fanuc alarm PS0034); this move is not compensated."
 msgstr "Compensarea razei trebuie pornită pe o mișcare dreaptă (G0/G1), nu pe un arc (alarma Fanuc PS0034); această mișcare nu este compensată."
 
@@ -1792,6 +1795,9 @@ msgstr "H{0:000} nu este în antetul programului (H{1:000} = …): firul merge p
 
 msgid "G41 / G42 without an H register: the wire runs on the programmed path."
 msgstr "G41 / G42 fără registru H: firul merge pe traseul programat."
+
+msgid "D{0}: its wear {1:0.####} from the program (G10 L13) is added to the cutter radius, which the program does not give."
+msgstr "D{0}: uzura {1:0.####} din program (G10 L13) se adaugă la raza sculei, pe care programul nu o dă."
 
 msgid "Cutter radius {0:0.###} for T{1} taken from the {2}{3}."
 msgstr "Raza {0:0.###} pentru T{1} este luată din {2}{3}."

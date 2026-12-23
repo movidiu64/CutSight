@@ -407,6 +407,22 @@ public class LinuxCncTests
         Assert.Equal(4, Y("G41 D3"), 6);
         Assert.Equal(4, Y("T3 M6\nG41"), 6);
         Assert.Contains("on already", Errors("G41.1 D6\nG42.1 D6"));
+        Assert.Equal(-3, Y("G41.1 D-6"), 6); // below zero: the other side
+        Assert.Equal(3, Y("G42.1 D-6"), 6);
+    }
+
+    /// <summary>The rest of LinuxCNC's compensation is in tests/programs/linuxcnc/compensation.ngc, checked with its own interpreter.</summary>
+    [Fact]
+    public void Entry_move_goes_to_its_own_side_and_has_to_be_longer_than_the_radius()
+    {
+        var path = Clean("G0 X-20 Y0 Z0\nG41.1 D6 G1 X0 Y0 F100\nX50\nG40 G0 Y30\nG0 X0 Y-20\nG41.1 D6 G1 X0 Y0\nX50");
+        At(0, 3, 0, path.Moves.First(m => m.Line == 1).End);
+        Assert.DoesNotContain(path.Moves, m => m.Line == 1 && m.IsArc);
+        var round = Assert.Single(path.Moves, m => m.Source == MoveSource.CornerArc && m.Line == 5);
+        At(-3, 0, 0, round.Start);
+        At(0, 3, 0, round.End);
+        Assert.Contains("entry move", Errors("G0 X-3 Y0 Z0\nG41.1 D6 G1 X0 Y0 F100\nX50"));
+        Assert.DoesNotContain("entry move", Errors("G0 X-3.1 Y0 Z0\nG41.1 D6 G1 X0 Y0 F100\nX50"));
     }
 
     [Fact]

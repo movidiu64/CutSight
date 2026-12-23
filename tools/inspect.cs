@@ -7,6 +7,7 @@
 //   dotnet run tools/inspect.cs -- program.nc [options]
 //
 //   --control ID       read it for this control (ids as in a CUTSIGHT CONTROL comment)
+//   --radius D=R       the cutter radius of offset D (or of tool D), mm, as set on the machine; again for each
 //   --check            also run Messages -> Analyze
 //   --moves [A-B]      the moves of the tool centre, of all lines or of lines A to B (as shown in the editor)
 //   --programmed       with --moves: the path as programmed, before compensation
@@ -28,6 +29,7 @@ using CutSight.Core.Toolpaths;
 CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
 
 string? file = null, control = null, png = null, view = "top", csv = null, json = null;
+var radii = new Dictionary<int, double>();
 bool check = false, moves = false, programmed = false;
 int from = 1, to = int.MaxValue;
 for (int i = 0; i < args.Length; i++)
@@ -42,6 +44,7 @@ for (int i = 0; i < args.Length; i++)
             case "--csv": csv = Next(); break;
             case "--json": json = Next(); break;
             case "--view": view = Next(); break;
+            case "--radius": var set = Next().Split('='); radii[int.Parse(set[0])] = double.Parse(set[1]); break;
             case "--check": check = true; break;
             case "--programmed": programmed = true; break;
             case "--moves":
@@ -66,7 +69,7 @@ for (int i = 0; i < args.Length; i++)
     }
 }
 if (file is null)
-    return Fail("usage: dotnet run tools/inspect.cs -- program.nc [--control ID] [--check] [--moves [A-B]] [--programmed] [--csv FILE] [--json FILE] [--png FILE] [--view top|front|right|iso]");
+    return Fail("usage: dotnet run tools/inspect.cs -- program.nc [--control ID] [--radius D=R] [--check] [--moves [A-B]] [--programmed] [--csv FILE] [--json FILE] [--png FILE] [--view top|front|right|iso]");
 if (!File.Exists(file))
     return Fail($"{file}: no such file");
 if (view is not ("top" or "front" or "right" or "iso"))
@@ -86,6 +89,7 @@ var path = Interpreter.Run(text, new InterpreterOptions
     Dialect = dialect,
     Machine = machine,
     Machines = CutSight.Core.Machines.MachineTemplates.All,
+    CutterRadii = radii,
     WireFeedIsAverage = true, // the viewer's setting unless it is changed there
     SubprogramSource = number => Beside([$"O{number:0000}", $"O{number}", $"{number:0000}", $"{number}"]),
     NamedSubprogramSource = name => Beside([name]),

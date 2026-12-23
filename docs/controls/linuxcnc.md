@@ -42,8 +42,8 @@ or something else. `tools/linuxcnc_compare.py` compares its moves with those of 
 | G33.1 | Rigid tapping: in and back out with the spindle reversed, I times faster (*G*) | Simulated; the way the spindle needs to stop is not drawn | ✅ |
 | G38.2, G38.3, G38.4, G38.5 | Probing: moves until the probe touches or lets go; the point is in #5061–#5069 (*G*) | Where it touches is not known: the move is drawn to its programmed end without cutting | ⚠️ |
 | G40 | Cutter compensation off (*G*) | Simulated | ✅ |
-| G41, G42 | Compensation with the radius of tool D, or of the tool in the spindle (*G*) | Simulated, with the lead-in of the other controls (at right angles to the first move) | ⚠️ |
-| G41.1, G42.1 | Compensation with the diameter D (*G*) | Simulated, with the same lead-in | ⚠️ |
+| G41, G42 | Compensation with the radius of tool D, or of the tool in the spindle; the lead-in ends beside the point it is programmed to and is longer than the radius (*G*); the corners as its interpreter 2.10 makes them | Simulated, compared with that interpreter; a lead-in that is too short gets an error | ✅ |
+| G41.1, G42.1 | Compensation with the diameter D (*G*); below zero it is the other side (interpreter 2.10) | Simulated in the same way | ✅ |
 | G43, G43.1, G43.2, G49 | Tool length offsets; G43 without H, or with H0, takes the tool in the spindle (*G*) | The path shows the tool tip; a warning for a tool that comes down without a length or with that of another tool | ⚠️ |
 | G52 | Shift of the coordinate system, in the same registers as G92 (*coordinates*) | Simulated | ✅ |
 | G53 | Move in machine coordinates (*G*) | Z as a move home, X / Y left out | ⚠️ |

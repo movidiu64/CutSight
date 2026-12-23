@@ -292,7 +292,8 @@ public sealed partial class Interpreter
         if (code is 411 or 421)
         {
             gCodes.Remove(code);
-            gCodes.Add(code == 411 ? 410 : 420);
+            // A D below zero is the other side.
+            gCodes.Add(code == 411 == (!has || d.Value >= 0) ? 410 : 420);
             if (has)
                 s.CutterRadius = Math.Abs(Length(d, s)) / 2;
             else
@@ -300,8 +301,15 @@ public sealed partial class Interpreter
             return;
         }
         int tool = has && d.Value != 0 ? (int)Math.Round(d.Value) : s.Tool;
-        if (s.KnownToolRadius(tool) is double radius && (has || s.DGeometry.ContainsKey(tool)))
-            s.CutterRadius = radius;
+        if (s.KnownToolRadius(tool) is double radius && (has || s.DGeometry.ContainsKey(tool) || _options.CutterRadii.ContainsKey(tool)))
+        {
+            s.CutterRadius = Math.Abs(radius);
+            if (radius < 0) // the other side
+            {
+                gCodes.Remove(code);
+                gCodes.Add(code == 410 ? 420 : 410);
+            }
+        }
         else if (has && tool != s.Tool)
             s.ActiveD = tool; // a tool that is not known: said when a move needs its radius
     }
