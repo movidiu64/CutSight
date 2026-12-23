@@ -1,5 +1,5 @@
-// Copies the pages that the site shares with ../docs, and the table of the controls from ../README.md.
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+// Copies the pages that the site shares with ../docs, the sample program, and the table of the controls from ../README.md.
+import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 
 const github = 'https://github.com/movidiu64/CutSight/blob/main/';
 const read = (file) => readFileSync(new URL(`../${file}`, import.meta.url), 'utf8').replaceAll('\r\n', '\n');
@@ -64,6 +64,10 @@ page('docs/ai-tools.md', 'src/content/docs/reference/ai-programs.md', {
   title: 'Claude and other AI programs',
   description: 'How an AI program on the same computer can use the open CutSight window (MCP).',
 });
+
+// The sample that the guide works with.
+mkdirSync(new URL('public/samples/', import.meta.url), { recursive: true });
+copyFileSync(new URL('../samples/guide-plate.nc', import.meta.url), new URL('public/samples/guide-plate.nc', import.meta.url));
 
 const rows = [...read('README.md').matchAll(/^\| \[([^\]]+)\]\(docs\/controls\/([\w-]+)\.md\) \| \*\*(\d+) %\*\* \| (\d+) % \|/gm)];
 if (rows.length !== Object.keys(controls).length)
