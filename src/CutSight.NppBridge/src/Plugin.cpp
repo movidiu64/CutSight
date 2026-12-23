@@ -630,6 +630,17 @@ void GoToLine(intptr_t line, bool follow) {
         SendMessageW(sci, SCI_SETFIRSTVISIBLELINE, static_cast<WPARAM>(first), 0);
 }
 
+// Every character of a text has a place in the code page of an ANSI document.
+bool FitsAnsi(const std::string& text) {
+    if (text.empty()) return true;
+    int size = MultiByteToWideChar(CP_UTF8, 0, text.data(), static_cast<int>(text.size()), nullptr, 0);
+    std::wstring wide(static_cast<size_t>(size), L'\0');
+    MultiByteToWideChar(CP_UTF8, 0, text.data(), static_cast<int>(text.size()), wide.data(), size);
+    if (GetACP() == CP_UTF8) return true;
+    BOOL lost = FALSE;
+    return WideCharToMultiByte(CP_ACP, WC_NO_BEST_FIT_CHARS, wide.data(), size, nullptr, 0, nullptr, &lost) > 0 && !lost;
+}
+
 std::string Utf8ToAnsi(const std::string& text) {
     if (text.empty()) return {};
     int size = MultiByteToWideChar(CP_UTF8, 0, text.data(), static_cast<int>(text.size()), nullptr, 0);
@@ -645,6 +656,19 @@ std::string Utf8ToAnsi(const std::string& text) {
 // document they were made for, as it was then.
 void ApplyEdit(const cutsight::json::Edit& edit) {
     HWND sci = CurrentScintilla();
+    if (edit.answer) {
+        const char* why = "";
+        if (!sci || edit.path != ToUtf8(CurrentPath())) why = "front";
+        else if (!g_sentRevision || edit.revision != g_sentRevision ||
+                 (!edit.lines.empty() && edit.lines.back().first >= SendMessageW(sci, SCI_GETLINECOUNT, 0, 0))) why = "changed";
+        else if (SendMessageW(sci, SCI_GETREADONLY, 0, 0)) why = "readonly";
+        else if (SendMessageW(sci, SCI_GETCODEPAGE, 0, 0) != SC_CP_UTF8 &&
+                 !std::all_of(edit.lines.begin(), edit.lines.end(), [](const auto& l) { return !l.second || FitsAnsi(*l.second); })) why = "characters";
+        if (*why) {
+            g_bridge.Send(cutsight::json::Edited(edit.revision, why));
+            return;
+        }
+    }
     std::wstring problem;
     if (!sci || edit.path != ToUtf8(CurrentPath()) || !g_sentRevision || edit.revision != g_sentRevision ||
         (!edit.lines.empty() && edit.lines.back().first >= SendMessageW(sci, SCI_GETLINECOUNT, 0, 0)))
@@ -683,6 +707,7 @@ void ApplyEdit(const cutsight::json::Edit& edit) {
     CancelTip();
     ClearDocument(CurrentBuffer());
     SendDocument(true);  // also with live sync off: the viewer asked for it
+    if (edit.answer) g_bridge.Send(cutsight::json::Edited(edit.revision, ""));
 }
 
 // ------------------------------------------------------------------ message window

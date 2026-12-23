@@ -25,7 +25,8 @@ public partial class ViewerControl
             Choice(ScaleChoices, "scale", Math.Abs(InterfaceScale - scale) < 0.01, () => ChooseScale(scale)).Content = scale.ToString("0 %", CultureInfo.InvariantCulture);
         ReverseWheelCheck.IsChecked = _settings.ReverseWheel;
         (_settings.UpdateChannel == UpdateChannel.Test ? TestChannel : StableChannel).IsChecked = true;
-        AllowToolsCheck.IsChecked = CopyToolsButton.IsEnabled = _settings.AllowTools;
+        AllowToolsCheck.IsChecked = AllowToolEditsCheck.IsEnabled = CopyToolsButton.IsEnabled = _settings.AllowTools;
+        AllowToolEditsCheck.IsChecked = _settings.AllowToolEdits;
         FindUpdatesCheck.IsChecked = _settings.FindUpdates;
         VersionText.Text = $"CutSight {Running.Version.ToString(3)}" + (Running.Commit is { Length: >= 7 } commit ? $" · {commit[..7]}" : "");
         ShowUpdate();

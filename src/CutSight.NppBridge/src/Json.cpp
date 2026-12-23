@@ -61,6 +61,12 @@ std::string Selection(long long first, long long last) {
     return "{\"type\":\"selection\",\"first\":" + std::to_string(first) + ",\"last\":" + std::to_string(last) + "}";
 }
 
+std::string Edited(long long revision, std::string_view problem) {
+    std::string out = "{\"type\":\"edited\",\"revision\":" + std::to_string(revision) + ",\"problem\":";
+    AppendString(out, problem);
+    return out + "}";
+}
+
 namespace {
 
 void SkipSpaces(std::string_view s, size_t& i) {
@@ -276,7 +282,7 @@ std::optional<Edit> ReadEdit(std::string_view json) {
     auto text = GetString(json, "text");
     auto revision = GetInteger(json, "revision");
     if (!path || !text || !revision) return std::nullopt;
-    Edit result{*path, *revision, {}};
+    Edit result{*path, *revision, {}, GetTrue(json, "answer")};
     for (size_t at = 0; at < text->size();) {
         size_t end = text->find('\n', at);
         size_t tab = text->find('\t', at);

@@ -10,6 +10,7 @@ using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using CutSight.App.Rendering;
 using CutSight.Core.Analysis;
+using CutSight.Core.Bridge;
 using CutSight.Core.Editing;
 using CutSight.Core.GCode;
 using CutSight.Core.Geometry;
@@ -27,7 +28,8 @@ public partial class ViewerControl
     private const int MessagesAtOnce = 200, LinesAtOnce = 500;
     private const long LargestProgram = 64L << 20;
     private const double LargestPicture = 1920;
-    private static readonly TimeSpan ReadingTime = TimeSpan.FromSeconds(90), EditorTime = TimeSpan.FromSeconds(3);
+    private static readonly TimeSpan ReadingTime = TimeSpan.FromSeconds(90), EditorTime = TimeSpan.FromSeconds(3), EditTime = TimeSpan.FromSeconds(8),
+        FixtureTime = TimeSpan.FromSeconds(10);
 
     private static readonly JsonSerializerOptions Readable = new() { WriteIndented = true, Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
 
@@ -60,8 +62,14 @@ public partial class ViewerControl
     {
         _settings.AllowTools = AllowToolsCheck.IsChecked == true;
         SaveSettings();
-        CopyToolsButton.IsEnabled = _settings.AllowTools;
+        AllowToolEditsCheck.IsEnabled = CopyToolsButton.IsEnabled = _settings.AllowTools;
         await UpdateRemote();
+    }
+
+    private void AllowToolEdits_Click(object sender, RoutedEventArgs e)
+    {
+        _settings.AllowToolEdits = AllowToolEditsCheck.IsChecked == true;
+        SaveSettings();
     }
 
     /// <summary>The entry that programs such as Claude Desktop have in their list of MCP servers.</summary>
@@ -100,6 +108,7 @@ public partial class ViewerControl
             ViewerTools.Status or ViewerTools.Open => Json(await StatusForTool()),
             ViewerTools.Messages => MessagesForTool(request),
             ViewerTools.Lines => LinesForTool(request),
+            ViewerTools.Edit => await EditForTool(request),
             ViewerTools.Operations => Json(OperationsForTool()),
             ViewerTools.Simulate => SimulateForTool(request),
             ViewerTools.Show => await ShowForTool(request),
@@ -124,6 +133,10 @@ public partial class ViewerControl
                 return false;
             await Task.Delay(50);
         }
+        // Its messages come last. Without them the rest is still worth an answer: the check in status says that it is running.
+        end = Math.Min(end, Environment.TickCount64 + (long)FixtureTime.TotalMilliseconds);
+        while (_fixture is not null && _fixtureHits is null && Environment.TickCount64 < end)
+            await Task.Delay(50);
         return true;
     }
 
@@ -162,6 +175,76 @@ public partial class ViewerControl
 
     /// <summary>Told the path of each document that Notepad++ sends, while a tool waits for one.</summary>
     private Action<string>? _documentCame;
+
+    /// <summary>Told what came of an edit, while a tool waits for it.</summary>
+    private Action<EditedMessage>? _editAnswered;
+
+    /// <summary>
+    /// Puts lines that an AI program wrote into Notepad++, never into a file: one Undo takes them back, and saving stays with the
+    /// person. Refused as an answer, not in a window on the screen.
+    /// </summary>
+    private async Task<RemoteAnswer> EditForTool(RemoteRequest request)
+    {
+        if (!_settings.AllowToolEdits)
+            return RemoteAnswer.Fail("The person has not allowed changes. They can: CutSight, Settings, AI programs, \"Let them also change the program in Notepad++\". Until then give them the lines as text.");
+        if (_text is not { } text)
+            return RemoteAnswer.Fail("No program is open.");
+        if (!EditsInEditor)
+            return RemoteAnswer.Fail("The program is not open in Notepad++, with CutSight connected to it. Lines are changed only there. Nothing was changed.");
+        if (_editAnswered is not null)
+            return RemoteAnswer.Fail("Another edit is under way. Nothing was changed.");
+        var (edits, unread) = LineEdit.Read(request);
+        if (unread is not null)
+            return RemoteAnswer.Fail(unread);
+        var (edit, problem) = LineEdit.Combine(text, edits);
+        if (edit is null)
+            return RemoteAnswer.Fail(problem!);
+
+        var before = AllMessages().Select(Told).ToHashSet();
+        long revision = _editorRevision!.Value;
+        var answered = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
+        _editAnswered = m =>
+        {
+            if (m.Revision == revision)
+                answered.TrySetResult(m.Problem);
+        };
+        try
+        {
+            if (!await _bridge.SendAsync(EditMessage.For(_textPath ?? "", edit, revision) with { Answer = true }))
+                return RemoteAnswer.Fail("Notepad++ is not connected any more. Nothing was changed.");
+            if (await Task.WhenAny(answered.Task, Task.Delay(EditTime)) != answered.Task)
+                return RemoteAnswer.Fail("Notepad++ did not answer, so it is NOT KNOWN whether the lines were changed. It may show a window that waits for the person, "
+                    + "or its CutSight plugin is older than the viewer and needs Notepad++ started again. Read program_lines before you try again.");
+        }
+        finally
+        {
+            _editAnswered = null;
+        }
+        if (await answered.Task is { Length: > 0 } refused)
+        {
+            return RemoteAnswer.Fail("Nothing was changed. " + refused switch
+            {
+                "front" => "Another tab is in front in Notepad++. open_program brings the program back.",
+                "readonly" => "The file is read-only in Notepad++.",
+                "characters" => "The file is not Unicode and cannot hold a character of new_text. Write it without accents and special signs.",
+                _ => "The person has changed the program meanwhile. Read the lines again.",
+            });
+        }
+        int count = edit.Lines.Count + edit.Removed.Count;
+        SelectionStatus.ToolTip = SelectionStatus.Text = T($"An AI program changed {count} {count:line|lines}; Undo in Notepad++ takes it back.");
+        if (!await WhenReady())
+            return new RemoteAnswer("The lines were changed. CutSight is still reading the program: ask for status and messages in a moment.");
+        var added = AllMessages().Where(m => !before.Contains(Told(m))).ToList();
+        return Json(new JsonObject
+        {
+            ["changed"] = "in Notepad++, not saved. One Undo there takes it back.",
+            ["newMessages"] = MessagesJson(added.OrderByDescending(m => m.Severity).ThenBy(m => m.Line).Take(MessagesAtOnce)),
+            ["status"] = await StatusForTool(),
+        });
+
+        // Without the line: those under the change have moved.
+        static (DiagnosticSeverity, string) Told(Diagnostic m) => (m.Severity, m.Message);
+    }
 
     /// <summary>Whether the file on the disk has the text that the tools speak of; null without a file.</summary>
     private async Task<string?> FileForTool()
@@ -311,15 +394,17 @@ public partial class ViewerControl
         return Json(new JsonObject
         {
             ["total"] = messages.Count,
-            ["messages"] = new JsonArray([.. messages.Skip(skip).Take(MessagesAtOnce).Select(m => new JsonObject
-            {
-                ["line"] = m.Line >= 0 ? m.Line + 1 : null,
-                ["severity"] = m.Severity.ToString().ToLowerInvariant(),
-                ["kind"] = m.Kind == DiagnosticKind.General ? null : m.Kind.ToString(),
-                ["text"] = m.Message,
-            })]),
+            ["messages"] = MessagesJson(messages.Skip(skip).Take(MessagesAtOnce)),
         });
     }
+
+    private static JsonArray MessagesJson(IEnumerable<Diagnostic> messages) => new([.. messages.Select(m => new JsonObject
+    {
+        ["line"] = m.Line >= 0 ? m.Line + 1 : null,
+        ["severity"] = m.Severity.ToString().ToLowerInvariant(),
+        ["kind"] = m.Kind == DiagnosticKind.General ? null : m.Kind.ToString(),
+        ["text"] = m.Message,
+    })]);
 
     private string[]? _toolLines;
     private string? _toolLinesOf;

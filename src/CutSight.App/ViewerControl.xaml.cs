@@ -1787,6 +1787,9 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
                 _lastOperation = null;
                 Load(document.Text, string.IsNullOrEmpty(document.Path) ? null : document.Path, document.TooLarge);
                 break;
+            case EditedMessage edited:
+                _editAnswered?.Invoke(edited);
+                break;
             case SelectionMessage selection:
                 _highlightLine = selection.First;
                 _selectedLast = selection.Last;

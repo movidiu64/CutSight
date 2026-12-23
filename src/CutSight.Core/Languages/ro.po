@@ -4203,6 +4203,9 @@ msgstr "Copiat. Lipește în setările MCP ale programului AI, apoi repornește-
 msgid "The clipboard is in use by another program. Try again."
 msgstr "Clipboardul este folosit de alt program. Mai încearcă o dată."
 
+msgid "An AI program changed {0} {1:line|lines}; Undo in Notepad++ takes it back."
+msgstr "Un program AI a schimbat {0} {1:linie|linii|de linii}; Undo în Notepad++ anulează."
+
 # ---- ViewerControl.Section.cs
 
 msgid "No span"
@@ -4736,8 +4739,14 @@ msgstr "Programe AI"
 msgid "Let AI programs of this computer use CutSight"
 msgstr "Programele AI de pe acest calculator pot folosi CutSight"
 
-msgid "Claude, for example, can then open a program, move the simulation, read the program and its messages, and take pictures of this window. It cannot change a program. What it reads goes to its AI service. CutSight itself opens nothing to the network."
-msgstr "Claude, de exemplu, poate atunci să deschidă un program, să mute simularea, să citească programul și mesajele lui și să facă poze ferestrei. Nu poate modifica un program. Ce citește ajunge la serviciul lui AI. CutSight nu deschide nimic spre rețea."
+msgid "Claude, for example, can then open a program, move the simulation, read the program and its messages, and take pictures of this window. What it reads goes to its AI service. CutSight itself opens nothing to the network."
+msgstr "Claude, de exemplu, poate atunci să deschidă un program, să mute simularea, să citească programul și mesajele lui și să facă poze ferestrei. Ce citește ajunge la serviciul lui AI. CutSight nu deschide nimic spre rețea."
+
+msgid "Let them also change the program in Notepad++"
+msgstr "Pot și schimba programul în Notepad++"
+
+msgid "The lines change in the tab that is open, and one Undo takes a change back. The file stays as it is until you save it. Check each change before you run the program."
+msgstr "Liniile se schimbă în fila deschisă, iar un singur Undo anulează o schimbare. Fișierul rămâne cum este până îl salvezi tu. Verifică fiecare schimbare înainte să rulezi programul."
 
 msgid "Copy the connection"
 msgstr "Copiază conexiunea"

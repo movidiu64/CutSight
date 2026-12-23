@@ -40,6 +40,9 @@ internal sealed class ViewerSettings
     /// <summary>AI programs of this computer may use the viewer (see ViewerTools).</summary>
     public bool AllowTools { get; set; }
 
+    /// <summary>They may also change lines of the open program, in Notepad++.</summary>
+    public bool AllowToolEdits { get; set; }
+
     public PathMode PathMode { get; set; } = PathMode.Programmed;
 
     public ColourMode ColourMode { get; set; } = ColourMode.Motion;

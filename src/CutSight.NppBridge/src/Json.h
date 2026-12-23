@@ -51,8 +51,12 @@ struct Edit {
     long long revision;
     // Number (from 0), new text without its line end; none: the line is taken away.
     std::vector<std::pair<long long, std::optional<std::string>>> lines;
+    bool answer = false;  // "answer":true: the viewer waits for Edited, and shows by itself what went wrong
 };
 std::optional<Edit> ReadEdit(std::string_view json);
+
+// The answer to such an edit. problem: why nothing was done, "changed", "front", "readonly" or "characters"; empty when it was done.
+std::string Edited(long long revision, std::string_view problem);
 
 // {"type":"operation","path":...,"revision":N,"first":3,"last":80,"colour":16711680,"text":"Operation 1 of 4: ..."}
 struct Operation {
