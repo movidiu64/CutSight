@@ -1352,6 +1352,9 @@ msgstr "Mișcările rapide sunt desenate cum le face {0}, fiecare axă cu viteza
 msgid "In a tilted working plane straight rapids are assumed: how the axes of {0} run there is not known."
 msgstr "În planul de lucru înclinat se presupun mișcări rapide în linie dreaptă: nu se știe cum merg acolo axele mașinii {0}."
 
+msgid "A feed move after the tool change with no Z before it: it is drawn up at the height of the change, where it cuts nothing. On the machine the tool may stand lower. Give Z after the tool change."
+msgstr "Avans după schimbarea sculei, fără Z dat înainte: se desenează sus, la înălțimea de schimbare, unde nu taie nimic. Pe mașină scula poate sta mai jos. Dă Z după schimbarea sculei."
+
 msgid "Macro: {0}"
 msgstr "Macro: {0}"
 
@@ -5869,8 +5872,8 @@ msgstr "Opriri și sfârșit"
 msgid "Spindle, tool change, coolant, orient"
 msgstr "Arbore, schimb de sculă, răcire, orientare"
 
-msgid "accepted / simulated; a cut with the spindle stopped gets a warning"
-msgstr "acceptat / simulat; tăierea cu axul oprit primește o atenționare"
+msgid "accepted / simulated; a cut with the spindle stopped, or after a tool change without a new Z, gets a warning"
+msgstr "acceptat / simulat; tăierea cu axul oprit sau după o schimbare de sculă fără un Z nou primește o atenționare"
 
 msgid "Jump to line (Q n P m)"
 msgstr "Salt la o linie (Q n P m)"
@@ -6415,8 +6418,8 @@ msgstr "S se folosește pentru avans; un singur ax; tăierea cu el oprit primeș
 msgid "Tool change; the number of the tool in the spindle (*M*)"
 msgstr "Schimb de sculă; numărul sculei din arbore (*M*)"
 
-msgid "simulated; Z goes up before the first change"
-msgstr "simulat; Z urcă înainte de primul schimb"
+msgid "simulated; Z is drawn going up before a change; a cut after it without a new Z gets a warning"
+msgstr "simulat; se desenează că Z urcă înainte de schimbare; tăierea de după ea fără un Z nou primește o atenționare"
 
 msgid "Feed and speed override (*M*)"
 msgstr "Corecția de avans și de turație (*M*)"

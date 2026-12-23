@@ -350,6 +350,32 @@ public class MachineHomeTests
         Assert.True(tp.Moves[^1].End.ApproximatelyEquals(new Vec3(6, 5, 5)));
         Assert.Contains(tp.Diagnostics, d => d.Severity == DiagnosticSeverity.Info && d.Message.Contains("G53"));
     }
+
+    [Theory]
+    [InlineData("G1 X40", true)]
+    [InlineData("G0 X30\nG1 X40", true)]
+    [InlineData("G0 X30 Z5\nG1 X40", false)]
+    [InlineData("G43 H2 Z5\nG1 X40", false)]
+    [InlineData("G0 X30\nG81 X30 Y5 Z-5 R2\nG80", false)]
+    [InlineData("G0 X30", false)]
+    public void A_feed_move_after_a_tool_change_without_Z_is_named(string after, bool named)
+    {
+        var tp = Run("G21 G90", "T1 M6", "S1000 M3", "G0 X0 Y0 Z5", "G1 Z-5 F100", "X20", "T2 M6", "S1000 M3", after, "M30");
+        Assert.Equal(named ? 1 : 0, tp.Diagnostics.Count(d => d.Message.Contains("no Z before it")));
+    }
+
+    [Fact]
+    public void A_contour_that_a_cycle_reads_after_the_tool_change_is_no_feed_move()
+    {
+        var tp = Interpreter.Run(string.Join("\n", "0 BEGIN PGM POCKET MM", "1 TOOL CALL 1 Z S3000 ; D10 FLAT", "2 L X+0 Y+0 R0 FMAX M3",
+            "3 CYCL DEF 14.0 CONTOUR", "4 CYCL DEF 14.1 CONTOUR LABEL1",
+            "5 CYCL DEF 20 CONTOUR DATA ~", "  Q1=-4 ~", "  Q2=+1 ~", "  Q3=+0 ~", "  Q4=+0 ~", "  Q5=+0 ~", "  Q6=+2 ~", "  Q7=+50 ~", "  Q8=+0 ~", "  Q9=+1",
+            "6 CYCL DEF 22 ROUGH-OUT ~", "  Q10=-4 ~", "  Q11=100 ~", "  Q12=300 ~", "  Q18=0 ~", "  Q19=0 ~", "  Q208=9999", "7 CYCL CALL", "8 L Z+50 R0 FMAX M30",
+            "9 LBL 1", "10 L X-20 Y-20 RL", "11 L X+20", "12 L Y+20", "13 L X-20", "14 L Y-20", "15 LBL 0", "16 END PGM POCKET MM"),
+            new InterpreterOptions { Dialect = Dialect.HeidenhainIso });
+        Assert.Contains(tp.Moves, m => m.End.Z == -4);
+        Assert.DoesNotContain(tp.Diagnostics, d => d.Message.Contains("no Z before it"));
+    }
 }
 
 public class AutoStockTopTests

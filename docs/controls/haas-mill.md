@@ -67,7 +67,7 @@ see [fanuc-mill.md](fanuc-mill.md). Rows marked 🔸 are known only from how pro
 | Code | On the control | CutSight | Status |
 |---|---|---|---|
 | M00 / M01 / M02 / M30 | Stops and end (p. 412–418) | Simulated | ✅ |
-| M03–M05, M06, M08 / M09, M19 | Spindle, tool change, coolant, orient (p. 413–415) | Accepted / simulated; a cut with the spindle stopped gets a warning | ✅ |
+| M03–M05, M06, M08 / M09, M19 | Spindle, tool change, coolant, orient (p. 413–415) | Accepted / simulated; a cut with the spindle stopped, or after a tool change without a new Z, gets a warning | ✅ |
 | M46 | Jump to line (Q n P m) (p. 420) | Not simulated | ❌ |
 | M88 / M89 | Through-spindle coolant on / off (p. 425) | Accepted | ✅ |
 | M96 | Jump if no input (p. 426) | Not simulated | ❌ |

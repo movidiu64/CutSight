@@ -903,6 +903,34 @@ public sealed partial class Interpreter
         s.BeginStates(block);
         ExecuteCodes(block, s);
         s.NoteStates();
+        WatchHeightAfterChange(block, s);
+    }
+
+    /// <summary>
+    /// A feed move after a tool change, with no Z since: it is drawn up at the change height, where it cuts nothing.
+    /// The machine may stand lower, so that is said.
+    /// </summary>
+    private static void WatchHeightAfterChange(Block block, State s)
+    {
+        if (s.NoZSinceChange is not int first || s.ContourCycle is not null || s.Pocket is not null)
+            return; // the lines of a contour that a cycle reads are not moves
+        if (block.Words.Any(w => w.Letter == 'Z') || s.Tilt is not null)
+        {
+            s.NoZSinceChange = null;
+            return;
+        }
+        for (; first < s.Moves.Count; first++)
+        {
+            var move = s.Moves[first];
+            bool level = Math.Abs(move.End.Z - move.Start.Z) < 1e-9;
+            if (level && move.IsRapid)
+                continue;
+            if (level)
+                s.Warning(move.Line, "A feed move after the tool change with no Z before it: it is drawn up at the height of the change, where it cuts nothing. On the machine the tool may stand lower. Give Z after the tool change.");
+            s.NoZSinceChange = null;
+            return;
+        }
+        s.NoZSinceChange = first;
     }
 
     private void ExecuteCodes(Block block, State s)
@@ -1271,6 +1299,8 @@ public sealed partial class Interpreter
             }
             s.Tool = s.PendingTool;
             s.ToolChanges.Add(new ToolChange(line, s.Tool, s.Moves.Count));
+            if (s.HeadHomeAtStart)
+                s.NoZSinceChange = s.Moves.Count;
         }
         // LinuxCNC: G43 without H, or with H0, takes the length of the tool in the spindle, and keeps it when the tool changes.
         if (_dialect.LinuxCnc && gCodes.Contains(430) && !(words.TryGetValue('H', out var ownLength) && ownLength.Value != 0))
@@ -3781,6 +3811,9 @@ public sealed partial class Interpreter
         public bool Ended { get; set; }
 
         public List<ToolChange> ToolChanges { get; } = new();
+
+        /// <summary>After a tool change until Z is given: the first move that was not looked at yet.</summary>
+        public int? NoZSinceChange { get; set; }
 
         /// <summary>Height shown for "home in Z" (G53 Z…, G28 Z…), in G54 coordinates, mm.</summary>
         public double SafeZ { get; set; } = 25;

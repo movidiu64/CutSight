@@ -405,7 +405,7 @@ public class LinuxCncTests
         Assert.Equal(3, Y("G41.1 D6"), 6);
         Assert.Equal(-3, Y("G42.1 D6"), 6);
         Assert.Equal(4, Y("G41 D3"), 6);
-        Assert.Equal(4, Y("T3 M6\nG41"), 6);
+        Assert.Equal(4, Y("T3 M6\nG0 Z0\nG41"), 6);
         Assert.Contains("on already", Errors("G41.1 D6\nG42.1 D6"));
         Assert.Equal(-3, Y("G41.1 D-6"), 6); // below zero: the other side
         Assert.Equal(3, Y("G42.1 D-6"), 6);

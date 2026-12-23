@@ -236,8 +236,8 @@ public class HeidenhainKlartextTests
     [Fact]
     public void Tools_by_name_keep_their_name_as_the_comment()
     {
-        var tp = Run("TOOL CALL \"D8 BALL MILL\" Z S5000 F600", "L X+0 Y+0 Z-1 R0 FMAX", "L X+10 F AUTO", "TOOL CALL \"D6\" Z", "L X+20 F100",
-            "TOOL CALL \"D8 BALL MILL\" Z S5000", "L X+30");
+        var tp = Run("TOOL CALL \"D8 BALL MILL\" Z S5000 F600", "L X+0 Y+0 Z-1 R0 FMAX", "L X+10 F AUTO", "TOOL CALL \"D6\" Z", "L X+20 Z-1 F100",
+            "TOOL CALL \"D8 BALL MILL\" Z S5000", "L X+30 Z-1");
         NoProblems(tp);
         var tools = tp.Moves.Where(m => m.Kind == MoveKind.Linear).Select(m => m.Tool).ToList();
         Assert.Equal(tools[0], tools[2]);

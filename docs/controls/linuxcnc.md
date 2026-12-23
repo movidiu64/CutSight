@@ -65,7 +65,7 @@ or something else. `tools/linuxcnc_compare.py` compares its moves with those of 
 | M0, M1, M60 | Stops (*M*) | Passed | ✅ |
 | M2, M30 | Program end (*M*) | Simulated | ✅ |
 | M3, M4, M5, M19 | Spindle; $ picks one (*M*) | S is used for the feed; one spindle; a cut with it stopped gets a warning | ⚠️ |
-| M6, M61 | Tool change; the number of the tool in the spindle (*M*) | Simulated; Z goes up before the first change | ✅ |
+| M6, M61 | Tool change; the number of the tool in the spindle (*M*) | Simulated; Z is drawn going up before a change; a cut after it without a new Z gets a warning | ✅ |
 | M48–M53 | Feed and speed override (*M*) | Accepted | ✅ |
 | M62–M68 | Digital and analog outputs and inputs (*M*) | Left out; #5399 is 0 after M66 | ❌ |
 | M70–M73 | Keep and bring back units, plane, distance mode, offsets, F, S …; M73 at the end of the subroutine (*M*) | Simulated | ✅ |
