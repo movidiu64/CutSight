@@ -100,6 +100,7 @@ int main() {
     CHECK(tip("(CUTSIGHT)", 3).find("CUTSIGHT") == 0);
     CHECK(tip("G1 X5 (CUTSIGHT WIRE D0.25)", 1).empty());
     CHECK(tip("(A) (CUTSIGHT WIRE D0.25)", 8).find("WIRE") == 0);
+    CHECK(tip("(CUTSIGHT CLAMP X0)", 4).find("CLAMP") == 0);
     CHECK(tip("; CUTSIGHT GUIDES U120", 4).find("GUIDES") == 0);
     CHECK(tip("(CUTSIGHT MACHINE Haas VF-2)", 4).find("MACHINE") == 0);
     CHECK(tip("(T1 D10)", 2).empty());

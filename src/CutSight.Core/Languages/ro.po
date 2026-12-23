@@ -678,6 +678,85 @@ msgstr "U / V fără I în blocul G92 (distanța până la planul auxiliar): cea
 msgid "U / V in G91: read as the whole distance between the two planes' points, not as an increment."
 msgstr "U / V în G91: se citesc ca distanța întreagă dintre punctele celor două plane, nu ca increment."
 
+# ---- FixtureCard.xaml
+
+msgid "Vise and clamps"
+msgstr "Menghină și bride"
+
+msgid "This program sets its fixture in CUTSIGHT comments, which win over what is chosen here."
+msgstr "Programul își dă dispozitivul în comentarii CUTSIGHT, care au întâietate față de ce alegi aici."
+
+msgid "Drawn with the stock and checked against the tool, shank and holder along every move. Sizes in mm, places in program coordinates."
+msgstr "Se desenează cu semifabricatul și se verifică față de sculă, coadă și suport la fiecare mișcare. Mărimile sunt în mm, pozițiile în coordonatele programului."
+
+msgid "Vise, holding the stock between its jaws"
+msgstr "Menghină, ține semifabricatul între bacuri"
+
+msgid "Presses along Y"
+msgstr "Strânge pe Y"
+
+msgid "along X"
+msgstr "pe X"
+
+msgid "Top of jaws, Z"
+msgstr "Sus bacuri, Z"
+
+msgid "Jaw width"
+msgstr "Lățime bac"
+
+msgid "Jaw thickness"
+msgstr "Grosime bac"
+
+msgid "Middle"
+msgstr "Mijloc"
+
+msgid "Along the side of the stock"
+msgstr "De-a lungul laturii semifabricatului"
+
+msgid "Away from the stock"
+msgstr "În afară, dinspre semifabricat"
+
+msgid "X of the middle of the jaws (Y when they press along X); empty: the middle of the stock"
+msgstr "X la mijlocul bacurilor (Y când strâng pe X); gol: mijlocul semifabricatului"
+
+msgid "Clamps, from one corner to the other:"
+msgstr "Bride, de la un colț la celălalt:"
+
+msgid "Remove this clamp"
+msgstr "Șterge brida aceasta"
+
+msgid "Add a clamp"
+msgstr "Adaugă o bridă"
+
+msgid "Puts one on the left edge of the stock; change its numbers to those of yours"
+msgstr "Pune una pe marginea din stânga a semifabricatului; schimbă-i numerele cu ale tale"
+
+msgid "Or an STL of the fixture, in program coordinates:"
+msgstr "Sau un STL al dispozitivului, în coordonatele programului:"
+
+msgid "Clear"
+msgstr "Șterge"
+
+msgid "Browse…"
+msgstr "Alege…"
+
+msgid "Copy comment"
+msgstr "Copiază comentariul"
+
+msgid "Copies the vise and the clamps as comments for the program, e.g. (CUTSIGHT VISE Y Z-12 W150 T40). Pasted in the program, they hold for that program wherever it is opened."
+msgstr "Copiază menghina și bridele ca niște comentarii pentru program, de exemplu (CUTSIGHT VISE Y Z-12 W150 T40). Lipite în program, sunt valabile pentru el oriunde este deschis."
+
+# ---- FixtureCard.xaml.cs
+
+msgid "There is no vise and no clamp here to copy."
+msgstr "Nu este nicio menghină și nicio bridă de copiat."
+
+msgid "The vise needs the top of its jaws, their width and their thickness; the middle may be empty."
+msgstr "La menghină trebuie fața de sus a bacurilor, lățimea și grosimea lor; mijlocul poate rămâne gol."
+
+msgid "Clamp {0} needs six numbers, two different ones for each axis."
+msgstr "La brida {0} trebuie șase numere, câte două diferite pentru fiecare axă."
+
 # ---- HaasPocket.cs
 
 msgid "G150 (general pocket) {0}; the pocket is left out."
@@ -2949,8 +3028,8 @@ msgstr "Scula și suportul față de dispozitiv"
 msgid "no fixture chosen (Stock setup)"
 msgstr "niciun dispozitiv ales (setarea semifabricatului)"
 
-msgid "the fixture could not be read"
-msgstr "dispozitivul nu a putut fi citit"
+msgid "the fixture could not be used: see Messages"
+msgstr "dispozitivul nu a putut fi folosit: vezi Mesaje"
 
 msgid "Passes, offsets and start holes"
 msgstr "Treceri, corecții și găuri de start"
@@ -3017,8 +3096,8 @@ msgstr "{0} {1:linie|linii|de linii}, de la linia {2}"
 
 # ---- ProgramSettings.cs
 
-msgid "it starts with none of STOCK, T1, G54 … G59, G54.1 P1, WIRE, GUIDES, RATE, MACHINE, CONTROL"
-msgstr "nu începe cu niciunul dintre STOCK, T1, G54 … G59, G54.1 P1, WIRE, GUIDES, RATE, MACHINE, CONTROL"
+msgid "it starts with none of STOCK, VISE, CLAMP, T1, G54 … G59, G54.1 P1, WIRE, GUIDES, RATE, MACHINE, CONTROL"
+msgstr "nu începe cu niciunul dintre STOCK, VISE, CLAMP, T1, G54 … G59, G54.1 P1, WIRE, GUIDES, RATE, MACHINE, CONTROL"
 
 msgid "the controls are {0}"
 msgstr "comenzile sunt {0}"
@@ -3064,6 +3143,24 @@ msgstr "semifabricat Ø{0:0.###} × {1:0.###} mm, de la Z{2:0.###} la Z{3:0.###}
 
 msgid "stock {0:0.###} × {1:0.###} × {2:0.###} mm, from X{3:0.###} Y{4:0.###} Z{5:0.###}"
 msgstr "semifabricat {0:0.###} × {1:0.###} × {2:0.###} mm, de la X{3:0.###} Y{4:0.###} Z{5:0.###}"
+
+msgid "a clamp needs two corners (X-20 Y10 Z-20 X15 Y40 Z12); a round one its diameter, centre, bottom and top (D20 X-10 Y25 Z0 Z30)"
+msgstr "la o bridă trebuie două colțuri (X-20 Y10 Z-20 X15 Y40 Z12); la una rotundă, diametrul, centrul, jos și sus (D20 X-10 Y25 Z0 Z30)"
+
+msgid "clamp Ø{0:0.###} mm at X{1:0.###} Y{2:0.###}, top Z{3:0.###} mm"
+msgstr "bridă Ø{0:0.###} mm la X{1:0.###} Y{2:0.###}, sus la Z{3:0.###} mm"
+
+msgid "clamp X{0:0.###} to X{1:0.###}, Y{2:0.###} to Y{3:0.###}, top Z{4:0.###} mm"
+msgstr "bridă de la X{0:0.###} la X{1:0.###}, de la Y{2:0.###} la Y{3:0.###}, sus la Z{4:0.###} mm"
+
+msgid "a vise needs the axis it presses along, X or Y, then Z (top of the jaws), W (width of a jaw) and T (its thickness); C is the middle of the jaws, e.g. VISE Y Z-12 W150 T40"
+msgstr "la o menghină trebuie axa pe care strânge, X sau Y, apoi Z (fața de sus a bacurilor), W (lățimea unui bac) și T (grosimea lui); C este mijlocul bacurilor, de exemplu VISE Y Z-12 W150 T40"
+
+msgid "vise along X, top of the jaws Z{0:0.###} mm, {1:0.###} mm wide"
+msgstr "menghină pe X, fața de sus a bacurilor la Z{0:0.###} mm, late de {1:0.###} mm"
+
+msgid "vise along Y, top of the jaws Z{0:0.###} mm, {1:0.###} mm wide"
+msgstr "menghină pe Y, fața de sus a bacurilor la Z{0:0.###} mm, late de {1:0.###} mm"
 
 msgid "the wire takes D (diameter), G (gap on each side) and H (part height), e.g. WIRE D0.25 G0.02 H40"
 msgstr "firul primește D (diametru), G (joc pe fiecare parte) și H (înălțimea piesei), de exemplu WIRE D0.25 G0.02 H40"
@@ -3396,6 +3493,17 @@ msgstr "și încă {0} în CutSight"
 msgid "Notes"
 msgstr "Note"
 
+# ---- SimpleFixture.cs
+
+msgid "vise along X, top of the jaws Z{0}"
+msgstr "menghină pe X, bacuri sus la Z{0}"
+
+msgid "vise along Y, top of the jaws Z{0}"
+msgstr "menghină pe Y, bacuri sus la Z{0}"
+
+msgid "{0} {1:clamp|clamps}"
+msgstr "{0} {1:bridă|bride|de bride}"
+
 # ---- Spacing.cs
 
 msgid "Klartext is written by the control itself: its spacing stays."
@@ -3703,6 +3811,32 @@ msgstr "Salvează programul schimbat"
 msgid "The program could not be saved: {0}"
 msgstr "Programul nu a putut fi salvat: {0}"
 
+# ---- ViewerControl.Fixture.cs
+
+msgid "The clipboard is in use by another program. Try again."
+msgstr "Clipboardul este folosit de alt program. Mai încearcă o dată."
+
+msgid "Fixture (STL)"
+msgstr "Dispozitiv (STL)"
+
+msgid "The vise is not checked: it is placed by the stock, and there is none."
+msgstr "Menghina nu se verifică: locul ei îl dă semifabricatul, iar acum nu este niciunul."
+
+msgid "The vise is not checked: the top of its jaws, Z{0:0.###} mm, is not above the bottom of the stock, Z{1:0.###} mm."
+msgstr "Menghina nu se verifică: fața de sus a bacurilor, Z{0:0.###} mm, nu este deasupra feței de jos a semifabricatului, Z{1:0.###} mm."
+
+msgid "T{0}: the cutter runs into the fixture, {1:0.##} mm deep."
+msgstr "T{0}: freza intră în dispozitiv, {1:0.##} mm adâncime."
+
+msgid "T{0}: the shank runs into the fixture, {1:0.##} mm deep."
+msgstr "T{0}: coada sculei intră în dispozitiv, {1:0.##} mm adâncime."
+
+msgid "T{0}: the holder runs into the fixture, {1:0.##} mm deep."
+msgstr "T{0}: suportul sculei intră în dispozitiv, {1:0.##} mm adâncime."
+
+msgid "The fixture {0} could not be read: {1}"
+msgstr "Dispozitivul {0} nu a putut fi citit: {1}"
+
 # ---- ViewerControl.Machine.cs
 
 msgid "tilted"
@@ -3819,9 +3953,6 @@ msgstr "Clic din nou pentru altă măsurătoare. Clic dreapta sau Esc șterge."
 
 msgid "Copied. Paste it in the MCP settings of the AI program, then start that program again."
 msgstr "Copiat. Lipește în setările MCP ale programului AI, apoi repornește-l."
-
-msgid "The clipboard is in use by another program. Try again."
-msgstr "Clipboardul este folosit de alt program. Mai încearcă o dată."
 
 # ---- ViewerControl.Section.cs
 
@@ -4387,17 +4518,11 @@ msgstr "În coordonatele programului; materialul este partea ei de sus, văzută
 msgid "From an STL (casting, earlier operation):"
 msgstr "Din STL (piesă turnată, operație anterioară):"
 
-msgid "Browse…"
-msgstr "Alege…"
+msgid "Vise and clamps…"
+msgstr "Menghină și bride…"
 
-msgid "Fixture (vise, clamps), STL in program coordinates:"
-msgstr "Dispozitiv (menghină, bride), STL în coordonatele programului:"
-
-msgid "Drawn with the stock and checked against the tool, shank and holder along every move; applied at once."
-msgstr "Desenat împreună cu semifabricatul și verificat față de sculă, coadă și suport la fiecare mișcare; se aplică imediat."
-
-msgid "Clear"
-msgstr "Șterge"
+msgid "From a few sizes or an STL; the tool, its shank and its holder are checked against them"
+msgstr "Din câteva cote sau un STL; scula, coada și suportul ei se verifică față de ele"
 
 msgid "Quality"
 msgstr "Precizie"
@@ -4410,9 +4535,6 @@ msgstr "Scade-o ca să vezi traseul și scula în semifabricat. Se aplică imedi
 
 msgid "Opacity"
 msgstr "Opacitate"
-
-msgid "Copy comment"
-msgstr "Copiază comentariul"
 
 msgid "Copies this stock as a comment for the program, e.g. (CUTSIGHT STOCK X0 Y0 Z-20 X100 Y80 Z0). Pasted in the program, it holds for that program wherever it is opened."
 msgstr "Copiază acest semifabricat ca un comentariu pentru program, de exemplu (CUTSIGHT STOCK X0 Y0 Z-20 X100 Y80 Z0). Pus în program, este valabil oriunde se deschide programul."
@@ -4802,21 +4924,6 @@ msgstr "Fin"
 
 msgid "Very fine"
 msgstr "Foarte fin"
-
-msgid "Fixture (STL)"
-msgstr "Dispozitiv (STL)"
-
-msgid "The fixture {0} could not be read: {1}"
-msgstr "Dispozitivul {0} nu a putut fi citit: {1}"
-
-msgid "T{0}: the cutter runs into the fixture, {1:0.##} mm deep."
-msgstr "T{0}: freza intră în dispozitiv, {1:0.##} mm adâncime."
-
-msgid "T{0}: the shank runs into the fixture, {1:0.##} mm deep."
-msgstr "T{0}: coada sculei intră în dispozitiv, {1:0.##} mm adâncime."
-
-msgid "T{0}: the holder runs into the fixture, {1:0.##} mm deep."
-msgstr "T{0}: suportul sculei intră în dispozitiv, {1:0.##} mm adâncime."
 
 msgid "Stock (STL)"
 msgstr "Semifabricat (STL)"

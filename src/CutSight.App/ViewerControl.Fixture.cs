@@ -1,0 +1,166 @@
+using System.IO;
+using System.Windows;
+using CutSight.Core;
+using CutSight.Core.GCode;
+using CutSight.Core.Geometry;
+using CutSight.Core.Machining;
+using CutSight.Core.Parts;
+using CutSight.Core.Toolpaths;
+using Microsoft.Win32;
+
+namespace CutSight.App;
+
+/// <summary>The fixture: a vise and clamps from a few sizes, or an STL; drawn and checked against the tool.</summary>
+public partial class ViewerControl
+{
+    /// <summary>All of the fixture as it is drawn and checked.</summary>
+    private StlMesh? _fixture;
+
+    /// <summary>The one from the STL file.</summary>
+    private StlMesh? _fixtureStl;
+    private (string? Path, DateTime Written) _fixtureLoaded;
+    private Diagnostic? _fixtureStlError;
+
+    /// <summary>The stock that the vise holds.</summary>
+    private StockBox? _fixtureStock;
+    private List<Diagnostic> _fixtureMessages = [];
+    private CancellationTokenSource? _fixtureCancel;
+
+    /// <summary>The vise and the clamps set in the viewer.</summary>
+    private SimpleFixture OwnFixture => new(_settings.Vise,
+        [.. (_settings.Clamps ?? []).Where(c => c is { Length: 6 }).Select(c => new StockBox(new Vec3(c[0], c[1], c[2]), new Vec3(c[3], c[4], c[5]))).Where(c => c.IsValid)]);
+
+    private bool FixtureFromProgram => _toolpath.Settings?.Fixture.IsEmpty == false;
+
+    /// <summary>The vise and the clamps that hold for this program. On a wire machine only those that the program gives.</summary>
+    private SimpleFixture Clamping => FixtureFromProgram ? _toolpath.Settings!.Fixture : _toolpath.IsWireEdm ? SimpleFixture.None : OwnFixture;
+
+    /// <summary>The STL that holds for this program: one with a fixture of its own needs no other.</summary>
+    private string? FixtureStlPath => FixtureFromProgram ? null : _settings.FixtureStl;
+
+    private bool HasFixture => !Clamping.IsEmpty || !string.IsNullOrEmpty(FixtureStlPath);
+
+    /// <summary>The fixture in a few words, or null without one.</summary>
+    private string? FixtureText()
+    {
+        var parts = Clamping.Describe(_toolpath.InchUnits).Select(p => p.Local).ToList();
+        if (!string.IsNullOrEmpty(FixtureStlPath))
+            parts.Add(Path.GetFileName(FixtureStlPath));
+        return parts.Count > 0 ? string.Join(", ", parts) : null;
+    }
+
+    private void SetUpFixture()
+    {
+        FixtureCard.Applied += fixture =>
+        {
+            _settings.Vise = fixture.Vise;
+            _settings.Clamps = [.. fixture.Clamps.Select(c => new[] { c.Min.X, c.Min.Y, c.Min.Z, c.Max.X, c.Max.Y, c.Max.Z })];
+            _settings.Save();
+            FixturePopup.IsOpen = false;
+            CheckFixture();
+        };
+        FixtureCard.Copied += fixture =>
+        {
+            try
+            {
+                Clipboard.SetText(string.Join(Environment.NewLine, fixture.Comments(_toolpath.Dialect, _toolpath.InchUnits)));
+                FixturePopup.IsOpen = false;
+                return null;
+            }
+            catch (System.Runtime.InteropServices.ExternalException)
+            {
+                return T("The clipboard is in use by another program. Try again.");
+            }
+        };
+        FixtureCard.StlChanged += choose =>
+        {
+            string? path = null;
+            if (choose)
+            {
+                var dialog = new OpenFileDialog { Title = T("Fixture (STL)"), Filter = StlFilter };
+                if (dialog.ShowDialog() != true)
+                    return;
+                path = dialog.FileName;
+            }
+            _settings.FixtureStl = path;
+            _settings.Save();
+            FixtureCard.ShowStl(path);
+            CheckFixture();
+        };
+    }
+
+    private void FixtureOpen_Click(object sender, RoutedEventArgs e)
+    {
+        StockSetupButton.IsChecked = false;
+        // After the click: otherwise the mouse button going up closes it again.
+        Dispatcher.BeginInvoke(() => FixturePopup.IsOpen = true, System.Windows.Threading.DispatcherPriority.Input);
+    }
+
+    private void Fixture_Opened(object? sender, EventArgs e) => FixtureCard.Show(OwnFixture, _settings.FixtureStl, _stock, FixtureFromProgram);
+
+    /// <summary>Loads the fixture when it changed, draws it and checks the program against it in the background.</summary>
+    private async void CheckFixture()
+    {
+        _fixtureCancel?.Cancel();
+        _fixtureCancel = null;
+        _fixtureHits = null;
+        _fixtureStock = _stock;
+        LoadFixtureStl(FixtureStlPath);
+        var clamping = Clamping;
+        _fixture = clamping.Mesh(_stock, _fixtureStl);
+        _renderer.SetFixture(_fixture);
+        View.InvalidateVisual();
+
+        List<Diagnostic> notes = _fixtureStlError is null ? [] : [_fixtureStlError];
+        if (clamping.Vise is { } vise && (_stock is null || vise.Jaws(_stock).Count == 0))
+        {
+            notes.Add(new Diagnostic(0, DiagnosticSeverity.Warning, _stock is null ? "The vise is not checked: it is placed by the stock, and there is none."
+                : (LocalText)$"The vise is not checked: the top of its jaws, Z{vise.Top:0.###} mm, is not above the bottom of the stock, Z{_stock.Min.Z:0.###} mm."));
+        }
+        _fixtureMessages = notes;
+        ShowMessages();
+        if (_fixture is null)
+            return;
+
+        var toolpath = _toolpath;
+        var fixture = _fixture;
+        var cancel = new CancellationTokenSource();
+        _fixtureCancel = cancel;
+        try
+        {
+            var hits = await Task.Run(() => FixtureCheck.Check(toolpath, fixture, cancel.Token));
+            if (cancel.IsCancellationRequested || !ReferenceEquals(toolpath, _toolpath))
+                return;
+            _fixtureHits = hits;
+            _fixtureMessages = [.. notes, .. hits.Select(h => new Diagnostic(h.Line, DiagnosticSeverity.Error, h.Part switch
+            {
+                ToolPart.Cutter => (LocalText)$"T{h.Tool}: the cutter runs into the fixture, {h.Depth:0.##} mm deep.",
+                ToolPart.Shank => (LocalText)$"T{h.Tool}: the shank runs into the fixture, {h.Depth:0.##} mm deep.",
+                _ => (LocalText)$"T{h.Tool}: the holder runs into the fixture, {h.Depth:0.##} mm deep.",
+            }))];
+            ShowMessages();
+        }
+        catch (OperationCanceledException)
+        {
+        }
+    }
+
+    /// <summary>Reads the STL again when another file is chosen or the file was saved again (as for an STL stock).</summary>
+    private void LoadFixtureStl(string? path)
+    {
+        var file = (path, WrittenAt(path));
+        if (file == _fixtureLoaded)
+            return;
+        (_fixtureLoaded, _fixtureStl, _fixtureStlError) = (file, null, null);
+        if (string.IsNullOrEmpty(path))
+            return;
+        try
+        {
+            _fixtureStl = StlMesh.Load(path);
+        }
+        catch (Exception ex) when (ex is IOException or FormatException or UnauthorizedAccessException or ArgumentException)
+        {
+            _fixtureStlError = new Diagnostic(0, DiagnosticSeverity.Warning, $"The fixture {Path.GetFileName(path)} could not be read: {ex.Reason()}");
+        }
+    }
+}

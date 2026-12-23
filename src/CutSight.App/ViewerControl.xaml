@@ -628,12 +628,11 @@
                                             <Button DockPanel.Dock="Right" Content="{l:T 'Browse…'}" Click="StockStlBrowse_Click" Margin="6,0,0,0" Padding="8,2" />
                                             <TextBox x:Name="StockStlPath" IsReadOnly="True" />
                                         </DockPanel>
-                                        <TextBlock Text="{l:T 'Fixture (vise, clamps), STL in program coordinates:'}" TextWrapping="Wrap" Margin="0,12,0,2"
-                                                   ToolTip="{l:T 'Drawn with the stock and checked against the tool, shank and holder along every move; applied at once.'}" />
-                                        <DockPanel Margin="0,4,0,0">
-                                            <Button DockPanel.Dock="Right" Content="{l:T 'Clear'}" Click="FixtureClear_Click" Margin="6,0,0,0" Padding="8,2" />
-                                            <Button DockPanel.Dock="Right" Content="{l:T 'Browse…'}" Click="FixtureBrowse_Click" Margin="6,0,0,0" Padding="8,2" />
-                                            <TextBox x:Name="FixturePath" IsReadOnly="True" />
+                                        <DockPanel Margin="0,12,0,0">
+                                            <TextBlock Text="{l:T 'Fixture'}" VerticalAlignment="Center" Width="82" />
+                                            <Button DockPanel.Dock="Right" Content="{l:T 'Vise and clamps…'}" Click="FixtureOpen_Click" Margin="6,0,0,0" Padding="8,2"
+                                                    ToolTip="{l:T 'From a few sizes or an STL; the tool, its shank and its holder are checked against them'}" />
+                                            <TextBlock x:Name="FixtureSummary" FontSize="11" Opacity="0.7" TextWrapping="Wrap" VerticalAlignment="Center" />
                                         </DockPanel>
                                         <DockPanel Margin="0,10,0,0">
                                             <TextBlock Text="{l:T 'Quality'}" VerticalAlignment="Center" Width="82" />
@@ -657,6 +656,12 @@
                                             <Button Content="{l:T 'Apply'}" Style="{DynamicResource AccentButtonStyle}" Click="StockApply_Click" Padding="12,3" IsDefault="True" />
                                         </StackPanel>
                                     </StackPanel>
+                                </Border>
+                            </Popup>
+                            <Popup x:Name="FixturePopup" StaysOpen="False" Opened="Fixture_Opened"
+                                   PlacementTarget="{Binding ElementName=StockSetupButton}" Placement="Bottom" AllowsTransparency="True">
+                                <Border Style="{StaticResource BarCard}">
+                                    <local:FixtureCard x:Name="FixtureCard" />
                                 </Border>
                             </Popup>
                             <Popup x:Name="MachinePopup" StaysOpen="False" Opened="Machines_Opened"

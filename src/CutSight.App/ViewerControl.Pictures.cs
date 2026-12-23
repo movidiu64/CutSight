@@ -59,7 +59,7 @@ public partial class ViewerControl
             await Save(menu, "menu-" + name);
             menu.IsOpen = false;
         }
-        foreach (var (name, popup) in new[] { ("settings", SettingsPopup), ("stock", StockPopup), ("machine", SetupPopup), ("machines", MachinePopup), ("dxf", DxfPopup) })
+        foreach (var (name, popup) in new[] { ("settings", SettingsPopup), ("stock", StockPopup), ("fixture", FixturePopup), ("machine", SetupPopup), ("machines", MachinePopup), ("dxf", DxfPopup) })
         {
             popup.IsOpen = true;
             await Save((FrameworkElement)popup.Child, "card-" + name);

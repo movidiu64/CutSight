@@ -55,10 +55,12 @@ inline const char* SettingTip(std::string_view line, size_t position) {
             if (at == std::string_view::npos || text.substr(at, 8) != "CUTSIGHT") return nullptr;
             at = text.find_first_not_of(" \t:", at + 8);
             if (at == std::string_view::npos || at >= close)
-                return "CUTSIGHT - A setting for the viewer: STOCK, T1, G54, WIRE, GUIDES, RATE, MACHINE or CONTROL";
+                return "CUTSIGHT - A setting for the viewer: STOCK, VISE, CLAMP, T1, G54, WIRE, GUIDES, RATE, MACHINE or CONTROL";
             auto rest = text.substr(at, close - at);
             auto starts = [&](std::string_view word) { return rest.substr(0, word.size()) == word; };
             if (starts("STOCK")) return "STOCK - Two corners: X0 Y0 Z-20 X100 Y80 Z0. A round bar: D60 L40 (top at Z0) or D60 Z-40 Z0";
+            if (starts("VISE")) return "VISE - A vise that holds the stock: the axis it presses along, X or Y, Z top of the jaws, W width and T thickness of a jaw, C their middle: VISE Y Z-12 W150 T40";
+            if (starts("CLAMP")) return "CLAMP - Two corners: X-20 Y10 Z-20 X15 Y40 Z12. A round one: D20 X-10 Y25 Z0 Z30";
             if (starts("WIRE")) return "WIRE - D wire diameter, G gap on each side, H part height: WIRE D0.25 G0.02 H40";
             if (starts("GUIDES")) return "GUIDES - U table to upper guide, L table to lower guide, T travel of U / V to each side, A largest angle: GUIDES U120 L27 T35 A30";
             if (starts("RATE")) return "RATE - Cutting speed of a condition: RATE C001 F2.5, or of a contour with 3 passes: RATE P3 F2";

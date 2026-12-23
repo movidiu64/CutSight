@@ -85,6 +85,7 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
         CloseOnSecondClick(SettingsButton, SettingsPopup);
         SetUpSettings();
         SetUpMachines();
+        SetUpFixture();
         if (!settings.Temporary)
             View.Start(new GLWpfControlSettings { MajorVersion = 3, MinorVersion = 3, RenderContinuously = false });
 
@@ -952,6 +953,8 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
             RunStock(_toolpath, _stock);
         ShowMessages();
         UpdateStockView();
+        if (Clamping.Vise is not null && _stock != _fixtureStock)
+            CheckFixture();
     }
 
     /// <summary>The stock set in the viewer holds, unless the program gives its own in a CUTSIGHT comment.</summary>
@@ -1100,7 +1103,7 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
         StockRoundRadio.IsChecked = _settings.StockManual && _settings.StockRound && !_settings.StockFromStl;
         StockStlRadio.IsChecked = _settings.StockManual && _settings.StockFromStl;
         StockStlPath.Text = _settings.StockStl ?? "";
-        FixturePath.Text = _settings.FixtureStl ?? "";
+        FixtureSummary.Text = FixtureText() ?? T("none");
         StockSetupError.Visibility = Visibility.Collapsed;
         FillStockQuality();
         StockFromComment.Visibility = _toolpath.Settings?.Stock is null ? Visibility.Collapsed : Visibility.Visible;
@@ -1168,32 +1171,6 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
             StockManualRadio.IsChecked = true;
     }
 
-    // ---------------------------------------------------------------- fixture
-
-    private StlMesh? _fixture;
-    private (string? Path, DateTime Written) _fixtureLoaded;
-    private List<Diagnostic> _fixtureMessages = [];
-    private CancellationTokenSource? _fixtureCancel;
-
-    private void FixtureBrowse_Click(object sender, RoutedEventArgs e)
-    {
-        var dialog = new OpenFileDialog { Title = T("Fixture (STL)"), Filter = StlFilter };
-        if (dialog.ShowDialog() != true)
-            return;
-        _settings.FixtureStl = dialog.FileName;
-        _settings.Save();
-        FixturePath.Text = dialog.FileName;
-        CheckFixture();
-    }
-
-    private void FixtureClear_Click(object sender, RoutedEventArgs e)
-    {
-        _settings.FixtureStl = null;
-        _settings.Save();
-        FixturePath.Text = "";
-        CheckFixture();
-    }
-
     private static DateTime WrittenAt(string? path)
     {
         try
@@ -1203,66 +1180,6 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
         {
             return default;
-        }
-    }
-
-    /// <summary>Loads the fixture when it changed, draws it and checks the program against it in the background.</summary>
-    private async void CheckFixture()
-    {
-        _fixtureCancel?.Cancel();
-        _fixtureCancel = null;
-        _fixtureHits = null;
-        string? path = _settings.FixtureStl;
-        // Read again when another file is chosen or the file was saved again (as for an STL stock).
-        var file = (path, WrittenAt(path));
-        if (file != _fixtureLoaded)
-        {
-            _fixture = null;
-            _fixtureLoaded = file;
-            if (!string.IsNullOrEmpty(path))
-            {
-                try
-                {
-                    _fixture = StlMesh.Load(path);
-                }
-                catch (Exception ex) when (ex is IOException or FormatException or UnauthorizedAccessException or ArgumentException)
-                {
-                    _fixtureMessages = [new Diagnostic(0, DiagnosticSeverity.Warning, $"The fixture {Path.GetFileName(path)} could not be read: {ex.Reason()}")];
-                    ShowMessages();
-                }
-            }
-        }
-        _renderer.SetFixture(_fixture);
-        View.InvalidateVisual();
-        if (_fixture is null)
-        {
-            if (string.IsNullOrEmpty(path))
-                _fixtureMessages = [];
-            ShowMessages();
-            return;
-        }
-
-        var toolpath = _toolpath;
-        var fixture = _fixture;
-        var cancel = new CancellationTokenSource();
-        _fixtureCancel = cancel;
-        UpdateChecks();
-        try
-        {
-            var hits = await Task.Run(() => FixtureCheck.Check(toolpath, fixture, cancel.Token));
-            if (cancel.IsCancellationRequested || !ReferenceEquals(toolpath, _toolpath))
-                return;
-            _fixtureHits = hits;
-            _fixtureMessages = hits.Select(h => new Diagnostic(h.Line, DiagnosticSeverity.Error, h.Part switch
-            {
-                ToolPart.Cutter => (LocalText)$"T{h.Tool}: the cutter runs into the fixture, {h.Depth:0.##} mm deep.",
-                ToolPart.Shank => (LocalText)$"T{h.Tool}: the shank runs into the fixture, {h.Depth:0.##} mm deep.",
-                _ => (LocalText)$"T{h.Tool}: the holder runs into the fixture, {h.Depth:0.##} mm deep.",
-            })).ToList();
-            ShowMessages();
-        }
-        catch (OperationCanceledException)
-        {
         }
     }
 
@@ -1528,7 +1445,7 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
         _documentTooLarge = tooLarge;
         // The time belongs to the moves: whatever looks for the current move from here on finds one of this program.
         _toolpath = toolpath;
-        _fixtureHits = null; // those of the program before
+        (_fixtureHits, _fixtureMessages) = (null, []); // those of the program before
         _timeline = new ToolpathTimeline(toolpath, toolpath.RapidFeedRate);
         FollowKept(newFile || tooLarge);
         _programHoles = null;
@@ -1587,8 +1504,8 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
         // A caret message can arrive while a new document is being interpreted.
         // Refresh both the highlighted path and the readout from this same result.
         HighlightLine(_highlightLine, fromEditor: true);
-        CheckFixture();
         RecomputeStock(); // also shows the summary and messages
+        CheckFixture(); // the vise stands at the new stock
         // Only now: before RecomputeStock the material simulation is still the previous program's.
         if (resume)
             ApplySimulation();

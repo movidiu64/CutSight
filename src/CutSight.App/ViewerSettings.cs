@@ -3,6 +3,7 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using CutSight.App.Rendering;
 using CutSight.Core.Machines;
+using CutSight.Core.Machining;
 using CutSight.Core.Updates;
 using CutSight.Core.Wire;
 
@@ -128,6 +129,12 @@ internal sealed class ViewerSettings
 
     /// <summary>Fixture (vise, clamps) as an STL in program coordinates; checked against the tool and holder.</summary>
     public string? FixtureStl { get; set; }
+
+    /// <summary>A vise that holds the stock.</summary>
+    public Vise? Vise { get; set; }
+
+    /// <summary>Clamps, each from X, Y, Z to X, Y, Z in program coordinates, mm.</summary>
+    public List<double[]>? Clamps { get; set; }
 
     private static string FilePath =>
         Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "CutSight", "viewer.json");

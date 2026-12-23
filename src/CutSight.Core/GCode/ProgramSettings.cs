@@ -21,7 +21,7 @@ public sealed class ProgramSettings
     private static readonly Regex Comment = new(
         @"\(\s*CUTSIGHT\b[\s:]*(?<text>[^()]*)\)?|(?:;|\*\s*-)\s*CUTSIGHT\b[\s:]*(?<text>.*)$", Options);
 
-    private static readonly Regex Entry = new(@"^(?<key>STOCK|CONTROL|MACHINE|WIRE|GUIDES|RATE|G\s*(?:5[4-9]|154|54\.1)\s*(?:P\s*(?<p>\d+))?|T\s*(?<t>\d+))(?![\w.])\s*[:=]?\s*(?<rest>.*)$", Options);
+    private static readonly Regex Entry = new(@"^(?<key>STOCK|VISE|CLAMP|CONTROL|MACHINE|WIRE|GUIDES|RATE|G\s*(?:5[4-9]|154|54\.1)\s*(?:P\s*(?<p>\d+))?|T\s*(?<t>\d+))(?![\w.])\s*[:=]?\s*(?<rest>.*)$", Options);
     private static readonly Regex Word = new(@"\G\s*(?<letter>[A-Z])\s*=?\s*(?<value>[+-]?(?:\d+(?:[.,]\d*)?|[.,]\d+))", Options);
 
     private readonly Dictionary<int, Vec3> _workOffsets = [];
@@ -34,6 +34,9 @@ public sealed class ProgramSettings
 
     /// <summary>The raw material, in program coordinates (mm).</summary>
     public StockBox? Stock { get; private set; }
+
+    /// <summary>The vise and the clamps, for the check of the tool against them.</summary>
+    public SimpleFixture Fixture { get; private set; } = SimpleFixture.None;
 
     /// <summary>The control's id in <see cref="ControlCatalog"/>.</summary>
     public string? Control { get; private set; }
@@ -84,7 +87,7 @@ public sealed class ProgramSettings
         {
             var entry = Entry.Match(text);
             if (!entry.Success)
-                settings.Refuse(line, text, "it starts with none of STOCK, T1, G54 … G59, G54.1 P1, WIRE, GUIDES, RATE, MACHINE, CONTROL");
+                settings.Refuse(line, text, "it starts with none of STOCK, VISE, CLAMP, T1, G54 … G59, G54.1 P1, WIRE, GUIDES, RATE, MACHINE, CONTROL");
             else if (entry.Groups["key"].Value.Equals("CONTROL", StringComparison.OrdinalIgnoreCase))
                 settings.ReadControl(line, text, entry.Groups["rest"].Value);
             else if (entry.Groups["key"].Value.Equals("MACHINE", StringComparison.OrdinalIgnoreCase))
@@ -225,6 +228,10 @@ public sealed class ProgramSettings
             return;
         }
 
+        bool? alongX = null;
+        if (key == "VISE" && Regex.Match(rest, @"^(?<axis>[XY])(?=\s+[A-Z]|\s*$)\s*", Options) is { Success: true } axis)
+            (alongX, rest) = (axis.Groups["axis"].Value.Equals("X", StringComparison.OrdinalIgnoreCase), rest[axis.Length..]);
+
         if (Words(rest) is not { } words)
         {
             Refuse(line, text, "after the first word only letters with numbers are read, e.g. X10 Y-5");
@@ -246,6 +253,31 @@ public sealed class ProgramSettings
             Used(line, stock.Shape == StockShape.Cylinder
                 ? (LocalText)$"stock Ø{stock.Diameter:0.###} × {stock.Size.Z:0.###} mm, Z{stock.Min.Z:0.###} to Z{stock.Max.Z:0.###}"
                 : $"stock {stock.Size.X:0.###} × {stock.Size.Y:0.###} × {stock.Size.Z:0.###} mm, from X{stock.Min.X:0.###} Y{stock.Min.Y:0.###} Z{stock.Min.Z:0.###}");
+        }
+        else if (key == "CLAMP")
+        {
+            if (StockFrom() is not { IsValid: true } clamp)
+            {
+                Refuse(line, text, "a clamp needs two corners (X-20 Y10 Z-20 X15 Y40 Z12); a round one its diameter, centre, bottom and top (D20 X-10 Y25 Z0 Z30)");
+                return;
+            }
+            Fixture = Fixture with { Clamps = [.. Fixture.Clamps, clamp] };
+            Used(line, clamp.Shape == StockShape.Cylinder
+                ? (LocalText)$"clamp Ø{clamp.Diameter:0.###} mm at X{clamp.CentreX:0.###} Y{clamp.CentreY:0.###}, top Z{clamp.Max.Z:0.###} mm"
+                : $"clamp X{clamp.Min.X:0.###} to X{clamp.Max.X:0.###}, Y{clamp.Min.Y:0.###} to Y{clamp.Max.Y:0.###}, top Z{clamp.Max.Z:0.###} mm");
+        }
+        else if (key == "VISE")
+        {
+            if (alongX is not { } along || !Only("ZWTC") || words.DistinctBy(w => w.Letter).Count() != words.Count
+                || One('Z') is not { } top || One('W') is not { } width || One('T') is not { } thickness
+                || new Vise(along, top, width, thickness, One('C')) is not { IsValid: true } vise)
+            {
+                Refuse(line, text, "a vise needs the axis it presses along, X or Y, then Z (top of the jaws), W (width of a jaw) and T (its thickness); C is the middle of the jaws, e.g. VISE Y Z-12 W150 T40");
+                return;
+            }
+            Given(line, key);
+            Fixture = Fixture with { Vise = vise };
+            Used(line, along ? (LocalText)$"vise along X, top of the jaws Z{top:0.###} mm, {width:0.###} mm wide" : $"vise along Y, top of the jaws Z{top:0.###} mm, {width:0.###} mm wide");
         }
         else if (key == "WIRE")
         {

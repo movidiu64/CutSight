@@ -195,7 +195,7 @@ public static class ProgramChecks
         if (input.FixtureRunning)
             return new(name, CheckState.Running);
         if (input.FixtureHits is not { } hits)
-            return new(name, CheckState.NotChecked, "the fixture could not be read");
+            return new(name, CheckState.NotChecked, "the fixture could not be used: see Messages");
         if (hits.Count > 0)
             return new(name, Problem(true, hits.Select(h => h.Line)));
         var assumed = toolpath.Moves.Where(m => !m.IsRapid && !m.NotCutting && !(toolpath.Tools.GetValueOrDefault(m.Tool) is { StickOut: > 0 })).DistinctBy(m => m.Tool).ToList();

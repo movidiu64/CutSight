@@ -22,7 +22,7 @@ public partial class ViewerControl
         Stock = _finalStock is null ? null : _lastStockRun,
         StockRunning = _finalStock is null && _stock is not null && StockCheck.IsChecked == true,
         StockEstimated = StockIsEstimated(_toolpath),
-        FixtureChosen = !string.IsNullOrEmpty(_settings.FixtureStl),
+        FixtureChosen = HasFixture,
         FixtureHits = _fixtureHits,
         FixtureRunning = _fixture is not null && _fixtureHits is null,
     };
