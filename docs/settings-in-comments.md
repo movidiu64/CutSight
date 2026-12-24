@@ -63,7 +63,7 @@ a number in the text and the picture follows.
 - With Notepad++, one Undo takes it back, and the file is not saved until you save it. Without Notepad++, the file that is open is changed.
 - Only what you change in **Machine setup** is written. *Auto* for the stock, or an empty field, takes the comment away.
 - What has no comment stays in the viewer: an STL, the speed of each pass of the wire, how corners are rounded, the quality of the stock.
-- Untick **Write it in the program** in a card to keep its values in the viewer, for every program without such a comment. A vise, clamps and the STL of a fixture are kept for this milling program alone, and so is a tool that the program describes itself.
+- Untick **Write it in the program** in a card to keep its values in the viewer, for every program without such a comment. The stock, a vise, clamps and the STL of a fixture are kept for this program alone, and so is a tool that the program describes itself. The chuck of a lathe stays for every program.
 - **Edit → Write them all** puts in all that the program is shown with: machine, stock, vise and clamps, work offsets it uses, tools, wire. A size that is only assumed is left out, but for the stock.
 - **Edit → Templates…** saves all these comments of a program under a name and puts them into another one. Those of the same kind that it has are replaced, the others stay. Millimetres and inches are converted. The templates are text files in `%APPDATA%\CutSight\Templates`.
 - The editing tools take the stock and the clamps along when the program is shifted, mirrored, rotated or scaled; a vise only when it is shifted.

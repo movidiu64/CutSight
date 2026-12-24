@@ -87,7 +87,7 @@ public partial class ViewerControl
         _review = null;
         UpdateWriteChecks();
         FillStockQuality();
-        _setup.Open(context, draft, WholeBlank, _settings.StockFromStl ? _settings.StockStl : null, stl, step);
+        _setup.Open(context, draft, WholeBlank, KeptStock?.Model, stl, step);
         OpenSide(SidePageKind.Setup);
         SelectionStatus.Text = _toolpath.InchUnits ? T("Pull an arrow: in steps of 0.02 in; with Alt, 0.005.") : T("Pull an arrow: in steps of 0.5 mm; with Alt, 0.1.");
         ReviewSetup();
@@ -104,7 +104,7 @@ public partial class ViewerControl
             return own.IsRound ? StockSource.Round : StockSource.Block;
         if (!StockIsManual)
             return StockSource.Automatic;
-        return _toolpath.IsTurning || (_settings.StockRound && !_settings.StockFromStl) ? StockSource.Round : _settings.StockFromStl ? StockSource.Mesh : StockSource.Block;
+        return KeptStock!.Source;
     }
 
     /// <summary>The stock without the comment of the program and without the settings of the viewer.</summary>
@@ -351,7 +351,9 @@ public partial class ViewerControl
                 texts.AddRange(text);
                 keys.Add(SettingsComments.Stock);
             }
-            if ((!write || text.Count == 0) && !cam) // without a comment the stock set here would come back
+            if (write && text.Count > 0)
+                KeepStockOfFile(null); // or it would come back when the comment is taken out
+            else if (!cam)
                 KeepStock(draft);
             KeepWholeBlank(_setup.WholeBlank);
             StockCheck.IsChecked = true;
@@ -410,32 +412,16 @@ public partial class ViewerControl
     private void KeepStock(SetupDraft draft)
     {
         var stock = draft.Stock;
-        if (_toolpath.IsTurning)
+        KeepStockOfFile(draft.Source switch
         {
-            _settings.StockLathe = draft.Source == StockSource.Automatic || stock is null ? null : [stock.Diameter, stock.Bore, stock.Min.Z, stock.Max.Z];
-            return;
-        }
-        _settings.StockManual = draft.Source != StockSource.Automatic;
-        _settings.StockRound = draft.Source == StockSource.Round;
-        _settings.StockFromStl = draft.Source == StockSource.Mesh;
-        switch (draft.Source)
-        {
-            case StockSource.Block when stock is not null:
-                (_settings.StockMin, _settings.StockMax) = ([stock.Min.X, stock.Min.Y, stock.Min.Z], [stock.Max.X, stock.Max.Y, stock.Max.Z]);
-                break;
-            case StockSource.Round when stock is not null:
-                if (stock.Shape == StockShape.Bar)
-                {
-                    _settings.StockBar = [stock.CentreY, stock.CentreZ, stock.Diameter, stock.Min.X, stock.Max.X];
-                    break;
-                }
-                _settings.StockBar = null;
-                _settings.StockCylinder = [stock.CentreX, stock.CentreY, stock.Diameter, stock.Min.Z, stock.Max.Z];
-                break;
-            case StockSource.Mesh:
-                _settings.StockStl = _setup.StockStl;
-                break;
-        }
+            StockSource.Automatic => null,
+            StockSource.Mesh => new() { Source = StockSource.Mesh, Model = _setup.StockStl },
+            _ when stock is null => null,
+            _ when _toolpath.IsTurning => new() { Source = StockSource.Round, Size = [stock.Diameter, stock.Bore, stock.Min.Z, stock.Max.Z] },
+            StockSource.Round when stock.Shape == StockShape.Bar => new() { Source = StockSource.Round, Lying = true, Size = [stock.CentreY, stock.CentreZ, stock.Diameter, stock.Min.X, stock.Max.X] },
+            StockSource.Round => new() { Source = StockSource.Round, Size = [stock.CentreX, stock.CentreY, stock.Diameter, stock.Min.Z, stock.Max.Z] },
+            _ => new() { Source = StockSource.Block, Size = [stock.Min.X, stock.Min.Y, stock.Min.Z, stock.Max.X, stock.Max.Y, stock.Max.Z] },
+        });
     }
 
     private void KeepFixture(SimpleFixture fixture)

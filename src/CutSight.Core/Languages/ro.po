@@ -4281,8 +4281,8 @@ msgstr "Scrie în program"
 msgid "Apply"
 msgstr "Aplică"
 
-msgid "Apply puts the values in a CUTSIGHT comment at the top of the program, or changes the one that is there. After that a number can be changed right in the text. Undo in Notepad++ takes it back; without Notepad++ the file itself is changed. Off: the values are kept in the viewer, for every program without such a comment; what holds a milled part is kept for this program alone."
-msgstr "Aplică pune valorile într-un comentariu CUTSIGHT sus în program sau îl schimbă pe cel care există. După aceea ajunge să modifici un număr direct în text. Undo din Notepad++ anulează schimbarea; fără Notepad++ se schimbă chiar fișierul. Debifat: valorile rămân în CutSight, pentru toate programele fără un astfel de comentariu; prinderea unei piese frezate rămâne doar la acest program."
+msgid "Apply puts the values in a CUTSIGHT comment at the top of the program, or changes the one that is there. After that a number can be changed right in the text. Undo in Notepad++ takes it back; without Notepad++ the file itself is changed. Off: the stock and what holds it are kept in the viewer for this program alone; work offsets and a chuck for every program without such a comment."
+msgstr "Aplică pune valorile într-un comentariu CUTSIGHT sus în program sau îl schimbă pe cel care există. După aceea ajunge să modifici un număr direct în text. Undo din Notepad++ anulează schimbarea; fără Notepad++ se schimbă chiar fișierul. Debifat: semifabricatul și prinderea lui rămân în CutSight doar pentru acest program; originile și universalul, pentru toate programele fără un astfel de comentariu."
 
 msgid "A CAM folder beside the program wins over what is kept in the viewer: what differs from it can only stand in the program."
 msgstr "Folderul CAM de lângă program contează înaintea celor ținute în vizualizator: ce este altfel decât în el poate sta doar în program."

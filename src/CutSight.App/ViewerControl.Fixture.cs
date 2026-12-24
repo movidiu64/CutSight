@@ -32,16 +32,23 @@ public partial class ViewerControl
     /// <summary>What the viewer keeps for the program shown: a vise set for another part has no place on this one.</summary>
     private FixtureOfFile? KeptFixture => _settings.FixtureByFile?.GetValueOrDefault(ControlChoice.Key(_path ?? ""));
 
-    private void KeepFixtureOfFile(FixtureOfFile fixture)
+    private void KeepFixtureOfFile(FixtureOfFile fixture) => KeepOfFile(_settings.FixtureByFile ??= [], fixture.IsEmpty ? null : fixture);
+
+    /// <summary>The stock that the viewer keeps for the program shown; null for the automatic one.</summary>
+    private StockOfFile? KeptStock => _settings.StockByFile?.GetValueOrDefault(ControlChoice.Key(_path ?? "")) is { } kept && kept.OfLathe == _toolpath.IsTurning ? kept : null;
+
+    private void KeepStockOfFile(StockOfFile? stock) => KeepOfFile(_settings.StockByFile ??= [], stock);
+
+    /// <summary>Keeps something for the program shown, or nothing more of it.</summary>
+    private void KeepOfFile<T>(Dictionary<string, T> files, T? value) where T : class
     {
-        var files = _settings.FixtureByFile ??= [];
         string key = ControlChoice.Key(_path ?? "");
         files.Remove(key);
-        if (fixture.IsEmpty)
+        if (value is null)
             return;
         if (files.Count >= 300)
             files.Remove(files.Keys.First());
-        files[key] = fixture;
+        files[key] = value;
     }
 
     /// <summary>The vise and the clamps set in the viewer: for this program on a mill, for every program on a lathe, whose chuck stays.</summary>

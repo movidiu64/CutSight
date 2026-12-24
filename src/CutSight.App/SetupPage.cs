@@ -269,7 +269,7 @@ internal sealed class SetupPage : UserControl
         CancelButton.Content = T("Cancel");
         ApplyButton.Content = T("Apply");
         ((TextBlock)WriteCheck.Content).Text = T("Write it in the program");
-        WriteTip = T("Apply puts the values in a CUTSIGHT comment at the top of the program, or changes the one that is there. After that a number can be changed right in the text. Undo in Notepad++ takes it back; without Notepad++ the file itself is changed. Off: the values are kept in the viewer, for every program without such a comment; what holds a milled part is kept for this program alone.");
+        WriteTip = T("Apply puts the values in a CUTSIGHT comment at the top of the program, or changes the one that is there. After that a number can be changed right in the text. Undo in Notepad++ takes it back; without Notepad++ the file itself is changed. Off: the stock and what holds it are kept in the viewer for this program alone; work offsets and a chuck for every program without such a comment.");
         switch (Step)
         {
             case SetupStep.Stock when Lathe: BuildBar(); break;

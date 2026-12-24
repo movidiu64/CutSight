@@ -19,10 +19,10 @@ public partial class ViewerControl
     /// <summary>With the section on, a quarter of the part is cut away, so that its inside, the path and the tool are seen.</summary>
     private bool PartIsCutAway => SectionButton.IsChecked == true;
 
-    /// <summary>The bar set in the viewer for lathes: diameter, hole, and from where to where along Z.</summary>
+    /// <summary>The bar set in the viewer for this program: diameter, hole, and from where to where along Z.</summary>
     private StockBox? ManualBar()
     {
-        if (_settings.StockLathe is not { Length: 4 } v)
+        if (KeptStock?.Size is not { Length: 4 } v)
             return null;
         var bar = StockBox.Cylinder(0, 0, v[0], v[2], v[3]) with { Bore = v[1] };
         return bar.IsValid ? bar : null;
