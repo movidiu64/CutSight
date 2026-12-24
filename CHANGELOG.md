@@ -37,6 +37,7 @@ a new major version may need changes on your side, minor versions add features, 
 - A warning when the jaws of the vise stand beside the stock, or hold less than half of what they could: a wrong `C`.
 
 ### Changed
+- **Measure** on the stock while the simulation stands somewhere in the program gives the sizes of that moment, such as the diameter that roughing leaves. A dimension kept from it has the time beside its name, and what was picked goes away when the simulation moves on.
 - **Machine setup** shows only what a program of that kind takes: the wire for wire EDM, X as a diameter and Z for a lathe, whose offsets are written in the program.
 - The bar is in the order of the work: the program, then what it runs on (control, machines, tools, stock), the view, measuring, the panels, the settings. **Machines** and **Tools** have buttons there, and the menu of the control has only the controls.
 

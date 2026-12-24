@@ -35,7 +35,13 @@ public partial class ViewerControl
         if (sender is not Button { Tag: DimensionChoice choice })
             return;
         if (!_kept.Exists(d => d.Name == choice.Name && d.Dimension == choice.Dimension))
-            _kept.Add(new KeptDimension(choice.Name, choice.Dimension, _toolpath) { Picks = MeasuringProgram ? [.. _picks] : [] });
+        {
+            _kept.Add(new KeptDimension(choice.Name, choice.Dimension, _toolpath) 
+            {
+                Picks = MeasuringProgram ? [.. _picks] : [],
+                Moment = !MeasuringProgram && _simActive && _simTime < _timeline.TotalSeconds - 1e-6 ? ClockText(_simTime) : null,
+            });
+        }
         ClearMeasure(); // ready for the next one
         KeptChanged();
         ViewHost.Focus();
@@ -47,7 +53,7 @@ public partial class ViewerControl
         KeptHeader.Text = T($"Kept in the view ({_kept.Count})");
         KeptList.ItemsSource = _kept.Select((d, i) => new KeptRow(d)
         {
-            Title = $"{i + 1}  {d.Name.Local}",
+            Title = $"{i + 1}  {d.Title.Local}",
             Value = ValueText(d.Dimension),
             NominalText = d.Nominal?.Text ?? "",
             Deviation = d.Outdated ? T("before the change") : DeviationText(d),
@@ -167,7 +173,7 @@ public partial class ViewerControl
 
     /// <summary>The kept dimensions as a table, for the clipboard.</summary>
     private string KeptText() => string.Join(Environment.NewLine, _kept.Select((d, i) => string.Format(CultureInfo.InvariantCulture,
-        "{0,-24}{1,12}  {2,-18}{3}", $"{i + 1}  {d.Name.Local}", ValueText(d.Dimension), d.Nominal?.Text ?? "", d.Outdated ? T("before the change") : DeviationText(d)).TrimEnd()));
+        "{0,-24}{1,12}  {2,-18}{3}", $"{i + 1}  {d.Title.Local}", ValueText(d.Dimension), d.Nominal?.Text ?? "", d.Outdated ? T("before the change") : DeviationText(d)).TrimEnd()));
 }
 
 /// <summary>A row of the kept dimensions.</summary>

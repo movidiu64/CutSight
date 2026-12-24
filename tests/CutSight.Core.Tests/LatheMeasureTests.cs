@@ -135,6 +135,27 @@ public class LatheMeasureTests
     }
 
     [Fact]
+    public void While_simulating_the_part_of_that_moment_is_measured()
+    {
+        var path = Interpreter.Run(File.ReadAllText(System.IO.Path.Combine(ExpectedMovesTests.Root, "samples", "turn-shaft-fanuc.nc")), new InterpreterOptions { Dialect = Dialect.FanucLathe });
+        var simulation = new TurnedSimulation(path, StockBox.Cylinder(0, 0, 50, -110, 2));
+        int finishing = path.Moves.First(m => m.Tool == 2 && !m.IsRapid).Index;
+
+        simulation.AdvanceTo(finishing, 0);
+        var roughed = new TurnedPicks(simulation.Current, path);
+        Assert.True(roughed.AreOf(simulation.Current));
+        Assert.Equal(40.4, Value(PathMeasure.Of(roughed.At(-66, 20.2)!), "Ø"), 0.01); // U0.4 left on the diameter
+
+        simulation.AdvanceTo(path.Moves.Count - 1, 1);
+        Assert.False(roughed.AreOf(simulation.Current)); // the same object, cut on
+        Assert.Equal(40, Value(PathMeasure.Of(new TurnedPicks(simulation.Current, path).At(-66, 20)!), "Ø"), 0.01);
+
+        simulation.AdvanceTo(finishing, 0);
+        Assert.False(roughed.AreOf(simulation.Current));
+        Assert.Equal(40.4, Value(PathMeasure.Of(new TurnedPicks(simulation.Current, path).At(-66, 20.2)!), "Ø"), 0.01);
+    }
+
+    [Fact]
     public void The_diameters_of_the_part_are_listed_from_its_free_end()
     {
         var part = TurnedSimulation.Run(Path, StockBox.Cylinder(0, 0, 50, -60, 0)).Result;

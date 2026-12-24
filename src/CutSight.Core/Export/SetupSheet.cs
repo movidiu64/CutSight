@@ -646,7 +646,7 @@ public sealed partial class SetupSheet
                 string deviation = off is not double d ? "" : Value(Math.Abs(d)) is var text && text is "0" or "0°" ? "0" : (d > 0 ? "+" : "−") + text;
                 return ((PdfColour?)null, (IReadOnlyList<Cell>)
                 [
-                    $"{i + 1}", kept.Name.Local, new Cell(kept.Outdated ? T("before a change") : Value(kept.Value), kept.Outdated ? Warn : null),
+                    $"{i + 1}", kept.Title.Local, new Cell(kept.Outdated ? T("before a change") : Value(kept.Value), kept.Outdated ? Warn : null),
                     kept.Nominal?.Text ?? "", new Cell(deviation, colour, colour is not null), "",
                 ]);
             }));

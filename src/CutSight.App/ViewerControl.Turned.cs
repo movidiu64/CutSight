@@ -155,7 +155,7 @@ public partial class ViewerControl
         var (origin, direction) = RayAt(mouse);
         if (TurnedSurface.Raycast(part, origin, direction, PartIsCutAway) is not { } hit)
             return null;
-        if (!ReferenceEquals(_turnedPicks?.Stock, part))
+        if (_turnedPicks?.AreOf(part) != true)
             _turnedPicks = new TurnedPicks(part, _toolpath);
         double radius = Math.Sqrt(hit.Point.X * hit.Point.X + hit.Point.Y * hit.Point.Y);
         double near = SnapPixels * _camera.ViewHeight / Math.Max(1, h);

@@ -864,6 +864,7 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
     /// <summary>Stock shown: cut up to the tool while simulating, otherwise the finished part.</summary>
     private void UpdateStockView()
     {
+        ForgetOldPicks();
         if (_toolpath.IsTurning)
         {
             _renderer.SetStock(null);
@@ -1692,14 +1693,12 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
         _ = _bridge.SendAsync(new GotoMessage(_simLine, Follow: true));
     }
 
-    private void UpdateClock()
+    private void UpdateClock() => SimClock.Text = $"{ClockText(_simActive ? _simTime : 0)} / {ClockText(_timeline.TotalSeconds)}";
+
+    private static string ClockText(double seconds)
     {
-        static string Format(double seconds)
-        {
-            var time = seconds >= TimeSpan.MaxValue.TotalSeconds ? TimeSpan.MaxValue : TimeSpan.FromSeconds(seconds);
-            return seconds >= 3600 ? ToolpathTimeline.FormatDuration(time) : time.ToString(@"mm\:ss\.f", CultureInfo.InvariantCulture);
-        }
-        SimClock.Text = $"{Format(_simActive ? _simTime : 0)} / {Format(_timeline.TotalSeconds)}";
+        var time = seconds >= TimeSpan.MaxValue.TotalSeconds ? TimeSpan.MaxValue : TimeSpan.FromSeconds(seconds);
+        return seconds >= 3600 ? ToolpathTimeline.FormatDuration(time) : time.ToString(@"mm\:ss\.f", CultureInfo.InvariantCulture);
     }
 
     private void Play()

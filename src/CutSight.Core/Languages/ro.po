@@ -2016,6 +2016,9 @@ msgstr "Raza sculei pentru {0} nu este cunoscută, așa că apare traseul progra
 
 # ---- KeptDimension.cs
 
+msgid "{0} at {1}"
+msgstr "{0} la {1}"
+
 msgid "Ø"
 msgstr "Ø"
 
