@@ -267,6 +267,11 @@
                     <TextBlock x:Name="HandLabel" Style="{StaticResource FieldName}" Text="{l:T 'Hand'}" />
                     <ComboBox x:Name="HandList" HorizontalAlignment="Stretch" MaxDropDownHeight="320" SelectionChanged="Choice_Changed" />
                 </StackPanel>
+                <StackPanel x:Name="StandsField" Style="{StaticResource Field}">
+                    <TextBlock x:Name="StandsLabel" Style="{StaticResource FieldName}" Text="{l:T 'Driven, stands along'}" />
+                    <ComboBox x:Name="StandsList" HorizontalAlignment="Stretch" MaxDropDownHeight="320" SelectionChanged="Stands_Changed"
+                              ToolTip="{l:T 'For a driven tool: along X it works from the side of the part, along Z on its face. Not given: as the program shows it, by the plane, the cycle or the first cut. A drill on the axis needs nothing here'}" />
+                </StackPanel>
                 <StackPanel x:Name="ShankField" Style="{StaticResource Field}">
                     <TextBlock x:Name="ShankLabel" Style="{StaticResource FieldName}" Text="{l:T 'Shank'}" />
                     <ComboBox x:Name="ShankBox" HorizontalAlignment="Stretch" IsEditable="True" IsTextSearchEnabled="False" MaxDropDownHeight="320" TextBoxBase.TextChanged="Number_Changed" />

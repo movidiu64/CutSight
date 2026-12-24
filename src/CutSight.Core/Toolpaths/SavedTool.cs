@@ -28,6 +28,7 @@ public sealed partial record SavedTool(string Name, ToolUse Use, string Text, bo
             "CNMG120408 PCLNR2525M12", "WNMG080408 MWLNR2525M08", "DNMG150608 DDJNR2525M15", "DCMT11T304 SDJCR2020K11", "VBMT160404 SVJBR2525M16", "TNMG160408 MTJNR2525M16",
             "SNMG120408 PSSNR2525M12", "RCMT10T3M0 SRDCN2525M10", "CCMT060204 A10K-SCLCR06 SO30", "CCMT09T304 A16R-SCLCR09 SO50", "DCMT11T304 A20S-SDUCR11 SO60",
             "GROOVE W3 R0.2 SH20 SO15", "GROOVE ID W3 R0.2 SH16 SO40", "GROOVE FACE W3 R0.2 SH20 SO15", "THREAD 60DEG SH20", "THREAD ID 60DEG SH16 SO40", "THREAD 55DEG SH20",
+            "D8.5 DRILL", "D6 RADIAL", "D10 RADIAL", "D10 AXIAL", "D5 DRILL RADIAL", "D5 DRILL AXIAL",
         }.Select(t => new SavedTool(t, ToolUse.Turning, t)),
         .. new[] { "D6", "D8", "D10", "D12", "D16", "D20", "D50 FL10", "D6 BALL", "D10 BALL", "D10 R1", "D12 R0.5", "D5 DRILL", "D6.8 DRILL", "D8.5 DRILL", "D10.2 DRILL", "D10 SPOT 90DEG" }
             .Select(t => new SavedTool(t, ToolUse.Milling, t)),
@@ -37,11 +38,11 @@ public sealed partial record SavedTool(string Name, ToolUse Use, string Text, bo
     /// <summary>The tool; null when the text is none of this use.</summary>
     public ToolDefinition? Read(int number = 0) => Read(Use, Text, Inch, number);
 
-    /// <summary>It can be put into programs of this kind: only into those of its own, except a drill, which a mill and a lathe both take.</summary>
+    /// <summary>It can be put into programs of this kind: only into those of its own, except drills and mills, which a lathe takes too, as driven tools.</summary>
     public bool Fits(ToolUse program) => Read() is { } tool && Fits(tool, Use, program);
 
     public static bool Fits(ToolDefinition tool, ToolUse use, ToolUse program) =>
-        use == program || (tool.Shape == ToolShape.Drill && use != ToolUse.Wire && program != ToolUse.Wire);
+        use == program || (tool.Shape is not (ToolShape.Turning or ToolShape.Wire) && use != ToolUse.Wire && program != ToolUse.Wire);
 
     public static ToolUse UseOf(Toolpath program) => program.IsWireEdm ? ToolUse.Wire : program.IsTurning ? ToolUse.Turning : ToolUse.Milling;
 
@@ -59,7 +60,7 @@ public sealed partial record SavedTool(string Name, ToolUse Use, string Text, bo
                 double diameter = Number(wire.Groups[1]) * scale;
                 return diameter is > 0 and < 5 ? new ToolDefinition(number, ToolShape.Wire, diameter) { WireGap = wire.Groups[2].Success ? Number(wire.Groups[2]) * scale : 0 } : null;
             case ToolUse.Turning:
-                return (ToolDefinition.FromTurningComment(number, text, scale) ?? ToolDefinition.FromComment(number, text, scale)) is { Shape: ToolShape.Turning or ToolShape.Drill or ToolShape.Flat } tool ? tool : null;
+                return (ToolDefinition.FromTurningComment(number, text, scale) ?? ToolDefinition.FromComment(number, text, scale)) is { Shape: not ToolShape.Wire } tool ? tool : null;
             default:
                 return ToolDefinition.FromComment(number, text, scale);
         }

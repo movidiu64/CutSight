@@ -60,7 +60,7 @@ the others is seen.
 When a part fails, the message has its number, what is wrong and the whole program: save it and look at it with
 `tools/inspect.cs`. After a change to the interpreter, raise the count at the top of a test (`Parts`,
 `Pockets`, `WireStocks`, `TurnedParts` …) for one run. What only one control has is in there where the table says so; the rest needs a program of
-its own above. Not made at random yet: driven tools of a lathe, which are not simulated.
+its own above. Not made at random yet: driven tools of a lathe (`DrivenToolTests`, `MilledStockTests` and `DrivenMeasureTests` have them).
 
 ## Is it Core or the viewer?
 

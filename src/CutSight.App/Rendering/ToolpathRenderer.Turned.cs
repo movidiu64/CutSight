@@ -1,5 +1,6 @@
 using CutSight.Core.Machining;
 using CutSight.Core.Parts;
+using CutSight.Core.Toolpaths;
 
 namespace CutSight.App.Rendering;
 
@@ -10,6 +11,7 @@ internal sealed partial class ToolpathRenderer
     private TurnedStock? _turned;
     private bool _cutAway;
     private byte[] _moveOperations = [];
+    private Toolpath? _turnedPath;
     private readonly List<TurnedMesh> _retiredTurned = [];
 
     /// <summary>The turned part shown now (null when hidden, or for a mill).</summary>
@@ -34,7 +36,7 @@ internal sealed partial class ToolpathRenderer
     {
         if (_turnedMesh is not null)
             _retiredTurned.Add(_turnedMesh); // freed in Render, where the GL context is current
-        _turnedMesh = _turned is null ? null : new TurnedMesh(_turned, Origin, _cutAway, ColourOf,
+        _turnedMesh = _turned is null || _turnedPath is null ? null : new TurnedMesh(_turned, _turnedPath, Origin, _cutAway, ColourOf,
             TurnedComparison?.Faces.Select(f => (f.Face, f.Match == TurnedMatch.None ? StockColour
                 : StockMesh.CompareColour(f.Match switch { TurnedMatch.TooDeep => -Math.Max(f.Off, 1.001 * ComparisonTolerance), TurnedMatch.Left => Math.Max(f.Off, 1.001 * ComparisonTolerance), _ => 0 }, ComparisonTolerance))).ToList());
     }

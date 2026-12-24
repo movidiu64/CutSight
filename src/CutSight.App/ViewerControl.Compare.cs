@@ -392,6 +392,8 @@ public partial class ViewerControl
                 + (with.IsRound ? "" : " " + T("The part is not the same all round: its largest circle is compared, as a lathe leaves it."))
             : T($"The part of this program against the one {OtherName} leaves, both cut from this program's bar with the same zero, measured square to the surface.")
                 + (_otherProblem is null ? "" : $" {OtherName}: {_otherProblem.Local}");
+        if (_toolpath.Moves.Any(m => m.Driven is not null))
+            CompareNote.Text += " " + T("What driven tools cut is not compared: it stays in the colour of the stock.");
     }
 
     private static string Share(double part, double whole, string what)

@@ -20,13 +20,13 @@ public sealed partial class Interpreter
     private static readonly HashSet<int> TurningAccepted =
         [220, 230, 250, 260, 610, 620, 630, 640, 690, 130, 131, 150, 402, 501, 502, 270, 290, 80, 90, 51];
 
-    /// <summary>What only a control or a machine with driven tools runs: its moves are left out.</summary>
-    private static readonly HashSet<int> DrivenToolCodes = [170, 190, 71, 1070, 120, 121, 1120, 1130, 681, 432, 434, 435, 1950, 1960, 2410, 2420, 2430, 2450, 2460, 2490];
+    /// <summary>What a machine with driven tools has besides: these moves are left out.</summary>
+    private static readonly HashSet<int> DrivenToolCodes = [681, 432, 434, 435];
 
     private static readonly Regex XWord = new(@"(?<![A-Z])X\s*([+-]?(?:\d+\.?\d*|\.\d+))", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
 
     /// <summary>The state of a lathe, besides what every machine has.</summary>
-    private sealed class LatheState
+    private sealed partial class LatheState
     {
         /// <summary>G code system B: G90 / G91 for the distances, G94 / G95 for the feed, G77–G79 for the cycles.</summary>
         public bool SystemB { get; init; }
@@ -59,6 +59,9 @@ public sealed partial class Interpreter
         public double CycleTaper { get; set; }
         public double? DrillEnd { get; set; }
         public double? DrillR { get; set; }
+
+        /// <summary>Haas: Q, I, J and K of the drilling cycle, which stay for the next holes.</summary>
+        public Dictionary<char, Word> DrillPecks { get; } = [];
         public double? DrillStart { get; set; }
 
         /// <summary>The run-out of threads in leads (parameter 5130, set by G76 P).</summary>
@@ -166,6 +169,8 @@ public sealed partial class Interpreter
         /// <summary>The nose radius for G41 / G42, mm: from G10, the offset table, or the tool.</summary>
         private double NoseRadius(LatheState lathe, int line)
         {
+            if (DrivenRadius(lathe, line) is double cutter)
+                return cutter;
             int offset = ActiveD ?? 0;
             if (offset == 0)
             {
@@ -258,26 +263,29 @@ public sealed partial class Interpreter
     {
         var lathe = s.Lathe!;
         var p = s.Position;
-        double x = words.TryGetValue('X', out var xw) ? FromDiameter(xw, s) + (lathe.Incremental ? p.X : 0)
-            : words.TryGetValue('U', out var uw) && !lathe.SystemB ? p.X + FromDiameter(uw, s) : p.X;
+        double Across(Word w) => lathe is { Map: LatheMap.Polar, PolarRadius: true } ? Length(w, s) : FromDiameter(w, s);
+        double x = words.TryGetValue('X', out var xw) ? Across(xw) + (lathe.Incremental ? p.X : 0)
+            : words.TryGetValue('U', out var uw) && !lathe.SystemB ? p.X + Across(uw) : p.X;
         double z = words.TryGetValue('Z', out var zw) ? Length(zw, s) + (lathe.Incremental ? p.Z : 0)
             : words.TryGetValue('W', out var ww) && !lathe.SystemB ? p.Z + Length(ww, s) : p.Z;
-        return Lathe.Point(z, x);
+        return new Vec3(x, DrivenY(words, s), z);
     }
 
     private static void TurnTo(MoveKind kind, Vec3 target, int line, State s, Vec3 centre = default, double lead = 0)
     {
-        if (target.ApproximatelyEquals(s.Position))
+        var lathe = s.Lathe!;
+        if (target.ApproximatelyEquals(s.Position) && (s.IsInsert || lathe.Map != LatheMap.Machine || Math.Abs(lathe.TargetC - lathe.C) < 1e-9))
         {
             s.Position = target;
+            lathe.C = lathe.Map == LatheMap.Machine ? lathe.TargetC : lathe.C;
             return;
         }
-        s.Lathe!.Lead = lead;
-        s.Add(kind, s.Position, target, centre, line);
-        s.Lathe.Lead = 0;
+        lathe.Lead = lead;
+        s.AddTurning(kind, s.Position, target, centre, line);
+        lathe.Lead = 0;
         s.Position = target;
-        s.Lathe.AtHomeX &= Math.Abs(target.X - s.Moves[^1].Start.X) < 1e-9;
-        s.Lathe.AtHomeZ &= Math.Abs(target.Z - s.Moves[^1].Start.Z) < 1e-9;
+        lathe.AtHomeX &= Math.Abs(target.X - s.Moves[^1].Start.X) < 1e-9;
+        lathe.AtHomeZ &= Math.Abs(target.Z - s.Moves[^1].Start.Z) < 1e-9;
     }
 
     /// <summary>The moves of a cycle, which the compensation in force does not touch.</summary>
@@ -319,6 +327,16 @@ public sealed partial class Interpreter
 
         int once = 0; // a code of group 00: this block only
         bool driven = false;
+        if (lathe.Haas)
+        {
+            lathe.Live = (lathe.Live || mCodes.Contains(133) || mCodes.Contains(134)) && !mCodes.Contains(135);
+            if (lathe.Live && mCodes.Exists(m => m is 133 or 134))
+                s.Turn = mCodes.Contains(133) ? SpindleTurn.Clockwise : SpindleTurn.CounterClockwise;
+            if (mCodes.Contains(135))
+                s.Turn = SpindleTurn.Stopped;
+            if (mCodes.Exists(m => m is 133 or 134) && words.TryGetValue('P', out var live))
+                s.Spindle = live.Value;
+        }
         foreach (int g in gCodes)
         {
             switch (g)
@@ -385,11 +403,29 @@ public sealed partial class Interpreter
                 case 9003: lathe.ReturnToR = false; break;
                 case 9004: lathe.ReturnToR = true; break;
                 case 800:
-                    if (TurningDrills.Contains(lathe.Mode))
+                    if (IsDrill(lathe.Mode, lathe))
                         EndMode(lathe);
                     break;
                 case 670: s.ModalMacro = null; break;
-                case 180: break;
+                case 170 or 180 or 190:
+                    if (lathe.Map == LatheMap.Polar || (lathe.Map == LatheMap.Cylinder && g == 170))
+                    {
+                        s.Error(line, $"{FormatG(g)}: the plane cannot be chosen while G12.1 or G07.1 is on; it is left out.");
+                        break;
+                    }
+                    s.Plane = g switch { 170 => Plane.XY, 190 => Plane.YZ, _ => Plane.ZX };
+                    lathe.PlaneSaid = g != 180;
+                    break;
+                case 71 or 1070:
+                    Cylindrical(words, line, s);
+                    return;
+                case 121 or 1120:
+                    StartPolar(block, words, line, s);
+                    return;
+                case 131 or 1130:
+                    NoCompensation("G13.1", line, s);
+                    EndInterpolation(s);
+                    break;
                 case 680:
                     s.WarnOnce("g68-lathe", line, "G68 (mirror image for a double turret, or a balanced cut) is not simulated: the path is drawn as programmed.");
                     break;
@@ -398,9 +434,9 @@ public sealed partial class Interpreter
                     driven = true;
                     break;
                 default:
-                    if (TurningDrills.Contains(g))
+                    if (IsDrill(g, lathe))
                         StartDrill(g, s);
-                    else if (DrivenToolCodes.Contains(g) || (g == 950 && lathe.Haas))
+                    else if (DrivenToolCodes.Contains(g))
                         driven |= Driven(FormatG(g));
                     else if (!TurningAccepted.Contains(g) && !AcceptedCodes.Contains(g))
                         s.WarnOnce($"unknown-g{g}", line, $"Unknown G-code {FormatG(g)}.");
@@ -410,7 +446,7 @@ public sealed partial class Interpreter
 
         bool Driven(string what)
         {
-            s.WarnOnce("driven-tools", line, $"{what}: driven tools and the C and Y axes of a lathe are not simulated yet; the block is left out.");
+            s.WarnOnce("driven-tools", line, $"{what}: this code of a lathe with driven tools is not simulated yet; the block is left out.");
             return true;
         }
 
@@ -444,8 +480,7 @@ public sealed partial class Interpreter
                 s.InfoOnce("feed-mode", line, "No G98 or G99 in the program: F is read as mm per revolution (G99), what a lathe starts with; parameter 3402 can change it.");
         }
 
-        if (words.ContainsKey('C') && !IsChamferC(words, s) || words.ContainsKey('H') || words.ContainsKey('Y') || words.ContainsKey('V'))
-            driven |= Driven(words.ContainsKey('Y') || words.ContainsKey('V') ? "Y" : "C");
+        bool hasOther = DrivenWords(words, line, s);
         if (driven)
             once = -1;
 
@@ -460,6 +495,9 @@ public sealed partial class Interpreter
                 TurningDwell(words, line, s);
                 break;
             case 500:
+                if (words.TryGetValue('C', out var given))
+                    lathe.ZeroC = lathe.C - Angle(given);
+                lathe.TargetC = lathe.C;
                 if (hasX || hasZ)
                     TurningOrigin(words, s);
                 break;
@@ -471,12 +509,14 @@ public sealed partial class Interpreter
                 break;
             }
             case 530:
-                GoHome(hasX, hasZ, line, s);
+                GoHome(hasX, hasZ, line, s, words.ContainsKey('Y'));
                 break;
             case 280 or 300:
-                if (hasX || hasZ)
+                if (hasX || hasZ || hasOther)
                     TurnTo(MoveKind.Rapid, TurningTarget(words, s), line, s);
-                GoHome(hasX, hasZ, line, s);
+                if (words.ContainsKey('C') || words.ContainsKey('H'))
+                    lathe.TargetC = 0; // home of the C axis
+                GoHome(hasX, hasZ, line, s, words.ContainsKey('Y') || words.ContainsKey('V'));
                 break;
             case 700 or 710 or 720 or 730:
                 TurningRepeat(once, words, line, s);
@@ -495,12 +535,12 @@ public sealed partial class Interpreter
                 }
                 else if (lathe.Mode is not 0 and not Threading)
                 {
-                    if (hasX || hasZ)
+                    if (hasX || hasZ || hasOther)
                         TurningDrill(words, line, s);
                 }
                 else
                 {
-                    TurningMove(words, hasX, hasZ, line, s);
+                    TurningMove(words, hasX, hasZ, hasOther, line, s);
                 }
                 break;
         }
@@ -516,6 +556,8 @@ public sealed partial class Interpreter
                     break;
                 case 5 or 19:
                     s.Turn = SpindleTurn.Stopped;
+                    if (m == 19 && lathe.Haas && (words.TryGetValue('P', out var turned) || words.TryGetValue('R', out turned)))
+                        (lathe.TargetC, lathe.C) = (turned.Value, turned.Value); // M19: the spindle stops at an angle (Haas p. 440)
                     break;
                 case 98:
                     s.Call = SubprogramCall(words, line, s);
@@ -542,6 +584,7 @@ public sealed partial class Interpreter
     {
         lathe.Mode = 0;
         lathe.CycleX = lathe.CycleZ = lathe.DrillEnd = lathe.DrillR = lathe.DrillStart = null;
+        lathe.DrillPecks.Clear();
         lathe.CycleTaper = 0;
     }
 
@@ -575,6 +618,8 @@ public sealed partial class Interpreter
             return;
         if (tool != s.Tool || lathe.Comments.Count > 0)
             s.ToolChanges.Add(new ToolChange(line, tool, s.Moves.Count));
+        if (tool != s.Tool)
+            s.EndDriven();
         s.Tool = tool;
         if (block.Comment is { } own)
             lathe.Comments.Add(own);
@@ -637,10 +682,10 @@ public sealed partial class Interpreter
     }
 
     /// <summary>G28, G30 and G53: home is not known here, it is drawn outside everything the program does.</summary>
-    private static void GoHome(bool x, bool z, int line, State s)
+    private static void GoHome(bool x, bool z, int line, State s, bool y = false)
     {
         var lathe = s.Lathe!;
-        var home = Lathe.Point(z ? lathe.HomeZ - s.Shift.Z : s.Position.Z, x ? lathe.HomeX - s.Shift.X : s.Position.X);
+        var home = new Vec3(x ? lathe.HomeX - s.Shift.X : s.Position.X, y ? 0 : s.Position.Y, z ? lathe.HomeZ - s.Shift.Z : s.Position.Z);
         if (s.Moves.Count == 0)
             s.Position = home;
         else
@@ -691,7 +736,8 @@ public sealed partial class Interpreter
 
     /// <summary>C on a straight cut along one axis is a chamfer when the control has no C axis (parameter 3405).</summary>
     private static bool IsChamferC(Dictionary<char, Word> words, State s) =>
-        s.Motion == MotionLinear && s.Lathe!.Mode == 0 && !words.ContainsKey('H') && words['C'].Value != 0
+        s.Motion == MotionLinear && s.Lathe is { Mode: 0, Map: LatheMap.Machine } lathe && !words.ContainsKey('H') && words['C'].Value != 0
+        && !s.TurnsItself && (s.IsInsert || !lathe.Engaged)
         && (words.ContainsKey('X') || words.ContainsKey('U')) != (words.ContainsKey('Z') || words.ContainsKey('W'));
 
     /// <summary>
@@ -707,12 +753,12 @@ public sealed partial class Interpreter
         return Math.Min(360, Math.Abs(q.Value) * (q.HasDecimalPoint ? 1 : 0.001)) % 360;
     }
 
-    private void TurningMove(Dictionary<char, Word> words, bool hasX, bool hasZ, int line, State s)
+    private void TurningMove(Dictionary<char, Word> words, bool hasX, bool hasZ, bool hasOther, int line, State s)
     {
         var lathe = s.Lathe!;
         bool arc = s.Motion is MotionCw or MotionCcw && lathe.Mode == 0;
         bool angle = !arc && (words.TryGetValue(Lexer.CommaA, out var a) || words.TryGetValue('A', out a));
-        if (!hasX && !hasZ && !angle && !(arc && (words.ContainsKey('I') || words.ContainsKey('K'))))
+        if (!hasX && !hasZ && !hasOther && !angle && !(arc && (words.ContainsKey('I') || words.ContainsKey('J') || words.ContainsKey('K'))))
             return;
         if (lathe.Figure is { } figure && figure.StartPc >= 0 && s.Moves.Count == figure.FirstMove && !figure.TypeTwo)
         {
@@ -725,7 +771,11 @@ public sealed partial class Interpreter
             s.Error(line, "Feed move without a feed rate (F).");
         int before = s.Moves.Count;
         var from = s.Position;
-        if (arc)
+        if (arc && (s.Plane != Plane.ZX || lathe.Map == LatheMap.Cylinder))
+        {
+            DrivenArc(words, line, s);
+        }
+        else if (arc)
         {
             TurningArc(words, line, s);
         }
@@ -764,7 +814,7 @@ public sealed partial class Interpreter
             TurnTo(kind, target, line, s, lead: lead);
             lathe.StartAngle = 0;
         }
-        bool oneAxis = hasX != hasZ && s.Motion == MotionLinear && lathe.Mode == 0;
+        bool oneAxis = hasX != hasZ && s.Motion == MotionLinear && lathe.Mode == 0 && lathe.Map == LatheMap.Machine && (s.IsInsert || !lathe.Engaged);
         NoteCorner(CornerWord(words, oneAxis && hasX, oneAxis && hasZ, s), line, s, before);
     }
 
@@ -871,14 +921,14 @@ public sealed partial class Interpreter
             s.Position = end;
             return;
         }
-        var centre = Lathe.Point(cz, cx);
+        var centre = new Vec3(cx, start.Y, cz);
         if (centre.ApproximatelyEquals(start))
         {
             s.Error(line, "Arc centre coincides with the start point (zero radius).");
             s.Position = end;
             return;
         }
-        s.Add(kind, start, end, centre, line);
+        s.AddTurning(kind, start, end, centre, line);
         s.Position = end;
         s.Lathe!.AtHomeX = s.Lathe.AtHomeZ = false;
         var (r0, r1) = ArcMath.Radii(s.Moves[^1]);
@@ -1107,11 +1157,11 @@ public sealed partial class Interpreter
     private static void CutTurningCorners(State s, int first = 0)
     {
         for (int i = first; i < s.Moves.Count; i++)
-            s.Moves[i] = CutterCompensator.ToXy(s.Moves[i]);
+            s.Moves[i] = CutterCompensator.ToXy(s.Moves[i]) with { OwnPlane = s.Moves[i].Plane };
         CutCorners(s, first);
         for (int i = first; i < s.Moves.Count; i++)
         {
-            var move = CutterCompensator.FromXy(s.Moves[i], Plane.ZX);
+            var move = CutterCompensator.FromXy(s.Moves[i], s.Moves[i].OwnPlane ?? Plane.ZX) with { OwnPlane = null };
             // With G96 the feed is the mean over the diameters of a move: each piece at a corner has its own.
             if (move is { IsRapid: false, Turning: { SurfaceSpeed: > 0, FeedPerTurn: > 0, IsThread: false } motion })
                 move = move with { Feed = Lathe.MinuteFeed(motion, move.SpindleSpeed, move.Kind, move.Start, move.End, move.Center) };
@@ -1223,7 +1273,7 @@ public sealed partial class Interpreter
     private void TurningDrill(Dictionary<char, Word> words, int line, State s)
     {
         var lathe = s.Lathe!;
-        bool side = lathe.Mode is 870 or 875 or 876 or 880 or 890 && !lathe.Haas;
+        bool side = lathe.Haas ? HaasSideDrills.Contains(lathe.Mode) : FanucSideDrills.Contains(lathe.Mode);
         var target = TurningTarget(words, s);
         lathe.DrillStart ??= side ? s.Position.X : s.Position.Z;
         double start = lathe.DrillStart.Value;
@@ -1232,7 +1282,7 @@ public sealed partial class Interpreter
         if (words.TryGetValue('R', out var r))
         {
             // R is a distance from where the cycle starts (a radius value); a plane in Z on Haas, and in programs where the distance would go away from the hole.
-            double value = Length(r, s), level = start + value;
+            double value = side && lathe.Haas ? FromDiameter(r, s) : Length(r, s), level = start + value;
             double bottom = hasEnd ? given : lathe.DrillEnd ?? start;
             bool away = (level - start) * (bottom - start) < -1e-9;
             if (lathe.Haas || lathe.SystemB && !lathe.Incremental || away)
@@ -1257,15 +1307,27 @@ public sealed partial class Interpreter
         if (s.Feed <= 0)
             s.Error(line, "Feed move without a feed rate (F).");
         double other = side ? target.Z : target.X;
-        Vec3 At(double depth) => side ? Lathe.Point(other, depth) : Lathe.Point(depth, other);
+        Vec3 At(double depth) => side ? new Vec3(depth, target.Y, other) : new Vec3(other, target.Y, depth);
         var steps = new List<CycleStep> { CycleStep.Rapid(At(side ? s.Position.X : s.Position.Z)), CycleStep.Rapid(At(rLevel)) };
-        double peck = words.TryGetValue('Q', out var q) && lathe.Mode is not (840 or 880 or 1840) ? Math.Abs(FromThousandths(q, s)) : 0;
+        if (lathe.Haas)
+        {
+            // Each hole of a Haas has the pecks of the one before until others are given; on a Fanuc one without Q is drilled in one go (§4.3.1).
+            if (words.ContainsKey('I'))
+                lathe.DrillPecks.Remove('Q');
+            foreach (char letter in "QIJK")
+            {
+                if (words.TryGetValue(letter, out var word))
+                    lathe.DrillPecks[letter] = word;
+            }
+            words = new(words.Concat(lathe.DrillPecks.Where(p => !words.ContainsKey(p.Key))));
+        }
+        double peck = words.TryGetValue('Q', out var q) && lathe.Mode is not (840 or 880 or 1840 or 950 or 1860 or 1950 or 1960) ? Math.Abs(FromThousandths(q, s)) : 0;
         double way = Math.Abs(end - rLevel);
         int down = end < rLevel ? -1 : 1;
         bool full = lathe.Mode is 836 or 876 || lathe.Haas;
         // Haas: the first peck I gets smaller by J each time, down to K.
         double less = 0, least = peck;
-        bool shrinking = lathe.Haas && lathe.Mode == 830 && peck <= 0 && words.ContainsKey('I');
+        bool shrinking = lathe.Haas && lathe.Mode is 830 or 2430 && peck <= 0 && words.ContainsKey('I');
         if (shrinking)
         {
             double Peck(char letter) => words.TryGetValue(letter, out var w) ? Math.Abs(Length(w, s)) : 0;
@@ -1284,13 +1346,20 @@ public sealed partial class Interpreter
             }
         }
         steps.Add(CycleStep.Feed(At(end)));
-        bool feedOut = lathe.Mode is 840 or 850 or 880 or 890 or 1840;
+        bool feedOut = lathe.Mode is 840 or 850 or 880 or 890 or 1840 or 950 or 1860 or 1950 or 1960 or 2450 or 2490;
         steps.Add(feedOut ? CycleStep.Feed(At(rLevel)) : CycleStep.Rapid(At(rLevel)));
         if (!lathe.ReturnToR)
             steps.Add(CycleStep.Rapid(At(start)));
         int repeats = (!shrinking && words.TryGetValue('K', out var k)) || words.TryGetValue('L', out k) ? Math.Clamp((int)Math.Round(k.Value), 0, 9999) : 1;
         if (repeats > 0)
             RunSteps(steps, lathe.Mode, line, s);
+        // With H each time is as far round as the one before; without it they would all be the same hole.
+        double around = words.TryGetValue('H', out var h) && !lathe.SystemB || words.TryGetValue('C', out h) && lathe.Incremental ? Angle(h) : 0;
+        for (int i = 1; i < repeats && around != 0; i++)
+        {
+            lathe.TargetC = lathe.C + around;
+            RunSteps(steps, lathe.Mode, line, s);
+        }
         if (words.TryGetValue('P', out var dwell) && dwell.Value > 0)
             s.Dwell(dwell.HasDecimalPoint ? dwell.Value : dwell.Value / 1000, line);
     }

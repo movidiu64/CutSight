@@ -1480,7 +1480,7 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
             T($"{t.LineCount:N0} {t.LineCount:line|lines} · {t.Moves.Count:N0} {t.Moves.Count:move|moves}") + (t.InchUnits ? " · " + T("inch (G20)") : ""),
             T($"Feed {s.FeedLength * k:0.#} {u} · rapid {s.RapidLength * k:0.#} {u}"),
             T($"Estimated time {ToolpathTimeline.FormatDuration(s.EstimatedTime)} (no acceleration)"),
-            t.Bounds.IsEmpty ? T("No motion") : t.IsTurning ? T($"Size Ø {(2 * t.Bounds.Max.X * k).ToString(f, c)} · Z {(size.Z * k).ToString(f, c)} {u}")
+            t.Bounds.IsEmpty ? T("No motion") : t.IsTurning ? T($"Size Ø {(2 * new[] { t.Bounds.Max.X, t.Bounds.Max.Y, -t.Bounds.Min.X, -t.Bounds.Min.Y }.Max() * k).ToString(f, c)} · Z {(size.Z * k).ToString(f, c)} {u}")
                 : T($"Size X {(size.X * k).ToString(f, c)} · Y {(size.Y * k).ToString(f, c)} · Z {(size.Z * k).ToString(f, c)} {u}"),
             T($"{errors} {errors:error|errors} · {warnings} {warnings:warning|warnings}"))
             + (DescribeMachine(t) is { } machine ? Environment.NewLine + machine : "");
@@ -1524,7 +1524,7 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
                 : string.Format(CultureInfo.InvariantCulture, "  {0} R{1} {2}",
                     m.Compensation == CutterCompensation.Left ? "G41" : "G42", L(m.CompensationRadius),
                     programmed ? T("(programmed contour; the tool runs beside it)") : _toolpath.IsTurning ? T("(tool tip)") : T("(tool centre)"));
-            string P(Vec3 v) => _toolpath.IsTurning ? $"(X{L(2 * v.X)}, Z{L(v.Z)})" : $"({L(v.X)}, {L(v.Y)}, {L(v.Z)})";
+            string P(Vec3 v) => m.Driven is not null ? $"(Ø{L(2 * Math.Sqrt(v.X * v.X + v.Y * v.Y))}, C{Lathe.AngleOf(v).ToString("0.###", CultureInfo.InvariantCulture)}°, Z{L(v.Z)})" : _toolpath.IsTurning ? $"(X{L(2 * v.X)}, Z{L(v.Z)})" : $"({L(v.X)}, {L(v.Y)}, {L(v.Z)})";
             string tool = _toolpath.IsWireEdm ? _toolpath.WireRegister(m.Tool) : $"T{m.Tool}";
             string speed = m.IsRapid ? "" : "  " + (_toolpath.IsTurning ? FeedOf(m) : FormattableString.Invariant($"F{(_toolpath.InchUnits ? m.Feed / 25.4 : m.Feed):0.###}"));
             LocalText kind = m.Kind switch
@@ -1542,7 +1542,7 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
                 var (radius, endRadius) = ArcMath.Radii(m);
                 var (u, v, _) = ArcMath.InPlane(m.Center, m);
                 string axes = m.Plane.ToString();
-                string centre = _toolpath.IsTurning ? $"X{L(2 * m.Center.X)} Z{L(m.Center.Z)}" : $"{axes[0]}{L(u)} {axes[1]}{L(v)}";
+                string centre = m.Driven is not null ? P(m.Center) : _toolpath.IsTurning ? $"X{L(2 * m.Center.X)} Z{L(m.Center.Z)}" : $"{axes[0]}{L(u)} {axes[1]}{L(v)}";
                 double angle = Math.Abs(ArcMath.Sweep(m)) * 180 / Math.PI;
                 string sweep = angle.ToString("0.###", CultureInfo.InvariantCulture);
                 string geometry = $"{direction} {axes}  R{L(radius)}  Ø{L(2 * radius)}  {sweep}°  {T("Length")} {L(m.Length)} {UnitName}";

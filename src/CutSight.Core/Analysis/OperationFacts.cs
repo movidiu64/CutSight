@@ -121,14 +121,17 @@ public sealed record OperationFacts(IReadOnlyList<Fact> Tool, IReadOnlyList<Fact
         double unit = inch ? 1 / 25.4 : 1;
         if (toolpath.IsWireEdm)
         {
-            facts.Add(new("Feed", $"F{Span(cuts.Select(m => m.Feed * unit), "0.###")} {(inch ? "in/min" : "mm/min")}", cuts.Exists(m => m.EstimatedFeed)));
+            string feed = Span(cuts.Select(m => m.Feed * unit), "0.###");
+            bool assumed = cuts.Exists(m => m.EstimatedFeed);
+            facts.Add(inch ? new("Feed", $"F{feed} in/min", assumed) : new("Feed", $"F{feed} mm/min", assumed));
             return facts;
         }
 
         var constant = cuts.Where(m => m.Turning is { SurfaceSpeed: > 0 }).ToList();
         if (constant.Count > 0)
         {
-            facts.Add(new("Speed", $"G96 S{Span(constant.Select(m => m.Turning!.SurfaceSpeed / (inch ? 0.3048 : 1)), "0")} {(inch ? "ft/min" : "m/min")}"));
+            string surface = Span(constant.Select(m => m.Turning!.SurfaceSpeed / (inch ? 0.3048 : 1)), "0");
+            facts.Add(inch ? new("Speed", $"G96 S{surface} ft/min") : new("Speed", $"G96 S{surface} m/min"));
             if (constant.Select(m => m.Turning!.MaxSpeed).Max() is double most)
                 facts.Add(new("At most", $"S{most:0} rpm"));
             else
@@ -140,14 +143,23 @@ public sealed record OperationFacts(IReadOnlyList<Fact> Tool, IReadOnlyList<Fact
 
         var threads = cuts.Where(m => m.Turning is { IsThread: true }).ToList();
         if (threads.Count > 0)
-            facts.Add(new("Lead", $"{Span(threads.Select(m => m.Turning!.Lead * unit), "0.####")} {(inch ? "in" : "mm")}"));
+        {
+            string lead = Span(threads.Select(m => m.Turning!.Lead * unit), "0.####");
+            facts.Add(inch ? new("Lead", $"{lead} in") : new("Lead", $"{lead} mm"));
+        }
         var others = cuts.Except(threads).ToList();
         var perTurn = others.Where(m => m.Turning is { FeedPerTurn: > 0 }).Select(m => m.Turning!.FeedPerTurn * unit).ToList();
         var perMinute = others.Where(m => m.Turning is not { FeedPerTurn: > 0 }).Select(m => m.Feed * unit).Where(f => f > 0).ToList();
         if (perTurn.Count > 0)
-            facts.Add(new("Feed", $"F{Span(perTurn, "0.####")} {(inch ? "in/turn" : "mm/turn")}"));
+        {
+            string each = Span(perTurn, "0.####");
+            facts.Add(inch ? new("Feed", $"F{each} in/turn") : new("Feed", $"F{each} mm/turn"));
+        }
         if (perMinute.Count > 0)
-            facts.Add(new("Feed", $"F{Span(perMinute, "0.##")} {(inch ? "in/min" : "mm/min")}"));
+        {
+            string feed = Span(perMinute, "0.##");
+            facts.Add(inch ? new("Feed", $"F{feed} in/min") : new("Feed", $"F{feed} mm/min"));
+        }
 
         double lowest = cuts.Min(m => Math.Min(m.Start.Z, m.End.Z));
         facts.Add(new(toolpath.IsTurning ? "Furthest Z" : "Lowest Z", $"Z{lowest * unit:0.####}"));

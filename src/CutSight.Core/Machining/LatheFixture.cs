@@ -132,6 +132,9 @@ public static class LatheFixtureCheck
                 continue;
             bool noTail = toolpath.ModeOf(move) is { TailstockBack: true };
             var parts = TurnedStock.PartsOf(toolpath.ToolFor(move));
+            // A driven tool across the axis reaches outwards, not along Z.
+            if (move.Driven is { Radial: true })
+                parts = [.. parts.Select(p => ((IReadOnlyList<TurnPoint>)[.. p.Shape.Select(q => new TurnPoint(q.R, q.Z)).Reverse()], p.Part))];
             var (depth, part, isTail) = Deepest(move, parts, 0, 1, noTail, met);
             if (depth > 0)
             {
@@ -169,7 +172,7 @@ public static class LatheFixtureCheck
             (double Depth, ToolPart Part, bool Tail) deepest = default;
             foreach (var (shape, part) in parts)
             {
-                foreach (var swept in TurnedSimulation.Sweeps(move, shape, from, to))
+                foreach (var swept in move.Driven is null ? TurnedSimulation.Sweeps(move, shape, from, to) : Round(move, shape, from, to))
                 {
                     foreach (var (outline, k, tail) in solids)
                     {
@@ -186,6 +189,18 @@ public static class LatheFixtureCheck
             }
             return deepest;
         }
+    }
+
+    /// <summary>The chuck is the same all round: of a driven tool counts how far out it is, wherever it stands about the axis.</summary>
+    private static IEnumerable<IReadOnlyList<TurnPoint>> Round(Move move, IReadOnlyList<TurnPoint> shape, double from, double to)
+    {
+        int pieces = (int)Math.Clamp(Math.Ceiling(move.Length * (to - from) / 2), 1, 64);
+        Vec3 At(int i)
+        {
+            var p = ToolpathTimeline.PointAt(move, from + (to - from) * i / pieces);
+            return Lathe.Point(p.Z, Math.Sqrt(p.X * p.X + p.Y * p.Y));
+        }
+        return Enumerable.Range(0, pieces).Select(i => TurnedStock.Sweep(shape, At(i), At(i + 1)));
     }
 
     /// <summary>How deep two convex outlines stand in each other: the shortest way out; 0 when they are apart.</summary>

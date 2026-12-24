@@ -20,7 +20,10 @@ point that the program gives. The codes are those of G code system A; system B i
 | ,A in a G01 block | Angle of the line, instead of X or Z; two such lines meet where they cross (p. 136) | Simulated | ✅ |
 | G04 | Dwell: X or U in seconds, P in ms | Simulated | ✅ |
 | G10 | Set offsets: L2 / L20 work, P with X Z R Q a tool (P10001 and above the geometry) | Work offsets, the nose radius R and the tip direction Q; the lengths of the tools stay on the machine | ⚠️ |
-| G12.1 / G13.1, G07.1, G17 / G19 | Polar and cylindrical interpolation, other planes: driven tools with C and Y | Left out with a message | ❌ |
+| C, H, Y | C turns the part to an angle, H by an angle; Y moves a driven tool beside the axis | Simulated: the part stands still in the view and the tool goes round it | ✅ |
+| G07.1 | Cylindrical interpolation: `G07.1 C30.` from here on C runs round a cylinder of radius 30, flat as on a drawing; `G07.1 C0` ends it | Simulated as programs have it, with Z and C as the plane; also G107 | 🔸 |
+| G12.1 / G13.1 | Polar interpolation on / off: X and C are the two axes of the face, as on a mill (p. 16); also G112 / G113 | Simulated. Whether X is a radius or a diameter there depends on the machine: from the arcs, from `(CUTSIGHT POLAR DIAMETER)`, otherwise a radius (p. 17) with a message | ⚠️ |
+| G17 / G19 | The planes X/Y on the face and Y/Z on the side, for driven tools with Y | Simulated | ✅ |
 | G18 | ZX plane, the plane of a lathe | Simulated | ✅ |
 | G20 / G21 | Inch / mm | Simulated | ✅ |
 | G28 / G30 | Return to the reference position through the point given; U0 W0 goes straight there | Home is drawn outside all that the program does | ⚠️ |
@@ -44,8 +47,8 @@ point that the program gives. The codes are those of G code system A; system B i
 | G75 | Pecking along X, for grooves: P peck, Q step in Z, R retract (p. 80) | Simulated | ✅ |
 | G76 | Threading in several cuts, on one flank: P finishing cuts, run-out and angle, Q least cut, R finishing cut; then P height, Q first cut, R cone, F lead (p. 82) | Simulated, also written in one block (K, D, A) | ✅ |
 | G80 | Drilling cycle off | Simulated | ✅ |
-| G83 / G87 | Drilling along Z / X, in pecks with Q; R is the distance from the start (p. 93) | Simulated; an R that would go away from the hole is read as a position, with a message | ✅ |
-| G84 / G88 | Tapping along Z / X (p. 97) | Simulated | ✅ |
+| G83 / G87 | Drilling along Z / X, in pecks with Q; R is the distance from the start (p. 93); with C each block is a hole, K repeats it | Simulated, also with driven tools; an R that would go away from the hole is read as a position, with a message | ✅ |
+| G84 / G88 | Tapping along Z / X (p. 97) | Simulated, also with driven tools | ✅ |
 | G85 / G89 | Boring along Z / X, out at feed | Simulated | ✅ |
 | G81, G82, G86 | Drilling as on a mill, in the other program format | Simulated | 🔸 |
 | G77 / G78 / G79 | System B: the turning, threading and facing cycles (G90, G92, G94 of system A) | Simulated | ✅ |

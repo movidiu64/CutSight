@@ -41,6 +41,20 @@ Suportul dă unghiul plăcuței și, cu el, cât de abrupt poate coborî conturu
 
 Direcția vârfului (`TIP3`) se deduce din felul sculei și se poate da și ea. G41 și G42 folosesc raza la vârf; traseul corectat se desenează lângă cel programat.
 
+## Scule antrenate
+
+Frezele și burghiele care se învârt în capul revolver lucrează pe fața piesei sau pe lateralul ei, cu C și Y. În vedere piesa stă pe loc și scula merge în jurul ei; în bara de jos sunt X, Y, Z și C așa cum le arată mașina. Ce taie ele se scoate din piesă: găuri, fețe plane, canale, canale de pană.
+
+| În comentariu | Scula |
+|---|---|
+| `T7 D8 RADIAL` | O freză de 8 mm care stă de-a curmezișul axului, pe X |
+| `T3 D12 AXIAL` | Una care stă în lungul axului, pentru față |
+| `T9 D5 DRILL RADIAL` | Un burghiu pentru lateralul piesei |
+
+Fără `RADIAL` sau `AXIAL`, planul, ciclul de găurire sau prima intrare în piesă arată cum stă scula, iar un mesaj spune când a trebuit dedus.
+
+Între `G12.1` și `G13.1`, un Fanuc are X ca rază sau ca diametru, cum l-a reglat producătorul mașinii. CutSight află asta din arcele programului. Când ele nu spun nimic, ia raza și avertizează: scrie `(CUTSIGHT POLAR DIAMETER)` dacă mașina ta e reglată invers. Programul exemplu `turn-driven-tools-fanuc.nc` le arată pe toate.
+
 ## Universalul și păpușa mobilă
 
 În setarea semifabricatului, **Universal și păpușă…**, sau:
@@ -63,7 +77,7 @@ Bacurile se termină la Z-85, ies 30 mm din universal și au 110 mm peste ele. P
 
 ## Măsurarea
 
-**Măsoară** vorbește în diametre. Pe **program**, o linie paralelă cu axa își dă Ø și lungimea, un con unghiurile, un arc raza. Pe **semifabricat**, fă clic pe un cilindru, o față, un con sau un colț al piesei terminate, apoi pe încă unul pentru distanța dintre ele.
+**Măsoară** vorbește în diametre. Pe **program**, o linie paralelă cu axa își dă Ø și lungimea, un con unghiurile, un arc raza. Pe **semifabricat**, fă clic pe un cilindru, o față, un con sau un colț al piesei terminate, apoi pe încă unul pentru distanța dintre ele. O gaură făcută cu o sculă antrenată își dă Ø, cercul pe care stă și unghiul; doi pereți ai unui canal îi dau lățimea, iar două fețe plane, mărimea peste ele.
 
 **Fișa de reglaj** are piesa în semisecțiune, cu ce o ține, plăcuțele, turațiile cu G96 și limita lor, și o listă cu diametrele finite, cu loc pentru ce ai măsurat.
 
@@ -75,4 +89,4 @@ Filetele rămân gri, fiindcă un model are de obicei un cilindru simplu acolo, 
 
 ## Încă nu
 
-Sculele antrenate cu C și Y, al doilea arbore și al doilea cap revolver sunt lăsate deoparte, cu un mesaj. Tabelele [Fanuc](../../controls/fanuc-lathe/) și [Haas](../../controls/haas-lathe/) spun ce se face cu fiecare cod.
+Al doilea arbore și al doilea cap revolver sunt lăsate deoparte, cu un mesaj. Compararea vede doar ce s-a strunjit, nu și ce taie sculele antrenate. Tabelele [Fanuc](../../controls/fanuc-lathe/) și [Haas](../../controls/haas-lathe/) spun ce se face cu fiecare cod.

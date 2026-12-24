@@ -41,6 +41,20 @@ The holder sets the angle of the insert, and with it how steeply the contour can
 
 The direction of the tip (`TIP3`) is worked out from the kind of tool and can be given too. G41 and G42 use the nose radius; the corrected path is drawn beside the programmed one.
 
+## Driven tools
+
+Mills and drills that turn in the turret work on the face of the part or on its side, with C and Y. In the view the part stands still and the tool goes round it; the readout shows X, Y, Z and C as the machine has them. What they cut is taken out of the part: holes, flats, slots, keyways.
+
+| In the comment | Tool |
+|---|---|
+| `T7 D8 RADIAL` | An end mill of 8 mm that stands across the spindle, along X |
+| `T3 D12 AXIAL` | One that stands along the spindle, for the face |
+| `T9 D5 DRILL RADIAL` | A drill for the side of the part |
+
+Without `RADIAL` or `AXIAL`, the plane, the drilling cycle or the first cut into the part tells how the tool stands, and a message says so when it had to be worked out.
+
+Between `G12.1` and `G13.1` a Fanuc has X as a radius or as a diameter, as the maker has set it. CutSight finds it from the arcs of the program. When they do not tell, it takes a radius and warns: write `(CUTSIGHT POLAR DIAMETER)` if your machine is the other way. The sample `turn-driven-tools-fanuc.nc` shows all of this.
+
 ## Chuck and tailstock
 
 In the stock setup, **Chuck and tailstock…**, or:
@@ -63,7 +77,7 @@ The jaws end at Z-85, stand 30 mm out of the chuck and are 110 mm over their out
 
 ## Measure
 
-**Measure** speaks in diameters. On the **program**, a line parallel to the axis gives its Ø and length, a cone its angles, an arc its radius. On the **stock**, click a cylinder, a face, a cone or a corner of the finished part, then a second one for the distance between them.
+**Measure** speaks in diameters. On the **program**, a line parallel to the axis gives its Ø and length, a cone its angles, an arc its radius. On the **stock**, click a cylinder, a face, a cone or a corner of the finished part, then a second one for the distance between them. A hole of a driven tool gives its Ø, the circle it lies on and its angle; two walls of a slot give its width, two flats the size across them.
 
 The **setup sheet** has the part in half section with what holds it, the inserts, the speeds with G96 and its limit, and a list of the finished diameters with room to write what you measured.
 
@@ -75,4 +89,4 @@ Threads stay grey, because a model usually has a plain cylinder there, and so do
 
 ## Not yet
 
-Driven tools with C and Y, a second spindle and a second turret are left out, with a message. The tables of [Fanuc](../../controls/fanuc-lathe/) and [Haas](../../controls/haas-lathe/) say what is done with each code.
+A second spindle and a second turret are left out, with a message. Compare sees only what was turned, not what driven tools cut. The tables of [Fanuc](../../controls/fanuc-lathe/) and [Haas](../../controls/haas-lathe/) say what is done with each code.

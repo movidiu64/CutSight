@@ -226,12 +226,14 @@ public sealed class TurnedSurface
         }
         return null;
 
-        bool Solid(Vec3 p) => stock.SolidAt(p.Z, Math.Sqrt(p.X * p.X + p.Y * p.Y));
+        bool Solid(Vec3 p) => stock.SolidAt(p);
 
         // The edge of the rings nearest to the place, or the wall that faces the ray.
         int CutBy(Vec3 hit, Vec3 before)
         {
             double r = Math.Sqrt(hit.X * hit.X + hit.Y * hit.Y);
+            if (stock.Milled?.At(before) is { } span)
+                return Math.Abs(span.High - r) < Math.Abs(span.Low - r) ? span.HighBy : span.LowBy;
             int slice = Math.Clamp((int)Math.Round((hit.Z - stock.Bar.Min.Z) / stock.Step), 0, stock.Slices - 1);
             int there = Math.Clamp((int)Math.Round((before.Z - stock.Bar.Min.Z) / stock.Step), 0, stock.Slices - 1);
             double best = double.PositiveInfinity;
