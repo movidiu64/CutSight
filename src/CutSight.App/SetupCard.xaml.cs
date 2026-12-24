@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Windows;
 using System.Windows.Controls;
+using CutSight.Core.Toolpaths;
 
 namespace CutSight.App;
 
@@ -23,6 +24,25 @@ public partial class SetupCard : UserControl
         ErrorText.Visibility = Visibility.Collapsed;
     }
 
+    /// <summary>Only what a program of this kind takes; all of it when none is open.</summary>
+    internal void ShowFor(ToolUse? use)
+    {
+        bool lathe = use == ToolUse.Turning;
+        WirePanel.Visibility = Shown(use is null or ToolUse.Wire);
+        HaasDiameterCheck.Visibility = Shown(use is null or ToolUse.Milling);
+        WriteCheck.Visibility = Shown(!lathe);
+        WrittenText.Visibility = Shown(lathe);
+        WorkX.Text = lathe ? "X Ø" : "X";
+        WorkY.Visibility = Shown(!lathe);
+        foreach (var (_, _, y, _) in WorkFields())
+            y.Visibility = Shown(!lathe);
+        WorkYColumn.Width = lathe ? new GridLength(0) : new GridLength(1, GridUnitType.Star);
+        WorkYGap.Width = new GridLength(lathe ? 0 : 6);
+        CornersTitle.Text = lathe ? T("Nose radius compensation (G41 / G42)") : use == ToolUse.Wire ? T("Wire compensation (G41 / G42)") : T("Cutter compensation (G41 / G42)");
+
+        static Visibility Shown(bool shown) => shown ? Visibility.Visible : Visibility.Collapsed;
+    }
+
     internal IEnumerable<(int Code, TextBox X, TextBox Y, TextBox Z)> WorkFields() =>
         Enumerable.Range(54, 6).Select(code => (code, (TextBox)FindName($"WorkX{code}"), (TextBox)FindName($"WorkY{code}"), (TextBox)FindName($"WorkZ{code}")));
 
@@ -40,6 +60,8 @@ public partial class SetupCard : UserControl
     {
         foreach (var (_, x, y, z) in WorkFields())
             x.Text = y.Text = z.Text = "";
+        if (WirePanel.Visibility != Visibility.Visible)
+            return;
         WireDiameterBox.Text = "";
         WireGapBox.Text = "0";
         WireFeedBox.Text = "3";

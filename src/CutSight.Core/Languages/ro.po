@@ -3186,6 +3186,12 @@ msgstr "electroeroziune cu fir aici, frezare acolo"
 msgid "milling here, wire EDM there"
 msgstr "frezare aici, electroeroziune cu fir acolo"
 
+msgid "turning here, milling there"
+msgstr "strunjire aici, frezare acolo"
+
+msgid "milling here, turning there"
+msgstr "frezare aici, strunjire acolo"
+
 msgid "order {0} → {1}"
 msgstr "ordinea {0} → {1}"
 
@@ -3219,11 +3225,23 @@ msgstr "corecția {0:0.####} → {1:0.####} {2}"
 msgid "lowest Z {0:0.###} → {1:0.###}"
 msgstr "cel mai jos Z {0:0.###} → {1:0.###}"
 
+msgid "largest Ø {0:0.###} → {1:0.###}"
+msgstr "cel mai mare Ø {0:0.###} → {1:0.###}"
+
+msgid "smallest Ø {0:0.###} → {1:0.###}"
+msgstr "cel mai mic Ø {0:0.###} → {1:0.###}"
+
 msgid "F {0} → {1}"
 msgstr "F {0} → {1}"
 
 msgid "S {0} → {1}"
 msgstr "S {0} → {1}"
+
+msgid "G96 S {0} → {1} m/min"
+msgstr "G96 S {0} → {1} m/min"
+
+msgid "offset number {0} → {1}"
+msgstr "numărul corecției {0} → {1}"
 
 msgid "to the fixture {0:0.0##} → {1:0.0##} {2}"
 msgstr "până la dispozitiv {0:0.0##} → {1:0.0##} {2}"
@@ -3579,6 +3597,9 @@ msgstr "firul până la {0:0.###}°"
 msgid "a work offset takes X, Y and Z once, e.g. G55 X100 Y0 Z0 or G54.1 P2 X100"
 msgstr "o origine de piesă primește X, Y și Z câte o dată, de exemplu G55 X100 Y0 Z0 sau G54.1 P2 X100"
 
+msgid "a work offset of a lathe takes X (a diameter) and Z, e.g. G55 X0 Z-100"
+msgstr "o origine de strung primește X (un diametru) și Z, de ex. G55 X0 Z-100"
+
 msgid "{0} at X{1:0.###} Y{2:0.###} Z{3:0.###} mm"
 msgstr "{0} la X{1:0.###} Y{2:0.###} Z{3:0.###} mm"
 
@@ -3638,9 +3659,6 @@ msgstr "Șterge tot"
 msgid "As on the machine (machine coordinates of each zero). Only the differences matter: the view is in G54. G10 L2 in the program wins."
 msgstr "Ca la mașină (coordonatele mașină ale fiecărui zero). Contează numai diferențele: fereastra este în G54. G10 L2 din program are prioritate."
 
-msgid "Cutter compensation (G41 / G42)"
-msgstr "Compensarea razei (G41 / G42)"
-
 msgid "How the tool goes round outside corners. The part is the same; straight moves take the tool further out (Fanuc's default)."
 msgstr "Cum ocolește scula colțurile exterioare. Piesa este aceeași; mișcările drepte duc scula mai în afară (așa vine Fanuc din fabrică)."
 
@@ -3676,6 +3694,17 @@ msgstr "Viteze cunoscute, dacă sunt. P3 F2: media la 3 treceri. C001 F2.5 (Fanu
 
 msgid "Several can be given: P1 F4  P2 F2.5  P3 F2. Contours and conditions that are not here use the feed above."
 msgstr "Pot fi mai multe: P1 F4  P2 F2.5  P3 F2. Contururile și condițiile care nu sunt aici folosesc avansul de mai sus."
+
+# ---- SetupCard.xaml.cs
+
+msgid "Nose radius compensation (G41 / G42)"
+msgstr "Compensarea razei la vârf (G41 / G42)"
+
+msgid "Wire compensation (G41 / G42)"
+msgstr "Compensarea firului (G41 / G42)"
+
+msgid "Cutter compensation (G41 / G42)"
+msgstr "Compensarea razei (G41 / G42)"
 
 # ---- SetupSheet.Turning.cs
 
@@ -4643,6 +4672,9 @@ msgstr "G76 are nevoie de înălțimea filetului (P), adâncimea primei treceri 
 msgid "G76 starts inside the material of the thread: the start point is not clear of its crest."
 msgstr "G76 pornește din materialul filetului: punctul de start nu este în afara vârfului filetului."
 
+msgid "The finish allowance of threads (Setting 289, 86 on older controls) and the least cut (Setting 99) of the machine are not known: the cuts of G76 are drawn without an allowance and with at least 0.0254 mm, as Setting 99 is at first."
+msgstr "Adaosul de finisare la filete (Setting 289, 86 la comenzile mai vechi) și cea mai mică trecere (Setting 99) ale mașinii nu se cunosc: trecerile lui G76 sunt desenate fără adaos și cu cel puțin 0.0254 mm, cum vine Setting 99 din fabrică."
+
 msgid "R{0:0.###} of the drilling cycle is read as a position: as a distance from the start point (Fanuc) it would go away from the hole."
 msgstr "R{0:0.###} al ciclului de găurire se citește ca poziție: ca distanță de la punctul de start (Fanuc) s-ar îndepărta de gaură."
 
@@ -4860,6 +4892,12 @@ msgstr "Piesă cu care se compară"
 msgid "The part could not be read: {0}"
 msgstr "Piesa nu a putut fi citită: {0}"
 
+msgid "It is not a program for a lathe."
+msgstr "Nu este un program de strung."
+
+msgid "It is a program for a lathe."
+msgstr "Este un program de strung."
+
 msgid "There are no moves in it."
 msgstr "Nu are nicio mișcare."
 
@@ -4869,29 +4907,44 @@ msgstr "Are {0} {1:eroare|erori|de erori}: deschide-l ca să le vezi."
 msgid "The program could not be read: {0}"
 msgstr "Programul nu a putut fi citit: {0}"
 
+msgid "The part is not in the bar. It is turned about Z, with its zero where the program has it."
+msgstr "Piesa nu este în bară. Axa ei trebuie să fie Z, cu zero acolo unde îl are programul."
+
+msgid "(max {0:0.###} {1} at Ø{2:0.##} Z{3:0.##})"
+msgstr "(max {0:0.###} {1} la Ø{2:0.##} Z{3:0.##})"
+
+msgid "in tolerance"
+msgstr "în toleranță"
+
+msgid "the same"
+msgstr "la fel"
+
+msgid "gouged"
+msgstr "tăiat prea mult"
+
+msgid "cut deeper here"
+msgstr "tăiat mai adânc aici"
+
+msgid "left"
+msgstr "rămas"
+
+msgid "left higher here"
+msgstr "rămas mai sus aici"
+
+msgid "Measured square to the surface, outside and inside: the part in program coordinates, turned about Z. Threads and the bar behind the part are not compared."
+msgstr "Măsurat perpendicular pe suprafață, la exterior și la interior: piesa în coordonatele programului, cu axa pe Z. Filetele și bara din spatele piesei nu se compară."
+
+msgid "The part is not the same all round: its largest circle is compared, as a lathe leaves it."
+msgstr "Piesa nu este la fel de jur împrejur: se compară cercul ei cel mai mare, cum îl lasă strungul."
+
+msgid "The part of this program against the one {0} leaves, both cut from this program's bar with the same zero, measured square to the surface."
+msgstr "Piesa acestui program față de cea pe care o lasă {0}, ambele tăiate din bara acestui program, cu același zero, măsurat perpendicular pe suprafață."
+
 msgid "Cutting the stock with {0}…"
 msgstr "Se taie semifabricatul cu {0}…"
 
 msgid "(max {0:0.###} {1} at X{2:0.##} Y{3:0.##})"
 msgstr "(max {0:0.###} {1} la X{2:0.##} Y{3:0.##})"
-
-msgid "the same"
-msgstr "la fel"
-
-msgid "in tolerance"
-msgstr "în toleranță"
-
-msgid "cut deeper here"
-msgstr "tăiat mai adânc aici"
-
-msgid "gouged"
-msgstr "tăiat prea mult"
-
-msgid "left higher here"
-msgstr "rămas mai sus aici"
-
-msgid "left"
-msgstr "rămas"
 
 msgid "The stock of this program against the one {0} leaves, both cut from this program's stock with the same zero. Walls are compared to within a grid cell ({1:0.###} {2})."
 msgstr "Semifabricatul lăsat de acest program față de cel lăsat de {0}, amândouă tăiate din semifabricatul acestui program, cu același zero. Pereții se compară cu precizia unei celule ({1:0.###} {2})."
@@ -6788,11 +6841,11 @@ msgstr "Canelare sau găurire pe Z, cu retrageri: K trecerea, I pasul pe X, D de
 msgid "Pecking along X: I peck, K step in Z, D relief"
 msgstr "Canelare pe X, cu retrageri: I trecerea, K pasul pe Z, D degajarea"
 
-msgid "Threading in several cuts: K height, D first cut, A angle, I cone, F lead"
-msgstr "Filetare din mai multe treceri: K înălțimea, D prima trecere, A unghiul, I conul, F pasul"
+msgid "Threading in several cuts: K height, D first cut, A angle (0 without it), I cone, F lead, P1–P4 how the cuts go: on one flank or on both in turn, with equal chips or equal depths"
+msgstr "Filetare din mai multe treceri: K înălțimea, D prima trecere, A unghiul (0 fără el), I conul, F pasul, P1–P4 cum merg trecerile: pe un flanc sau pe amândouă pe rând, cu așchii egale sau adâncimi egale"
 
-msgid "simulated with the cuts on one flank (P1); the other ways of P are not"
-msgstr "simulat cu trecerile pe un flanc (P1); celelalte moduri P nu"
+msgid "simulated; without the finish allowance of Setting 289 (86 on older controls), which is not in the program, and P1 when P is missing (Setting 232)"
+msgstr "simulat; fără adaosul de finisare din Setting 289 (86 la comenzile mai vechi), care nu este în program, și cu P1 când lipsește P (Setting 232)"
 
 msgid "Drilling; R is a position in Z"
 msgstr "Găurire; R este o poziție pe Z"

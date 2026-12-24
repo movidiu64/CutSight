@@ -1367,7 +1367,7 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
     /// </summary>
     private void UseViewOf(Toolpath toolpath)
     {
-        CompareButton.IsEnabled = PieceButton.IsEnabled = !toolpath.IsTurning;
+        PieceButton.IsEnabled = !toolpath.IsTurning;
         if (_camera.Lathe == toolpath.IsTurning)
             return;
         SectionButton.IsChecked = toolpath.IsTurning; // a part is seen best with a quarter cut away

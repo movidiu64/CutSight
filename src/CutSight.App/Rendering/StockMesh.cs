@@ -111,7 +111,10 @@ internal sealed class StockMesh(Heightmap map, Vec3 origin, Rgb stock, Rgb[] ope
         return deepest < -tolerance ? CompareColour(deepest) : stock;
     }
 
-    private Rgb CompareColour(double deviation)
+    private Rgb CompareColour(double deviation) => CompareColour(deviation, tolerance);
+
+    /// <summary>The colour of a place that has too much material (more than zero) or too little.</summary>
+    internal static Rgb CompareColour(double deviation, double tolerance)
     {
         if (Math.Abs(deviation) <= tolerance)
             return InTolerance;

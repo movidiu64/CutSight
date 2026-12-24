@@ -288,6 +288,29 @@ public static class Measurements
         };
     }
 
+    /// <summary>The same for a turned part: shares of its surface, and places by their diameter and Z.</summary>
+    public static JsonObject Comparison(TurnedComparison result, TurnedReference with, double tolerance, double step)
+    {
+        double Percent(double surface) => result.Surface <= 0 ? 0 : 100 * surface / result.Surface;
+        static JsonObject? Worst(double off, TurnPoint? at) => at is not { } p ? null
+            : new JsonObject { ["mm"] = Number(off, 3), ["diameter"] = Number(2 * p.R, 3), ["z"] = Number(p.Z, 3) };
+        var answer = new JsonObject
+        {
+            ["toleranceMm"] = Number(tolerance),
+            ["inTolerancePercent"] = Number(Percent(result.Same), 2),
+            ["cutTooDeepPercent"] = Number(Percent(result.TooDeep), 2),
+            ["materialLeftPercent"] = Number(Percent(result.Left), 2),
+            ["deepestCut"] = Worst(result.Deepest, result.DeepestAt),
+            ["mostLeft"] = Worst(result.Most, result.MostAt),
+            ["sliceMm"] = Number(step),
+        };
+        if (with.IsPart)
+            answer["notCompared"] = "threads, and the bar behind the part";
+        if (!with.IsRound)
+            answer["notRound"] = "the part is not the same all round: its largest circle is compared";
+        return answer;
+    }
+
     /// <summary>What changed from another program to the one shown, by tool; "look" where it is deeper, faster or nearer to the fixture.</summary>
     public static JsonArray Changes(IReadOnlyList<ToolChanges> tools) => new([.. tools.Select(t => (JsonNode)new JsonObject
     {

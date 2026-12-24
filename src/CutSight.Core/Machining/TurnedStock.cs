@@ -53,6 +53,13 @@ public sealed class TurnedStock
         (_low, _high) = (new double[_rings.Length], new double[_rings.Length]);
     }
 
+    /// <summary>Other material in the slices of the same bar.</summary>
+    internal TurnedStock(TurnedStock like, TurnedRing[][] rings) : this(like)
+    {
+        _rings = rings;
+        Array.Fill(_lastBy, -1);
+    }
+
     public StockBox Bar { get; }
 
     /// <summary>From one slice to the next, mm.</summary>

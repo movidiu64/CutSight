@@ -46,6 +46,7 @@ Order: 3-axis milling first, then wire EDM in 2 and 4 axes, then turning. Small 
 
 - ✅ Load the part (STL). Still to do: STEP through an Open CASCADE converter.
 - ✅ Simulated stock against the part from above (Z-map): gouge / in tolerance / material left, with a user tolerance. Still to do: undercuts and side walls.
+- ✅ A turned part against a model or another program, square to its surface: outside, bores, grooves and undercuts.
 
 ## F5 – Wire EDM, 2 axes
 

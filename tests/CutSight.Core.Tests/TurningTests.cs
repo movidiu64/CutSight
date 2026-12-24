@@ -448,6 +448,16 @@ public class TurningTests
     }
 
     [Fact]
+    public void A_work_offset_in_a_comment_has_X_as_a_diameter()
+    {
+        const string program = "(CUTSIGHT G55 X4 Z-50)\n(T0101 CNMG120408)\nG54\nT0101\nG97 S500 M3\nG0 X40. Z2.\nG55\nG1 X40. Z-20. F0.2\n";
+        var path = Run(program);
+        Assert.Equal((-70, 22), At(path.Moves[^1].End));
+        Assert.Contains(Editing.SettingsComments.All(path.Settings!, inch: false), c => c.Text == "G55 X4 Z-50");
+        Tells(Run(program.Replace("X4 Z", "X4 Y0 Z")), DiagnosticSeverity.Warning, "takes X (a diameter) and Z");
+    }
+
+    [Fact]
     public void New_block_numbers_keep_the_figure_of_a_cycle()
     {
         string program = "T0101\nG97 S1000 M3\nG0 X42. Z2.\n" + Shaft + "G70 P10 Q20\nM30\n";
