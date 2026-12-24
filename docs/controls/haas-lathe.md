@@ -10,7 +10,7 @@ or was checked in its manual, is listed.
 |---|---|---|---|
 | G01 | Straight line at feed; I or K a chamfer at its end, R a round, A the angle of the line | Simulated | ✅ |
 | G04 | Dwell: P with a point in seconds, without a point in ms (p. 331) | Simulated | ✅ |
-| G32 | Threading at the lead F (p. 339) | Simulated | ✅ |
+| G32 | Threading at the lead F; Q is the angle at which it starts, for threads with several starts (p. 339) | Simulated | ✅ |
 | G40 / G41 / G42 | Tool nose compensation (p. 341) | Simulated as on Fanuc | ✅ |
 | G50 | With S the highest spindle speed for G96 (p. 349) | Simulated | ✅ |
 | G53 | Machine coordinates, this block (p. 350) | Drawn as a move home | ⚠️ |
@@ -21,7 +21,7 @@ or was checked in its manual, is listed.
 | G73 | Repeats the figure P–Q, nearer each time: I and K how far off, D how often (p. 363) | Simulated | ✅ |
 | G74 | Pecking along Z: K peck, I step in X, D relief (p. 365) | Simulated | ✅ |
 | G75 | Pecking along X: I peck, K step in Z, D relief (p. 368) | Simulated | ✅ |
-| G76 | Threading in several cuts: K height, D first cut, A angle (0 without it), I cone, F lead, P1–P4 how the cuts go: on one flank or on both in turn, with equal chips or equal depths (p. 371) | Simulated; without the finish allowance of Setting 289 (86 on older controls), which is not in the program, and P1 when P is missing (Setting 232) | ✅ |
+| G76 | Threading in several cuts: K height, D first cut, A angle (0 without it), I cone, F lead, Q start angle, P1–P4 how the cuts go: on one flank or on both in turn, with equal chips or equal depths (p. 371) | Simulated; without the finish allowance of Setting 289 (86 on older controls), which is not in the program, and P1 when P is missing (Setting 232) | ✅ |
 | G80 | Drilling cycle off (p. 374) | Simulated | ✅ |
 | G81 | Drilling; R is a position in Z (p. 375) | Simulated | ✅ |
 | G82 | Drilling with dwell P (p. 375) | Simulated | ✅ |

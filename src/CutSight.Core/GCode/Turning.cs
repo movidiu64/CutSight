@@ -98,6 +98,12 @@ public sealed partial class Interpreter
         /// <summary>The lead of the move being added; 0 when it is no thread.</summary>
         public double Lead { get; set; }
 
+        /// <summary>G34 K, mm per turn; 0 with G32.</summary>
+        public double LeadChange { get; set; }
+
+        /// <summary>Q of the threading block that is read, degrees: it holds for that block only.</summary>
+        public double StartAngle { get; set; }
+
         /// <summary>The last motion added, used again while nothing changes.</summary>
         public TurningMotion? Motion { get; set; }
     }
@@ -133,7 +139,11 @@ public sealed partial class Interpreter
         {
             int offset = ActiveD ?? 0;
             var motion = new TurningMotion(lathe.SurfaceSpeedOn ? lathe.SurfaceSpeed : 0, lathe.MaxSpeed, FeedMode == FeedPerRevolution ? Feed : 0,
-                lathe.Lead, offset, lathe.Tips.TryGetValue(offset, out int tip) ? tip : null, _options.TurningMachine?.Spindle);
+                lathe.Lead, offset, lathe.Tips.TryGetValue(offset, out int tip) ? tip : null, _options.TurningMachine?.Spindle)
+            {
+                LeadChange = lathe.Lead > 0 ? lathe.LeadChange : 0,
+                StartAngle = lathe.Lead > 0 ? lathe.StartAngle : 0,
+            };
             return lathe.Motion = motion == lathe.Motion ? lathe.Motion : motion;
         }
 
@@ -142,7 +152,9 @@ public sealed partial class Interpreter
         {
             if (motion.FeedPerTurn <= 0 && !motion.IsThread)
                 return Feed;
-            double feed = CutSight.Core.Toolpaths.Lathe.MinuteFeed(motion.IsThread ? motion with { FeedPerTurn = motion.Lead } : motion, Spindle, kind, start, end, centre);
+            // The lead is along the axis with the longer way; the feed goes along the path.
+            double turns = motion.IsThread ? motion.TurnsOver(CutSight.Core.Toolpaths.Lathe.LongerWay(start, end)) : 0;
+            double feed = CutSight.Core.Toolpaths.Lathe.MinuteFeed(turns > 0 ? motion with { FeedPerTurn = Vec3.Distance(start, end) / turns } : motion, Spindle, kind, start, end, centre);
             if (feed <= 0 && Feed > 0)
             {
                 WarnOnce("g95-speed", line, "Feed per revolution (G99) without a spindle speed (S): the machine does not move; the feed is read as mm/min.");
@@ -324,11 +336,15 @@ public sealed partial class Interpreter
                     if (lathe.Mode != g)
                         EndMode(lathe);
                     lathe.Mode = g;
+                    lathe.LeadChange = 0;
                     s.Motion = MotionLinear;
                     break;
-                case 340:
-                    s.WarnOnce("g34", line, "G34 (thread with a changing lead): the change of the lead (K) is not simulated; the lead of F is used all along.");
+                case 340 when !lathe.Haas:
+                    if (lathe.Mode != Threading)
+                        EndMode(lathe);
                     lathe.Mode = Threading;
+                    if (words.TryGetValue('K', out var change))
+                        lathe.LeadChange = Length(change, s);
                     s.Motion = MotionLinear;
                     break;
                 case 310:
@@ -403,7 +419,7 @@ public sealed partial class Interpreter
             if (once == 650)
                 MacroCall(words, line, s, _numbersWithoutPointAreIncrements);
             else
-                s.WarnOnce("g66-lathe", line, "G66 (modal macro call) is not simulated for a lathe: only its own block is left out.");
+                SetModalMacro(words, line, s);
             return;
         }
 
@@ -515,6 +531,8 @@ public sealed partial class Interpreter
                     break;
             }
         }
+        if ((hasX || hasZ) && once is not (500 or 520))
+            CallModalMacro(s);
     }
 
     /// <summary>A G98 or G99 (G94, G95) stands somewhere in the program.</summary>
@@ -676,6 +694,19 @@ public sealed partial class Interpreter
         s.Motion == MotionLinear && s.Lathe!.Mode == 0 && !words.ContainsKey('H') && words['C'].Value != 0
         && (words.ContainsKey('X') || words.ContainsKey('U')) != (words.ContainsKey('Z') || words.ContainsKey('W'));
 
+    /// <summary>
+    /// Q of a threading block: how far the spindle turns past its mark before the thread begins, in thousandths of a degree and without a
+    /// point (§3.6; Haas p. 339). It holds for its block only.
+    /// </summary>
+    private static double StartAngle(Dictionary<char, Word> words, int line, State s)
+    {
+        if (!words.TryGetValue('Q', out var q))
+            return 0;
+        if (q.HasDecimalPoint)
+            s.WarnOnce("thread-q", line, $"Q{q.Value:0.###} of a thread is written without a point, in thousandths of a degree (Q180000 for half a turn); it is read as degrees.");
+        return Math.Min(360, Math.Abs(q.Value) * (q.HasDecimalPoint ? 1 : 0.001)) % 360;
+    }
+
     private void TurningMove(Dictionary<char, Word> words, bool hasX, bool hasZ, int line, State s)
     {
         var lathe = s.Lathe!;
@@ -723,12 +754,15 @@ public sealed partial class Interpreter
             var target = TurningTarget(words, s);
             if (lead > 0)
             {
-                // F is the lead along the longer way; the feed goes along the path.
-                double dz = Math.Abs(target.Z - from.Z), dx = Math.Abs(target.X - from.X), longer = Math.Max(dz, dx);
-                if (longer > 0)
-                    lead *= Math.Sqrt(dz * dz + dx * dx) / longer;
+                lathe.StartAngle = StartAngle(words, line, s);
+                if (lathe.LeadChange < 0 && lead * lead + 2 * lathe.LeadChange * Lathe.LongerWay(from, target) <= 0)
+                {
+                    s.Error(line, "G34: the lead gets down to nothing before the end of the thread (alarm PS0313); K is left out.");
+                    lathe.LeadChange = 0;
+                }
             }
             TurnTo(kind, target, line, s, lead: lead);
+            lathe.StartAngle = 0;
         }
         bool oneAxis = hasX != hasZ && s.Motion == MotionLinear && lathe.Mode == 0;
         NoteCorner(CornerWord(words, oneAxis && hasX, oneAxis && hasZ, s), line, s, before);
@@ -881,7 +915,9 @@ public sealed partial class Interpreter
         if (lathe.Mode == ThreadCycle)
         {
             RunOutNote(line, s);
+            lathe.StartAngle = StartAngle(words, line, s);
             RunSteps(TurningCycles.ThreadPass(start, Lathe.Point(start.Z, x + lathe.CycleTaper), end, lathe.RunOut * s.Feed), ThreadCycle, line, s, s.Feed);
+            lathe.StartAngle = 0;
             return;
         }
         Vec3 first = lathe.Mode == TurnCycle ? Lathe.Point(start.Z, x + lathe.CycleTaper) : Lathe.Point(z + lathe.CycleTaper, start.X);
@@ -1161,7 +1197,10 @@ public sealed partial class Interpreter
             var bottom = Lathe.Point(end.Z, crest - outside * depth);
             steps.AddRange(TurningCycles.ThreadPass(start, Lathe.Point(z, bottom.X + taper), bottom, lathe.RunOut * lead));
         }
+        // In two blocks Q is the first cut there; in one block it is free for the angle.
+        lathe.StartAngle = oneBlock ? StartAngle(words, line, s) : 0;
         RunSteps(steps, 760, line, s, lead);
+        lathe.StartAngle = 0;
     }
 
     // ---------------------------------------------------------------- G80–G89

@@ -1496,9 +1496,6 @@ msgstr "G76: deplasarea arborelui orientat (Q) nu apare."
 msgid "Unknown G-code {0}."
 msgstr "Cod G necunoscut: {0}."
 
-msgid "G66 without a program number (P)."
-msgstr "G66 fără numărul programului (P)."
-
 msgid "{0} (upper guide shift) is simulated with G74 only (4-axis cutting, with TP and TN in the program): the wire is drawn upright."
 msgstr "{0} (deplasarea ghidajului de sus) se simulează numai cu G74 (tăiere în 4 axe, cu TP și TN în program): firul este desenat vertical."
 
@@ -1534,6 +1531,9 @@ msgstr "M97 nu este apel de subprogram la Fanuc (aici este un cod M al construct
 
 msgid "M97 without a block number (P)."
 msgstr "M97 fără numărul blocului (P)."
+
+msgid "G66 without a program number (P)."
+msgstr "G66 fără numărul programului (P)."
 
 msgid "D… here is an FN function, not a radius offset; this one is not simulated."
 msgstr "D… este aici o funcție FN, nu o corecție de rază; aceasta nu se simulează."
@@ -4552,9 +4552,6 @@ msgstr "Raza vârfului pentru T{0:00} nu este cunoscută, așa că traseul progr
 msgid "Read in G code system B, because of {0}: G90 / G91 are absolute and incremental, G94 / G95 the feed, G77, G78 and G79 the cycles."
 msgstr "Citit în sistemul B de coduri G, din cauza lui {0}: G90 / G91 sunt absolut și incremental, G94 / G95 avansul, G77, G78 și G79 ciclurile."
 
-msgid "G34 (thread with a changing lead): the change of the lead (K) is not simulated; the lead of F is used all along."
-msgstr "G34 (filet cu pas variabil): variația pasului (K) nu se simulează; pasul din F se folosește pe toată lungimea."
-
 msgid "G31 (skip): the move is drawn to its programmed end; where the signal stops it is not known."
 msgstr "G31 (salt la semnal): mișcarea este desenată până la capătul programat; unde o oprește semnalul nu se știe."
 
@@ -4569,9 +4566,6 @@ msgstr "G{0} (corecție automată de sculă) se ignoră: rezultatul lui este num
 
 msgid "{0}: driven tools and the C and Y axes of a lathe are not simulated yet; the block is left out."
 msgstr "{0}: sculele antrenate și axele C și Y ale strungului nu se simulează încă; blocul se ignoră."
-
-msgid "G66 (modal macro call) is not simulated for a lathe: only its own block is left out."
-msgstr "G66 (apel modal de macro) nu se simulează la strung: se ignoră numai blocul lui."
 
 msgid "G96 without a limit (G50 S): towards the centre the spindle goes up to the highest speed of the machine. {0}"
 msgstr "G96 fără limită (G50 S): spre centru axul urcă până la turația maximă a mașinii. {0}"
@@ -4594,11 +4588,17 @@ msgstr "G04 fără P, X sau U: durata pauzei nu este cunoscută."
 msgid "G10 P: the lengths of the tool are set on the machine; the path is drawn for a tool that is measured right."
 msgstr "G10 P: lungimile sculei se dau la mașină; traseul este desenat pentru o sculă măsurată corect."
 
+msgid "Q{0:0.###} of a thread is written without a point, in thousandths of a degree (Q180000 for half a turn); it is read as degrees."
+msgstr "Q{0:0.###} de la filet se scrie fără punct, în miimi de grad (Q180000 pentru o jumătate de tură); este citit ca grade."
+
 msgid "{0}: the first block of the figure needs G00 or G01 (alarm PS0065)."
 msgstr "{0}: primul bloc al conturului are nevoie de G00 sau G01 (alarma PS0065)."
 
 msgid "G32 with E (threads per inch) is not read; the lead of F is used."
 msgstr "G32 cu E (spire pe inch) nu se citește; se folosește pasul din F."
+
+msgid "G34: the lead gets down to nothing before the end of the thread (alarm PS0313); K is left out."
+msgstr "G34: pasul ajunge la zero înainte de capătul filetului (alarma PS0313); K este lăsat deoparte."
 
 msgid "A chamfer or a round needs a cutting move (G01) in its block; it is left out."
 msgstr "O teșitură sau o rotunjire are nevoie de o mișcare de așchiere (G01) în blocul ei; se ignoră."
@@ -6580,14 +6580,17 @@ msgstr "Salt: avans până vine un semnal"
 msgid "drawn to the programmed end"
 msgstr "desenat până la capătul programat"
 
-msgid "Threading at the lead F, along Z, X or a cone"
-msgstr "Filetare cu pasul F, pe Z, pe X sau pe con"
+msgid "Threading at the lead F, along Z, X or a cone; Q is the angle at which it starts, for threads with several starts"
+msgstr "Filetare cu pasul F, pe Z, pe X sau pe con; Q este unghiul de la care începe, pentru filete cu mai multe începuturi"
 
-msgid "Threading with a changing lead K"
-msgstr "Filetare cu pas variabil K"
+msgid "simulated; blocks one after the other are one thread"
+msgstr "simulat; blocurile unul după altul sunt un singur filet"
 
-msgid "the lead of F is used all along"
-msgstr "pasul din F se folosește pe toată lungimea"
+msgid "Threading with a lead that changes by K each turn"
+msgstr "Filetare cu un pas care se schimbă cu K la fiecare tură"
+
+msgid "simulated, with the alarm for a lead that gets down to nothing (PS0313)"
+msgstr "simulat, cu alarma pentru un pas care ajunge la zero (PS0313)"
 
 msgid "Automatic tool offset by a probe"
 msgstr "Corecție automată de sculă, cu palpator"
@@ -6615,6 +6618,9 @@ msgstr "desenat ca mers acasă"
 
 msgid "Work offsets"
 msgstr "Origini piesă"
+
+msgid "Modal macro call: after every block that moves an axis, until G67"
+msgstr "Apel modal de macro: după fiecare bloc care mișcă o axă, până la G67"
 
 msgid "Mirror image for a double turret, or balanced cutting"
 msgstr "Oglindire pentru turelă dublă sau așchiere echilibrată"
@@ -6808,8 +6814,8 @@ msgstr "Linie dreaptă în avans; I sau K o teșitură la capătul ei, R o rotun
 msgid "Dwell: P with a point in seconds, without a point in ms"
 msgstr "Pauză: P cu punct în secunde, fără punct în ms"
 
-msgid "Threading at the lead F"
-msgstr "Filetare cu pasul F"
+msgid "Threading at the lead F; Q is the angle at which it starts, for threads with several starts"
+msgstr "Filetare cu pasul F; Q este unghiul de la care începe, pentru filete cu mai multe începuturi"
 
 msgid "Tool nose compensation"
 msgstr "Compensarea razei vârfului"
@@ -6841,8 +6847,8 @@ msgstr "Canelare sau găurire pe Z, cu retrageri: K trecerea, I pasul pe X, D de
 msgid "Pecking along X: I peck, K step in Z, D relief"
 msgstr "Canelare pe X, cu retrageri: I trecerea, K pasul pe Z, D degajarea"
 
-msgid "Threading in several cuts: K height, D first cut, A angle (0 without it), I cone, F lead, P1–P4 how the cuts go: on one flank or on both in turn, with equal chips or equal depths"
-msgstr "Filetare din mai multe treceri: K înălțimea, D prima trecere, A unghiul (0 fără el), I conul, F pasul, P1–P4 cum merg trecerile: pe un flanc sau pe amândouă pe rând, cu așchii egale sau adâncimi egale"
+msgid "Threading in several cuts: K height, D first cut, A angle (0 without it), I cone, F lead, Q start angle, P1–P4 how the cuts go: on one flank or on both in turn, with equal chips or equal depths"
+msgstr "Filetare din mai multe treceri: K înălțimea, D prima trecere, A unghiul (0 fără el), I conul, F pasul, Q unghiul de început, P1–P4 cum merg trecerile: pe un flanc sau pe amândouă pe rând, cu așchii egale sau adâncimi egale"
 
 msgid "simulated; without the finish allowance of Setting 289 (86 on older controls), which is not in the program, and P1 when P is missing (Setting 232)"
 msgstr "simulat; fără adaosul de finisare din Setting 289 (86 la comenzile mai vechi), care nu este în program, și cu P1 când lipsește P (Setting 232)"

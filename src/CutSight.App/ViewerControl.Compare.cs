@@ -454,7 +454,7 @@ public partial class ViewerControl
         IReadOnlyList<ToolChanges> changes;
         try
         {
-            changes = await Task.Run(() => ProgramChanges.Find(before, now, fixture is null ? null : FixtureClearance.Find(before, fixture), passes));
+            changes = await Task.Run(() => ProgramChanges.Find(before, now, fixture is null || now.IsTurning ? null : FixtureClearance.Find(before, fixture), passes));
         }
         catch (Exception ex) when (ex is ArgumentException or InvalidOperationException)
         {
