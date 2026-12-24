@@ -109,6 +109,8 @@ public partial class ViewerControl
         // The card stays open for the next tool; it shows this one as the program has it then.
         (_editedTool, _) = (number, _shopStale.Add(ShopPage.Tools));
         bool inch = _toolpath.InchUnits;
+        if (!_toolpath.IsTurning)
+            tool = tool with { Radial = null }; // only a lathe has them stand in two ways
         if (_toolpath.IsWireEdm)
         {
             var own = _toolpath.Settings;

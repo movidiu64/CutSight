@@ -192,7 +192,7 @@ public partial class ToolCard : UserControl
     {
         if (tool.Turning is not { } insert)
             return $"Ø{N(tool.Diameter)}" + (tool.Shape == ToolShape.Wire ? "" : $" {(tool.Shape == ToolShape.Drill && !tool.IsTwistDrill ? T("spot drill") : tool.ShapeName.Local)}")
-                + (tool.Shape == ToolShape.Bull ? $" R{N(tool.CornerRadius)}" : "");
+                + (tool.Shape == ToolShape.Bull ? $" R{N(tool.CornerRadius)}" : "") + (tool.Radial is bool radial ? " · " + T("driven") + (radial ? " X" : " Z") : "");
         string text = insert.Holder is { } holder ? $"{holder} · {TurningOutline.ApproachAngle(insert):0.#}°".Replace(" · °", "", StringComparison.Ordinal) : insert.Describe(_inch).Local;
         return insert is { Inside: true, Holder: null } ? text + " · " + T("inside") : insert.Face ? text + " · " + T("in the face") : text;
     }
@@ -232,7 +232,11 @@ public partial class ToolCard : UserControl
                 new(T("Boring bar"), Lathe(TurningToolEdit.New(TurningToolKind.Insert, true)), turning is { Kind: TurningToolKind.Insert, Inside: true }),
                 new(T("Groove"), Lathe(TurningToolEdit.New(TurningToolKind.Groove, false)), turning is { Kind: TurningToolKind.Groove }),
                 new(T("Thread"), Lathe(TurningToolEdit.New(TurningToolKind.Thread, false)), turning is { Kind: TurningToolKind.Thread }),
-                new(T("Drill"), new ToolDefinition(0, ToolShape.Drill, 10), turning is null),
+                new(T("Drill"), new ToolDefinition(0, ToolShape.Drill, 10), drill),
+                // Driven tools: what a mill has.
+                new(T("Flat"), new ToolDefinition(0, ToolShape.Flat, 10), _tool.Shape == ToolShape.Flat),
+                new(T("Ball"), new ToolDefinition(0, ToolShape.Ball, 10), _tool.Shape == ToolShape.Ball),
+                new(T("Corner radius"), new ToolDefinition(0, ToolShape.Bull, 10, 1), _tool.Shape == ToolShape.Bull),
             ],
             ToolUse.Wire => [],
             _ =>
@@ -263,7 +267,7 @@ public partial class ToolCard : UserControl
         {
             // Another end on the same mill: its sizes stay.
             start = start with { Diameter = _tool.Diameter, CornerRadius = start.Shape == ToolShape.Bull ? Math.Min(start.CornerRadius, _tool.Diameter / 4) : 0,
-                FluteLength = _tool.FluteLength, StickOut = _tool.StickOut, ShankDiameter = _tool.ShankDiameter, Holder = _tool.Holder };
+                FluteLength = _tool.FluteLength, StickOut = _tool.StickOut, ShankDiameter = _tool.ShankDiameter, Holder = _tool.Holder, Radial = _tool.Radial };
         }
         Take(start, null);
     }
@@ -288,7 +292,8 @@ public partial class ToolCard : UserControl
             (WidthField, groove), (DiameterField, mill), (WireField, wire), (GapField, wire), (CornerField, tool.Shape == ToolShape.Bull), (PointField, tool.Shape == ToolShape.Drill),
             (ThreadField, thread), (NoseField, turning is not null && turning.Insert is not { Shape: 'R' }), (WhereField, groove || thread), (StyleField, turning?.Insert is not null),
             (HandField, turning?.Holder is not null), (ShankField, !wire), (FluteField, mill), (StickOutField, mill || bar || groove), (ApproachField, insert),
-            (HeadOffsetField, insert), (HeadLengthField, insert), (HolderField, mill), (TipPanel, insert || groove), (TypeList, !wire));
+            (HeadOffsetField, insert), (HeadLengthField, insert), (HolderField, mill), (TipPanel, insert || groove), (TypeList, !wire), (StandsField, mill && _use == ToolUse.Turning));
+        Fill(StandsList, [new Choice(null, T("Not given")), new Choice(true, T("X, from the side")), new Choice(false, T("Z, on the face"))], tool.Radial);
 
         if (insert)
         {
@@ -490,6 +495,12 @@ public partial class ToolCard : UserControl
             changed = turning with { Inside = start.Inside, Face = start.Face, Tip = null, Shank = start.Shank, StickOut = start.StickOut };
         }
         TakeLathe(changed, null);
+    }
+
+    private void Stands_Changed(object sender, SelectionChangedEventArgs e)
+    {
+        if (!_loading && StandsList.SelectedItem is Choice stands)
+            Take(Known(_tool with { Radial = stands.Value as bool? }), null);
     }
 
     private void TakeLathe(TurningTool turning, Control? typing) => Take(_tool with { Diameter = 2 * (turning.NoseRadius ?? 0), Turning = turning, Description = null }, typing);

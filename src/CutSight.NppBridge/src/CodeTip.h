@@ -55,7 +55,7 @@ inline const char* SettingTip(std::string_view line, size_t position) {
             if (at == std::string_view::npos || text.substr(at, 8) != "CUTSIGHT") return nullptr;
             at = text.find_first_not_of(" \t:", at + 8);
             if (at == std::string_view::npos || at >= close)
-                return "CUTSIGHT - A setting for the viewer: STOCK, VISE, CLAMP, CHUCK, TAILSTOCK, T1, G54, WIRE, GUIDES, RATE, MACHINE or CONTROL";
+                return "CUTSIGHT - A setting for the viewer: STOCK, VISE, CLAMP, CHUCK, TAILSTOCK, POLAR, T1, G54, WIRE, GUIDES, RATE, MACHINE or CONTROL";
             auto rest = text.substr(at, close - at);
             auto starts = [&](std::string_view word) { return rest.substr(0, word.size()) == word; };
             if (starts("STOCK")) return "STOCK - Two corners: X0 Y0 Z-20 X100 Y80 Z0. A round bar: D60 L40 (top at Z0) or D60 Z-40 Z0. On a lathe B is a hole: D50 B20 Z-80 Z1";
@@ -63,6 +63,7 @@ inline const char* SettingTip(std::string_view line, size_t position) {
             if (starts("CLAMP")) return "CLAMP - Two corners: X-20 Y10 Z-20 X15 Y40 Z12. A round one: D20 X-10 Y25 Z0 Z30";
             if (starts("CHUCK")) return "CHUCK - The chuck of a lathe: D diameter, Z end of the jaws, L how far they stand out of it, J diameter over the jaws: CHUCK D160 Z-70 L30 J110";
             if (starts("TAILSTOCK")) return "TAILSTOCK - The centre at the free end of a turned part: Z face it stands in, D diameter of its body, L from the face to that body: TAILSTOCK D60 Z0 L35";
+            if (starts("POLAR")) return "POLAR - How a lathe has X between G12.1 and G13.1: POLAR RADIUS or POLAR DIAMETER";
             if (starts("WIRE")) return "WIRE - D wire diameter, G gap on each side, H part height, F average speed with all the passes: WIRE D0.25 G0.02 H40 F2";
             if (starts("GUIDES")) return "GUIDES - U table to upper guide, L table to lower guide, T travel of U / V to each side, A largest angle: GUIDES U120 L27 T35 A30";
             if (starts("RATE")) return "RATE - Cutting speed of a condition: RATE C001 F2.5, or of a contour with 3 passes: RATE P3 F2";
@@ -74,7 +75,8 @@ inline const char* SettingTip(std::string_view line, size_t position) {
                        "SH the shank when it is not as thick as D. HOLDER BT40-ER32-70 - its holder: taper, ER / WELDON / HYDRO / SHRINK / ARBOR with the size, length from the spindle\n"
                        "HOLDER D32 L50 D50/63 L30 - a holder by its steps, from the tool up: diameter and length, two diameters for a cone\n"
                        "On a lathe the insert: T1 CNMG120408, GROOVE W3 R0.2, THREAD 60DEG, R0.8 TIP3, ID for one that works inside\n"
-                       "With its holder: T1 CNMG120408 PCLNR2525M12, or KR the angle of the edge, SH shank or bar, SO stick-out";
+                       "With its holder: T1 CNMG120408 PCLNR2525M12, or KR the angle of the edge, SH shank or bar, SO stick-out\n"
+                       "A driven tool: T7 D8 RADIAL, across the spindle (X), or T3 D12 AXIAL, along it (Z)";
             return nullptr;
         }
         open = close < text.size() ? text.find_first_of("(;", close) : std::string_view::npos;

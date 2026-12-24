@@ -76,7 +76,7 @@ CutSight speaks English and Romanian. It follows the language of Windows; **Sett
 - 📐 **Real G-code interpretation**: modal state, G17/G18/G19 arcs with I/J/K or R (including R < 0), helices, G90/G91, G90.1/G91.1, G20/G21, Fanuc numbers without a decimal point (optional).
 - 🛠️ **Cutter radius compensation**: G41/G42 computed with look-ahead, so you see the real tool-centre path next to the programmed contour, and get an error where the tool does not fit. The radius comes from G10 L12 or the tool comment, e.g. `(T1 D10 FLAT END MILL)`.
 - 🧰 **Tools** for milling, turning and wire EDM in one card: shape and sizes of the insert, its holder, mills, drills and wires, drawn to scale while you change them, saved by name and written into the program with one click.
-- 🌀 **Turning**: Fanuc and Haas lathe programs with X as a diameter, G96 and feed per turn, the cycles G70–G76, G90, G92 and G94, drilling on the axis, corners and angles, and G41 / G42 with the nose radius of the insert, taken from its code (`CNMG120408`) in a comment, with its holder if you like (`PCLNR2525M12`). The part is cut from a round bar, with a quarter cut away to see inside, and rapids through the material and an insert whose back edge would rub are told.
+- 🌀 **Turning**: Fanuc and Haas lathe programs with X as a diameter, G96 and feed per turn, the cycles G70–G76, G90, G92 and G94, drilling on the axis, corners and angles, and G41 / G42 with the nose radius of the insert, taken from its code (`CNMG120408`) in a comment, with its holder if you like (`PCLNR2525M12`). The part is cut from a round bar, with a quarter cut away to see inside, and rapids through the material and an insert whose back edge would rub are told. Driven tools with C and Y mill and drill the face and the side of the part.
 - 📦 **What CAM knows**: with a folder `NAME.sim` beside `NAME.nc`, as [CamCraft](https://github.com/NeoTech/Camcraft) writes it, the part, the stock, the fixtures, the tools with their holders and the zero are there as soon as the program is opened. See [docs/cam-folder.md](docs/cam-folder.md).
 - 🧵 **Wire passes**: each contour with its roughing, finishing passes and tabs, how much every pass takes and leaves, shown or hidden one by one, with the stock after any of them.
 - 📏 **Measuring**: points, lines and arcs of the program as in CAD, walls and pockets of the stock, diameters and lengths of a turned part; dimensions kept in the view with their nominal (`30 ±0.02`, `30 H7`) and deviation, measured again as the program is edited.
@@ -102,11 +102,11 @@ How far each control is checked. Every code is listed, with its source, in [docs
 
 | Control | Confirmed | Simulated | ✅ | ⚠️ | 🔸 | ❔ | ❌ |
 |---|---|---|---|---|---|---|---|
-| [Haas lathes (NGC)](docs/controls/haas-lathe.md) | **98 %** | 94 % | 30 | 1 | 0 | 0 | 2 |
+| [Haas lathes (NGC)](docs/controls/haas-lathe.md) | **99 %** | 98 % | 43 | 1 | 0 | 0 | 1 |
 | [Haas mills (NGC)](docs/controls/haas-mill.md) | **93 %** | 84 % | 40 | 6 | 0 | 0 | 9 |
 | [MAHO / Philips 432](docs/controls/philips-432.md) | **93 %** | 88 % | 33 | 5 | 0 | 0 | 5 |
 | [HEIDENHAIN TNC 640, ISO and Klartext](docs/controls/heidenhain-iso.md) | **91 %** | 84 % | 86 | 13 | 3 | 1 | 19 |
-| [Fanuc lathes (0i-F)](docs/controls/fanuc-lathe.md) | **92 %** | 93 % | 36 | 6 | 1 | 0 | 3 |
+| [Fanuc lathes (0i-F)](docs/controls/fanuc-lathe.md) | **90 %** | 96 % | 38 | 7 | 2 | 0 | 2 |
 | [LinuxCNC](docs/controls/linuxcnc.md) | **89 %** | 86 % | 40 | 9 | 0 | 1 | 8 |
 | [Sodick wire EDM, LN2W](docs/controls/sodick-wire.md) | **81 %** | 92 % | 26 | 5 | 0 | 4 | 3 |
 | [Charmilles Robofil wire EDM, ISO](docs/controls/charmilles-wire.md) | **73 %** | 92 % | 14 | 4 | 0 | 4 | 2 |

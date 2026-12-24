@@ -29,6 +29,9 @@ public sealed class TurnedStock
     /// <summary>The last move that took something from a slice, −1 for none: the one that made a wall beside an empty slice.</summary>
     private readonly int[] _lastBy;
 
+    /// <summary>What driven tools took, which is not round; null while there is nothing.</summary>
+    public MilledVoid? Milled { get; private set; }
+
     private readonly double[] _low, _high; // of the shape being cut, at each slice
 
     public TurnedStock(StockBox bar)
@@ -51,12 +54,14 @@ public sealed class TurnedStock
         _rings = (TurnedRing[][])other._rings.Clone();
         _lastBy = (int[])other._lastBy.Clone();
         (_low, _high) = (new double[_rings.Length], new double[_rings.Length]);
+        Milled = other.Milled?.Clone();
     }
 
     /// <summary>Other material in the slices of the same bar.</summary>
     internal TurnedStock(TurnedStock like, TurnedRing[][] rings) : this(like)
     {
         _rings = rings;
+        Milled = null;
         Array.Fill(_lastBy, -1);
     }
 
@@ -82,8 +87,28 @@ public sealed class TurnedStock
     {
         Array.Copy(other._rings, _rings, _rings.Length);
         Array.Copy(other._lastBy, _lastBy, _lastBy.Length);
+        Milled = other.Milled?.Clone();
         Version++;
     }
+
+    public int SliceAt(double z) => Math.Clamp((int)Math.Round((z - Bar.Min.Z) / Step), 0, _rings.Length - 1);
+
+    /// <summary>Whether there is material at a place of the part, also beside what driven tools cut.</summary>
+    public bool SolidAt(Vec3 p) => SolidAt(p.Z, Math.Sqrt(p.X * p.X + p.Y * p.Y)) && Milled?.At(p) is null;
+
+    /// <summary>Takes away what a driven tool covers on a part of a move.</summary>
+    internal MilledVoid.Taken Mill(Move move, ToolDefinition tool, double from, double to, int by)
+    {
+        Milled ??= new MilledVoid(Bar);
+        var taken = Milled.Go(this, move, MilledVoid.CutterOf(tool), from, to, by, remove: true);
+        if (taken.Cells > 0)
+            Version++;
+        return taken;
+    }
+
+    /// <summary>How deep a driven tool, or its holder, stands in the material on a part of a move.</summary>
+    internal double ProbeMill(Move move, IReadOnlyList<MilledVoid.Slab> shape, double from, double to, double smallerBy) =>
+        (Milled ??= new MilledVoid(Bar)).Go(this, move, shape, from, to, -1, remove: false, smallerBy).Depth;
 
     public bool SolidAt(double z, double radius)
     {
@@ -92,7 +117,9 @@ public sealed class TurnedStock
     }
 
     /// <summary>Volume of the material left, mm³.</summary>
-    public double Volume => Enumerable.Range(0, _rings.Length).Sum(i =>
+    public double Volume => RoundVolume - (Milled?.VolumeIn(this) ?? 0);
+
+    private double RoundVolume => Enumerable.Range(0, _rings.Length).Sum(i =>
         _rings[i].Sum(r => Math.PI * ((double)r.Outer * r.Outer - (double)r.Inner * r.Inner)) * (i == 0 || i == _rings.Length - 1 ? Step / 2 : Step));
 
     /// <summary>Takes away what a convex shape covers. The other side of the axis counts too: the part turns through it.</summary>
@@ -262,6 +289,7 @@ public sealed class TurnedStock
         double low = double.PositiveInfinity, high = double.NegativeInfinity, face = double.NegativeInfinity;
         double outside = 0, inside = double.PositiveInfinity;
         bool cuts = false, hole = false;
+        double milled = 0; // how far out driven tools begin to cut
         for (int i = 0; i < toolpath.Moves.Count; i++)
         {
             var move = toolpath.Moves[i];
@@ -270,6 +298,15 @@ public sealed class TurnedStock
             // A way back with feed, out and off the face before the next rapid, is not where the bar is.
             if (Math.Abs(move.End.X) > Math.Abs(move.Start.X) && move.End.Z > move.Start.Z && (i + 1 == toolpath.Moves.Count || toolpath.Moves[i + 1].IsRapid))
                 continue;
+            if (move.Driven is { } driven)
+            {
+                double half = toolpath.ToolFor(move).Diameter / 2, r = Math.Sqrt(move.Start.X * move.Start.X + move.Start.Y * move.Start.Y);
+                milled = Math.Max(milled, driven.Radial ? r - 1 : r + half + 1);
+                low = Math.Min(low, Math.Min(move.Start.Z, move.End.Z) - (driven.Radial ? half : 0));
+                high = Math.Max(high, Math.Max(move.Start.Z, move.End.Z) + (driven.Radial ? half : 0));
+                cuts = true;
+                continue;
+            }
             cuts = true;
             var (z0, z1, r0, r1) = (Math.Min(move.Start.Z, move.End.Z), Math.Max(move.Start.Z, move.End.Z), Math.Min(Math.Abs(move.Start.X), Math.Abs(move.End.X)), Math.Max(Math.Abs(move.Start.X), Math.Abs(move.End.X)));
             low = Math.Min(low, z0);
@@ -296,10 +333,13 @@ public sealed class TurnedStock
         }
         if (!cuts)
             return null;
+        // A part that comes turned already.
+        if (outside == 0)
+            outside = milled;
 
         // The tool comes back over the bar: it is no larger than that.
         double free = double.PositiveInfinity, near = double.PositiveInfinity;
-        foreach (var move in toolpath.Moves.Where(m => !m.NotCutting && m.IsRapid))
+        foreach (var move in toolpath.Moves.Where(m => !m.NotCutting && m.IsRapid && m.Driven is null))
         {
             double r = Math.Min(Math.Abs(move.Start.X), Math.Abs(move.End.X)), z = Math.Min(move.Start.Z, move.End.Z);
             if (r > outside + 1e-6 && z < high)

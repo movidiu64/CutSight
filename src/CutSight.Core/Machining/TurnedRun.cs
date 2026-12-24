@@ -72,9 +72,9 @@ public sealed class TurnedSimulation
         }
     }
 
-    /// <summary>A drill that feeds beside the axis is driven: what it cuts is not round, and is not shown.</summary>
+    /// <summary>A drill that feeds beside the axis although nothing drives it: what it cuts is not round, and is not shown.</summary>
     internal static bool IsBesideAxis(Move move, ToolDefinition tool) =>
-        tool.Turning is null && !move.IsRapid && (Math.Abs(move.Start.X) > 1e-3 || Math.Abs(move.End.X) > 1e-3);
+        move.Driven is null && tool.Turning is null && !move.IsRapid && (Math.Abs(move.Start.X) > 1e-3 || Math.Abs(move.End.X) > 1e-3);
 
     private TurnedCut CutMove(int index, double from, double to)
     {
@@ -82,6 +82,12 @@ public sealed class TurnedSimulation
         var tool = _toolpath.ToolFor(move);
         if (move.NotCutting || IsBesideAxis(move, tool))
             return default;
+        if (move.Driven is not null)
+        {
+            if (tool.Turning is null)
+                Current.Mill(move, tool, from, to, index);
+            return default;
+        }
         var shape = TurnedStock.ShapeOf(tool);
         double radial = 0, axial = 0;
         foreach (var part in move.Turning is { IsThread: true } ? Stamps(index, shape, from, to) : Sweeps(move, shape, from, to))
@@ -145,6 +151,11 @@ public sealed class TurnedSimulation
                 cancel.ThrowIfCancellationRequested();
             var move = toolpath.Moves[i];
             var tool = toolpath.ToolFor(move);
+            if (move.Driven is not null)
+            {
+                Driven(i, move, tool);
+                continue;
+            }
             if (!move.NotCutting && IsBesideAxis(move, tool))
                 beside.Add(move.Line);
             bool checks = !move.NotCutting && !IsBesideAxis(move, tool), turns = tool.Turning is null;
@@ -179,6 +190,31 @@ public sealed class TurnedSimulation
             }
         }
         return new TurnedRun(toolpath, bar, stock, simulation, cuts, collisions, contacts, rubs, [.. beside]);
+
+        // A driven tool: its rapids, and its holder on every move, against the material before the move; then it cuts.
+        void Driven(int index, Move move, ToolDefinition tool)
+        {
+            bool checks = !move.NotCutting && tool.Turning is null;
+            if (checks && move.IsRapid)
+                Stands(index, move, MilledVoid.CutterOf(tool), ToolPart.Cutter, CollisionKind.Rapid);
+            if (checks)
+                Stands(index, move, MilledVoid.HolderOf(tool), ToolPart.Holder, CollisionKind.Holder);
+            simulation.AdvanceTo(index, 1);
+            cuts[index] = stock.Version != simulation._version;
+            simulation._version = stock.Version;
+        }
+
+        void Stands(int index, Move move, IReadOnlyList<MilledVoid.Slab> shape, ToolPart part, CollisionKind kind)
+        {
+            const double slack = MaterialSimulation.CollisionTolerance;
+            double depth = stock.ProbeMill(move, shape, 0, 1, slack);
+            if (depth < slack)
+                return;
+            Report(index, move, kind, depth);
+            int pieces = (int)Math.Clamp(Math.Ceiling(move.Length), 1, 32);
+            contacts.AddRange(Contact.Along(index, Enumerable.Range(0, pieces).Select(k =>
+                ((k + 0.5) / pieces, stock.ProbeMill(move, shape, (double)k / pieces, (k + 1.0) / pieces, slack) > 0 ? part : (ToolPart?)null)).ToList()));
+        }
 
         // Where along a move a shape stands in the material as it is before the move; how deep.
         double Contacts(int index, Move move, IReadOnlyList<TurnPoint> shape, ToolPart part, bool both)

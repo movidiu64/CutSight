@@ -90,6 +90,9 @@ public sealed record InterpreterOptions
     /// <summary>Those of <see cref="Tools"/> that are from the folder of the CAM program (<see cref="Parts.CamJob"/>), for messages.</summary>
     public IReadOnlySet<int> CamTools { get; init; } = new HashSet<int>();
 
+    /// <summary>A lathe, G12.1: X is a radius there (true) or a diameter (false); null to go by the arcs and the manual.</summary>
+    public bool? PolarRadius { get; init; }
+
     /// <summary>How G41 / G42 goes round outside corners.</summary>
     public OutsideCorners OutsideCorners { get; init; } = OutsideCorners.Arc;
 
@@ -409,6 +412,7 @@ public sealed partial class Interpreter
 
         // Runs the main program; M98 / G65 jump into a subprogram, M99 comes back. A G65 call
         // carries its arguments as the new local variables.
+        state.Blocks = blocks;
         var calls = new Stack<(int ReturnLine, int StartLine, int Remaining, double?[]? Args, bool IsProgram)>();
         bool callsSequence = state.IsWire && !_dialect.FanucWire; // Fanuc calls O programs, on a wire machine too
         int pc = callsSequence ? 0 : MainProgramStart(blocks.Take(mainEnd).ToArray(), programs);
@@ -775,8 +779,16 @@ public sealed partial class Interpreter
         // Fanuc and Haas check every offset move's direction (Fanuc §6.7.6: PS0041 also without real overcutting).
         bool directionCheck = !_dialect.HeidenhainCycles && !_dialect.PhilipsCycles && !_dialect.LinuxCnc && !state.IsWire;
         var tips = new Dictionary<int, int>();
+        bool?[] stands = [];
+        if (_dialect.Turning)
+        {
+            stands = DrivenPath.Find(state.Moves, t => _options.Tools.GetValueOrDefault(t) ?? state.Tools.GetValueOrDefault(t), state.Diagnostics);
+            AssumeDriven(state, stands);
+        }
         int TipFor(Move move)
         {
+            if (stands[move.ProgramIndex] is not null)
+                return 0; // a driven tool is programmed at its centre
             if ((move.Turning?.Tip ?? ToolTip(move.Tool, state)) is int said)
                 return said;
             if (!tips.TryGetValue(move.Tool, out int guessed))
@@ -798,6 +810,8 @@ public sealed partial class Interpreter
         }
         cancel.ThrowIfCancellationRequested();
         bool compensated = !ReferenceEquals(toolCentre, state.Moves);
+        if (_dialect.Turning)
+            toolCentre = PlaceDriven(toolCentre, state, stands);
         var machine = state.IsWire ? _options.WireEdmMachine : _dialect.Turning ? _options.TurningMachine : _options.MillingMachine;
         double rapid = machine?.Rapid ?? _options.RapidFeedRate;
         var rapidSpeeds = new Vec3(rapid, rapid, machine?.RapidZ ?? rapid);

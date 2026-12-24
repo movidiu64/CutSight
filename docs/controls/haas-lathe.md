@@ -34,7 +34,15 @@ or was checked in its manual, is listed.
 | G94 | Facing cycle; K for a cone (p. 387) | Simulated | ✅ |
 | G96 / G97 | Constant cutting speed / fixed spindle speed (p. 389) | Simulated, for the time | ✅ |
 | G98 / G99 | Feed per minute / per revolution (p. 390) | Simulated | ✅ |
-| G95, G107, G112 / G113, G195 / G196, G241–G249 | Driven tools, C and Y (p. 388–423) | Left out with a message | ❌ |
+| G17 / G19 | The planes X/Y on the face and Y/Z on the side, for driven tools with Y | Simulated | ✅ |
+| G95 | Rigid tapping of the face with a driven tool (p. 388) | Simulated | ✅ |
+| G107 | Cylindrical mapping: Y runs round a cylinder of radius R or diameter Q; G107 alone ends it (p. 393) | Simulated | ✅ |
+| G112 / G113 | X and Y on the face of the part, as on a mill, on / off; X is a radius (p. 252, 394) | Simulated | ✅ |
+| G186 | Rigid tapping of the side with a driven tool, for G and M threads (p. 406) | Simulated | ✅ |
+| G195 / G196 | Tapping along X with a driven tool, right / left (p. 408) | Simulated | ✅ |
+| G241 | Drilling of the side along X; R is a diameter (p. 416) | Simulated | ✅ |
+| G242 / G243 | Drilling of the side with dwell / in pecks with Q, or I, J, K (p. 417) | Simulated | ✅ |
+| G245 / G246 / G249 | Boring of the side: out at feed / with a stop / with a dwell (p. 420) | Simulated | ✅ |
 | G14 / G15, G198–G200, G105 | Second spindle, index on the fly, bar feeder | Left out with a message | ❌ |
 
 ## M codes and T
@@ -44,5 +52,9 @@ or was checked in its manual, is listed.
 | T101 | Tool 1 with offset 1; the offset is taken with the tool | Simulated | ✅ |
 | M97 | Call of a local subprogram by its block number | Simulated | ✅ |
 | M21 / M22 | Tailstock forward / back | Simulated, for the check against a TAILSTOCK in a comment | ✅ |
+| M133 / M134 / M135 | Driven tool forward / reverse with P rpm / stop (p. 451) | Simulated | ✅ |
+| M154 / M155 | C axis on / off, in the examples of the manual | Read; C can also be used without them | ✅ |
+| M14 / M15 | Brake of the spindle on / off (p. 436) | Nothing to show | ✅ |
+| M19 | Orients the spindle: to 0, or with P or R to an angle (p. 437) | Simulated | ✅ |
 | M23 / M24 | Run-out at the end of a thread on / off | Simulated | ✅ |
 | M98 / M99 | Subprogram call and return | Simulated | ✅ |

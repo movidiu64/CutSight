@@ -356,10 +356,9 @@ public class TurningTests
     }
 
     [Fact]
-    public void Missing_figures_and_driven_tools_are_told()
+    public void Missing_figures_are_told()
     {
         Tells(Run("T0101\nG0 X42. Z2.\nG71 U2. R0.5\nG71 P10 Q30 F0.2\nN10 G0 X20.\nN20 G1 Z-5.\n"), DiagnosticSeverity.Error, "N10 to N30");
-        Tells(Run("T0101\nG0 X42. Z2.\nG0 C90.\n"), DiagnosticSeverity.Warning, "driven tools");
         Tells(Run("T0101\nG97 S500 M3\nG0 X30. Z5.\nG76 X21.6 Z-20. F2.\n"), DiagnosticSeverity.Error, "G76 needs");
     }
 

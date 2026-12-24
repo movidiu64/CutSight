@@ -33,7 +33,7 @@ public static class MoveList
         return $"{m.Line + 1,5} {Code(m.Kind)} {Point(m.Start)} -> {Point(m.End)}{arc}{other}"
             + (m.IsRapid ? "" : $" F{N(m.Feed)}") + (m.SpindleSpeed == 0 ? "" : $" S{N(m.SpindleSpeed)}") + Turning(m) + $" T{m.Tool}"
             + (m.Compensation == CutterCompensation.Off ? "" : $" {m.Compensation} r{N(m.CompensationRadius)}")
-            + (m.IsCorner ? $" {m.Source}" : "") + (m.NotCutting ? " not cutting" : "") + (m.Frame is null ? "" : " tilted");
+            + (m.IsCorner ? $" {m.Source}" : "") + (m.NotCutting ? " not cutting" : "") + (m.Driven is { } driven ? $" driven {(driven.Radial ? "radial" : "axial")} C{N(driven.StartC)}{(driven.EndC == driven.StartC ? "" : $"..{N(driven.EndC)}")}" : m.Frame is null ? "" : " tilted");
     }
 
     /// <summary>What a lathe has besides: <c>G96 V200 max 2500</c>, <c>f0.25</c> per turn, <c>lead 1.5</c>, <c>tip 3</c>.</summary>
@@ -41,7 +41,7 @@ public static class MoveList
         : (t.SurfaceSpeed == 0 ? "" : $" G96 V{N(t.SurfaceSpeed)}" + (t.MaxSpeed is double most ? $" max {N(most)}" : ""))
             + (t.IsThread ? $" lead {N(t.Lead)}" + (t.LeadChange == 0 ? "" : $" change {N(t.LeadChange)}") + (t.StartAngle == 0 ? "" : $" from {N(t.StartAngle)}°") : t.FeedPerTurn == 0 || m.IsRapid ? "" : $" f{N(t.FeedPerTurn)}") + (t.Tip is int tip ? $" tip {tip}" : "");
 
-    private static readonly string[] LatheColumns = ["surface_speed", "max_speed", "feed_per_turn", "lead", "tip"];
+    private static readonly string[] LatheColumns = ["surface_speed", "max_speed", "feed_per_turn", "lead", "tip", "driven", "c0", "c1"];
 
     private static readonly string[] Columns =
     [
@@ -60,8 +60,9 @@ public static class MoveList
                 string[] centre = m.IsArc ? [N(m.Center.X, 6), N(m.Center.Y, 6), N(m.Center.Z, 6)] : ["", "", ""];
                 writer.WriteLine(string.Join(',', [name, $"{m.Line + 1}", Code(m.Kind), N(m.Start.X, 6), N(m.Start.Y, 6), N(m.Start.Z, 6),
                     N(m.End.X, 6), N(m.End.Y, 6), N(m.End.Z, 6), .. centre, $"{m.Plane}", N(m.Feed, 6), N(m.SpindleSpeed, 6), $"{m.Tool}",
-                    $"{m.Compensation}", N(m.CompensationRadius, 6), $"{m.Source}", m.NotCutting ? "no" : "yes", N(m.Taper, 6), m.Frame is null ? "no" : "yes",
-                    .. path.IsTurning ? new[] { N(m.Turning?.SurfaceSpeed ?? 0, 6), m.Turning?.MaxSpeed is double most ? N(most, 6) : "", N(m.Turning?.FeedPerTurn ?? 0, 6), N(m.Turning?.Lead ?? 0, 6), $"{m.Turning?.Tip}" } : []]));
+                    $"{m.Compensation}", N(m.CompensationRadius, 6), $"{m.Source}", m.NotCutting ? "no" : "yes", N(m.Taper, 6), m.Frame is null || m.Driven is not null ? "no" : "yes",
+                    .. path.IsTurning ? new[] { N(m.Turning?.SurfaceSpeed ?? 0, 6), m.Turning?.MaxSpeed is double most ? N(most, 6) : "", N(m.Turning?.FeedPerTurn ?? 0, 6), N(m.Turning?.Lead ?? 0, 6), $"{m.Turning?.Tip}",
+                        m.Driven is not { } driven ? "" : driven.Radial ? "radial" : "axial", m.Driven is { } from ? N(from.StartC, 6) : "", m.Driven is { } to ? N(to.EndC, 6) : "" } : []]));
             }
         }
     }
@@ -139,7 +140,13 @@ public static class MoveList
                     json.WriteBoolean("cutting", false);
                 if (m.Taper != 0)
                     json.WriteNumber("taper", Rounded(m.Taper, 6));
-                if (m.Frame is not null)
+                if (m.Driven is { } driven)
+                {
+                    json.WriteString("driven", driven.Radial ? "radial" : "axial");
+                    json.WriteNumber("startC", Rounded(driven.StartC, 6));
+                    json.WriteNumber("endC", Rounded(driven.EndC, 6));
+                }
+                else if (m.Frame is not null)
                     json.WriteBoolean("tilted", true);
                 if (m.Other is { } o)
                 {

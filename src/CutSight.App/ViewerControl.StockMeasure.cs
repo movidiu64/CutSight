@@ -257,7 +257,7 @@ public partial class ViewerControl
     {
         foreach (var pick in _stockPicks)
         {
-            if (pick.Turned is { Kind: PickKind.Line } surface)
+            if (pick.Turned is { Kind: not PickKind.Point } surface)
             {
                 Element(surface.Move, vp, w, h, PickBrush, 3);
                 continue;
@@ -276,7 +276,7 @@ public partial class ViewerControl
         {
             if (hover.Snap is { IsCorner: false } run)
                 DrawRun(run, vp, w, h, HoverBrush, 3);
-            if (hover.Turned is { Kind: PickKind.Line } surface)
+            if (hover.Turned is { Kind: not PickKind.Point } surface)
                 Element(surface.Move, vp, w, h, HoverBrush, 3);
             Glyph(hover.Snap is { IsCorner: true } || hover.Turned is { Snap: SnapKind.End } ? SnapKind.End : SnapKind.Nearest, s);
             Label(new Point(s.X + 14, s.Y + 14), hover.Name, SnapBrush, centred: false);

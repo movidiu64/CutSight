@@ -64,7 +64,7 @@ public static class GeometryMeasure
         {
             var before = previous;
             previous = m;
-            if (m.IsRapid || m.IsArc || Math.Abs(m.End.Z - m.Start.Z) < 1e-9)
+            if (m.IsRapid || m.IsArc || Math.Abs(m.End.Z - m.Start.Z) < 1e-9 || m.Driven is { Radial: true })
                 continue;
             // Up at feed only straight after a rapid down to it (back boring), not a feed retract after a cut.
             if (m.End.Z > m.Start.Z && before is not { IsRapid: true })
@@ -73,8 +73,8 @@ public static class GeometryMeasure
                 continue;
             var at = m.End.Z < m.Start.Z ? m.End : m.Start;
             int same = holes.FindIndex(h => Math.Abs(h.Position.X - at.X) < 1e-6 && Math.Abs(h.Position.Y - at.Y) < 1e-6);
-            if (m.Turning is not null && Math.Abs(at.X) > 1e-6)
-                continue; // a lathe drills on the axis only; beside it, it turns
+            if (m.Turning is not null && m.Driven is null && Math.Abs(at.X) > 1e-6)
+                continue; // without a driven tool a lathe drills on the axis only; beside it, it turns
             if (same < 0)
                 holes.Add(new SnapPoint(SnapKind.Hole, at, m.Index, m.Line));
             else if (at.Z < holes[same].Position.Z)

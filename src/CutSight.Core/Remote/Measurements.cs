@@ -79,9 +79,9 @@ public static class Measurements
         };
     }
 
-    /// <summary>A lathe has X as a diameter, as the program writes it, and no Y.</summary>
+    /// <summary>A lathe has X as a diameter, as the program writes it, and no Y; what a driven tool cuts is somewhere round the part.</summary>
     private static JsonNode Place(Move move, Vec3 p) =>
-        move.Turning is null ? Point(p) : new JsonObject { ["xDiameter"] = Number(2 * p.X), ["z"] = Number(p.Z) };
+        move.Turning is null || move.Driven is not null ? Point(p) : new JsonObject { ["xDiameter"] = Number(2 * p.X), ["z"] = Number(p.Z) };
 
     private static JsonObject Values(PathMeasureResult result)
     {
@@ -103,7 +103,7 @@ public static class Measurements
             tools.TryAdd(Place(hole.Position), []);
         foreach (var move in toolpath.ProgrammedMoves)
         {
-            if (move.IsRapid || move.IsArc || move.End.Z >= move.Start.Z || Vec3.Distance(move.Start with { Z = 0 }, move.End with { Z = 0 }) > 1e-9
+            if (move.IsRapid || move.IsArc || move.Driven is { Radial: true } || move.End.Z >= move.Start.Z || Vec3.Distance(move.Start with { Z = 0 }, move.End with { Z = 0 }) > 1e-9
                 || !tools.TryGetValue(Place(move.End), out var here))
                 continue;
             int same = here.FindIndex(t => t.Tool == move.Tool);
@@ -114,6 +114,7 @@ public static class Measurements
         }
         return new JsonObject
         {
+            ["note"] = toolpath.Moves.Any(m => m.Driven is { Radial: true }) ? "Only holes along Z. The program also works from the side of the part, along X: what is drilled there is not in this list." : null,
             ["total"] = holes.Count,
             ["holes"] = new JsonArray([.. holes.Skip(skip).Take(HolesAtOnce).Select(hole => (JsonNode)new JsonObject
             {
@@ -146,6 +147,8 @@ public static class Measurements
             return answer;
         }
         answer["material"] = new JsonArray([.. part.RingsOf(slice).Select(r => new JsonObject { ["fromDiameter"] = Number(2 * r.Inner, 3), ["toDiameter"] = Number(2 * r.Outer, 3) })]);
+        if (part.Milled is { } gone && gone.HasCuts(gone.SliceAt(z)))
+            answer["note"] = "Driven tools have cut here too: these are the diameters that were turned.";
         return answer;
     }
 

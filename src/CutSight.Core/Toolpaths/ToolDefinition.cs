@@ -212,15 +212,23 @@ public sealed record ToolDefinition(
     /// <summary>A lathe tool: its insert; null for a drill, a tap and for every tool of a mill.</summary>
     public TurningTool? Turning { get; init; }
 
+    /// <summary>A driven tool of a lathe: it stands across the spindle's axis (true) or along it (false); null when nothing says it.</summary>
+    public bool? Radial { get; init; }
+
     /// <summary>Reads a tool of a lathe from a comment: a drill or a tap with its diameter, otherwise an insert. Null when there is nothing to read.</summary>
     public static ToolDefinition? FromTurningComment(int number, string comment, double unitScale = 1)
     {
         bool turnsItself = TurnsItself.IsMatch(comment);
         if (!turnsItself && TurningTool.FromComment(comment, unitScale) is { } insert)
             return new ToolDefinition(number, ToolShape.Turning, 2 * (insert.NoseRadius ?? 0), Description: comment.Trim()) { Turning = insert };
-        return turnsItself ? FromComment(number, comment, unitScale) : null;
+        // A driven tool may have nothing but its size and the way it stands.
+        bool? radial = RadialPattern.IsMatch(comment) ? true : AxialPattern.IsMatch(comment) ? false : null;
+        return (turnsItself || radial is not null) && FromComment(number, RadialPattern.Replace(comment, " "), unitScale) is { } tool
+            ? tool with { Radial = radial, Description = comment.Trim() } : null;
     }
 
+    private static readonly Regex RadialPattern = new(@"\bRADIAL(?:LY)?\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+    private static readonly Regex AxialPattern = new(@"\bAXIAL(?:LY)?\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
     private static readonly Regex TurnsItself = new(@"\bDRILL|\bBURGHIU|\bCENT(?:ER|RE|RU)|\bTAP\b|\bTAROD|\bREAM|\bALEZOR|\bMILL\b|\bFREZ", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
 
     /// <summary>

@@ -166,7 +166,7 @@ public static class ProgramChanges
             var cuts = moves.Where(m => !m.IsRapid).ToList();
             // The registers it works with: the first rapids after a tool change still have those of the tool before.
             var working = moves.Zip(modes).Where(p => cuts.Count == 0 || !p.First.IsRapid).Select(p => p.Second).ToList();
-            var across = cuts.SelectMany(m => new[] { (2 * Math.Abs(m.Start.X), m.Line), (2 * Math.Abs(m.End.X), m.Line) }).DefaultIfEmpty((0, moves[0].Line)).ToList();
+            var across = cuts.SelectMany(m => new[] { (Across(m.Start), m.Line), (Across(m.End), m.Line) }).DefaultIfEmpty((0, moves[0].Line)).ToList();
             facts[group.Key] = new(path.ToolFor(moves[0]), moves, modes, lowest, across.MinBy(p => p.Item1), across.MaxBy(p => p.Item1),
                 Values(cuts.Select(FeedOf).Where(f => f > 0)), Values(cuts.Select(SpeedOf).Where(s => s > 0)),
                 Values(cuts.Select(m => m.Turning?.SurfaceSpeed ?? 0).Where(s => s > 0)), Names(cuts.Select(m => m.Turning?.Offset.ToString(CultureInfo.InvariantCulture))),
@@ -176,6 +176,7 @@ public static class ProgramChanges
         }
         return facts;
 
+        static double Across(Vec3 p) => 2 * Math.Sqrt(p.X * p.X + p.Y * p.Y);
         static double[] Values(IEnumerable<double> values) => [.. values.Select(Round).Distinct().Order()];
         static string Names(IEnumerable<string?> names) => string.Join(", ", names.OfType<string>().Distinct());
     }

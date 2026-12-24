@@ -91,6 +91,15 @@ public sealed record Move(
     /// <summary>A lathe: what the move has besides the rest (surface speed, feed per revolution, thread); null on other machines.</summary>
     public TurningMotion? Turning { get; init; }
 
+    /// <summary>A lathe: how a driven tool stands and where the C axis is; null for the tools that the part turns against.</summary>
+    public DrivenMotion? Driven { get; init; }
+
+    /// <summary>While a program is read: where the part of a lathe stands, until <see cref="DrivenPath.Place"/>.</summary>
+    internal LatheAngle? Angle { get; init; }
+
+    /// <summary>While corners are cut: the plane the move was in before it was laid into X/Y.</summary>
+    internal Plane? OwnPlane { get; init; }
+
     /// <summary>A piece of a rapid whose axes run each at its own speed: how fast the tool goes along it, mm/min; 0 for the rapid of the machine.</summary>
     internal double RapidSpeed { get; init; }
 

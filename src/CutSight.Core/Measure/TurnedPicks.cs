@@ -70,8 +70,55 @@ public sealed class TurnedPicks(TurnedStock stock, Toolpath path)
         return isRound || Distance(from, to) < 4 * stock.Step ? PathPick.Point(SnapKind.Nearest, at, move) : PathPick.Element(move, at);
     }
 
+    /// <summary>
+    /// What a driven tool cut at a place of the surface: a hole, the wall beside the way of the tool as an element of the program moved by its
+    /// radius, or a place on the floor. Null when something else is there.
+    /// </summary>
+    /// <param name="hit">Where a ray met the part.</param>
+    public PathPick? Milled(TurnedHit hit)
+    {
+        if (hit.OnSection || hit.By < 0 || path.Moves[hit.By] is not { Driven: { } driven } move)
+            return null;
+        var tool = path.ToolFor(move);
+        double radius = tool.Diameter / 2, near = Math.Max(2 * stock.Step, 0.3);
+        // In the plane the tool goes over, with the tool along Z.
+        var frame = driven.Radial ? move.Frame : null;
+        Vec3 Into(Vec3 p) => frame?.ToPlane(p) ?? p;
+        Vec3 Out(Vec3 p) => frame?.ToPart(p) ?? p;
+        var flat = move with { Start = Into(move.Start), End = Into(move.End), Center = Into(move.Center), Frame = null, Driven = null, Turning = null };
+        var at = Into(hit.Point);
+        PathPick Place(SnapKind kind, Vec3 p) => PathPick.Point(kind, Out(p), move with { Index = -1 });
+        double dx = flat.End.X - flat.Start.X, dy = flat.End.Y - flat.Start.Y, way = Math.Sqrt(dx * dx + dy * dy);
+        if (way < 1e-6 && !flat.IsArc)
+            return Place(SnapKind.Hole, flat.Start.Z < flat.End.Z ? flat.Start : flat.End);
+
+        var on = PathMeasure.ClosestOnElement(flat, at);
+        double x = at.X - on.X, y = at.Y - on.Y, beside = Math.Sqrt(x * x + y * y);
+        if (Math.Abs(beside - radius) > near || at.Z < on.Z + near)
+            return Place(SnapKind.Nearest, Math.Abs(at.Z - on.Z) <= near && tool.Shape is not (ToolShape.Ball or ToolShape.Drill) ? at with { Z = on.Z } : at);
+        var straight = move with { Index = -1 };
+        if (!flat.IsArc)
+        {
+            // Past its ends the wall is round, as the tool is.
+            double side = (dx * y - dy * x) / way;
+            if (Math.Abs(Math.Abs(side) - radius) > near / 2 || way < 0.4)
+                return Place(SnapKind.Nearest, at);
+            var by = new Vec3(-dy / way * radius * Math.Sign(side), dx / way * radius * Math.Sign(side), 0);
+            return PathPick.Element(straight with { Start = Out(flat.Start + by), End = Out(flat.End + by) }, Out(on + by));
+        }
+        var from = flat.Start - flat.Center;
+        double round = Math.Sqrt(from.X * from.X + from.Y * from.Y), wall = Math.Sqrt((at.X - flat.Center.X) * (at.X - flat.Center.X) + (at.Y - flat.Center.Y) * (at.Y - flat.Center.Y));
+        double scale = (wall > round ? round + radius : round - radius) / round;
+        if (scale <= 1e-6)
+            return Place(SnapKind.Nearest, at);
+        Vec3 Scaled(Vec3 p) => new(flat.Center.X + (p.X - flat.Center.X) * scale, flat.Center.Y + (p.Y - flat.Center.Y) * scale, p.Z);
+        return PathPick.Element(straight with { Start = Out(Scaled(flat.Start)), End = Out(Scaled(flat.End)) }, Out(Scaled(on)));
+    }
+
     public static LocalText Name(PathPick pick)
     {
+        if (pick.Move.Driven is not null)
+            return pick.Kind == PickKind.Point ? pick.Snap == SnapKind.Hole ? "Hole" : "Milled surface" : pick.Kind == PickKind.Arc ? "Milled round wall" : "Milled wall";
         if (pick.Kind == PickKind.Point)
             return pick.Snap == SnapKind.End ? "Corner" : "Surface";
         var (a, b) = (pick.Move.Start, pick.Move.End);

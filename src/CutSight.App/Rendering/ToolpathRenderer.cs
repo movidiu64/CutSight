@@ -420,7 +420,7 @@ internal sealed partial class ToolpathRenderer : IDisposable
         var stock = _stockMap;
         SetStock(null);
         SetStock(stock); // new origin and colours
-        _moveOperations = toolpath.IsTurning ? MaterialSimulation.OperationOfMoves(toolpath) : [];
+        (_moveOperations, _turnedPath) = toolpath.IsTurning ? (MaterialSimulation.OperationOfMoves(toolpath), toolpath) : ([], null);
         MakeTurned();
         _path.Clear();
         _moveFirstVertex = new int[_drawn.Count + 1];

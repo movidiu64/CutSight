@@ -242,7 +242,8 @@ public class LatheToolTests
 
     [Theory]
     [InlineData(ToolUse.Turning, "CNMG120408", true, false, false)]
-    [InlineData(ToolUse.Milling, "D10 R1", false, true, false)]
+    [InlineData(ToolUse.Milling, "D10 R1", true, true, false)] // a driven tool
+    [InlineData(ToolUse.Turning, "D8 RADIAL", true, true, false)]
     [InlineData(ToolUse.Milling, "D8.5 DRILL", true, true, false)]
     [InlineData(ToolUse.Turning, "D8.5 DRILL", true, true, false)]
     [InlineData(ToolUse.Wire, "D0.25 G0.02", false, false, true)]
@@ -257,7 +258,7 @@ public class LatheToolTests
     {
         Assert.Null(SavedTool.Read(ToolUse.Wire, "D10 BALL", false));
         Assert.Null(SavedTool.Read(ToolUse.Wire, "CNMG120408", false));
-        Assert.Null(SavedTool.Read(ToolUse.Turning, "D10 BALL", false));
+        Assert.Equal(ToolShape.Ball, SavedTool.Read(ToolUse.Turning, "D10 BALL RADIAL", false)?.Shape);
         Assert.Null(SavedTool.Read(ToolUse.Milling, "CNMG120408 PCLNR2525M12", false));
         Assert.Null(SavedTool.Read(ToolUse.Milling, "D10 (BALL)", false));
         Assert.Equal((0.254, 0.0254), SavedTool.Read(ToolUse.Wire, "D0.01 G.001", true) is { } wire ? (wire.Diameter, wire.WireGap) : default);

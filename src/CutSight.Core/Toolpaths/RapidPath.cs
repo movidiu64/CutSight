@@ -68,7 +68,7 @@ public static class RapidPath
     /// <summary>The same as moves in place of the rapid, each with its speed along the path; null when it is a straight line.</summary>
     internal static IReadOnlyList<Move>? Pieces(Move move, Vec3 speeds)
     {
-        if (!move.IsRapid || move.NotCutting || move.Frame is not null || Corners(move.Start, move.End, speeds) is not { } corners)
+        if (!move.IsRapid || move.NotCutting || move.Frame is not null || move.Driven is not null || Corners(move.Start, move.End, speeds) is not { } corners)
             return null;
         var pieces = new List<Move>(corners.Count);
         var (at, since) = (move.Start, 0.0);
