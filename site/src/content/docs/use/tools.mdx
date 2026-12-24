@@ -19,6 +19,14 @@ The line under the values is the tool as the program has it. A code can be typed
 - Under the drawing it says what the insert reaches: whether it leaves a square shoulder, and how steeply the contour can go down behind it. The dashed line in the drawing is that limit, and a path that goes over it gets a warning on its line.
 - **Tip to the side (WF)** and **Length of the head (LH)** are in the catalogue of the holder. Without them the usual ones for its size are drawn.
 
+## Tool holders of a mill
+
+- **Tool holder** is the taper that goes into the spindle: BT, SK, CAT or HSK. Then choose what holds the tool (ER collet, Weldon, hydraulic, shrink fit, face mill arbor), its size, and the length from the nose of the spindle, A in the catalogues.
+- The holder is drawn with the [sizes of the standards](https://github.com/movidiu64/CutSight/blob/main/docs/holders.md) and checked against the stock and the clamps. The nose of the spindle itself is not checked.
+- **Own steps** is a holder that you write yourself, from the tool up: `D32 L50 D50 L30`, and `D32/50 L30` for a cone. Chosen after a standard one, it starts from its sizes.
+- **Shank Ø** is for a shank that is not as thick as the tool cuts, such as a mill of 6 on a shank of 8. A shank that does not go into the holder is told.
+- Under the drawing is the length from the nose of the spindle to the tip.
+
 ## Put it into the program
 
 **Use in the program** writes the tool in a [CUTSIGHT comment](../../reference/settings-in-comments/) for the T number beside the button. From then on you can change a number in the text. The window stays open for the next tool.

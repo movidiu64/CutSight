@@ -235,10 +235,39 @@
                     <TextBox x:Name="HeadLengthBox" TextChanged="Number_Changed" ToolTip="{l:T 'From the tip to where the full shank begins: LH or l3 in the catalogue. Empty: as usual'}" />
                 </StackPanel>
             </UniformGrid>
-            <StackPanel x:Name="HolderField" Margin="0,0,0,7">
-                <TextBlock x:Name="HolderLabel" Style="{StaticResource FieldName}" Text="{l:T 'Holder: diameter and length of each step, from the tool up'}" />
-                <TextBox x:Name="HolderBox" TextChanged="Number_Changed"
-                         ToolTip="{l:T 'Diameter and length of each step from the tool up, e.g. D32 L50 D50 L30. Empty = a collet chuck sized after the tool'}" />
+            <!-- What holds a mill or a drill: by its name, or drawn from steps. -->
+            <StackPanel x:Name="HolderField" Margin="0,2,0,0">
+                <Grid Margin="0,0,-8,0">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="1.15*" />
+                        <ColumnDefinition Width="1.35*" />
+                        <ColumnDefinition Width="0.9*" />
+                        <ColumnDefinition Width="0.9*" />
+                    </Grid.ColumnDefinitions>
+                    <StackPanel Style="{StaticResource Field}">
+                        <TextBlock Style="{StaticResource FieldName}" Text="{l:T 'Tool holder'}" />
+                        <ComboBox x:Name="TaperList" HorizontalAlignment="Stretch" MaxDropDownHeight="320" SelectionChanged="Holder_Changed"
+                                  ToolTip="{l:T 'The taper that goes into the spindle. Not given: a collet chuck sized after the tool. Own steps: a holder that you write with its diameters and lengths'}" />
+                    </StackPanel>
+                    <StackPanel x:Name="KindField" Grid.Column="1" Style="{StaticResource Field}">
+                        <TextBlock Style="{StaticResource FieldName}" Text="{l:T 'It holds with'}" />
+                        <ComboBox x:Name="KindList" HorizontalAlignment="Stretch" MaxDropDownHeight="320" SelectionChanged="Holder_Changed" />
+                    </StackPanel>
+                    <StackPanel x:Name="HolderSizeField" Grid.Column="2" Style="{StaticResource Field}">
+                        <TextBlock Style="{StaticResource FieldName}" Text="{l:T 'Size'}" />
+                        <ComboBox x:Name="HolderSizeList" HorizontalAlignment="Stretch" MaxDropDownHeight="320" SelectionChanged="Holder_Changed"
+                                  ToolTip="{l:T 'Of the ER collet, of the shank that goes in, or of the spigot of an arbor'}" />
+                    </StackPanel>
+                    <StackPanel x:Name="GaugeField" Grid.Column="3" Style="{StaticResource Field}">
+                        <TextBlock Style="{StaticResource FieldName}" Text="{l:T 'Length (A)'}" />
+                        <TextBox x:Name="GaugeBox" TextChanged="Number_Changed" ToolTip="{l:T 'From the nose of the spindle to the end of the holder: A in the catalogues'}" />
+                    </StackPanel>
+                </Grid>
+                <StackPanel x:Name="StepsField" Margin="0,0,0,7">
+                    <TextBlock Style="{StaticResource FieldName}" Text="{l:T 'Diameter and length of each step, from the tool up'}" />
+                    <TextBox x:Name="HolderBox" TextChanged="Number_Changed" FontFamily="Consolas" CharacterCasing="Upper"
+                             ToolTip="{l:T 'E.g. D32 L50 D50 L30. A cone has two diameters, the lower one first: D32/50 L30'}" />
+                </StackPanel>
             </StackPanel>
             <TextBlock Style="{StaticResource FieldName}" Text="{l:T 'In one line, as in the program'}" />
             <TextBox x:Name="CodeBox" ToolTip="{l:T 'A code or words can be typed or pasted here too: DNMG150608 DDJNR2525M15, GROOVE W3, D10 R1'}" FontFamily="Consolas" CharacterCasing="Upper" TextChanged="Code_Changed" />

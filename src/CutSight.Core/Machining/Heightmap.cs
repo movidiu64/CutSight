@@ -886,14 +886,15 @@ public sealed partial class Heightmap
         foreach (var (radius, bottom) in tool.Holder)
             holder = Math.Max(holder, Above(ax, ay, bx, by, radius, z + bottom));
         double shankLevel = z + tool.FluteLength;
-        double shank = 0;
         double r = tool.Radius;
+        double shank = tool.ShankRadius > r + 1e-6 ? Above(ax, ay, bx, by, tool.ShankRadius, shankLevel) : 0;
+        double shank2 = (tool.ShankRadius + 1e-6) * (tool.ShankRadius + 1e-6);
         int i0 = Math.Max(0, (int)Math.Floor((Math.Min(ax, bx) - r - Stock.Min.X) / Cell));
         int i1 = Math.Min(Nx - 1, (int)Math.Floor((Math.Max(ax, bx) + r - Stock.Min.X) / Cell));
         int j0 = Math.Max(0, (int)Math.Floor((Math.Min(ay, by) - r - Stock.Min.Y) / Cell));
         int j1 = Math.Min(Ny - 1, (int)Math.Floor((Math.Max(ay, by) + r - Stock.Min.Y) / Cell));
         if (i0 > i1 || j0 > j1)
-            return new CutResult(0, 0, holder);
+            return new CutResult(0, shank, holder);
 
         double ux = bx - ax, uy = by - ay;
         double len2 = ux * ux + uy * uy;
@@ -940,7 +941,7 @@ public sealed partial class Heightmap
                 if (_layers?[c] is not null)
                 {
                     // Under a tilted cut: the layers above the tool's end go, and the top may drop to the one below.
-                    if (_height[c] > shankLevel)
+                    if (_height[c] > shankLevel && d2 <= shank2)
                         shank = Math.Max(shank, _height[c] - shankLevel);
                     deepest = Math.Max(deepest, _height[c] - h);
                     RemoveLayers(c, h, float.PositiveInfinity, operation, out _, out _);
@@ -950,7 +951,7 @@ public sealed partial class Heightmap
                     if (j > cj1) cj1 = j;
                     continue;
                 }
-                if (_height[c] > shankLevel)
+                if (_height[c] > shankLevel && d2 <= shank2)
                     shank = Math.Max(shank, _height[c] - shankLevel);
                 deepest = Math.Max(deepest, _height[c] - h);
                 _height[c] = h;

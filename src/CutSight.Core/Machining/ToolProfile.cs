@@ -23,10 +23,14 @@ internal readonly struct ToolProfile
         FluteLength = tool.EffectiveFluteLength;
         StickOut = tool.EffectiveStickOut;
         Holder = tool.HolderCylinders;
+        ShankRadius = tool.Shape == ToolShape.Wire ? Radius : tool.EffectiveShankDiameter / 2;
     }
 
     /// <summary>Above this height over the tip the tool has no flutes: the shank.</summary>
     public double FluteLength { get; }
+
+    /// <summary>Radius of the shank. A thicker one than the cutter reaches past what the cutter takes away; beside a thinner one there is room.</summary>
+    public double ShankRadius { get; }
 
     /// <summary>Height of the holder's lower face over the tip.</summary>
     public double StickOut { get; }

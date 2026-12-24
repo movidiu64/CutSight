@@ -216,7 +216,7 @@ public sealed class ProgramSettings
             }
             if (tool.Holder is null && rest.Contains("HOLDER", StringComparison.OrdinalIgnoreCase))
             {
-                Refuse(line, text, "a holder is written with a diameter and a length for each step, from the tool up, e.g. HOLDER D32 L50 D50 L30");
+                Refuse(line, text, "a holder is written by its name, e.g. HOLDER BT40-ER32-70 (taper, ER / WELDON / HYDRO / SHRINK / ARBOR with the size, length from the spindle), or with a diameter and a length for each step, from the tool up, e.g. HOLDER D32 L50 D50 L30");
                 return;
             }
             Given(line, $"T{number}");

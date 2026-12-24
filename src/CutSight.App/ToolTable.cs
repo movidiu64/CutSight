@@ -52,6 +52,7 @@ internal sealed class ToolTable
                     table._tools[e.Number] = new ToolDefinition(e.Number, e.Shape, e.Diameter, e.CornerRadius,
                         e.FluteLength, e.StickOut, e.Description, e.PointAngle)
                     {
+                        ShankDiameter = Math.Max(e.ShankDiameter, 0),
                         Holder = e.Holder is null ? null : ToolHolder.Parse(e.Holder),
                     };
                 }
@@ -80,6 +81,7 @@ internal sealed class ToolTable
                 PointAngle = t.PointAngle,
                 FluteLength = t.FluteLength,
                 StickOut = t.StickOut,
+                ShankDiameter = t.ShankDiameter,
                 Holder = t.Holder?.ToString(),
                 Description = t.Description,
             });
@@ -106,7 +108,9 @@ internal sealed class ToolTable
 
         public double StickOut { get; set; }
 
-        /// <summary>D32 L50 D50 L30: a diameter and a length for each step.</summary>
+        public double ShankDiameter { get; set; }
+
+        /// <summary>BT40-ER32-70, or D32 L50 D50 L30: a diameter and a length for each step.</summary>
         public string? Holder { get; set; }
 
         public string? Description { get; set; }

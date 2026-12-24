@@ -263,7 +263,7 @@ public partial class ToolCard : UserControl
         {
             // Another end on the same mill: its sizes stay.
             start = start with { Diameter = _tool.Diameter, CornerRadius = start.Shape == ToolShape.Bull ? Math.Min(start.CornerRadius, _tool.Diameter / 4) : 0,
-                FluteLength = _tool.FluteLength, StickOut = _tool.StickOut, Holder = _tool.Holder };
+                FluteLength = _tool.FluteLength, StickOut = _tool.StickOut, ShankDiameter = _tool.ShankDiameter, Holder = _tool.Holder };
         }
         Take(start, null);
     }
@@ -287,7 +287,7 @@ public partial class ToolCard : UserControl
         Only((ShapeField, insert), (ClearanceField, turning?.Insert is not null), (SizeField, turning?.Insert is not null), (CornerAngleField, insert && turning!.Insert is null),
             (WidthField, groove), (DiameterField, mill), (WireField, wire), (GapField, wire), (CornerField, tool.Shape == ToolShape.Bull), (PointField, tool.Shape == ToolShape.Drill),
             (ThreadField, thread), (NoseField, turning is not null && turning.Insert is not { Shape: 'R' }), (WhereField, groove || thread), (StyleField, turning?.Insert is not null),
-            (HandField, turning?.Holder is not null), (ShankField, turning is not null), (FluteField, mill), (StickOutField, mill || bar || groove), (ApproachField, insert),
+            (HandField, turning?.Holder is not null), (ShankField, !wire), (FluteField, mill), (StickOutField, mill || bar || groove), (ApproachField, insert),
             (HeadOffsetField, insert), (HeadLengthField, insert), (HolderField, mill), (TipPanel, insert || groove), (TypeList, !wire));
 
         if (insert)
@@ -311,27 +311,34 @@ public partial class ToolCard : UserControl
         if (turning is not null)
         {
             Fill(NoseBox, _inch ? [0.0079, 0.0157, 0.0313, 0.0469, 0.0625] : InsertCode.CommonRadii, turning.NoseRadius / Unit);
-            Fill(ShankBox, _inch ? [0.375, 0.5, 0.625, 0.75, 1, 1.25] : [8, 10, 12, 16, 20, 25, 32, 40], turning.Shank / Unit);
             Fill(ThreadBox, [60, 55, 30, 29], turning.Angle);
             Put(WidthBox, turning.Width / Unit);
-            ShankLabel.Text = bar ? T("Bar Ø") : T("Shank");
             Fill(WhereList, new[] { new Choice("OD", T("outside")), new Choice("ID", T("inside")) }.Concat(groove ? [new Choice("FACE", T("in the face"))] : []), turning.Face ? "FACE" : turning.Inside ? "ID" : "OD");
             TipLabel.Text = T("Direction of the tip");
             FillTips(turning.Tip ?? TurningOutline.DefaultTip(turning));
         }
+        Fill(ShankBox, turning is null ? _inch ? [0.125, 0.25, 0.375, 0.5, 0.625, 0.75, 1] : [3, 4, 6, 8, 10, 12, 16, 20, 25, 32]
+            : _inch ? [0.375, 0.5, 0.625, 0.75, 1, 1.25] : [8, 10, 12, 16, 20, 25, 32, 40], (turning is not null ? turning.Shank : tool.ShankDiameter > 0 ? tool.ShankDiameter : null) / Unit);
+        ShankLabel.Text = turning is null ? T("Shank Ø") : bar ? T("Bar Ø") : T("Shank");
+        ShankBox.ToolTip = turning is null ? T("Empty: as the holder takes it, otherwise as thick as the tool cuts") : null;
         Put(DiameterBox, tool.Diameter / Unit);
         Put(CornerBox, tool.CornerRadius / Unit);
         Put(PointBox, tool.EffectivePointAngle);
         Put(FluteBox, tool.FluteLength / Unit);
         Put(StickOutBox, turning is null ? tool.StickOut / Unit : turning.StickOut / Unit);
-        StickOutBox.ToolTip = turning is null ? T("0 = 4 × diameter") : bar ? T("How far the bar stands out of what holds it, from the tip") : T("How far the blade stands out of its shank");
-        PutText(HolderBox, tool.Holder is null ? "" : string.Join(' ', tool.Holder.Steps.Select(s => $"D{N(s.Diameter)} L{N(s.Length)}")));
+        StickOutBox.ToolTip = turning is null ? T("From the tip to the holder. 0 = 4 × diameter; for a face mill on an arbor its usual height") : bar ? T("How far the bar stands out of what holds it, from the tip") : T("How far the blade stands out of its shank");
+        if (mill)
+            ShowHolder(tool, typing);
         Fill(WireBox, _inch ? [0.004, 0.006, 0.008, 0.01, 0.012] : [0.1, 0.15, 0.2, 0.25, 0.3, 0.35], tool.Diameter / Unit);
         Put(GapBox, tool.WireGap / Unit);
         PutText(CodeBox, SavedTool.Write(tool, _inch));
         AbilitiesText.Text = turning is null ? wire ? T($"The cut is {N(2 * tool.CuttingRadius)} {(_inch ? "in" : "mm")} wide.") : "" : TurningOutline.Abilities(turning)?.Local ?? "";
         if (turning?.HolderDoesNotFit == true)
             AbilitiesText.Text = T($"A {turning.Code} insert does not go into the holder {turning.Holder}.") + " " + AbilitiesText.Text;
+        if (mill && tool.Holder?.Standard is { } standard)
+            AbilitiesText.Text = T($"From the nose of the spindle to the tip: {N(standard.Length + tool.EffectiveStickOut)} {(_inch ? "in" : "mm")}.");
+        if (tool.ShankDoesNotFit)
+            AbilitiesText.Text = T($"A shank of Ø{N(tool.EffectiveShankDiameter)} does not go into this holder.") + " " + AbilitiesText.Text;
         AbilitiesText.Visibility = Shown(AbilitiesText.Text.Length > 0);
         (_loading, _typing) = (false, null);
         Draw();
@@ -342,6 +349,50 @@ public partial class ToolCard : UserControl
             foreach (var (field, shown) in fields)
                 field.Visibility = Shown(shown);
         }
+    }
+
+    /// <summary>Stands in the list of tapers for a holder of one's own.</summary>
+    private const string OwnSteps = "steps";
+
+    private void ShowHolder(ToolDefinition tool, Control? typing)
+    {
+        var standard = tool.Holder?.Standard;
+        bool steps = tool.Holder is not null && standard is null || ReferenceEquals(typing, HolderBox);
+        Fill(TaperList, [new Choice(null, T("Not given")), new Choice(OwnSteps, T("Own steps")), .. SpindleTaper.All.Select(t => new Choice(t, t.Name))], (object?)standard?.Taper ?? (steps ? OwnSteps : null));
+        (KindField.Visibility, StepsField.Visibility) = (Shown(standard is not null), Shown(steps));
+        (HolderSizeField.Visibility, GaugeField.Visibility) = (KindField.Visibility, KindField.Visibility);
+        PutText(HolderBox, steps ? tool.Holder?.WriteSteps(_inch) ?? "" : "");
+        if (standard is null)
+            return;
+        Fill(KindList,
+        [
+            new Choice(HolderKind.Collet, T("ER collet")), new Choice(HolderKind.Weldon, T("Weldon, screw")), new Choice(HolderKind.Hydraulic, T("Hydraulic")),
+            new Choice(HolderKind.Shrink, T("Shrink fit")), new Choice(HolderKind.Arbor, T("Face mill arbor")),
+        ], standard.Kind);
+        bool collet = standard.Kind == HolderKind.Collet;
+        var sizes = _inch && !collet ? (standard.Kind == HolderKind.Arbor ? new[] { 0.75, 1, 1.25, 1.5 } : [0.25, 0.375, 0.5, 0.625, 0.75, 1, 1.25]).Select(s => s * 25.4) : StandardHolder.Sizes(standard.Kind);
+        Fill(HolderSizeList, sizes.Append(standard.Size).Distinct().Order().Select(s => new Choice(s, collet ? FormattableString.Invariant($"ER{s}") : $"Ø{N(s)}")), standard.Size);
+        Put(GaugeBox, standard.Length / Unit);
+    }
+
+    private void Holder_Changed(object sender, SelectionChangedEventArgs e)
+    {
+        if (_loading || sender is not ComboBox { SelectedItem: Choice { Value: var value } })
+            return;
+        var standard = _tool.Holder?.Standard;
+        // What the holder has to take: the shank where it is known, otherwise the tool itself.
+        double Held(HolderKind kind) => kind != HolderKind.Arbor && _tool.ShankDiameter > 0 ? _tool.ShankDiameter : _tool.Diameter;
+        double generic = Math.Max(1.8 * _tool.Diameter, 16);
+        var holder = value switch
+        {
+            SpindleTaper taper when standard is null => ToolHolder.Of(StandardHolder.Usual(taper, HolderKind.Collet, Held(HolderKind.Collet))),
+            SpindleTaper taper => ToolHolder.Of(standard with { Taper = taper, Length = Math.Max(standard.Length, taper.FlangeEnd + 15) }),
+            OwnSteps => ToolHolder.Of(_tool.Holder?.Steps ?? [new HolderStep(generic, 30), new HolderStep(generic, 10, 1.6 * generic), new HolderStep(1.6 * generic, 30)]),
+            HolderKind kind when standard is not null => ToolHolder.Of(StandardHolder.Usual(standard.Taper, kind, Held(kind))),
+            double size when standard is not null => ToolHolder.Of(standard with { Size = size }),
+            _ => null,
+        };
+        Take(Known(_tool with { Holder = holder }), null);
     }
 
     private static Visibility Shown(bool shown) => shown ? Visibility.Visible : Visibility.Collapsed;
@@ -509,6 +560,16 @@ public partial class ToolCard : UserControl
         {
             tool = tool with { StickOut = (value ?? 0) * Unit };
         }
+        else if (ReferenceEquals(box, ShankBox))
+        {
+            (good, tool) = (good && value is null or > 0, tool with { ShankDiameter = (value ?? 0) * Unit });
+        }
+        else if (ReferenceEquals(box, GaugeBox) && tool.Holder?.Standard is { } standard)
+        {
+            good = value * Unit > standard.Taper.FlangeEnd && value * Unit < 1000;
+            if (good)
+                tool = tool with { Holder = ToolHolder.Of(standard with { Length = value!.Value * Unit }) };
+        }
         else if (ReferenceEquals(box, HolderBox))
         {
             var holder = empty ? null : ToolHolder.Parse(text, Unit);
@@ -519,6 +580,7 @@ public partial class ToolCard : UserControl
         {
             _wrong.Add(box);
             Fail(ReferenceEquals(box, HolderBox) ? T("A holder is written with a diameter and a length for each step, from the tool up, e.g. D32 L50 D50 L30.")
+                : ReferenceEquals(box, GaugeBox) ? T("The holder must be longer than its flange.")
                 : ReferenceEquals(box, CornerBox) ? T("The corner radius must be above 0 and at most half the diameter.")
                 : T("This value cannot be right: a size is a number above 0."));
             return;
@@ -551,7 +613,8 @@ public partial class ToolCard : UserControl
     /// <summary>The outlines of a tool as one small picture.</summary>
     private static Geometry PictureOf(ToolDefinition tool)
     {
-        var drawing = ToolDrawing.Of(tool);
+        // Of a mill only the tool itself: with its holder it would be too small to tell.
+        var drawing = ToolDrawing.Of(tool.Holder is null ? tool : tool with { FluteLength = tool.EffectiveFluteLength, StickOut = tool.EffectiveStickOut, Holder = null });
         var picture = new StreamGeometry { FillRule = FillRule.Nonzero };
         using (var context = picture.Open())
         {

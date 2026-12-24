@@ -33,7 +33,7 @@ Order: 3-axis milling first, then wire EDM in 2 and 4 axes, then turning. Small 
 
 - ✅ Tool and holder models (flat, ball, bull nose, drill; shank and a generic holder as a revolved profile), animated along the path.
 - ✅ Playback: play/pause, speed, step by move, slider over the whole program, follow in the editor.
-- ✅ Tool table editor for diameter, flute length and stick-out. Holders with their own steps (`D32 L50 D50 L30`).
+- ✅ Tool table editor for diameter, flute length and stick-out. Holders by their standards ([sizes](holders.md)) or with their own steps (`D32 L50 D50/63 L30`), and a shank of its own thickness.
 - Programmed vs. compensated path, colouring by tool/operation/feed.
 
 ## F3 – Material removal (3-axis)
@@ -105,7 +105,7 @@ wire leaning with taper in the stock, comparison with an STL part, error / warni
   *Assumption* message naming the comment, and wins over the viewer's settings for that file.
   Already there: the tool diameter from the tool comment (T1 D10), the Charmilles wire from (D0.30).
   The form is one for all: `(CUTSIGHT STOCK X-50 Y-40 Z-20 X50 Y40 Z0)`, see [settings-in-comments.md](settings-in-comments.md).
-  The holder too (`HOLDER D32 L50 D50 L30`), with tips for them in Notepad++.
+  The holder too (`HOLDER BT40-ER32-70` by its name, or `HOLDER D32 L50 D50 L30` by its steps), with tips for them in Notepad++.
 - ✅ The cards of the viewer write and change these comments in the program; templates put them into other programs.
 
 **Measuring**

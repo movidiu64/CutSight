@@ -78,6 +78,8 @@ public static class ProgramChanges
                 changes.Add(new($"tool {Describe(a.Tool)} → {Describe(b.Tool)}", Look: true, first));
             else if (!now.IsWireEdm && (a.Tool.EffectiveFluteLength, a.Tool.EffectiveStickOut) != (b.Tool.EffectiveFluteLength, b.Tool.EffectiveStickOut))
                 changes.Add(new($"flute length {a.Tool.EffectiveFluteLength * scale:0.###} → {b.Tool.EffectiveFluteLength * scale:0.###}, stick-out {a.Tool.EffectiveStickOut * scale:0.###} → {b.Tool.EffectiveStickOut * scale:0.###} {unit}", Line: first));
+            if (!now.IsWireEdm && (a.Tool.Holder?.Equals(b.Tool.Holder) ?? b.Tool.Holder is null) == false)
+                changes.Add(new($"holder {Holder(a.Tool)} → {Holder(b.Tool)}", Line: first));
             if (now.IsWireEdm && a.Tool.WireOffset is double oldOffset && b.Tool.WireOffset is double offset && Math.Abs(oldOffset - offset) > 1e-6)
                 changes.Add(new($"offset {oldOffset * scale:0.####} → {offset * scale:0.####} {unit}", Look: true, first));
             if (!now.IsWireEdm && Math.Abs(a.Lowest.Z - b.Lowest.Z) > Tolerance)
@@ -112,6 +114,8 @@ public static class ProgramChanges
 
             int? LineOf(Predicate<Move> what) => b.Moves.Find(what)?.Line ?? first;
         }
+
+        string Holder(ToolDefinition tool) => tool.Holder?.Write(now.InchUnits) ?? "-";
 
         LocalText Describe(ToolDefinition tool)
         {

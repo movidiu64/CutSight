@@ -547,7 +547,8 @@ public sealed partial class SetupSheet
             }));
 
         string HolderText(ToolDefinition tool) => tool.Holder is null ? (holders ? "-" : "")
-            : string.Join(", ", tool.Holder.Steps.Select(s => $"Ø{L(s.Diameter)}×{L(s.Length)}"));
+            : tool.Holder.Standard is { } standard ? standard.Write(_toolpath.InchUnits)
+            : string.Join(", ", tool.Holder.Steps.Select(s => $"Ø{L(s.Diameter)}{(s.IsCone ? "/" + L(s.UpperDiameter) : "")}×{L(s.Length)}"));
     }
 
     private void Operations()

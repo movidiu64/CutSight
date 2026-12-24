@@ -151,8 +151,9 @@ public sealed partial class Heightmap
             double holder = 0;
             foreach (var (radius, bottom) in tool.Holder)
                 holder = Math.Max(holder, Meets(TiltedSweep.Cylinder(from, to, frame, radius, bottom)));
+            double shank = tool.ShankRadius > tool.Radius + 1e-6 ? Meets(TiltedSweep.Cylinder(from, to, frame, tool.ShankRadius, tool.FluteLength)) : 0;
             var cut = Remove(TiltedSweep.Cutter(from, to, frame, tool), tool.FluteLength, operation);
-            result = result.Max(cut with { Holder = holder });
+            result = result.Max(cut with { Holder = holder, Shank = Math.Max(cut.Shank, shank) });
             from = to;
         }
         return result;

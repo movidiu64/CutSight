@@ -19,6 +19,14 @@ Rândul de sub valori este scula așa cum o are programul. Acolo se poate scrie 
 - Sub desen scrie ce poate atinge plăcuța: dacă lasă un umăr drept și cât de abrupt poate coborî conturul în spatele lui. Linia întreruptă din desen este limita aceasta, iar un traseu care o depășește primește un avertisment pe linia lui.
 - **Vârf la latură (WF)** și **Lungimea capului (LH)** sunt în catalogul suportului. Fără ele se desenează cele obișnuite pentru mărimea lui.
 
+## Portscule la freză
+
+- **Portsculă** este conul care intră în axul mașinii: BT, SK, CAT sau HSK. Apoi alegi cu ce prinde scula (bucșă ER, Weldon, hidraulic, termic, dorn pentru freze frontale), mărimea și lungimea de la fața axului, A în cataloage.
+- Portscula se desenează cu [mărimile din standarde](https://github.com/movidiu64/CutSight/blob/main/docs/holders.md) și se verifică față de semifabricat și de prinderi. Fața axului mașinii nu se verifică.
+- **Din trepte** este o portsculă pe care o scrii tu, de la sculă în sus: `D32 L50 D50 L30`, iar pentru un con `D32/50 L30`. Aleasă după una standard, pornește de la mărimile ei.
+- **Ø coadă** este pentru o coadă care nu este cât diametrul la care taie scula, cum este o freză de 6 cu coadă de 8. Dacă o coadă nu intră în portsculă, primești un avertisment.
+- Sub desen este lungimea de la fața axului până la vârful sculei.
+
 ## Pune-o în program
 
 **Folosește în program** scrie scula într-un [comentariu CUTSIGHT](../../reference/settings-in-comments/), la numărul T de lângă buton. De acolo poți schimba un număr direct în text. Fereastra rămâne deschisă pentru scula următoare.

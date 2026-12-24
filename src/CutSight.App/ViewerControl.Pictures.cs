@@ -331,6 +331,36 @@ public partial class ViewerControl
                     await save(_shop, "card-tools-" + name);
                 }
             }
+            else if (program == ToolUse.Milling && use == ToolUse.Milling)
+            {
+                foreach (var (name, text) in new[] { ("collet", "D10 FL22 SO35 HOLDER BT40-ER32-70"), ("shrink", "D6 FL13 SO30 SH8 HOLDER HSK-A63-SHRINK8-80"), ("arbor", "D50 FL10 HOLDER SK40-ARBOR22-50"), ("steps", "D12 FL26 SO50 HOLDER D27/34 L45 D34 L20 D63 L26") })
+                {
+                    ToolCard.CodeBox.Text = "";
+                    ToolCard.CodeBox.Text = text;
+                    Check(ToolCard.HolderBox.IsVisible == (name == "steps") && ToolCard.GaugeBox.IsVisible == (name != "steps"), $"the fields of the holder in {text}");
+                    await save(_shop, "card-tools-" + name);
+                }
+                // Through all tapers and kinds by the lists, with a shank that must go in.
+                ToolCard.CodeBox.Text = "D10 FL22 SO35 SH12";
+                for (int i = 2; i < ToolCard.TaperList.Items.Count; i++)
+                {
+                    ToolCard.TaperList.SelectedIndex = i;
+                    for (int k = 0; k < ToolCard.KindList.Items.Count; k++)
+                    {
+                        ToolCard.KindList.SelectedIndex = k;
+                        Check(ToolCard.CodeBox.Text.Contains($"HOLDER {ToolCard.TaperList.SelectedItem}-", StringComparison.Ordinal) && ToolCard.ErrorText.Visibility != Visibility.Visible
+                            && SavedTool.Read(ToolUse.Milling, ToolCard.CodeBox.Text, _toolpath.InchUnits) is { ShankDoesNotFit: false, Holder.Standard: not null }, $"holder {i}, {k}: {ToolCard.CodeBox.Text}");
+                    }
+                }
+                ToolCard.GaugeBox.Text = "1";
+                Check(ToolCard.ErrorText.Visibility == Visibility.Visible, "a holder shorter than its flange");
+                ToolCard.GaugeBox.Text = "200";
+                Check(ToolCard.CodeBox.Text.EndsWith("-200", StringComparison.Ordinal) && ToolCard.ErrorText.Visibility != Visibility.Visible, "the length of a holder");
+                ToolCard.TaperList.SelectedIndex = 1;
+                Check(ToolCard.HolderBox.IsVisible && ToolCard.HolderBox.Text.Length > 0, "a holder made into steps");
+                ToolCard.TaperList.SelectedIndex = 0;
+                Check(!ToolCard.CodeBox.Text.Contains("HOLDER", StringComparison.Ordinal), "a holder taken off");
+            }
             else if (use != program)
             {
                 await save(_shop, "card-tools-other-" + use.ToString().ToLowerInvariant());

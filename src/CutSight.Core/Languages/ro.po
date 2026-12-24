@@ -395,6 +395,9 @@ msgstr "G06 / G16 (arc tangent) are nevoie de o mișcare de contur înainte, de 
 
 # ---- CutCheck.cs
 
+msgid "T{0}: a shank of Ø{1:0.###} mm does not go into the holder {2}. SH gives the shank of a tool when it is not as thick as the tool cuts."
+msgstr "T{0}: o coadă de Ø{1:0.###} mm nu intră în portscula {2}. Cu SH se dă coada unei scule când nu este cât diametrul la care taie."
+
 msgid "T{0} goes down to Z{1:0.###} mm without its length: there is no G43 with H in force here, though the program uses it elsewhere. On the machine the tool can go too deep."
 msgstr "T{0} coboară la Z{1:0.###} mm fără lungimea ei: aici nu este activ niciun G43 cu H, deși programul îl folosește în alte locuri. Pe mașină scula poate intra prea adânc."
 
@@ -3207,6 +3210,9 @@ msgstr "scula {0} → {1}"
 msgid "flute length {0:0.###} → {1:0.###}, stick-out {2:0.###} → {3:0.###} {4}"
 msgstr "lungimea tăișului {0:0.###} → {1:0.###}, ieșirea {2:0.###} → {3:0.###} {4}"
 
+msgid "holder {0} → {1}"
+msgstr "portscula {0} → {1}"
+
 msgid "offset {0:0.####} → {1:0.####} {2}"
 msgstr "corecția {0:0.####} → {1:0.####} {2}"
 
@@ -3465,8 +3471,8 @@ msgstr "o sculă de strung are nevoie de plăcuța ei, de ex. T1 CNMG120408, T2 
 msgid "a tool needs at least its diameter, e.g. T1 D10 FL30 SO45 (R = corner radius; BALL, DRILL …)"
 msgstr "o sculă are nevoie cel puțin de diametru, de exemplu T1 D10 FL30 SO45 (R = raza la colț; BALL, DRILL …)"
 
-msgid "a holder is written with a diameter and a length for each step, from the tool up, e.g. HOLDER D32 L50 D50 L30"
-msgstr "un suport se scrie cu diametrul și lungimea fiecărei trepte, de la sculă în sus, de exemplu HOLDER D32 L50 D50 L30"
+msgid "a holder is written by its name, e.g. HOLDER BT40-ER32-70 (taper, ER / WELDON / HYDRO / SHRINK / ARBOR with the size, length from the spindle), or with a diameter and a length for each step, from the tool up, e.g. HOLDER D32 L50 D50 L30"
+msgstr "o portsculă se scrie cu numele ei, de ex. HOLDER BT40-ER32-70 (conul, ER / WELDON / HYDRO / SHRINK / ARBOR cu mărimea, lungimea de la axul mașinii), sau cu un diametru și o lungime pentru fiecare treaptă, de la sculă în sus, de ex. HOLDER D32 L50 D50 L30"
 
 msgid "T{0} {1}"
 msgstr "T{0} {1}"
@@ -4178,11 +4184,32 @@ msgstr "Lungimea capului (LH)"
 msgid "From the tip to where the full shank begins: LH or l3 in the catalogue. Empty: as usual"
 msgstr "De la vârf până unde începe coada plină: LH sau l3 în catalog. Gol: cea obișnuită"
 
-msgid "Holder: diameter and length of each step, from the tool up"
-msgstr "Suport: diametrul și lungimea fiecărei trepte, de la sculă în sus"
+msgid "Tool holder"
+msgstr "Portsculă"
 
-msgid "Diameter and length of each step from the tool up, e.g. D32 L50 D50 L30. Empty = a collet chuck sized after the tool"
-msgstr "Diametrul și lungimea fiecărei trepte, de la sculă în sus, de exemplu D32 L50 D50 L30. Gol = un suport cu bucșă elastică, pe măsura sculei"
+msgid "The taper that goes into the spindle. Not given: a collet chuck sized after the tool. Own steps: a holder that you write with its diameters and lengths"
+msgstr "Conul care intră în axul mașinii. Nedată: o portsculă cu bucșă, pe măsura sculei. Din trepte: o portsculă pe care o scrii cu diametrele și lungimile ei"
+
+msgid "It holds with"
+msgstr "Prinde cu"
+
+msgid "Size"
+msgstr "Mărime"
+
+msgid "Of the ER collet, of the shank that goes in, or of the spigot of an arbor"
+msgstr "A bucșei ER, a cozii care intră în ea sau a cepului unui dorn"
+
+msgid "Length (A)"
+msgstr "Lungime (A)"
+
+msgid "From the nose of the spindle to the end of the holder: A in the catalogues"
+msgstr "De la fața axului mașinii până la capătul portsculei: A în cataloage"
+
+msgid "Diameter and length of each step, from the tool up"
+msgstr "Diametrul și lungimea fiecărei trepte, de la sculă în sus"
+
+msgid "E.g. D32 L50 D50 L30. A cone has two diameters, the lower one first: D32/50 L30"
+msgstr "De ex. D32 L50 D50 L30. Un con are două diametre, întâi cel de jos: D32/50 L30"
 
 msgid "In one line, as in the program"
 msgstr "Într-un rând, ca în program"
@@ -4273,14 +4300,20 @@ msgstr "L, stânga"
 msgid "N, neutral"
 msgstr "N, neutru"
 
-msgid "Bar Ø"
-msgstr "Ø bară"
-
 msgid "Direction of the tip"
 msgstr "Direcția vârfului"
 
-msgid "0 = 4 × diameter"
-msgstr "0 = 4 × diametrul"
+msgid "Shank Ø"
+msgstr "Ø coadă"
+
+msgid "Bar Ø"
+msgstr "Ø bară"
+
+msgid "Empty: as the holder takes it, otherwise as thick as the tool cuts"
+msgstr "Gol: cât prinde portscula, altfel cât diametrul la care taie scula"
+
+msgid "From the tip to the holder. 0 = 4 × diameter; for a face mill on an arbor its usual height"
+msgstr "De la vârf până la portsculă. 0 = 4 × diametrul; la o freză frontală pe dorn, înălțimea ei obișnuită"
 
 msgid "How far the bar stands out of what holds it, from the tip"
 msgstr "Cât iese bara din ce o ține, de la vârf"
@@ -4293,6 +4326,30 @@ msgstr "Tăietura are lățimea de {0} {1}."
 
 msgid "A {0} insert does not go into the holder {1}."
 msgstr "Plăcuța {0} nu intră în suportul {1}."
+
+msgid "From the nose of the spindle to the tip: {0} {1}."
+msgstr "De la fața axului mașinii până la vârf: {0} {1}."
+
+msgid "A shank of Ø{0} does not go into this holder."
+msgstr "O coadă de Ø{0} nu intră în portscula aceasta."
+
+msgid "Own steps"
+msgstr "Din trepte"
+
+msgid "ER collet"
+msgstr "Bucșă ER"
+
+msgid "Weldon, screw"
+msgstr "Weldon, șurub"
+
+msgid "Hydraulic"
+msgstr "Hidraulic"
+
+msgid "Shrink fit"
+msgstr "Termic"
+
+msgid "Face mill arbor"
+msgstr "Dorn frontal"
 
 msgid "W · 80° trigon"
 msgstr "W · 80° trigon"
@@ -4311,6 +4368,9 @@ msgstr "{0} · {1:0}° romb"
 
 msgid "A holder is written with a diameter and a length for each step, from the tool up, e.g. D32 L50 D50 L30."
 msgstr "Un suport se scrie cu diametrul și lungimea fiecărei trepte, de la sculă în sus, de exemplu D32 L50 D50 L30."
+
+msgid "The holder must be longer than its flange."
+msgstr "Portscula trebuie să fie mai lungă decât flanșa ei."
 
 msgid "The corner radius must be above 0 and at most half the diameter."
 msgstr "Raza la colț trebuie să fie peste 0 și cel mult jumătate din diametru."

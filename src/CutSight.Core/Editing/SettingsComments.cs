@@ -265,10 +265,12 @@ public static class SettingsComments
         };
         if (tool.FluteLength > 0)
             text += $" FL{N(tool.FluteLength, inch)}";
+        if (tool.ShankDiameter > 0)
+            text += $" SH{N(tool.ShankDiameter, inch)}";
         if (tool.StickOut > 0)
             text += $" SO{N(tool.StickOut, inch)}";
         if (tool.Holder is { } holder)
-            text += " HOLDER " + string.Join(' ', holder.Steps.Select(s => $"D{N(s.Diameter, inch)} L{N(s.Length, inch)}"));
+            text += " HOLDER " + holder.Write(inch);
         return new($"T{tool.Number}", text);
     }
 
