@@ -37,7 +37,7 @@ other program may write it too.
 
 1. The `CUTSIGHT` comments of the program, each for what it sets ([settings](settings-in-comments.md)).
 2. The folder.
-3. What is set in the viewer: its stock, and the vise, clamps and tools set for this program.
+3. What is set in the viewer: the stock, vise, clamps and tools set for this program.
 4. The comments of CAM at the tools, completed from the tool table of the viewer. One that gives another diameter than the folder gets a warning; a tool called a drill stays one, for the
    folder has no shapes.
 

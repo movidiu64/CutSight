@@ -36,7 +36,7 @@ By itself, CutSight takes the blank written in the program (BLK FORM, G30 / G31,
 When CAM writes a folder `NAME.sim` beside `NAME.nc`, CutSight takes over what is in it as soon as the program is opened: the part, the stock, the fixtures, the tools with their holders, and the place of the zero on the model. [CamCraft](https://github.com/NeoTech/Camcraft), an open-source CAM program, writes one with `camcraft-cli sim-job NAME.camproj -o NAME.sim`.
 
 - The messages say what was taken over, and **Compare** then compares with the part.
-- `CUTSIGHT` comments of the program win over the folder, and the folder wins over what is set in CutSight for all programs.
+- `CUTSIGHT` comments of the program win over the folder, and the folder wins over what is set in CutSight.
 - When the program reaches farther or less far than the paths planned in CAM, a warning says that the two no longer belong together: write both again. A change within the same limits is not seen.
 
 The [samples](https://github.com/movidiu64/CutSight/tree/main/samples) of the project have one: `mill-cam-folder.nc` with its folder. [All that is read from the folder](https://github.com/movidiu64/CutSight/blob/main/docs/cam-folder.md)

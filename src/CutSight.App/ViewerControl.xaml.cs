@@ -14,6 +14,7 @@ using CutSight.Core.GCode;
 using CutSight.Core.Geometry;
 using CutSight.Core.Machining;
 using CutSight.Core.Parts;
+using CutSight.Core.Setup;
 using CutSight.Core.Toolpaths;
 using CutSight.Core.Wire;
 using Microsoft.Win32;
@@ -715,22 +716,20 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
 
     private StockBox? ManualStock()
     {
-        if (_settings.StockFromStl)
-            return StlStock(_settings.StockStl);
-        if (_settings.StockRound)
+        if (KeptStock is not { } kept)
+            return null;
+        if (kept.Source == StockSource.Mesh)
+            return StlStock(kept.Model);
+        if (kept.Source == StockSource.Round)
         {
-            if (_settings.StockBar is { Length: 5 } b0)
-                return StockBox.Lying(b0[0], b0[1], b0[2], b0[3], b0[4]) is { IsValid: true } lying ? lying : null;
-            if (_settings.StockCylinder is not { Length: 5 } c)
+            if (kept.Size is not { Length: 5 } c)
                 return null;
-            var bar = StockBox.Cylinder(c[0], c[1], c[2], c[3], c[4]);
+            var bar = kept.Lying ? StockBox.Lying(c[0], c[1], c[2], c[3], c[4]) : StockBox.Cylinder(c[0], c[1], c[2], c[3], c[4]);
             return bar.IsValid ? bar : null;
         }
-        var a = _settings.StockMin;
-        var b = _settings.StockMax;
-        if (a is not { Length: 3 } || b is not { Length: 3 })
+        if (kept.Size is not { Length: 6 } b)
             return null;
-        var box = new StockBox(new Vec3(a[0], a[1], a[2]), new Vec3(b[0], b[1], b[2]));
+        var box = new StockBox(new Vec3(b[0], b[1], b[2]), new Vec3(b[3], b[4], b[5]));
         return box.IsValid ? box : null;
     }
 
@@ -768,7 +767,7 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
     }
 
     /// <summary>The stock set in the viewer holds, unless the program gives its own in a CUTSIGHT comment or CAM wrote one beside it.</summary>
-    private bool StockIsManual => (_toolpath.IsTurning ? _settings.StockLathe is not null : _settings.StockManual) && _toolpath.Settings?.Stock is null && CamStock is null;
+    private bool StockIsManual => KeptStock is not null && _toolpath.Settings?.Stock is null && CamStock is null;
 
     /// <summary>The stock when none is set here; the whole blank of the program when that was asked for this file.</summary>
     private StockBox? AutomaticStock() => CamStock ?? StockBox.Automatic(_toolpath, WholeBlank);
@@ -1222,7 +1221,7 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
     private string StockSummary(StockBox stock)
     {
         var size = stock.Size;
-        LocalText from = CamStock is not null ? (LocalText)$"from {Cam!.Name}" : stock.Shape == StockShape.Mesh ? (LocalText)$"model {Path.GetFileName(_settings.StockStl)}"
+        LocalText from = CamStock is not null ? (LocalText)$"from {Cam!.Name}" : stock.Shape == StockShape.Mesh ? (LocalText)$"model {Path.GetFileName(KeptStock?.Model)}"
             : StockIsManual ? "set" : StockBox.FromProgram(_toolpath) is null ? "auto" : StockIsFitted ? "around the cuts" : "from the program";
         return (stock.IsRound ? T($"Stock Ø{stock.Diameter:0.###} × {stock.Length:0.###} mm ({from})")
                 : T($"Stock {size.X:0.###} × {size.Y:0.###} × {size.Z:0.###} mm ({from})"))

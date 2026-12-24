@@ -24,7 +24,7 @@ a new major version may need changes on your side, minor versions add features, 
 - In **Tools**, Enter in a field no longer puts the tool into the program: only **Use in the program** does.
 
 ### Fixed
-- A vise, clamps or an STL of a fixture that were set without writing them in the program were put on every other milling program too. They are now kept for the program they were set for. Those kept until now are not taken over: set them again where they are needed.
+- A stock, a vise, clamps or an STL of a fixture that were set without writing them in the program were put on every other program too. They are now kept for the program they were set for. Those kept until now are not taken over: set them again where they are needed.
 
 ## [0.7.0] - 2026-12-24
 
