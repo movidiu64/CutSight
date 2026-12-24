@@ -9,7 +9,7 @@ cutsight-step part.step part.stl
 It writes a binary STL in millimetres, each body placed where the assembly has it, and one line of JSON:
 
 ```json
-{ "within": 0.00725, "bodies": [{ "name": "guide-plate", "triangles": 45712, "closed": true, "missing": 0 }], "problems": [] }
+{ "within": 0.00728, "bodies": [{ "name": "guide-plate", "triangles": 6166, "closed": true, "missing": 0 }], "problems": [] }
 ```
 
 - `within`: how far a triangle may stand off the surface, mm. A 20,000th of the largest body, between 0.002 and 0.05 mm, and coarser when that gives more than 3 million triangles.
@@ -22,7 +22,7 @@ In the viewer, `StepFile` (`src/CutSight.Core/Parts`) starts it and keeps the tr
 ## Build
 
 ```sh
-src/CutSight.Step/build.sh out/step   # for Windows, on Linux with rustup and mingw-w64: the .exe and its licences
+src/CutSight.Step/build.sh out/step   # for Windows, on Linux with rustup: the .exe and its licences
 src/CutSight.Step/build.sh --here     # for this computer
 ```
 
@@ -42,8 +42,10 @@ It is young and changes every week, so the commit is fixed and a new one is comp
 2. Build, and run the tests as above.
 3. Compare sizes and volumes on many files with another kernel, such as Open CASCADE (`pip install cadquery-ocp`). Only for this check: it is not part of CutSight.
 
-What was found with the commit of December 2026, against Open CASCADE 8.0, on about 190 files with a licence that allows it (parts of the FreeCAD library, test files of SolidCraft, CamCraft, Open CASCADE and NIST):
+What was found with the commit of December 2026, against Open CASCADE 8.0, on 223 files (parts of the FreeCAD library, test files of SolidCraft, CamCraft, Open CASCADE, pythonOCC, CadQuery and NIST):
 
-- 60 parts of a library (screws, profiles, sprockets, washers): all read and closed; the volume of the exact shape differs by less than 0.000001 %.
-- Of the assemblies, an engine of 1.3 m takes 13 s, most others less than a second.
-- Not read well: some screws with modelled threads (2 faces missing), a few files that are damaged on purpose, and two robots and vehicles of 12 to 15 MB, which take longer than a minute.
+- 216 were read, 198 of them in less than 2 seconds. Three of the others have no solid in them.
+- 60 parts of the library (screws, profiles, sprockets, washers): all read and closed; the volume of the exact shape is the same to 0.000001 %.
+- 178 have a volume in both. The volume of the triangles is within 0.3 % of Open CASCADE for 160. Most of the others are test files with difficult seams and NURBS, some of which Open CASCADE itself reads wrong: for a cylinder and a dome the exact formula agrees with solidcore.
+- Not read whole: a screw of Open CASCADE (2 faces missing) and four files that are damaged. The viewer says so.
+- Slow: modelled threads and twisted blades, about 20 seconds; an engine of 1.3 m, 9 seconds. A robot and a car of 12 to 15 MB took longer than the minute they were given, in Open CASCADE too.
