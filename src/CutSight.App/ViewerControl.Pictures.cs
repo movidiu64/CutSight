@@ -370,6 +370,29 @@ public partial class ViewerControl
         OpenProgram(alone);
         await Read();
         Check(StockIsManual && HasFixture && _toolpath.Tools[number].Diameter == said.Diameter + 2, "the program has lost its stock, its vise or its tool");
+
+        // Nothing of it stands in the program, and a template takes it from the screen; the next program only names the template.
+        const string Screen = "From the screen";
+        TemplatesItem_Click(this, new RoutedEventArgs());
+        await Picture(InfoPanel, "templates-screen");
+        _templates.SaveAs(Screen);
+        string saved = SettingsTemplates.Read(Screen) ?? "";
+        Check(saved.Contains("CUTSIGHT STOCK") && saved.Contains("CUTSIGHT VISE") && !saved.Contains("CUTSIGHT T"), "the template does not have what is on the screen");
+        var (block, vise) = (_stock, Clamping.Vise);
+        OpenProgram(next);
+        await Read();
+        WriteSettings([SettingsComments.ForTemplate(Screen)!.Value], SettingsComments.FromTemplate);
+        await Read();
+        Check(_toolpath.Settings is { StockFromTemplate: true, FixtureFromTemplate: true } && _stock is { } same && block is { } first && (same.Max - first.Max).Length < 0.01
+            && Clamping.Vise?.Width == vise?.Width && _toolpath.Tools[number].Diameter == said.Diameter, "the program did not take its setup from the template it names");
+        OpenSetup(SetupStep.Fixture);
+        _setup.Use(_setup.Draft!.Held(null));
+        ApplySetupPage();
+        await Read();
+        Check(!HasFixture && _toolpath.Settings is { NoFixture: true, StockFromTemplate: true }, "the vise of the template was not left out");
+        SettingsTemplates.Delete(Screen);
+        OpenProgram(alone);
+        await Read();
         _toolTable.RemoveForFile(alone, number);
         _settings.WriteInProgram = writes;
 

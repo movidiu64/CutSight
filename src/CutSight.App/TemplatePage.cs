@@ -207,6 +207,13 @@ internal sealed class TemplatePage : SidePage
         Rebuild();
     }
 
+    /// <summary>As typed and saved by hand, for the test of the page.</summary>
+    internal void SaveAs(string name)
+    {
+        _name.Text = name;
+        Save();
+    }
+
     private void Save()
     {
         string name = _name.Text.Trim();
