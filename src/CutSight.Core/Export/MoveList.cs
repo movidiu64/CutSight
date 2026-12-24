@@ -9,7 +9,7 @@ namespace CutSight.Core.Export;
 /// <summary>
 /// The moves of a program as text, CSV or JSON, for comparing: as they were interpreted, with arcs still arcs (centre
 /// and plane), before the viewer cuts them into short lines. Lengths in mm, feeds in mm/min, lines one-based as in the editor;
-/// X of a lathe is a radius.
+/// X of a lathe is a radius. With a rotary table the points are on the part, and A tells how far it is turned.
 /// </summary>
 public static class MoveList
 {
@@ -33,7 +33,7 @@ public static class MoveList
         return $"{m.Line + 1,5} {Code(m.Kind)} {Point(m.Start)} -> {Point(m.End)}{arc}{other}"
             + (m.IsRapid ? "" : $" F{N(m.Feed)}") + (m.SpindleSpeed == 0 ? "" : $" S{N(m.SpindleSpeed)}") + Turning(m) + $" T{m.Tool}"
             + (m.Compensation == CutterCompensation.Off ? "" : $" {m.Compensation} r{N(m.CompensationRadius)}")
-            + (m.IsCorner ? $" {m.Source}" : "") + (m.NotCutting ? " not cutting" : "") + (m.Driven is { } driven ? $" driven {(driven.Radial ? "radial" : "axial")} C{N(driven.StartC)}{(driven.EndC == driven.StartC ? "" : $"..{N(driven.EndC)}")}" : m.Frame is null ? "" : " tilted");
+            + (m.IsCorner ? $" {m.Source}" : "") + (m.NotCutting ? " not cutting" : "") + (m.Driven is { } driven ? $" driven {(driven.Radial ? "radial" : "axial")} C{N(driven.StartC)}{(driven.EndC == driven.StartC ? "" : $"..{N(driven.EndC)}")}" : m.Rotary is { } rotary ? $" A{N(rotary.StartA)}{(rotary.EndA == rotary.StartA ? "" : $"..{N(rotary.EndA)}")}" : m.Frame is null ? "" : " tilted");
     }
 
     /// <summary>What a lathe has besides: <c>G96 V200 max 2500</c>, <c>f0.25</c> per turn, <c>lead 1.5</c>, <c>tip 3</c>.</summary>
@@ -42,6 +42,8 @@ public static class MoveList
             + (t.IsThread ? $" lead {N(t.Lead)}" + (t.LeadChange == 0 ? "" : $" change {N(t.LeadChange)}") + (t.StartAngle == 0 ? "" : $" from {N(t.StartAngle)}°") : t.FeedPerTurn == 0 || m.IsRapid ? "" : $" f{N(t.FeedPerTurn)}") + (t.Tip is int tip ? $" tip {tip}" : "");
 
     private static readonly string[] LatheColumns = ["surface_speed", "max_speed", "feed_per_turn", "lead", "tip", "driven", "c0", "c1"];
+
+    private static readonly string[] RotaryColumns = ["a0", "a1"];
 
     private static readonly string[] Columns =
     [
@@ -52,7 +54,8 @@ public static class MoveList
     /// <summary>All paths, one move in a row, with commas and points whatever the language of the system. The centre is empty for straight moves.</summary>
     public static void WriteCsv(TextWriter writer, Toolpath path)
     {
-        writer.WriteLine(string.Join(',', path.IsTurning ? [.. Columns, .. LatheColumns] : Columns));
+        bool rotary = path.Moves.Any(m => m.Rotary is not null);
+        writer.WriteLine(string.Join(',', path.IsTurning ? [.. Columns, .. LatheColumns] : rotary ? [.. Columns, .. RotaryColumns] : Columns));
         foreach (var (name, moves) in Paths(path))
         {
             foreach (var m in moves)
@@ -60,9 +63,9 @@ public static class MoveList
                 string[] centre = m.IsArc ? [N(m.Center.X, 6), N(m.Center.Y, 6), N(m.Center.Z, 6)] : ["", "", ""];
                 writer.WriteLine(string.Join(',', [name, $"{m.Line + 1}", Code(m.Kind), N(m.Start.X, 6), N(m.Start.Y, 6), N(m.Start.Z, 6),
                     N(m.End.X, 6), N(m.End.Y, 6), N(m.End.Z, 6), .. centre, $"{m.Plane}", N(m.Feed, 6), N(m.SpindleSpeed, 6), $"{m.Tool}",
-                    $"{m.Compensation}", N(m.CompensationRadius, 6), $"{m.Source}", m.NotCutting ? "no" : "yes", N(m.Taper, 6), m.Frame is null || m.Driven is not null ? "no" : "yes",
+                    $"{m.Compensation}", N(m.CompensationRadius, 6), $"{m.Source}", m.NotCutting ? "no" : "yes", N(m.Taper, 6), m.Frame is null || m.Driven is not null || m.Rotary is not null ? "no" : "yes",
                     .. path.IsTurning ? new[] { N(m.Turning?.SurfaceSpeed ?? 0, 6), m.Turning?.MaxSpeed is double most ? N(most, 6) : "", N(m.Turning?.FeedPerTurn ?? 0, 6), N(m.Turning?.Lead ?? 0, 6), $"{m.Turning?.Tip}",
-                        m.Driven is not { } driven ? "" : driven.Radial ? "radial" : "axial", m.Driven is { } from ? N(from.StartC, 6) : "", m.Driven is { } to ? N(to.EndC, 6) : "" } : []]));
+                        m.Driven is not { } driven ? "" : driven.Radial ? "radial" : "axial", m.Driven is { } from ? N(from.StartC, 6) : "", m.Driven is { } to ? N(to.EndC, 6) : "" } : rotary ? new[] { N(m.Rotary?.StartA ?? 0, 6), N(m.Rotary?.EndA ?? 0, 6) } : []]));
             }
         }
     }
@@ -145,6 +148,11 @@ public static class MoveList
                     json.WriteString("driven", driven.Radial ? "radial" : "axial");
                     json.WriteNumber("startC", Rounded(driven.StartC, 6));
                     json.WriteNumber("endC", Rounded(driven.EndC, 6));
+                }
+                else if (m.Rotary is { } table)
+                {
+                    json.WriteNumber("startA", Rounded(table.StartA, 6));
+                    json.WriteNumber("endA", Rounded(table.EndA, 6));
                 }
                 else if (m.Frame is not null)
                     json.WriteBoolean("tilted", true);

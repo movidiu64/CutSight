@@ -285,7 +285,7 @@ internal sealed class SetupPage : UserControl
     /// <summary>What the page is made of: another form of it is built anew, the same one only gets its numbers.</summary>
     private string Form() => string.Join('|', Step, Draft!.Source, Draft.Stock is null, _corners, _more, Draft.Vise is not null, Draft.FromCam, _context!.CamFixtures, Draft.Clamps.Count, Clamp,
         string.Concat(Draft.Clamps.Select(c => c.Strap is null ? 'b' : 's')), _strapsOpen, Adding, Draft.Chuck is not null, Draft.Tailstock is not null, FixtureStl, StockStl,
-        Draft.Stock?.Bore > 0, string.Join(',', Offsets.Keys.Order()));
+        Draft.Stock?.Bore > 0, Draft.Stock?.Shape == StockShape.Bar, string.Join(',', Offsets.Keys.Order()));
 
     public void Refresh()
     {
@@ -404,7 +404,7 @@ internal sealed class SetupPage : UserControl
                 StlWanted?.Invoke(true);
                 break;
             case StockSource.Round:
-                Use(draft.WithStock(source, Whole(now.AsCylinder())));
+                Use(draft.WithStock(source, now.Shape == StockShape.Bar || TurnedTable is not null ? now.AsLyingBar(TurnedTable) : now.AsCylinder()));
                 break;
             default:
                 Use(draft.WithStock(source, Whole(StockEdit.AsBlock(now))));
@@ -436,7 +436,7 @@ internal sealed class SetupPage : UserControl
             _context!.CamStock ? PageParts.Tile("PartCam", T("From CAM"), source == StockSource.Automatic, () => Source(StockSource.Automatic), _context.AutomaticText)
                 : PageParts.Tile("PartAuto", T("Automatic"), source == StockSource.Automatic, () => Source(StockSource.Automatic), _context.AutomaticText),
             PageParts.Tile("PartBlock", T("Block"), source == StockSource.Block, () => Source(StockSource.Block)),
-            PageParts.Tile("PartRound", T("Round"), source == StockSource.Round, () => Source(StockSource.Round), T("A round bar with its axis along Z")),
+            PageParts.Tile("PartRound", T("Round"), source == StockSource.Round, () => Source(StockSource.Round), T("A round bar, standing along Z or lying along X as a rotary table holds it")),
         };
         if (_context.HasStl || source == StockSource.Mesh)
             tiles.Add(PageParts.Tile("PartMesh", T("From a model"), source == StockSource.Mesh, () => Source(StockSource.Mesh), T("A casting, or the part from the operation before; in program coordinates. Its top, seen from above, is the material.")));
@@ -461,7 +461,7 @@ internal sealed class SetupPage : UserControl
         if (source is StockSource.Automatic or StockSource.Mesh)
         {
             var size = PageParts.Text("");
-            _follow.Add(() => size.Text = Stock.Shape == StockShape.Cylinder ? $"Ø{N(Stock.Diameter)} × {N(Stock.Size.Z)}" : $"{N(Stock.Size.X)} × {N(Stock.Size.Y)} × {N(Stock.Size.Z)}");
+            _follow.Add(() => size.Text = Stock.IsRound ? $"Ø{N(Stock.Diameter)} × {N(Stock.Length)}" : $"{N(Stock.Size.X)} × {N(Stock.Size.Y)} × {N(Stock.Size.Z)}");
             Add(PageParts.Row(T("Size"), size));
             AddSketch(222, (s, dc) => SetupSketch.DrawStock(s, dc, Stock, _path, new(null, null, null), []));
             if (source == StockSource.Automatic)
@@ -472,12 +472,19 @@ internal sealed class SetupPage : UserControl
         bool round = source == StockSource.Round;
         if (!round)
             Add(PageParts.Choice((T("Size and zero"), !_corners, () => Corners(false)), (T("Corners X Y Z"), _corners, () => Corners(true))));
+        else
+            Add(PageParts.Choice((T("Along Z"), Stock.Shape != StockShape.Bar, () => Lay(false)), (T("Along X"), Stock.Shape == StockShape.Bar, () => Lay(true))));
         if (_corners && !round)
         {
             BuildCorners();
             return;
         }
         SetupDraft Size(int axis, double v, double anchor) => Draft!.WithStock(source, StockEdit.Resize(Stock, axis, v, anchor));
+        if (Stock.Shape == StockShape.Bar)
+        {
+            BuildLyingBar();
+            return;
+        }
         double low() => Stock.Max.Z; // the top stays: it is what the zero was taken from
         var height = Number(T("Height, Z"), "z", () => Stock.Size.Z, v => Draft!.WithStock(source, StockEdit.MoveFace(Stock, 2, false, low() - v)));
         if (round)
@@ -501,6 +508,30 @@ internal sealed class SetupPage : UserControl
 
         SetupDraft Middle(double x, double y) => Draft!.WithStock(source, StockBox.Cylinder(x, y, Stock.Diameter, Stock.Min.Z, Stock.Max.Z));
         SetupDraft Zero(double x, double y) => Draft!.WithStock(source, StockEdit.ZeroAt(Stock, _anchor.X, _anchor.Y, x, y));
+    }
+
+    /// <summary>The rotary table, when the program turns it.</summary>
+    private RotaryTable? TurnedTable => Path.TurnedTable;
+
+    private void Lay(bool along)
+    {
+        if (along == (Stock.Shape == StockShape.Bar))
+            return;
+        Use(Draft!.WithStock(StockSource.Round, along ? StockEdit.AsBlock(Stock).AsLyingBar(TurnedTable) : StockEdit.AsBlock(Stock).AsCylinder()));
+        Refresh();
+    }
+
+    private void BuildLyingBar()
+    {
+        SetupDraft Round(StockBox bar) => Draft!.WithStock(StockSource.Round, bar);
+        var length = Number(T("Length of the bar"), "x", () => Stock.Length, v => Round(StockEdit.Resize(Stock, 0, v, _anchor.X)));
+        var diameter = Number(T("Diameter"), "d", () => Stock.Diameter, v => Round(StockEdit.WithDiameter(Stock, v)));
+        AddSketch(222, (s, dc) => SetupSketch.DrawStock(s, dc, Stock, _path, new(length, diameter, null, _hot), []), length, diameter);
+        AddRow(T("From X to X"), Number(T("From X"), "from", () => Stock.Min.X, v => Round(StockEdit.MoveFace(Stock, 0, false, v))), Number(T("To X"), "to", () => Stock.Max.X, v => Round(StockEdit.MoveFace(Stock, 0, true, v))));
+        AddRow(T("Middle"), PageParts.Text("Y"), Number(T("Middle, Y"), "cy", () => Stock.CentreY, v => Middle(v, Stock.CentreZ)),
+            PageParts.Text("Z"), Number(T("Middle, Z"), "cz", () => Stock.CentreZ, v => Middle(Stock.CentreY, v)));
+
+        SetupDraft Middle(double y, double z) => Round(StockBox.Lying(y, z, Stock.Diameter, Stock.Min.X, Stock.Max.X) with { Bore = Stock.Bore });
     }
 
     private void Corners(bool on)

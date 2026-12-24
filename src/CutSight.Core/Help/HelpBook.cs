@@ -82,9 +82,9 @@ public sealed partial class HelpBook
 
     /// <summary>A lathe has no Y and its tools are inserts; what holds a part on the wire machine is not cut by it, and it has no tools.</summary>
     private static bool OnlyMilling(HelpComment comment, ToolUse use) => comment.Use is null
-        && (SettingsComments.KindOf(comment.Key) == SettingsKind.Tools
+        && (SettingsComments.KindOf(comment.Key) == SettingsKind.Tools || comment.Key == SettingsComments.Rotary
             || (use == ToolUse.Wire && SettingsComments.KindOf(comment.Key) == SettingsKind.Fixture)
-            || (use == ToolUse.Turning && comment.Examples.Any(e => WordY().IsMatch(e))));
+            || (use == ToolUse.Turning && comment.Examples.Any(e => NotTurned().IsMatch(e))));
 
     private static ToolUse? UseOf(string text) => text.StartsWith("On a lathe", StringComparison.Ordinal) ? ToolUse.Turning
         : text.StartsWith("Wire EDM", StringComparison.Ordinal) ? ToolUse.Wire : null;
@@ -122,6 +122,7 @@ public sealed partial class HelpBook
     [GeneratedRegex("<kbd>([^<]+)</kbd>")]
     private static partial Regex KeyCap();
 
-    [GeneratedRegex(@"(?<=\s)Y(?=[-\d.\s]|$)")]
-    private static partial Regex WordY();
+    /// <summary>A place in Y, or a stock that has places in X.</summary>
+    [GeneratedRegex(@"(?<=\s)Y(?=[-\d.\s]|$)|^STOCK\b.*\sX")]
+    private static partial Regex NotTurned();
 }

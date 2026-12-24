@@ -805,6 +805,11 @@ public partial class ViewerControl
         {
             _setup.Use(_setup.Draft.WithStock(StockSource.Round, stock.AsCylinder()));
             await Save("stock-round", whole: true);
+            if (_toolpath.TurnedTable is { } table)
+            {
+                _setup.Use(_setup.Draft.WithStock(StockSource.Round, stock.AsLyingBar(table)));
+                await Save("stock-bar", whole: true);
+            }
             _setup.Use(_setup.Draft.WithStock(StockSource.Block, StockEdit.AsBlock(stock)));
         }
         if (!wire)

@@ -812,6 +812,7 @@ public sealed partial class Interpreter
         bool compensated = !ReferenceEquals(toolCentre, state.Moves);
         if (_dialect.Turning)
             toolCentre = PlaceDriven(toolCentre, state, stands);
+        toolCentre = PlaceRotary(toolCentre, state);
         var machine = state.IsWire ? _options.WireEdmMachine : _dialect.Turning ? _options.TurningMachine : _options.MillingMachine;
         double rapid = machine?.Rapid ?? _options.RapidFeedRate;
         var rapidSpeeds = new Vec3(rapid, rapid, machine?.RapidZ ?? rapid);
@@ -939,7 +940,7 @@ public sealed partial class Interpreter
                     : (LocalText)$"The rapids are drawn as {machine.Name} runs them, each axis at its own speed. The rapid of Z is not set in Machines: it is assumed to be that of X and Y.");
             }
         }
-        if (moves.FirstOrDefault(m => m.IsRapid && m.Frame is not null) is { } tilted)
+        if (moves.FirstOrDefault(m => m.IsRapid && m.Frame is not null && m.Rotary is null) is { } tilted)
             state.Info(tilted.Line, $"In a tilted working plane straight rapids are assumed: how the axes of {machine.Name} run there is not known.");
         return bent;
     }
@@ -1362,6 +1363,7 @@ public sealed partial class Interpreter
                 s.ToolCommentWindow = (ct, line + 2);
         }
 
+        bool turnsTable = false;
         foreach (char axis in "ABCUVW")
         {
             if (!words.TryGetValue(axis, out var aw))
@@ -1376,6 +1378,11 @@ public sealed partial class Interpreter
             }
             if (axis is 'A' or 'B' or 'C' && s.HasTilted)
                 continue; // the rotary axes go where the tilted plane needs them
+            if (axis == 'A' && HasRotary(s))
+            {
+                turnsTable = RotaryWord(aw, gCodes, line, s);
+                continue;
+            }
             s.WarnOnce($"axis{axis}", line, $"Axis {axis} is not simulated yet.");
         }
 
@@ -1430,7 +1437,7 @@ public sealed partial class Interpreter
                 Plane.ZX => words.ContainsKey('K') || words.ContainsKey('I'),
                 _ => words.ContainsKey('J') || words.ContainsKey('K'),
             });
-        bool hasAxes = !skipMotion && (centreOnly || otherFaceMoves || words.ContainsKey('X') || words.ContainsKey('Y') || words.ContainsKey('Z'));
+        bool hasAxes = !skipMotion && (centreOnly || otherFaceMoves || turnsTable || words.ContainsKey('X') || words.ContainsKey('Y') || words.ContainsKey('Z'));
         bool cycleBlock = s.Cycle != 0 && (hasAxes || words.ContainsKey('R'));
 
         // Non-modal codes that use X/Y/Z for something other than a move.
@@ -1527,6 +1534,7 @@ public sealed partial class Interpreter
             // everything the program does. X / Y are left out.
             if (words.ContainsKey('Z'))
                 GoHomeZ(line, s);
+            RotaryHome(words, toPlace: true, line, s);
             if (words.ContainsKey('X') || words.ContainsKey('Y'))
                 s.InfoOnce("g53-xy", line, "G53 X / Y (machine coordinates): the machine's zero is not known, so the move is left out.");
             hasAxes = cycleBlock = false;
@@ -1539,6 +1547,7 @@ public sealed partial class Interpreter
                 AddLinear(MoveKind.Rapid, Target(words, s), line, s);
             if (words.ContainsKey('Z'))
                 GoHomeZ(line, s);
+            RotaryHome(words, toPlace: false, line, s);
             if (words.ContainsKey('X') || words.ContainsKey('Y'))
                 s.InfoOnce("g28", line, "Reference point return (G28/G30) in X / Y: the move to the intermediate point is shown; the machine's home position is not known.");
             hasAxes = cycleBlock = false;
@@ -2806,6 +2815,8 @@ public sealed partial class Interpreter
         {
             if (n > 0 && s.LinuxCncPolarStep is { } step)
                 PutPolar(words, step.Radius, step.Angle, s); // each repeat goes on by the angle, round the circle
+            if (n > 0 && s.Rotary is { } rotary && words.ContainsKey('A'))
+                rotary.Target += rotary.Step;
             var hole = Target(words, s); // X / Y only (Z is the depth); polar coordinates too
             DrillHole(hole.X, hole.Y, rLevel, bottom, line, s);
         }
@@ -3079,6 +3090,12 @@ public sealed partial class Interpreter
             int code = (int)Math.Round(lw.Value) == 20 ? 1000 + n : n == 0 ? 0 : 53 + n;
             if (code is < 0 or (> 59 and < 1000))
                 return;
+            if (words.TryGetValue('A', out var aw) && HasRotary(s) && (s.Rotary ?? s.StartRotary(_dialect.HaasRules == true)) is { } rotary)
+            {
+                rotary.Work[code] = Angle(aw) + (s.Absolute ? 0 : rotary.Work.GetValueOrDefault(code));
+                if (!"XYZ".Any(words.ContainsKey))
+                    return;
+            }
             var old = s.WorkTable.GetValueOrDefault(code);
             double Axis(char a, double current) => words.TryGetValue(a, out var w)
                 ? (s.Absolute ? Length(w, s) : current + Length(w, s))
@@ -3357,7 +3374,7 @@ public sealed partial class Interpreter
 
     private static void AddLinear(MoveKind kind, Vec3 target, int line, State s)
     {
-        if (target.ApproximatelyEquals(s.Position) && !s.OtherFaceGoes(target))
+        if (target.ApproximatelyEquals(s.Position) && !s.OtherFaceGoes(target) && !s.TurnsTable)
         {
             s.Position = target;
             return;
@@ -4331,6 +4348,7 @@ public sealed partial class Interpreter
 
         private Move Append(Move move)
         {
+            move = Turned(move);
             Moves.Add(Tilt is null ? move : move with { Tilt = Tilt });
             MoveShifts.Add(Shift);
             NoteStates();

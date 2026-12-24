@@ -139,6 +139,9 @@ internal sealed class ViewerSettings
     /// <summary>Round bar: centre X, centre Y, diameter, Z min, Z max.</summary>
     public double[]? StockCylinder { get; set; }
 
+    /// <summary>Round bar lying along X, in place of the standing one: centre Y, centre Z, diameter, X from and to.</summary>
+    public double[]? StockBar { get; set; }
+
     /// <summary>Stock from an STL file (with <see cref="StockManual"/>).</summary>
     public bool StockFromStl { get; set; }
 

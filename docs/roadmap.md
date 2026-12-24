@@ -28,6 +28,7 @@ Order: 3-axis milling first, then wire EDM in 2 and 4 axes, then turning. Small 
   ✅ LinuxCNC: O-codes, named parameters, splines.
   ✅ Heidenhain point patterns and point tables.
   ✅ Tilted planes (3+2): Heidenhain PLANE and cycle 19, Fanuc G68.2; the stock is cut from the tilted side.
+- ✅ 4 axes on Haas and Fanuc: a rotary table on A, indexed or turning while it cuts; a block or a bar is cut from all sides. Still to do: cylindrical mapping (Haas G107, Fanuc G07.1 on a mill), B and C, the chuck of the table as a fixture of its own.
 
 ## F2 – 3D view
 
@@ -38,7 +39,7 @@ Order: 3-axis milling first, then wire EDM in 2 and 4 axes, then turning. Small 
 
 ## F3 – Material removal (3-axis)
 
-- ✅ Stock box (from the program's blank, estimated, or set by hand) and round bar along Z. Stock from a model, STL or STEP (its top from above), fixture from a model too. Still to do: bar along X/Y (4th axis).
+- ✅ Stock box (from the program's blank, estimated, or set by hand) and round bar along Z, or along X for a rotary table. Stock from a model, STL or STEP (its top from above), fixture from a model too.
 - ✅ Heightmap (Z-map) stock, cut by the tool's swept profile; GPU mesh updated incrementally.
 - ✅ Checks: rapid into material, shank above the flutes (drills without a length: DIN 338 / 345), holder touching the stock, tool and holder against the fixture.
 

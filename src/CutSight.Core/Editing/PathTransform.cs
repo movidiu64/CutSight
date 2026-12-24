@@ -105,6 +105,8 @@ public static class PathTransform
         for (int i = 0; i < before.ProgrammedMoves.Count; i++)
         {
             var (a, b) = (before.ProgrammedMoves[i], after.ProgrammedMoves[i]);
+            if (a.Rotary is { } table && (table.Turns || a.Frame is not null))
+                return $"Line {a.Line + 1} is cut with the rotary table turned: such programs are not changed.";
             if (a.Frame is not null || a.Other is not null)
                 return $"Line {a.Line + 1} is in a tilted plane or has a shape of its own on the other face: such programs are not changed.";
             var side = !map.Mirrors ? a.Compensation : a.Compensation switch

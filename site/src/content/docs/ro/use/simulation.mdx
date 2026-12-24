@@ -21,7 +21,7 @@ Singur, CutSight ia semifabricatul scris în program (BLK FORM, G30 / G31, G99).
 
 <Image src={stock} alt="Primul pas al pregătirii: felul semifabricatului, o schiță cu mărimile lui și ce s-a verificat" />
 
-1. **Semifabricat**: un bloc, o bară rotundă pe Z sau un model, STEP sau STL (o piesă turnată sau piesa după o operație anterioară; contează forma ei văzută de sus). În schiță apeși pe punctul unde ai luat zero și scrii mărimile, sau tragi de săgețile din vedere.
+1. **Semifabricat**: un bloc, o bară rotundă (în picioare pe Z sau culcată pe X, pentru o [masă rotativă](#masă-rotativă-4-axe)) sau un model, STEP sau STL (o piesă turnată sau piesa după o operație anterioară; contează forma ei văzută de sus). În schiță apeși pe punctul unde ai luat zero și scrii mărimile, sau tragi de săgețile din vedere.
 2. **Prindere**: o **menghină** după cât prinde și lățimea bacurilor, **bride** pe care le pui pe margine dintr-o apăsare și le tragi la locul lor, sau un model (STEP sau STL). Scula, coada și suportul sunt verificate față de ele.
 3. **Zero piesă**: G54 până la G59, ca pe mașină. Fiecare stă la locul lui în vedere, cu semifabricatul lui.
 
@@ -69,6 +69,25 @@ O cursă poate fi o lungime, ca `762`, sau cele două limite de pe mașină, ca 
 La un strung X este drumul saniei, adică jumătate din cât se schimbă diametrul, iar fiecare sculă din turelă se măsoară separat. Se verifică și diametrul maxim, iar cu G96 axul nu se socotește mai rapid decât poate mașina.
 
 Șabloanele au valorile publicate de producători și căsuțe goale unde nu publică nimic. Opțiunile și anii de fabricație diferă: verifică-le cu mașina ta. Un program își poate numi mașina: `(CUTSIGHT MACHINE Haas VF-2)`.
+
+## Masă rotativă (4 axe)
+
+Programele Haas și Fanuc cu **A** sunt simulate, fie că masa rotește piesa la un unghi, fie că o rotește în timp ce scula așchiază. În vedere piesa stă pe loc, iar scula merge în jurul ei; linia de jos arată X, Y, Z și A, ca pe mașină.
+
+```
+(CUTSIGHT STOCK D50 X-120 X0)
+(CUTSIGHT ROTARY Y0 Z0)
+```
+
+Prima linie este o bară de 50 mm culcată pe X. Un bloc se scrie ca la orice alt program, așa cum stă la A0. A doua spune unde este axa mesei, în coordonatele lui G54: `Z-20` când Z0 este pe fața de sus a unei piese care are mijlocul cu 20 mm mai jos.
+
+- Fără `ROTARY`, axa se ia la Y0 Z0, iar A90 aduce fața din față a piesei (−Y) sus, la sculă. Un mesaj spune asta. Verifică la mașina ta: dacă masa se rotește invers, scrie `(CUTSIGHT ROTARY Y0 Z0 REVERSED)`.
+- O masă care se rotește cu scula încă prea jos este o mișcare rapidă prin material. La punctul de referință al lui Z, scula este socotită liberă de piesă.
+- Universalul și masa nu sunt desenate. Dă-le ca o bridă sau ca un STL dacă scula trece pe lângă ele; se rotesc odată cu piesa.
+- Când `A` este într-o mișcare de avans, avansul este cel al sculei pe piesă. Comanda îl calculează din diametrul din Setting 34 (Haas), așa că timpul ei poate fi puțin diferit.
+- `G107`, unde comanda însăși înfășoară un contur pe un cilindru, nu se simulează încă, la fel B și C.
+
+Programele exemplu `mill-4axis-bar-haas.nc` și `mill-4axis-block-haas.nc` arată ambele feluri de lucru.
 
 ## Planuri înclinate
 

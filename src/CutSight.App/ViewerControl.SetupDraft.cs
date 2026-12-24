@@ -101,7 +101,7 @@ public partial class ViewerControl
     private StockSource StockSourceNow()
     {
         if (_toolpath.Settings?.Stock is { } own)
-            return own.Shape == StockShape.Cylinder ? StockSource.Round : StockSource.Block;
+            return own.IsRound ? StockSource.Round : StockSource.Block;
         if (!StockIsManual)
             return StockSource.Automatic;
         return _toolpath.IsTurning || (_settings.StockRound && !_settings.StockFromStl) ? StockSource.Round : _settings.StockFromStl ? StockSource.Mesh : StockSource.Block;
@@ -441,6 +441,12 @@ public partial class ViewerControl
                 (_settings.StockMin, _settings.StockMax) = ([stock.Min.X, stock.Min.Y, stock.Min.Z], [stock.Max.X, stock.Max.Y, stock.Max.Z]);
                 break;
             case StockSource.Round when stock is not null:
+                if (stock.Shape == StockShape.Bar)
+                {
+                    _settings.StockBar = [stock.CentreY, stock.CentreZ, stock.Diameter, stock.Min.X, stock.Max.X];
+                    break;
+                }
+                _settings.StockBar = null;
                 _settings.StockCylinder = [stock.CentreX, stock.CentreY, stock.Diameter, stock.Min.Z, stock.Max.Z];
                 break;
             case StockSource.Mesh:

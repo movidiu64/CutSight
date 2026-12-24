@@ -47,7 +47,11 @@ public sealed partial class Heightmap
         _height = new float[Nx * Ny];
         _cutBy = new byte[Nx * Ny];
         Array.Fill(_height, (float)stock.Max.Z);
-        if (stock.Shape != StockShape.Box)
+        if (stock.Shape == StockShape.Bar)
+        {
+            LayBar(stock);
+        }
+        else if (stock.Shape != StockShape.Box)
         {
             _outside = new bool[Nx * Ny];
             for (int j = 0; j < Ny; j++)
