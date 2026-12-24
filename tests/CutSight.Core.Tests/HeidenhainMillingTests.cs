@@ -210,4 +210,28 @@ public class HeidenhainMillingTests
         var tp = Run("G220 Q216=+50 Q217=+50 Q244=80 Q245=+0 Q246=+360 Q247=+0 Q241=4 Q200=2 Q203=+0 Q204=50", "G00 Z+100 M2");
         Assert.Contains(tp.Diagnostics, d => d.Severity == DiagnosticSeverity.Error && d.Message.Contains("without a cycle"));
     }
+
+    /// <summary>Cycle 10 turns in the working plane, from its reference axis: Z in Z/X, Y in Y/Z.</summary>
+    [Theory]
+    [InlineData("G18", "Z+10 X+0 Y+0", 10, 0, 0)]
+    [InlineData("G19", "Y+10 Z+0 X+0", 0, 0, 10)]
+    public void G73_turns_in_the_working_plane(string plane, string point, double x, double y, double z)
+    {
+        var end = Run(plane, "G73 G90 H+90", "G01 " + point + " F500").Moves[^1].End;
+        Assert.Equal((x, y, z), (Math.Round(end.X, 6), Math.Round(end.Y, 6), Math.Round(end.Z, 6)));
+    }
+
+    /// <summary>The coordinates of the pole say the plane; G91 in the block makes only the angle a distance.</summary>
+    [Theory]
+    [InlineData("G01 Z+10 X+0 Y+0 F500", "I+0 K+0", "G11 G91 H+90", 10, 0, 0)]
+    [InlineData("G01 Z+10 X+0 Y+0 F500", "I+0 K+0", "G13 G91 H+90", 10, 0, 0)]
+    [InlineData("G01 Y+10 Z+0 X+0 F500", "J+0 K+0", "G11 G91 H+90", 0, 0, 10)]
+    [InlineData("G01 Y+10 Z+0 X+0 F500", "J+0 K+0", "G13 G91 H+90", 0, 0, 10)]
+    public void Polar_moves_about_a_pole_in_another_plane_take_G91(string start, string pole, string move, double x, double y, double z)
+    {
+        var tp = Run(start, pole, move);
+        NoProblems(tp);
+        var end = tp.Moves[^1].End;
+        Assert.Equal((x, y, z), (Math.Round(end.X, 6), Math.Round(end.Y, 6), Math.Round(end.Z, 6)));
+    }
 }

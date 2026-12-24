@@ -7001,8 +7001,8 @@ msgstr "Linie polară, rapid / în avans: R distanța de la pol, H unghiul"
 msgid "simulated, H incremental with G91"
 msgstr "simulat, H incremental cu G91"
 
-msgid "Polar arc about the pole, CW / CCW, H end angle"
-msgstr "Arc polar în jurul polului, orar / antiorar, H unghiul final"
+msgid "Polar arc about the pole, CW / CCW, H end angle; the pole says the plane: I J, K I or J K"
+msgstr "Arc polar în jurul polului, orar / antiorar, H unghiul final; polul spune planul: I J, K I sau J K"
 
 msgid "Polar arc in the direction of the last one"
 msgstr "Arc polar în sensul ultimului"
@@ -7103,8 +7103,8 @@ msgstr "Scalare, factorul F"
 msgid "simulated about the datum"
 msgstr "simulat față de origine"
 
-msgid "Rotation, angle H"
-msgstr "Rotație, unghiul H"
+msgid "Rotation, angle H, in the working plane"
+msgstr "Rotație, unghiul H, în planul de lucru"
 
 msgid "Cycle call"
 msgstr "Apel de ciclu"
