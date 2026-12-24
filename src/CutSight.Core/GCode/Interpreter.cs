@@ -1703,6 +1703,7 @@ public sealed partial class Interpreter
     private void HeidenhainPlaneArc(List<int> gCodes, Dictionary<char, Word> words, Plane plane, double cu, double cv, Func<char, bool> absolute, State s)
     {
         double unit = s.Inch ? 25.4 : 1;
+        bool written = !gCodes.Contains(910) && (gCodes.Contains(900) || s.Absolute); // G90 / G91 of this block count already
         bool arc = gCodes.Contains(20) || gCodes.Contains(30);
         if (s.HhPolar is int polar && (words.ContainsKey('H') || words.ContainsKey('R')))
         {
@@ -1738,7 +1739,7 @@ public sealed partial class Interpreter
         {
             if (letter is 'X' or 'Y' or 'Z' && Math.Abs(at - from) < 1e-9 && words.ContainsKey(letter))
                 return;
-            words[letter] = new Word(letter, (s.Absolute ? at : at - from) / unit, true, 0);
+            words[letter] = new Word(letter, (written ? at : at - from) / unit, true, 0);
         }
     }
 
@@ -1841,10 +1842,10 @@ public sealed partial class Interpreter
         }
         if (gCodes.Remove(730))
         {
-            // Rotation (cycle 10) about the datum by H degrees.
+            // Rotation (cycle 10) about the datum by H degrees, in the working plane.
             double h = words.TryGetValue('H', out var hw) ? hw.Value : 0;
             s.RotationCentre = Vec3.Zero;
-            s.RotationPlane = Plane.XY;
+            s.RotationPlane = s.Plane;
             s.RotationDegrees = Absolute('H') ? h : s.RotationDegrees + h;
             s.Build(FramePart.Turn, Math.Abs(s.RotationDegrees % 360) > 1e-12, line);
             words.Remove('H');

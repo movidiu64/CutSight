@@ -45,11 +45,13 @@ the others is seen.
 | `RandomProgramTests` | Lines, arcs, helices, contours with G41 / G42, holes, subprograms and loops; shifted, turned, mirrored and scaled, one or all together in the order of each control. Wire contours in one or two passes, upright, leaning, and with a shape of its own on each face |
 | `RandomPocketTests` | Pockets, slots, studs and outlines of any shape with islands, cut into the stock: nothing past the drawing, nothing left where the cutter reaches |
 | `RandomTiltTests` | Planes tilted in the ways of each control: moves, compensation and cycles in them, and a pocket in the stock |
+| `RandomPlaneTests` | The parts of the first row in G18 and G19, with G41 / G42 where the control has them there |
+| `RandomWireStockTests` | What the wire leaves of the stock, at three heights: the wall of the drawing, upright, leaning or from one shape to another, in one or two passes, before and after the waste is taken out |
 
 When a part fails, the message has its number, what is wrong and the whole program: save it and look at it with
-`tools/inspect.cs`. After a change to the interpreter, raise `Parts` or `Pockets` for one run. What only one control has is not in
-there and needs a program of its own above. Not made at random yet: compensation in G18 / G19, corner styles of a taper, thread
-and trochoidal cycles, the stock that a wire leaves.
+`tools/inspect.cs`. After a change to the interpreter, raise `Parts`, `Pockets` or `WireStocks` for one run. What only one control has is not in
+there and needs a program of its own above. Not made at random yet: corner styles of a taper, thread
+and trochoidal cycles.
 
 ## Is it Core or the viewer?
 

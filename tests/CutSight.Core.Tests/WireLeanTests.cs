@@ -261,4 +261,39 @@ public class WireLeanTests
         Assert.NotEmpty(surface.Points);
         Assert.All(surface.Points, p => Assert.InRange(p.X, 22, 38)); // only the small slug is left
     }
+
+    /// <summary>
+    /// A square of 20 in two passes there and back, A5, with the wire upright in the start hole between them. The program plane
+    /// is a face of the stock: with the slug out, the wall is that of the second pass and nothing is left of what fell.
+    /// </summary>
+    [Theory]
+    [InlineData(20, 0)]
+    [InlineData(0, 20)]
+    public void Two_leaning_passes_leave_one_wall_once_the_slug_is_out(double programPlane, double otherFace)
+    {
+        string text = FormattableString.Invariant($"H001 = 0.35;\nH002 = 0.14;\nTP {programPlane}.;\nTN {otherFace}.;\nG92 X0 Y0;\n")
+            + "G41 H001;\nG51 A5.;\nG01 X10. Y2.;\nY10.;\nX-10.;\nY-10.;\nX10.;\nY2.;\nG50 A0;\nG40 G01 X0 Y0;\n"
+            + "G42 H002;\nG52 A5.;\nG01 X10. Y2.;\nY-10.;\nX-10.;\nY10.;\nX10.;\nY2.;\nG50 A0;\nG40 G01 X0 Y0;\nM02;";
+        var tp = Interpreter.Run(text, new InterpreterOptions { WireDiameter = 0.25 });
+        foreach (int back in Enumerable.Range(0, tp.Moves.Count).Where(i => Vec3.Distance(tp.Moves[i].End, Vec3.Zero) < 1e-6))
+            Assert.True(tp.OtherEnd(back, 1) is not { } end || Math.Abs(end.X) + Math.Abs(end.Y) < 1e-6);
+
+        var (map, _) = MaterialSimulation.RunAll(tp, Stock, 800); // 0.05 mm cells
+        var slug = map.CellAt(-3, 0)!.Value;
+        Assert.True(map.RemovePiece(slug.I, slug.J) > 0);
+        Assert.True(WireTaperCut.Apply(map, tp));
+        foreach (double z in (double[])[1, 10, 19])
+        {
+            // The part begins at 10 − 0.14 + 0.125 from the middle on the program plane, and leans the same way on both sides of it: wider further down.
+            double wall = 9.985 + (programPlane - z) * Math.Tan(5 * Math.PI / 180);
+            foreach (double from in (double[])[-0.6, -0.4, -0.2, -0.1, 0.1, 0.3])
+            {
+                foreach (var (x, y) in ((double, double)[])[(-1, 0), (0, 1), (0, -1), (1, -0.4)])
+                {
+                    var at = map.CellAt(x * (wall + from), y * (wall + from))!.Value;
+                    Assert.True(map.SolidAt(at.I, at.J, z) == from > 0, $"Z{z}, {from} from the wall, towards {x}, {y}");
+                }
+            }
+        }
+    }
 }

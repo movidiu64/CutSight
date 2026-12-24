@@ -31,7 +31,7 @@ Klartext: HEIDENHAIN TNC 640 User's Manual, HEIDENHAIN Conversational Programmin
 | G06 | Arc tangent to the element before (p. 156) | Simulated, modal; an end point straight ahead gives a line | ✅ |
 | G07 | Paraxial straight line, single block | Read as G01 | ⚠️ |
 | G10 / G11 | Polar line, rapid / feed: R distance from the pole, H angle (p. 160–161) | Simulated, H incremental with G91 | ✅ |
-| G12 / G13 | Polar arc about the pole, CW / CCW, H end angle | Simulated | ✅ |
+| G12 / G13 | Polar arc about the pole, CW / CCW, H end angle; the pole says the plane: I J, K I or J K (p. 127 of the 9/2016 manual) | Simulated, H incremental with G91 | ✅ |
 | G15 | Polar arc in the direction of the last one | Simulated | ✅ |
 | G16 | Polar arc tangent to the element before, R / H end point | Simulated | ✅ |
 | G17 / G18 / G19 | Working plane XY / ZX / YZ | Simulated, with compensation in all three | ✅ |
@@ -54,7 +54,7 @@ Klartext: HEIDENHAIN TNC 640 User's Manual, HEIDENHAIN Conversational Programmin
 | G62 | Tolerance | Accepted | ✅ |
 | G70 / G71 | Inch / mm, at the start | Simulated | ✅ |
 | G72 | Scaling, factor F | Simulated about the datum | ✅ |
-| G73 | Rotation, angle H | Simulated about the datum | ✅ |
+| G73 | Rotation, angle H, in the working plane (p. 287 of the iTNC 530 Cycle Programming manual, NC software 340 49x-07) | Simulated about the datum | ✅ |
 | G79 | Cycle call | Simulated | ✅ |
 | G80 | Tilted working plane (cycle 19): G80 A B C tilts, G80 alone resets (9/2016 manual, p. 753, 757) | Simulated like CYCL DEF 19 below; with a mirror on there is a warning, because the control does not turn the plane round then (p. 459) | ⚠️ |
 | G83 P01–P05 | Older cycle 1, pecking: P01 set-up clearance, P02 depth, P03 peck, P04 dwell, P05 feed | Simulated from where the tool is at the call; out at rapid after each peck | 🔸 |

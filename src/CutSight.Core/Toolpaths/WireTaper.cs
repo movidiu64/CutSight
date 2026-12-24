@@ -34,12 +34,14 @@ public static class WireTaper
             });
         }
         // The taper sets in on the straight move before the first tapered one (as the wire
-        // offset does on its lead-in), so the lean starts on the approach.
+        // offset does on its lead-in), so the lean starts on the approach. The way back of the pass before is none:
+        // there the wire comes upright again.
         for (int i = 0; i + 1 < leaning.Count; i++)
         {
             var next = leaning[i + 1];
             if (leaning[i].Compensation == CutterCompensation.Off && !leaning[i].IsArc && !leaning[i].NotCutting
-                && next.Compensation != CutterCompensation.Off)
+                && next.Compensation != CutterCompensation.Off
+                && !(i > 0 && wirePath[i - 1].Taper != 0 && wirePath[i - 1].Compensation != CutterCompensation.Off && wirePath[i].Compensation == CutterCompensation.Off))
                 leaning[i] = leaning[i] with { Compensation = next.Compensation, CompensationRadius = next.CompensationRadius };
         }
         var offset = WithSameRadius(leaning) ?? CutterCompensator.Apply(leaning, new List<Diagnostic>());

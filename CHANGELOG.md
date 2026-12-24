@@ -53,6 +53,9 @@ a new major version may need changes on your side, minor versions add features, 
 - Heidenhain ISO and Philips 432: blocks written without blanks (`N10G01X+Q2Y+Q3F200*`, `N50G98L1*`, `G28XY`) are read whole; with a Q parameter or a label in them they gave errors.
 - A G54 that a program sets only after its first moves gets a note: those moves are drawn as with the same offset, because the one from before is not known.
 - For AI programs: after another program had written a file that was open in Notepad++, `open_program` answered for the file, and the tools after it for the text in Notepad++. It now answers for the text that stays, and `status` says when the file on the disk is another one.
+- Heidenhain ISO in G18 and G19: G73 (cycle 10) turns in the working plane, not always in X and Y. Polar moves and arcs about a pole in Z/X or Y/Z (`I+0 K+0`) are right with G91 in the same block; before, an arc gave an error and a line went to a wrong point.
+- Wire EDM with leaning walls in several passes: once the waste was taken out, strips of it could stay beside the wall of the first pass, or a thin fin over the lead-in. Now the wall of the last pass is all that is left.
+- Wire EDM: between two leaning passes the wire comes back upright to the start hole. Before, its other end could be drawn far away from it where the two leads run nearly the same way.
 
 ## [0.6.0] - 2026-12-23
 
