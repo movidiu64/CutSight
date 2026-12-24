@@ -336,6 +336,7 @@ public partial class ViewerControl
         int slot = _toolpath.Moves.ToList().FindLastIndex(m => m.Driven is { Radial: true } d && d.StartC != d.EndC && !m.IsRapid);
         JumpTo(_timeline.StartOf(slot));
         Check(_readoutText.Contains(" C", StringComparison.Ordinal) && _renderer.Turned?.Milled is not null, "the readout is " + _readoutText);
+        await Task.Delay(300); // the texts are laid out first
         await File.WriteAllBytesAsync(Path.Combine(folder, "viewer-driven.png"), Png(PictureOf(this)));
 
         JumpTo(_timeline.TotalSeconds);
