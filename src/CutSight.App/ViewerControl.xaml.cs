@@ -751,16 +751,16 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
             CheckFixture();
     }
 
-    /// <summary>The stock set in the viewer holds, unless the program gives its own in a CUTSIGHT comment.</summary>
-    private bool StockIsManual => (_toolpath.IsTurning ? _settings.StockLathe is not null : _settings.StockManual) && _toolpath.Settings?.Stock is null;
+    /// <summary>The stock set in the viewer holds, unless the program gives its own in a CUTSIGHT comment or CAM wrote one beside it.</summary>
+    private bool StockIsManual => (_toolpath.IsTurning ? _settings.StockLathe is not null : _settings.StockManual) && _toolpath.Settings?.Stock is null && CamStock is null;
 
     /// <summary>The stock when none is set here; the whole blank of the program when that was asked for this file.</summary>
-    private StockBox? AutomaticStock() => StockBox.Automatic(_toolpath, WholeBlank);
+    private StockBox? AutomaticStock() => CamStock ?? StockBox.Automatic(_toolpath, WholeBlank);
 
     private bool WholeBlank => _path is not null && _settings.WholeBlankFiles?.Contains(ControlChoice.Key(_path)) == true;
 
     /// <summary>The program's blank is far larger than the cuts, and the stock shown goes around the cuts instead.</summary>
-    private bool StockIsFitted => !StockIsManual && !WholeBlank && StockBox.Fitted(_toolpath) is not null;
+    private bool StockIsFitted => !StockIsManual && CamStock is null && !WholeBlank && StockBox.Fitted(_toolpath) is not null;
 
     private void StockWhole_Click(object sender, RoutedEventArgs e)
     {
@@ -826,8 +826,8 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
         }
     }
 
-    /// <summary>The stock is a guess from the path: neither the program nor the user gives it.</summary>
-    private bool StockIsEstimated(Toolpath toolpath) => !StockIsManual && (StockIsFitted || StockBox.FromProgram(toolpath) is null);
+    /// <summary>The stock is a guess from the path: neither the program, nor the folder of its CAM program, nor the user gives it.</summary>
+    private bool StockIsEstimated(Toolpath toolpath) => !StockIsManual && CamStock is null && (StockIsFitted || StockBox.FromProgram(toolpath) is null);
 
     /// <summary>For what is only hit if the rapids of the machine are not straight lines.</summary>
     private static LocalText OnlyIfEachAxis(LocalText message) =>
@@ -913,7 +913,7 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
             part.Visibility = lathe ? Visibility.Collapsed : Visibility.Visible;
         StockRoundBore.Visibility = StockRoundBoreText.Visibility = lathe ? Visibility.Visible : Visibility.Collapsed;
         FixtureSummary.Text = FixtureText() ?? T("none");
-        StockAutoText.Text = lathe ? T("Auto: a bar a little larger than what is cut, estimated from the program")
+        StockAutoText.Text = CamStock is not null ? T($"Auto: the stock from {Cam!.Name}, which CAM wrote beside the program") : lathe ? T("Auto: a bar a little larger than what is cut, estimated from the program")
             : T("Auto: the blank in the program (BLK FORM, G30 / G31, G99), otherwise around the cuts, top at Z0 or at the highest cut");
         FixtureButton.Content = lathe ? T("Chuck and tailstock…") : T("Vise and clamps…");
         if (lathe)
@@ -924,21 +924,22 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
             FillRoundFields(_stock ?? AutomaticStock());
             return;
         }
-        StockAutoRadio.IsChecked = !_settings.StockManual;
-        bool oversized = StockBox.Fitted(_toolpath) is not null && _path is not null;
+        bool manual = _settings.StockManual && CamStock is null;
+        StockAutoRadio.IsChecked = !manual;
+        bool oversized = CamStock is null && StockBox.Fitted(_toolpath) is not null && _path is not null;
         StockWholeCheck.Visibility = oversized ? Visibility.Visible : Visibility.Collapsed;
         StockWholeCheck.IsChecked = WholeBlank;
         if (oversized && StockBox.FromProgram(_toolpath) is { } blank)
             StockWholeText.Text = T($"The whole blank of the program ({L(blank.Size.X)} × {L(blank.Size.Y)} × {L(blank.Size.Z)} {UnitName})");
-        StockManualRadio.IsChecked = _settings.StockManual && !_settings.StockRound && !_settings.StockFromStl;
-        StockRoundRadio.IsChecked = _settings.StockManual && _settings.StockRound && !_settings.StockFromStl;
-        StockStlRadio.IsChecked = _settings.StockManual && _settings.StockFromStl;
+        StockManualRadio.IsChecked = manual && !_settings.StockRound && !_settings.StockFromStl;
+        StockRoundRadio.IsChecked = manual && _settings.StockRound && !_settings.StockFromStl;
+        StockStlRadio.IsChecked = manual && _settings.StockFromStl;
         if (WritesInProgram && _toolpath.Settings?.Stock is { } own)
             (own.Shape == StockShape.Cylinder ? StockRoundRadio : StockManualRadio).IsChecked = true;
         StockStlPath.Text = _settings.StockStl ?? "";
         StockSetupError.Visibility = Visibility.Collapsed;
         FillStockQuality();
-        var current = _toolpath.Settings?.Stock ?? ManualStock() ?? _stock;
+        var current = _toolpath.Settings?.Stock ?? CamStock ?? ManualStock() ?? _stock;
         FillStockFields(current is { Shape: StockShape.Box or StockShape.Mesh } ? new StockBox(current.Min, current.Max) : AutomaticStock());
         FillRoundFields(current is { Shape: StockShape.Cylinder } ? current : AutomaticStock()?.AsCylinder());
     }
@@ -1097,7 +1098,13 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
             ApplyBar();
             return;
         }
-        bool write = WritesInProgram, stl = StockStlRadio.IsChecked == true;
+        // The stock of the CAM program wins over the settings of the viewer: another one can only go into the program.
+        bool cam = CamStock is not null, stl = StockStlRadio.IsChecked == true, write = WritesInProgram || (cam && CanWrite && StockAutoRadio.IsChecked != true);
+        if (cam && stl)
+        {
+            ShowStockError($"The stock of {Cam!.Name} is used, and an STL cannot be written into the program. Take the folder away to use another STL.");
+            return;
+        }
         StockBox? typed = null;
         if (StockManualRadio.IsChecked == true)
         {
@@ -1125,7 +1132,7 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
             _settings.StockStl = StockStlPath.Text;
         }
         _settings.StockCells = StockResolution.SelectedItem is ComboBoxItem { Tag: int cells } ? cells : 0;
-        if (!write || typed is null) // an STL has no place in a comment, and without one the stock set here would come back
+        if ((!write || typed is null) && !cam) // an STL has no place in a comment, and without one the stock set here would come back
         {
             _settings.StockManual = StockAutoRadio.IsChecked != true;
             _settings.StockRound = StockRoundRadio.IsChecked == true;
@@ -1227,8 +1234,11 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
         return null;
     }
 
-    /// <summary>How a program is read: its control, and the tools, offsets and wire set in the viewer.</summary>
-    private InterpreterOptions OptionsFor(string? path, CancellationToken cancel) => ControlChoice.Apply(WithMachines(_options), ControlFor(path)) with
+    /// <summary>How a program is read: its control, the tools, offsets and wire set in the viewer, and the tools that CAM wrote beside the program shown.</summary>
+    private InterpreterOptions OptionsFor(string? path, CancellationToken cancel) =>
+        _camRead is { } cam && SamePath(path, _camPath) ? cam.Job.Apply(OptionsWithoutCam(path, cancel)) : OptionsWithoutCam(path, cancel);
+
+    private InterpreterOptions OptionsWithoutCam(string? path, CancellationToken cancel) => ControlChoice.Apply(WithMachines(_options), ControlFor(path)) with
     {
         CancellationToken = cancel,
         WireDiameter = _settings.WireDiameter,
@@ -1256,7 +1266,9 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
         bool newFile = !string.Equals(path, _path, StringComparison.OrdinalIgnoreCase);
         _text = tooLarge ? null : text;
         _textPath = path; // Reload runs this text with its own path, even while it is still being read
-        var options = OptionsFor(path, cancel.Token);
+        var options = OptionsWithoutCam(path, cancel.Token);
+        var lastCam = _camRead;
+        CamRead? cam = null;
         RememberProgram(path, tooLarge ? null : text);
         Toolpath toolpath;
         try
@@ -1264,7 +1276,9 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
             IReadOnlyDictionary<string, LocalText>? codes = null;
             toolpath = tooLarge ? Toolpath.Empty : await Task.Run(() =>
             {
-                var result = Interpreter.Run(text, options);
+                var job = ReadCam(path, lastCam);
+                var result = Interpreter.Run(text, job?.Job.Apply(options) ?? options);
+                cam = job is null ? null : PlaceCam(job, result, lastCam);
                 // What the program's codes do on its control, for the tips in Notepad++.
                 codes = CodeReference.UsedIn(text.Split('\n'), result.Dialect, result.IsWireEdm);
                 return result;
@@ -1278,7 +1292,7 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
             // A bug in the interpreter must not take the viewer down: show it as the program's error.
-            toolpath = Toolpath.Failed($"The program could not be read: {ex.Reason()}");
+            (toolpath, cam) = (Toolpath.Failed($"The program could not be read: {ex.Reason()}"), null);
         }
         finally
         {
@@ -1291,6 +1305,7 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
         _documentTooLarge = tooLarge;
         // The time belongs to the moves: whatever looks for the current move from here on finds one of this program.
         _toolpath = toolpath;
+        (_camRead, _camPath) = (cam, path);
         (_fixtureHits, _fixturePasses, _fixtureMessages) = (null, [], []); // those of the program before
         (_stockContacts, _fixtureContacts) = ([], []);
         _stateLine = -1;
@@ -1354,6 +1369,7 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
         // A caret message can arrive while a new document is being interpreted.
         // Refresh both the highlighted path and the readout from this same result.
         HighlightLine(_highlightLine, fromEditor: true);
+        TakePartOfCam(newFile || tooLarge);
         RecomputeStock(); // also shows the summary and messages
         CheckFixture(); // the vise stands at the new stock
         // Only now: before RecomputeStock the material simulation is still the previous program's.
@@ -1399,7 +1415,7 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
     /// <summary>Summary and messages: the program's, then what the material removal found.</summary>
     private void ShowMessages()
     {
-        var messages = _toolpath.Diagnostics.Concat(_stockMessages).Concat(_fixtureMessages).ToList();
+        var messages = AllMessages().ToList();
         if (_documentTooLarge)
             messages.Insert(0, new Diagnostic(0, DiagnosticSeverity.Error, "Notepad++ document exceeds the 64 MiB sync limit. No program simulated."));
         PublishDiagnostics(messages);
@@ -1429,7 +1445,7 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
     private string StockSummary(StockBox stock)
     {
         var size = stock.Size;
-        LocalText from = stock.Shape == StockShape.Mesh ? (LocalText)$"STL {Path.GetFileName(_settings.StockStl)}"
+        LocalText from = CamStock is not null ? (LocalText)$"from {Cam!.Name}" : stock.Shape == StockShape.Mesh ? (LocalText)$"STL {Path.GetFileName(_settings.StockStl)}"
             : StockIsManual ? "set" : StockBox.FromProgram(_toolpath) is null ? "auto" : StockIsFitted ? "around the cuts" : "from the program";
         return (stock.Shape == StockShape.Cylinder ? T($"Stock Ø{size.X:0.###} × {size.Z:0.###} mm ({from})")
                 : T($"Stock {size.X:0.###} × {size.Y:0.###} × {size.Z:0.###} mm ({from})"))

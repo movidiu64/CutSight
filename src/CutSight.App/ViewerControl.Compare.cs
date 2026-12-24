@@ -102,6 +102,8 @@ public partial class ViewerControl
         menu.Style = (Style)FindResource("BarMenuStyle");
         menu.PlacementTarget = at;
         menu.Items.Clear();
+        if (Cam is { Part: { } model } cam)
+            Add(T($"The part of {cam.Name}"), "IconPart", T("The model the program was made from, written by CAM"), cam.Folder, ReferenceEquals(_part, model), () => { UsePart(model, cam.Name, cam.Folder); StartComparing(); });
         Add(T("Part (STL)…"), "IconPart", T("The model, in program coordinates"), null, false, () => { if (OpenPart()) StartComparing(); });
         Add(T("Another program…"), "IconProgram", T("The stock it leaves"), null, false, () =>
         {
@@ -193,14 +195,23 @@ public partial class ViewerControl
     /// <summary>Reads the part to compare with, instead of the one or the program there was.</summary>
     private void LoadPart(string path)
     {
-        _part = StlMesh.Load(path);
-        _partName = Path.GetFileName(path);
+        // In the file it stands in the frame of the setup; the one taken over is at the zero of the program.
+        if (Cam is { Part: { } model } cam && SamePath(Path.GetFullPath(path), cam.PartFile))
+            UsePart(model, cam.Name, cam.Folder);
+        else
+            UsePart(StlMesh.Load(path), Path.GetFileName(path), path);
+    }
+
+    private void UsePart(StlMesh part, string name, string tip)
+    {
+        _part = part;
+        _partName = name;
         _partTop = null;
         _turnedReference = null;
         _otherPath = null;
         _otherRun = null;
         CompareTitle.Text = T($"Compare with {_partName}");
-        CompareTitle.ToolTip = path;
+        CompareTitle.ToolTip = tip;
     }
 
     private void CompareClose_Click(object sender, RoutedEventArgs e)

@@ -25,6 +25,16 @@ Singur, CutSight ia semifabricatul scris în program (BLK FORM, G30 / G31, G99).
 - **Precizie**: cât de fin se taie semifabricatul. *Automat* o ia după scula cea mai subțire.
 - **Aplică** îl scrie [în program](../../reference/settings-in-comments/), într-un comentariu sus: `(CUTSIGHT STOCK X0 Y0 Z-20 X100 Y80 Z0)`. De acolo modifici doar un număr. La fel fac ferestrele menghinei, sculelor și mașinii, iar **Editare → Șabloane…** ține toate aceste comentarii pentru alte programe.
 
+## Din CAM, fără să setezi nimic
+
+Când CAM-ul scrie un folder `NUME.sim` lângă `NUME.nc`, CutSight preia ce este în el imediat ce deschizi programul: piesa, semifabricatul, dispozitivele, sculele cu portsculele lor și locul originii pe model. [CamCraft](https://github.com/NeoTech/Camcraft), un program CAM cu sursă deschisă, îl scrie cu `camcraft-cli sim-job NUME.camproj -o NUME.sim`.
+
+- Mesajele spun ce s-a preluat, iar **Compară** compară apoi cu piesa.
+- Comentariile `CUTSIGHT` din program au prioritate față de folder, iar folderul are prioritate față de ce este setat în CutSight pentru toate programele.
+- Când programul ajunge mai departe sau mai puțin departe decât traseele din CAM, o atenționare spune că cele două nu se mai potrivesc: scoate-le din nou pe amândouă. O schimbare care rămâne în aceleași limite nu se vede.
+
+Ai un exemplu printre [mostrele proiectului](https://github.com/movidiu64/CutSight/tree/main/samples): `mill-cam-folder.nc` cu folderul lui. [Tot ce se citește din folder (în engleză)](https://github.com/movidiu64/CutSight/blob/main/docs/cam-folder.md)
+
 ## Scule și suporturi
 
 Scula se citește din comentariul de la chemarea ei, de exemplu `(D10 FLAT END MILL)`. Fără comentariu este luată ca freză cilindrică Ø10, cu un mesaj. Creionul de lângă o operație o deschide în [Scule](../tools/), cu forma, mărimile și desenul ei.

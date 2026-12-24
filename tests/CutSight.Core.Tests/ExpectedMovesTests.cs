@@ -22,7 +22,7 @@ public class ExpectedMovesTests
     /// <summary>The files have 4 digits: one more or less in the last is rounding, which is not the same on every system.</summary>
     private const double Tolerance = 0.00011;
 
-    private static readonly string Root = FindRoot();
+    internal static readonly string Root = FindRoot();
     private static readonly string Folder = Path.Combine(Root, "tests", "programs");
     private static readonly Regex Number = new(@"-?\d+(\.\d+)?", RegexOptions.CultureInvariant);
 

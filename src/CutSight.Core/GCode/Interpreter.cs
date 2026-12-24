@@ -87,6 +87,9 @@ public sealed record InterpreterOptions
     /// <summary>Tool table: overrides what is read from the program's comments.</summary>
     public IReadOnlyDictionary<int, ToolDefinition> Tools { get; init; } = new Dictionary<int, ToolDefinition>();
 
+    /// <summary>Those of <see cref="Tools"/> that are from the folder of the CAM program (<see cref="Parts.CamJob"/>), for messages.</summary>
+    public IReadOnlySet<int> CamTools { get; init; } = new HashSet<int>();
+
     /// <summary>How G41 / G42 goes round outside corners.</summary>
     public OutsideCorners OutsideCorners { get; init; } = OutsideCorners.Arc;
 
@@ -806,8 +809,9 @@ public sealed partial class Interpreter
         var tools = new Dictionary<int, ToolDefinition>(state.Tools);
         if (state.Wire is null)
         {
-            foreach (var (number, tool) in _options.Tools)
-                tools[number] = tool;
+            foreach (var (number, tool) in _options.Tools.Where(t => !_dialect.Turning || !_options.CamTools.Contains(t.Key)))
+                tools[number] = _options.CamTools.Contains(number) && settings?.Tools.ContainsKey(number) != true && state.Tools.TryGetValue(number, out var said)
+                    ? FromCam(tool, said, state) : tool;
         }
         if (_dialect.Turning)
             TurningPath.Complete(tools, state.Moves, tips, state.Diagnostics);
@@ -880,6 +884,7 @@ public sealed partial class Interpreter
             HasCompensation = compensated,
             WorkOffsetsKnown = state.WorkOffsetsKnown,
             WorkZero = state.WorkZero,
+            WorkPlaces = state.WorkPlaces,
             HomeHeight = state.SafeZ,
             Dialect = _dialect,
             Modes = state.Modes.Count == state.Moves.Count ? state.Modes : [],
@@ -890,6 +895,17 @@ public sealed partial class Interpreter
             : Machining.StockBox.FromProgram(toolpath) is not null ? "The automatic stock takes it over."
             : "The program does not cut into it: the automatic stock goes around the cuts instead.");
         return toolpath;
+    }
+
+    /// <summary>
+    /// A tool from the folder of the CAM program, beside what the program itself says of it. The folder has no shape, only sizes: a drill
+    /// stays a drill.
+    /// </summary>
+    private static ToolDefinition FromCam(ToolDefinition tool, ToolDefinition said, State state)
+    {
+        if (said.Description is not "assumed" && Math.Abs(said.Diameter - tool.Diameter) > 0.01)
+            state.WarnOnce($"cam-tool-{tool.Number}", 0, $"T{tool.Number} is Ø{said.Diameter:0.###} mm in the program and Ø{tool.Diameter:0.###} mm in the folder that CAM wrote beside it; the one of the folder is used.");
+        return said.Shape == ToolShape.Drill && tool.CornerRadius == 0 ? tool with { Shape = said.Shape, PointAngle = said.PointAngle } : tool;
     }
 
     /// <summary>The rapids as the axes of the machine run them, each at its own speed, and what is assumed for that.</summary>
@@ -4179,6 +4195,10 @@ public sealed partial class Interpreter
         /// <summary>The zero of G54 on the machine, whose coordinates everything is drawn in; all zeros say that nobody set it.</summary>
         public Vec3? WorkZero => (_drawnG54 ?? WorkTable.GetValueOrDefault(54)) is var zero && zero != Vec3.Zero ? zero : null;
 
+        /// <summary>Where the zero of each work offset is drawn, from that of G54.</summary>
+        public IReadOnlyDictionary<int, Vec3> WorkPlaces =>
+            WorkTable.Where(w => w.Key != 0).ToDictionary(w => w.Key, w => w.Value - (_drawnG54 ?? WorkTable.GetValueOrDefault(54)));
+
         /// <summary>Works out the shift again; the machine stays where it is, so the position in program coordinates moves the other way.</summary>
         public void UpdateShift()
         {
@@ -4346,7 +4366,7 @@ public sealed partial class Interpreter
             {
                 // Asked on every compensated move: the message is only written the first time.
                 if (_radiusNoted.Add((Tool, ActiveD)))
-                    InfoOnce($"radius-comment-{Tool}-{ActiveD}", line, $"Cutter radius {diameter / 2:0.###} for T{Tool} taken from the {(Settings?.Tools.ContainsKey(Tool) == true ? (LocalText)"CUTSIGHT comment" : _options.Tools.ContainsKey(Tool) ? "tool table" : "tool comment")}{(ActiveD is int dn ? (LocalText)$" (D{dn} has no value in the program)" : "")}.");
+                    InfoOnce($"radius-comment-{Tool}-{ActiveD}", line, $"Cutter radius {diameter / 2:0.###} for T{Tool} taken from the {(Settings?.Tools.ContainsKey(Tool) == true ? (LocalText)"CUTSIGHT comment" : _options.CamTools.Contains(Tool) ? "folder of the CAM program" : _options.Tools.ContainsKey(Tool) ? "tool table" : "tool comment")}{(ActiveD is int dn ? (LocalText)$" (D{dn} has no value in the program)" : "")}.");
                 return diameter / 2 + wear;
             }
 

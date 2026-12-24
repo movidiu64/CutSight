@@ -57,8 +57,8 @@ public partial class ViewerControl
             OpenShop(ShopPage.Tools, row.Operation.Tool);
     }
 
-    /// <summary>Whether a tool is the one of the tool table: a CUTSIGHT comment of the program wins over it.</summary>
-    private bool InToolTable(int number) => _toolTable.Contains(number) && _toolpath.Settings?.Tools.ContainsKey(number) != true;
+    /// <summary>Whether a tool is the one of the tool table: a CUTSIGHT comment of the program and the folder of its CAM program win over it.</summary>
+    private bool InToolTable(int number) => _toolTable.Contains(number) && !InCam(number) && _toolpath.Settings?.Tools.ContainsKey(number) != true;
 
     private void ShowTools(int? number) =>
         ToolCard.Show(ToolsOfProgram(), SavedTool.UseOf(_toolpath), !string.IsNullOrWhiteSpace(_text), _toolpath.InchUnits, ToolLibrary.Load(), _toolTable.Tools, number);
@@ -88,6 +88,7 @@ public partial class ViewerControl
                     ?? (operation.FirstMove >= 0 ? _toolpath.ToolFor(_toolpath.Moves[operation.FirstMove]) : ToolDefinition.Default(number, 10));
                 string source = number == 0 && !inComment && !inTable ? T("Tool 0 (no tool change before these moves)")
                     : inComment ? T($"From the program's CUTSIGHT comment: {tool.Description}")
+                    : InCam(number) ? T($"From {Cam!.Name}, written by CAM: {tool.Description}")
                     : inTable ? T("From the tool table.")
                     : tool.Description is not "assumed" ? T($"From the program comment: {tool.Description}")
                     : _toolpath.IsTurning ? T("Nothing in the program says what this tool is.")
@@ -122,7 +123,8 @@ public partial class ViewerControl
             Reload();
             return;
         }
-        if (_toolpath.IsTurning || WritesInProgram)
+        // Over a tool that CAM wrote only a comment wins, so another one goes into the program too.
+        if (_toolpath.IsTurning || WritesInProgram || (InCam(number) && CanWrite))
         {
             var text = SettingsComments.For(tool, inch);
             WriteSettings([text], text.Key);

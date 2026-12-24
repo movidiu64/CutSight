@@ -32,7 +32,7 @@ For a change in the interpreter, compensation or cycles, compare the moves of th
 
 ```bash
 git worktree add /tmp/before origin/main
-for f in samples/*; do
+for f in samples/*.nc; do
   diff <(dotnet run /tmp/before/tools/inspect.cs -- "$f" --moves) <(dotnet run tools/inspect.cs -- "$f" --moves) \
     > /dev/null && echo "same    $f" || echo "CHANGED $f"
 done

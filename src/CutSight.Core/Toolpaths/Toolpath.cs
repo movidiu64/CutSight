@@ -156,6 +156,9 @@ public sealed class Toolpath
     /// <summary>Where the zero of G54 is in machine coordinates, when it is set.</summary>
     internal Vec3? WorkZero { get; init; }
 
+    /// <summary>Where the zeros of the work offsets are drawn, from that of G54, as they are at the end of the program; those not set stand at G54.</summary>
+    public IReadOnlyDictionary<int, Vec3> WorkPlaces { get; init; } = new Dictionary<int, Vec3>();
+
     /// <summary>Where "home in Z" is drawn.</summary>
     internal double? HomeHeight { get; init; }
 

@@ -43,7 +43,7 @@ public partial class ViewerControl
         SelectionStatus.Text = T("Making the setup sheet…");
         try
         {
-            var messages = toolpath.Diagnostics.Concat(_stockMessages).Concat(_fixtureMessages).ToList();
+            var messages = AllMessages().ToList();
             var source = new SetupSheetSource(string.IsNullOrEmpty(program) ? T("Untitled") : Path.GetFileName(program), toolpath, _timeline)
             {
                 Title = _text is null ? null : SetupSheet.TitleOf(_text),
