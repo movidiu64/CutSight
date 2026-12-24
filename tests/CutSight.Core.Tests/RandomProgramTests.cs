@@ -356,7 +356,7 @@ public partial class RandomProgramTests
         return center + new P2(Math.Cos(angle), Math.Sin(angle)) * arm.Length;
     }
 
-    private static P2 On(Side s, double part)
+    internal static P2 On(Side s, double part)
     {
         if (s.Center is not { } center)
             return s.From + (s.To - s.From) * part;

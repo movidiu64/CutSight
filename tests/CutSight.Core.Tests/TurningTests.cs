@@ -308,6 +308,16 @@ public class TurningTests
     }
 
     [Fact]
+    public void Each_piece_at_a_corner_has_the_feed_of_its_own_diameter_with_G96()
+    {
+        var path = Run("G50 S5000\nT0101\nG96 S100 M3\nG0 X20. Z0\nG1 X60. K-2. F0.2\nZ-20.\n");
+        NoErrors(path);
+        // The chamfer goes from radius 28 to 30: 100 m/min at 29 are 548.8 turns.
+        Assert.Equal(0.2 * 100_000 / (2 * Math.PI * 29), path.Moves[^2].Feed, 0.1);
+        Assert.Equal(0.2 * 100_000 / (2 * Math.PI * 19), path.Moves[^3].Feed, 0.1); // from 10 to 28
+    }
+
+    [Fact]
     public void Lines_can_be_given_by_their_angle()
     {
         var path = Run("T0101\nG97 S1000 M3\nG0 X20. Z0\nG1 X30.,A135. F0.2\n,A180.\nX50. Z-25.,A135.\n");
