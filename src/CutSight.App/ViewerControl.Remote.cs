@@ -493,9 +493,10 @@ public partial class ViewerControl
 
     private async Task<RemoteAnswer> CompareForTool(RemoteRequest request)
     {
-        if (_finalStock is null)
-            return RemoteAnswer.Fail(_toolpath.IsTurning ? "A turned part cannot be compared yet." : "There is no stock to compare.");
-        if (_renderer.StockMap is null)
+        bool lathe = _toolpath.IsTurning;
+        if (lathe ? _turnedRun is null : _finalStock is null)
+            return RemoteAnswer.Fail("There is no stock to compare.");
+        if (lathe ? _renderer.Turned is null : _renderer.StockMap is null)
             return RemoteAnswer.Fail("The stock is hidden: show it with the tool show.");
         if (request.Text("path") is { } path)
         {
@@ -527,12 +528,18 @@ public partial class ViewerControl
             StartComparing();
         }
         long end = Environment.TickCount64 + (long)ReadingTime.TotalMilliseconds;
-        while (_part is null && _otherPart is null && _otherProblem is null && Environment.TickCount64 < end)
+        while (_part is null && (lathe ? _turnedReference is null : _otherPart is null) && _otherProblem is null && Environment.TickCount64 < end)
             await Task.Delay(50); // the other program is cut in the background
-        if (!await WhenReady() || _renderer.StockMap is not { } map || ReferenceFor(map) is not { } with)
-            return RemoteAnswer.Fail(_otherProblem?.English ?? "The comparison is not ready. Try again in a moment.");
         double tolerance = request.Number("tolerance") is double t and >= 0 ? t : CompareToleranceMm();
-        var answer = Measurements.Comparison(with.Compare(map, tolerance), tolerance, map.Cell);
+        bool ready = await WhenReady();
+        JsonObject answer;
+        if (ready && lathe && _renderer.Turned is { } turned && TurnedReferenceFor(turned) is { } model)
+            answer = Measurements.Comparison(model.Compare(turned, tolerance, LeftOutOf(model)), model, tolerance, turned.Step);
+        else if (ready && !lathe && _renderer.StockMap is { } map && ReferenceFor(map) is { } with)
+            answer = Measurements.Comparison(with.Compare(map, tolerance), tolerance, map.Cell);
+        else
+            return RemoteAnswer.Fail(_otherProblem?.English ?? (lathe && _turnedReference is { IsThere: false } ? "The part is not in the bar: it must be in the coordinates of the program, turned about Z."
+                : "The comparison is not ready. Try again in a moment."));
         answer.Insert(0, "with", _part is not null ? _partName : _otherVersion?.English ?? Path.GetFileName(_otherPath));
         if (_part is null && _otherProblem is { } note)
             answer["note"] = note.English;

@@ -10,7 +10,8 @@ namespace CutSight.App.Rendering;
 /// </summary>
 /// <param name="origin">Program coordinates of the renderer's local zero.</param>
 /// <param name="colourOf">The colour of a face by the move that cut it, −1 for the blank.</param>
-internal sealed class TurnedMesh(TurnedStock stock, Vec3 origin, bool cutAway, Func<int, Rgb> colourOf) : IDisposable
+/// <param name="compared">The outline in the pieces of a comparison, each with its colour, as it was when that was made; null without one.</param>
+internal sealed class TurnedMesh(TurnedStock stock, Vec3 origin, bool cutAway, Func<int, Rgb> colourOf, IReadOnlyList<(TurnedFace Face, Rgb Colour)>? compared = null) : IDisposable
 {
     private const int Sides = 96, FloatsPerVertex = 9; // a quarter must be a whole number of sides
     private static readonly Rgb SectionColour = new(0.95f, 0.62f, 0.30f);
@@ -20,7 +21,7 @@ internal sealed class TurnedMesh(TurnedStock stock, Vec3 origin, bool cutAway, F
 
     public void Draw()
     {
-        if (_version != stock.Version)
+        if (_version != stock.Version && (compared is null || _version < 0)) // a comparison comes with a mesh of its own
         {
             _version = stock.Version;
             Upload();
@@ -40,11 +41,11 @@ internal sealed class TurnedMesh(TurnedStock stock, Vec3 origin, bool cutAway, F
         for (int s = 0; s <= count; s++)
             (sin[s], cos[s]) = Math.SinCos(2 * Math.PI * (first + s) / Sides);
 
-        var vertices = new List<float>((surface.Faces.Count * 2 * (count + 1) + surface.Bands.Count * 8) * FloatsPerVertex);
-        var indices = new List<int>(surface.Faces.Count * count * 6 + surface.Bands.Count * 12);
-        foreach (var face in surface.Faces)
+        var faces = compared ?? [.. surface.Faces.Select(f => (f, colourOf(f.By)))];
+        var vertices = new List<float>((faces.Count * 2 * (count + 1) + surface.Bands.Count * 8) * FloatsPerVertex);
+        var indices = new List<int>(faces.Count * count * 6 + surface.Bands.Count * 12);
+        foreach (var (face, colour) in faces)
         {
-            var colour = colourOf(face.By);
             int start = vertices.Count / FloatsPerVertex;
             for (int s = 0; s <= count; s++)
             {

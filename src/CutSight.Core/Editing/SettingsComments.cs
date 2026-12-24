@@ -275,10 +275,11 @@ public static class SettingsComments
     }
 
     /// <param name="code">54–59, or 1000 + n for G54.1 Pn.</param>
-    public static SettingText For(int code, Vec3 offset, bool inch)
+    /// <param name="lathe">Of a lathe X is written as a diameter, and there is no Y.</param>
+    public static SettingText For(int code, Vec3 offset, bool inch, bool lathe = false)
     {
         string key = OffsetKey(code);
-        return new(key, $"{key} X{N(offset.X, inch)} Y{N(offset.Y, inch)} Z{N(offset.Z, inch)}");
+        return new(key, lathe ? $"{key} X{N(2 * offset.X, inch)} Z{N(offset.Z, inch)}" : $"{key} X{N(offset.X, inch)} Y{N(offset.Y, inch)} Z{N(offset.Z, inch)}");
     }
 
     public static string OffsetKey(int code) => code >= 1000 ? FormattableString.Invariant($"G54.1 P{code - 1000}") : FormattableString.Invariant($"G{code}");
@@ -357,7 +358,7 @@ public static class SettingsComments
         else
         {
             var codes = path.ProgrammedMoves.Select(m => path.ModeOf(m)?.WorkCode).OfType<int>().ToHashSet();
-            settings.AddRange(options.WorkOffsets.Where(o => codes.Contains(o.Key)).Select(o => (SettingText?)For(o.Key, o.Value, inch)));
+            settings.AddRange(options.WorkOffsets.Where(o => codes.Contains(o.Key)).Select(o => (SettingText?)For(o.Key, o.Value, inch, path.IsTurning)));
             settings.AddRange(path.Operations.Select(o => o.Tool).Distinct().Select(t => path.Tools.GetValueOrDefault(t))
                 .Where(t => t is { Description: not "assumed" }).Select(t => (SettingText?)For(t!, inch)));
         }
@@ -377,7 +378,7 @@ public static class SettingsComments
             For(settings.WireRates, inch),
         }.OfType<SettingText>(),
         .. For(settings.Fixture, inch),
-        .. settings.WorkOffsets.Select(o => For(o.Key, o.Value, inch)),
+        .. settings.WorkOffsets.Select(o => For(o.Key, o.Value, inch, settings.IsLathe)),
         .. settings.Tools.Values.Select(t => For(t, inch)),
     ];
 }

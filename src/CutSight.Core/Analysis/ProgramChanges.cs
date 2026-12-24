@@ -39,6 +39,8 @@ public static class ProgramChanges
     {
         if (before.IsWireEdm != now.IsWireEdm)
             return [new(null, null, [new(now.IsWireEdm ? "wire EDM here, milling there" : "milling here, wire EDM there", Look: true)])];
+        if (before.IsTurning != now.IsTurning)
+            return [new(null, null, [new(now.IsTurning ? "turning here, milling there" : "milling here, turning there", Look: true)])];
 
         var result = new List<ToolChanges>();
         var (old, own) = (Facts(before, passesBefore), Facts(now, passesNow));
@@ -74,7 +76,13 @@ public static class ProgramChanges
         {
             var changes = new List<ProgramChange>();
             int first = b.Moves[0].Line;
-            if (Sizes(a.Tool) != Sizes(b.Tool))
+            if ((a.Tool.Turning ?? b.Tool.Turning) is not null)
+            {
+                var (old, own) = (SavedTool.Write(a.Tool, now.InchUnits), SavedTool.Write(b.Tool, now.InchUnits));
+                if (old != own)
+                    changes.Add(new($"tool {old} → {own}", Look: true, first));
+            }
+            else if (Sizes(a.Tool) != Sizes(b.Tool))
                 changes.Add(new($"tool {Describe(a.Tool)} → {Describe(b.Tool)}", Look: true, first));
             else if (!now.IsWireEdm && (a.Tool.EffectiveFluteLength, a.Tool.EffectiveStickOut) != (b.Tool.EffectiveFluteLength, b.Tool.EffectiveStickOut))
                 changes.Add(new($"flute length {a.Tool.EffectiveFluteLength * scale:0.###} → {b.Tool.EffectiveFluteLength * scale:0.###}, stick-out {a.Tool.EffectiveStickOut * scale:0.###} → {b.Tool.EffectiveStickOut * scale:0.###} {unit}", Line: first));
@@ -84,10 +92,23 @@ public static class ProgramChanges
                 changes.Add(new($"offset {oldOffset * scale:0.####} → {offset * scale:0.####} {unit}", Look: true, first));
             if (!now.IsWireEdm && Math.Abs(a.Lowest.Z - b.Lowest.Z) > Tolerance)
                 changes.Add(new($"lowest Z {a.Lowest.Z * scale:0.###} → {b.Lowest.Z * scale:0.###}", Look: b.Lowest.Z < a.Lowest.Z, b.Lowest.Line));
+            if (now.IsTurning)
+            {
+                // Of a tool inside the part the largest diameter, of any other the smallest.
+                bool inside = b.Tool.Turning is { Inside: true };
+                var (old, own) = inside ? (a.Largest, b.Largest) : (a.Smallest, b.Smallest);
+                if (Math.Abs(old.Diameter - own.Diameter) > Tolerance)
+                    changes.Add(new(inside ? $"largest Ø {old.Diameter * scale:0.###} → {own.Diameter * scale:0.###}" : (LocalText)$"smallest Ø {old.Diameter * scale:0.###} → {own.Diameter * scale:0.###}",
+                        Look: inside ? own.Diameter > old.Diameter : own.Diameter < old.Diameter, own.Line));
+            }
             if (!a.Feeds.SequenceEqual(b.Feeds))
-                changes.Add(new($"F {List(a.Feeds, scale)} → {List(b.Feeds, scale)}", Look: b.Feeds.LastOrDefault() > a.Feeds.LastOrDefault(), LineOf(m => !m.IsRapid && !a.Feeds.Contains(Round(m.Feed)))));
+                changes.Add(new($"F {List(a.Feeds, scale)} → {List(b.Feeds, scale)}", Look: b.Feeds.LastOrDefault() > a.Feeds.LastOrDefault(), LineOf(m => !m.IsRapid && !a.Feeds.Contains(Round(FeedOf(m))))));
             if (!a.Speeds.SequenceEqual(b.Speeds))
-                changes.Add(new($"S {List(a.Speeds, 1)} → {List(b.Speeds, 1)}", Look: b.Speeds.LastOrDefault() > a.Speeds.LastOrDefault(), LineOf(m => !m.IsRapid && !a.Speeds.Contains(Round(m.SpindleSpeed)))));
+                changes.Add(new($"S {List(a.Speeds, 1)} → {List(b.Speeds, 1)}", Look: b.Speeds.LastOrDefault() > a.Speeds.LastOrDefault(), LineOf(m => !m.IsRapid && !a.Speeds.Contains(Round(SpeedOf(m))))));
+            if (!a.Surface.SequenceEqual(b.Surface))
+                changes.Add(new($"G96 S {List(a.Surface, 1)} → {List(b.Surface, 1)} m/min", Look: b.Surface.LastOrDefault() > a.Surface.LastOrDefault(), LineOf(m => !m.IsRapid && !a.Surface.Contains(Round(m.Turning?.SurfaceSpeed ?? 0)))));
+            if (now.IsTurning && a.Numbers != b.Numbers)
+                changes.Add(new($"offset number {Or(a.Numbers)} → {Or(b.Numbers)}", Look: true, first));
             foreach (var (old, own, letter) in new[] { (a.Lengths, b.Lengths, "H"), (a.Offsets, b.Offsets, "D"), (a.Works, b.Works, "") })
             {
                 if (old != own && !(now.IsWireEdm && letter == "D")) // a wire goes by its register
@@ -126,7 +147,8 @@ public static class ProgramChanges
     }
 
     /// <summary>What a tool does in a program, all of its operations together.</summary>
-    private sealed record ToolFacts(ToolDefinition Tool, List<Move> Moves, List<ModalState?> Modes, (double Z, int Line) Lowest, double[] Feeds, double[] Speeds,
+    private sealed record ToolFacts(ToolDefinition Tool, List<Move> Moves, List<ModalState?> Modes, (double Z, int Line) Lowest,
+        (double Diameter, int Line) Smallest, (double Diameter, int Line) Largest, double[] Feeds, double[] Speeds, double[] Surface, string Numbers,
         string Lengths, string Offsets, string Works, double Cut, double Seconds, FixturePass? Pass);
 
     private static Dictionary<int, ToolFacts> Facts(Toolpath path, IReadOnlyList<FixturePass>? passes)
@@ -144,8 +166,10 @@ public static class ProgramChanges
             var cuts = moves.Where(m => !m.IsRapid).ToList();
             // The registers it works with: the first rapids after a tool change still have those of the tool before.
             var working = moves.Zip(modes).Where(p => cuts.Count == 0 || !p.First.IsRapid).Select(p => p.Second).ToList();
-            facts[group.Key] = new(path.ToolFor(moves[0]), moves, modes, lowest,
-                Values(cuts.Where(m => m.Feed > 0).Select(m => m.Feed)), Values(cuts.Where(m => m.SpindleSpeed > 0).Select(m => m.SpindleSpeed)),
+            var across = cuts.SelectMany(m => new[] { (2 * Math.Abs(m.Start.X), m.Line), (2 * Math.Abs(m.End.X), m.Line) }).DefaultIfEmpty((0, moves[0].Line)).ToList();
+            facts[group.Key] = new(path.ToolFor(moves[0]), moves, modes, lowest, across.MinBy(p => p.Item1), across.MaxBy(p => p.Item1),
+                Values(cuts.Select(FeedOf).Where(f => f > 0)), Values(cuts.Select(SpeedOf).Where(s => s > 0)),
+                Values(cuts.Select(m => m.Turning?.SurfaceSpeed ?? 0).Where(s => s > 0)), Names(cuts.Select(m => m.Turning?.Offset.ToString(CultureInfo.InvariantCulture))),
                 Names(working.Select(m => m?.Length?.ToString(CultureInfo.InvariantCulture))),
                 Names(working.Select(m => m?.Offset?.ToString(CultureInfo.InvariantCulture))), Names(working.Select(m => m?.WorkName)),
                 cuts.Sum(m => m.Length), seconds.GetValueOrDefault(group.Key), passes?.FirstOrDefault(p => p.Tool == group.Key));
@@ -155,6 +179,12 @@ public static class ProgramChanges
         static double[] Values(IEnumerable<double> values) => [.. values.Select(Round).Distinct().Order()];
         static string Names(IEnumerable<string?> names) => string.Join(", ", names.OfType<string>().Distinct());
     }
+
+    /// <summary>As the program gives it: on a lathe per turn, as long as it is not per minute.</summary>
+    private static double FeedOf(Move move) => move.Turning is { FeedPerTurn: > 0 and var feed } ? feed : move.Feed;
+
+    /// <summary>The speed that is set, not the one that follows the diameter (G96).</summary>
+    private static double SpeedOf(Move move) => move.Turning is { SurfaceSpeed: > 0 } ? 0 : move.SpindleSpeed;
 
     private static double Round(double value) => Math.Round(value, 3);
 

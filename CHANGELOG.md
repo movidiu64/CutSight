@@ -15,6 +15,7 @@ a new major version may need changes on your side, minor versions add features, 
   - The size of a shank or a boring bar and how far it stands out (`SH16 SO50` in the comment of the tool) are checked against the part, the chuck and the tailstock: a bar too thick for the hole, a bar or a grooving blade too short.
   - The tool is drawn with its insert, the head of its holder and its shank. The holder can be given by its code too (`CNMG120408 PCLNR2525M12`, `A16R-SCLCR09` for a boring bar): it sets the angle of the insert, and with it how steeply the contour can go down behind the nose. An insert that does not go into its holder, or that is set for facing and turns along the axis, is told.
   - **Measure** gives diameters: a cylinder has its Ø drawn across the part, a cone its angles. On the stock a cylinder, a face, a cone or a corner of the part is picked, and the distance between two of them.
+  - **Compare** works for turned parts too, with a model (STL, turned about Z) or with another program. It measures square to the surface, outside and inside, so grooves, undercuts and bores count, and gives the largest difference with its diameter and Z. The threads, which a model has as a plain cylinder, and the bar behind the part are left out. With another program the list of what changed speaks of inserts, diameters, G96 and offset numbers.
   - The setup sheet has the part in half section with the chuck and the tailstock, the inserts, the speeds with G96 and their limit, and the finished diameters with room for what you measure.
   - The control is found by itself, or chosen in the menu of the control. Driven tools with C and Y are left out with a message.
 - **Tools** (button in the bar, or the pencil of an operation): the tools for milling, turning and wire EDM in one place. The tools of the program, those you saved by name and common ones to start from are in a list; beside it the tool is drawn to scale while you change it.
@@ -35,6 +36,7 @@ a new major version may need changes on your side, minor versions add features, 
 - A warning when the jaws of the vise stand beside the stock, or hold less than half of what they could: a wrong `C`.
 
 ### Changed
+- **Machine setup** shows only what a program of that kind takes: the wire for wire EDM, X as a diameter and Z for a lathe, whose offsets are written in the program.
 - The bar is in the order of the work: the program, then what it runs on (control, machines, tools, stock), the view, measuring, the panels, the settings. **Machines** and **Tools** have buttons there, and the menu of the control has only the controls.
 
 ### Fixed

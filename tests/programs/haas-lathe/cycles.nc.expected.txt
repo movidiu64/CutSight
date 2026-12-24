@@ -5,6 +5,7 @@ info         line 4 [Assumption]: From the CUTSIGHT comment: T1 80° insert, R0.
 info         line 5 [Assumption]: From the CUTSIGHT comment: T2 threading tool 60°.
 info         line 6 [Assumption]: From the CUTSIGHT comment: T3 Ø8 mm drill.
 info         line 11 [Assumption]: G71 without the escape R: 0.5 mm is assumed, the control has it in setting 287.
+info         line 21 [General]: The finish allowance of threads (Setting 289, 86 on older controls) and the least cut (Setting 99) of the machine are not known: the cuts of G76 are drawn without an allowance and with at least 0.0254 mm, as Setting 99 is at first.
 programmed:
    10 G0 (75, 0, 100) -> (21, 0, 2) S1200 T1
    11 G0 (21, 0, 2) -> (21.5, 0, 2.2) S1200 T1
@@ -73,11 +74,6 @@ programmed:
    21 G1 (7.0202, 0, 4.0117) -> (7.0202, 0, -8.5) F1800 S1200 lead 1.5 T2
    21 G1 (7.0202, 0, -8.5) -> (8.5202, 0, -10) F1800 S1200 lead 1.5 T2
    21 G0 (8.5202, 0, -10) -> (10, 0, -10) S1200 T2
-   21 G0 (10, 0, -10) -> (10, 0, 4) S1200 T2
-   21 G0 (10, 0, 4) -> (7, 0, 4) S1200 T2
-   21 G1 (7, 0, 4) -> (7, 0, -8.5) F1800 S1200 lead 1.5 T2
-   21 G1 (7, 0, -8.5) -> (8.5, 0, -10) F1800 S1200 lead 1.5 T2
-   21 G0 (8.5, 0, -10) -> (10, 0, -10) S1200 T2
    21 G0 (10, 0, -10) -> (10, 0, 4) S1200 T2
    21 G0 (10, 0, 4) -> (7, 0, 4) S1200 T2
    21 G1 (7, 0, 4) -> (7, 0, -8.5) F1800 S1200 lead 1.5 T2

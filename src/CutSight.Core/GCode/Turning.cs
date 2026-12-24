@@ -220,7 +220,7 @@ public sealed partial class Interpreter
                 furthest = Math.Max(furthest, Value(m.Groups[1].Value));
         }
         var system = _dialect.HaasRules == true ? null : SystemOf(lines); // Haas has only A
-        s.Lathe = new LatheState { SystemB = system?.B == true, Haas = _dialect.HaasRules == true, HomeX = highest + 25, HomeZ = furthest + 50 };
+        s.Lathe = new LatheState { SystemB = system?.B == true, Haas = _dialect.HaasRules == true, ThreadLeast = _dialect.HaasRules == true ? 0.0254 : 0, HomeX = highest + 25, HomeZ = furthest + 50 };
         if (system is (true, int at, string code2))
             s.Info(at, $"Read in G code system B, because of {code2}: G90 / G91 are absolute and incremental, G94 / G95 the feed, G77, G78 and G79 the cycles.");
         s.Plane = Plane.ZX;
@@ -1129,7 +1129,9 @@ public sealed partial class Interpreter
         double height = oneBlock ? words.TryGetValue('K', out var k) ? Math.Abs(Length(k, s)) : 0 : words.TryGetValue('P', out k) ? Math.Abs(FromThousandths(k, s)) : 0;
         double first = oneBlock ? words.TryGetValue('D', out var d) ? Math.Abs(d.HasDecimalPoint ? Length(d, s) : FromThousandths(d, s)) : 0 : words.TryGetValue('Q', out d) ? Math.Abs(FromThousandths(d, s)) : 0;
         double taper = words.TryGetValue(oneBlock ? 'I' : 'R', out var i) ? Length(i, s) : 0;
-        double angle = oneBlock && words.TryGetValue('A', out var aw) ? aw.Value : lathe.ThreadAngle;
+        double angle = oneBlock && words.TryGetValue('A', out var aw) ? aw.Value : lathe.Haas ? 0 : lathe.ThreadAngle; // Haas: 0 when there is no A
+        // In one block P says how the cuts go: 2 and 4 on both flanks in turn, 3 and 4 as deep each time.
+        int way = oneBlock && words.TryGetValue('P', out var pw) ? (int)Math.Round(pw.Value) : 1;
         double lead = s.Feed;
         if (height <= 0 || first <= 0 || lead <= 0 || Math.Abs(end.Z - start.Z) < 1e-9)
         {
@@ -1143,11 +1145,19 @@ public sealed partial class Interpreter
             s.Warning(line, "G76 starts inside the material of the thread: the start point is not clear of its crest.");
         int along = end.Z < start.Z ? -1 : 1;
         double slope = Math.Tan(Math.Clamp(angle, 0, 120) / 2 * Math.PI / 180);
-        var steps = new List<CycleStep>();
-        foreach (double depth in TurningCycles.ThreadDepths(height, first, lathe.ThreadLeast, finishing, lathe.ThreadFinishes))
+        if (lathe.Haas)
         {
-            // One flank cuts: a shallower cut stands back along the flank.
-            double z = start.Z - along * (height - depth) * slope;
+            s.InfoOnce("g76-settings", line, "The finish allowance of threads (Setting 289, 86 on older controls) and the least cut (Setting 99) of the machine are not known: the cuts of G76 are drawn without an allowance and with at least 0.0254 mm, as Setting 99 is at first.");
+        }
+        // Without an allowance the last cut of a Haas is already the finishing one; Fanuc repeats it, as often as P says.
+        int finishes = lathe.Haas && finishing <= 0 ? 0 : lathe.ThreadFinishes;
+        var steps = new List<CycleStep>();
+        int cut = 0;
+        foreach (double depth in TurningCycles.ThreadDepths(height, first, lathe.ThreadLeast, finishing, finishes, evenly: way is 3 or 4))
+        {
+            // One flank cuts: a shallower cut stands back along the flank; with both, the next one stands forward along the other.
+            int side = way is 2 or 4 && ++cut % 2 == 0 ? 1 : -1;
+            double z = start.Z + side * along * (height - depth) * slope;
             var bottom = Lathe.Point(end.Z, crest - outside * depth);
             steps.AddRange(TurningCycles.ThreadPass(start, Lathe.Point(z, bottom.X + taper), bottom, lathe.RunOut * lead));
         }

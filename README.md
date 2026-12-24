@@ -102,7 +102,7 @@ How far each control is checked. Every code is listed, with its source, in [docs
 
 | Control | Confirmed | Simulated | ✅ | ⚠️ | 🔸 | ❔ | ❌ |
 |---|---|---|---|---|---|---|---|
-| [Haas lathes (NGC)](docs/controls/haas-lathe.md) | **97 %** | 94 % | 29 | 2 | 0 | 0 | 2 |
+| [Haas lathes (NGC)](docs/controls/haas-lathe.md) | **98 %** | 94 % | 30 | 1 | 0 | 0 | 2 |
 | [Haas mills (NGC)](docs/controls/haas-mill.md) | **93 %** | 84 % | 40 | 6 | 0 | 0 | 9 |
 | [MAHO / Philips 432](docs/controls/philips-432.md) | **93 %** | 88 % | 33 | 5 | 0 | 0 | 5 |
 | [HEIDENHAIN TNC 640, ISO and Klartext](docs/controls/heidenhain-iso.md) | **91 %** | 84 % | 86 | 13 | 3 | 1 | 19 |

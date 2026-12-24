@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Windows.Controls;
 using CutSight.Core.Editing;
 using CutSight.Core.Geometry;
+using CutSight.Core.Toolpaths;
 using CutSight.Core.Wire;
 
 namespace CutSight.App;
@@ -11,10 +12,13 @@ public partial class ViewerControl
 {
     private void ShowSetup()
     {
-        var table = new Dictionary<int, double[]>(_settings.WorkOffsets ?? new());
-        var own = WritesInProgram ? _toolpath.Settings : null; // what the program sets is changed there
+        // The offsets in the viewer are those of a mill or a wire machine: a lathe has its own in the program, with X as a diameter.
+        bool lathe = _toolpath.IsTurning;
+        SetupCard.ShowFor(string.IsNullOrWhiteSpace(_text) ? null : SavedTool.UseOf(_toolpath));
+        var table = new Dictionary<int, double[]>(lathe ? [] : _settings.WorkOffsets ?? new());
+        var own = lathe || WritesInProgram ? _toolpath.Settings : null; // what the program sets is changed there
         foreach (var (code, offset) in own?.WorkOffsets ?? new Dictionary<int, Vec3>())
-            table[code] = [offset.X, offset.Y, offset.Z];
+            table[code] = [lathe ? 2 * offset.X : offset.X, offset.Y, offset.Z];
         string F(double v) => v.ToString("0.####", CultureInfo.InvariantCulture);
         foreach (var (code, x, y, z) in SetupCard.WorkFields())
         {
@@ -65,8 +69,8 @@ public partial class ViewerControl
         {
             keys.Add(SettingsComments.OffsetKey(code));
             if (offsets.TryGetValue(code, out var v))
-                texts.Add(SettingsComments.For(code, new Vec3(v[0], v[1], v[2]), inch));
-            else
+                texts.Add(SettingsComments.For(code, new Vec3(_toolpath.IsTurning ? v[0] / 2 : v[0], v[1], v[2]), inch, _toolpath.IsTurning));
+            else if (!_toolpath.IsTurning)
                 _settings.WorkOffsets?.Remove(code);
         }
         var own = _toolpath.Settings;
@@ -145,7 +149,7 @@ public partial class ViewerControl
         _shopStale.Add(ShopPage.Setup);
         bool written = false;
         _shop.Say(T("Applied."));
-        if (WritesInProgram)
+        if (_toolpath.IsTurning || WritesInProgram)
         {
             written = WriteSetup(table, automatic ? null : diameter, gap, rate, rates);
         }

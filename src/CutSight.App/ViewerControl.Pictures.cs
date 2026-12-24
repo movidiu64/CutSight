@@ -114,14 +114,17 @@ public partial class ViewerControl
             await Save(EditCard, "edit-" + tool.ToString().ToLowerInvariant());
         }
         EditCard.Close();
-        if (_stock is not null && !_toolpath.IsTurning && _path is { } own && _text is { } text)
+        if (_stock is not null && _path is { } own && _text is { } text)
         {
-            // Against a version of itself that cut higher and slower.
-            CompareWithProgram(own, Regex.Replace(Regex.Replace(text, @"(?<=\bF)(\d+)", m => (int.Parse(m.Value) + 1).ToString()), @"(?<=Z-)[1-9]", "1"), "another version");
+            // Against a version of itself that cut higher and slower; on a lathe, with another corner and speed.
+            CompareWithProgram(own, _toolpath.IsTurning ? text.Replace("X28. ", "X29. ").Replace("S260", "S240")
+                : Regex.Replace(Regex.Replace(text, @"(?<=\bF)(\d+)", m => (int.Parse(m.Value) + 1).ToString()), @"(?<=Z-)[1-9]", "1"), "another version");
             for (int i = 0; i < 200 && ChangesPanel.Visibility != Visibility.Visible; i++)
                 await Task.Delay(50);
             if (ChangesPanel.Visibility != Visibility.Visible)
                 throw new InvalidOperationException("what changed between two versions is not shown");
+            if (_toolpath.IsTurning && _renderer.TurnedComparison is not { TooDeep: > 0, Same: > 0 })
+                throw new InvalidOperationException("a turned part is not compared with that of another program");
             await Save(CompareCard, "card-compare");
             CompareClose_Click(this, new RoutedEventArgs());
             (_otherPath, _otherText, _otherRun) = (null, null, null);
@@ -334,6 +337,13 @@ public partial class ViewerControl
         if (lathe)
         {
             await TryLatheTool(folder, copy, Read);
+            OpenShop(ShopPage.Setup);
+            await Task.Delay(300);
+            (SetupCard.WorkX55.Text, SetupCard.WorkZ55.Text) = ("3", "-150");
+            SetupCard.Apply_Click(this, new RoutedEventArgs());
+            await Read();
+            if (_toolpath.Settings?.WorkOffsets.GetValueOrDefault(55) is not { X: 1.5, Z: -150 })
+                throw new InvalidOperationException("the work offset of a lathe is not in the program");
             return;
         }
         OpenShop(ShopPage.Setup);

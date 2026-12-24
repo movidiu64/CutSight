@@ -115,6 +115,30 @@ public class TurningTests
         Assert.Equal((5, 15), At(path.Moves[^1].End));
     }
 
+    [Theory]
+    // Height 1.2, first cut 0.5: equal chips √n × 0.5, the last one ends the thread and is not repeated.
+    [InlineData("", new[] { 0.5, 0.7071, 0.866, 1, 1.118, 1.2 }, new[] { -1, -1, -1, -1, -1, 0 })]
+    [InlineData("P1", new[] { 0.5, 0.7071, 0.866, 1, 1.118, 1.2 }, new[] { -1, -1, -1, -1, -1, 0 })]
+    [InlineData("P2", new[] { 0.5, 0.7071, 0.866, 1, 1.118, 1.2 }, new[] { -1, 1, -1, 1, -1, 0 })]
+    [InlineData("P3", new[] { 0.5, 1, 1.2 }, new[] { -1, -1, 0 })]
+    [InlineData("P4", new[] { 0.5, 1, 1.2 }, new[] { -1, 1, 0 })]
+    public void G76_on_Haas_goes_as_its_P_says(string way, double[] depths, int[] flank)
+    {
+        var path = Run($"T101\nG97 S500 M3\nG0 X30. Z5.\nG76 X21.6 Z-20. K1.2 D0.5 A60 F2. {way}\n", Dialect.HaasLathe);
+        NoErrors(path);
+        Tells(path, DiagnosticSeverity.Info, "Setting 289");
+        var cuts = path.Moves.Where(m => m.Turning!.IsThread && Math.Abs(m.End.X - m.Start.X) < 1e-9).ToList(); // without the run-outs
+        Assert.Equal(depths, cuts.Select(m => Math.Round(12 - m.End.X, 4)));
+        Assert.Equal(flank.Zip(depths, (side, depth) => 5 - side * (1.2 - depth) * Math.Tan(Math.PI / 6)), cuts.Select(m => m.Start.Z), (a, b) => Math.Abs(a - b) < 1e-3);
+    }
+
+    [Fact]
+    public void G76_on_Haas_without_A_goes_straight_in()
+    {
+        var path = Run("T101\nG97 S500 M3\nG0 X30. Z5.\nG76 X21.6 Z-20. K1.2 D0.5 F2.\n", Dialect.HaasLathe);
+        Assert.All(path.Moves.Where(m => m.Turning!.IsThread && Math.Abs(m.End.X - m.Start.X) < 1e-9), m => Assert.Equal(5, m.Start.Z, 9));
+    }
+
     private const string Shaft = "G71 U2. R0.5\nG71 P10 Q20 U1. W0.2 F0.3\nN10 G0 X20.\nG1 Z-10. F0.1\nX30. Z-20.\nN20 X42.\nG0 X80.\n";
 
     [Fact]
@@ -421,6 +445,16 @@ public class TurningTests
         var path = Interpreter.Run("(T0101 CNMG120408)\nG54\nT0101\nG97 S500 M3\nG0 X40. Z2.\nG1 Z-20. F0.2\n", options);
         Assert.Equal((-20, 20), At(path.Moves[^1].End));
         Assert.Equal(ToolShape.Turning, path.Tools[1].Shape);
+    }
+
+    [Fact]
+    public void A_work_offset_in_a_comment_has_X_as_a_diameter()
+    {
+        const string program = "(CUTSIGHT G55 X4 Z-50)\n(T0101 CNMG120408)\nG54\nT0101\nG97 S500 M3\nG0 X40. Z2.\nG55\nG1 X40. Z-20. F0.2\n";
+        var path = Run(program);
+        Assert.Equal((-70, 22), At(path.Moves[^1].End));
+        Assert.Contains(Editing.SettingsComments.All(path.Settings!, inch: false), c => c.Text == "G55 X4 Z-50");
+        Tells(Run(program.Replace("X4 Z", "X4 Y0 Z")), DiagnosticSeverity.Warning, "takes X (a diameter) and Z");
     }
 
     [Fact]

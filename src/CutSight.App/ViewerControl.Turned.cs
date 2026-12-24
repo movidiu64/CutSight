@@ -105,7 +105,8 @@ public partial class ViewerControl
                 shown = _turnedRun?.Result;
             }
         }
-        _renderer.SetTurned(shown, PartIsCutAway);
+        var comparison = CompareTurned(shown);
+        _renderer.SetTurned(shown, PartIsCutAway, comparison, CompareToleranceMm());
         View.InvalidateVisual();
     }
 
