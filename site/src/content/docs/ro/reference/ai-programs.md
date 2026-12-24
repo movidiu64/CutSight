@@ -41,14 +41,14 @@ Un program AI de pe același calculator, cum sunt Claude Desktop sau Claude Code
 | `measure_program` | Ce descrie o linie: început, sfârșit, lungime, unghi, rază, diametru, centru; sau distanța dintre două linii |
 | `holes` | Unde coboară drept o sculă: X, Y, adâncimea și fiecare sculă care ajunge acolo |
 | `measure_stock` | Semifabricatul la X, Y: înălțimea și adâncimea acolo, lățimea buzunarului, a canalului sau a peretelui, diametrul unei găuri rotunde sau al unui bosaj rotund |
-| `compare` | Semifabricatul față de o piesă (STL) sau față de ce lasă alt program: cât este la fel, prea adânc sau rămas, și locurile cele mai rele, la strung cu diametrul și Z |
+| `compare` | Semifabricatul față de o piesă (STEP sau STL) sau față de ce lasă alt program: cât este la fel, prea adânc sau rămas, și locurile cele mai rele, la strung cu diametrul și Z |
 | `screenshot` | O imagine a ferestrei CutSight sau a imaginii 3D, și nimic altceva de pe ecran |
 
 ## Ce nu poate
 
 - Nu poate scrie și nici salva un fișier. Asta rămâne la tine, în Notepad++.
 - Nu poate schimba un program dacă nu îi dai voie. Cu voia ta, `edit_lines` schimbă linii în fila din față din Notepad++, iar un singur Undo anulează toată schimbarea. Trebuie să dea și textul vechi al liniilor. Dacă acela nu se potrivește, dacă ai scris ceva între timp, dacă fișierul este doar pentru citire sau dacă Notepad++ nu este pornit, nu se schimbă nimic și AI-ul află de ce.
-- `open_program` ia doar fișiere care după nume sunt programe NC, de pe un disc al acestui calculator. `compare` ia și fișiere `.stl`.
+- `open_program` ia doar fișiere care după nume sunt programe NC, de pe un disc al acestui calculator. `compare` ia și fișiere `.step`, `.stp` și `.stl`.
 - Nimic nu ascultă în rețea. Programul AI pornește singur `CutSight.exe --mcp` și vorbește direct cu el.
 
 :::caution[Ce citește pleacă de pe calculator dacă AI-ul trimite]

@@ -12,7 +12,8 @@ A simulation without errors does not prove that a program is safe. Check it at t
 - **Offsets kept in the machine are not known.** Work offsets can be given in **Machine setup** or in the program; only the differences between them matter.
 - **Times have no acceleration** and no tool changes that take the machine's own time.
 - **No 5-axis** yet; tilted planes (3+2) work. On lathes, a second spindle is left out.
-- **Comparing and STL stock** see a milled part from above only. A turned part is compared all over, but for its threads.
+- **Comparing, and stock from a model,** see a milled part from above only. A turned part is compared all over, but for its threads.
+- **Not every STEP file is read whole.** Faces that are damaged in the file, or bodies made only of surfaces, can be missing; CutSight says so beside the result.
 - **Some codes are left out or simplified.** Each gets a message in the program, and the [table of its control](../../controls/) says what is done with it.
 
 ## Not checked against a manual yet

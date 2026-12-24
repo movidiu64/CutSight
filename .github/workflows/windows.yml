@@ -12,7 +12,34 @@ on:
   workflow_dispatch:
 
 jobs:
+  # The converter for STEP files. It takes 20 minutes or more, so it is kept until its folder changes.
+  step:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        id: kept
+        with:
+          path: out/step
+          key: step-converter-${{ hashFiles('src/CutSight.Step/**', '!src/CutSight.Step/README.md') }}
+      - name: Build
+        if: steps.kept.outputs.cache-hit != 'true'
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq mingw-w64
+          src/CutSight.Step/build.sh out/step
+      - run: ls -l out/step
+      - uses: actions/upload-artifact@v4
+        with:
+          name: step-converter
+          path: out/step/
+          if-no-files-found: error
+
   build:
+    needs: step
     runs-on: windows-latest
     timeout-minutes: 30
     permissions:
@@ -42,12 +69,19 @@ jobs:
         with:
           global-json-file: global.json
 
+      - uses: actions/download-artifact@v4
+        with:
+          name: step-converter
+          path: step
+
       - name: Core tests
         timeout-minutes: 10
+        env:
+          CUTSIGHT_STEP: ${{ github.workspace }}\step\cutsight-step.exe
         run: dotnet test tests/CutSight.Core.Tests/CutSight.Core.Tests.csproj -c Release --logger "console;verbosity=normal"
 
       - name: Viewer
-        run: dotnet publish src/CutSight.App/CutSight.App.csproj -c Release -r win-x64 --self-contained false -o out/viewer
+        run: dotnet publish src/CutSight.App/CutSight.App.csproj -c Release -r win-x64 --self-contained false -o out/viewer && Copy-Item step/* out/viewer/
 
       # Notepad++ closed while the viewer loads: the viewer ends too, without a window or a message.
       # Only with the panel already gone: the runner has no OpenGL for a viewer that gets further.
@@ -91,7 +125,7 @@ jobs:
 
       # The same viewer with the .NET runtime in its folder (no installation, no admin rights).
       - name: Viewer (self-contained)
-        run: dotnet publish src/CutSight.App/CutSight.App.csproj -c Release -r win-x64 --self-contained true -p:SatelliteResourceLanguages=en -o out/viewer-sc
+        run: dotnet publish src/CutSight.App/CutSight.App.csproj -c Release -r win-x64 --self-contained true -p:SatelliteResourceLanguages=en -o out/viewer-sc && Copy-Item step/* out/viewer-sc/
 
       - name: Notepad++ plugin (x64)
         run: |
@@ -186,7 +220,7 @@ jobs:
           $archive = [System.IO.Compression.ZipFile]::OpenRead((Resolve-Path $pluginZip).Path)
           try {
             $paths = $archive.Entries.FullName.Replace('\', '/')
-            foreach ($file in 'CutSight.dll', 'viewer/CutSight.exe', 'viewer/coreclr.dll', 'LICENSE') {
+            foreach ($file in 'CutSight.dll', 'viewer/CutSight.exe', 'viewer/coreclr.dll', 'viewer/cutsight-step.exe', 'viewer/cutsight-step-licences.txt', 'LICENSE') {
               if ("CutSight/$file" -notin $paths) { throw "Plugin archive missing $file" }
             }
             if ($paths -notlike 'CutSight/*' -or $paths -like '*/notepad++.exe') { throw "Unexpected plugin archive layout" }
@@ -216,6 +250,9 @@ jobs:
             Notepad++ is not made or endorsed by the CutSight project.
           - The .NET runtime and WPF in the viewer folder: MIT license, Microsoft
             (https://github.com/dotnet/runtime, https://github.com/dotnet/wpf); notices in the viewer folder.
+          - solidcore, the 3D kernel of SolidCraft, in cutsight-step.exe in the viewer folder, which reads STEP files:
+            Apache License 2.0 (https://github.com/tangency-labs/solidcraft). Its licence and those of the other
+            libraries in it: cutsight-step-licences.txt in the viewer folder.
           "@ | Set-Content -Encoding utf8 "$root/PORTABLE.txt"
           Compress-Archive -Path "$root" -DestinationPath "out/CutSight-$v-portable-win-x64.zip"
           Get-ChildItem out -File | Format-Table Name, Length

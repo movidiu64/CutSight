@@ -26,7 +26,7 @@ CutSight shows what a CNC program will do while you edit it. Keep writing G-code
 >
 > CutSight is a help for checking, not a proof. It comes without any warranty, and its author and contributors accept no liability for damage of any kind caused by errors in it or by wrong interpretation of a program, a manual or a result, to the extent the law allows (sections 15 and 16 of the [license](LICENSE)). Whoever runs a program is responsible for it.
 
-> **Status: early development.** Backplot, cutter compensation, material removal, tool models, comparison with an STL or another program, turning on Fanuc and Haas lathes, and Sodick, Charmilles and Fanuc wire simulation are available. Machine kinematics are still pending. See the [roadmap](docs/roadmap.md).
+> **Status: early development.** Backplot, cutter compensation, material removal, tool models, comparison with a model (STEP or STL) or another program, turning on Fanuc and Haas lathes, and Sodick, Charmilles and Fanuc wire simulation are available. Machine kinematics are still pending. See the [roadmap](docs/roadmap.md).
 
 ## Quick start
 
@@ -80,6 +80,7 @@ CutSight speaks English and Romanian. It follows the language of Windows; **Sett
 - 🧰 **Tools** for milling, turning and wire EDM in one card: shape and sizes of the insert, its holder, mills, drills and wires, drawn to scale while you change them, saved by name and written into the program with one click.
 - 🌀 **Turning**: Fanuc and Haas lathe programs with X as a diameter, G96 and feed per turn, the cycles G70–G76, G90, G92 and G94, drilling on the axis, corners and angles, and G41 / G42 with the nose radius of the insert, taken from its code (`CNMG120408`) in a comment, with its holder if you like (`PCLNR2525M12`). The part is cut from a round bar, with a quarter cut away to see inside, and rapids through the material and an insert whose back edge would rub are told. Driven tools with C and Y mill and drill the face and the side of the part.
 - 📦 **What CAM knows**: with a folder `NAME.sim` beside `NAME.nc`, as [CamCraft](https://github.com/NeoTech/Camcraft) writes it, the part, the stock, the fixtures, the tools with their holders and the zero are there as soon as the program is opened. See [docs/cam-folder.md](docs/cam-folder.md).
+- 🧊 **STEP models**: the part, the stock or a fixture straight from a STEP file, without an STL in between. They are read by [solidcore](https://github.com/tangency-labs/solidcraft), the open-source 3D kernel of SolidCraft.
 - 🧵 **Wire passes**: each contour with its roughing, finishing passes and tabs, how much every pass takes and leaves, shown or hidden one by one, with the stock after any of them.
 - 📏 **Measuring**: points, lines and arcs of the program as in CAD, walls and pockets of the stock, diameters and lengths of a turned part; dimensions kept in the view with their nominal (`30 ±0.02`, `30 H7`) and deviation, measured again as the program is edited.
 - 🏭 **Machines**: your machines saved by name, or [templates](docs/machines.md) with the values their makers publish. A program that needs more travel, spindle speed or feed, or for wire more U / V or angle, gets a warning with its line.

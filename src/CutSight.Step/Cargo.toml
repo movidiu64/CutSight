@@ -1,0 +1,22 @@
+# The STEP converter: a small program of its own that the viewer starts. How it is built: README.md here.
+[package]
+name = "cutsight-step"
+description = "Turns a STEP file into triangles for CutSight, with solidcore, the 3D kernel of SolidCraft"
+version = "0.1.0"
+edition = "2024"
+license = "GPL-3.0-only"
+publish = false
+
+[dependencies]
+# Read from solidcraft/, which fetch.sh fills at the commit written there.
+kernel = { package = "solidcraft-kernel-solidcore", path = "solidcraft/crates/kernel-solidcore" }
+rayon = "1"
+serde_json = "1"
+
+[workspace]
+exclude = ["solidcraft"] # a workspace of its own
+
+[profile.release]
+# Without LTO: the kernel is so large that it needs more memory than the 16 GB of a build machine.
+opt-level = 2
+strip = true

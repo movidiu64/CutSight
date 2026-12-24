@@ -23,6 +23,7 @@ Why a separate process:
 | `CutSight.Core` | Lexer, interpreter (modal state → moves), arc geometry, toolpath statistics, bridge protocol and pipe server, finding and installing updates (`Updates`), the tools for AI programs (`Remote`, see [ai-tools.md](ai-tools.md)). No UI, no OpenGL: everything is unit-tested. |
 | `CutSight.App` | `ViewerControl` (toolbar, OpenGL view via `GLWpfControl`, camera, picking, messages), hosted by `MainWindow` or `DockHost`. |
 | `CutSight.NppBridge` | Notepad++ plugin: docking panel, sends the document and caret, applies "go to line", starts the viewer. It is also a Lexilla lexer plugin (`GetLexerCount`, `GetLexerName`, `CreateLexer`) that adds the "G-code" language; its default colours are written to `plugins\Config\CutSight.xml` on first start, because Notepad++ refuses a lexer plugin whose XML is missing. |
+| `CutSight.Step` | `cutsight-step.exe`, a Rust program that turns a STEP file into triangles with solidcore. `StepFile` (Core, `Parts`) starts it and keeps what it made in `%LOCALAPPDATA%\CutSight\step`. A process of its own: a damaged file cannot take the viewer down, and it can be stopped. |
 | `CutSight.Core.Tests` | xUnit tests, including every program in `samples/` and `tests/programs/` against its [expected moves](../tests/programs/README.md). |
 
 ## Data flow

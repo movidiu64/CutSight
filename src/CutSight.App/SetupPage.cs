@@ -122,7 +122,7 @@ internal sealed class SetupPage : UserControl
     public event Action? Applied;
     public event Action? Cancelled;
 
-    /// <summary>An STL is to be chosen: for the stock (true) or the fixture.</summary>
+    /// <summary>A model (STL or STEP) is to be chosen: for the stock (true) or the fixture.</summary>
     public event Action<bool>? StlWanted;
     public event Action<int>? LineChosen;
     public event Action<SetupRepair>? RepairChosen;
@@ -439,7 +439,7 @@ internal sealed class SetupPage : UserControl
             PageParts.Tile("PartRound", T("Round"), source == StockSource.Round, () => Source(StockSource.Round), T("A round bar with its axis along Z")),
         };
         if (_context.HasStl || source == StockSource.Mesh)
-            tiles.Add(PageParts.Tile("PartMesh", T("From an STL"), source == StockSource.Mesh, () => Source(StockSource.Mesh), T("A casting, or the part from the operation before; in program coordinates. Its top, seen from above, is the material.")));
+            tiles.Add(PageParts.Tile("PartMesh", T("From a model"), source == StockSource.Mesh, () => Source(StockSource.Mesh), T("A casting, or the part from the operation before; in program coordinates. Its top, seen from above, is the material.")));
         Add(PageParts.Tiles([.. tiles]));
 
         if (source == StockSource.Automatic)
@@ -636,10 +636,10 @@ internal sealed class SetupPage : UserControl
                 Refresh();
             }),
         };
-        if (cam is not null) // an STL has no place in the program, and what CAM wrote would win over it
+        if (cam is not null) // a model has no place in the program, and what CAM wrote would win over it
             tiles.Insert(0, PageParts.Tile("PartCam", T("From CAM"), draft.FromCam, () => Clear(Draft!.HeldByCam()), T($"The fixtures from {cam}, which CAM wrote beside the program")));
         else
-            tiles.Add(PageParts.Tile("PartMesh", T("From an STL"), stl, () =>
+            tiles.Add(PageParts.Tile("PartMesh", T("From a model"), stl, () =>
             {
                 if (!stl)
                 {
@@ -655,7 +655,7 @@ internal sealed class SetupPage : UserControl
         {
             Add(PageParts.Row(System.IO.Path.GetFileName(FixtureStl)!, PageParts.Button(T("Another file…"), () => StlWanted?.Invoke(false))));
             if (!draft.Fixture.IsEmpty)
-                Add(PageParts.Tip(T("An STL has no place in a comment: written in the program, the vise and the clamps hold instead of it.")));
+                Add(PageParts.Tip(T("A model has no place in a comment: written in the program, the vise and the clamps hold instead of it.")));
         }
         if (draft.FromCam)
             Add(PageParts.Tip(T($"The fixtures from {cam}, which CAM wrote beside the program. They go with the sides of the stock.")));
