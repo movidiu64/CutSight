@@ -5,10 +5,11 @@ import controls from '../data/controls.json';
 interface Props { to: string }
 const { to } = Astro.props;
 const ro = Astro.locals.starlightRoute.lang === 'ro';
-const wire = (id: string) => /wire/.test(id);
+const kind = (id: string) => /wire/.test(id) ? 'wire' : /lathe/.test(id) ? 'lathe' : 'mill';
 const groups = [
-  { name: ro ? 'Frezare' : 'Milling', rows: controls.filter((c) => !wire(c.id)) },
-  { name: ro ? 'Electroeroziune cu fir' : 'Wire EDM', rows: controls.filter((c) => wire(c.id)) },
+  { name: ro ? 'Frezare' : 'Milling', rows: controls.filter((c) => kind(c.id) === 'mill') },
+  { name: ro ? 'Strunjire' : 'Turning', rows: controls.filter((c) => kind(c.id) === 'lathe') },
+  { name: ro ? 'Electroeroziune cu fir' : 'Wire EDM', rows: controls.filter((c) => kind(c.id) === 'wire') },
 ];
 ---
 

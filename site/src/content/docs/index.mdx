@@ -18,6 +18,7 @@ import { Image } from 'astro:assets';
 import Controls from '../../components/Controls.astro';
 import simulate from '../../assets/view-simulate.webp';
 import compare from '../../assets/view-compare.webp';
+import turning from '../../assets/view-turning.webp';
 import wire from '../../assets/view-wire4b.webp';
 
 :::caution[Check every program yourself]
@@ -35,6 +36,12 @@ The tool and its holder run along the path and the stock is cut as they go. A ra
 Load the model (STL) or another program: green is the same, red is cut deeper here, blue is left higher here. Or measure walls, pockets and holes, each with its size from the drawing. [More about measuring and comparing](./use/measure/)
 
 <Image src={compare} alt="The finished plate in green, with one slot in blue where the other program cuts deeper" />
+
+## Turning, also with driven tools
+
+Fanuc and Haas lathe programs, with their cycles, threads, chuck and tailstock. Each insert cuts its own shape, and a quarter of the part can be cut away to see inside. [More about turning](./use/turning/)
+
+<Image src={turning} alt="A shaft with a quarter cut away, while its thread is being cut" />
 
 ## Wire EDM too, with taper and four axes
 

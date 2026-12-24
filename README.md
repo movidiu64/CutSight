@@ -26,7 +26,7 @@ CutSight shows what a CNC program will do while you edit it. Keep writing G-code
 >
 > CutSight is a help for checking, not a proof. It comes without any warranty, and its author and contributors accept no liability for damage of any kind caused by errors in it or by wrong interpretation of a program, a manual or a result, to the extent the law allows (sections 15 and 16 of the [license](LICENSE)). Whoever runs a program is responsible for it.
 
-> **Status: early development.** Backplot, cutter compensation, material removal, tool models, comparison with an STL or another program, and Sodick, Charmilles and Fanuc wire simulation are available. Machine kinematics are still pending. See the [roadmap](docs/roadmap.md).
+> **Status: early development.** Backplot, cutter compensation, material removal, tool models, comparison with an STL or another program, turning on Fanuc and Haas lathes, and Sodick, Charmilles and Fanuc wire simulation are available. Machine kinematics are still pending. See the [roadmap](docs/roadmap.md).
 
 ## Quick start
 
