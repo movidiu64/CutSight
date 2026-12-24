@@ -199,31 +199,38 @@ internal sealed class TurnPart
 
     // ---------------------------------------------------------------- the program
 
-    private static string N(double v) => (v + 0.0).ToString("0.0###", CultureInfo.InvariantCulture);
+    /// <summary>How the program is written: with G20 in inches, or in G code system B, where G91 makes X and Z increments and U and W are none.</summary>
+    internal enum Form { Plain, Inch, SystemB }
+
+    private Form _form;
+
+    private string N(double v) => _form == Form.Inch ? (v / 25.4 + 0.0).ToString("0.0#####", CultureInfo.InvariantCulture) : (v + 0.0).ToString("0.0###", CultureInfo.InvariantCulture);
 
     /// <summary>The program; without <paramref name="finish"/> only the roughing.</summary>
     /// <param name="noseInFigure">G41 / G42 stands in the figure, for both tools, as programs for Haas have it.</param>
-    public string Program(bool haas, bool finish, bool noseInFigure = false)
+    public string Program(bool haas, bool finish, bool noseInFigure = false, Form form = Form.Plain)
     {
+        _form = form;
+        string absolute = form == Form.SystemB ? "G90 " : "";
         var text = new StringBuilder();
         string Tool(int number) => haas ? $"T{number}{number:00}" : $"T{number:00}{number:00}";
         string side = Air > 0 ? "G41" : "G42", kind = Inside ? " ID" : "";
-        int Hundredths(double nose) => (int)Math.Round(nose * 10);
-        text.Append($"({Tool(1)} VNMG1604{Hundredths(noseInFigure ? Nose : 0):00}{kind})\n({Tool(2)} VNMG1604{Hundredths(Nose):00}{kind})\n");
-        text.Append($"{Tool(1)}\nG97 S1000 M3\nG0 Z{N(Clearance + 10)}\nX{N(2 * StartAt)}\nZ{N(Clearance)}\n");
+        int Tenths(double nose) => (int)Math.Round(nose * 10);
+        text.Append($"({Tool(1)} VNMG1604{Tenths(noseInFigure ? Nose : 0):00}{kind})\n({Tool(2)} VNMG1604{Tenths(Nose):00}{kind})\n");
+        text.Append(form == Form.Inch ? "G20\n" : form == Form.SystemB ? "G21 G90\n" : "").Append($"{Tool(1)}\nG97 S1000 M3\nG0 Z{N(Clearance + 10)}\nX{N(2 * StartAt)}\nZ{N(Clearance)}\n");
         double sign = Inside ? -1 : 1, u = 2 * sign * LeftX;
         string left = $"U{N(u)} W{N(LeftZ)}";
         double far = sign * Math.Round(Math.Min(Math.Abs(StartAt - Near), Inside ? StartAt - 14 : 100), 1);
         text.Append((Kind, haas) switch
         {
-            (Cycle.G71, false) => $"G71 U{N(Depth)} R0.5\nG71 P10 Q20 {left} F0.2\n",
-            (Cycle.G72, false) => $"G72 W{N(Depth)} R0.5\nG72 P10 Q20 {left} F0.2\n",
-            (Cycle.G73, false) => $"G73 U{N(far)} W1. R{Times}\nG73 P10 Q20 {left} F0.2\n",
-            (Cycle.G71, true) => $"G71 P10 Q20 {left} D{N(Depth)} F0.2\n",
-            (Cycle.G72, true) => $"G72 P10 Q20 {left} D{N(Depth)} F0.2\n",
-            _ => $"G73 P10 Q20 {left} I{N(far)} K1. D{Times} F0.2\n",
+            (Cycle.G71, false) => $"G71 U{N(Depth)} R{N(0.5)}\nG71 P10 Q20 {left} F{N(0.2)}\n",
+            (Cycle.G72, false) => $"G72 W{N(Depth)} R{N(0.5)}\nG72 P10 Q20 {left} F{N(0.2)}\n",
+            (Cycle.G73, false) => $"G73 U{N(far)} W{N(1)} R{Times}\nG73 P10 Q20 {left} F{N(0.2)}\n",
+            (Cycle.G71, true) => $"G71 P10 Q20 {left} D{N(Depth)} F{N(0.2)}\n",
+            (Cycle.G72, true) => $"G72 P10 Q20 {left} D{N(Depth)} F{N(0.2)}\n",
+            _ => $"G73 P10 Q20 {left} I{N(far)} K{N(1)} D{Times} F{N(0.2)}\n",
         });
-        text.Append("N10 G0 ").Append(noseInFigure && Nose > 0 ? side + " " : "").Append(Kind switch
+        text.Append($"N10 {absolute}G0 ").Append(noseInFigure && Nose > 0 ? side + " " : "").Append(Kind switch
         {
             Cycle.G72 => $"Z{N(First.X)}",
             Cycle.G71 when !Pockets => $"X{N(2 * First.Y)}",
@@ -234,10 +241,10 @@ internal sealed class TurnPart
             text.Append("G40 ");
         if (finish)
         {
-            text.Append($"G0 Z{N(Clearance + 20)}\n{Tool(2)}\nG97 S1000 M3\nG0 X{N(2 * StartAt)}\n");
+            text.Append($"{absolute}G0 Z{N(Clearance + 20)}\n{Tool(2)}\nG97 S1000 M3\nG0 X{N(2 * StartAt)}\n");
             text.Append(Nose > 0 && !noseInFigure ? $"{side} Z{N(Clearance)}\n" : $"Z{N(Clearance)}\n").Append("G70 P10 Q20\n");
         }
-        text.Append($"G40 G0 Z{N(Clearance + 20)}\nM30\n");
+        text.Append($"{absolute}G40 G0 Z{N(Clearance + 20)}\nM30\n");
         return text.ToString();
     }
 
@@ -251,9 +258,17 @@ internal sealed class TurnPart
             bool alongX = Math.Abs(block.To.X - at.X) < 1e-9, alongZ = Math.Abs(block.To.Y - at.Y) < 1e-9;
             string x = random.Next(3) == 0 ? $"U{N(2 * (block.To.Y - at.Y))}" : $"X{N(2 * block.To.Y)}";
             string z = random.Next(3) == 0 ? $"W{N(block.To.X - at.X)}" : $"Z{N(block.To.X)}";
+            string mode = "";
+            if (_form == Form.SystemB)
+            {
+                bool step = random.Next(3) == 0;
+                mode = step ? "G91 " : "G90 ";
+                (x, z) = step ? ($"X{N(2 * (block.To.Y - at.Y))}", $"Z{N(block.To.X - at.X)}") : ($"X{N(2 * block.To.Y)}", $"Z{N(block.To.X)}");
+            }
             string to = alongX ? x : alongZ ? z : x + " " + z;
             if (i == _blocks.Count - 1)
                 text.Append("N20 ");
+            text.Append(mode);
             if (block.Center is { } center)
             {
                 string arc = random.Next(2) == 0 ? $"I{N(center.Y - at.Y)} K{N(center.X - at.X)}" : $"R{N((center - at).Length)}";
@@ -277,7 +292,7 @@ internal sealed class TurnPart
                     }
                 }
                 if (i % 3 == 0)
-                    text.Append(" F0.1");
+                    text.Append($" F{N(0.1)}");
                 text.Append('\n');
             }
             at = block.To;

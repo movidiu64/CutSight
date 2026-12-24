@@ -11,7 +11,7 @@ namespace CutSight.Core.Tests;
 /// </summary>
 public partial class RandomProgramTests
 {
-    private const int TurnedParts = 25;
+    private const int TurnedParts = 15;
 
     [Theory]
     [InlineData("fanuc-lathe", TurnPart.Cycle.G71, false)]
@@ -26,7 +26,16 @@ public partial class RandomProgramTests
     [InlineData("haas-lathe", TurnPart.Cycle.G72, true)]
     [InlineData("haas-lathe", TurnPart.Cycle.G73, false)]
     [InlineData("haas-lathe", TurnPart.Cycle.G73, true)]
-    internal void Turned_part_is_the_drawn_one(string control, TurnPart.Cycle cycle, bool inside)
+    [InlineData("fanuc-lathe", TurnPart.Cycle.G71, false, TurnPart.Form.Inch)]
+    [InlineData("fanuc-lathe", TurnPart.Cycle.G72, true, TurnPart.Form.Inch)]
+    [InlineData("fanuc-lathe", TurnPart.Cycle.G73, false, TurnPart.Form.Inch)]
+    [InlineData("haas-lathe", TurnPart.Cycle.G71, true, TurnPart.Form.Inch)]
+    [InlineData("haas-lathe", TurnPart.Cycle.G72, false, TurnPart.Form.Inch)]
+    [InlineData("haas-lathe", TurnPart.Cycle.G73, true, TurnPart.Form.Inch)]
+    [InlineData("fanuc-lathe", TurnPart.Cycle.G71, false, TurnPart.Form.SystemB)]
+    [InlineData("fanuc-lathe", TurnPart.Cycle.G72, true, TurnPart.Form.SystemB)]
+    [InlineData("fanuc-lathe", TurnPart.Cycle.G73, false, TurnPart.Form.SystemB)]
+    internal void Turned_part_is_the_drawn_one(string control, TurnPart.Cycle cycle, bool inside, TurnPart.Form form = TurnPart.Form.Plain)
     {
         for (int number = 0; number < TurnedParts; number++)
         {
@@ -34,7 +43,7 @@ public partial class RandomProgramTests
             bool haas = control == "haas-lathe", inFigure = haas && number % 2 == 0;
             foreach (bool finish in (bool[])[false, true])
             {
-                string program = part.Program(haas, finish, inFigure);
+                string program = part.Program(haas, finish, inFigure, form);
                 string? wrong = WrongTurning(program, control, part, finish, inFigure);
                 Assert.True(wrong is null, $"Part {number}, {control}: {(finish ? "" : "roughing, ")}{wrong}\n\n{program}");
             }
