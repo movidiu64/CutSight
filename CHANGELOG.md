@@ -15,6 +15,14 @@ a new major version may need changes on your side, minor versions add features, 
   - Not simulated yet, with a message: G107 (a contour wrapped round a cylinder by the control), B and C.
   - Two new samples: [a shaft](samples/mill-4axis-bar-haas.nc) with flats, a screw groove, a cam and holes, and [a block](samples/mill-4axis-block-haas.nc) cut from four sides and on its edges.
 
+### Changed
+- **The tool in the comment of a program wins over the tool table** of the viewer. The table is the same for every program, so a T1 kept from another job made a pocket too large or gave errors of cutter compensation. From the table comes only what the comment leaves out, such as the holder, when both have the same size; a message tells when they differ. A program that does not describe its tools takes them from the table as before.
+- With **Write it in the program** unticked, a tool set over one that the program describes is kept for this program alone.
+- In **Tools**, Enter in a field no longer puts the tool into the program: only **Use in the program** does.
+
+### Fixed
+- A vise, clamps or an STL of a fixture that were set without writing them in the program were put on every other milling program too. They are now kept for the program they were set for. Those kept until now are not taken over: set them again where they are needed.
+
 ## [0.7.0] - 2026-12-24
 
 Turning: lathe programs for Fanuc and Haas, with driven tools, inserts and holders, chuck and tailstock. A new interface: a panel on the right

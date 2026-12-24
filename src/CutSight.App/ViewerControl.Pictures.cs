@@ -324,7 +324,7 @@ public partial class ViewerControl
         Check(_toolpath.Settings?.Stock is not null && CamStock is null && _stock?.Max.Z == Cam.Stock.Max.Z + 1 && _settings.StockMax is [10, 10, 0], "a stock typed in did not go into the program");
         Check(CompareButton.IsChecked == true && ReferenceEquals(_part, Cam.Part) && CamFixture is not null, "the rest of it is gone after a change");
         // Its fixtures are left out, and brought back, without a word in the settings.
-        var (vise, clamps) = (_settings.Vise, _settings.Clamps);
+        var kept = KeptFixture;
         OpenSetup(SetupStep.Fixture);
         _setup.Use(_setup.Draft!.Held(null));
         await Reviewed();
@@ -339,7 +339,7 @@ public partial class ViewerControl
         ApplySetupPage();
         await Read();
         Check(_toolpath.Settings?.NoFixture != true && CamFixture is not null && _fixture is not null, "the fixtures did not come back");
-        Check(_settings.Vise == vise && _settings.Clamps == clamps, "the vise of the viewer was changed");
+        Check(KeptFixture == kept, "the vise of the viewer was changed");
         _settings.WriteInProgram = writes;
 
         string alone = Path.Combine(folder, "alone.nc");
@@ -348,6 +348,26 @@ public partial class ViewerControl
         await Read();
         Check(Cam is null && _part is null && CompareButton.IsChecked != true && StockIsManual && _fixture is null, "something of it is left at the next program");
         _settings.StockManual = false;
+
+        // What is set without writing it in the program: the vise and a tool that the program describes itself are for this one alone.
+        _settings.WriteInProgram = false;
+        OpenSetup(SetupStep.Fixture);
+        _setup.Use(_setup.Draft! with { Vise = SetupDraft.NewVise(_setup.Draft!.Stock!) });
+        ApplySetupPage();
+        var (number, said) = _toolpath.SaidTools.First();
+        UseTool(new ToolDefinition(number, ToolShape.Ball, said.Diameter + 2), number);
+        await Read();
+        Check(Clamping.Vise is not null && _toolpath.Tools[number].Diameter == said.Diameter + 2 && InFileTools(number) && _toolTable.Tools.Count == 0, "the vise or the tool of this program was not taken");
+        string next = Path.Combine(folder, "next.nc");
+        File.Copy(alone, next, overwrite: true);
+        OpenProgram(next);
+        await Read();
+        Check(!HasFixture && _toolpath.Tools[number].Diameter == said.Diameter, "the next program has the vise or the tool of the one before");
+        OpenProgram(alone);
+        await Read();
+        Check(HasFixture && _toolpath.Tools[number].Diameter == said.Diameter + 2, "the program has lost its vise or its tool");
+        _toolTable.RemoveForFile(alone, number);
+        _settings.WriteInProgram = writes;
 
         async Task Read()
         {

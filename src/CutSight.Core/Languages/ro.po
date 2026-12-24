@@ -1681,6 +1681,12 @@ msgstr "Programul nu taie în el: semifabricatul automat se ia în jurul tăieri
 msgid "T{0} is Ø{1:0.###} mm in the program and Ø{2:0.###} mm in the folder that CAM wrote beside it; the one of the folder is used."
 msgstr "T{0} are Ø{1:0.###} mm în program și Ø{2:0.###} mm în folderul scris de CAM lângă el; se folosește cea din folder."
 
+msgid "T{0} is Ø{1:0.###} mm in the program and Ø{2:0.###} mm in the tool table; the one of the program is used."
+msgstr "T{0} are Ø{1:0.###} mm în program și Ø{2:0.###} mm în tabelul de scule; se folosește cea din program."
+
+msgid "T{0} is {1} Ø{2:0.###} mm in the program and {3} Ø{4:0.###} mm in the tool table; the one of the program is used."
+msgstr "T{0} este {1} Ø{2:0.###} mm în program și {3} Ø{4:0.###} mm în tabelul de scule; se folosește cea din program."
+
 msgid "The rapids are drawn as {0} runs them, each axis at its own speed. The rapids of X and Z are not both set in Machines: {1}."
 msgstr "Rapidele sunt desenate cum le face {0}, fiecare axă cu viteza ei. Rapidele lui X și Z nu sunt date amândouă în Mașini: {1}."
 
@@ -2179,6 +2185,9 @@ msgstr "comentariul CUTSIGHT"
 msgid "folder of the CAM program"
 msgstr "folderul programului CAM"
 
+msgid "tool set in the viewer"
+msgstr "scula pusă în CutSight"
+
 msgid "tool table"
 msgstr "tabelul de scule"
 
@@ -2623,6 +2632,9 @@ msgstr "Expresia are prea multe niveluri."
 
 msgid "Wire EDM"
 msgstr "Electroeroziune cu fir"
+
+msgid "Apply puts the values in a CUTSIGHT comment at the top of the program, or changes the one that is there. After that a number can be changed right in the text. Undo in Notepad++ takes it back; without Notepad++ the file itself is changed. Off: the values are kept in the viewer, for every program without such a comment."
+msgstr "Aplică pune valorile într-un comentariu CUTSIGHT sus în program sau îl schimbă pe cel care există. După aceea ajunge să modifici un număr direct în text. Undo din Notepad++ anulează schimbarea; fără Notepad++ se schimbă chiar fișierul. Debifat: valorile rămân în CutSight, pentru toate programele fără un astfel de comentariu."
 
 msgid "Save to your machines"
 msgstr "Salvează la „Mașinile tale”"
@@ -4269,8 +4281,8 @@ msgstr "Scrie în program"
 msgid "Apply"
 msgstr "Aplică"
 
-msgid "Apply puts the values in a CUTSIGHT comment at the top of the program, or changes the one that is there. After that a number can be changed right in the text. Undo in Notepad++ takes it back; without Notepad++ the file itself is changed. Off: the values are kept in the viewer, for every program without such a comment."
-msgstr "Aplică pune valorile într-un comentariu CUTSIGHT sus în program sau îl schimbă pe cel care există. După aceea ajunge să modifici un număr direct în text. Undo din Notepad++ anulează schimbarea; fără Notepad++ se schimbă chiar fișierul. Debifat: valorile rămân în CutSight, pentru toate programele fără un astfel de comentariu."
+msgid "Apply puts the values in a CUTSIGHT comment at the top of the program, or changes the one that is there. After that a number can be changed right in the text. Undo in Notepad++ takes it back; without Notepad++ the file itself is changed. Off: the values are kept in the viewer, for every program without such a comment; what holds a milled part is kept for this program alone."
+msgstr "Aplică pune valorile într-un comentariu CUTSIGHT sus în program sau îl schimbă pe cel care există. După aceea ajunge să modifici un număr direct în text. Undo din Notepad++ anulează schimbarea; fără Notepad++ se schimbă chiar fișierul. Debifat: valorile rămân în CutSight, pentru toate programele fără un astfel de comentariu; prinderea unei piese frezate rămâne doar la acest program."
 
 msgid "A CAM folder beside the program wins over what is kept in the viewer: what differs from it can only stand in the program."
 msgstr "Folderul CAM de lângă program contează înaintea celor ținute în vizualizator: ce este altfel decât în el poate sta doar în program."
@@ -5518,8 +5530,11 @@ msgstr "frezare"
 msgid "It is written in the program, in a CUTSIGHT comment."
 msgstr "Se scrie în program, într-un comentariu CUTSIGHT."
 
-msgid "Saved in the tool table by T number; it wins over the program's comment, for every program."
-msgstr "Se salvează în tabelul de scule după numărul T; are prioritate față de comentariul din program, pentru orice program."
+msgid "Kept for this program alone: its comment says what the tool is, and this one is used instead."
+msgstr "Rămâne doar la acest program: comentariul lui spune ce sculă este, iar aceasta se folosește în locul ei."
+
+msgid "Saved in the tool table by T number, for every program that does not say what its tool is."
+msgstr "Se salvează în tabelul de scule după numărul T, pentru orice program care nu spune ce sculă are."
 
 msgid "Not read as a lathe tool. Write the code of its insert, or one of the examples with your sizes."
 msgstr "Nu se poate citi ca sculă de strung. Scrie codul plăcuței sau unul din exemple, cu dimensiunile tale."
@@ -6688,6 +6703,9 @@ msgstr "Din comentariul CUTSIGHT al programului: {0}"
 msgid "From {0}, written by CAM: {1}"
 msgstr "Din {0}, scris de CAM: {1}"
 
+msgid "Set in the viewer, for this program alone."
+msgstr "Pusă în CutSight, doar pentru acest program."
+
 msgid "From the tool table."
 msgstr "Din tabelul de scule."
 
@@ -6705,6 +6723,9 @@ msgstr "Ca în program"
 
 msgid "Remove the comment"
 msgstr "Scoate comentariul"
+
+msgid "Take the tool as the comment of the program says it"
+msgstr "Ia scula așa cum o spune comentariul din program"
 
 msgid "Remove this tool from the tool table"
 msgstr "Scoate această sculă din tabelul de scule"
@@ -7258,6 +7279,9 @@ msgstr "Notepad++: neconectat"
 
 msgid "Notepad++ link in use by another CutSight window; this one connects when it closes."
 msgstr "Legătura cu Notepad++ este folosită de altă fereastră CutSight; aceasta se conectează după ce se închide cealaltă."
+
+msgid "set in the viewer"
+msgstr "pusă în CutSight"
 
 msgid "Operations ({0} of {1})"
 msgstr "Operații ({0} din {1})"

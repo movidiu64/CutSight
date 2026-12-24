@@ -10,6 +10,22 @@ using CutSight.Core.Wire;
 namespace CutSight.App;
 
 /// <summary>View options kept between runs, in %APPDATA%\CutSight\viewer.json.</summary>
+/// <summary>What holds the part of one milling program.</summary>
+internal sealed record FixtureOfFile
+{
+    /// <summary>A vise that holds the stock.</summary>
+    public Vise? Vise { get; init; }
+
+    /// <summary>Clamps, each from X, Y, Z to X, Y, Z in program coordinates, mm.</summary>
+    public List<double[]>? Clamps { get; init; }
+
+    /// <summary>The fixture as an STL in program coordinates; checked against the tool and holder.</summary>
+    public string? Stl { get; init; }
+
+    [JsonIgnore]
+    public bool IsEmpty => Vise is null && Clamps is not { Count: > 0 } && string.IsNullOrEmpty(Stl);
+}
+
 internal sealed class ViewerSettings
 {
     private static readonly JsonSerializerOptions Json = new()
@@ -147,14 +163,8 @@ internal sealed class ViewerSettings
 
     public string? StockStl { get; set; }
 
-    /// <summary>Fixture (vise, clamps) as an STL in program coordinates; checked against the tool and holder.</summary>
-    public string? FixtureStl { get; set; }
-
-    /// <summary>A vise that holds the stock.</summary>
-    public Vise? Vise { get; set; }
-
-    /// <summary>Clamps, each from X, Y, Z to X, Y, Z in program coordinates, mm.</summary>
-    public List<double[]>? Clamps { get; set; }
+    /// <summary>The fixture of a milling program (its full path, upper case) that is not written in it. It holds one part, so no other program has it.</summary>
+    public Dictionary<string, FixtureOfFile>? FixtureByFile { get; set; }
 
     /// <summary>The chuck and the tailstock of the lathe.</summary>
     public Chuck? Chuck { get; set; }

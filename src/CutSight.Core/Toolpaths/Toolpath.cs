@@ -189,8 +189,11 @@ public sealed class Toolpath
     /// </summary>
     public IReadOnlyList<Move> Moves { get; }
 
-    /// <summary>Tools by number, as read from the program's comments or the tool table.</summary>
+    /// <summary>Tools by number, as read from the program's comments, completed from the tool table or taken from it.</summary>
     public IReadOnlyDictionary<int, ToolDefinition> Tools { get; }
+
+    /// <summary>What the program itself says of its tools, without CUTSIGHT comments, on a mill: they win over the tool table.</summary>
+    public IReadOnlyDictionary<int, ToolDefinition> SaidTools { get; init; } = new Dictionary<int, ToolDefinition>();
 
     /// <summary>The tool to draw for a move: the known one, or a flat end mill guessed from the compensation radius.</summary>
     public ToolDefinition ToolFor(Move move)

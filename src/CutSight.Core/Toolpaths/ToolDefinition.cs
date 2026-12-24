@@ -264,6 +264,41 @@ public sealed record ToolDefinition(
         };
     }
 
+    private static readonly Regex MillPattern = new(@"MILL\b|\bFREZ", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+    private static readonly Regex FlatPattern = new(@"\bFLAT|\bPLAT|\bCILINDRIC", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+
+    /// <summary>
+    /// The tool as the program says it, with what the program leaves out taken from the one of the tool table. The table is the same for every
+    /// program, so one of another size or kind is another tool, and gives nothing.
+    /// </summary>
+    public ToolDefinition With(ToolDefinition table)
+    {
+        if (!IsLike(table))
+            return this;
+        return this with
+        {
+            Shape = table.Shape,
+            CornerRadius = CornerRadius > 0 ? CornerRadius : table.CornerRadius,
+            PointAngle = PointAngle > 0 ? PointAngle : table.PointAngle,
+            FluteLength = FluteLength > 0 ? FluteLength : table.FluteLength,
+            StickOut = StickOut > 0 ? StickOut : table.StickOut,
+            ShankDiameter = ShankDiameter > 0 ? ShankDiameter : table.ShankDiameter,
+            Holder = Holder ?? table.Holder,
+        };
+    }
+
+    /// <summary>Whether a tool of the tool table can be the one that the program says: of its size, and of a kind that its comment does not rule out.</summary>
+    public bool IsLike(ToolDefinition table)
+    {
+        if (Math.Abs(Diameter - table.Diameter) > 0.01)
+            return false;
+        if (Shape == table.Shape)
+            return true;
+        // A comment without a word for the shape is read as a flat end mill; "END MILL" may have a corner radius that it does not tell.
+        string said = Description ?? "";
+        return Shape == ToolShape.Flat && !FlatPattern.IsMatch(said) && (table.Shape == ToolShape.Bull || !MillPattern.IsMatch(said));
+    }
+
     /// <summary>The lengths that are read from such a comment, where they stand in it.</summary>
     internal static IEnumerable<Capture> Sizes(string comment) =>
         new[] { DiameterPattern, CornerRadiusPattern, FluteLengthPattern, StickOutPattern, ShankPattern }

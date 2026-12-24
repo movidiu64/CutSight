@@ -366,10 +366,11 @@ public partial class ViewerControl
                 keys.AddRange(lathe ? [SettingsComments.Fixture, SettingsComments.Chuck, SettingsComments.Tailstock] : [SettingsComments.Fixture, SettingsComments.Vise, SettingsComments.Clamp]);
             }
             // Beside a CAM folder the vise and the STL of the viewer do not count, and stay for the other programs.
-            if ((!write || fixture.IsEmpty) && !cam)
-                KeepFixture(fixture);
+            // On a mill they are those of this program alone: once written in it, none are left here to come back when the comment is taken out.
+            if ((!write || !lathe || fixture.IsEmpty) && !cam)
+                KeepFixture(write ? SimpleFixture.None : fixture);
             if (!lathe && !cam)
-                _settings.FixtureStl = _setup.FixtureStl;
+                KeepFixtureOfFile((KeptFixture ?? new()) with { Stl = _setup.FixtureStl });
         }
         bool reload = false;
         foreach (int code in offsets)
@@ -442,7 +443,7 @@ public partial class ViewerControl
         if (_toolpath.IsTurning)
             (_settings.Chuck, _settings.Tailstock) = (fixture.Chuck, fixture.Tailstock);
         else
-            (_settings.Vise, _settings.Clamps) = (fixture.Vise, [.. fixture.Clamps.Select(c => new[] { c.Min.X, c.Min.Y, c.Min.Z, c.Max.X, c.Max.Y, c.Max.Z })]);
+            KeepFixtureOfFile((KeptFixture ?? new()) with { Vise = fixture.Vise, Clamps = [.. fixture.Clamps.Select(c => new[] { c.Min.X, c.Min.Y, c.Min.Z, c.Max.X, c.Max.Y, c.Max.Z })] });
     }
 
     private void KeepWholeBlank(bool whole)

@@ -29,9 +29,24 @@ public partial class ViewerControl
     /// <summary>The triangles of it that a tool runs into.</summary>
     private IReadOnlySet<int>? _fixtureStruck;
 
-    /// <summary>The vise and the clamps set in the viewer.</summary>
-    private SimpleFixture OwnFixture => _toolpath.IsTurning ? SimpleFixture.None with { Chuck = _settings.Chuck, Tailstock = _settings.Tailstock } : new(_settings.Vise,
-        [.. (_settings.Clamps ?? []).Where(c => c is { Length: 6 }).Select(c => new StockBox(new Vec3(c[0], c[1], c[2]), new Vec3(c[3], c[4], c[5]))).Where(c => c.IsValid)]);
+    /// <summary>What the viewer keeps for the program shown: a vise set for another part has no place on this one.</summary>
+    private FixtureOfFile? KeptFixture => _settings.FixtureByFile?.GetValueOrDefault(ControlChoice.Key(_path ?? ""));
+
+    private void KeepFixtureOfFile(FixtureOfFile fixture)
+    {
+        var files = _settings.FixtureByFile ??= [];
+        string key = ControlChoice.Key(_path ?? "");
+        files.Remove(key);
+        if (fixture.IsEmpty)
+            return;
+        if (files.Count >= 300)
+            files.Remove(files.Keys.First());
+        files[key] = fixture;
+    }
+
+    /// <summary>The vise and the clamps set in the viewer: for this program on a mill, for every program on a lathe, whose chuck stays.</summary>
+    private SimpleFixture OwnFixture => _toolpath.IsTurning ? SimpleFixture.None with { Chuck = _settings.Chuck, Tailstock = _settings.Tailstock } : new(KeptFixture?.Vise,
+        [.. (KeptFixture?.Clamps ?? []).Where(c => c is { Length: 6 }).Select(c => new StockBox(new Vec3(c[0], c[1], c[2]), new Vec3(c[3], c[4], c[5]))).Where(c => c.IsValid)]);
 
     private bool FixtureFromProgram => _toolpath.Settings?.SetsFixture == true;
 
@@ -39,7 +54,7 @@ public partial class ViewerControl
     private SimpleFixture Clamping => FixtureFromProgram ? _toolpath.Settings!.Fixture : _toolpath.IsWireEdm || CamFixture is not null ? SimpleFixture.None : OwnFixture;
 
     /// <summary>The STL that holds for this program: one with a fixture of its own needs no other.</summary>
-    private string? FixtureStlPath => FixtureFromProgram || CamFixture is not null || _toolpath.IsTurning ? null : _settings.FixtureStl;
+    private string? FixtureStlPath => FixtureFromProgram || CamFixture is not null || _toolpath.IsTurning ? null : KeptFixture?.Stl;
 
     private bool HasFixture => CamFixture is not null || !Clamping.IsEmpty || !string.IsNullOrEmpty(FixtureStlPath);
 

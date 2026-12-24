@@ -15,6 +15,9 @@ namespace CutSight.App;
 internal sealed record ProgramTool(int Number, ToolDefinition Tool, string Source, string? Reset = null, string? ResetTip = null)
 {
     public bool Assumed => Tool.Description is "assumed";
+
+    /// <summary>The program says what it is, so another one set in the viewer is for this program alone.</summary>
+    public bool IsSaid { get; init; }
 }
 
 /// <summary>
@@ -868,7 +871,9 @@ public partial class ToolCard : UserControl
         NoteText.Text = !_open || (fits && Target is null) ? T("Open a program with tools to use it there.")
             : !fits ? T($"The open program is for {(_programUse switch { ToolUse.Wire => T("wire EDM"), ToolUse.Turning => T("turning"), _ => T("milling") })}: this tool cannot be used in it.")
             : _programUse == ToolUse.Turning ? T("It is written in the program, in a CUTSIGHT comment.")
-            : wire || WriteCheck.IsChecked == true ? "" : T("Saved in the tool table by T number; it wins over the program's comment, for every program.");
+            : wire || WriteCheck.IsChecked == true ? "" : _program.Any(t => t.Number == Target && t.IsSaid)
+                ? T("Kept for this program alone: its comment says what the tool is, and this one is used instead.")
+            : T("Saved in the tool table by T number, for every program that does not say what its tool is.");
         NoteText.Visibility = Shown(NoteText.Text.Length > 0);
         var own = _use == _programUse ? _program.FirstOrDefault(t => t.Number == Target) : null;
         ResetButton.Visibility = Shown(own?.Reset is not null);

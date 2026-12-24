@@ -33,8 +33,11 @@ The line under the values is the tool as the program has it. A code can be typed
 
 A tool goes only into a program of its kind. No wire on a lathe and no insert on a mill; a drill fits both a lathe and a mill.
 
-For milling, with **Write it in the program** unticked, the tool is kept by its number for every program. Those are in the list as **Tool table**.
+For milling, with **Write it in the program** unticked, the tool is kept in CutSight:
+
+- If a comment of the program says what this T number is, such as `(T1 D10 END MILL)`, your tool is used instead of it, for this program alone. **Use the program's** takes it back.
+- If the program says nothing of it, the tool goes into the **Tool table** by its number, for every program that does not say what its tools are. A tool of the program with the same size takes from the table only what its comment leaves out, such as the holder. When the sizes differ, the one of the program is used and a message tells you.
 
 ## Keep it
 
-Give it a name and press **Save to your tools**. It is then under **Your tools** in the list, for every program of its kind. The saved tools are in `%APPDATA%\CutSight\tool-library.json`, which can be copied to another computer.
+Give it a name and press **Save to your tools**. It is then under **Your tools** in the list, for every program of its kind. Saving changes no program: a tool works in one only after **Use in the program**. The saved tools are in `%APPDATA%\CutSight\tool-library.json`, which can be copied to another computer.
