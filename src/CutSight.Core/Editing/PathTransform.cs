@@ -34,6 +34,7 @@ public static class PathTransform
     private static readonly Regex BlankLine = new(@"BLK\s+FORM\s+0\.(?<corner>[12])", Options);
     private static readonly Regex StockComment = new(@"(?<=CUTSIGHT[\s:]+(?:STOCK|CLAMP)\b)[^();]*", Options);
     private static readonly Regex ViseComment = new(@"CUTSIGHT[\s:]+VISE\b", Options);
+    private static readonly Regex ChuckComment = new(@"CUTSIGHT[\s:]+CHUCK\b", Options);
 
     /// <summary>x' = A x + B y, y' = C x + D y.</summary>
     private readonly record struct Map(double A, double B, double C, double D)
@@ -373,6 +374,10 @@ public static class PathTransform
                 else if (ViseComment.IsMatch(Lines[i]))
                 {
                     Notes.Add(new EditNote(i, "The vise of this comment stays as it is: check it."));
+                }
+                else if (ChuckComment.IsMatch(Lines[i]))
+                {
+                    Notes.Add(new EditNote(i, "The chuck of this comment stays as it is: check it."));
                 }
                 else if (klartext ? BlankLine.IsMatch(code) : _dialect.HeidenhainCycles && Regex.IsMatch(code, @"(?<![A-Z])G\s*3[01](?!\d)", Options))
                 {

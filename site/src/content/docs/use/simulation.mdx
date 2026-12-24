@@ -75,7 +75,7 @@ The templates have the values that the makers publish, and empty boxes where the
 Haas and Fanuc programs with **A** are simulated, whether the table turns the part to an angle or turns it while the tool cuts. In the view the part stands still and the tool goes round it; the line at the bottom shows X, Y, Z and A as the machine has them.
 
 ```
-(CUTSIGHT STOCK D50 X-120 X0)
+(CUTSIGHT STOCK D50 X-150 X0)
 (CUTSIGHT ROTARY Y0 Z0)
 ```
 
@@ -83,7 +83,8 @@ The first line is a bar of 50 mm lying along X. A block is written as for any ot
 
 - Without `ROTARY`, the axis is taken at Y0 Z0, and A90 brings the front of the part (−Y) up to the tool. A message says so. Check it at your machine: when the table turns the other way, write `(CUTSIGHT ROTARY Y0 Z0 REVERSED)`.
 - A table that turns with the tool still too low is a rapid through the material. At the home position of Z the tool is taken as clear of the part.
-- The chuck and the table are not drawn. Give them as a clamp or an STL if the tool goes near them; they turn with the part.
+- The chuck of the table is in the second step of **Setup**, **Chuck**: pull its arrow to where the jaws end, and choose the end of the bar that it holds. Or in the program, `(CUTSIGHT CHUCK D125 X-125 L30 J110)`: Ø125, its jaws end at X-125, stand 30 mm out of it and are 110 mm over their outside; `RIGHT` at the end of the comment puts it at the other end of the bar. It turns with the part, and cutters, shanks and holders are checked against it at every angle. It counts as round all the way, because nobody says at which angle the jaws stand.
+- The table itself and a tailstock are not drawn. Give them as an STL if the tool goes near them; it turns with the part.
 - With `A` in a feed move, the feed is that of the tool on the part. The control works it out from the diameter in Setting 34 (Haas), so its time can be a little different.
 - `G107`, where the control itself wraps a contour round a cylinder, is not simulated yet, nor are B and C.
 

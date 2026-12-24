@@ -374,7 +374,14 @@ public partial class ViewerControl
             }
         }
         double r = stock.Diameter / 2;
-        if (draft.Chuck is { } chuck)
+        if (draft.Chuck is { AlongX: true } lying)
+        {
+            var (y, z) = TableChuck.Axis(stock, _toolpath.TurnedTable);
+            double top = z + (lying.JawDiameter ?? lying.Diameter) / 2, end = lying.AtRight ? stock.Min.X : stock.Max.X, high = stock.Size.Z / 2;
+            handles.Add(new("out", new Vec3(lying.Face, y, top), 0, lying.Face, v => _setup.Use(_setup.Draft! with { Chuck = _setup.Draft!.Chuck! with { Face = v } })));
+            sizes.Add(new("out", new Vec3(lying.Face, y, z + high), new Vec3(end, y, z + high), new Vec3(0, 0, high * 0.4), T($"stands out {Shown(TableChuck.StandsOut(lying, stock))}")));
+        }
+        else if (draft.Chuck is { } chuck)
         {
             handles.Add(new("out", new Vec3((chuck.JawDiameter ?? chuck.Diameter) / 2, 0, chuck.Face), 2, chuck.Face, v => _setup.Use(_setup.Draft! with { Chuck = _setup.Draft!.Chuck! with { Face = v } })));
             sizes.Add(new("out", new Vec3(-r, 0, chuck.Face), new Vec3(-r, 0, stock.Max.Z), new Vec3(-r * 0.2, 0, 0), T($"stands out {Shown(stock.Max.Z - chuck.Face)}")));

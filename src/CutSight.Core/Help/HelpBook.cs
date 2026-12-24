@@ -122,7 +122,7 @@ public sealed partial class HelpBook
     [GeneratedRegex("<kbd>([^<]+)</kbd>")]
     private static partial Regex KeyCap();
 
-    /// <summary>A place in Y, or a stock that has places in X.</summary>
-    [GeneratedRegex(@"(?<=\s)Y(?=[-\d.\s]|$)|^STOCK\b.*\sX")]
+    /// <summary>A place in Y, or a stock or a chuck that has places in X.</summary>
+    [GeneratedRegex(@"(?<=\s)Y(?=[-\d.\s]|$)|^(?:STOCK|CHUCK)\b.*\sX")]
     private static partial Regex NotTurned();
 }

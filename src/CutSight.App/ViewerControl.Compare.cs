@@ -460,13 +460,13 @@ public partial class ViewerControl
         _compare.ShowChanges(null);
         if (_otherPath is null || _otherToolpath is not { } before || CompareButton.IsChecked != true || _parseCancel is not null)
             return;
-        var (now, fixture, passes) = (_toolpath, _fixture, _fixturePasses);
-        if (fixture is not null && _fixtureHits is null)
+        var (now, fixture, more, stock, passes, held) = (_toolpath, Clamping, FixtureShape, _stock, _fixturePasses, _fixture is not null);
+        if (held && _fixtureHits is null)
             return; // comes back when the fixture is checked
         IReadOnlyList<ToolChanges> changes;
         try
         {
-            changes = await Task.Run(() => ProgramChanges.Find(before, now, fixture is null || now.IsTurning ? null : FixtureClearance.Find(before, fixture), passes));
+            changes = await Task.Run(() => ProgramChanges.Find(before, now, !held || now.IsTurning ? null : FixtureClearance.Find(before, fixture, stock, more), passes));
         }
         catch (Exception ex) when (ex is ArgumentException or InvalidOperationException)
         {

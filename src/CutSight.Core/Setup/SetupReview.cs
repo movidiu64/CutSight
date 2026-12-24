@@ -206,7 +206,7 @@ public sealed class SetupReview
     private List<SetupNote> OfFixture(StlMesh? stl, bool estimated, CancellationToken cancel)
     {
         var fixture = Draft.Fixture;
-        Mesh = fixture.Mesh(Draft.Stock, stl);
+        Mesh = fixture.Mesh(Draft.Stock, stl, _path.TurnedTable);
         if (Mesh is null)
             return [new(NoteState.Info, "Nothing holds the part", "The tools are not checked against a fixture.")];
 
@@ -218,7 +218,7 @@ public sealed class SetupReview
             Check(stl, "the fixture", null);
         if (Draft.Vise is { } vise && Draft.Stock is { } held && new SimpleFixture(vise, []).Mesh(held) is { } jaws)
             Check(jaws, "the vise", new("Lower the jaws", LowerJaws));
-        if (Draft.Stock is { } inside && !estimated && FixtureFit.Overlap(Mesh, inside) is > Touching and var deep)
+        if (Draft.Stock is { } inside && !estimated && fixture.OnTable.Mesh(inside, stl) is { } beside && FixtureFit.Overlap(beside, inside) is > Touching and var deep)
             notes.Add(new(NoteState.Error, $"The stock stands {L(deep)} in the fixture", "One of them has a wrong size or place."));
         var clampHits = new List<int?>();
         for (int k = 0; k < Draft.Clamps.Count; k++)
@@ -228,9 +228,11 @@ public sealed class SetupReview
             clampHits.Add(new SimpleFixture(null, item.Pieces).Mesh(null) is { } mesh
                 ? Check(mesh, $"clamp {k + 1}", item.Strap is null ? null : new("Move it to where it is free", c => FreePlace(index, c))) : null);
         }
+        if (Draft.Chuck is { } chuck)
+            Report(TableChuck.Run(_path, chuck, Draft.Stock, cancel), "the chuck", Draft.Stock is null ? null : new(PullOutName, PullOutOfTable));
         (ClampHits, Hits, Struck) = (clampHits, hits, struck);
 
-        if (hits.Count == 0 && FixtureClearance.Find(_path, Mesh, cancel) is { Count: > 0 } passes)
+        if (hits.Count == 0 && FixtureClearance.Find(_path, fixture, Draft.Stock, stl, cancel) is { Count: > 0 } passes)
         {
             var near = passes.MinBy(p => p.Distance)!;
             notes.Add(new(near.Distance < Clear ? NoteState.Warning : NoteState.Good, $"Closest is T{near.Tool}, {L(near.Distance)} away", $"line {near.Line + 1}", near.Line));
@@ -245,6 +247,16 @@ public sealed class SetupReview
             else
                 notes.Add(new(hold < 3 ? NoteState.Warning : NoteState.Good, $"The vise holds {L(hold)}", $"The jaws go up to Z{N(v.Top)}."));
         }
+        if (Draft.Chuck is { } round && Draft.Stock is { } bar)
+        {
+            double hold = TableChuck.Hold(round, bar), times = TableChuck.StandsOut(round, bar) / Math.Max(bar.Shape == StockShape.Bar ? bar.Diameter : Math.Min(bar.Size.Y, bar.Size.Z), 1e-6);
+            notes.Add(hold <= 1e-6 ? new(NoteState.Error, "The jaws do not reach the bar", $"It ends at X{N(round.AtRight ? bar.Max.X : bar.Min.X)}, the jaws at X{N(round.Face)}.")
+                : new(hold < 5 ? NoteState.Warning : NoteState.Good, $"The jaws hold {L(hold)} of the bar"));
+            if (times > 3)
+                notes.Add(new(NoteState.Info, $"The bar stands out {times:0.#} times its diameter", "Without a centre at its free end it can bend or chatter."));
+            if (TableChuck.LeavesOut(_path))
+                notes.Add(new(NoteState.Warning, "The chuck is not checked where the tool is tilted towards X"));
+        }
         if (Draft.Clamps is [{ Strap: not null }] && Draft.Vise is null)
             notes.Add(new(NoteState.Warning, "Only one clamp", "The part can turn under it."));
         return notes;
@@ -252,9 +264,14 @@ public sealed class SetupReview
         // The number of the tool that hits it deepest, or null.
         int? Check(StlMesh piece, LocalText name, SetupRepair? repair)
         {
-            var run = FixtureCheck.Run(_path, piece, cancel);
-            struck.UnionWith(run.Struck.Select(t => t + triangles));
+            int? tool = Report(FixtureCheck.Run(_path, piece, cancel), name, repair);
             triangles += piece.Triangles.Count;
+            return tool;
+        }
+
+        int? Report(FixtureRun run, LocalText name, SetupRepair? repair)
+        {
+            struck.UnionWith(run.Struck.Select(t => t + triangles));
             foreach (var hit in run.Hits.Where(h => !h.IfEachAxis).GroupBy(h => h.Tool).Select(g => g.MaxBy(h => h.Depth)!).Take(3))
             {
                 var move = _path.Moves[hit.MoveIndex];
@@ -274,6 +291,35 @@ public sealed class SetupReview
 
     private static Vec3 Place(FixtureRun run, FixtureHit hit, Move move) =>
         run.Contacts.FirstOrDefault(c => c.MoveIndex == hit.MoveIndex) is { } contact ? ToolpathTimeline.PointAt(move, (contact.From + contact.To) / 2) : move.End;
+
+    private static readonly LocalText PullOutName = "Pull the bar out";
+
+    /// <summary>The jaws of the table away from the tools, and the stock as much longer as they still have to hold.</summary>
+    private SetupDraft? PullOutOfTable(CancellationToken cancel)
+    {
+        var (chuck, stock) = (Draft.Chuck!, Draft.Stock!);
+        int out_ = chuck.AtRight ? 1 : -1; // where the chuck goes
+        double far = 5, near = 0;
+        while (Hit(far))
+        {
+            (near, far) = (far, far * 2);
+            if (far > 5000)
+                return null;
+        }
+        while (far - near > 0.25)
+        {
+            double middle = (far + near) / 2;
+            if (Hit(middle))
+                near = middle;
+            else
+                far = middle;
+        }
+        double way = Math.Ceiling(far + Clear), hold = Math.Clamp(TableChuck.Hold(chuck, stock), 1, 1000), face = chuck.Face + out_ * way;
+        var longer = StockEdit.MoveFace(stock, 0, chuck.AtRight, chuck.AtRight ? Math.Max(stock.Max.X, face + hold) : Math.Min(stock.Min.X, face - hold));
+        return Draft.WithStock(Kind(stock), longer) with { Chuck = chuck with { Face = face } };
+
+        bool Hit(double way) => TableChuck.Run(_path, chuck with { Face = chuck.Face + out_ * way }, stock, cancel).Hits.Any(h => !h.IfEachAxis);
+    }
 
     /// <summary>The jaws as high as they can be with room under the tools.</summary>
     private SetupDraft? LowerJaws(CancellationToken cancel)
@@ -348,7 +394,7 @@ public sealed class SetupReview
             var move = _path.Moves[deepest.MoveIndex];
             string tools = string.Join(", ", inChuck.Select(h => h.Tool).Distinct().Order().Select(t => $"T{t}"));
             LocalText text = $"{tools} {inChuck.Select(h => h.Tool).Distinct().Count():runs|run} into the jaws, {L(deepest.Depth)} deep";
-            notes.Add(new(NoteState.Error, text, $"line {move.Line + 1}, at Z{N(Math.Min(move.Start.Z, move.End.Z))}", move.Line, bar is null ? null : new("Pull the bar out", PullOut)));
+            notes.Add(new(NoteState.Error, text, $"line {move.Line + 1}, at Z{N(Math.Min(move.Start.Z, move.End.Z))}", move.Line, bar is null ? null : new(PullOutName, PullOut)));
             hits.Add(new(text, Place(run, deepest, move)));
         }
         foreach (var hit in sure.Where(h => h.Tailstock).GroupBy(h => h.Tool).Select(g => g.MaxBy(h => h.Depth)!).Take(2))

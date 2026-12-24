@@ -11,6 +11,7 @@ a new major version may need changes on your side, minor versions add features, 
   - A block or a round bar is cut from all sides, also from below: flats, pockets, holes, grooves and cams round a shaft. A table that turns while the tool is still too low is a rapid through the material, with its line.
   - `(CUTSIGHT STOCK D50 X-120 X0)` is a bar lying along X. In **Setup** a round stock can stand along Z or lie along X, with its length and diameter pulled in the view. Without a stock one is estimated round the axis: a bar, or a block when it is only cut from its four sides.
   - `(CUTSIGHT ROTARY Y0 Z-25)` says where the axis of the table is. Without it Y0 Z0 is assumed, and A90 brings the front of the part up; a message says so. `REVERSED` is for a table that turns the other way.
+  - **The chuck of the table** holds the bar: **Setup** → **Fixture** → **Chuck**, or `(CUTSIGHT CHUCK D160 X-110 L30 J110)`. It is drawn at the end of the bar, at the left or with `RIGHT` at the right, and turns with it. A cutter, shank or holder that runs into it is told at any angle of the table, and **Pull the bar out** finds where it is free.
   - **Measure** takes each side as it was programmed, with X, Y and Z at that angle. The travel of the machine is checked with the table turned.
   - Not simulated yet, with a message: G107 (a contour wrapped round a cylinder by the control), B and C.
   - Two new samples: [a shaft](samples/mill-4axis-bar-haas.nc) with flats, a screw groove, a cam and holes, and [a block](samples/mill-4axis-block-haas.nc) cut from four sides and on its edges.
@@ -19,6 +20,8 @@ a new major version may need changes on your side, minor versions add features, 
 - **The tool in the comment of a program wins over the tool table** of the viewer. The table is the same for every program, so a T1 kept from another job made a pocket too large or gave errors of cutter compensation. From the table comes only what the comment leaves out, such as the holder, when both have the same size; a message tells when they differ. A program that does not describe its tools takes them from the table as before.
 - With **Write it in the program** unticked, a tool set over one that the program describes is kept for this program alone.
 - In **Tools**, Enter in a field no longer puts the tool into the program: only **Use in the program** does.
+
+- In **Setup**, the note that the program has its own stock or fixture shows only on the step that it is about.
 
 ### Fixed
 - A stock, a vise, clamps or an STL of a fixture that were set without writing them in the program were put on every other program too. They are now kept for the program they were set for. Those kept until now are not taken over: set them again where they are needed.

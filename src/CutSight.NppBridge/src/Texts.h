@@ -57,8 +57,8 @@ inline const char* Romanian(std::string_view english) {
         {"STOCK - Two corners: X0 Y0 Z-20 X100 Y80 Z0. A round bar: D60 L40 (top at Z0) or D60 Z-40 Z0, lying along X: D50 X-120 X0. On a lathe B is a hole: D50 B20 Z-80 Z1",
          "STOCK - Semifabricatul, două colțuri: X0 Y0 Z-20 X100 Y80 Z0. O bară rotundă: D60 L40 (fața de sus la Z0) "
          "sau D60 Z-40 Z0, culcată pe X: D50 X-120 X0. La strung, B este o gaură: D50 B20 Z-80 Z1"},
-        {"CHUCK - The chuck of a lathe: D diameter, Z end of the jaws, L how far they stand out of it, J diameter over the jaws: CHUCK D160 Z-70 L30 J110",
-         "CHUCK - Universalul strungului: D diametrul, Z capătul bacurilor, L cât ies ele din universal, J diametrul peste bacuri: CHUCK D160 Z-70 L30 J110"},
+        {"CHUCK - The chuck of a lathe: D diameter, Z end of the jaws, L how far they stand out of it, J diameter over the jaws: CHUCK D160 Z-70 L30 J110. Of a rotary table: X in the place of Z, RIGHT when it is at the right",
+         "CHUCK - Universalul strungului: D diametrul, Z capătul bacurilor, L cât ies ele din universal, J diametrul peste bacuri: CHUCK D160 Z-70 L30 J110. Al unei mese rotative: X în loc de Z, RIGHT când este la dreapta"},
         {"TAILSTOCK - The centre at the free end of a turned part: Z face it stands in, D diameter of its body, L from the face to that body: TAILSTOCK D60 Z0 L35",
          "TAILSTOCK - Vârful de la capătul liber al piesei strunjite: Z fața în care intră, D diametrul corpului, L de la față până la corp: TAILSTOCK D60 Z0 L35"},
         {"POLAR - How a lathe has X between G12.1 and G13.1: POLAR RADIUS or POLAR DIAMETER",

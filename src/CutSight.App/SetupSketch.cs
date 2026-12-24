@@ -255,6 +255,43 @@ internal sealed class SetupSketch : Canvas
         s.Put(fields.A, (x + right) / 2, mid + 73);
     }
 
+    /// <summary>The chuck of a rotary table from above, at the end of the bar that it holds.</summary>
+    /// <param name="path">The feed moves from above.</param>
+    public static void DrawTableChuck(SetupSketch s, DrawingContext dc, StockBox bar, Chuck chuck, bool hit, Geometry? path, Fields fields)
+    {
+        double mid = 62, jaws = Math.Min(chuck.JawLength ?? 30, 40) * 1.5, body = 34, wide = s.ActualWidth, stands = Math.Max(TableChuck.StandsOut(chuck, bar), 1);
+        double k = Math.Min((wide - body - jaws - 24) / stands, 60 / bar.Size.Y), r = bar.Size.Y / 2 * k, length = stands * k;
+        // Drawn with the chuck at the left, and turned over for the other side.
+        bool over = chuck.AtRight;
+        double X(double x) => over ? wide - x : x;
+        Rect Box(double x0, double x1, double y0, double y1) => new(new Point(X(x0), y0), new Point(X(x1), y1));
+        double x = body + jaws;
+        var (pen, fill) = hit ? (JawHit, JawHitFill) : (Jaw, JawFill);
+        dc.DrawRectangle(fill, pen, Box(6, body, mid - 56, mid + 56));
+        foreach (int way in new[] { -1, 1 })
+        {
+            double a = mid + way * r, b = mid + way * Math.Min(r + 12, 44), c = mid + way * Math.Min(r + 26, 52);
+            var jaw = new StreamGeometry();
+            using (var g = jaw.Open())
+            {
+                g.BeginFigure(new(X(body), a), true, true);
+                g.PolyLineTo([new(X(x), a), new(X(x), b), new(X(x - jaws * 0.45), b), new(X(x - jaws * 0.45), c), new(X(body), c)], true, true);
+            }
+            dc.DrawGeometry(fill, pen, jaw);
+        }
+        dc.DrawRectangle(Material, Outline, Box(body, x + length, mid - r, mid + r));
+        if (path is not null)
+        {
+            dc.PushClip(new RectangleGeometry(Box(x - 20, x + length + 4, mid - r - 6, mid + r + 6)));
+            var drawn = path.Clone();
+            drawn.Transform = new MatrixTransform(k, 0, 0, -k, X(x) - chuck.Face * k, mid + (bar.Min.Y + bar.Max.Y) / 2 * k);
+            dc.DrawGeometry(null, Cuts, drawn);
+            dc.Pop();
+        }
+        Across(dc, Of(fields.Hot == "out"), Math.Min(X(x), X(x + length)), Math.Max(X(x), X(x + length)), mid + 56, mid + r + 5);
+        s.Put(fields.A, X(x + length / 2), mid + 73);
+    }
+
     // ---------------------------------------------------------------- the program, for the drawings
 
     /// <summary>The feed moves as thin lines: from above, or for a lathe with Z to the right and X up. Null when there is nothing to show, or far too much.</summary>
