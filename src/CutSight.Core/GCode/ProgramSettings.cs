@@ -21,7 +21,7 @@ public sealed class ProgramSettings
     internal static readonly Regex Comment = new(
         @"\(\s*CUTSIGHT\b[\s:]*(?<text>[^()]*)\)?|(?:;|\*\s*-)\s*CUTSIGHT\b[\s:]*(?<text>.*)$", Options);
 
-    internal static readonly Regex Entry = new(@"^(?<key>STOCK|FIXTURE|VISE|CLAMP|CHUCK|TAILSTOCK|POLAR|ROTARY|CONTROL|MACHINE|WIRE|GUIDES|RATE|G\s*(?:5[4-9]|154|54\.1)\s*(?:P\s*(?<p>\d+))?|T\s*(?<t>\d+))(?![\w.])\s*[:=]?\s*(?<rest>.*)$", Options);
+    internal static readonly Regex Entry = new(@"^(?<key>STOCK|FIXTURE|VISE|CLAMP|CHUCK|TAILSTOCK|POLAR|ROTARY|CONTROL|MACHINE|TEMPLATE|WIRE|GUIDES|RATE|G\s*(?:5[4-9]|154|54\.1)\s*(?:P\s*(?<p>\d+))?|T\s*(?<t>\d+))(?![\w.])\s*[:=]?\s*(?<rest>.*)$", Options);
     private static readonly Regex Word = new(@"\G\s*(?<letter>[A-Z])\s*=?\s*(?<value>[+-]?(?:\d+(?:[.,]\d*)?|[.,]\d+))", Options);
 
     private readonly Dictionary<int, Vec3> _workOffsets = [];
@@ -49,6 +49,16 @@ public sealed class ProgramSettings
 
     /// <summary>The name of the machine the program is for, among <see cref="InterpreterOptions.Machines"/>.</summary>
     public string? Machine { get; private set; }
+
+    /// <summary>The name of the template whose settings fill in what the program does not give itself, once it was found.</summary>
+    public string? Template { get; private set; }
+
+    /// <summary>The stock, or what holds the part, is not the program's own but that of its <see cref="Template"/>.</summary>
+    public bool StockFromTemplate { get; private set; }
+    public bool FixtureFromTemplate { get; private set; }
+
+    /// <summary>The tools of the template. A tool that the program describes itself wins over them.</summary>
+    internal IReadOnlyDictionary<int, ToolDefinition> TemplateTools { get; private set; } = new Dictionary<int, ToolDefinition>();
 
     /// <summary>A lathe: X is a radius between G12.1 and G13.1 (true) or a diameter (false); null when it is not said.</summary>
     public bool? PolarRadius { get; private set; }
@@ -82,7 +92,8 @@ public sealed class ProgramSettings
     /// Takes the settings out of a program's lines (their comments are emptied, so nothing else reads them), or
     /// null when there are none. <paramref name="about"/> tells, once the control is known, the units and whether it is a lathe.
     /// </summary>
-    internal static ProgramSettings? Take(string[] lines, Func<ProgramSettings, (bool Inch, bool Lathe)> about)
+    /// <param name="templateSource">The text of a template by its name, with the name it is saved under; null when there is none.</param>
+    internal static ProgramSettings? Take(string[] lines, Func<ProgramSettings, (bool Inch, bool Lathe)> about, Func<string, (string Text, string Name)?>? templateSource = null)
     {
         var found = new List<(int Line, string Text)>();
         for (int i = 0; i < lines.Length; i++)
@@ -101,19 +112,45 @@ public sealed class ProgramSettings
 
         var settings = new ProgramSettings();
         var entries = new List<(int Line, string Text, Match Entry)>();
+        (int Line, string Name)? named = null;
         foreach (var (line, text) in found)
         {
             var entry = Entry.Match(text);
             if (!entry.Success)
-                settings.Refuse(line, text, "it starts with none of STOCK, FIXTURE, VISE, CLAMP, CHUCK, TAILSTOCK, POLAR, ROTARY, T1, G54 … G59, G54.1 P1, WIRE, GUIDES, RATE, MACHINE, CONTROL");
+                settings.Refuse(line, text, "it starts with none of STOCK, FIXTURE, VISE, CLAMP, CHUCK, TAILSTOCK, POLAR, ROTARY, T1, G54 … G59, G54.1 P1, WIRE, GUIDES, RATE, MACHINE, CONTROL, TEMPLATE");
             else if (entry.Groups["key"].Value.Equals("CONTROL", StringComparison.OrdinalIgnoreCase))
                 settings.ReadControl(line, text, entry.Groups["rest"].Value);
             else if (entry.Groups["key"].Value.Equals("MACHINE", StringComparison.OrdinalIgnoreCase))
                 settings.ReadMachine(line, text, entry.Groups["rest"].Value.Trim());
+            else if (entry.Groups["key"].Value.Equals("TEMPLATE", StringComparison.OrdinalIgnoreCase))
+                named = settings.ReadTemplate(line, text, entry.Groups["rest"].Value.Trim()) ?? named;
             else
                 entries.Add((line, text, entry));
         }
-        (bool inch, settings._lathe) = about(settings);
+        ProgramSettings? template = null;
+        (bool Inch, bool Lathe)? known = null;
+        if (named is { } wanted)
+        {
+            if (templateSource?.Invoke(wanted.Name) is not { } saved)
+            {
+                settings.Messages.Add(new Diagnostic(wanted.Line, DiagnosticSeverity.Warning, $"{Keyword} comment: there is no template \"{wanted.Name}\". Save it by this name in the viewer (Edit → Templates…)."));
+            }
+            else
+            {
+                settings.Template = saved.Name;
+                // Its machine and control tell how the program is read, so they count before the rest of it is read.
+                template = Take(Editing.ProgramEdit.Split(saved.Text), t =>
+                {
+                    if (settings.Machine is null && settings.Control is null)
+                        settings.Control = t.Control;
+                    if (settings.Machine is null)
+                        (settings.Machine, settings._machineLine) = (t.Machine, wanted.Line);
+                    known = about(settings);
+                    return (Editing.SettingsComments.IsInch(saved.Text), known.Value.Lathe);
+                });
+            }
+        }
+        (bool inch, settings._lathe) = known ?? about(settings);
         double scale = inch ? 25.4 : 1;
         foreach (var (line, text, entry) in entries)
             settings.Read(line, text, entry, scale);
@@ -123,7 +160,42 @@ public sealed class ProgramSettings
             int at = entries.Find(e => e.Entry.Groups["key"].Value.Equals("FIXTURE", StringComparison.OrdinalIgnoreCase)).Line;
             settings.Messages.Add(new Diagnostic(at, DiagnosticSeverity.Warning, $"{Keyword} comment: FIXTURE NONE does not count, for the program gives a fixture too."));
         }
+        if (settings.Template is not null)
+            settings.FillFrom(template, named!.Value.Line);
         return settings;
+    }
+
+    /// <summary>
+    /// What the program does not give itself is that of the template: each value for itself, what holds the part as a whole. So a program
+    /// from CAM can bring its own stock and tools, and take the machine and the fixture from the template.
+    /// </summary>
+    private void FillFrom(ProgramSettings? template, int line)
+    {
+        if (template is null)
+        {
+            Messages.Add(new Diagnostic(line, DiagnosticSeverity.Warning, $"{Keyword} comment: the template \"{Template}\" has no {Keyword} comments."));
+            return;
+        }
+        foreach (var message in template.Messages.Where(m => m.Severity != DiagnosticSeverity.Info))
+            Messages.Add(message with { Line = line, Text = $"Template \"{Template}\", line {message.Line + 1}: {message.Text}" });
+
+        if (Stock is null && template.Stock is not null)
+            (Stock, StockFromTemplate) = (template.Stock, true);
+        if (!SetsFixture && template.SetsFixture)
+            (Fixture, NoFixture, FixtureFromTemplate) = (template.Fixture, template.NoFixture, true);
+        PolarRadius ??= template.PolarRadius;
+        Rotary ??= template.Rotary;
+        (WireDiameter, WireGap, PartHeight, WireFeed) = (WireDiameter ?? template.WireDiameter, WireGap ?? template.WireGap, PartHeight ?? template.PartHeight, WireFeed ?? template.WireFeed);
+        WireMachine = WireMachine.Or(template.WireMachine);
+        foreach (var (condition, rate) in template._wireRates)
+            _wireRates.TryAdd(condition, rate);
+        foreach (var (code, offset) in template._workOffsets)
+            _workOffsets.TryAdd(code, offset);
+        if (!_lathe)
+            TemplateTools = template._tools.Where(t => !_tools.ContainsKey(t.Key)).ToDictionary();
+        else if (template._tools.Count > 0)
+            Messages.Add(new Diagnostic(line, DiagnosticSeverity.Info, $"The tools of the template \"{Template}\" are not used on a lathe: another program may have other inserts in the same places.", DiagnosticKind.Assumption));
+        Used(line, $"what the program does not say itself is from the template \"{Template}\"");
     }
 
     /// <summary>The options with these settings in the place of the viewer's.</summary>
@@ -149,7 +221,8 @@ public sealed class ProgramSettings
             WireMachine = WireMachine.Or(options.WireMachine),
             WireRates = Merged(options.WireRates, _wireRates),
             WorkOffsets = Merged(options.WorkOffsets, _workOffsets),
-            Tools = Merged(options.Tools, _tools),
+            // As the tool table: under what the program says of a tool, and under what CAM or the viewer has for this very program.
+            Tools = Merged(Merged(options.Tools, TemplateTools.Where(t => !options.CamTools.Contains(t.Key) && !options.SetTools.Contains(t.Key)).ToDictionary()), _tools),
         };
     }
 
@@ -206,6 +279,17 @@ public sealed class ProgramSettings
         }
         Given(line, "MACHINE");
         (Machine, _machineLine) = (name, line);
+    }
+
+    private (int Line, string Name)? ReadTemplate(int line, string text, string name)
+    {
+        if (name.Length == 0)
+        {
+            Refuse(line, text, "it takes the name of a template, as it is saved in the viewer (Edit → Templates…), e.g. TEMPLATE Vise 150");
+            return null;
+        }
+        Given(line, "TEMPLATE");
+        return (line, name);
     }
 
     private int _machineLine;

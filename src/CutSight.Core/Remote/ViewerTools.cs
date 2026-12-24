@@ -44,7 +44,7 @@ public static class ViewerTools
         Create(SettingsHelp, "Settings in the program", readOnly: true,
             "The comments that tell CutSight what a program does not carry, such as (CUTSIGHT VISE Y Z-12 W150 T40): stock, vise, clamps, tools, work offsets, wire, machine, control. "
             + "Each with its letters, units and an example. Works without an open program.", """
-            {"type":"object","properties":{"word":{"type":"string","description":"Only this one: STOCK, FIXTURE, VISE, CLAMP, CHUCK, TAILSTOCK, POLAR, ROTARY, T1, G54, WIRE, GUIDES, RATE, MACHINE or CONTROL; all when left out"}},"additionalProperties":false}
+            {"type":"object","properties":{"word":{"type":"string","description":"Only this one: STOCK, FIXTURE, VISE, CLAMP, CHUCK, TAILSTOCK, POLAR, ROTARY, T1, G54, WIRE, GUIDES, RATE, MACHINE, CONTROL or TEMPLATE; all when left out"}},"additionalProperties":false}
             """),
         Create(Edit, "Change lines of the program", readOnly: false,
             "Replaces, adds or takes away lines of the open program in Notepad++. Off until the person allows it in the settings of CutSight. The file is not saved, and one Undo takes back the whole call. "

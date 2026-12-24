@@ -54,6 +54,8 @@ public static class OriginShift
         {
             if (after[i].Contains("CUTSIGHT", StringComparison.OrdinalIgnoreCase))
             {
+                if (ProgramEdit.NamesTemplate(after[i]))
+                    notes.Add(new EditNote(i, ProgramEdit.TemplateStays));
                 after[i] = StockComment.Replace(after[i], m => KlartextWord.Replace(m.Value, w => Shifted(w, shift, path.Dialect)));
                 // C is the middle of the jaws along the side of the stock.
                 after[i] = ViseComment.Replace(after[i], m => ViseWord.Replace(m.Value, w => Shifted(w,

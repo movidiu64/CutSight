@@ -32,11 +32,21 @@ public partial class ViewerControl
             };
         }
 
-        _templates.Saved += name =>
+        _templates.Saved += (name, settings) =>
         {
-            if (_text is not { } text || SettingsComments.Template(text, _toolpath.InchUnits) is not { } template)
-                return T("This program has no CUTSIGHT comments yet. \"Write them all\" in the Edit menu puts them in.");
-            return SettingsTemplates.Save(name, template);
+            if (SettingsComments.AsTemplate(settings, _toolpath.InchUnits) is not { } template)
+                return T("Nothing is chosen for the template.");
+            if (SettingsTemplates.Save(name, template) is { } wrong)
+                return wrong;
+            FollowTemplate();
+            return null;
+        };
+        _templates.Deleted += FollowTemplate;
+        _templates.Named += name =>
+        {
+            CloseSide();
+            if (SettingsComments.ForTemplate(name) is { } setting)
+                WriteSettings([setting], SettingsComments.FromTemplate);
         };
         _templates.Inserted += (template, kinds) =>
         {
@@ -49,6 +59,13 @@ public partial class ViewerControl
             CloseSide();
             OpenFile(path);
         };
+    }
+
+    /// <summary>The templates have changed: a program that names one is read again.</summary>
+    private void FollowTemplate()
+    {
+        if (_text is { } text && SettingsComments.Of(text).Any(s => s.Key == SettingsComments.FromTemplate))
+            Reload();
     }
 
     private void UpdateWriteChecks()
@@ -71,8 +88,20 @@ public partial class ViewerControl
         _ => null,
     };
 
-    /// <summary>CAM wrote this beside the program, which wins over the settings of the viewer: what differs from it can only stand in the program.</summary>
-    private bool HoldsInProgram(SetupStep step) => step switch { SetupStep.Stock => Cam?.Stock is not null, SetupStep.Fixture => Cam?.Fixture is not null, _ => false };
+    /// <summary>
+    /// CAM wrote this beside the program, or a template that the program names has it. Both win over the settings of the viewer: what differs
+    /// from them can only stand in the program.
+    /// </summary>
+    private bool HoldsInProgram(SetupStep step) => step switch
+    {
+        SetupStep.Stock => Cam?.Stock is not null || _toolpath.Settings?.StockFromTemplate == true,
+        SetupStep.Fixture => Cam?.Fixture is not null || _toolpath.Settings?.FixtureFromTemplate == true,
+        _ => false,
+    };
+
+    /// <summary>Where it stands then: the name of the template, or of the CAM folder.</summary>
+    private string HolderOf(SetupStep step) =>
+        (step == SetupStep.Stock ? _toolpath.Settings?.StockFromTemplate : _toolpath.Settings?.FixtureFromTemplate) == true ? T($"the template \"{_toolpath.Settings!.Template}\"") : Cam?.Name ?? "";
 
     /// <summary>Gives these settings of the program these texts and no others; false when it has them already.</summary>
     private bool WriteSettings(IReadOnlyList<SettingText> texts, params string[] keys) =>
@@ -133,12 +162,17 @@ public partial class ViewerControl
 
     private void WriteAllItem_Click(object sender, RoutedEventArgs e)
     {
-        if (!CanWrite)
-            return;
+        if (CanWrite)
+            Write(SettingsComments.Set(_text!, _toolpath.Dialect, SettingsInUse()));
+    }
+
+    /// <summary>All that the program is shown with, as comments.</summary>
+    private IReadOnlyList<SettingText> SettingsInUse()
+    {
         string control = ControlFor(_path);
         string? machine = MachineProfile.Find(MachinesFor(SavedTool.UseOf(_toolpath)), _toolpath.Settings?.Machine ?? MachineInUse(SavedTool.UseOf(_toolpath)))?.Name;
-        Write(SettingsComments.Set(_text!, _toolpath.Dialect, SettingsComments.InUse(_toolpath, OptionsFor(_textPath, CancellationToken.None),
-            _stock, Clamping, machine, _toolpath.Settings?.Control ?? (control == ControlChoice.Auto ? null : control))));
+        return SettingsComments.InUse(_toolpath, OptionsFor(_textPath, CancellationToken.None),
+            _stock, Clamping, machine, _toolpath.Settings?.Control ?? (control == ControlChoice.Auto ? null : control));
     }
 
     private readonly TemplatePage _templates = new();
@@ -149,5 +183,17 @@ public partial class ViewerControl
         OpenSide(SidePageKind.Templates);
     }
 
-    private void ShowTemplates() => _templates.Show(CanWrite, _text is { } text ? SettingsComments.Of(text) : []);
+    private void ShowTemplates()
+    {
+        IReadOnlyList<SettingText> own = _text is { } text ? SettingsComments.Of(text) : [];
+        var screen = _toolpath.LineCount == 0 ? own : SettingsComments.OnScreen(SettingsInUse(), own);
+        // An estimated stock, the zeros and the tools are mostly those of one program: they are only chosen when it says them itself.
+        var chosen = screen.Select(s => SettingsComments.KindOf(s.Key)).Where(k => k switch
+        {
+            SettingsKind.Stock => StockIsManual || own.Any(s => s.Key == SettingsComments.Stock),
+            SettingsKind.Zeros or SettingsKind.Tools => own.Any(s => SettingsComments.KindOf(s.Key) == k),
+            _ => true,
+        });
+        _templates.Show(CanWrite, own, screen, chosen.ToHashSet(), KeptStock?.Model is not null || FixtureStlPath is not null);
+    }
 }

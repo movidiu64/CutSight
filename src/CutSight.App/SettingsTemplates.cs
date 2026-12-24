@@ -1,5 +1,6 @@
 using System.IO;
 using System.Text;
+using CutSight.Core.Editing;
 
 namespace CutSight.App;
 
@@ -42,6 +43,10 @@ internal static class SettingsTemplates
             return null;
         }
     }
+
+    /// <summary>The template that a program names in its CUTSIGHT TEMPLATE comment.</summary>
+    public static (string Text, string Name)? Named(string name) =>
+        TemplateName.Find(Names(), name) is { } saved && Read(saved) is { } text ? (text, saved) : null;
 
     /// <summary>Saves a template in the place of one with this name; the answer is why it did not work, or null.</summary>
     public static string? Save(string name, string text)

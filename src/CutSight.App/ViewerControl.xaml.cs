@@ -1014,6 +1014,7 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
         SetTools = _toolTable.OfFile(path).Keys.ToHashSet(),
         SubprogramSource = SubprogramFiles(path),
         NamedSubprogramSource = NamedSubprogramFiles(path),
+        TemplateSource = SettingsTemplates.Named,
         OutsideCorners = _settings.StraightOutsideCorners ? OutsideCorners.Straight : OutsideCorners.Arc,
         HaasDiameterOffsets = _settings.HaasDiameterOffsets,
         WorkOffsets = (_settings.WorkOffsets ?? new())

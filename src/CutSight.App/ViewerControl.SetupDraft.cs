@@ -289,6 +289,11 @@ public partial class ViewerControl
 
     private async void ChooseSetupStl(bool stock)
     {
+        if (HoldsInProgram(stock ? SetupStep.Stock : SetupStep.Fixture) && _toolpath.Settings is { } own && (stock ? own.StockFromTemplate : own.FixtureFromTemplate))
+        {
+            _setup.Fail(T($"The template \"{own.Template}\" gives one, and a model cannot be written into the program. Take the TEMPLATE comment out of the program to use a model."));
+            return;
+        }
         if (stock && Cam?.Stock is not null)
         {
             _setup.Fail(T($"The stock of {Cam!.Name} is used, and a model cannot be written into the program. Take the folder away to use another one."));
@@ -356,7 +361,12 @@ public partial class ViewerControl
         }
         if (!CanWrite && ((stockChanged && HoldsInProgram(SetupStep.Stock)) || (fixtureChanged && HoldsInProgram(SetupStep.Fixture))))
         {
-            _setup.Fail(T($"What differs from {Cam!.Name} can only stand in the program, and it cannot be written into now."));
+            _setup.Fail(T($"What differs from {HolderOf(stockChanged && HoldsInProgram(SetupStep.Stock) ? SetupStep.Stock : SetupStep.Fixture)} can only stand in the program, and it cannot be written into now."));
+            return;
+        }
+        if (stockChanged && draft.Source == StockSource.Automatic && _toolpath.Settings is { StockFromTemplate: true, Template: { } template })
+        {
+            _setup.Fail(T($"The stock is that of the template \"{template}\". Give this program another one, or take the TEMPLATE comment out of it."));
             return;
         }
 
