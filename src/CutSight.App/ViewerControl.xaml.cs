@@ -137,7 +137,7 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
         }
 
         if (initialFile is not null)
-            OpenFile(initialFile);
+            OpenFile(Path.GetFullPath(initialFile)); // what lies beside it is looked for by its place
     }
 
     /// <summary>"file.nc – CutSight", for the host window's title.</summary>
