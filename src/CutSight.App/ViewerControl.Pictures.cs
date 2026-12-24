@@ -753,6 +753,7 @@ public partial class ViewerControl
             await RunTool(new RemoteRequest(ViewerTools.Show, direction.RootElement.Clone()));
         Background = ViewHost.Background = Brushes.Transparent;
         await Task.Delay(1500);
+        await DrawOver();
         UpdateLayout();
         await File.WriteAllBytesAsync(Path.Combine(folder, "window.png"), Png(PictureOf(this, 2, clear: true)));
         (window.Width, window.Height, Background, ViewHost.Background) = (width, height, background, view);
