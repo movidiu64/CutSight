@@ -133,7 +133,10 @@ public partial class ViewerControl
                 throw new InvalidOperationException("a turned part is not compared with that of another program");
             for (int i = 0; i < 100 && (_places.Count == 0 || _placesTimer.IsEnabled); i++)
                 await Task.Delay(50);
-            if (_places.Count == 0 && !_toolpath.IsWireEdm)
+            // Holes only: the other version can leave the same part.
+            bool differs = _renderer.TurnedComparison is { } turned ? turned.TooDeep + turned.Left > 0
+                : _renderer.StockMap is { } map && _renderer.Comparison?.Compare(map, CompareToleranceMm()) is { } found && found.Gouged + found.Left > 0;
+            if (_places.Count == 0 && differs)
                 throw new InvalidOperationException("the places out of tolerance are not listed");
             ShowPlace(0);
             await Task.Delay(1000);
