@@ -123,7 +123,7 @@ public partial class ViewerControl
         if (_stock is not null && _path is { } own && _text is { } text)
         {
             // Against a version of itself that cut higher and slower; on a lathe, with another corner and speed.
-            CompareWithProgram(own, _toolpath.IsTurning ? text.Replace("X28. ", "X29. ").Replace("S260", "S240")
+            CompareWithProgram(own, _toolpath.IsTurning ? text.Replace("X28. ", "X29. ").Replace("S260", "S240").Replace("G0 X40.\n", "G0 X41.\n").Replace("G0 X40.\r", "G0 X41.\r").Replace("S180", "S170")
                 : Regex.Replace(Regex.Replace(text, @"(?<=\bF)(\d+)", m => (int.Parse(m.Value) + 1).ToString()), @"(?<=Z-)[1-9]", "1"), "another version");
             for (int i = 0; i < 200 && !_compare.ChangesShown; i++)
                 await Task.Delay(50);

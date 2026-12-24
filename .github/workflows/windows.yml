@@ -72,7 +72,7 @@ jobs:
       # program to another without looking for the one before.
       - name: Pictures of the interface
         run: |
-          foreach ($job in @(@('en', 'mill-drilling-cycles.nc'), @('en', 'guide-plate.nc'), @('ro', 'guide-plate.nc'), @('ro', 'mill-compensation-profile.nc'), @('ro', 'wire-sodick-punch-die.nc'), @('ro', 'turn-shaft-fanuc.nc'), @('ro', 'mill-cam-folder.nc'))) {
+          foreach ($job in @(@('en', 'mill-drilling-cycles.nc'), @('en', 'guide-plate.nc'), @('ro', 'guide-plate.nc'), @('ro', 'mill-compensation-profile.nc'), @('ro', 'wire-sodick-punch-die.nc'), @('ro', 'turn-shaft-fanuc.nc'), @('ro', 'turn-driven-tools-fanuc.nc'), @('ro', 'mill-cam-folder.nc'))) {
             $folder = "$PWD/pictures/$($job[0])-$([IO.Path]::GetFileNameWithoutExtension($job[1]))"
             $viewer = Start-Process (Resolve-Path out/viewer/CutSight.exe).Path -ArgumentList "samples/$($job[1])", '--pictures', $folder, '--language', $job[0] -PassThru
             $null = $viewer.Handle # keeps the exit code readable

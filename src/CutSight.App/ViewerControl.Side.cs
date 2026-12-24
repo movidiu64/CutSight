@@ -40,6 +40,8 @@ public partial class ViewerControl
         if (_side != kind)
             LeaveSide();
         _side = kind;
+        if (kind == SidePageKind.Compare)
+            _compare.Use(_toolpath.InchUnits);
         SideHost.Content = PageOf(kind);
         ShowPage(PanelPage.Properties);
         UpdateSideButtons();

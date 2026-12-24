@@ -32,7 +32,6 @@ internal sealed class ComparePage : SidePage
             body.Children.Add(part);
         SecondPressed += Close;
         MainPressed += () => Go(_chosen + 1 < Math.Min(_list.Count, Listed) ? _chosen + 1 : 0);
-        Rebuild();
         ShowPlaces([], -1, null);
     }
 

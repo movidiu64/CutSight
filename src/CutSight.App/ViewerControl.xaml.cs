@@ -1398,7 +1398,17 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
                     bounds = bounds.Union(_toolpath.Bounds);
                 (min, max) = (_renderer.ToLocal(bounds.Min), _renderer.ToLocal(bounds.Max));
             }
-            _camera.Fit(min, max, aspect);
+            // Into what the panels leave free, unless that is too narrow.
+            double width = ViewHost.ActualWidth, scale = InterfaceScale;
+            double left = OpsPanel.Visibility == Visibility.Visible ? OpsPanel.ActualWidth * scale + 20 : 0, right = InfoPanel.Visibility == Visibility.Visible ? InfoPanel.ActualWidth * scale + 20 : 0;
+            if (width - left - right < width * 0.4)
+                left = 0;
+            if (width - left - right < width * 0.4)
+                right = 0;
+            _camera.Fit(min, max, (float)(aspect * (width - left - right) / width));
+            if (SetupIsOpen)
+                _camera.ViewHeight *= 1.2f; // the sizes stand round the stock
+            _camera.Pan((float)((left - right) / 2), 0, (float)ViewHost.ActualHeight);
             _fitPending = FitTarget.None;
         }
     }

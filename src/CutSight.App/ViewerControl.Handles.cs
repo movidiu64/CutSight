@@ -293,6 +293,7 @@ public partial class ViewerControl
         double off = Math.Max(size.X, Math.Max(size.Y, size.Z)) * 0.1;
         if (_toolpath.IsTurning)
         {
+            off = size.X * 0.12;
             yield return new("z", new Vec3(min.X, 0, min.Z), new Vec3(min.X, 0, max.Z), new Vec3(-off, 0, 0), Shown(size.Z));
             yield return new("d", new Vec3(min.X, 0, min.Z), new Vec3(max.X, 0, min.Z), new Vec3(0, 0, -off), "Ø" + Shown(size.X));
             yield break;
@@ -357,10 +358,10 @@ public partial class ViewerControl
         if (draft.Chuck is { } chuck)
         {
             handles.Add(new("out", new Vec3((chuck.JawDiameter ?? chuck.Diameter) / 2, 0, chuck.Face), 2, chuck.Face, v => _setup.Use(_setup.Draft! with { Chuck = _setup.Draft!.Chuck! with { Face = v } })));
-            sizes.Add(new("out", new Vec3(-r, 0, chuck.Face), new Vec3(-r, 0, stock.Max.Z), new Vec3(-r * 0.8, 0, 0), T($"stands out {Shown(stock.Max.Z - chuck.Face)}")));
+            sizes.Add(new("out", new Vec3(-r, 0, chuck.Face), new Vec3(-r, 0, stock.Max.Z), new Vec3(-r * 0.2, 0, 0), T($"stands out {Shown(stock.Max.Z - chuck.Face)}")));
         }
         if (draft.Tailstock is { } tail)
-            handles.Add(new("tz", new Vec3(tail.Diameter / 2, 0, tail.Rest + tail.Length), 2, tail.Rest, v => _setup.Use(_setup.Draft! with { Tailstock = _setup.Draft!.Tailstock! with { Rest = v } })));
+            handles.Add(new("tz", new Vec3(0, 0, tail.Rest), 2, tail.Rest, v => _setup.Use(_setup.Draft! with { Tailstock = _setup.Draft!.Tailstock! with { Rest = v } })));
         return handles;
 
         void Vise(Func<Vise, Vise> change)

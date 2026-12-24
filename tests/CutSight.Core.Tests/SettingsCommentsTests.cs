@@ -160,6 +160,17 @@ public class SettingsCommentsTests
     }
 
     [Fact]
+    public void Only_the_kinds_chosen_of_a_template_go_in_and_a_fixture_takes_the_place_of_the_one_before()
+    {
+        const string Template = "G21\n(CUTSIGHT STOCK X0 Y0 Z-20 X50 Y40 Z0)\n(CUTSIGHT VISE Y Z-10 W150 T40)\n(CUTSIGHT T1 D10)\n";
+        string into = "(CUTSIGHT CLAMP X0 Y0 Z0 X25 Y25 Z12)\n(CUTSIGHT T1 D3)\n" + Cut;
+        Assert.Equal("(CUTSIGHT VISE Y Z-10 W150 T40)\n(CUTSIGHT T1 D3)\n" + Cut,
+            SettingsComments.Insert(into, Dialect.Generic, inch: false, Template, new HashSet<SettingsKind> { SettingsKind.Fixture }).Apply());
+        Assert.Contains("CLAMP", SettingsComments.Insert(into, Dialect.Generic, inch: false, Template, new HashSet<SettingsKind> { SettingsKind.Tools }).Apply());
+        Assert.NotNull(SettingsComments.Insert(into, Dialect.Generic, inch: false, Template, new HashSet<SettingsKind> { SettingsKind.Zeros }).Refusal);
+    }
+
+    [Fact]
     public void The_average_speed_of_the_wire_wins_over_the_one_of_the_viewer()
     {
         var path = Interpreter.Run("(CUTSIGHT CONTROL SODICK-WIRE)\n(CUTSIGHT WIRE F2)\nG92 X0 Y0\nG90 G01 X20\nY20\nM02\n", new InterpreterOptions { WireFeedRate = 9 });
