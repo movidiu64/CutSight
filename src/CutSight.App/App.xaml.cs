@@ -2,6 +2,8 @@ using System.Diagnostics;
 using System.Globalization;
 using System.IO;
 using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Input;
 using System.Windows.Threading;
 using CutSight.Core.Remote;
 
@@ -29,6 +31,17 @@ public partial class App : Application
         ThemeMode = ThemeMode.Dark;
 #pragma warning restore WPF0001
         DispatcherUnhandledException += OnUnhandledException;
+        EventManager.RegisterClassHandler(typeof(TextBox), Keyboard.GotKeyboardFocusEvent, new KeyboardFocusChangedEventHandler(HideClearButton), handledEventsToo: true);
+    }
+
+    /// <summary>
+    /// The theme puts a button that clears the text into the field being written in. In a field for a number it takes the place
+    /// of the number itself, so only wide fields keep it.
+    /// </summary>
+    private static void HideClearButton(object sender, KeyboardFocusChangedEventArgs e)
+    {
+        if (sender is TextBox { ActualWidth: < 160 } field && field.Template?.FindName("DeleteButton", field) is Button clear)
+            clear.Visibility = Visibility.Collapsed;
     }
 
     /// <summary>

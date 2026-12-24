@@ -140,7 +140,20 @@ public partial class ViewerControl
         if (_stockPicks.Count >= 2)
             _stockPicks.Clear();
         _stockPicks.Add(pick);
+        _stockPickedAt = StockMoment;
         UpdateMeasure();
+    }
+
+    private double _stockPickedAt;
+
+    /// <summary>Which stock is shown: that of a moment of the simulation, or the finished part.</summary>
+    private double StockMoment => _simActive ? _simTime : -1;
+
+    /// <summary>What was picked on the stock of another moment is not its size now.</summary>
+    private void ForgetOldPicks()
+    {
+        if (_stockPicks.Count > 0 && _stockPickedAt != StockMoment)
+            ClearMeasure();
     }
 
     private void UpdateMeasure()

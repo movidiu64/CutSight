@@ -119,6 +119,9 @@ internal sealed record WirePart(IReadOnlyList<WirePart.Pass> Passes, P2 Hole, do
             offset += (Other - Held) * Math.Tan(pass.Lean * Math.PI / 180);
             if (RandomProgramTests.Beside(other, sides, offset, 0.003) is { } leaning)
                 return $"pass {i + 1}, other face: {leaning}";
+            int back = path.Moves.ToList().FindIndex(m => m.Line > run[^1].Line);
+            if (path.OtherEnd(back, 1) is { } end && Math.Abs(end.X) + Math.Abs(end.Y) > 1e-6)
+                return $"pass {i + 1}: the wire does not come back upright to the start hole, but to {end}";
         }
         return null;
     }

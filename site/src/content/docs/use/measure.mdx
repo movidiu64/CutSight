@@ -16,6 +16,8 @@ Press **Measure** or <kbd>D</kbd>, then choose what to measure:
 
 On a [lathe](../turning/) both give diameters.
 
+While the simulation stands somewhere in the program, the stock is measured as it is at that moment: the diameter after roughing, before the finishing cut. A dimension kept from it has the time beside its name.
+
 <Image src={measure} alt="The Measure page of the panel" />
 
 **Keep** a dimension to leave it in the view, and give it the size from the drawing: `30`, `30 ±0.02`, `30 +0.02 -0.01` or `30 H7`. The deviation is green within the tolerance and red outside. Dimensions of the program are measured again when you edit it.
@@ -29,7 +31,7 @@ On a [lathe](../turning/) both give diameters.
 
 With another program the card also lists **what changed for each tool**, before → now: lowest Z, feeds, speeds, H and D, the work offset, the size of the tool, the time, the distance to the vise and the clamps, and whether the path is another one. Deeper, faster and nearer stand out in amber; a click goes to the line. For a program that was changed, choose **This program as it is saved** or **This program as it was first shown**: useful when CAM has written the file again and you want to know what is different before you run it.
 
-The place of the largest difference is given too. The comparison is made from above, so undercuts are not seen.
+The place of the largest difference is given too. A milled part is compared from above, so undercuts are not seen; a [turned one](../turning/) square to its surface, outside and inside.
 
 <Image src={compare} alt="Two programs compared: one slot is blue because the other program cuts it deeper" />
 

@@ -9,6 +9,8 @@
                           ToolTip="{l:T 'Apply puts the values in a CUTSIGHT comment at the top of the program, or changes the one that is there. After that a number can be changed right in the text. Undo in Notepad++ takes it back; without Notepad++ the file itself is changed. Off: the values are kept in the viewer, for every program without such a comment.'}">
                     <TextBlock Text="{l:T 'Write it in the program'}" TextWrapping="Wrap" />
                 </CheckBox>
+                <TextBlock x:Name="WrittenText" FontSize="12" Opacity="0.7" VerticalAlignment="Center" TextWrapping="Wrap" Visibility="Collapsed"
+                           Text="{l:T 'It is written in the program, in a CUTSIGHT comment.'}" />
             <Button DockPanel.Dock="Right" Content="{l:T 'Apply'}" Style="{DynamicResource AccentButtonStyle}" Click="Apply_Click" Padding="14,3" IsDefault="True" />
             <Button DockPanel.Dock="Right" Content="{l:T 'Clear all'}" Click="Clear_Click" Margin="0,0,6,0" Padding="8,3" />
         </DockPanel>
@@ -31,8 +33,8 @@
                         <ColumnDefinition Width="40" />
                         <ColumnDefinition Width="*" />
                         <ColumnDefinition Width="6" />
-                        <ColumnDefinition Width="*" />
-                        <ColumnDefinition Width="6" />
+                        <ColumnDefinition x:Name="WorkYColumn" Width="*" />
+                        <ColumnDefinition x:Name="WorkYGap" Width="6" />
                         <ColumnDefinition Width="*" />
                     </Grid.ColumnDefinitions>
                     <Grid.RowDefinitions>
@@ -44,8 +46,8 @@
                         <RowDefinition Height="Auto" />
                         <RowDefinition Height="Auto" />
                     </Grid.RowDefinitions>
-                    <TextBlock Grid.Column="1" Text="X" FontSize="11" Opacity="0.7" />
-                    <TextBlock Grid.Column="3" Text="Y" FontSize="11" Opacity="0.7" />
+                    <TextBlock x:Name="WorkX" Grid.Column="1" Text="X" FontSize="11" Opacity="0.7" />
+                    <TextBlock x:Name="WorkY" Grid.Column="3" Text="Y" FontSize="11" Opacity="0.7" />
                     <TextBlock Grid.Column="5" Text="Z" FontSize="11" Opacity="0.7" />
                     <TextBlock Grid.Row="1" Text="G54" VerticalAlignment="Center" />
                     <TextBox x:Name="WorkX54" Grid.Row="1" Grid.Column="1" Margin="0,2" />
@@ -74,7 +76,7 @@
                 </Grid>
             </StackPanel>
             <StackPanel Grid.Column="2">
-                <TextBlock Text="{l:T 'Cutter compensation (G41 / G42)'}" FontWeight="SemiBold" Margin="0,0,0,2" />
+                <TextBlock x:Name="CornersTitle" Text="{l:T 'Cutter compensation (G41 / G42)'}" FontWeight="SemiBold" Margin="0,0,0,2" />
                 <TextBlock FontSize="11" Opacity="0.7" TextWrapping="Wrap" Margin="0,0,0,4"
                            Text="{l:T 'How the tool goes round outside corners. The part is the same; straight moves take the tool further out (Fanuc\'s default).'}" />
                 <RadioButton x:Name="CornersArcRadio" GroupName="corners" Margin="0,2" Content="{l:T 'Arc around the corner'}" />
@@ -84,17 +86,23 @@
                     <TextBlock TextWrapping="Wrap" Text="{l:T 'Haas: offsets are diameters (Setting 40 DIAMETER)'}" />
                 </CheckBox>
             </StackPanel>
-            <StackPanel Grid.Column="4">
+            <StackPanel x:Name="WirePanel" Grid.Column="4">
                 <TextBlock Text="{l:T 'Wire EDM'}" FontWeight="SemiBold" Margin="0,0,0,2" />
                 <TextBlock Text="{l:T 'Leave diameter blank to estimate kerf from H. Feed applies where F is missing.'}"
                            FontSize="11" Opacity="0.7" TextWrapping="Wrap" Margin="0,0,0,4" />
                 <UniformGrid Columns="3">
-                    <TextBlock Text="{l:T 'Wire Ø (mm)'}" FontSize="11" />
-                    <TextBlock Text="{l:T 'Gap/side (mm)'}" FontSize="11" />
-                    <TextBlock Text="{l:T 'Feed (mm/min)'}" FontSize="11" />
-                    <TextBox x:Name="WireDiameterBox" Margin="0,2,6,2" />
-                    <TextBox x:Name="WireGapBox" Margin="0,2,6,2" />
-                    <TextBox x:Name="WireFeedBox" Margin="0,2,0,2" />
+                    <StackPanel Margin="0,0,6,0">
+                        <TextBlock Text="{l:T 'Wire Ø (mm)'}" FontSize="11" />
+                        <TextBox x:Name="WireDiameterBox" Margin="0,2" />
+                    </StackPanel>
+                    <StackPanel Margin="0,0,6,0">
+                        <TextBlock Text="{l:T 'Gap/side (mm)'}" FontSize="11" />
+                        <TextBox x:Name="WireGapBox" Margin="0,2" />
+                    </StackPanel>
+                    <StackPanel>
+                        <TextBlock Text="{l:T 'Feed (mm/min)'}" FontSize="11" />
+                        <TextBox x:Name="WireFeedBox" Margin="0,2" />
+                    </StackPanel>
                 </UniformGrid>
                 <CheckBox x:Name="WireAverageCheck" Margin="0,4,0,2"
                           ToolTip="{l:T 'As in the technology data of the machine: 150 mm at 2 mm/min take 75 minutes with all the passes together. Off: every pass runs at this feed.'}">

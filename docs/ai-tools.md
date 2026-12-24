@@ -38,7 +38,7 @@ An AI program on the same computer, such as Claude Desktop or Claude Code, can u
 | `measure_program` | What a line describes: start, end, length, angle, radius, diameter, centre; or the distance between two lines; on a lathe with X as a diameter |
 | `holes` | Where a tool goes straight down: X, Y, depth, and each tool that goes there |
 | `measure_stock` | The stock at X, Y: its height and depth there, the width of the pocket, slot or wall, the diameter of a round hole or boss; on a lathe the diameters of the material at Z |
-| `compare` | The stock against a part (STL) or the stock of another program: how much is the same, too deep or left, and the worst places; with another program also what changed for each tool |
+| `compare` | The stock against a part (STL) or the stock of another program: how much is the same, too deep or left, and the worst places, on a lathe by diameter and Z; with another program also what changed for each tool |
 | `screenshot` | A picture of the CutSight window or of the 3D view, and of nothing else on the screen |
 
 Lines are counted from 1 and lengths are millimetres, also for inch programs.
@@ -47,7 +47,7 @@ Lines are counted from 1 and lengths are millimetres, also for inch programs.
 
 - It cannot write a file, nor save one. That stays with you, in Notepad++.
 - It cannot change a program unless you allow it. Then `edit_lines` changes lines in the Notepad++ tab that is in front, and one Undo takes back the whole change. It has to name the old text of the lines too. When that is not what they say, when you typed something meanwhile, when the file is read-only or when Notepad++ is not there, nothing changes and the AI is told why.
-- `open_program` takes only files that are NC programs by their name (`.nc`, `.iso`, `.h`, …, or a number such as `O1001`), on a drive of this computer. `compare` takes `.stl` files too.
+- `open_program` takes only files that are NC programs by their name (`.nc`, `.iso`, `.h`, …, or a number such as `O1001`), on a drive of this computer. `compare` takes `.stl` files too. With the [folder of the CAM program](cam-folder.md) beside the program, `compare` without a path takes its part.
 - Nothing listens on the network. The AI program starts `CutSight.exe --mcp` itself and talks to it directly; that process reaches the window through a named pipe that only programs of the same Windows user can open.
 
 **What it reads leaves the computer if the AI does.** CutSight sends nothing by itself, but an AI program passes messages, lines and pictures on to its service. Leave this off for programs that must not get there.

@@ -148,4 +148,21 @@ public class ProgramChangesTests
         Assert.True(change.Look);
         Assert.Matches("^to the fixture 15.0.* → 3.0.* mm$", change.Text.English);
     }
+
+    [Fact]
+    public void A_lathe_program_is_compared_in_its_own_terms()
+    {
+        const string shaft = "(T0101 CNMG120408 PCLNR2525M12)\nT0101\nG50 S2500\nG96 S180 M3\nG0 X42. Z0.\nG1 X-1. F0.2\nG0 X30. Z2.\nG1 Z-20.\nX44.\nG0 X100. Z50.\n"
+            + "(T0202 CCMT09T304 A16R-SCLCR09)\nT0202\nG97 S900 M3\nG0 X24. Z3.\nG1 Z-30. F0.1\nX22.\nG0 Z50.\n";
+        static Toolpath Read(string text) => Interpreter.Run(text, new InterpreterOptions { Dialect = Dialect.FanucLathe });
+        var changed = shaft.Replace("CNMG120408", "CNMG120404").Replace("S180", "S220").Replace("F0.2", "F0.25").Replace("X30. Z2.", "X29. Z2.").Replace("T0202\n", "T0203\n").Replace("X24.", "X24.5");
+        var changes = ProgramChanges.Find(Read(shaft), Read(changed)).ToDictionary(t => t.Name ?? "Program", t => t.Changes.Select(c => c.Text.English).ToList());
+        Assert.Contains("tool CNMG120408 PCLNR2525M12 → CNMG120404 PCLNR2525M12", changes["T1"]);
+        Assert.Contains("G96 S 180 → 220 m/min", changes["T1"]);
+        Assert.Contains("F 0.2 → 0.25", changes["T1"]);
+        Assert.Contains("largest Ø 24 → 24.5", changes["T2"]);
+        Assert.Contains("offset number 2 → 3", changes["T2"]);
+        Assert.All(ProgramChanges.Find(Read(shaft), Read(shaft)), t => Assert.Empty(t.Changes));
+        Assert.Contains(ProgramChanges.Find(Run("G0 X5"), Read(shaft))[0].Changes, c => c.Text.English == "turning here, milling there");
+    }
 }

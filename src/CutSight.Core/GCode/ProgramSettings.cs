@@ -58,6 +58,9 @@ public sealed class ProgramSettings
     /// <summary>Wire cutting speeds by condition, mm/min.</summary>
     public IReadOnlyDictionary<string, double> WireRates => _wireRates;
 
+    /// <summary>They are of a lathe program: X in a work offset is a diameter, as on the control.</summary>
+    public bool IsLathe => _lathe;
+
     /// <summary>Work offsets by code, as in <see cref="InterpreterOptions.WorkOffsets"/>.</summary>
     public IReadOnlyDictionary<int, Vec3> WorkOffsets => _workOffsets;
 
@@ -216,7 +219,7 @@ public sealed class ProgramSettings
             }
             if (tool.Holder is null && rest.Contains("HOLDER", StringComparison.OrdinalIgnoreCase))
             {
-                Refuse(line, text, "a holder is written with a diameter and a length for each step, from the tool up, e.g. HOLDER D32 L50 D50 L30");
+                Refuse(line, text, "a holder is written by its name, e.g. HOLDER BT40-ER32-70 (taper, ER / WELDON / HYDRO / SHRINK / ARBOR with the size, length from the spindle), or with a diameter and a length for each step, from the tool up, e.g. HOLDER D32 L50 D50 L30");
                 return;
             }
             Given(line, $"T{number}");
@@ -382,7 +385,12 @@ public sealed class ProgramSettings
             int code = numbered ? 1000 + p : int.Parse(Regex.Match(key, @"\d+").Value, CultureInfo.InvariantCulture);
             string name = numbered ? $"G54.1 P{p}" : $"G{code}";
             Given(line, name);
-            var offset = new Vec3(One('X') ?? 0, One('Y') ?? 0, One('Z') ?? 0);
+            if (_lathe && One('Y') is not null)
+            {
+                Refuse(line, text, "a work offset of a lathe takes X (a diameter) and Z, e.g. G55 X0 Z-100");
+                return;
+            }
+            var offset = _lathe ? Lathe.Point(One('Z') ?? 0, (One('X') ?? 0) / 2) : new Vec3(One('X') ?? 0, One('Y') ?? 0, One('Z') ?? 0);
             _workOffsets[code] = offset;
             Used(line, $"{name} at X{offset.X:0.###} Y{offset.Y:0.###} Z{offset.Z:0.###} mm");
         }

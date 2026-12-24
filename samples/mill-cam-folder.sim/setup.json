@@ -1,0 +1,75 @@
+{
+  "units": "mm",
+  "wcs_frames": {
+    "G54": {
+      "origin": [
+        -50.0,
+        -30.0,
+        20.0
+      ],
+      "x_axis": [
+        1.0,
+        0.0,
+        0.0
+      ],
+      "y_axis": [
+        0.0,
+        1.0,
+        0.0
+      ],
+      "z_axis": [
+        0.0,
+        0.0,
+        1.0
+      ],
+      "units": "mm"
+    }
+  },
+  "sim_bundle": {
+    "schema": "camcraft.sim-bundle.v1",
+    "units": "mm",
+    "frame": "setup",
+    "part": {
+      "file": "part.stl"
+    },
+    "analytic_stock": {
+      "shape": "rectangular",
+      "extents_mm": {
+        "min": [
+          -50.0,
+          -30.0,
+          0.0
+        ],
+        "max": [
+          50.0,
+          30.0,
+          21.0
+        ]
+      }
+    },
+    "workholding": [
+      {
+        "file": "workholding/01.stl",
+        "provenance": "job_setup_fixture"
+      },
+      {
+        "file": "workholding/02.stl",
+        "provenance": "job_setup_fixture"
+      }
+    ],
+    "plan": {
+      "operations": [
+        {
+          "name": "Face",
+          "tool_number": 1,
+          "file": "plan/01.cl"
+        },
+        {
+          "name": "Pocket",
+          "tool_number": 2,
+          "file": "plan/02.cl"
+        }
+      ]
+    }
+  }
+}

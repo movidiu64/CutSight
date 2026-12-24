@@ -1,4 +1,5 @@
 using CutSight.Core.Machining;
+using CutSight.Core.Parts;
 
 namespace CutSight.App.Rendering;
 
@@ -14,12 +15,18 @@ internal sealed partial class ToolpathRenderer
     /// <summary>The turned part shown now (null when hidden, or for a mill).</summary>
     public TurnedStock? Turned => _turned;
 
+    /// <summary>The comparison the turned part is coloured by; null for the colours of the operations.</summary>
+    public TurnedComparison? TurnedComparison { get; private set; }
+
     /// <summary>Shows a turned part (null hides it), whole or with a quarter cut away. The same one passed again is only drawn as it is by then.</summary>
-    public void SetTurned(TurnedStock? stock, bool cutAway)
+    /// <param name="comparison">Made with this part as it is now; null for the colours of the operations.</param>
+    public void SetTurned(TurnedStock? stock, bool cutAway, TurnedComparison? comparison = null, double tolerance = 0)
     {
-        if (ReferenceEquals(stock, _turned) && cutAway == _cutAway)
+        if (ReferenceEquals(stock, _turned) && cutAway == _cutAway && ReferenceEquals(comparison, TurnedComparison))
             return;
-        (_turned, _cutAway) = (stock, cutAway);
+        (_turned, _cutAway, TurnedComparison) = (stock, cutAway, comparison);
+        if (comparison is not null)
+            ComparisonTolerance = tolerance;
         MakeTurned();
     }
 
@@ -27,7 +34,9 @@ internal sealed partial class ToolpathRenderer
     {
         if (_turnedMesh is not null)
             _retiredTurned.Add(_turnedMesh); // freed in Render, where the GL context is current
-        _turnedMesh = _turned is null ? null : new TurnedMesh(_turned, Origin, _cutAway, ColourOf);
+        _turnedMesh = _turned is null ? null : new TurnedMesh(_turned, Origin, _cutAway, ColourOf,
+            TurnedComparison?.Faces.Select(f => (f.Face, f.Match == TurnedMatch.None ? StockColour
+                : StockMesh.CompareColour(f.Match switch { TurnedMatch.TooDeep => -Math.Max(f.Off, 1.001 * ComparisonTolerance), TurnedMatch.Left => Math.Max(f.Off, 1.001 * ComparisonTolerance), _ => 0 }, ComparisonTolerance))).ToList());
     }
 
     private Rgb ColourOf(int move) => move >= 0 && move < _moveOperations.Length ? _operationColours[_moveOperations[move]] : StockColour;

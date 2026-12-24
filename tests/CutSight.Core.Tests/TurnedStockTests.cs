@@ -91,6 +91,45 @@ public class TurnedStockTests
         Assert.Equal(20, At(run.Result, -3)[0].Outer, 1e-3); // between them the bar
     }
 
+    /// <summary>Where the roots of a thread cut down to Ø38 stand.</summary>
+    private static double[] Roots(TurnedStock stock) => [.. Enumerable.Range(1, stock.Slices - 2)
+        .Where(i => stock.RingsOf(i)[0].Outer < 19.3 && stock.RingsOf(i)[0].Outer <= stock.RingsOf(i - 1)[0].Outer && stock.RingsOf(i)[0].Outer < stock.RingsOf(i + 1)[0].Outer)
+        .Select(i => Math.Round(stock.ZOf(i), 1))];
+
+    [Theory]
+    [InlineData("G32 Z-20. F4. Q180000\n", false)]
+    [InlineData("X44.\nG92 X38. Z-20. F4. Q180000\n", false)]
+    [InlineData("G32 Z-20. F4. Q180.\n", true)] // an alarm on the control
+    public void A_thread_with_two_starts_has_the_second_between_the_first(string second, bool told)
+    {
+        const string first = "(T0404 THREAD 60DEG)\nT0404\nG97 S800 M3\nG0 X44. Z4.\nX38.\nG32 Z-20. F4.\nG0 X44.\nZ4.\n";
+        var one = Run(first);
+        Assert.Equal([-16, -12, -8, -4], Roots(one.Result).Where(z => z > -19));
+        var both = Run(first + "X38.\n" + second);
+        Assert.Equal([-14, -12, -10, -8, -6, -4, -2], Roots(both.Result).Where(z => z > -15)); // G92 goes out from Z-16 on
+        Assert.Equal(told, both.Toolpath.Diagnostics.Any(d => d.Text.English.Contains("thousandths of a degree")));
+    }
+
+    [Fact]
+    public void The_lead_of_G34_grows_with_every_turn()
+    {
+        const string program = "(T0404 THREAD 60DEG)\nT0404\nG97 S800 M3\nG0 X44. Z4.\nX38.\nG34 Z-20. F4. K0.4\nG0 X44.\n";
+        // After n turns 4 n + 0.2 n² from Z4.
+        var run = Run(program);
+        Assert.Equal([-15.2, -9.8, -4.8, -0.2], Roots(run.Result).Where(z => z > -19));
+        double turns = (Math.Sqrt(16 + 2 * 0.4 * 24) - 4) / 0.4;
+        Assert.Equal(800 * 24 / turns, run.Toolpath.Moves.Single(m => m.Turning is { IsThread: true }).Feed, 1e-6);
+        Assert.Contains(Interpreter.Run(program.Replace("K0.4", "K-0.4"), new InterpreterOptions { Dialect = Dialect.FanucLathe }).Diagnostics, d => d.Text.English.Contains("PS0313"));
+    }
+
+    [Fact]
+    public void Blocks_of_one_thread_go_on_where_the_spindle_is()
+    {
+        var run = Run("(T0404 THREAD 60DEG)\nT0404\nG97 S800 M3\nG0 X44. Z4.\nX38.\nG32 Z-7. F2.\nZ-20. F3.\nG0 X44.\n");
+        // Half a turn is left at Z-7: the first root of the longer lead stands 1.5 mm further.
+        Assert.Equal([-17.5, -14.5, -11.5, -8.5, -6, -4, -2], Roots(run.Result).Where(z => z > -19));
+    }
+
     [Fact]
     public void Rapids_through_the_material_are_told_and_those_along_it_are_not()
     {
@@ -238,5 +277,14 @@ public class TurnedStockTests
         var run = Run(Outside + "G0 X30. Z2.\nG1 Z-20. F0.2\nX44.\nG0 Z2.\n", Bar with { Bore = 10 });
         Assert.Equal("""{"z":-10,"material":[{"fromDiameter":10,"toDiameter":30}]}""", Measurements.Turned(run.Result, -10).ToJsonString());
         Assert.Contains("outside", Measurements.Turned(run.Result, 5).ToJsonString());
+    }
+
+    [Fact]
+    public void What_an_insert_has_beyond_the_axis_does_not_cut_the_other_wall()
+    {
+        // The far corner of this insert is 13 mm beyond the axis, in a hole of radius 6.
+        var run = Run("(T0202 ID DCMT11T304)\nT0202\nG97 S1000 M3\nG0 X11. Z2.\nZ-20.\nZ2.\n", Bar with { Bore = 12 });
+        Assert.Empty(run.Collisions);
+        Assert.DoesNotContain(true, run.Cuts);
     }
 }

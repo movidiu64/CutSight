@@ -91,8 +91,11 @@ public sealed record ToolDefinition(
     private static readonly Regex StickOutPattern = new(
         @"(?:\bSO|\bSTICK\s*-?\s*OUT|\bOL)\s*[=:\-]?\s*(\d+(?:\.\d*)?|\.\d+)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
 
+    private static readonly Regex ShankPattern = new(
+        @"\bSH\s*[=:]?\s*(\d+(?:\.\d*)?|\.\d+)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+
     private static readonly Regex HolderPattern = new(
-        @"\bHOLDER\s*[:=]?\s*((?:D\s*[\d.,]+\s*L\s*[\d.,]+\s*)+)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+        @"\bHOLDER\s*[:=]?\s*((?:D\s*[\d.,/]+\s*L\s*[\d.,]+\s*)+|(?:BT|SK|CAT|HSK)[A-Z\d.-]+\s*)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
 
     private static readonly Regex BallPattern = new(@"\bBALL|\bSPHER|\bSFERIC", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
     private static readonly Regex DrillPattern = new(@"\bDRILL|\bBURGHIU", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
@@ -100,6 +103,16 @@ public sealed record ToolDefinition(
 
     /// <summary>The holder; null for a generic collet chuck sized after the tool.</summary>
     public ToolHolder? Holder { get; init; }
+
+    /// <summary>Diameter of the shank above the flutes, mm; 0 when it is not given.</summary>
+    public double ShankDiameter { get; init; }
+
+    /// <summary>The shank as given, otherwise as the holder takes it, otherwise as thick as the tool cuts.</summary>
+    public double EffectiveShankDiameter => ShankDiameter > 0 ? ShankDiameter : Holder?.Standard?.Shank ?? Diameter;
+
+    /// <summary>The shank does not go into the holder that is named, or is too thin for it to hold.</summary>
+    public bool ShankDoesNotFit => Turning is null && Holder?.Standard is { Capacity: double most } standard
+        && (EffectiveShankDiameter > most + 1e-6 || (standard.Kind is HolderKind.Weldon or HolderKind.Shrink && EffectiveShankDiameter < most - 1e-6));
 
     /// <summary>Radius of the generic collet chuck's nut, mm (the holder widens to 1.6 × this 30 mm higher).</summary>
     private double GenericHolderRadius => Math.Max(Diameter * 1.8, 16) / 2;
@@ -115,8 +128,14 @@ public sealed record ToolDefinition(
             var cylinders = new List<(double Radius, double Bottom)>();
             foreach (var step in Holder.Steps)
             {
-                if (cylinders.Count == 0 || step.Diameter / 2 > cylinders[^1].Radius)
-                    cylinders.Add((step.Diameter / 2, bottom));
+                // A cone in slices, each as wide as its upper end: never narrower than the cone.
+                int slices = step.UpperDiameter > step.Diameter ? Math.Clamp((int)Math.Ceiling(step.UpperDiameter - step.Diameter), 1, 8) : 1;
+                for (int i = 0; i < slices; i++)
+                {
+                    double radius = (slices == 1 ? Math.Max(step.Diameter, step.UpperDiameter) : step.Diameter + (step.UpperDiameter - step.Diameter) * (i + 1) / slices) / 2;
+                    if (cylinders.Count == 0 || radius > cylinders[^1].Radius)
+                        cylinders.Add((radius, bottom + step.Length * i / slices));
+                }
                 bottom += step.Length;
             }
             return cylinders;
@@ -140,6 +159,7 @@ public sealed record ToolDefinition(
     };
 
     public double EffectiveFluteLength => Shape == ToolShape.Wire ? 1e9 : FluteLength > 0 ? FluteLength
+        : IsFaceMill ? Math.Min(2.5 * Diameter, StickOut > 0 ? StickOut : FaceMillHeight)
         : Math.Max(Math.Max(2.5 * Diameter, 3), IsTwistDrill ? UsualDrillFlutes(Diameter) : 0);
 
     /// <summary>A drill for holes: not a spot drill, chamfer mill or countersink, whose flutes are short.</summary>
@@ -166,7 +186,14 @@ public sealed record ToolDefinition(
         return DrillFlutes[^1].Flutes;
     }
 
-    public double EffectiveStickOut => Shape == ToolShape.Wire ? 1e9 : Math.Max(StickOut > 0 ? StickOut : 4 * Diameter, EffectiveFluteLength + 2);
+    public double EffectiveStickOut => Shape == ToolShape.Wire ? 1e9
+        : Math.Max(StickOut > 0 ? StickOut : IsFaceMill ? FaceMillHeight : 4 * Diameter, EffectiveFluteLength + (IsFaceMill ? 0 : 2));
+
+    /// <summary>It sits on an arbor: a body as wide as it cuts, without a shank.</summary>
+    private bool IsFaceMill => Holder?.Standard?.Kind == HolderKind.Arbor;
+
+    /// <summary>The usual height of a face mill (ISO 6462), mm.</summary>
+    private double FaceMillHeight => Diameter switch { < 71 => 40, < 115 => 50, _ => 63 };
 
     /// <summary>How far the wire is drawn above and below its program plane, mm.</summary>
     public const double WireReach = 40;
@@ -223,12 +250,15 @@ public sealed record ToolDefinition(
             comment.Trim(),
             shape != ToolShape.Drill ? 0
                 : chamfer ? ChamferAngle(comment)
-                : ParseNumber(AnglePattern, comment) ?? (spot ? DefaultSpotAngle : 0));
+                : ParseNumber(AnglePattern, comment) ?? (spot ? DefaultSpotAngle : 0))
+        {
+            ShankDiameter = (ParseNumber(ShankPattern, comment) ?? 0) * unitScale,
+        };
     }
 
     /// <summary>The lengths that are read from such a comment, where they stand in it.</summary>
     internal static IEnumerable<Capture> Sizes(string comment) =>
-        new[] { DiameterPattern, CornerRadiusPattern, FluteLengthPattern, StickOutPattern }
+        new[] { DiameterPattern, CornerRadiusPattern, FluteLengthPattern, StickOutPattern, ShankPattern }
             .Select(p => p.Match(comment)).Where(m => m.Success).Select(m => (Capture)m.Groups[1]).DistinctBy(c => c.Index);
 
     /// <summary>
@@ -260,7 +290,7 @@ public sealed record ToolDefinition(
         double r = Diameter / 2;
         double flute = EffectiveFluteLength;
         double stickOut = EffectiveStickOut;
-        double shank = r;
+        double shank = EffectiveShankDiameter / 2;
         var p = new List<ProfilePoint>();
         if (Shape == ToolShape.Wire)
         {
@@ -308,7 +338,7 @@ public sealed record ToolDefinition(
             foreach (var step in Holder.Steps)
             {
                 p.Add(new(step.Diameter / 2, z, ToolPart.Holder));
-                p.Add(new(step.Diameter / 2, z += step.Length, ToolPart.Holder));
+                p.Add(new(step.UpperDiameter / 2, z += step.Length, ToolPart.Holder));
             }
             p.Add(new(0, z, ToolPart.Holder));
             return p;

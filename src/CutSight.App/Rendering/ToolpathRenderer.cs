@@ -329,6 +329,7 @@ internal sealed partial class ToolpathRenderer : IDisposable
 
     public void SetComparison(StockReference? part, double tolerance)
     {
+        part?.Allow(tolerance);
         Comparison = part;
         ComparisonTolerance = tolerance;
         var map = _stockMap;

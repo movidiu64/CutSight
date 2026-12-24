@@ -112,7 +112,8 @@ public partial class ViewerControl
         {
             CompareTitle.Text = T($"Compare with {(_part is null ? OtherName : _partName)}");
             UpdateChanges();
-            UpdateComparison(_renderer.StockMap);
+            _turnedComparison = null; // its figures are written again
+            UpdateStockView();
         }
         _lastSent = null;
         _lastOperation = null;

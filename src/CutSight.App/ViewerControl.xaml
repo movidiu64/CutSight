@@ -1134,7 +1134,7 @@
                         </DockPanel>
                         <StackPanel Orientation="Horizontal" Margin="0,6,0,0">
                             <TextBlock Text="{l:T 'Tolerance ±'}" VerticalAlignment="Center" />
-                            <TextBox x:Name="CompareTolerance" Width="56" Margin="4,0" Text="0.05" VerticalAlignment="Center"
+                            <TextBox x:Name="CompareTolerance" Width="72" Margin="4,0" Text="0.05" VerticalAlignment="Center"
                                      LostFocus="CompareTolerance_Changed" KeyDown="CompareTolerance_KeyDown" />
                             <TextBlock x:Name="CompareUnit" Text="mm" VerticalAlignment="Center" />
                         </StackPanel>

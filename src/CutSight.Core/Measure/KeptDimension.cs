@@ -18,6 +18,12 @@ public sealed record KeptDimension(LocalText Name, Dimension Dimension, Toolpath
 
     public Nominal? Nominal { get; init; }
 
+    /// <summary>The time in the simulation when it was measured on a stock still being cut, as the clock shows it.</summary>
+    public string? Moment { get; init; }
+
+    /// <summary>Its name, with the moment when the stock was not finished yet.</summary>
+    public LocalText Title => Moment is null ? Name : $"{Name} at {Moment}";
+
     /// <summary>The program changed since and it could not be measured again.</summary>
     public bool Outdated { get; init; }
 

@@ -8,6 +8,7 @@ a new major version may need changes on your side, minor versions add features, 
 ### Added
 - Lathe programs, for Fanuc (G code systems A and B) and Haas. X is read and shown as a diameter, the view is that of the operator with Z to the right, and the time follows G96, G50 S and the feed per turn.
   - The cycles G70–G76 (roughing with pockets, facing, pattern, grooves, deep holes, threads), G90, G92, G94 and the drilling cycles, chamfers and rounds (`,C ,R`, I, K), lines given by their angle (`,A`), macros and subprograms.
+  - Threads with G32, G34 (a lead that changes), G92 and G76, also with several starts given by an angle (Q) or by the start point: every start has its own groove in the part.
   - G41 / G42 with the nose radius: the path of the tip is drawn beside the programmed one. The radius and the direction of the tip come from G10, from the code of the insert in the comment of the tool (`CNMG120408`), or from `(CUTSIGHT T1 CNMG120408)`. What is not said is worked out or assumed, and a message says so.
   - The part is cut from a round bar by the shape of each insert, drill, grooving and threading tool, with a colour for each operation, also during the simulation. **Section** cuts a quarter of it away, so that bores and the path are seen. The bar comes from Stock setup or from `(CUTSIGHT STOCK D50 Z-80 Z1)`, with `B20` for a hole, and is estimated without them. A click on the part gives its diameter there and goes to the line that cut it.
   - Messages when a rapid goes through the material, when the path goes down steeper than the back edge of the insert allows, when the holder of a drill touches the part and when the spindle stands still in the cut. A rapid is also checked for the way it takes when X and Z run each at its own speed, as on most lathes.
@@ -15,6 +16,7 @@ a new major version may need changes on your side, minor versions add features, 
   - The size of a shank or a boring bar and how far it stands out (`SH16 SO50` in the comment of the tool) are checked against the part, the chuck and the tailstock: a bar too thick for the hole, a bar or a grooving blade too short.
   - The tool is drawn with its insert, the head of its holder and its shank. The holder can be given by its code too (`CNMG120408 PCLNR2525M12`, `A16R-SCLCR09` for a boring bar): it sets the angle of the insert, and with it how steeply the contour can go down behind the nose. An insert that does not go into its holder, or that is set for facing and turns along the axis, is told.
   - **Measure** gives diameters: a cylinder has its Ø drawn across the part, a cone its angles. On the stock a cylinder, a face, a cone or a corner of the part is picked, and the distance between two of them.
+  - **Compare** works for turned parts too, with a model (STL, turned about Z) or with another program. It measures square to the surface, outside and inside, so grooves, undercuts and bores count, and gives the largest difference with its diameter and Z. The threads, which a model has as a plain cylinder, and the bar behind the part are left out. With another program the list of what changed speaks of inserts, diameters, G96 and offset numbers.
   - The setup sheet has the part in half section with the chuck and the tailstock, the inserts, the speeds with G96 and their limit, and the finished diameters with room for what you measure.
   - The control is found by itself, or chosen in the menu of the control. Driven tools with C and Y are left out with a message.
 - **Tools** (button in the bar, or the pencil of an operation): the tools for milling, turning and wire EDM in one place. The tools of the program, those you saved by name and common ones to start from are in a list; beside it the tool is drawn to scale while you change it.
@@ -22,6 +24,10 @@ a new major version may need changes on your side, minor versions add features, 
   - For milling: flat, ball, corner radius, drill, spot and chamfer, with flute length, stick-out and holder. For wire EDM: the wire and its gap on each side.
   - The code or the comment can be typed or pasted in one line too, and the fields and the drawing follow.
   - **Use in the program** writes it as a CUTSIGHT comment. A tool goes only into a program of its kind: no wire on a lathe, no insert on a mill. Your tool table is kept as it was.
+- **Tool holders for milling** by their standards: a taper (BT, SK, CAT, HSK), what holds the tool (ER collet, Weldon, hydraulic, shrink fit, face mill arbor), its size and the length from the spindle, picked in **Tools** or written as `HOLDER BT40-ER32-70`. The holder is drawn whole beside the tool, checked against the stock and the clamps, and the card gives the length from the spindle to the tip.
+  - A holder of your own may have cones: `HOLDER D32 L50 D50/63 L30`.
+  - `SH8` gives a shank that is not as thick as the tool cuts. A thicker one is checked against the edges of a slot or pocket, and one that does not go into its holder gets a warning.
+- **The folder of the CAM program**: a folder `NAME.sim` beside `NAME.nc` is taken over when the program is opened, with the part, the stock, the fixtures, the tools with their holders and the program zero, so that nothing has to be set by hand. [CamCraft](https://github.com/NeoTech/Camcraft) writes such a folder. `CUTSIGHT` comments win over it, and it wins over the settings of the viewer. A warning tells when the program and the folder no longer belong together. See [docs/cam-folder.md](docs/cam-folder.md).
 - **Machines** has lathes too, with one in use for turning: travel of the X and Z slides, largest diameter, spindle, rapids and control, and 19 templates of Haas, DN Solutions, DMG MORI and Mazak with the values that they publish. A lathe program that needs more gets a warning with its line. With G96 the spindle is taken no faster than the machine turns, also for the time.
 - Tools, Machines and Machine setup are pages of one window of their own, which stays open beside the program. You go from one to the other at its top, put in one tool after another, and it follows the program when that is changed. It opens where you left it.
 - A click on a surface of the cut stock goes to the line of the program that cut it, also in Notepad++, and names its tool: a floor, a wall, a hole, the wall that a wire leaves. A paused simulation goes back to the moment when the tool was there. On the blank it says that no move cut it. A click on a line of the path still goes to that line; lines behind a solid stock no longer take the click.
@@ -31,9 +37,14 @@ a new major version may need changes on your side, minor versions add features, 
 - A warning when the jaws of the vise stand beside the stock, or hold less than half of what they could: a wrong `C`.
 
 ### Changed
+- **Measure** on the stock while the simulation stands somewhere in the program gives the sizes of that moment, such as the diameter that roughing leaves. A dimension kept from it has the time beside its name, and what was picked goes away when the simulation moves on.
+- **Machine setup** shows only what a program of that kind takes: the wire for wire EDM, X as a diameter and Z for a lathe, whose offsets are written in the program.
 - The bar is in the order of the work: the program, then what it runs on (control, machines, tools, stock), the view, measuring, the panels, the settings. **Machines** and **Tools** have buttons there, and the menu of the control has only the controls.
 
 ### Fixed
+- The 3D view could stay black after Notepad++ had been minimised for long, until another program was shown. It is drawn again when the window is back.
+- In narrow fields, such as the tolerance of **Compare**, the button that clears the text covered the number while it was written.
+- **Compare** with a part: beside a round corner a few cells could be shown as cut too deep by the whole height of the wall, because the model has short straight lines there. At a wall the tolerance now counts to the side too.
 - Mirror and rotation together (G51.1 or G101 with G68) drew the figure turned to the wrong side: with one axis mirrored the rotation goes the other way (Fanuc B-64604EN §15.1). With scaling on (G51), the centre of G68 is scaled too.
 - Heidenhain: datum shift, mirror, rotation and scaling (cycles 7, 8, 10, 11; G54, G28, G73, G72) work on each other in the order they are programmed, as the manual says. A shift after a rotation goes along the turned axes, and a rotation after a mirror is mirrored too; before, the order was always the same.
 - A new work offset or G92 while the axes are turned, mirrored or scaled: an axis left out in the next block stays where the machine stands.
@@ -48,6 +59,10 @@ a new major version may need changes on your side, minor versions add features, 
 - Heidenhain ISO and Philips 432: blocks written without blanks (`N10G01X+Q2Y+Q3F200*`, `N50G98L1*`, `G28XY`) are read whole; with a Q parameter or a label in them they gave errors.
 - A G54 that a program sets only after its first moves gets a note: those moves are drawn as with the same offset, because the one from before is not known.
 - For AI programs: after another program had written a file that was open in Notepad++, `open_program` answered for the file, and the tools after it for the text in Notepad++. It now answers for the text that stays, and `status` says when the file on the disk is another one.
+- Heidenhain FK contours whose sizes are not enough, or allow more than one contour, are told more surely. Now and then a contour far from the part, or one with an arc of almost no size, was drawn without a word.
+- Heidenhain ISO in G18 and G19: G73 (cycle 10) turns in the working plane, not always in X and Y. Polar moves and arcs about a pole in Z/X or Y/Z (`I+0 K+0`) are right with G91 in the same block; before, an arc gave an error and a line went to a wrong point.
+- Wire EDM with leaning walls in several passes: once the waste was taken out, strips of it could stay beside the wall of the first pass, or a thin fin over the lead-in. Now the wall of the last pass is all that is left.
+- Wire EDM: between two leaning passes the wire comes back upright to the start hole. Before, its other end could be drawn far away from it where the two leads run nearly the same way.
 
 ## [0.6.0] - 2026-12-23
 

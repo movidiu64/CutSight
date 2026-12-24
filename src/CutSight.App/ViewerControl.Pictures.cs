@@ -25,6 +25,7 @@ public partial class ViewerControl
         try
         {
             Directory.CreateDirectory(folder);
+            file = file is null ? null : Path.GetFullPath(file);
             var viewer = new ViewerControl(file, new ViewerSettings { Temporary = true, Language = language, ShowStock = true });
             ((Panel)viewer.View.Parent).Children.Remove(viewer.View); // nothing is drawn in it here
             var window = new Window { Width = 1500, Height = 900, Content = viewer, WindowStartupLocation = WindowStartupLocation.CenterScreen };
@@ -34,6 +35,8 @@ public partial class ViewerControl
                 await viewer.TrySwitching(Path.GetDirectoryName(Path.GetFullPath(file))!);
             if (file is not null)
                 await viewer.TryComments(file, folder);
+            if (Core.Parts.CamJob.Beside(file) is not null)
+                await viewer.TryCamFolder(file!, folder);
             window.Close();
             await viewer.DisposeAsync();
             result = 0;
@@ -112,15 +115,24 @@ public partial class ViewerControl
             await Save(EditCard, "edit-" + tool.ToString().ToLowerInvariant());
         }
         EditCard.Close();
-        if (_stock is not null && !_toolpath.IsTurning && _path is { } own && _text is { } text)
+        if (_stock is not null && _path is { } own && _text is { } text)
         {
-            // Against a version of itself that cut higher and slower.
-            CompareWithProgram(own, Regex.Replace(Regex.Replace(text, @"(?<=\bF)(\d+)", m => (int.Parse(m.Value) + 1).ToString()), @"(?<=Z-)[1-9]", "1"), "another version");
+            // Against a version of itself that cut higher and slower; on a lathe, with another corner and speed.
+            CompareWithProgram(own, _toolpath.IsTurning ? text.Replace("X28. ", "X29. ").Replace("S260", "S240")
+                : Regex.Replace(Regex.Replace(text, @"(?<=\bF)(\d+)", m => (int.Parse(m.Value) + 1).ToString()), @"(?<=Z-)[1-9]", "1"), "another version");
             for (int i = 0; i < 200 && ChangesPanel.Visibility != Visibility.Visible; i++)
                 await Task.Delay(50);
             if (ChangesPanel.Visibility != Visibility.Visible)
                 throw new InvalidOperationException("what changed between two versions is not shown");
+            if (_toolpath.IsTurning && _renderer.TurnedComparison is not { TooDeep: > 0, Same: > 0 })
+                throw new InvalidOperationException("a turned part is not compared with that of another program");
             await Save(CompareCard, "card-compare");
+            if (CompareTolerance.Focus() && CompareTolerance.IsKeyboardFocusWithin)
+            {
+                await Save(CompareCard, "card-compare-typing");
+                if (CompareTolerance.Template.FindName("DeleteButton", CompareTolerance) is UIElement { IsVisible: true })
+                    throw new InvalidOperationException("the button that clears a field covers its number");
+            }
             CompareClose_Click(this, new RoutedEventArgs());
             (_otherPath, _otherText, _otherRun) = (null, null, null);
         }
@@ -220,6 +232,89 @@ public partial class ViewerControl
         }
     }
 
+    /// <summary>
+    /// A program with the folder of its CAM program beside it: what is taken over, over settings of the viewer that say something else, what a
+    /// comment does to it, and that nothing of it is left at the next program.
+    /// </summary>
+    private async Task TryCamFolder(string file, string folder)
+    {
+        void Check(bool good, string what)
+        {
+            if (!good)
+                throw new InvalidOperationException("the CAM folder: " + what + Environment.NewLine + string.Join(Environment.NewLine, AllMessages().Select(m => m.Message)));
+        }
+
+        string copy = Path.Combine(folder, Path.GetFileName(file)), beside = Core.Parts.CamJob.Beside(file)!, copied = Path.ChangeExtension(copy, ".sim");
+        foreach (string source in Directory.GetFiles(beside, "*", SearchOption.AllDirectories))
+        {
+            string target = Path.Combine(copied, Path.GetRelativePath(beside, source));
+            Directory.CreateDirectory(Path.GetDirectoryName(target)!);
+            File.Copy(source, target, overwrite: true);
+        }
+        File.Copy(file, copy, overwrite: true);
+        (_settings.StockManual, _settings.StockRound, _settings.StockFromStl, _settings.StockMin, _settings.StockMax) = (true, false, false, [0, 0, -5], [10, 10, 0]);
+        OpenProgram(copy);
+        await Read();
+        Check(Cam is { Part: not null, Stock: not null, Fixtures: > 0 } && _stock == Cam.Stock && ReferenceEquals(_fixture, Cam.Fixture) && ReferenceEquals(_part, Cam.Part), "it is not taken over");
+        Check(CompareButton.IsChecked != true && !AllMessages().Any(m => m.Severity != Core.GCode.DiagnosticSeverity.Info), "something is wrong with it");
+        Check(Cam!.Tools.All(t => _toolpath.Tools[t.Key].Holder == t.Value.Holder && InCam(t.Key)), "its tools are not used");
+        using (var json = System.Text.Json.JsonDocument.Parse("{}"))
+        {
+            var answer = await RunTool(new RemoteRequest(ViewerTools.Compare, json.RootElement.Clone()));
+            Check(!answer.Failed && CompareButton.IsChecked == true, "it is not compared with: " + answer.Text);
+            await File.WriteAllTextAsync(Path.Combine(folder, "compare.txt"), answer.Text);
+        }
+        await Picture(this, "viewer-cam");
+        await Picture(CompareCard, "card-compare-cam");
+        foreach (var (name, popup) in new[] { ("stock", StockPopup), ("fixture", FixturePopup) })
+        {
+            popup.IsOpen = true;
+            await Picture((FrameworkElement)popup.Child, $"card-{name}-cam");
+            popup.IsOpen = false;
+        }
+        OpenCompareMenu(CompareButton);
+        await Picture(_compareMenu, "menu-compare-cam");
+        _compareMenu.IsOpen = false;
+        OpenShop(ShopPage.Tools, Cam.Tools.Keys.Max());
+        await Picture(_shop, "card-tools-cam");
+        _shopWindow?.Close();
+
+        // Another stock typed in goes into the program, whose comment wins; the rest of the folder stays.
+        bool writes = _settings.WriteInProgram;
+        _settings.WriteInProgram = false;
+        StockPopup.IsOpen = true;
+        await Task.Delay(300);
+        Check(StockAutoRadio.IsChecked == true, "the stock is not shown as its own");
+        StockManualRadio.IsChecked = true;
+        FillStockFields(new StockBox(Cam.Stock!.Min, Cam.Stock.Max + new Vec3(0, 0, 1)));
+        StockApply_Click(this, new RoutedEventArgs());
+        await Read();
+        Check(_toolpath.Settings?.Stock is not null && CamStock is null && _stock?.Max.Z == Cam.Stock.Max.Z + 1 && _settings.StockMax is [10, 10, 0], "a stock typed in did not go into the program");
+        Check(CompareButton.IsChecked == true && ReferenceEquals(_part, Cam.Part) && CamFixture is not null, "the rest of it is gone after a change");
+        _settings.WriteInProgram = writes;
+
+        string alone = Path.Combine(folder, "alone.nc");
+        File.Copy(file, alone, overwrite: true);
+        OpenProgram(alone);
+        await Read();
+        Check(Cam is null && _part is null && CompareButton.IsChecked != true && StockIsManual && _fixture is null, "something of it is left at the next program");
+        _settings.StockManual = false;
+
+        async Task Read()
+        {
+            await Task.Delay(200);
+            for (int i = 0; i < 100 && (_parseCancel is not null || StockIsPending); i++)
+                await Task.Delay(100);
+        }
+
+        async Task Picture(FrameworkElement what, string name)
+        {
+            await Task.Delay(300);
+            what.UpdateLayout();
+            await File.WriteAllBytesAsync(Path.Combine(folder, name + ".png"), Png(PictureOf(what)));
+        }
+    }
+
     /// <summary>Apply in the cards on a copy of the program, without Notepad++: the values go into its file as comments and are read from there.</summary>
     private async Task TryComments(string file, string folder)
     {
@@ -249,6 +344,13 @@ public partial class ViewerControl
         if (lathe)
         {
             await TryLatheTool(folder, copy, Read);
+            OpenShop(ShopPage.Setup);
+            await Task.Delay(300);
+            (SetupCard.WorkX55.Text, SetupCard.WorkZ55.Text) = ("3", "-150");
+            SetupCard.Apply_Click(this, new RoutedEventArgs());
+            await Read();
+            if (_toolpath.Settings?.WorkOffsets.GetValueOrDefault(55) is not { X: 1.5, Z: -150 })
+                throw new InvalidOperationException("the work offset of a lathe is not in the program");
             return;
         }
         OpenShop(ShopPage.Setup);
@@ -330,6 +432,36 @@ public partial class ViewerControl
                     ToolCard.CodeBox.Text = text;
                     await save(_shop, "card-tools-" + name);
                 }
+            }
+            else if (program == ToolUse.Milling && use == ToolUse.Milling)
+            {
+                foreach (var (name, text) in new[] { ("collet", "D10 FL22 SO35 HOLDER BT40-ER32-70"), ("shrink", "D6 FL13 SO30 SH8 HOLDER HSK-A63-SHRINK8-80"), ("arbor", "D50 FL10 HOLDER SK40-ARBOR22-50"), ("steps", "D12 FL26 SO50 HOLDER D27/34 L45 D34 L20 D63 L26") })
+                {
+                    ToolCard.CodeBox.Text = "";
+                    ToolCard.CodeBox.Text = text;
+                    Check(ToolCard.HolderBox.IsVisible == (name == "steps") && ToolCard.GaugeBox.IsVisible == (name != "steps"), $"the fields of the holder in {text}");
+                    await save(_shop, "card-tools-" + name);
+                }
+                // Through all tapers and kinds by the lists, with a shank that must go in.
+                ToolCard.CodeBox.Text = "D10 FL22 SO35 SH12";
+                for (int i = 2; i < ToolCard.TaperList.Items.Count; i++)
+                {
+                    ToolCard.TaperList.SelectedIndex = i;
+                    for (int k = 0; k < ToolCard.KindList.Items.Count; k++)
+                    {
+                        ToolCard.KindList.SelectedIndex = k;
+                        Check(ToolCard.CodeBox.Text.Contains($"HOLDER {ToolCard.TaperList.SelectedItem}-", StringComparison.Ordinal) && ToolCard.ErrorText.Visibility != Visibility.Visible
+                            && SavedTool.Read(ToolUse.Milling, ToolCard.CodeBox.Text, _toolpath.InchUnits) is { ShankDoesNotFit: false, Holder.Standard: not null }, $"holder {i}, {k}: {ToolCard.CodeBox.Text}");
+                    }
+                }
+                ToolCard.GaugeBox.Text = "1";
+                Check(ToolCard.ErrorText.Visibility == Visibility.Visible, "a holder shorter than its flange");
+                ToolCard.GaugeBox.Text = "200";
+                Check(ToolCard.CodeBox.Text.EndsWith("-200", StringComparison.Ordinal) && ToolCard.ErrorText.Visibility != Visibility.Visible, "the length of a holder");
+                ToolCard.TaperList.SelectedIndex = 1;
+                Check(ToolCard.HolderBox.IsVisible && ToolCard.HolderBox.Text.Length > 0, "a holder made into steps");
+                ToolCard.TaperList.SelectedIndex = 0;
+                Check(!ToolCard.CodeBox.Text.Contains("HOLDER", StringComparison.Ordinal), "a holder taken off");
             }
             else if (use != program)
             {

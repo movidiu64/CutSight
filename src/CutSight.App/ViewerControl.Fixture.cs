@@ -33,18 +33,20 @@ public partial class ViewerControl
 
     private bool FixtureFromProgram => _toolpath.Settings?.Fixture.IsEmpty == false;
 
-    /// <summary>The vise and the clamps that hold for this program. On a wire machine only those that the program gives.</summary>
-    private SimpleFixture Clamping => FixtureFromProgram ? _toolpath.Settings!.Fixture : _toolpath.IsWireEdm ? SimpleFixture.None : OwnFixture;
+    /// <summary>The vise and the clamps that hold for this program. On a wire machine only those that the program gives, and none beside those of the CAM program.</summary>
+    private SimpleFixture Clamping => FixtureFromProgram ? _toolpath.Settings!.Fixture : _toolpath.IsWireEdm || CamFixture is not null ? SimpleFixture.None : OwnFixture;
 
     /// <summary>The STL that holds for this program: one with a fixture of its own needs no other.</summary>
-    private string? FixtureStlPath => FixtureFromProgram || _toolpath.IsTurning ? null : _settings.FixtureStl;
+    private string? FixtureStlPath => FixtureFromProgram || CamFixture is not null || _toolpath.IsTurning ? null : _settings.FixtureStl;
 
-    private bool HasFixture => !Clamping.IsEmpty || !string.IsNullOrEmpty(FixtureStlPath);
+    private bool HasFixture => CamFixture is not null || !Clamping.IsEmpty || !string.IsNullOrEmpty(FixtureStlPath);
 
     /// <summary>The fixture in a few words, or null without one.</summary>
     private string? FixtureText()
     {
         var parts = Clamping.Describe(_toolpath.InchUnits).Select(p => p.Local).ToList();
+        if (CamFixture is not null)
+            parts.Add(T($"{Cam!.Fixtures} {Cam.Fixtures:fixture|fixtures} from {Cam.Name}"));
         if (!string.IsNullOrEmpty(FixtureStlPath))
             parts.Add(Path.GetFileName(FixtureStlPath));
         return parts.Count > 0 ? string.Join(", ", parts) : null;
@@ -55,7 +57,8 @@ public partial class ViewerControl
         FixtureCard.Applied += fixture =>
         {
             FixturePopup.IsOpen = false;
-            bool write = WritesInProgram;
+            // The fixtures of the CAM program win over the settings of the viewer: others can only go into the program.
+            bool write = WritesInProgram || (CamFixture is not null && CanWrite && !fixture.IsEmpty);
             if (!write || fixture.IsEmpty) // none in the program: those set here would come back
             {
                 if (_toolpath.IsTurning)
@@ -107,7 +110,7 @@ public partial class ViewerControl
         _fixtureStock = _stock;
         LoadFixtureStl(FixtureStlPath);
         var clamping = Clamping;
-        _fixture = clamping.Mesh(_stock, _fixtureStl);
+        _fixture = CamFixture ?? clamping.Mesh(_stock, _fixtureStl);
         _renderer.SetFixture(_fixture);
         View.InvalidateVisual();
 

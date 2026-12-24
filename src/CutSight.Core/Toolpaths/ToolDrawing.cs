@@ -47,6 +47,11 @@ public sealed record ToolDrawing(IReadOnlyList<DrawingShape> Shapes, DrawingPoin
             if (side.Count > 1)
                 shapes.Add(new([.. side.Select(p => new DrawingPoint(p.Radius, p.Z)), .. side.AsEnumerable().Reverse().Where(p => p.Radius > 0).Select(p => new DrawingPoint(-p.Radius, p.Z))], part));
         }
+        if (tool.Holder is { } holder)
+        {
+            double widest = Math.Max(tool.Diameter / 2, holder.Steps.Max(s => Math.Max(s.Diameter, s.UpperDiameter)) / 2);
+            return new(shapes, new(-widest, 0), new(widest, tool.EffectiveStickOut + holder.Length));
+        }
         double top = tool.EffectiveStickOut, half = Math.Max(tool.Diameter / 2, shapes[0].Outline.Where(p => p.Y <= top + 1e-6).Select(p => p.X).DefaultIfEmpty(0).Max());
         return new(shapes, new(-half, 0), new(half, 1.15 * top));
     }

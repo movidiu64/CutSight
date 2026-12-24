@@ -88,6 +88,7 @@ public partial class ViewerControl
             StockCheck_Click(this, e);
         }
         _partTop = null;
+        _turnedReference = null;
         ForgetOtherPart();
         UpdateStockView();
     }
@@ -101,6 +102,8 @@ public partial class ViewerControl
         menu.Style = (Style)FindResource("BarMenuStyle");
         menu.PlacementTarget = at;
         menu.Items.Clear();
+        if (Cam is { Part: { } model } cam)
+            Add(T($"The part of {cam.Name}"), "IconPart", T("The model the program was made from, written by CAM"), cam.Folder, ReferenceEquals(_part, model), () => { UsePart(model, cam.Name, cam.Folder); StartComparing(); });
         Add(T("Part (STL)…"), "IconPart", T("The model, in program coordinates"), null, false, () => { if (OpenPart()) StartComparing(); });
         Add(T("Another program…"), "IconProgram", T("The stock it leaves"), null, false, () =>
         {
@@ -192,13 +195,23 @@ public partial class ViewerControl
     /// <summary>Reads the part to compare with, instead of the one or the program there was.</summary>
     private void LoadPart(string path)
     {
-        _part = StlMesh.Load(path);
-        _partName = Path.GetFileName(path);
+        // In the file it stands in the frame of the setup; the one taken over is at the zero of the program.
+        if (Cam is { Part: { } model } cam && SamePath(Path.GetFullPath(path), cam.PartFile))
+            UsePart(model, cam.Name, cam.Folder);
+        else
+            UsePart(StlMesh.Load(path), Path.GetFileName(path), path);
+    }
+
+    private void UsePart(StlMesh part, string name, string tip)
+    {
+        _part = part;
+        _partName = name;
         _partTop = null;
+        _turnedReference = null;
         _otherPath = null;
         _otherRun = null;
         CompareTitle.Text = T($"Compare with {_partName}");
-        CompareTitle.ToolTip = path;
+        CompareTitle.ToolTip = tip;
     }
 
     private void CompareClose_Click(object sender, RoutedEventArgs e)
@@ -232,6 +245,8 @@ public partial class ViewerControl
         _otherPart = null;
         _otherProblem = null;
         _otherToolpath = null;
+        if (_part is null)
+            _turnedReference = null;
         UpdateChanges();
     }
 
@@ -245,24 +260,29 @@ public partial class ViewerControl
         var (_, seen, seenAt) = _programs.FirstOrDefault(p => SamePath(p.Path, path));
         var previous = _otherRun;
         var version = _otherText;
+        bool lathe = _toolpath.IsTurning;
         try
         {
-            var (toolpath, run) = await Task.Run(() =>
+            var (toolpath, run, turned) = await Task.Run(() =>
             {
                 // As last shown (perhaps not saved yet), unless the file was written since.
                 bool fromFile = seen is null || (File.Exists(path) && File.GetLastWriteTimeUtc(path) > seenAt);
                 var read = Interpreter.Run(version ?? (fromFile ? File.ReadAllText(path) : seen!), options);
-                return (read, MaterialSimulation.Run(read, stock, cells, cancel.Token, previous));
+                return read.IsTurning != lathe ? (read, null, null)
+                    : lathe ? (read, null, TurnedReference.Of(TurnedSimulation.Run(read, stock, cancel.Token).Result))
+                    : (read, MaterialSimulation.Run(read, stock, cells, cancel.Token, previous), (TurnedReference?)null);
             }, cancel.Token);
             if (cancel.IsCancellationRequested)
                 return;
             _otherRun = run;
             _otherToolpath = toolpath;
-            _otherPart = new ProgramPart(run.Result);
+            _otherPart = run is null ? null : new ProgramPart(run.Result);
+            _turnedReference = turned;
             foreach (var at in _piecesOut)
                 TakeOutOfOther(at);
             int errors = toolpath.Diagnostics.Count(d => d.Severity == DiagnosticSeverity.Error);
-            _otherProblem = toolpath.Moves.Count == 0 ? (LocalText)"There are no moves in it."
+            _otherProblem = toolpath.IsTurning != lathe ? lathe ? (LocalText)"It is not a program for a lathe." : (LocalText)"It is a program for a lathe."
+                : toolpath.Moves.Count == 0 ? (LocalText)"There are no moves in it."
                 : errors > 0 ? (LocalText)$"It has {errors} {errors:error|errors}: open it to see them." : null;
         }
         catch (OperationCanceledException)
@@ -307,6 +327,90 @@ public partial class ViewerControl
         _compareClock.Restart();
     }
 
+    private TurnedReference? _turnedReference;
+    private TurnedComparison? _turnedComparison;
+    private (TurnedStock Stock, int Version, TurnedReference With, double Tolerance) _turnedCompared;
+
+    /// <summary>The comparison of the turned part shown; while it plays, made again only a few times a second.</summary>
+    private TurnedComparison? CompareTurned(TurnedStock? shown)
+    {
+        var with = CompareButton.IsChecked == true && shown is not null ? TurnedReferenceFor(shown) : null;
+        if (with is null || shown is null)
+            return _turnedComparison = null;
+        double tolerance = CompareToleranceMm();
+        var now = (shown, shown.Version, with, tolerance);
+        if (_turnedComparison is not null && (_turnedCompared == now
+            || (_playing && ReferenceEquals(_turnedCompared.Stock, shown) && ReferenceEquals(_turnedCompared.With, with) && _compareClock.ElapsedMilliseconds < 100)))
+            return _turnedComparison;
+        _turnedCompared = now;
+        _turnedComparison = with.Compare(shown, tolerance, LeftOutOf(with));
+        ShowComparison(_turnedComparison, with, tolerance);
+        _compareClock.Restart();
+        return _turnedComparison;
+    }
+
+    /// <summary>A model has a plain cylinder where a thread is.</summary>
+    private Func<int, bool>? LeftOutOf(TurnedReference with)
+    {
+        var moves = _toolpath.Moves;
+        return with.IsPart ? by => by >= 0 && by < moves.Count && moves[by].Turning is { IsThread: true } : null;
+    }
+
+    private TurnedReference? TurnedReferenceFor(TurnedStock shown)
+    {
+        if (_part is not null)
+        {
+            if (_turnedReference?.Fits(shown) != true)
+                _turnedReference = TurnedReference.Of(_part, shown);
+            if (_turnedReference.IsThere)
+                return _turnedReference;
+            CompareFigures.Visibility = Visibility.Collapsed;
+            CompareNote.Text = T("The part is not in the bar. It is turned about Z, with its zero where the program has it.");
+            return null;
+        }
+        if (_otherPath is null)
+            return null;
+        if (_turnedReference is not null)
+            return _turnedReference.Fits(shown) ? _turnedReference : null;
+        CutOther(shown.Bar);
+        return null;
+    }
+
+    private void ShowComparison(TurnedComparison s, TurnedReference with, double tolerance)
+    {
+        double unit = _toolpath.InchUnits ? 25.4 : 1;
+        string name = _toolpath.InchUnits ? "in" : "mm";
+        string Most(double off, TurnPoint? at) => at is not { } p ? ""
+            : " " + T($"(max {off / unit:0.###} {name} at Ø{2 * p.R / unit:0.##} Z{p.Z / unit:0.##})");
+        CompareUnit.Text = name;
+        CompareOk.Text = Share(s.Same, s.Surface, with.IsPart ? T("in tolerance") : T("the same"));
+        CompareGouge.Text = Share(s.TooDeep, s.Surface, with.IsPart ? T("gouged") : T("cut deeper here")) + Most(s.Deepest, s.DeepestAt);
+        CompareLeft.Text = Share(s.Left, s.Surface, with.IsPart ? T("left") : T("left higher here")) + Most(s.Most, s.MostAt);
+        CompareFigures.Visibility = Visibility.Visible;
+        CompareNote.Text = with.IsPart
+            ? T("Measured square to the surface, outside and inside: the part in program coordinates, turned about Z. Threads and the bar behind the part are not compared.")
+                + (with.IsRound ? "" : " " + T("The part is not the same all round: its largest circle is compared, as a lathe leaves it."))
+            : T($"The part of this program against the one {OtherName} leaves, both cut from this program's bar with the same zero, measured square to the surface.")
+                + (_otherProblem is null ? "" : $" {OtherName}: {_otherProblem.Local}");
+    }
+
+    private static string Share(double part, double whole, string what)
+    {
+        double percent = whole <= 0 ? 0 : 100 * part / whole;
+        return string.Format(CultureInfo.InvariantCulture, part > 0 && percent < 0.05 ? "< 0.1 % {1}" : "{0:0.#} % {1}", percent, what);
+    }
+
+    /// <summary>Cuts the other program if that is not done yet, and says so.</summary>
+    private void CutOther(StockBox stock)
+    {
+        if (_otherPath is null)
+            return;
+        if (_otherProblem is null && _otherCancel is null)
+            RunOther(_otherPath, stock);
+        CompareFigures.Visibility = Visibility.Collapsed;
+        CompareNote.Text = _otherProblem?.Local ?? T($"Cutting the stock with {OtherName}…");
+    }
+
     private StockReference? ReferenceFor(Heightmap shown)
     {
         if (_part is not null)
@@ -322,18 +426,7 @@ public partial class ViewerControl
             return null;
         if (_otherPart is not null)
             return _otherPart.Other.Stock == shown.Stock && _otherPart.Nx == shown.Nx && _otherPart.Ny == shown.Ny ? _otherPart : null;
-        if (_otherProblem is null)
-        {
-            if (_otherCancel is null)
-                RunOther(_otherPath, shown.Stock);
-            CompareFigures.Visibility = Visibility.Collapsed;
-            CompareNote.Text = T($"Cutting the stock with {OtherName}…");
-        }
-        else
-        {
-            CompareFigures.Visibility = Visibility.Collapsed;
-            CompareNote.Text = _otherProblem.Local;
-        }
+        CutOther(shown.Stock);
         return null;
     }
 
@@ -343,15 +436,13 @@ public partial class ViewerControl
         bool program = with is ProgramPart;
         double unit = _toolpath.InchUnits ? 25.4 : 1;
         string name = _toolpath.InchUnits ? "in" : "mm";
-        double Percent(int n) => s.Cells == 0 ? 0 : 100.0 * n / s.Cells;
         string Most(double depth, (double X, double Y)? at) => at is not var (x, y) ? ""
             : " " + T($"(max {depth / unit:0.###} {name} at X{x / unit:0.##} Y{y / unit:0.##})");
-        string Share(int n, string what) => string.Format(CultureInfo.InvariantCulture, n > 0 && Percent(n) < 0.05 ? "< 0.1 % {1}" : "{0:0.#} % {1}", Percent(n), what);
 
         CompareUnit.Text = name;
-        CompareOk.Text = Share(s.InTolerance, program ? T("the same") : T("in tolerance"));
-        CompareGouge.Text = Share(s.Gouged, program ? T("cut deeper here") : T("gouged")) + Most(s.DeepestGouge, s.GougeAt);
-        CompareLeft.Text = Share(s.Left, program ? T("left higher here") : T("left")) + Most(s.MostLeft, s.LeftAt);
+        CompareOk.Text = Share(s.InTolerance, s.Cells, program ? T("the same") : T("in tolerance"));
+        CompareGouge.Text = Share(s.Gouged, s.Cells, program ? T("cut deeper here") : T("gouged")) + Most(s.DeepestGouge, s.GougeAt);
+        CompareLeft.Text = Share(s.Left, s.Cells, program ? T("left higher here") : T("left")) + Most(s.MostLeft, s.LeftAt);
         CompareFigures.Visibility = Visibility.Visible;
         CompareNote.Text = program
             ? T($"The stock of this program against the one {OtherName} leaves, both cut from this program's stock with the same zero. Walls are compared to within a grid cell ({shown.Cell / unit:0.###} {name}).")
@@ -374,7 +465,7 @@ public partial class ViewerControl
         IReadOnlyList<ToolChanges> changes;
         try
         {
-            changes = await Task.Run(() => ProgramChanges.Find(before, now, fixture is null ? null : FixtureClearance.Find(before, fixture), passes));
+            changes = await Task.Run(() => ProgramChanges.Find(before, now, fixture is null || now.IsTurning ? null : FixtureClearance.Find(before, fixture), passes));
         }
         catch (Exception ex) when (ex is ArgumentException or InvalidOperationException)
         {

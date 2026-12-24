@@ -12,7 +12,16 @@ public static class CutCheck
     /// <param name="run">The finished run of the stock.</param>
     /// <param name="estimatedStock">The stock is a guess: a first operation above it may well be facing.</param>
     public static IReadOnlyList<Diagnostic> Find(StockRun run, bool estimatedStock) =>
-        run.Toolpath.IsWireEdm ? [] : [.. Spindle(run), .. Lengths(run), .. Heights(run, estimatedStock)];
+        run.Toolpath.IsWireEdm ? [] : [.. Spindle(run), .. Lengths(run), .. Heights(run, estimatedStock), .. Shanks(run.Toolpath)];
+
+    /// <summary>A shank that the holder named for its tool cannot take.</summary>
+    internal static IEnumerable<Diagnostic> Shanks(Toolpath path) =>
+        path.Operations.Where(o => path.Tools.GetValueOrDefault(o.Tool) is { ShankDoesNotFit: true }).DistinctBy(o => o.Tool).Select(o =>
+        {
+            var tool = path.Tools[o.Tool];
+            return new Diagnostic(path.Moves[o.FirstMove].Line, DiagnosticSeverity.Warning,
+                $"T{o.Tool}: a shank of Ø{tool.EffectiveShankDiameter:0.###} mm does not go into the holder {tool.Holder}. SH gives the shank of a tool when it is not as thick as the tool cuts.", DiagnosticKind.Check);
+        });
 
     /// <summary>Only what is about the spindle.</summary>
     internal static IReadOnlyList<Diagnostic> Spindle(StockRun run)

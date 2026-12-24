@@ -53,6 +53,13 @@ public sealed class TurnedStock
         (_low, _high) = (new double[_rings.Length], new double[_rings.Length]);
     }
 
+    /// <summary>Other material in the slices of the same bar.</summary>
+    internal TurnedStock(TurnedStock like, TurnedRing[][] rings) : this(like)
+    {
+        _rings = rings;
+        Array.Fill(_lastBy, -1);
+    }
+
     public StockBox Bar { get; }
 
     /// <summary>From one slice to the next, mm.</summary>
@@ -119,12 +126,14 @@ public sealed class TurnedStock
             }
         }
 
+        // What an insert has beyond the axis does not cut there, unless all of it works on that side.
+        bool oneSide = !turns && shape.Max(p => p.R) > 1e-6;
         double deepest = 0;
         int touched = 0;
         for (int i = first; i <= last; i++)
         {
             double low = _low[i] + smallerBy, high = _high[i] - smallerBy;
-            if (high <= low)
+            if (high <= low || (oneSide && high <= 0))
                 continue;
             (low, high) = low >= 0 ? (low, high) : high <= 0 ? (-high, -low) : (0, turns ? Math.Max(-low, high) : high);
             double taken = remove ? Remove(i, (float)low, (float)high, by) : Covered(i, low, high);

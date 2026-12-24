@@ -387,13 +387,14 @@ internal static class TurningCycles
     }
 
     /// <summary>The depths of the cuts of G76 from the crest: Δd √n, at least <paramref name="least"/> deeper each time, then the finishing cuts.</summary>
-    public static List<double> ThreadDepths(double height, double first, double least, double finish, int finishes)
+    /// <param name="evenly">Every cut goes as much deeper as the first one.</param>
+    public static List<double> ThreadDepths(double height, double first, double least, double finish, int finishes, bool evenly = false)
     {
         var depths = new List<double>();
         double rough = height - finish, at = 0;
         for (int n = 1; at < rough - Eps && n < 1000; n++)
         {
-            at = Math.Min(rough, Math.Max(first * Math.Sqrt(n), at + least));
+            at = Math.Min(rough, Math.Max(first * (evenly ? n : Math.Sqrt(n)), at + least));
             depths.Add(at);
         }
         for (int i = 0; i < finishes; i++)

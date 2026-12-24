@@ -6,13 +6,26 @@ namespace CutSight.Core.Toolpaths;
 /// <param name="SurfaceSpeed">G96: the cutting speed in m/min that the spindle keeps; 0 with a fixed speed (G97).</param>
 /// <param name="MaxSpeed">The spindle speed that G96 does not go over (G50 S), rpm; null when the program sets none.</param>
 /// <param name="FeedPerTurn">The feed in mm per revolution (G99); 0 when it is per minute (G98).</param>
-/// <param name="Lead">On a threading move: the lead, mm; 0 elsewhere.</param>
+/// <param name="Lead">On a threading move: the lead along the axis with the longer way, mm; 0 elsewhere.</param>
 /// <param name="Offset">The offset number of the T word in force.</param>
 /// <param name="Tip">The direction of the tip for the nose radius (0–9, as on the control), when the program says it.</param>
 /// <param name="MachineSpeed">The highest spindle speed of the machine, rpm; null when it is not known.</param>
 public sealed record TurningMotion(double SurfaceSpeed, double? MaxSpeed, double FeedPerTurn, double Lead, int Offset, int? Tip = null, double? MachineSpeed = null)
 {
     public bool IsThread => Lead > 0;
+
+    /// <summary>How much the lead grows with each turn (G34 K), mm; less than zero when it gets shorter.</summary>
+    public double LeadChange { get; init; }
+
+    /// <summary>How far the spindle has turned past its mark when the thread begins (Q), degrees: the starts of a thread with several.</summary>
+    public double StartAngle { get; init; }
+
+    /// <summary>The turns that a thread takes over a way along its axis.</summary>
+    public double TurnsOver(double way) => way <= 0 || Lead <= 0 ? 0 : LeadChange == 0 ? way / Lead
+        : (Math.Sqrt(Math.Max(0, Lead * Lead + 2 * LeadChange * way)) - Lead) / LeadChange;
+
+    /// <summary>The way along the axis after some turns.</summary>
+    public double WayAfter(double turns) => Lead * turns + LeadChange * turns * turns / 2;
 }
 
 /// <summary>
@@ -78,4 +91,7 @@ public static class Lathe
         }
         return motion.FeedPerTurn / turns;
     }
+
+    /// <summary>How far a move goes along the axis with the longer way, on which a thread has its lead.</summary>
+    public static double LongerWay(Vec3 start, Vec3 end) => Math.Max(Math.Abs(end.Z - start.Z), Math.Abs(end.X - start.X));
 }

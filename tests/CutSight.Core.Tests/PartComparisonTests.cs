@@ -78,6 +78,38 @@ public class PartComparisonTests
         Assert.Equal(0, top.Deviation(map, map.Nx / 2, map.Ny / 2), 3);
     }
 
+    [Theory] // The boss of 20 x 20 with a wall that is off to the side: the tolerance counts there too, not the depth of the wall.
+    [InlineData(0.04, false)]
+    [InlineData(-0.04, false)]
+    [InlineData(0.12, true)]
+    [InlineData(-0.12, true)]
+    public void A_wall_is_off_when_it_is_farther_away_than_the_tolerance(double off, bool told)
+    {
+        var part = StlMesh.Read(Encoding.ASCII.GetBytes(Ascii()));
+        string x = (30 + 3 + off).ToString(System.Globalization.CultureInfo.InvariantCulture);
+        var tp = Interpreter.Run(string.Join("\n", "(T1 D6 FLAT)", "T1 M6", $"G0 X{x} Y-5. Z5.", "G1 Z-5. F500", "Y45."));
+        var (map, _) = MaterialSimulation.RunAll(tp, new StockBox(new Vec3(28, 12, -10), new Vec3(32, 16, 0)), 201);
+        var summary = PartTop.Build(part, map).Compare(map, 0.05);
+        Assert.Equal(told && off < 0, summary.Gouged > 0);
+        Assert.Equal(told && off > 0, summary.Left > 0);
+    }
+
+    [Fact] // On a slope the height is measured as before: its cells do not hide behind their neighbours.
+    public void A_slope_is_measured_by_its_height()
+    {
+        var part = StlMesh.Read(Encoding.ASCII.GetBytes(Slope()));
+        var map = new Heightmap(new StockBox(new Vec3(0, 0, -10), new Vec3(10, 10, 5)), 100);
+        var top = PartTop.Build(part, map);
+        double before = top.Deviation(map, 30, 50);
+        top.Allow(0.05);
+        Assert.Equal(before, top.Deviation(map, 30, 50), 6);
+
+        static string Slope() => "solid s\n"
+            + "facet normal 0 0 1\n outer loop\n vertex 0 0 0\n vertex 10 0 -10\n vertex 10 10 -10\n endloop\nendfacet\n"
+            + "facet normal 0 0 1\n outer loop\n vertex 0 0 0\n vertex 10 10 -10\n vertex 0 10 0\n endloop\nendfacet\n"
+            + "endsolid s\n";
+    }
+
     [Fact]
     public void Stock_can_be_a_mesh()
     {

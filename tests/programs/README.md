@@ -45,11 +45,22 @@ the others is seen.
 | `RandomProgramTests` | Lines, arcs, helices, contours with G41 / G42, holes, subprograms and loops; shifted, turned, mirrored and scaled, one or all together in the order of each control. Wire contours in one or two passes, upright, leaning, and with a shape of its own on each face |
 | `RandomPocketTests` | Pockets, slots, studs and outlines of any shape with islands, cut into the stock: nothing past the drawing, nothing left where the cutter reaches |
 | `RandomTiltTests` | Planes tilted in the ways of each control: moves, compensation and cycles in them, and a pocket in the stock |
+| `RandomPlaneTests` | The parts of the first row in G18 and G19, with G41 / G42 where the control has them there |
+| `RandomWireStockTests` | What the wire leaves of the stock, at three heights: the wall of the drawing, upright, leaning or from one shape to another, in one or two passes, before and after the waste is taken out |
+| `RandomWireCornerTests` | Corners of a leaning wire, sharp, with R or as a cone, on both faces of the part |
+| `RandomThreadTests`, `RandomTrochoidTests` | Heidenhain's milled threads (G262–G265, G267): all turns on one screw. Its trochoidal slots (cycle 275), in ISO and Klartext |
+| `RandomFkTests` | Free contours (FK) of which only some sizes are written: the contour is found, or it is told that the data allow others or are not enough |
+| `RandomFormulaTests` | Heidenhain contours by formula: circles and rectangles put together with `\|`, `&`, `\` and `^`, cut into the stock |
+| `RandomTurnTests` | Turned contours, outside and in a bore, roughed with G71, G72 or G73 and finished with G70, with G41 / G42, in mm, inches and G code system B |
+| `RandomTurnCycleTests` | The simple cycles of a lathe: G90, G92 and G94, G74, G75, G76, drilling |
+| `RandomLatheProgramTests` | Lathe programs without cycles: arcs, angles, corners, threads, loops, zeros, and the time that every move takes, also with G96 |
+| `RandomInsertTests` | What inserts of any shape and holder leave on a slope, and when their back edge cuts |
+| `RandomTurnCollisionTests` | Inserts, bars, blades and drills that run anywhere through the bar, the chuck and the tailstock: what is cut and what is hit |
 
 When a part fails, the message has its number, what is wrong and the whole program: save it and look at it with
-`tools/inspect.cs`. After a change to the interpreter, raise `Parts` or `Pockets` for one run. What only one control has is not in
-there and needs a program of its own above. Not made at random yet: compensation in G18 / G19, corner styles of a taper, thread
-and trochoidal cycles, the stock that a wire leaves.
+`tools/inspect.cs`. After a change to the interpreter, raise the count at the top of a test (`Parts`,
+`Pockets`, `WireStocks`, `TurnedParts` …) for one run. What only one control has is in there where the table says so; the rest needs a program of
+its own above. Not made at random yet: driven tools of a lathe, which are not simulated.
 
 ## Is it Core or the viewer?
 

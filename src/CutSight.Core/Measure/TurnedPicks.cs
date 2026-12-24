@@ -13,8 +13,13 @@ public sealed class TurnedPicks(TurnedStock stock, Toolpath path)
 
     private readonly IReadOnlyList<TurnedFace> _faces = new TurnedSurface(stock).Faces;
 
+    private readonly int _version = stock.Version;
+
     /// <summary>The part these picks are on.</summary>
     public TurnedStock Stock => stock;
+
+    /// <summary>Whether they are of this part as it is now: while simulating it is cut on and stays the same object.</summary>
+    public bool AreOf(TurnedStock part) => ReferenceEquals(stock, part) && part.Version == _version;
 
     /// <summary>The surface at a place; null when none is within <paramref name="reach"/> mm.</summary>
     public PathPick? At(double z, double radius, double reach = double.PositiveInfinity)
