@@ -26,8 +26,10 @@ Cât simularea stă undeva în program, semifabricatul se măsoară cum este în
 
 **Compară** colorează piesa terminată față de:
 
-- **o piesă (STL)**, în coordonatele programului: în toleranță, tăiat prea mult sau material rămas, cu toleranța aleasă de tine;
+- **o piesă (STEP sau STL)**, în coordonatele programului: în toleranță, tăiat prea mult sau material rămas, cu toleranța aleasă de tine;
 - **alt program**, dintr-un fișier sau din filele pe care le-ai avut deschise: la fel, tăiat mai adânc aici sau rămas mai sus aici.
+
+Fiecare program își păstrează comparația lui: pe alt tab este oprită, iar când te întorci apare din nou.
 
 **În afara toleranței** arată locurile, cele mai rele primele. **Locul următor** trece de la unul la altul: este marcat în vedere și se alege linia care l-a tăiat.
 
@@ -36,6 +38,16 @@ Cu alt program, pagina arată și **ce s-a schimbat la fiecare sculă**, înaint
 Primești și locul celei mai mari diferențe. O piesă frezată se compară de sus, deci subtăierile nu se văd; una [strunjită](../turning/) perpendicular pe suprafață, la exterior și la interior.
 
 <Image src={compare} alt="Două programe comparate: un canal este albastru fiindcă celălalt program îl taie mai adânc" />
+
+### Modele din CAD
+
+Dă fișierul STEP (`.step`, `.stp`) așa cum iese din CAD, sau un STL în milimetri. Modelul trebuie să stea acolo unde îl taie programul: zero al lui este zero al programului, cu Z în sus.
+
+Cele mai multe fișiere STEP durează o clipă. Un ansamblu mare poate dura un minut sau mai mult, iar **Oprește** îl întrerupe: atunci exportă doar piesa. Un fișier care nu s-a schimbat apare imediat data viitoare. Dacă ceva din fișier nu s-a putut citi, pagina spune câte corpuri sau fețe lipsesc, ca un gol din model să nu pară o greșeală a programului.
+
+Fișierele STEP sunt citite cu [solidcore](https://github.com/tangency-labs/solidcraft), nucleul 3D open source al lui SolidCraft. Nimic din model nu pleacă din calculatorul tău.
+
+Ca să încerci, deschide `guide-plate.nc` din [exemple](https://github.com/movidiu64/CutSight/tree/main/samples) și compară-l cu `guide-plate.step` de lângă el.
 
 ## Fișa de reglaj
 

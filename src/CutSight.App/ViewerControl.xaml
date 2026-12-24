@@ -429,7 +429,7 @@
                                 <TextBlock Text="{l:T 'Measure'}" Style="{StaticResource BarCaption}" />
                             </StackPanel>
                         </ToggleButton>
-                        <ToggleButton x:Name="CompareButton" Style="{StaticResource BarToggle}" Click="CompareButton_Click" ToolTip="{l:T 'Compare the stock with the part (STL) or with the stock another program leaves'}">
+                        <ToggleButton x:Name="CompareButton" Style="{StaticResource BarToggle}" Click="CompareButton_Click" ToolTip="{l:T 'Compare the stock with the part (STEP, STL) or with the stock another program leaves'}">
                             <StackPanel>
                                 <TextBlock Text="&#xE81E;" Style="{StaticResource BarGlyph}" />
                                 <TextBlock Text="{l:T 'Compare'}" Style="{StaticResource BarCaption}" />
@@ -565,6 +565,16 @@
                         </StackPanel>
                     </Border>
                 </Popup>
+
+                <!-- A STEP file takes a while: it is read in the background. -->
+                <Border x:Name="ModelBusy" HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="10,10,10,64" Visibility="Collapsed"
+                        CornerRadius="8" Background="#F2181C24" BorderBrush="#4FC3F7" BorderThickness="1" Padding="12,8">
+                    <StackPanel Orientation="Horizontal">
+                        <ProgressBar IsIndeterminate="True" Width="60" VerticalAlignment="Center" Margin="0,0,10,0" />
+                        <TextBlock x:Name="ModelBusyText" VerticalAlignment="Center" MaxWidth="320" TextTrimming="CharacterEllipsis" />
+                        <Button Content="{l:T 'Stop'}" Click="StopModel_Click" Margin="12,0,0,0" Padding="10,2" />
+                    </StackPanel>
+                </Border>
 
                 <!-- Hidden, the panel on the right leaves a small button with what is wrong or still to be filled in. -->
                 <Button x:Name="InfoPill" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="10" Visibility="Collapsed" Click="FoldInfo_Click" Cursor="Hand">

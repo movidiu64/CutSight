@@ -12,7 +12,8 @@ O simulare fără erori nu dovedește că un program este sigur. Verifică-l la 
 - **Corecțiile ținute în mașină nu se cunosc.** Originile se pot da în **Setări mașină** sau în program; contează doar diferențele dintre ele.
 - **Timpii nu au accelerări** și nici durata schimbării sculei pe mașina ta.
 - **Încă fără 5 axe**; planurile înclinate (3+2) merg. La strung, al doilea arbore este lăsat deoparte.
-- **Compararea și semifabricatul din STL** văd o piesă frezată doar de sus. O piesă strunjită se compară peste tot, în afară de filete.
+- **Compararea și semifabricatul dintr-un model** văd o piesă frezată doar de sus. O piesă strunjită se compară peste tot, în afară de filete.
+- **Nu orice fișier STEP se citește întreg.** Fețele stricate în fișier sau corpurile făcute doar din suprafețe pot lipsi; CutSight o spune lângă rezultat.
 - **Unele coduri sunt lăsate deoparte sau simplificate.** Fiecare primește un mesaj în program, iar [tabelul comenzii](../../controls/) spune ce se face cu el.
 
 ## Încă neverificate cu un manual

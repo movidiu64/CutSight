@@ -43,6 +43,8 @@ public partial class ViewerControl
                 await viewer.TryDriven(Path.Combine(Path.GetDirectoryName(file)!, "turn-driven-tools-fanuc.nc"), folder);
             if (Core.Parts.CamJob.Beside(file) is not null)
                 await viewer.TryCamFolder(file!, folder);
+            if (file is not null && File.Exists(Path.ChangeExtension(file, ".step")) && File.Exists(Core.Parts.StepFile.Converter))
+                await viewer.TryStep(file, Path.ChangeExtension(file, ".step"), folder);
             window.Close();
             await viewer.DisposeAsync();
             result = 0;
@@ -361,6 +363,82 @@ public partial class ViewerControl
             await Task.Delay(300);
             what.UpdateLayout();
             await File.WriteAllBytesAsync(Path.Combine(folder, name + ".png"), Png(PictureOf(what)));
+        }
+    }
+
+    /// <summary>A program compared with the STEP file of its part beside it, and that file as the stock and the fixture of the settings.</summary>
+    private async Task TryStep(string file, string step, string folder)
+    {
+        void Check(bool good, string what)
+        {
+            if (!good)
+                throw new InvalidOperationException("the STEP file: " + what);
+        }
+
+        Core.Parts.StepFile.Folder = Path.Combine(folder, "step"); // not from an earlier run
+        OpenProgram(file);
+        await Read();
+        var reading = PrepareModel(step);
+        Check(ModelBusy.Visibility == Visibility.Visible, "nothing says that it is being read");
+        await Save("model-busy");
+        var problems = await reading;
+        Check(problems is { Count: 0 } && ModelBusy.Visibility != Visibility.Visible, "it is not read whole");
+        LoadPart(step, problems!);
+        StartComparing();
+        for (int i = 0; i < 200 && CompareFigures.Visibility != Visibility.Visible; i++)
+            await Task.Delay(50);
+        for (int i = 0; i < 100 && _placesTimer.IsEnabled; i++)
+            await Task.Delay(50);
+        Check(_renderer.StockMap is { } map && _renderer.Comparison?.Compare(map, CompareToleranceMm()) is { Gouged: 0, Left: 0, InTolerance: > 0 }, "the program does not make its part: " + CompareGouge.Text + " " + CompareLeft.Text);
+        await Save("compare-step");
+
+        // Another program has a comparison of its own; this one is there again when its program is.
+        string other = Path.Combine(folder, "other.nc");
+        File.Copy(file, other, overwrite: true);
+        OpenProgram(other);
+        await Read();
+        Check(CompareButton.IsChecked != true && _part is null && _side != SidePageKind.Compare && _renderer.Comparison is null, "the next program is compared with it too");
+        await Save("compare-other-program");
+        CompareWithProgram(file);
+        for (int i = 0; i < 200 && _otherPart is null; i++)
+            await Task.Delay(50);
+        OpenProgram(file);
+        await Read();
+        Check(CompareButton.IsChecked == true && _part is not null && _otherPath is null && _side == SidePageKind.Compare && _renderer.Comparison is not null && CompareTitle.Text.Contains(".step", StringComparison.Ordinal),
+            "it is not compared again when its program is shown again");
+        OpenProgram(other);
+        await Read();
+        Check(CompareButton.IsChecked == true && _part is null && SamePath(_otherPath, file), "the other program lost its comparison");
+        StopComparing();
+        OpenProgram(file);
+        await Read();
+        StopComparing();
+
+        // Not read yet, as after a start with it in the settings: it comes by itself.
+        Core.Parts.StepFile.Folder = Path.Combine(folder, "step-again");
+        string alone = Path.Combine(folder, "step.nc");
+        await File.WriteAllTextAsync(alone, string.Join('\n', (await File.ReadAllLinesAsync(file)).Where(l => !l.Contains("CUTSIGHT STOCK", StringComparison.Ordinal))));
+        var before = (_settings.StockManual, _settings.StockFromStl, _settings.StockStl);
+        (_settings.StockManual, _settings.StockFromStl, _settings.StockStl) = (true, true, step);
+        OpenProgram(alone);
+        await Read();
+        for (int i = 0; i < 200 && (_modelsRead.Count > 0 || StockIsPending || _stock is not { Shape: StockShape.Mesh }); i++)
+            await Task.Delay(50);
+        Check(_stock is { Shape: StockShape.Mesh }, "it is not taken as the stock");
+        (_settings.StockManual, _settings.StockFromStl, _settings.StockStl) = before;
+
+        async Task Read()
+        {
+            await Task.Delay(200);
+            for (int i = 0; i < 100 && (_parseCancel is not null || StockIsPending); i++)
+                await Task.Delay(100);
+        }
+
+        async Task Save(string name)
+        {
+            await Task.Delay(300);
+            UpdateLayout();
+            await File.WriteAllBytesAsync(Path.Combine(folder, name + ".png"), Png(PictureOf(this)));
         }
     }
 

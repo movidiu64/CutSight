@@ -4262,8 +4262,8 @@ msgstr "Rotund"
 msgid "A round bar with its axis along Z"
 msgstr "O bară rotundă cu axa pe Z"
 
-msgid "From an STL"
-msgstr "Din STL"
+msgid "From a model"
+msgstr "Dintr-un model"
 
 msgid "A casting, or the part from the operation before; in program coordinates. Its top, seen from above, is the material."
 msgstr "O piesă turnată, sau piesa de la operația dinainte, în coordonatele programului. Materialul este ce se vede de sus."
@@ -4367,8 +4367,8 @@ msgstr "Dispozitivele din {0}, scris de CAM lângă program"
 msgid "The fixture as a whole, in program coordinates"
 msgstr "Tot dispozitivul, în coordonatele programului"
 
-msgid "An STL has no place in a comment: written in the program, the vise and the clamps hold instead of it."
-msgstr "Un STL nu încape într-un comentariu: scrise în program, menghina și bridele îi iau locul."
+msgid "A model has no place in a comment: written in the program, the vise and the clamps hold instead of it."
+msgstr "Un model nu are loc într-un comentariu: scrise în program, menghina și bridele țin locul lui."
 
 msgid "The fixtures from {0}, which CAM wrote beside the program. They go with the sides of the stock."
 msgstr "Dispozitivele din {0}, scris de CAM lângă program. Se mută odată cu laturile semifabricatului."
@@ -4799,8 +4799,8 @@ msgstr "Semifabricat"
 msgid "{0} (estimated)"
 msgstr "{0} (estimat)"
 
-msgid "{0}, from an STL"
-msgstr "{0}, din STL"
+msgid "{0}, from a model"
+msgstr "{0}, dintr-un model"
 
 msgid "Program zero"
 msgstr "Zero program"
@@ -5050,6 +5050,38 @@ msgstr "{0} {1:bridă|bride|de bride}"
 
 msgid "Klartext is written by the control itself: its spacing stays."
 msgstr "Klartext este scris chiar de comandă: spațiile rămân cum sunt."
+
+# ---- StepFile.cs
+
+msgid "The converter for STEP files gave an answer that could not be read."
+msgstr "Convertorul pentru fișiere STEP a dat un răspuns care nu a putut fi citit."
+
+msgid "{0} is missing beside the viewer. Install CutSight again."
+msgstr "{0} lipsește de lângă CutSight. Instalează CutSight din nou."
+
+msgid "The converter for STEP files did not start."
+msgstr "Convertorul pentru fișiere STEP nu a pornit."
+
+msgid "It takes more than {0:0} minutes. Export only the part, or an STL."
+msgstr "Durează mai mult de {0:0} minute. Exportă numai piesa, sau un STL."
+
+msgid "The converter for STEP files stopped."
+msgstr "Convertorul pentru fișiere STEP s-a oprit."
+
+msgid "The converter for STEP files did not start: {0}"
+msgstr "Convertorul pentru fișiere STEP nu a pornit: {0}"
+
+msgid "{0} {1:body|bodies} of the STEP file could not be read and {2:is|are} missing."
+msgstr "{0} {1:corp|corpuri|de corpuri} din fișierul STEP nu {1:a putut fi citit|au putut fi citite|au putut fi citite} și {2:lipsește|lipsesc|lipsesc}."
+
+msgid "{0} {1:face|faces} of the STEP file could not be read and {2:is|are} missing: there is a gap in the model."
+msgstr "{0} {1:față|fețe|de fețe} din fișierul STEP nu {1:a putut fi citită|au putut fi citite|au putut fi citite} și {2:lipsește|lipsesc|lipsesc}: modelul are un gol acolo."
+
+msgid "{0} {1:body|bodies} of the STEP file {2:is|are} not closed: surfaces, not a solid."
+msgstr "{0} {1:corp|corpuri|de corpuri} din fișierul STEP nu {2:este închis|sunt închise|sunt închise}: sunt suprafețe, nu un solid."
+
+msgid "The STEP file does not say its unit clearly: its sizes were taken as millimetres."
+msgstr "Fișierul STEP nu spune clar unitatea: cotele au fost luate ca milimetri."
 
 # ---- StockMeasure.cs
 
@@ -5944,8 +5976,8 @@ msgstr "Piesa din {0}"
 msgid "The model the program was made from, written by CAM"
 msgstr "Modelul după care s-a făcut programul, scris de CAM"
 
-msgid "Part (STL)…"
-msgstr "Piesă (STL)…"
+msgid "Part (STEP, STL)…"
+msgstr "Piesă (STEP, STL)…"
 
 msgid "The model, in program coordinates"
 msgstr "Modelul, în coordonatele programului"
@@ -6176,6 +6208,9 @@ msgstr "T{0}: coada sculei intră în dispozitiv, {1:0.##} mm adâncime."
 msgid "T{0}: the holder runs into the fixture, {1:0.##} mm deep."
 msgstr "T{0}: suportul sculei intră în dispozitiv, {1:0.##} mm adâncime."
 
+msgid "The fixture {0} is not checked: {1}"
+msgstr "Dispozitivul {0} nu este verificat: {1}"
+
 msgid "The fixture {0} could not be read: {1}"
 msgstr "Dispozitivul {0} nu a putut fi citit: {1}"
 
@@ -6252,6 +6287,23 @@ msgstr "Mașina {0}"
 
 msgid "Machine {0}: {1} {2}"
 msgstr "Mașina {0}: {1} {2}"
+
+# ---- ViewerControl.Models.cs
+
+msgid "Models"
+msgstr "Modele"
+
+msgid "All files"
+msgstr "Toate fișierele"
+
+msgid "Reading {0}…"
+msgstr "Se citește {0}…"
+
+msgid "It is still being read."
+msgstr "Încă se citește."
+
+msgid "Reading it was stopped."
+msgstr "Citirea lui a fost oprită."
 
 # ---- ViewerControl.Passes.cs
 
@@ -6512,17 +6564,20 @@ msgstr "Tot semifabricatul din program ({0} × {1} × {2} {3})"
 msgid "No way was found that keeps it clear. Move it by hand, or change the program."
 msgstr "Nu s-a găsit un loc liber. Mută-o cu mâna, sau schimbă programul."
 
-msgid "The stock of {0} is used, and an STL cannot be written into the program. Take the folder away to use another STL."
-msgstr "Se folosește semifabricatul din {0}, iar un STL nu se poate scrie în program. Mută folderul de lângă program ca să folosești alt STL."
+msgid "The stock of {0} is used, and a model cannot be written into the program. Take the folder away to use another one."
+msgstr "Se folosește semifabricatul din {0}, iar un model nu poate fi scris în program. Ia folderul de acolo ca să folosești altul."
 
-msgid "Stock (STL)"
-msgstr "Semifabricat (STL)"
+msgid "Stock (STEP, STL)"
+msgstr "Semifabricat (STEP, STL)"
 
-msgid "Fixture (STL)"
-msgstr "Dispozitiv (STL)"
+msgid "Fixture (STEP, STL)"
+msgstr "Dispozitiv (STEP, STL)"
 
-msgid "This STL could not be read as a stock."
-msgstr "Acest STL nu a putut fi citit ca semifabricat."
+msgid "{0} could not be read: {1}"
+msgstr "{0} nu a putut fi citit: {1}"
+
+msgid "This model could not be read as a stock."
+msgstr "Acest model nu a putut fi citit ca semifabricat."
 
 msgid "What differs from {0} can only stand in the program, and it cannot be written into now."
 msgstr "Ce este altfel decât în {0} poate sta doar în program, iar acum nu se poate scrie în el."
@@ -6965,8 +7020,8 @@ msgstr "Măsoară geometria programată sau semifabricatul (D)"
 msgid "Measure"
 msgstr "Măsoară"
 
-msgid "Compare the stock with the part (STL) or with the stock another program leaves"
-msgstr "Compară semifabricatul cu piesa (STL) sau cu cel lăsat de alt program"
+msgid "Compare the stock with the part (STEP, STL) or with the stock another program leaves"
+msgstr "Compară semifabricatul cu piesa (STEP, STL) sau cu ce lasă alt program"
 
 msgid "Take out a piece cut free (a slug, a part off a profile): click it on the stock. It stays out until you put it back."
 msgstr "Scoate o bucată tăiată complet (un deșeu, o piesă de pe un profil): clic pe ea. Rămâne scoasă până o pui la loc."
@@ -7255,8 +7310,8 @@ msgstr "la Z {0}"
 msgid "Open on the sides: no pocket size here."
 msgstr "Deschis pe laturi: aici nu există mărime de buzunar."
 
-msgid "An STL is a part, stock or fixture: load it with Compare, or in the stock setup."
-msgstr "Un STL este o piesă, un semifabricat sau un dispozitiv: încarcă-l din Compară sau din setarea semifabricatului."
+msgid "A model is a part, stock or fixture: load it with Compare, or in Setup."
+msgstr "Un model este piesă, semifabricat sau dispozitiv: încarcă-l din Compară sau din Pregătire."
 
 msgid "CutSight"
 msgstr "CutSight"
@@ -7285,9 +7340,6 @@ msgstr "T{0}: materialul trece cu {1:0.##} mm peste tăiș, coada sculei freacă
 msgid "T{0}: the holder hits the material, {1:0.##} mm deep{2}."
 msgstr "T{0}: suportul lovește materialul, {1:0.##} mm adâncime{2}."
 
-msgid "All files"
-msgstr "Toate fișierele"
-
 msgid "Notepad++ document exceeds the 64 MiB sync limit. No program simulated."
 msgstr "Documentul din Notepad++ depășește limita de 64 MiB. Niciun program simulat."
 
@@ -7300,8 +7352,8 @@ msgstr "Traseul este la nivelul de sus al semifabricatului, Z{0} {1}, sau peste 
 msgid "from {0}"
 msgstr "din {0}"
 
-msgid "STL {0}"
-msgstr "STL {0}"
+msgid "model {0}"
+msgstr "modelul {0}"
 
 msgid "set"
 msgstr "dat"

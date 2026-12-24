@@ -169,7 +169,13 @@ public partial class ViewerControl
             return;
         try
         {
-            _fixtureStl = StlMesh.Load(path);
+            if (!ModelIsReady(path, out var why))
+            {
+                _fixtureLoaded = default; // looked at again when it is there
+                _fixtureStlError = new Diagnostic(0, DiagnosticSeverity.Warning, $"The fixture {Path.GetFileName(path)} is not checked: {why}");
+                return;
+            }
+            _fixtureStl = ModelFile.Load(path);
         }
         catch (Exception ex) when (ex is IOException or FormatException or UnauthorizedAccessException or ArgumentException)
         {

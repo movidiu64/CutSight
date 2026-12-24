@@ -38,13 +38,13 @@ Order: 3-axis milling first, then wire EDM in 2 and 4 axes, then turning. Small 
 
 ## F3 – Material removal (3-axis)
 
-- ✅ Stock box (from the program's blank, estimated, or set by hand) and round bar along Z. STL stock (its top from above), fixture as STL. Still to do: bar along X/Y (4th axis).
+- ✅ Stock box (from the program's blank, estimated, or set by hand) and round bar along Z. Stock from a model, STL or STEP (its top from above), fixture from a model too. Still to do: bar along X/Y (4th axis).
 - ✅ Heightmap (Z-map) stock, cut by the tool's swept profile; GPU mesh updated incrementally.
 - ✅ Checks: rapid into material, shank above the flutes (drills without a length: DIN 338 / 345), holder touching the stock, tool and holder against the fixture.
 
 ## F4 – Compare with the part
 
-- ✅ Load the part (STL). Still to do: STEP, read and turned into triangles by [solidcore](https://github.com/tangency-labs/solidcraft/tree/main/solidcore) (the open-source 3D kernel of SolidCraft, Apache 2.0, in Rust) in a small converter of its own. First its sizes and volumes are checked on real files.
+- ✅ Load the part (STL or STEP). STEP is turned into triangles by [solidcore](https://github.com/tangency-labs/solidcraft/tree/main/solidcore) (the open-source 3D kernel of SolidCraft, Apache 2.0, in Rust) in a [small converter of its own](../src/CutSight.Step/README.md). Still to do: place the model on the zero of the program.
 - ✅ Part, stock, fixtures, tools and zero from the [folder of the CAM program](cam-folder.md) (the sim job of CamCraft). Still to do: turned setups, drills by their shape.
 - ✅ Simulated stock against the part from above (Z-map): gouge / in tolerance / material left, with a user tolerance. Still to do: undercuts and side walls.
 - ✅ A turned part against a model or another program, square to its surface: outside, bores, grooves and undercuts.
@@ -171,7 +171,7 @@ wire leaning with taper in the stock, comparison with an STL part, error / warni
 - ✅ Click on a machined surface → the line and tool that made it.
 - · Time heatmap; geometry search (all Ø12
   holes, all R5 arcs).
-- · STEP import, after 0.7 (with solidcore, see F4).
+- ✅ STEP models for the part, the stock and the fixture (with solidcore, see F4).
 
 ## Later
 
