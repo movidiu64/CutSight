@@ -4001,11 +4001,11 @@ msgstr "menghină pe X, fața de sus a bacurilor la Z{0:0.###} mm, late de {1:0.
 msgid "vise along Y, top of the jaws Z{0:0.###} mm, {1:0.###} mm wide"
 msgstr "menghină pe Y, fața de sus a bacurilor la Z{0:0.###} mm, late de {1:0.###} mm"
 
-msgid "the chuck of a rotary table needs D (its diameter) and X (the end of its jaws); L is how far the jaws stand out of it, J their diameter, and RIGHT when it holds the end towards +X, e.g. CHUCK D160 X-110 L30 J110"
-msgstr "universalul unei mese rotative are nevoie de D (diametrul lui) și X (capătul bacurilor); L este cât ies bacurile din el, J diametrul lor, iar RIGHT se scrie când prinde capătul dinspre +X, de exemplu CHUCK D160 X-110 L30 J110"
+msgid "the chuck of a rotary table needs D (its diameter) and X (the end of its jaws); L is how far the jaws stand out of it, J their diameter, W the thickness of its body, and RIGHT when it holds the end towards +X, e.g. CHUCK D160 X-110 L30 J110"
+msgstr "universalul unei mese rotative are nevoie de D (diametrul lui) și X (capătul bacurilor); L este cât ies bacurile din el, J diametrul lor, W grosimea corpului, iar RIGHT se scrie când prinde capătul dinspre +X, de exemplu CHUCK D160 X-110 L30 J110"
 
-msgid "a chuck needs D (its diameter) and Z (the end of its jaws); L is how far the jaws stand out of it and J their diameter, e.g. CHUCK D160 Z-70 L30 J110"
-msgstr "universalul are nevoie de D (diametrul lui) și Z (capătul bacurilor); L este cât ies bacurile din el, iar J diametrul lor, de exemplu CHUCK D160 Z-70 L30 J110"
+msgid "a chuck needs D (its diameter) and Z (the end of its jaws); L is how far the jaws stand out of it, J their diameter and W the thickness of its body, e.g. CHUCK D160 Z-70 L30 J110"
+msgstr "universalul are nevoie de D (diametrul lui) și Z (capătul bacurilor); L este cât ies bacurile din el, J diametrul lor, iar W grosimea corpului, de exemplu CHUCK D160 Z-70 L30 J110"
 
 msgid "chuck Ø{0:0.###} mm on the rotary table, at the right, its jaws end at X{1:0.###} mm"
 msgstr "universal Ø{0:0.###} mm pe masa rotativă, în dreapta, cu bacurile până la X{1:0.###} mm"
@@ -4592,6 +4592,9 @@ msgstr "În dreapta"
 
 msgid "Chuck Ø"
 msgstr "Universal Ø"
+
+msgid "Thickness of its body"
+msgstr "Grosimea corpului"
 
 msgid "Jaws stand out"
 msgstr "Ieșire bacuri"

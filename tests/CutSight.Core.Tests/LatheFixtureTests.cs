@@ -30,6 +30,7 @@ public class LatheFixtureTests
     [InlineData("CHUCK D160 Z-70")]
     [InlineData("CHUCK D160 Z-70 L30")]
     [InlineData("CHUCK D160 Z-70 L30 J110")]
+    [InlineData("CHUCK D163.5 Z-70 L28 J96 W72.5")]
     [InlineData("TAILSTOCK D60 Z0 L35")]
     public void They_are_read_from_a_comment_and_written_back(string setting)
     {

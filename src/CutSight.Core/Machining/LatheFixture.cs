@@ -17,7 +17,13 @@ public sealed record Chuck(double Diameter, double Face, double? JawLength = nul
     /// <summary>One along X holds the end of the bar at the right, towards +X; otherwise the one at the left.</summary>
     public bool AtRight { get; init; }
 
-    public bool IsValid => double.IsFinite(Face) && Diameter > 0 && JawLength is not <= 0 && JawDiameter is not <= 0 && (JawDiameter is null || JawLength is not null);
+    /// <summary>How thick the body behind the jaws is; null: it is drawn and checked as <see cref="UsualBody"/>.</summary>
+    public double? Body { get; init; }
+
+    /// <summary>A body that nobody measured, mm.</summary>
+    public const double UsualBody = 60;
+
+    public bool IsValid => double.IsFinite(Face) && Diameter > 0 && Body is not <= 0 && JawLength is not <= 0 && JawDiameter is not <= 0 && (JawDiameter is null || JawLength is not null);
 }
 
 /// <summary>A tailstock whose centre stands in the face of the part. Sizes in mm.</summary>
@@ -32,8 +38,8 @@ public sealed record Tailstock(double Rest, double Diameter, double Length)
 /// <summary>What holds the part on a lathe, as round pieces about the spindle: a convex outline each, drawn all round or in three jaws.</summary>
 internal static class LatheFixture
 {
-    /// <summary>How much of a chuck and a tailstock is drawn behind what matters.</summary>
-    internal const double Behind = 60;
+    /// <summary>How much of a tailstock is drawn behind what matters.</summary>
+    private const double Behind = 60;
 
     /// <summary>How deep the point stands in its centre hole: assumed, and only for its drawing and the narrow end of the point.</summary>
     private const double InCentreHole = 4;
@@ -53,7 +59,7 @@ internal static class LatheFixture
             if (chuck.JawLength is not null && jaws > hole)
                 pieces.Add(new(Ring(from, chuck.Face, hole, jaws), true, false));
             if (body > hole)
-                pieces.Add(new(Ring(from - Behind, from, hole, body), false, false));
+                pieces.Add(new(Ring(from - (chuck.Body ?? Chuck.UsualBody), from, hole, body), false, false));
         }
         if (fixture.Tailstock is { IsValid: true } tail)
         {

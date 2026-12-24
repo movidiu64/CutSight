@@ -169,6 +169,9 @@ internal sealed class ViewerSettings
     /// <summary>The fixture of a milling program (its full path, upper case) that is not written in it. It holds one part, so no other program has it.</summary>
     public Dictionary<string, FixtureOfFile>? FixtureByFile { get; set; }
 
+    /// <summary>The chuck of a rotary table that was set last. It holds on no program by itself: a new one begins with its sizes.</summary>
+    public Chuck? TableChuck { get; set; }
+
     /// <summary>The chuck and the tailstock of the lathe.</summary>
     public Chuck? Chuck { get; set; }
     public Tailstock? Tailstock { get; set; }

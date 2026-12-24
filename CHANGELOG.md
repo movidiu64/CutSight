@@ -11,7 +11,7 @@ a new major version may need changes on your side, minor versions add features, 
   - A block or a round bar is cut from all sides, also from below: flats, pockets, holes, grooves and cams round a shaft. A table that turns while the tool is still too low is a rapid through the material, with its line.
   - `(CUTSIGHT STOCK D50 X-120 X0)` is a bar lying along X. In **Setup** a round stock can stand along Z or lie along X, with its length and diameter pulled in the view. Without a stock one is estimated round the axis: a bar, or a block when it is only cut from its four sides.
   - `(CUTSIGHT ROTARY Y0 Z-25)` says where the axis of the table is. Without it Y0 Z0 is assumed, and A90 brings the front of the part up; a message says so. `REVERSED` is for a table that turns the other way.
-  - **The chuck of the table** holds the bar: **Setup** → **Fixture** → **Chuck**, or `(CUTSIGHT CHUCK D160 X-110 L30 J110)`. It is drawn at the end of the bar, at the left or with `RIGHT` at the right, and turns with it. A cutter, shank or holder that runs into it is told at any angle of the table, and **Pull the bar out** finds where it is free.
+  - **The chuck of the table** holds the bar: **Setup** → **Fixture** → **Chuck**, or `(CUTSIGHT CHUCK D160 X-110 L30 J110)`. It is drawn at the end of the bar, at the left or with `RIGHT` at the right, and turns with it. A cutter, shank or holder that runs into it is told at any angle of the table, and **Pull the bar out** finds where it is free. A chuck that was set once gives its sizes to the next program that is held in one.
   - **Measure** takes each side as it was programmed, with X, Y and Z at that angle. The travel of the machine is checked with the table turned.
   - Not simulated yet, with a message: G107 (a contour wrapped round a cylinder by the control), B and C.
   - Two new samples: [a shaft](samples/mill-4axis-bar-haas.nc) with flats, a screw groove, a cam and holes, and [a block](samples/mill-4axis-block-haas.nc) cut from four sides and on its edges.
@@ -27,6 +27,7 @@ a new major version may need changes on your side, minor versions add features, 
 - With **Write it in the program** unticked, a tool set over one that the program describes is kept for this program alone.
 - In **Tools**, Enter in a field no longer puts the tool into the program: only **Use in the program** does.
 
+- The diameter of a **chuck** can be typed as it was measured, on a lathe and on a rotary table, beside the usual sizes. The thickness of its body too: `W55` in the comment, 60 mm without it.
 - In **Setup**, the note that the program has its own stock or fixture shows only on the step that it is about.
 
 ### Fixed

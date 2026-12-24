@@ -99,7 +99,8 @@ public sealed record SetupDraft(StockSource Source, StockBox? Stock)
     /// <summary>
     /// The chuck of a rotary table to begin with: at the end of the stock where the cuts leave more room, 30 mm of it in the jaws, or as much as is free there.
     /// </summary>
-    public static Chuck NewTableChuck(StockBox stock, Toolpath path)
+    /// <param name="usual">The chuck that was set last: its body and its jaws are taken, for it is the same on every program. How far the jaws are open is by the bar.</param>
+    public static Chuck NewTableChuck(StockBox stock, Toolpath path, Chuck? usual = null)
     {
         const double least = 8, gap = 2;
         var cuts = Bounds3.Empty;
@@ -114,7 +115,11 @@ public sealed record SetupDraft(StockSource Source, StockBox? Stock)
         double free = Math.Max(left, right) - gap, hold = Math.Min(30, Math.Round(length / 3));
         if (free >= least)
             hold = Math.Min(hold, Math.Floor(free));
-        return new Chuck(SizeFor(across), atRight ? Math.Floor(stock.Max.X - hold) : Math.Ceiling(stock.Min.X + hold), 30, Math.Round(Math.Min(SizeFor(across), across + 60))) { AlongX = true, AtRight = atRight };
+        double diameter = usual?.Diameter ?? SizeFor(across);
+        return new Chuck(diameter, atRight ? Math.Floor(stock.Max.X - hold) : Math.Ceiling(stock.Min.X + hold), usual?.JawLength ?? 30, Math.Round(Math.Min(diameter, across + 60)))
+        {
+            AlongX = true, AtRight = atRight, Body = usual?.Body,
+        };
     }
 
     /// <summary>What the jaws of a rotary table are opened to.</summary>
