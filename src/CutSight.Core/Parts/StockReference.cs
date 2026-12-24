@@ -21,6 +21,11 @@ public abstract class StockReference(int nx, int ny)
     /// <summary>Material the stock has too much (positive) or too little (negative) in a cell, mm along Z.</summary>
     public abstract double Deviation(Heightmap sim, int i, int j);
 
+    /// <summary>The tolerance the deviations are read with, for what depends on it.</summary>
+    public virtual void Allow(double tolerance)
+    {
+    }
+
     /// <summary>Whether a cell counts at all.</summary>
     protected virtual bool Counts(Heightmap sim, int i, int j) => !sim.IsOutside(i, j);
 
@@ -28,6 +33,7 @@ public abstract class StockReference(int nx, int ny)
     {
         if (sim.Nx != Nx || sim.Ny != Ny)
             throw new ArgumentException("Laid on a different grid.", nameof(sim));
+        Allow(tolerance);
         var rows = new Row[Ny];
         Parallel.For(0, Ny, j =>
         {

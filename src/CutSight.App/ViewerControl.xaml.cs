@@ -88,7 +88,10 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
         SetUpFixture();
         SetUpComments();
         if (!settings.Temporary)
+        {
             View.Start(new GLWpfControlSettings { MajorVersion = 3, MinorVersion = 3, RenderContinuously = false });
+            KeepPicture();
+        }
 
         _renderer.SetToolpath(_toolpath);
         KeyDown += OnKeyDown;
@@ -146,6 +149,7 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
     public async ValueTask DisposeAsync()
     {
         _parseCancel?.Cancel();
+        _redrawTimer.Stop();
         Pause();
         if (_saveTimer.IsEnabled)
         {

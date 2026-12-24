@@ -68,6 +68,21 @@ public sealed class CamJobTests : IDisposable
         Assert.InRange((double)compared.InTolerance / compared.Cells, 0.999, 1);
     }
 
+    [Theory] // A round corner is short lines in the model: whichever cells fall between them and the arc, the wall is not cut into.
+    [InlineData(300)]
+    [InlineData(800)]
+    [InlineData(1111)]
+    [InlineData(2000)]
+    [InlineData(3200)]
+    public void The_corners_of_the_sample_are_in_tolerance_at_every_quality(int cells)
+    {
+        string program = Path.Combine(ExpectedMovesTests.Root, "samples", "mill-cam-folder.nc");
+        var job = CamJob.Load(CamJob.Beside(program)!);
+        var run = MaterialSimulation.Run(Run(File.ReadAllText(program), job), job.Stock!, cells);
+        var compared = PartTop.Build(job.Part!, run.Result).Compare(run.Result, 0.05);
+        Assert.Equal((0, 0), (compared.Gouged, compared.Left));
+    }
+
     [Theory]
     [InlineData("plate.nc", "plate.sim", true)]
     [InlineData("plate", "plate.sim", true)]

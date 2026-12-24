@@ -127,6 +127,12 @@ public partial class ViewerControl
             if (_toolpath.IsTurning && _renderer.TurnedComparison is not { TooDeep: > 0, Same: > 0 })
                 throw new InvalidOperationException("a turned part is not compared with that of another program");
             await Save(CompareCard, "card-compare");
+            if (CompareTolerance.Focus() && CompareTolerance.IsKeyboardFocusWithin)
+            {
+                await Save(CompareCard, "card-compare-typing");
+                if (CompareTolerance.Template.FindName("DeleteButton", CompareTolerance) is UIElement { IsVisible: true })
+                    throw new InvalidOperationException("the button that clears a field covers its number");
+            }
             CompareClose_Click(this, new RoutedEventArgs());
             (_otherPath, _otherText, _otherRun) = (null, null, null);
         }

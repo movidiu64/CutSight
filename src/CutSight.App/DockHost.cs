@@ -70,7 +70,10 @@ internal sealed class DockHost
     private IntPtr RepaintHook(IntPtr hwnd, int message, IntPtr wParam, IntPtr lParam, ref bool handled)
     {
         if (message is WM_SHOWWINDOW or WM_WINDOWPOSCHANGED)
+        {
             InvalidateRect(hwnd, IntPtr.Zero, false);
+            _viewer.Redraw();
+        }
         if (message == WM_WINDOWPOSCHANGING)
         {
             var asked = Marshal.PtrToStructure<WINDOWPOS>(lParam);
