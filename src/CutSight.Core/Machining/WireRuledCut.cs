@@ -81,6 +81,9 @@ internal static class WireRuledCut
         }
     }
 
+    /// <summary>A move with no part on either side.</summary>
+    private const int Fell = 2;
+
     /// <summary>One wall's kerf in one column.</summary>
     private readonly record struct ColumnSpan(int Cell, int Contour, int Part, byte Operation, KerfSpan Span);
 
@@ -97,6 +100,7 @@ internal static class WireRuledCut
         double low = Math.Min(tBottom, tTop), high = Math.Max(tBottom, tTop);
 
         var found = new List<ColumnSpan>();
+        var fell = new HashSet<int>();
         int contour = 0;
         var operations = MaterialSimulation.OperationOfMoves(toolpath);
         var moves = toolpath.Moves;
@@ -115,15 +119,28 @@ internal static class WireRuledCut
                 var sides = PartSides(map, toolpath, first, end, tp);
                 for (int i = first; i < end; i++)
                 {
-                    if (sides[i - first] != 0)
+                    if (sides[i - first] == Fell)
+                    {
+                        KerfCells(map, toolpath, i, fell);
+                        contour++; // the way back of one pass and the way in of the next
+                    }
+                    else if (sides[i - first] != 0)
                         Collect(map, toolpath, i, contour, sides[i - first], operations[i], low, high, found);
                 }
             }
             contour++;
             first = end;
         }
+        // What stands over or under the wire's way through a piece that is out has gone with it.
+        fell.ExceptWith(found.Select(f => f.Cell));
+        foreach (int cell in fell)
+            map.SetColumn(cell % map.Nx, cell / map.Nx, [], 0);
         if (found.Count == 0)
-            return false;
+        {
+            if (fell.Count > 0)
+                map.MarkAllDirty();
+            return fell.Count > 0;
+        }
 
         found.Sort((x, y) => x.Cell != y.Cell ? x.Cell.CompareTo(y.Cell) : x.Contour != y.Contour ? x.Contour.CompareTo(y.Contour) : x.Span.From.CompareTo(y.Span.From));
         var material = new List<(double From, double To)>();
@@ -199,6 +216,27 @@ internal static class WireRuledCut
         material.AddRange(both);
     }
 
+    /// <summary>The cells that a move parts at the program plane.</summary>
+    private static void KerfCells(Heightmap map, Toolpath toolpath, int index, HashSet<int> cells)
+    {
+        double height = toolpath.Wire!.TableToNext!.Value - toolpath.Wire.TableToProgram!.Value;
+        double tBottom = (map.Bottom - toolpath.Wire.TableToProgram.Value) / height, tTop = (map.Top - toolpath.Wire.TableToProgram.Value) / height;
+        double low = Math.Min(tBottom, tTop), high = Math.Max(tBottom, tTop), plane = Math.Clamp(0, low, high);
+        double kerf = map.KerfWidth(toolpath.ToolFor(toolpath.Moves[index]).CuttingRadius);
+        foreach (var piece in Pieces(toolpath, index, 1, map.Cell))
+        {
+            var (i0, j0, i1, j1) = map.CellsIn(piece.Bounds(low, high), kerf);
+            for (int j = j0; j <= j1; j++)
+            {
+                for (int i = i0; i <= i1; i++)
+                {
+                    if (piece.Distance(map.CellX(i), map.CellY(j), plane) <= kerf)
+                        cells.Add(j * map.Nx + i);
+                }
+            }
+        }
+    }
+
     private static void Collect(Heightmap map, Toolpath toolpath, int index, int contour, int part, byte operation, double low, double high, List<ColumnSpan> found)
     {
         double radius = toolpath.ToolFor(toolpath.Moves[index]).CuttingRadius;
@@ -228,21 +266,23 @@ internal static class WireRuledCut
 
     /// <summary>
     /// For each move of a cut, on which side of its travel the part is: +1 left, −1 right, 0 when neither side
-    /// is out or both are (the lead-in through the piece that fell).
+    /// is out, <see cref="Fell"/> when both are (the lead-in through the piece that fell). A first pass has only the narrow kerfs of the
+    /// passes after it between itself and the part: beyond them, the material on one side says it.
     /// </summary>
     private static int[] PartSides(Heightmap map, Toolpath toolpath, int first, int end, double programPlane)
     {
         const int samples = 12;
+        double widest = Enumerable.Range(first, end - first).Max(i => toolpath.Moves[i].CompensationRadius);
         var sides = new int[end - first];
         var isShort = new bool[end - first];
         for (int i = first; i < end; i++)
         {
             var move = toolpath.Moves[i];
-            double probe = toolpath.ToolFor(move).CuttingRadius + 3 * map.Cell;
+            double probe = toolpath.ToolFor(move).CuttingRadius + 3 * map.Cell, reach = probe + 2 * widest;
             isShort[i - first] = move.Length < 2 * probe;
             if (move.Length < 1e-9)
                 continue;
-            int left = 0, right = 0, neither = 0;
+            int left = 0, right = 0, neither = 0, fell = 0;
             for (int k = 0; k < samples; k++)
             {
                 var a = ToolpathTimeline.PointAt(move, (double)k / samples);
@@ -250,24 +290,35 @@ internal static class WireRuledCut
                 double dx = b.X - a.X, dy = b.Y - a.Y, length = Math.Sqrt(dx * dx + dy * dy);
                 if (length < 1e-12)
                     continue;
-                double nx = -dy / length * probe, ny = dx / length * probe, x = (a.X + b.X) / 2, y = (a.Y + b.Y) / 2;
-                bool leftOut = WireTaperCut.Out(map, x + nx, y + ny, programPlane), rightOut = WireTaperCut.Out(map, x - nx, y - ny, programPlane);
+                double nx = -dy / length, ny = dx / length, x = (a.X + b.X) / 2, y = (a.Y + b.Y) / 2;
+                bool leftOut, rightOut;
+                double beside = probe;
+                do
+                {
+                    leftOut = WireTaperCut.Out(map, x + nx * beside, y + ny * beside, programPlane);
+                    rightOut = WireTaperCut.Out(map, x - nx * beside, y - ny * beside, programPlane);
+                    beside += map.Cell;
+                }
+                while (leftOut && rightOut && beside <= reach);
+                if (leftOut && rightOut) fell++;
                 if (leftOut == rightOut) neither++;
                 else if (rightOut) left++;
                 else right++;
             }
             if (left != right && 2 * Math.Max(left, right) > neither)
                 sides[i - first] = left > right ? 1 : -1;
+            else if (2 * fell > samples)
+                sides[i - first] = Fell;
         }
         // A short move (a corner, a point below a round) is on the same side as those beside it.
         for (int k = 0; k < sides.Length; k++)
         {
-            if (sides[k] != 0 || !isShort[k])
+            if (sides[k] is 1 or -1 || !isShort[k])
                 continue;
             int before = k - 1, after = k + 1;
-            while (after < sides.Length && sides[after] == 0 && isShort[after])
+            while (after < sides.Length && sides[after] is 0 or Fell && isShort[after])
                 after++;
-            if (before >= 0 && after < sides.Length && sides[before] == sides[after])
+            if (before >= 0 && after < sides.Length && sides[before] == sides[after] && sides[after] is 1 or -1)
                 sides[k] = sides[before];
         }
         return sides;

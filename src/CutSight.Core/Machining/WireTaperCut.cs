@@ -27,8 +27,8 @@ public static class WireTaperCut
         if (map.CellAt(x, y) is not (int i, int j) || map.IsOutside(i, j))
             return true;
         double z = Math.Clamp(programPlane, map.Bottom, map.Top);
-        if (z < map.Floor(i, j) - 1e-3 || z > map[i, j] + 1e-3)
-            return true;
+        if (z < map.Floor(i, j) - 1e-3 || z > map[i, j] + 1e-3 || map[i, j] - map.Floor(i, j) < 1e-3)
+            return true; // also where nothing is left, with the program plane on a face of the stock
         return map.Gap(i, j) is { } gap && z > gap.Low + 1e-3 && z < gap.High - 1e-3; // in a leaning kerf
     }
 }
