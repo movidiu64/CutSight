@@ -6,6 +6,7 @@ using CutSight.Core.Remote;
 namespace CutSight.Core.Tests;
 
 /// <summary>The tools for AI programs: the pipe to the viewer and the protocol in front of it.</summary>
+[Collection("Bridge")] // beside the tests that take all processors a pipe may not answer for many seconds
 public class RemoteTests
 {
     private const int Limit = 30_000;
