@@ -1,7 +1,7 @@
 <Project>
   <!-- Shared settings for every .NET project. The C++ Notepad++ bridge reads the version from here too (see CI). -->
   <PropertyGroup>
-    <Version>0.6.0</Version>
+    <Version>0.7.0</Version>
     <Product>CutSight</Product>
     <Authors>Ovidiu (movidiu64)</Authors>
     <Copyright>© 2026 Ovidiu (movidiu64)</Copyright>

@@ -5,6 +5,11 @@ a new major version may need changes on your side, minor versions add features, 
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-12-24
+
+Turning: lathe programs for Fanuc and Haas, with driven tools, inserts and holders, chuck and tailstock. A new interface: a panel on the right
+that follows what you choose, setup in three steps beside the 3D view, and a Help button. The folder that CAM writes beside a program is taken over.
+
 ### Added
 - **Help**, a button on the bar (or F1): the `CUTSIGHT` comments that a program can carry, for milling, turning or wire, each with one line and one example on the first page. A click opens its chapter, with everything it takes. An example is copied or put into the program with one click, as the control writes comments and in the units of the program. There is a chapter for the mouse and the keys too. In English and Romanian, and without the internet.
 - Lathe programs, for Fanuc (G code systems A and B) and Haas. X is read and shown as a diameter, the view is that of the operator with Z to the right, and the time follows G96, G50 S and the feed per turn.
