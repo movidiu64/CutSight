@@ -5,6 +5,7 @@ using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
+using CutSight.Core.Editing;
 using CutSight.Core.GCode;
 using CutSight.Core.Geometry;
 using CutSight.Core.Machining;
@@ -434,6 +435,12 @@ public partial class ViewerControl
         await Read();
         if (_toolpath.Settings?.Stock is null || StockIsManual)
             throw new InvalidOperationException("the stock is not in the program");
+        ToggleHelp();
+        _help.PutIn(lathe ? "G56 X0 Z-100" : "G54.1 P2 X50");
+        await Read();
+        if (_toolpath.Settings?.WorkOffsets.ContainsKey(lathe ? 56 : 1002) != true || _side != SidePageKind.Help)
+            throw new InvalidOperationException("an example of the help does not go into the program");
+        ToggleHelp();
         if (lathe)
         {
             await TryLatheTool(folder, copy, Read);
@@ -523,6 +530,23 @@ public partial class ViewerControl
         TemplatesItem_Click(this, new RoutedEventArgs());
         await save(InfoPanel, "templates");
         CloseSide();
+        ToggleHelp();
+        Check(_side == SidePageKind.Help && HelpButton.IsChecked == true, "the help does not open");
+        await save(InfoPanel, "help");
+        foreach (var kind in Enum.GetValues<SettingsKind>().Where(k => (k == SettingsKind.Wire) == _toolpath.IsWireEdm || k is SettingsKind.Stock or SettingsKind.Machine))
+        {
+            _help.Go(kind);
+            await save(InfoPanel, "help-" + kind.ToString().ToLowerInvariant());
+        }
+        _help.ShowMore(written: true);
+        await save(InfoPanel, "help-written");
+        _help.ShowMore(written: false);
+        await save(InfoPanel, "help-keys");
+        _help.GoBack();
+        Check(_side == SidePageKind.Help, "a chapter of the help does not go back to its first page");
+        await save(this, "help-window");
+        _help.GoBack();
+        Check(_side == SidePageKind.None && HelpButton.IsChecked != true, "the help does not close");
     }
 
     /// <summary>

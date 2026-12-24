@@ -18,6 +18,7 @@ import { Image } from 'astro:assets';
 import Controls from '../../../components/Controls.astro';
 import simulate from '../../../assets/view-simulate.webp';
 import compare from '../../../assets/view-compare.webp';
+import turning from '../../../assets/view-turning.webp';
 import wire from '../../../assets/view-wire4b.webp';
 
 :::caution[Verifică singur orice program]
@@ -35,6 +36,12 @@ Scula și suportul ei merg pe traseu, iar semifabricatul se taie pe măsură ce 
 Încarcă modelul (STL) sau alt program: verde este la fel, roșu este tăiat mai adânc aici, albastru a rămas mai sus aici. Sau măsoară pereți, buzunare și găuri, fiecare cu cota din desen. [Mai mult despre măsurare și comparare](./use/measure/)
 
 <Image src={compare} alt="Placa terminată, verde, cu un canal albastru unde celălalt program taie mai adânc" />
+
+## Strunjire, și cu scule antrenate
+
+Programe de strung Fanuc și Haas, cu ciclurile lor, filete, universal și păpușă. Fiecare plăcuță taie cu forma ei, iar un sfert din piesă poate fi scos ca să vezi în interior. [Mai mult despre strunjire](./use/turning/)
+
+<Image src={turning} alt="Un arbore cu un sfert tăiat, în timp ce i se taie filetul" />
 
 ## Și electroeroziune cu fir, conic și în patru axe
 

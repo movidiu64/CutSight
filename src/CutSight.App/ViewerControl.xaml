@@ -482,6 +482,13 @@
                                 <TextBlock Text="{l:T 'Settings'}" Style="{StaticResource BarCaption}" />
                             </StackPanel>
                         </Button>
+                        <ToggleButton x:Name="HelpButton" Style="{StaticResource BarToggle}" Click="Help_Click"
+                                      ToolTip="{l:T 'The comments that a program can carry for CutSight, with examples; the mouse and the keys (F1)'}">
+                            <StackPanel>
+                                <TextBlock Text="&#xE897;" Style="{StaticResource BarGlyph}" />
+                                <TextBlock Text="{l:T 'Help'}" Style="{StaticResource BarCaption}" />
+                            </StackPanel>
+                        </ToggleButton>
                     </WrapPanel>
                 </Border>
                 <Popup x:Name="SettingsPopup" StaysOpen="False"

@@ -6,6 +6,7 @@ a new major version may need changes on your side, minor versions add features, 
 ## [Unreleased]
 
 ### Added
+- **Help**, a button on the bar (or F1): the `CUTSIGHT` comments that a program can carry, for milling, turning or wire, each with one line and one example on the first page. A click opens its chapter, with everything it takes. An example is copied or put into the program with one click, as the control writes comments and in the units of the program. There is a chapter for the mouse and the keys too. In English and Romanian, and without the internet.
 - Lathe programs, for Fanuc (G code systems A and B) and Haas. X is read and shown as a diameter, the view is that of the operator with Z to the right, and the time follows G96, G50 S and the feed per turn.
   - The cycles G70–G76 (roughing with pockets, facing, pattern, grooves, deep holes, threads), G90, G92, G94 and the drilling cycles, chamfers and rounds (`,C ,R`, I, K), lines given by their angle (`,A`), macros and subprograms.
   - Threads with G32, G34 (a lead that changes), G92 and G76, also with several starts given by an angle (Q) or by the start point: every start has its own groove in the part.

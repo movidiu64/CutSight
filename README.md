@@ -26,7 +26,7 @@ CutSight shows what a CNC program will do while you edit it. Keep writing G-code
 >
 > CutSight is a help for checking, not a proof. It comes without any warranty, and its author and contributors accept no liability for damage of any kind caused by errors in it or by wrong interpretation of a program, a manual or a result, to the extent the law allows (sections 15 and 16 of the [license](LICENSE)). Whoever runs a program is responsible for it.
 
-> **Status: early development.** Backplot, cutter compensation, material removal, tool models, comparison with an STL or another program, and Sodick, Charmilles and Fanuc wire simulation are available. Machine kinematics are still pending. See the [roadmap](docs/roadmap.md).
+> **Status: early development.** Backplot, cutter compensation, material removal, tool models, comparison with an STL or another program, turning on Fanuc and Haas lathes, and Sodick, Charmilles and Fanuc wire simulation are available. Machine kinematics are still pending. See the [roadmap](docs/roadmap.md).
 
 ## Quick start
 
@@ -71,7 +71,8 @@ CutSight speaks English and Romanian. It follows the language of Windows; **Sett
 - ✏️ **Editing tools**: number the lines or remove the numbers (jumps follow), spaces between words, arcs R ↔ I J K, G90 ↔ G91, mm ↔ inch, shift of the origin, mirror, rotate and scale. The changes are shown first, the path is checked move by move, and one Undo in Notepad++ takes them back.
 - 🎬 **Tool simulation**: a 3D tool and holder run along the path at a chosen speed; step move by move, scrub the whole program on a bar that shows its operations, and let the Notepad++ caret follow the tool. Holders of your own (`D32 L50 D50 L30`), checked against stock and fixture, with every hit in red on the path, the clamp, the tool and the time bar; a double click on an operation shows only its path.
 - 🧱 **Setup**: stock, fixture and zero points in three steps beside the 3D view. Click where you took the zero, pull the arrows, put a clamp on an edge. What the tool would run into is said at once, with a button that moves the clamp to where it is free.
-- ⌨️ **Viewer keys**: Space play/pause, ← → step, Home/End, Esc stop, F fit, 1–4 views, + / − speed, C path colours (motion, feed, tool), M stock (material removal), D measure, F8 next error, I fold the information panel, O fold the operations panel.
+- ⌨️ **Viewer keys**: Space play/pause, ← → step, Home/End, Esc stop, F fit, 1–4 views, + / − speed, C path colours (motion, feed, tool), M stock (material removal), D measure, F8 next error, I fold the information panel, O fold the operations panel, F1 help.
+- ❔ **Help** in the viewer (button on the bar, or F1): the `CUTSIGHT` comments for milling, turning or wire with an example of each, to copy or put into the program, then a chapter for each with all it takes, and the mouse and the keys.
 - 🧭 **3D backplot**: rapids dashed, feed moves and arcs in their own colours, orbit/pan/zoom, standard views, fit.
 - 🎛️ **Control found from the program**: Heidenhain ISO and Klartext (.h), MAHO Philips 432, LinuxCNC, Haas, Fanuc and Haas lathes, Sodick, Charmilles or Fanuc wire, or Fanuc / Haas when nothing tells them apart. The control's button in the bar shows what was found and lets you choose another one; the choice is kept for that file and the Notepad++ tips follow it.
 - 📐 **Real G-code interpretation**: modal state, G17/G18/G19 arcs with I/J/K or R (including R < 0), helices, G90/G91, G90.1/G91.1, G20/G21, Fanuc numbers without a decimal point (optional).

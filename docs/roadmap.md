@@ -22,7 +22,7 @@ Order: 3-axis milling first, then wire EDM in 2 and 4 axes, then turning. Small 
 - ✅ Work offsets G54–G59 / G54.1, G10 L2 / L20, G52, G92.
 - ✅ Custom macro B: variables, expressions, IF/GOTO, WHILE, G65 calls, G66 / G67 modal calls.
 - ✅ Coordinate transforms: rotation G68, scaling G51, mirror G51.1 (Haas G101), polar coordinates G16.
-- ✅ Dialects recognised from the program: Fanuc / Haas, Heidenhain ISO and Klartext, MAHO / Philips 432, LinuxCNC, Sodick wire, Charmilles Robofil wire, Fanuc wire.
+- ✅ Dialects recognised from the program: Fanuc / Haas, Heidenhain ISO and Klartext, MAHO / Philips 432, LinuxCNC, Fanuc and Haas lathes, Sodick wire, Charmilles Robofil wire, Fanuc wire.
   ✅ Heidenhain SL cycles (contours from subprograms or by formula) and the trochoidal slot G275.
   ✅ Philips geometric calculations G64 / G63.
   ✅ LinuxCNC: O-codes, named parameters, splines.

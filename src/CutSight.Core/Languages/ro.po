@@ -1485,6 +1485,119 @@ msgstr "Q366=2: scula coboară dus-întors de-a lungul canalului. Unghiul (ANGLE
 msgid "G275: the centre line is curved more tightly than the slot is wide somewhere; the walls are finished only where the tool has room."
 msgstr "G275: linia de mijloc este pe alocuri curbată mai strâns decât lățimea canalului; pereții se finisează numai unde scula are loc."
 
+# ---- HelpPage.cs
+
+msgid "Help"
+msgstr "Ajutor"
+
+msgid "Guide on the web"
+msgstr "Ghidul pe web"
+
+msgid "Write these at the top of the program. CutSight reads them, the machine skips them."
+msgstr "Scrie-le sus în program. CutSight le citește, mașina le sare."
+
+msgid "Milling"
+msgstr "Frezare"
+
+msgid "Turning"
+msgstr "Strunjire"
+
+msgid "More"
+msgstr "Mai multe"
+
+msgid "Let CutSight write them"
+msgstr "Lasă CutSight să le scrie"
+
+msgid "From its pages, all at once, or from a template"
+msgstr "Din paginile lui, toate odată sau dintr-un șablon"
+
+msgid "Mouse and keys"
+msgstr "Mouse și taste"
+
+msgid "Turn, zoom, play, measure"
+msgstr "Rotești, apropii, pornești, măsori"
+
+msgid "Copy this comment"
+msgstr "Copiază comentariul"
+
+msgid "All that it takes"
+msgstr "Tot ce primește"
+
+msgid "Machine and control"
+msgstr "Mașină și comandă"
+
+msgid "Zero points"
+msgstr "Zero piesă"
+
+msgid "Open Tools"
+msgstr "Deschide Scule"
+
+msgid "Open Machines"
+msgstr "Deschide Mașini"
+
+msgid "Open Machine setup"
+msgstr "Deschide Setări mașină"
+
+msgid "Open Setup"
+msgstr "Deschide Pregătire"
+
+msgid "Set it there without typing: Apply writes the comment"
+msgstr "Le setezi acolo fără să scrii: Aplică scrie comentariul"
+
+msgid "The examples are in millimetres. This program is in inches: copied or put into it, they are converted."
+msgstr "Exemplele sunt în milimetri, iar programul este în inci: când le copiezi sau le pui în program, sunt transformate."
+
+msgid "Good to know"
+msgstr "Bine de știut"
+
+msgid "Copy"
+msgstr "Copiază"
+
+msgid "Put into the program"
+msgstr "Pune în program"
+
+msgid "The program has: {0}"
+msgstr "Programul are: {0}"
+
+msgid "Write them all"
+msgstr "Scrie-le pe toate"
+
+msgid "Stock, tools, machine: comments on top"
+msgstr "Semifabricat, scule, mașină: comentarii sus"
+
+msgid "Mouse"
+msgstr "Mouse"
+
+msgid "Keys"
+msgstr "Taste"
+
+msgid "Copied"
+msgstr "Copiat"
+
+msgid "Vise"
+msgstr "Menghină"
+
+msgid "Clamp"
+msgstr "Bridă"
+
+msgid "Chuck"
+msgstr "Universal"
+
+msgid "Tailstock"
+msgstr "Păpușă"
+
+msgid "X with G12.1"
+msgstr "X cu G12.1"
+
+msgid "Wire guides"
+msgstr "Ghidajele firului"
+
+msgid "Cutting speeds"
+msgstr "Viteze de tăiere"
+
+msgid "Zero point"
+msgstr "Punct de zero"
+
 # ---- Interpreter.cs
 
 msgid "Read as {0}, the control of {1}."
@@ -2507,12 +2620,6 @@ msgid "The expression is nested too deep."
 msgstr "Expresia are prea multe niveluri."
 
 # ---- MachineCard.xaml
-
-msgid "Milling"
-msgstr "Frezare"
-
-msgid "Turning"
-msgstr "Strunjire"
 
 msgid "Wire EDM"
 msgstr "Electroeroziune cu fir"
@@ -4140,12 +4247,6 @@ msgstr "Unde sunt"
 msgid "Checked at once"
 msgstr "Verificat pe loc"
 
-msgid "Chuck"
-msgstr "Universal"
-
-msgid "Zero points"
-msgstr "Zero piesă"
-
 msgid "From CAM"
 msgstr "Din CAM"
 
@@ -4256,9 +4357,6 @@ msgstr "Trage de săgețile de pe bară, sau scrie numărul."
 
 msgid "Without"
 msgstr "Fără"
-
-msgid "Vise"
-msgstr "Menghină"
 
 msgid "Clamps"
 msgstr "Bride"
@@ -4379,9 +4477,6 @@ msgstr "Lățimea și lungimea"
 
 msgid "Bolt Ø"
 msgstr "Șurub Ø"
-
-msgid "Tailstock"
-msgstr "Păpușă"
 
 msgid "How far the bar stands out"
 msgstr "Cât iese bara"
@@ -4983,9 +5078,6 @@ msgstr "Distanță"
 
 msgid "Templates of settings"
 msgstr "Șabloane de setări"
-
-msgid "Put into the program"
-msgstr "Pune în program"
 
 msgid "No template is saved yet. A template keeps the CUTSIGHT comments of a program under one name: vise, clamps, tools, machine… to be put into others."
 msgstr "Încă nu este salvat niciun șablon. Un șablon ține comentariile CUTSIGHT ale unui program sub un nume: menghină, bride, scule, mașină… ca să le pui în altele."
@@ -6095,6 +6187,11 @@ msgstr "prinde {0}"
 msgid "stands out {0}"
 msgstr "iese {0}"
 
+# ---- ViewerControl.Help.cs
+
+msgid "The clipboard is in use by another program. Try again."
+msgstr "Clipboardul este folosit de alt program. Mai încearcă o dată."
+
 # ---- ViewerControl.Machine.cs
 
 msgid "tilted"
@@ -6315,9 +6412,6 @@ msgstr "Lasă pasul deoparte, pentru acest program"
 
 msgid "Copied. Paste it in the MCP settings of the AI program, then start that program again."
 msgstr "Copiat. Lipește în setările MCP ale programului AI, apoi repornește-l."
-
-msgid "The clipboard is in use by another program. Try again."
-msgstr "Clipboardul este folosit de alt program. Mai încearcă o dată."
 
 msgid "An AI program changed {0} {1:line|lines}; Undo in Notepad++ takes it back."
 msgstr "Un program AI a schimbat {0} {1:linie|linii|de linii}; Undo în Notepad++ anulează."
@@ -6817,12 +6911,6 @@ msgstr "Mai mare sau mai mic în X și Y"
 msgid "Settings in the program"
 msgstr "Setările în program"
 
-msgid "Write them all"
-msgstr "Scrie-le pe toate"
-
-msgid "Stock, tools, machine: comments on top"
-msgstr "Semifabricat, scule, mașină: comentarii sus"
-
 msgid "Templates…"
 msgstr "Șabloane…"
 
@@ -6907,6 +6995,9 @@ msgstr "Setările CutSight: limba, mărimea textelor, rotița mouse-ului, actual
 msgid "Settings"
 msgstr "Setări"
 
+msgid "The comments that a program can carry for CutSight, with examples; the mouse and the keys (F1)"
+msgstr "Comentariile pe care le poate avea un program pentru CutSight, cu exemple; mouse-ul și tastele (F1)"
+
 msgid "Language"
 msgstr "Limba"
 
@@ -6915,9 +7006,6 @@ msgstr "Și pentru mesajele din Notepad++ și fișa de reglaj. Automat: limba di
 
 msgid "Size of the texts and buttons"
 msgstr "Mărimea textelor și a butoanelor"
-
-msgid "Mouse"
-msgstr "Mouse"
 
 msgid "Zoom the other way with the wheel"
 msgstr "Rotița apropie și depărtează invers"

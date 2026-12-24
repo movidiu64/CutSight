@@ -18,5 +18,9 @@
     <EmbeddedResource Include="..\..\docs\controls\*.md" LogicalName="CutSight.Controls.%(Filename).md" />
     <!-- The CUTSIGHT comments, as AI programs are told about them. -->
     <EmbeddedResource Include="..\..\docs\settings-in-comments.md" LogicalName="CutSight.SettingsInComments.md" />
+    <!-- The same page in Romanian and the page with the mouse and the keys, from the guide: the help of the viewer shows them. -->
+    <EmbeddedResource Include="..\..\site\src\content\docs\ro\reference\settings-in-comments.md" LogicalName="CutSight.Help.settings.ro.md" />
+    <EmbeddedResource Include="..\..\site\src\content\docs\use\view.mdx" LogicalName="CutSight.Help.view.en.md" />
+    <EmbeddedResource Include="..\..\site\src\content\docs\ro\use\view.mdx" LogicalName="CutSight.Help.view.ro.md" />
   </ItemGroup>
 </Project>

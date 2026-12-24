@@ -83,7 +83,7 @@ public static class SettingsComments
             }
             if (given == texts.Count)
                 continue;
-            var more = texts.Skip(given).Select(t => new Line(-1, dialect.HeidenhainCycles ? $"; CUTSIGHT {t}" : $"(CUTSIGHT {t})"));
+            var more = texts.Skip(given).Select(t => new Line(-1, Comment(t, dialect)));
             lines.InsertRange(last is not null ? lines.IndexOf(last) + 1 : Place(key), more);
         }
         if (numbered)
@@ -365,6 +365,16 @@ public static class SettingsComments
         }
         return Set(program, dialect, texts);
     }
+
+    /// <summary>What a setting sets (STOCK, T3, G55 …); null when it is none.</summary>
+    public static string? KeyOf(string text) => ProgramSettings.KeyOf(text);
+
+    /// <summary>A setting as the comment that a program of this control has it in.</summary>
+    public static string Comment(string text, Dialect dialect) => dialect.HeidenhainCycles ? $"; CUTSIGHT {text}" : $"(CUTSIGHT {text})";
+
+    /// <summary>A setting written in millimetres, in the units of the program.</summary>
+    public static string InUnits(string text, Dialect dialect, bool inch) =>
+        inch && OfTemplate($"G21\n(CUTSIGHT {text})", dialect, inch) is [var one] ? one.Text : text;
 
     /// <summary>The settings of a template in the units of the program.</summary>
     private static IReadOnlyList<SettingText> OfTemplate(string template, Dialect dialect, bool inch)

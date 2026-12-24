@@ -1,6 +1,6 @@
 # CutSight
 
-G-code simulator for a CNC shop: a Notepad++ plugin with a 3D viewer, for 3-axis milling and wire EDM.
+G-code simulator for a CNC shop: a Notepad++ plugin with a 3D viewer, for 3-axis milling, turning and wire EDM.
 
 | Where | What |
 |---|---|

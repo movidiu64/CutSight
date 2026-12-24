@@ -1130,6 +1130,7 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
         UpdateOperations();
         UpdateWirePanel();
         UpdateEdit();
+        FollowHelp();
         RefreshShop();
         // Only now, with the operations and passes of this program: these also tell the editor which lines are the current operation.
         // A caret message can arrive while a new document is being interpreted.
@@ -2016,6 +2017,7 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
             case Key.D4 or Key.NumPad4: SetView(StandardView.Right); break;
             case Key.I: ToggleInfo(); break;
             case Key.F8: NextError(); break;
+            case Key.F1: ToggleHelp(); break;
             case Key.T when Keyboard.Modifiers == ModifierKeys.None: SetOnTop(!_settings.AlwaysOnTop); break;
             case Key.M:
                 StockCheck.IsChecked = StockCheck.IsChecked != true;

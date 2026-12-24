@@ -17,7 +17,7 @@ internal class SidePage : UserControl
 
     protected SidePage()
     {
-        _back = PageParts.Link("\uE76B", () => Closed?.Invoke());
+        _back = PageParts.Link("\uE76B", GoBack);
         (_back.FontFamily, _back.FontSize, _back.Padding) = (PageParts.Glyphs, 11, new Thickness(6, 5, 8, 5));
         Second = PageParts.Button("", () => SecondPressed?.Invoke());
         Main = new Button { Padding = new Thickness(14, 4, 14, 5), FontSize = 12, HorizontalAlignment = HorizontalAlignment.Right };
@@ -45,7 +45,7 @@ internal class SidePage : UserControl
             if (e.Key != Key.Escape || e.OriginalSource is not TextBox)
                 return;
             e.Handled = true;
-            Closed?.Invoke();
+            GoBack();
         };
     }
 
@@ -72,6 +72,9 @@ internal class SidePage : UserControl
     }
 
     protected void Close() => Closed?.Invoke();
+
+    /// <summary>The arrow beside the name.</summary>
+    public virtual void GoBack() => Close();
 
     /// <summary>What is between the name and the buttons, scrolled when it is too long.</summary>
     protected StackPanel Scrolled()
