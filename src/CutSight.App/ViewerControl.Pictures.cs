@@ -7,6 +7,7 @@ using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using CutSight.Core.Geometry;
 using CutSight.Core.Machining;
+using CutSight.Core.Measure;
 using CutSight.Core.Remote;
 using CutSight.Core.Toolpaths;
 using CutSight.Core.Updates;
@@ -35,6 +36,8 @@ public partial class ViewerControl
                 await viewer.TrySwitching(Path.GetDirectoryName(Path.GetFullPath(file))!);
             if (file is not null)
                 await viewer.TryComments(file, folder);
+            if (file is not null && viewer._toolpath.IsTurning)
+                await viewer.TryDriven(Path.Combine(Path.GetDirectoryName(file)!, "turn-driven-tools-fanuc.nc"), folder);
             if (Core.Parts.CamJob.Beside(file) is not null)
                 await viewer.TryCamFolder(file!, folder);
             window.Close();
@@ -315,6 +318,46 @@ public partial class ViewerControl
         }
     }
 
+    /// <summary>Driven tools of a lathe: the readout has C while one works, and a hole and the width of a slot are measured on the part.</summary>
+    private async Task TryDriven(string file, string folder)
+    {
+        OpenProgram(file);
+        await Task.Delay(300);
+        for (int i = 0; i < 200 && (_parseCancel is not null || StockIsPending); i++)
+            await Task.Delay(100);
+        void Check(bool good, string what)
+        {
+            if (!good)
+                throw new InvalidOperationException("driven tools: " + what + Environment.NewLine + string.Join(Environment.NewLine, AllMessages().Select(m => m.Message)));
+        }
+
+        Check(_turnedRun is { Collisions.Count: 0, Result.Milled: not null }, "nothing is milled, or something is hit");
+        Check(!AllMessages().Any(m => m.Severity != Core.GCode.DiagnosticSeverity.Info), "there are warnings");
+        int slot = _toolpath.Moves.ToList().FindLastIndex(m => m.Driven is { Radial: true } d && d.StartC != d.EndC && !m.IsRapid);
+        JumpTo(_timeline.StartOf(slot));
+        Check(_readoutText.Contains(" C", StringComparison.Ordinal) && _renderer.Turned?.Milled is not null, "the readout is " + _readoutText);
+        await Task.Delay(300); // the texts are laid out first
+        await File.WriteAllBytesAsync(Path.Combine(folder, "viewer-driven.png"), Png(PictureOf(this)));
+
+        JumpTo(_timeline.TotalSeconds);
+        MeasureButton.IsChecked = true;
+        MeasureButton_Click(this, new RoutedEventArgs());
+        var picks = new TurnedPicks(_renderer.Turned!, _toolpath);
+        PathPick Pick(Vec3 from, Vec3 way) => picks.Milled(TurnedSurface.Raycast(_renderer.Turned!, from, way, false)!.Value) ?? throw new InvalidOperationException("driven tools: nothing to measure at " + from);
+        foreach (var (name, taken) in new[] { ("hole", new[] { Pick(new Vec3(27, 0, 20), new Vec3(0, 0, -1)) }), ("keyway", new[] { 1, -1 }.Select(side =>
+            Pick(Lathe.Turned(new Vec3(33, 0, -24), 30), Lathe.Turned(new Vec3(0, side, 0), 30))).ToArray()) })
+        {
+            _stockPicks.Clear();
+            _stockPicks.AddRange(taken.Select(p => new StockPick(TurnedPicks.Name(p).Local, p.Position, null, null, null) { Turned = p }));
+            UpdateTurnedMeasure();
+            await Task.Delay(300);
+            await File.WriteAllBytesAsync(Path.Combine(folder, $"panel-measure-{name}.png"), Png(PictureOf(InfoPanel)));
+        }
+        Check(MeasureText.Text.Contains(L(8), StringComparison.Ordinal), "the keyway is not 8 wide: " + MeasureText.Text);
+        MeasureButton.IsChecked = false;
+        MeasureButton_Click(this, new RoutedEventArgs());
+    }
+
     /// <summary>Apply in the cards on a copy of the program, without Notepad++: the values go into its file as comments and are read from there.</summary>
     private async Task TryComments(string file, string folder)
     {
@@ -427,7 +470,7 @@ public partial class ViewerControl
             }
             if (program == ToolUse.Turning && use == ToolUse.Turning)
             {
-                foreach (var (name, text) in new[] { ("bar", "DCMT11T304 A20S-SDUCR11 SO60"), ("facing", "CNMG120408 PCKNR2525M12"), ("groove", "GROOVE W3 R0.2 SH20 SO15"), ("thread", "THREAD 60DEG SH20"), ("drill", "D8.5 DRILL") })
+                foreach (var (name, text) in new[] { ("bar", "DCMT11T304 A20S-SDUCR11 SO60"), ("facing", "CNMG120408 PCKNR2525M12"), ("groove", "GROOVE W3 R0.2 SH20 SO15"), ("thread", "THREAD 60DEG SH20"), ("drill", "D8.5 DRILL"), ("driven", "D8 FL19 SO30 RADIAL") })
                 {
                     ToolCard.CodeBox.Text = text;
                     await save(_shop, "card-tools-" + name);

@@ -39,6 +39,31 @@ public static class Lathe
 
     public static Vec3 Point(double z, double radius) => new(radius, 0, z);
 
+    /// <summary>A point turned about the spindle's axis, by degrees counter-clockwise as seen from the tailstock.</summary>
+    public static Vec3 Turned(Vec3 p, double degrees)
+    {
+        if (degrees == 0)
+            return p;
+        // Whole quarters come out exactly.
+        double whole = degrees % 360, sin, cos;
+        (sin, cos) = whole switch
+        {
+            0 => (0, 1),
+            90 or -270 => (1, 0),
+            180 or -180 => (0, -1),
+            270 or -90 => (-1, 0),
+            _ => Math.SinCos(whole * Math.PI / 180),
+        };
+        return new Vec3(p.X * cos - p.Y * sin, p.X * sin + p.Y * cos, p.Z);
+    }
+
+    /// <summary>The angle of a place round the spindle's axis, 0–360°: where C is when a driven tool stands over it.</summary>
+    public static double AngleOf(Vec3 p)
+    {
+        double angle = Math.Atan2(p.Y, p.X) * 180 / Math.PI;
+        return angle < -1e-6 ? angle + 360 : Math.Max(angle, 0);
+    }
+
     /// <summary>
     /// From the centre of the nose to the imaginary tip, in nose radii: tip 3 is that of a tool that turns the outside towards the chuck,
     /// 2 of a boring bar (Fanuc B-64604EN-1, figure 5.2.2 (a)); 0 and 9 are the centre itself.

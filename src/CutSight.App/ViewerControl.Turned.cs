@@ -126,7 +126,7 @@ public partial class ViewerControl
         if (hit is not { } at)
             return;
         double radius = Math.Sqrt(at.Point.X * at.Point.X + at.Point.Y * at.Point.Y);
-        string place = $"Ø{L(2 * radius)} Z{L(at.Point.Z)}";
+        string place = $"Ø{L(2 * radius)} Z{L(at.Point.Z)}" + (part.Milled is null ? "" : FormattableString.Invariant($" C{Lathe.AngleOf(at.Point):0.#}°"));
         if (at.OnSection)
         {
             SelectionStatus.Text = place + "  " + T("This is the face of the section, not a surface that was cut.");
@@ -157,6 +157,13 @@ public partial class ViewerControl
             return null;
         if (_turnedPicks?.AreOf(part) != true)
             _turnedPicks = new TurnedPicks(part, _toolpath);
+        if (_turnedPicks.Milled(hit) is { } milled)
+        {
+            string name = TurnedPicks.Name(milled).Local;
+            if (milled.Snap == SnapKind.Hole)
+                name += $" Ø{L(_toolpath.ToolFor(_toolpath.Moves[hit.By]).Diameter)}";
+            return new StockPick(name, milled.Kind == PickKind.Point && milled.Snap != SnapKind.Hole ? milled.Position : hit.Point, null, null, null) { Turned = milled };
+        }
         double radius = Math.Sqrt(hit.Point.X * hit.Point.X + hit.Point.Y * hit.Point.Y);
         double near = SnapPixels * _camera.ViewHeight / Math.Max(1, h);
         // On the face of the section only its edge is a surface that was cut.
@@ -187,12 +194,13 @@ public partial class ViewerControl
         var lines = new List<string>();
         if (picks.Count > 1)
             lines.AddRange(_stockPicks.Select((p, i) => $"{i + 1}  {p.Name}"));
-        lines.Add((_measured is null ? T("Stock") : _measured.Title.Local) + " · " + UnitName);
+        lines.Add((_measured is null ? T("Stock") : picks.Count == 1 ? _stockPicks[0].Name : _measured.Title.Local) + " · " + UnitName);
         foreach (var v in _measured?.Values ?? [])
             lines.Add($"{v.Label.Local,-24}{(v.IsAngle ? Angle(v.Value) : L(v.Value)),12}");
         MeasureText.Text = string.Join(Environment.NewLine, lines);
         MeasureNote.Text = _measured is null
             ? T("Move onto the part: a cylinder, a face or a cone lights up, and its corners (□). Right click or Esc to stop.")
+                + (_renderer.Turned?.Milled is null ? "" : " " + T("What driven tools cut is taken as holes and walls."))
             : T($"The part is worked out in slices {L(_turnedPicks?.Stock.Step ?? 0)} {UnitName} thick: Z is as exact as that.")
                 + " " + (picks.Count == 1 ? T("Pick a second surface or corner to measure between them.") : T("Click again to start a new measurement. Right click or Esc clears."));
         UpdateKeepChoices();

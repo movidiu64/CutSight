@@ -1,17 +1,19 @@
 using CutSight.Core.Geometry;
 using CutSight.Core.Machining;
+using CutSight.Core.Toolpaths;
 using OpenTK.Graphics.OpenGL4;
 
 namespace CutSight.App.Rendering;
 
 /// <summary>
 /// A turned part in the 3D view: its outline turned round the axis, whole or with the quarter cut away where the path and the tool are.
-/// Made again when a cut changed it. Vertex layout as <see cref="ToolMesh"/>: position, normal, colour.
+/// Where driven tools have cut, in small patches. Made again when a cut changed it. Vertex layout as <see cref="ToolMesh"/>: position, normal, colour.
 /// </summary>
+/// <param name="path">The program, for the tools that cut what is not round.</param>
 /// <param name="origin">Program coordinates of the renderer's local zero.</param>
 /// <param name="colourOf">The colour of a face by the move that cut it, −1 for the blank.</param>
 /// <param name="compared">The outline in the pieces of a comparison, each with its colour, as it was when that was made; null without one.</param>
-internal sealed class TurnedMesh(TurnedStock stock, Vec3 origin, bool cutAway, Func<int, Rgb> colourOf, IReadOnlyList<(TurnedFace Face, Rgb Colour)>? compared = null) : IDisposable
+internal sealed class TurnedMesh(TurnedStock stock, Toolpath path, Vec3 origin, bool cutAway, Func<int, Rgb> colourOf, IReadOnlyList<(TurnedFace Face, Rgb Colour)>? compared = null) : IDisposable
 {
     private const int Sides = 96, FloatsPerVertex = 9; // a quarter must be a whole number of sides
     private static readonly Rgb SectionColour = new(0.95f, 0.62f, 0.30f);
@@ -44,7 +46,8 @@ internal sealed class TurnedMesh(TurnedStock stock, Vec3 origin, bool cutAway, F
         var faces = compared ?? [.. surface.Faces.Select(f => (f, colourOf(f.By)))];
         var vertices = new List<float>((faces.Count * 2 * (count + 1) + surface.Bands.Count * 8) * FloatsPerVertex);
         var indices = new List<int>(faces.Count * count * 6 + surface.Bands.Count * 12);
-        foreach (var (face, colour) in faces)
+        var milled = stock.Milled is null ? null : new MilledSurface(stock, path, [.. faces.Select(f => f.Item1)], surface.Bands, cutAway);
+        foreach (var (face, colour) in milled is null ? faces : milled.Whole.Select(i => faces[i]))
         {
             int start = vertices.Count / FloatsPerVertex;
             for (int s = 0; s <= count; s++)
@@ -57,14 +60,21 @@ internal sealed class TurnedMesh(TurnedStock stock, Vec3 origin, bool cutAway, F
                 indices.AddRange([a, a + 1, a + 3, a, a + 3, a + 2]);
             }
         }
+        foreach (var patch in milled?.Patches ?? [])
+        {
+            var colour = patch.Face >= 0 ? faces[patch.Face].Item2 : colourOf(compared is null ? patch.By : -1);
+            int start = vertices.Count / FloatsPerVertex;
+            foreach (var p in new[] { patch.A, patch.B, patch.C, patch.D })
+                Add(p.At.X, p.At.Y, p.At.Z, p.Normal.X, p.Normal.Y, p.Normal.Z, colour);
+            indices.AddRange([start, start + 1, start + 2, start, start + 2, start + 3]);
+        }
         if (cutAway)
         {
-            foreach (var band in surface.Bands)
-            {
-                // In the plane of the path (seen from +Y), and in the one across it.
+            // In the plane of the path (seen from +Y), and in the one across it.
+            foreach (var band in milled?.SectionX ?? surface.Bands)
                 Quad(band, (z, r) => (r, 0, z), (0, 1, 0));
+            foreach (var band in milled?.SectionY ?? surface.Bands)
                 Quad(band, (z, r) => (0, r, z), (1, 0, 0));
-            }
         }
         return ([.. vertices], [.. indices]);
 

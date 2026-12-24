@@ -61,6 +61,8 @@ public static class PathMeasure
     public static PathMeasureResult Of(PathPick pick)
     {
         var m = pick.Move;
+        if (DrivenMeasure.Is(m))
+            return DrivenMeasure.Of(pick);
         if (LatheMeasure.Is(m))
             return LatheMeasure.Of(pick);
         switch (pick.Kind)
@@ -115,6 +117,8 @@ public static class PathMeasure
         // Points first, then lines, then arcs: each pair is handled once.
         if (Rank(a) > Rank(b))
             (a, b) = (b, a);
+        if (DrivenMeasure.Is(a.Move) || DrivenMeasure.Is(b.Move))
+            return DrivenMeasure.Between(a, b);
         if (LatheMeasure.Is(a.Move) && LatheMeasure.Is(b.Move))
             return LatheMeasure.Between(a, b);
         return (a.Kind, b.Kind) switch
@@ -287,6 +291,8 @@ public static class PathMeasure
     {
         if (LatheMeasure.Is(move))
             return LatheMeasure.Back(ClosestOnElement(LatheMeasure.Flat(move), LatheMeasure.Flat(p)));
+        if (DrivenMeasure.Is(move) && move.Frame is { } frame)
+            return frame.ToPart(ClosestOnElement(DrivenMeasure.Flat(move, frame), frame.ToPlane(p)));
         if (!move.IsArc)
         {
             double dx = move.End.X - move.Start.X, dy = move.End.Y - move.Start.Y;
@@ -317,6 +323,10 @@ public static class PathMeasure
     {
         if (LatheMeasure.Is(a) && LatheMeasure.Is(b))
             return [.. Intersections(LatheMeasure.Flat(a), LatheMeasure.Flat(b)).Select(LatheMeasure.Back)];
+        if (LatheMeasure.Is(a) || LatheMeasure.Is(b))
+            return [];
+        if (DrivenMeasure.Is(a) && DrivenMeasure.Is(b) && (a.Frame ?? b.Frame) is { } frame)
+            return a.Frame == b.Frame ? [.. Intersections(DrivenMeasure.Flat(a, frame), DrivenMeasure.Flat(b, frame)).Select(frame.ToPart)] : [];
         var found = new List<Vec3>();
         bool arcA = a.IsArc, arcB = b.IsArc;
         if ((arcA && !a.IsLevel) || (arcB && !b.IsLevel))

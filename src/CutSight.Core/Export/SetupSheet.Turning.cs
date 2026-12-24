@@ -121,12 +121,14 @@ public sealed partial class SetupSheet
                     Lines(first, last),
                     surface.Count > 0 ? $"G96 {Range(surface, "0")} {(_toolpath.InchUnits ? "ft/min" : "m/min")}" : Range(cuts.Select(m => m.SpindleSpeed), "0") + " " + T("rpm"),
                     Range(cuts.Select(m => (m.Turning is { Lead: > 0 } thread ? thread.Lead : m.Turning?.FeedPerTurn ?? 0) * Unit), _toolpath.InchUnits ? "0.####" : "0.###"),
-                    cuts.Count == 0 ? "-" : Between(cuts.Max(m => 2 * Math.Max(m.Start.X, m.End.X)), Math.Max(0, cuts.Min(m => 2 * Math.Min(m.Start.X, m.End.X)))),
+                    cuts.Count == 0 ? "-" : Between(cuts.Max(m => 2 * Math.Max(Out(m, m.Start), Out(m, m.End))), Math.Max(0, cuts.Min(m => 2 * Math.Min(Out(m, m.Start), Out(m, m.End))))),
                     cuts.Count == 0 ? "-" : Between(cuts.Max(m => Math.Max(m.Start.Z, m.End.Z)), cuts.Min(m => Math.Min(m.Start.Z, m.End.Z))),
                     Time(Seconds(operation.FirstMove, operation.LastMove)),
                 ]);
             }));
 
+        // A driven tool goes round the part: as far out as it is.
+        static double Out(Move move, Geometry.Vec3 p) => move.Driven is null ? p.X : Math.Sqrt(p.X * p.X + p.Y * p.Y);
         string Between(double high, double low) => L(high) == L(low) ? L(low) : $"{L(high)} … {L(low)}";
     }
 

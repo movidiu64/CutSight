@@ -1,0 +1,565 @@
+using CutSight.Core.Geometry;
+using CutSight.Core.Toolpaths;
+
+namespace CutSight.Core.Machining;
+
+public readonly record struct PatchPoint(Vec3 At, Vec3 Normal);
+
+/// <summary>A small piece of a part's surface, its corners in order round it.</summary>
+/// <param name="By">The move that cut it, −1 for the blank.</param>
+/// <param name="Face">The round face it is a piece of, by its number; −1 where a driven tool cut.</param>
+public readonly record struct SurfacePatch(PatchPoint A, PatchPoint B, PatchPoint C, PatchPoint D, int By, int Face);
+
+/// <summary>
+/// The surface of a turned part where driven tools have cut: what they left of the round faces, and the floors and walls of what they took. The
+/// cells of <see cref="MilledVoid"/> are small steps; a wall is drawn where the side of its tool really was.
+/// </summary>
+public sealed class MilledSurface
+{
+    private readonly TurnedStock _stock;
+    private readonly MilledVoid _gone;
+    private readonly bool _cutAway;
+    private readonly Toolpath _path;
+    private readonly List<SurfacePatch> _patches = [];
+    private readonly List<int> _whole = [];
+    private readonly List<TurnedBand> _sectionX = [], _sectionY = [];
+    private readonly double _joined;
+    private readonly int _quarter;
+
+    /// <param name="faces">The round faces of the part.</param>
+    /// <param name="bands">What the section shows, from the same surface.</param>
+    /// <param name="cutAway">With the quarter between X and Y cut away.</param>
+    public MilledSurface(TurnedStock stock, Toolpath path, IReadOnlyList<TurnedFace> faces, IReadOnlyList<TurnedBand> bands, bool cutAway)
+    {
+        (_stock, _gone, _path, _cutAway) = (stock, stock.Milled ?? throw new ArgumentException("Nothing is milled.", nameof(stock)), path, cutAway);
+        _quarter = _gone.Sectors / 4;
+        _joined = 4 * Math.Max(_gone.Step, 2 * Math.PI * _gone.Radius / _gone.Sectors);
+        // It is made again for each picture while the program plays, so all processors work on it: on some faces and on some slices each.
+        const int slices = 24;
+        var rows = Enumerable.Range(0, _gone.Slices).Where(_gone.HasCuts).ToArray();
+        var parts = new MilledSurface[1 + (rows.Length + slices - 1) / slices];
+        Parallel.For(0, parts.Length, i =>
+        {
+            var part = parts[i] = new MilledSurface(this);
+            if (i > 0)
+            {
+                part.Milled(rows.AsSpan((i - 1) * slices, Math.Min(slices, rows.Length - (i - 1) * slices)));
+                return;
+            }
+            for (int k = 0; k < faces.Count; k++)
+                part.Round(faces[k], k);
+        });
+        foreach (var part in parts)
+        {
+            _patches.AddRange(part._patches);
+            _whole.AddRange(part._whole);
+        }
+        if (cutAway)
+        {
+            foreach (var band in bands)
+            {
+                Section(band, 0, _sectionX);
+                Section(band, _quarter, _sectionY);
+            }
+        }
+    }
+
+    private MilledSurface(MilledSurface whole) =>
+        (_stock, _gone, _path, _cutAway, _quarter, _joined) = (whole._stock, whole._gone, whole._path, whole._cutAway, whole._quarter, whole._joined);
+
+    public IReadOnlyList<SurfacePatch> Patches => _patches;
+
+    /// <summary>The round faces, by their number, that no driven tool came near: they are drawn all round.</summary>
+    public IReadOnlyList<int> Whole => _whole;
+
+    /// <summary>What the section shows in the plane of X, and in that of Y.</summary>
+    public IReadOnlyList<TurnedBand> SectionX => _sectionX;
+    public IReadOnlyList<TurnedBand> SectionY => _sectionY;
+
+    private bool Hidden(int sector) => _cutAway && sector > 0 && sector < _quarter;
+
+    /// <summary>The two edges of a sector, radians; next to the quarter that is cut away only up to it.</summary>
+    private (double From, double To) Edges(int sector)
+    {
+        double half = Math.PI / _gone.Sectors, at = _gone.AngleOf(sector);
+        return (_cutAway && sector == _quarter ? at : at - half, _cutAway && sector == 0 ? at : at + half);
+    }
+
+    private bool Gone(int slice, int sector, double radius)
+    {
+        foreach (var span in _gone.SpansAt(slice, sector))
+        {
+            if (radius > span.Low && radius < span.High)
+                return true;
+        }
+        return false;
+    }
+
+    // ---------------------------------------------------------------- what is left of the round faces
+
+    private void Round(TurnedFace face, int index)
+    {
+        // A little inside the material: what only comes up to a face leaves it.
+        double z0 = face.From.Z - 0.6 * _gone.Step * face.Out.Z, z1 = face.To.Z - 0.6 * _gone.Step * face.Out.Z;
+        int first = _gone.SliceAt(Math.Min(z0, z1)), last = _gone.SliceAt(Math.Max(z0, z1));
+        bool near = false;
+        for (int j = first; j <= last && !near; j++)
+            near = _gone.HasCuts(j);
+        if (!near)
+        {
+            _whole.Add(index);
+            return;
+        }
+
+        // Pieces along the face: one for each slice, and each tenth across.
+        var cuts = new List<double> { 0 };
+        double dz = z1 - z0, dr = face.To.R - face.From.R;
+        for (int j = first; j < last; j++)
+        {
+            double t = (_gone.ZOf(j) + _gone.Step / 2 - z0) / dz;
+            if (t is > 1e-6 and < 1 - 1e-6)
+                cuts.Add(t);
+        }
+        int across = (int)Math.Ceiling(Math.Abs(dr) / _gone.Step);
+        for (int i = 1; i < across; i++)
+            cuts.Add((double)i / across);
+        cuts.Add(1);
+        cuts.Sort();
+
+        bool[]? before = null;
+        double since = 0;
+        for (int i = 1; i < cuts.Count; i++)
+        {
+            double middle = (cuts[i - 1] + cuts[i]) / 2, r = face.From.R + dr * middle - 0.01 * face.Out.R;
+            int slice = _gone.SliceAt(z0 + dz * middle);
+            var here = new bool[_gone.Sectors];
+            for (int k = 0; k < here.Length; k++)
+                here[k] = !Hidden(k) && !Gone(slice, k, r);
+            if (before is null || !here.AsSpan().SequenceEqual(before))
+            {
+                if (before is not null)
+                    Strip(face, index, since, cuts[i - 1], before);
+                (before, since) = (here, cuts[i - 1]);
+            }
+        }
+        if (before is not null)
+            Strip(face, index, since, 1, before);
+    }
+
+    private void Strip(TurnedFace face, int index, double from, double to, bool[] here)
+    {
+        int side = _gone.Sectors / 96;
+        TurnPoint At(double t) => new(face.From.Z + (face.To.Z - face.From.Z) * t, face.From.R + (face.To.R - face.From.R) * t);
+        var (a, b) = (At(from), At(to));
+        for (int k = 0; k < here.Length;)
+        {
+            if (!here[k])
+            {
+                k++;
+                continue;
+            }
+            int end = k + 1;
+            while (end < here.Length && here[end] && end % side != 0 && !(_cutAway && end == _quarter))
+                end++;
+            double a0 = Edges(k).From, a1 = Edges(end - 1).To;
+            bool open0 = !here[(k + here.Length - 1) % here.Length], open1 = !here[end % here.Length];
+            PatchPoint Point(TurnPoint p, double angle, bool atEdge)
+            {
+                var (sin, cos) = Math.SinCos(atEdge ? RimOf(p.R, p.Z, angle, face) : angle);
+                return new PatchPoint(new Vec3(p.R * cos, p.R * sin, p.Z), new Vec3(face.Out.R * cos, face.Out.R * sin, face.Out.Z));
+            }
+            _patches.Add(new SurfacePatch(Point(a, a0, open0), Point(b, a0, open0), Point(b, a1, open1), Point(a, a1, open1), face.By, index));
+            k = end;
+        }
+    }
+
+    /// <summary>
+    /// The angle at which a strip really ends beside what a driven tool took: round the axis only, so that it still meets the strips next to it.
+    /// </summary>
+    private double RimOf(double radius, double z, double angle, TurnedFace face)
+    {
+        double cell = 2 * Math.PI / _gone.Sectors;
+        int slice = _gone.SliceAt(z - 0.6 * _gone.Step * face.Out.Z);
+        for (int side = -1; side <= 1; side += 2)
+        {
+            var (s0, c0) = Math.SinCos(angle + side * cell / 2);
+            foreach (var span in _gone.SpansAt(slice, _gone.SectorAt(c0, s0)))
+            {
+                if (radius - 0.01 < span.Low - 1e-3 || radius - 0.01 > span.High + 1e-3)
+                    continue;
+                double Off(double at)
+                {
+                    var (sin, cos) = Math.SinCos(at);
+                    var p = new Vec3(radius * cos, radius * sin, z);
+                    return OnTool(p, span.LowBy, span.HighBy) is { } on ? Dot(on.At - p, on.Normal) : double.NaN;
+                }
+                double a = angle, off = Off(a);
+                for (int i = 0; i < 4 && Math.Abs(off) > 1e-3; i++)
+                {
+                    double slope = (Off(a + cell / 8) - off) / (cell / 8);
+                    if (!(Math.Abs(slope) > 0.1 * radius))
+                        return angle; // the rim runs along the strip here
+                    a = Math.Clamp(a - off / slope, angle - 1.5 * cell, angle + 1.5 * cell);
+                    off = Off(a);
+                }
+                return double.IsNaN(off) ? angle : a;
+            }
+        }
+        return angle;
+    }
+
+    // ---------------------------------------------------------------- what driven tools made
+
+    /// <summary>An end of a span that lies in the material: the floor of a cut, or the roof over it.</summary>
+    private static bool InMaterial(IReadOnlyList<TurnedRing> rings, double radius)
+    {
+        foreach (var ring in rings)
+        {
+            if (radius > ring.Inner + 1e-4 && radius < ring.Outer - 1e-4)
+                return true;
+        }
+        return false;
+    }
+
+    private IReadOnlyList<TurnedRing> RingsOf(int slice) => _stock.RingsOf(_stock.SliceAt(_gone.ZOf(slice)));
+
+    private int Next(int sector, int by) => (sector + by + _gone.Sectors) % _gone.Sectors;
+
+    /// <summary>A floor or a roof in one cell, with the radius at its four corners: first the lower slice, then the right side.</summary>
+    private readonly record struct FloorCell(double R00, double R01, double R10, double R11, double AlongZ, double Round, int By, Vec3? Side);
+
+    /// <summary>A piece that the next slice may make longer.</summary>
+    private readonly record struct Open(int Patch, int First, int Last, double From, double To, double FromEnd, double ToEnd, int By, int Slice);
+
+    private void Milled(ReadOnlySpan<int> rows)
+    {
+        var floors = new Dictionary<(int Sector, bool Low, int Number), Open>();
+        var walls = new Dictionary<(int Sector, int Side, int Number), Open>();
+        foreach (int j in rows)
+        {
+            var rings = RingsOf(j);
+            for (int k = 0; k < _gone.Sectors; k++)
+            {
+                var spans = _gone.SpansAt(j, k);
+                if (spans.Length == 0 || Hidden(k))
+                    continue;
+                foreach (var span in spans)
+                {
+                    Wall(j, k, -1, 0, span, walls);
+                    Wall(j, k, 1, 0, span, walls);
+                    Wall(j, k, 0, -1, span, walls);
+                    Wall(j, k, 0, 1, span, walls);
+                }
+            }
+            for (int end = 0; end < 2; end++)
+                Floors(j, rings, end == 0, floors);
+        }
+    }
+
+    /// <summary>The floors of a slice, joined round the axis as far as they are straight, and with those of the slice before.</summary>
+    private void Floors(int j, IReadOnlyList<TurnedRing> rings, bool low, Dictionary<(int, bool, int), Open> open)
+    {
+        for (int number = 0; ; number++)
+        {
+            bool any = false;
+            for (int k = 0; k < _gone.Sectors;)
+            {
+                if (CellOf(k, number) is not { } first)
+                {
+                    k++;
+                    continue;
+                }
+                any = true;
+                int last = k;
+                var at = first;
+                _run.Clear();
+                while (last + 1 < _gone.Sectors && last - k < 15 && !(_cutAway && last == _quarter) && CellOf(last + 1, number) is { } next && next.By == first.By && next.Side == first.Side
+                    && Math.Abs(next.R00 - at.R01) < 1e-3 && Math.Abs(next.R10 - at.R11) < 1e-3 && Straight(k, first, last + 1, next, at))
+                {
+                    (at, last) = (next, last + 1);
+                }
+                Add(k, first, last, at, number);
+                k = last + 1;
+            }
+            if (!any)
+                return;
+        }
+
+        bool HasEnd(int k, int number) => !Hidden(k) && _gone.SpansAt(j, k) is { } spans && spans.Length > number && InMaterial(rings, low ? spans[number].Low : spans[number].High);
+
+        FloorCell? CellOf(int k, int number)
+        {
+            if (Hidden(k) || _gone.SpansAt(j, k) is not { Length: > 0 } spans || spans.Length <= number)
+                return null;
+            double radius = low ? spans[number].Low : spans[number].High;
+            return InMaterial(rings, radius) ? FloorOf(j, k, radius, low, low ? spans[number].LowBy : spans[number].HighBy) : null;
+        }
+
+        // The corners between lie on the line from the first to the last one.
+        bool Straight(int k, FloorCell first, int last, FloorCell next, FloorCell before)
+        {
+            _run.Add((Edges(last - 1).To, before.R01, before.R11));
+            double a0 = Edges(k).From, a1 = Edges(last).To;
+            return On(first.R00, next.R01, false) && On(first.R10, next.R11, true);
+
+            bool On(double r0, double r1, bool upper)
+            {
+                double x0 = r0 * Math.Cos(a0), y0 = r0 * Math.Sin(a0), x = r1 * Math.Cos(a1) - x0, y = r1 * Math.Sin(a1) - y0, length = Math.Sqrt(x * x + y * y);
+                foreach (var (angle, lower, higher) in _run)
+                {
+                    double r = upper ? higher : lower;
+                    if (Math.Abs((r * Math.Cos(angle) - x0) * y - (r * Math.Sin(angle) - y0) * x) > 0.012 * length)
+                        return false;
+                }
+                return true;
+            }
+        }
+
+        void Add(int k, FloorCell a, int last, FloorCell b, int number)
+        {
+            double z = _gone.ZOf(j), half = _gone.Step / 2, z0 = Math.Max(z - half, _gone.Bottom), z1 = Math.Min(z + half, _gone.ZOf(_gone.Slices - 1));
+            double a0 = Edges(k).From, a1 = Edges(last).To, cell = 2 * Math.PI / _gone.Sectors;
+            // Where it ends at a wall it goes on a little behind it: the wall is where the tool was, not at the edge of a cell.
+            if (!(_cutAway && k == _quarter) && !HasEnd(Next(k, -1), number))
+                a0 -= cell / 2;
+            if (!(_cutAway && last == 0) && !HasEnd(Next(last, 1), number))
+                a1 += cell / 2;
+            if (Alone(j - 1))
+                z0 = Math.Max(z0 - half, _gone.Bottom);
+            if (Alone(j + 1))
+                z1 = Math.Min(z1 + half, _gone.ZOf(_gone.Slices - 1));
+            var (c, d) = (PointOf(a.R10, a0, z1, a, low), PointOf(b.R11, a1, z1, b, low));
+            var key = (k, low, number);
+            if (open.TryGetValue(key, out var o) && o.Slice == j - 1 && o.Last == last && o.By == a.By && Near(o.From, a.R00) && Near(o.To, b.R01)
+                && Near(o.FromEnd, a.R10) && Near(o.ToEnd, b.R11) && Near(a.R00, a.R10) && Near(b.R01, b.R11))
+            {
+                _patches[o.Patch] = _patches[o.Patch] with { B = c, C = d };
+                open[key] = o with { Slice = j };
+                return;
+            }
+            open[key] = new Open(_patches.Count, k, last, a.R00, b.R01, a.R10, b.R11, a.By, j);
+            _patches.Add(new SurfacePatch(PointOf(a.R00, a0, z0, a, low), c, d, PointOf(b.R01, a1, z0, b, low), a.By, -1));
+
+            bool Alone(int slice)
+            {
+                for (int i = k; i <= last; i++)
+                {
+                    if (Beside(slice, i, a.R00, low) is not null)
+                        return false;
+                }
+                return true;
+            }
+        }
+
+        static bool Near(double a, double b) => Math.Abs(a - b) < 1e-3;
+    }
+
+    private readonly List<(double Angle, double Lower, double Upper)> _run = [];
+
+    private static PatchPoint PointOf(double r, double angle, double z, FloorCell cell, bool low)
+    {
+        var (sin, cos) = Math.SinCos(angle);
+        if (cell.Side is { } side)
+            return new PatchPoint(new Vec3(r * cos, r * sin, z), side);
+        double length = (low ? 1 : -1) * Math.Sqrt(1 + cell.AlongZ * cell.AlongZ + cell.Round * cell.Round);
+        return new PatchPoint(new Vec3(r * cos, r * sin, z), new Vec3((cos + cell.Round * sin) / length, (sin - cell.Round * cos) / length, -cell.AlongZ / length));
+    }
+
+    /// <summary>The same end of a span in a cell beside, near enough to be one surface with it.</summary>
+    private double? Beside(int slice, int sector, double radius, bool low)
+    {
+        if (slice < 0 || slice >= _gone.Slices)
+            return null;
+        double? nearest = null;
+        foreach (var span in _gone.SpansAt(slice, sector))
+        {
+            double end = low ? span.Low : span.High;
+            if (Math.Abs(end - radius) < _joined && (nearest is null || Math.Abs(end - radius) < Math.Abs(nearest.Value - radius)))
+                nearest = end;
+        }
+        return nearest;
+    }
+
+    private FloorCell FloorOf(int j, int k, double radius, bool low, int by)
+    {
+        int right = Next(k, -1), left = Next(k, 1);
+        double? below = Beside(j - 1, k, radius, low), above = Beside(j + 1, k, radius, low), r = Beside(j, right, radius, low), l = Beside(j, left, radius, low);
+        double Corner(double? a, double? b, double? c)
+        {
+            double sum = radius + (a ?? 0) + (b ?? 0) + (c ?? 0);
+            return sum / (1 + (a is null ? 0 : 1) + (b is null ? 0 : 1) + (c is null ? 0 : 1));
+        }
+        double Slope(double? before, double? after, double step) =>
+            before is double p && after is double q ? (q - p) / (2 * step) : before is double p0 ? (radius - p0) / step : after is double q0 ? (q0 - radius) / step : 0;
+        var (cos, sin) = _gone.RayOf(k);
+        // A ray that leans against the side of the tool ends there: that is a wall, too.
+        var on = l is null || r is null || below is null || above is null || Math.Abs(l.Value - r.Value) > _gone.Step ? OnTool(new Vec3(radius * cos, radius * sin, _gone.ZOf(j)), by, by) : null;
+        return new FloorCell(Corner(below, r, Beside(j - 1, right, radius, low)), Corner(below, l, Beside(j - 1, left, radius, low)),
+            Corner(above, r, Beside(j + 1, right, radius, low)), Corner(above, l, Beside(j + 1, left, radius, low)),
+            Slope(below, above, _gone.Step), Slope(r, l, 2 * Math.PI / _gone.Sectors) / Math.Max(radius, 0.05), by, on?.Normal);
+    }
+
+    /// <summary>The wall between a cell that is cut and the material in the one beside it.</summary>
+    private void Wall(int j, int k, int dj, int dk, MilledSpan span, Dictionary<(int, int, int), Open> open)
+    {
+        int slice = j + dj, sector = Next(k, dk);
+        if (slice < 0 || slice >= _gone.Slices || Hidden(sector) || (_cutAway && ((k == 0 && sector == 1) || (k == _quarter && sector == _quarter - 1))))
+            return;
+        var there = _gone.SpansAt(slice, sector);
+        if (there.Length == 1 && there[0].Low <= span.Low && there[0].High >= span.High)
+            return;
+        int number = 0;
+        foreach (var ring in RingsOf(slice))
+        {
+            double low = Math.Max(span.Low, ring.Inner), high = Math.Min(span.High, ring.Outer);
+            foreach (var other in there)
+            {
+                if (other.High <= low || other.Low >= high)
+                    continue;
+                // A little step from floor to floor is one surface already.
+                if (other.Low > low && !(low == span.Low && other.Low - low < _joined))
+                    Quad(low, other.Low);
+                low = Math.Max(low, other.High);
+            }
+            if (high > low && !(high == span.High && low > span.Low && high - low < _joined))
+                Quad(low, high);
+        }
+
+        void Quad(double low, double high)
+        {
+            if (high - low < 1e-4)
+                return;
+            double half = _gone.Step / 2, z = _gone.ZOf(j);
+            var (a0, a1) = Edges(k);
+            var ends = dj != 0
+                ? ((Angle: a0, Z: z + dj * half), (Angle: a1, Z: z + dj * half))
+                : ((Angle: dk < 0 ? a0 : a1, Z: Math.Max(z - half, _gone.Bottom)), (Angle: dk < 0 ? a0 : a1, Z: Math.Min(z + half, _gone.ZOf(_gone.Slices - 1))));
+            var (sin, cos) = Math.SinCos((ends.Item1.Angle + ends.Item2.Angle) / 2);
+            // Towards the room that is cut, when no tool tells better.
+            var plain = dj != 0 ? new Vec3(0, 0, -dj) : new Vec3(dk * sin, -dk * cos, 0);
+            PatchPoint Point((double Angle, double Z) p, double r)
+            {
+                var (s, c) = Math.SinCos(p.Angle);
+                var at = new Vec3(r * c, r * s, p.Z);
+                return OnTool(at, span.LowBy, span.HighBy) ?? new PatchPoint(at, plain);
+            }
+            // Beside a hole along the axis the same wall goes on from slice to slice.
+            var key = (k, dk, number++);
+            if (dk != 0 && open.TryGetValue(key, out var o) && o.Slice == j - 1 && o.By == span.LowBy && Math.Abs(o.From - low) < 1e-4 && Math.Abs(o.To - high) < 1e-4)
+            {
+                _patches[o.Patch] = _patches[o.Patch] with { B = Point(ends.Item2, low), C = Point(ends.Item2, high) };
+                open[key] = o with { Slice = j };
+                return;
+            }
+            if (dk != 0)
+                open[key] = new Open(_patches.Count, k, k, low, high, low, high, span.LowBy, j);
+            _patches.Add(new SurfacePatch(Point(ends.Item1, low), Point(ends.Item2, low), Point(ends.Item2, high), Point(ends.Item1, high), span.LowBy, -1));
+        }
+    }
+
+    // ---------------------------------------------------------------- where the side of a tool was
+
+    private readonly Dictionary<int, (Vec3[] Path, Move Move, double Radius, double Corner)?> _tools = [];
+
+    private (Vec3[] Path, Move Move, double Radius, double Corner)? ToolOf(int index)
+    {
+        if (_tools.TryGetValue(index, out var known))
+            return known;
+        if (index < 0 || index >= _path.Moves.Count || _path.Moves[index] is not { Driven: not null, IsRapid: false } move)
+            return _tools[index] = null;
+        var tool = _path.ToolFor(move);
+        return _tools[index] = ([.. ArcMath.Tessellate(move)], move, tool.CuttingRadius, Math.Max(tool.EffectiveCornerRadius, tool.PointLength));
+    }
+
+    /// <summary>The place on the side of the tool that made a wall, next to a corner of its cells, with the direction into the room it cut.</summary>
+    private PatchPoint? OnTool(Vec3 p, int lowBy, int highBy)
+    {
+        double most = 1.5 * Math.Max(_gone.Step, 2 * Math.PI * _gone.Radius / _gone.Sectors);
+        PatchPoint? best = null;
+        double nearest = most;
+        Try(lowBy);
+        if (highBy != lowBy)
+            Try(highBy);
+        // A curve round the axis is many short moves: the next ones made the wall too.
+        if (best is null && lowBy >= 0 && lowBy < _path.Moves.Count)
+        {
+            for (int i = 1; i <= 2; i++)
+            {
+                Try(lowBy - i);
+                Try(lowBy + i);
+            }
+        }
+        return best;
+
+        void Try(int index)
+        {
+            if (ToolOf(index) is not var (path, move, radius, corner))
+                return;
+            for (int i = 1; i < path.Length; i++)
+            {
+                var (a, b) = (path[i - 1], path[i]);
+                double t = 0.5;
+                Vec3 axis = default, off = default;
+                for (int turn = 0; turn < 2; turn++) // the tool may turn a little about the part on the way
+                {
+                    axis = MilledVoid.AxisOf(move, (i - 1 + t) / (path.Length - 1));
+                    var way = Across(b - a, axis);
+                    var from = Across(p - a, axis);
+                    double square = Dot(way, way);
+                    t = square < 1e-12 ? 0 : Math.Clamp(Dot(from, way) / square, 0, 1);
+                    off = from - way * t;
+                }
+                double distance = Math.Sqrt(Dot(off, off));
+                if (distance < 1e-6 || Math.Abs(distance - radius) >= nearest)
+                    continue;
+                // Under the round or the point of the tool its side is somewhere else.
+                double height = Math.Max(Dot(p - a, axis), Dot(p - b, axis));
+                if (height < corner - 0.05)
+                    continue;
+                nearest = Math.Abs(distance - radius);
+                best = new PatchPoint(p + off * ((radius - distance) / distance), off * (-1 / distance));
+            }
+        }
+    }
+
+    private static double Dot(Vec3 a, Vec3 b) => a.X * b.X + a.Y * b.Y + a.Z * b.Z;
+
+    private static Vec3 Across(Vec3 v, Vec3 axis) => v - axis * Dot(v, axis);
+
+    // ---------------------------------------------------------------- the section
+
+    private void Section(TurnedBand band, int sector, List<TurnedBand> shown)
+    {
+        int first = _gone.SliceAt(band.Z0), last = _gone.SliceAt(band.Z1);
+        double at = band.Z0;
+        double Part(double z) => band.Z1 > band.Z0 ? (z - band.Z0) / (band.Z1 - band.Z0) : 0;
+        double Inner(double z) => band.Inner0 + (band.Inner1 - band.Inner0) * Part(z);
+        double Outer(double z) => band.Outer0 + (band.Outer1 - band.Outer0) * Part(z);
+        for (int j = first; j <= last; j++)
+        {
+            var spans = _gone.SpansAt(j, sector);
+            if (spans.Length == 0)
+                continue;
+            double z0 = Math.Clamp(_gone.ZOf(j) - _gone.Step / 2, at, band.Z1), z1 = Math.Clamp(_gone.ZOf(j) + _gone.Step / 2, at, band.Z1);
+            if (z0 > at)
+                shown.Add(new TurnedBand(at, Inner(at), Outer(at), z0, Inner(z0), Outer(z0)));
+            double low0 = Inner(z0), low1 = Inner(z1);
+            foreach (var span in spans)
+            {
+                if (span.Low > low0 || span.Low > low1)
+                    Add(low0, Math.Min(span.Low, Outer(z0)), low1, Math.Min(span.Low, Outer(z1)));
+                (low0, low1) = (Math.Max(low0, span.High), Math.Max(low1, span.High));
+            }
+            Add(low0, Outer(z0), low1, Outer(z1));
+            at = z1;
+
+            void Add(double inner0, double outer0, double inner1, double outer1)
+            {
+                if (outer0 > inner0 || outer1 > inner1)
+                    shown.Add(new TurnedBand(z0, inner0, Math.Max(inner0, outer0), z1, inner1, Math.Max(inner1, outer1)));
+            }
+        }
+        if (band.Z1 > at)
+            shown.Add(new TurnedBand(at, Inner(at), Outer(at), band.Z1, band.Inner1, band.Outer1));
+    }
+}

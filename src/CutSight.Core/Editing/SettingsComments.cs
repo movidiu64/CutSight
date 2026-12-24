@@ -19,10 +19,10 @@ public static class SettingsComments
 {
     private const RegexOptions Options = RegexOptions.IgnoreCase | RegexOptions.CultureInvariant;
 
-    public const string Stock = "STOCK", Vise = "VISE", Clamp = "CLAMP", Chuck = "CHUCK", Tailstock = "TAILSTOCK", Machine = "MACHINE", Control = "CONTROL", Wire = "WIRE", Guides = "GUIDES", Rate = "RATE";
+    public const string Stock = "STOCK", Vise = "VISE", Clamp = "CLAMP", Chuck = "CHUCK", Tailstock = "TAILSTOCK", Polar = "POLAR", Machine = "MACHINE", Control = "CONTROL", Wire = "WIRE", Guides = "GUIDES", Rate = "RATE";
 
     /// <summary>The order in which they stand in a program.</summary>
-    private static readonly string[] Order = [Machine, Control, Stock, Vise, Clamp, "G", "T", Wire, Guides, Rate];
+    private static readonly string[] Order = [Machine, Control, Stock, Vise, Clamp, Polar, "G", "T", Wire, Guides, Rate];
 
     private static readonly Regex ProgramNumber = new(@"^\s*(?:O\s*\d+(?!\d)|:\s*\d+(?!\d)|O?<[^>]+>)(?!\s*(?:SUB|CALL|IF|WHILE|DO|REPEAT|ENDSUB)\b)", Options);
     private static readonly Regex PhilipsNumber = new(@"^\s*N9\d{3,}\b", Options);
@@ -263,6 +263,8 @@ public static class SettingsComments
             ToolShape.Drill => " DRILL",
             _ => "",
         };
+        if (tool.Radial is bool radial)
+            text += radial ? " RADIAL" : " AXIAL";
         if (tool.FluteLength > 0)
             text += $" FL{N(tool.FluteLength, inch)}";
         if (tool.ShankDiameter > 0)
@@ -308,6 +310,9 @@ public static class SettingsComments
     public static SettingText? ForMachine(string name) =>
         name.Any(char.IsLetterOrDigit) && name.All(c => c is >= ' ' and <= '~' and not ('(' or ')' or ';')) ? new(Machine, $"{Machine} {name.Trim().ToUpperInvariant()}") : null;
 
+    /// <summary>How X is written between G12.1 and G13.1.</summary>
+    public static SettingText? ForPolar(bool? radius) => radius is bool r ? new(Polar, $"{Polar} {(r ? "RADIUS" : "DIAMETER")}") : null;
+
     public static SettingText ForControl(string id) => new(Control, $"{Control} {id.ToUpperInvariant()}");
 
     // ---------------------------------------------------------------- templates
@@ -348,6 +353,7 @@ public static class SettingsComments
         options = path.Settings?.Apply(options) ?? options;
         var settings = new List<SettingText?> { machine is null ? null : ForMachine(machine), control is null ? null : ForControl(control), stock is null ? null : For(stock, inch) };
         settings.AddRange(For(fixture, inch).Select(s => (SettingText?)s));
+        settings.Add(ForPolar(path.IsTurning ? options.PolarRadius : null));
         if (path.IsWireEdm)
         {
             bool estimated = path.ProgrammedMoves.Any(m => m.EstimatedFeed);
@@ -378,6 +384,7 @@ public static class SettingsComments
             For(settings.WireRates, inch),
         }.OfType<SettingText>(),
         .. For(settings.Fixture, inch),
+        .. new[] { ForPolar(settings.PolarRadius) }.OfType<SettingText>(),
         .. settings.WorkOffsets.Select(o => For(o.Key, o.Value, inch, settings.IsLathe)),
         .. settings.Tools.Values.Select(t => For(t, inch)),
     ];

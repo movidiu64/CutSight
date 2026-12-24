@@ -106,8 +106,8 @@ public static class CutCheck
                 if (!cuts[i] || move.IsRapid || move.ProgramIndex >= toolpath.Modes.Count)
                     continue;
                 var mode = toolpath.Modes[move.ProgramIndex];
-                if (mode.Cycle is 840 or 740)
-                    continue; // tapping: the cycle starts and turns the spindle itself
+                if (mode.Cycle is 840 or 740 || move.Driven is not null)
+                    continue; // tapping: the cycle starts and turns the spindle itself; what starts a driven tool is up to the maker of the lathe
                 if (never)
                 {
                     Add(DiagnosticSeverity.Info, "The program cuts without ever starting the spindle: there is no M03 / M04 and no S in it.");

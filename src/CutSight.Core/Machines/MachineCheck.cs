@@ -49,11 +49,11 @@ public static class MachineCheck
 
         var axes = new List<AxisUse>();
         bool atItsPlace = false;
-        bool tilted = toolpath.Moves.Any(m => m.Frame is not null);
+        bool tilted = toolpath.Moves.Any(IsTilted);
         if (tilted)
         {
             // The head or the table is tilted: X, Y and Z of the part are not those of the machine.
-            messages.Add(new Diagnostic(toolpath.Moves.First(m => m.Frame is not null).Line, DiagnosticSeverity.Info,
+            messages.Add(new Diagnostic(toolpath.Moves.First(IsTilted).Line, DiagnosticSeverity.Info,
                 $"The travels of {machine.Name} are not checked: the program tilts its working plane.", DiagnosticKind.NotSimulated));
         }
         else
@@ -62,7 +62,7 @@ public static class MachineCheck
             {
                 if (travel is null)
                     continue;
-                if (machine.Lathe && axis == 'Y')
+                if (machine.Lathe && axis == 'Y' && !toolpath.Moves.Any(m => m.Driven is not null && Outermost(m) > 1e-3))
                     continue;
                 var use = machine.Wire && axis == 'Z' ? Thickness(toolpath, travel) : Longest(toolpath, axis, travel);
                 if (use is null)
@@ -91,7 +91,7 @@ public static class MachineCheck
             }
         }
 
-        if (machine is { Lathe: true, MaxDiameter: double largest } && Extent(toolpath.Moves.Where(m => !m.IsRapid && !m.NotCutting), 'X') is var (_, widest)
+        if (machine is { Lathe: true, MaxDiameter: double largest } && Extent(toolpath.Moves.Where(m => !m.IsRapid && !m.NotCutting && m.Driven is null), 'X') is var (_, widest)
             && 2 * widest.Value > largest + Tolerance)
             Warn(widest.Line, $"The program turns at Ø{2 * widest.Value * scale:0.###} {unit}, but {machine.Name} turns up to Ø{largest * scale:0.###} {unit}.");
 
@@ -105,7 +105,7 @@ public static class MachineCheck
         messages = speeds;
         if (!machine.Wire)
         {
-            if (machine.Spindle is double fastest && Over(m => m.Turning is { SurfaceSpeed: > 0 } ? 0 : m.SpindleSpeed, fastest) is var (speed, speedAt, speedLines))
+            if (machine.Spindle is double fastest && Over(m => m.Turning is { SurfaceSpeed: > 0 } || m.Driven is not null ? 0 : m.SpindleSpeed, fastest) is var (speed, speedAt, speedLines))
                 Warn(speedAt, $"S{speed:0} is more than the {fastest:0} rpm of {machine.Name} (lines over it: {speedLines}).");
             if (machine.Feed is double most && Over(m => m.IsRapid ? 0 : m.Feed, most) is var (feed, feedAt, feedLines))
                 Warn(feedAt, $"The feed of {feed * scale:0.###} {unit}/min is more than the {most * scale:0.###} {unit}/min of {machine.Name} (lines over it: {feedLines}).");
@@ -138,6 +138,18 @@ public static class MachineCheck
             move.ProgramIndex < toolpath.ProgrammedMoves.Count ? toolpath.ModeOf(toolpath.ProgrammedMoves[move.ProgramIndex])?.WorkCode ?? 0 : 0;
     }
 
+    /// <summary>The head or the table is turned. A driven tool of a lathe that stands across the axis is not that.</summary>
+    private static bool IsTilted(Move move) => move.Frame is not null && move.Driven is null;
+
+    /// <summary>The places a driven tool goes through as the machine has them, with C where it is by then.</summary>
+    private static IEnumerable<Vec3> OnMachine(Move move)
+    {
+        int parts = move.IsArc ? 32 : 1;
+        return Enumerable.Range(0, parts + 1).Select(i => move.Driven!.OnMachine(ToolpathTimeline.PointAt(move, (double)i / parts), (double)i / parts).Point);
+    }
+
+    private static double Outermost(Move move) => OnMachine(move).Max(p => Math.Abs(p.Y));
+
     private static AxisUse? Thickness(Toolpath toolpath, AxisTravel travel) =>
         toolpath.Wire?.Thickness is double thickness ? new AxisUse('Z', thickness, travel, toolpath.Moves[0].Line, toolpath.Moves[0].Line) : null;
 
@@ -145,9 +157,29 @@ public static class MachineCheck
     private static ((double Value, int Line) Low, (double Value, int Line) High)? Extent(IEnumerable<Move> moves, char axis, double? home = null)
     {
         (double Value, int Line) low = (double.PositiveInfinity, 0), high = (double.NegativeInfinity, 0);
-        foreach (var move in moves)
+        Move? before = null;
+        foreach (var move in moves.Append(null))
         {
-            if (move.IsArc)
+            // A rapid that turns the part is cut in pieces: the slides go straight to its end.
+            if (before is { IsRapid: true, Driven: not null } && move is { IsRapid: true } && move.ProgramIndex == before.ProgramIndex)
+            {
+                before = move;
+                continue;
+            }
+            if (before is not null)
+                Take(before);
+            before = move;
+        }
+        return low.Value <= high.Value ? (low, high) : null;
+
+        void Take(Move move)
+        {
+            if (move.Driven is not null)
+            {
+                foreach (var at in OnMachine(move).Skip(move.IsRapid ? 1 : 0))
+                    Add(at, move.Line);
+            }
+            else if (move.IsArc)
             {
                 var bounds = ArcMath.Bounds(move);
                 Add(bounds.Min, move.Line);
@@ -160,7 +192,6 @@ public static class MachineCheck
                 Add(move.End, move.Line);
             }
         }
-        return low.Value <= high.Value ? (low, high) : null;
 
         void Add(Vec3 at, int line)
         {

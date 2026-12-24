@@ -50,9 +50,9 @@ public partial class ViewerControl
             Core.Geometry.Plane.YZ => "G19",
             _ => "G17",
         };
-        if (m.Frame is not null)
+        if (m.Frame is not null && m.Driven is null)
             plane += " " + T("tilted");
-        string position = m.Turning is not null ? $"X{L(2 * p.X),9} Z{L(p.Z),9}"
+        string position = m.Driven is { } driven ? OnMachine(driven, p, playing ? playback!.Value.Fraction : 1) : m.Turning is not null ? $"X{L(2 * p.X),9} Z{L(p.Z),9}"
             : $"X{L(p.X),9} Y{L(p.Y),9}" + (_toolpath.IsWireEdm ? "" : $" Z{L(p.Z),9}");
         string feed = m.IsRapid ? "F " + T("rapid") : FeedOf(m);
         if (_toolpath.Wire is { } heights && (heights.TableToProgram ?? heights.TableToNext) is not null)
@@ -91,7 +91,9 @@ public partial class ViewerControl
                 parts.Add(("  ", $"G96 S{Surface(constant.SurfaceSpeed):0} · {Lathe.SpindleAt(constant, m.SpindleSpeed, p.X):0} {T("rpm")}", set.Speed));
             else if (m.SpindleSpeed > 0)
                 parts.Add(("  ", $"S{m.SpindleSpeed:0}", set.Speed));
-            if (mode is not null)
+            if (m.Driven is { } stands)
+                parts.Add((" ", T("driven") + " " + (stands.Radial ? "X" : "Z"), set.Tool));
+            else if (mode is not null)
                 parts.Add((" ", mode.Spindle switch { SpindleTurn.Clockwise => "M03", SpindleTurn.CounterClockwise => "M04", _ => "M05" }, set.Spindle));
         }
         string Height(double? z) => z is double at ? L(at) : "—";
@@ -113,8 +115,17 @@ public partial class ViewerControl
             + T("Motion, position, feed, tool, compensation, then the modes in force (distance mode, work offset, plane, cycle).")
             + Environment.NewLine + T("Click a code to go to the line that set it.")
             + (_toolpath.IsWireEdm ? Environment.NewLine + T("U V: how far the wire is on the other face (TN) from X Y on the program plane (TP).") : "")
-            + (m.Turning is null ? "" : Environment.NewLine + T("X is a diameter. The speed in turns per minute is that of this diameter."))
-            + (m.Frame is null ? "" : Environment.NewLine + T("Tilted plane: the position is on the part, not in the coordinates of the plane."));
+            + (m.Turning is null ? "" : Environment.NewLine + T("X is a diameter. The speed in turns per minute is that of this diameter.")
+                + (m.Driven is null ? "" : Environment.NewLine + T("A driven tool: X, Y and Z as the machine has them, C is how far the spindle is turned; the letter is the axis the tool stands along.")))
+            + (m.Frame is null || m.Driven is not null ? "" : Environment.NewLine + T("Tilted plane: the position is on the part, not in the coordinates of the plane."));
+    }
+
+    /// <summary>Where the slides and the C axis are. In the view the part stands still and the tool goes round it.</summary>
+    private string OnMachine(DrivenMotion driven, Core.Geometry.Vec3 onPart, double fraction)
+    {
+        var (p, c) = driven.OnMachine(onPart, fraction);
+        c -= 360 * Math.Floor(c / 360 + 1e-9);
+        return $"X{L(2 * p.X),9}" + (Math.Abs(p.Y) < 5e-4 ? "" : $" Y{L(p.Y),9}") + $" Z{L(p.Z),9} C{c.ToString("0.###", CultureInfo.InvariantCulture),8}°";
     }
 
     /// <summary>The feed as the program writes it: on a lathe usually per turn.</summary>

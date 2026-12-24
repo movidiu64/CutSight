@@ -11,7 +11,7 @@ internal static class LatheMeasure
 {
     private const double Eps = 1e-9;
 
-    public static bool Is(Move move) => move.Turning is not null;
+    public static bool Is(Move move) => move.Turning is not null && move.Driven is null;
 
     // The plane of the lathe laid flat, Z to the right and X up: there the rules for a mill seen from above hold.
 
@@ -116,7 +116,7 @@ internal static class LatheMeasure
     private static PathPick Flat(PathPick pick) => pick with { Position = Flat(pick.Position), Move = Flat(pick.Move) };
 
     /// <summary>There is no "seen from above" here.</summary>
-    private static LocalText Named(LocalText label) => label.English switch
+    internal static LocalText Named(LocalText label) => label.English switch
     {
         "Distance XY" => "Distance",
         "Perpendicular XY" => "Perpendicular",

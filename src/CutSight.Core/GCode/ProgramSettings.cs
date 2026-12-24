@@ -21,7 +21,7 @@ public sealed class ProgramSettings
     internal static readonly Regex Comment = new(
         @"\(\s*CUTSIGHT\b[\s:]*(?<text>[^()]*)\)?|(?:;|\*\s*-)\s*CUTSIGHT\b[\s:]*(?<text>.*)$", Options);
 
-    internal static readonly Regex Entry = new(@"^(?<key>STOCK|VISE|CLAMP|CHUCK|TAILSTOCK|CONTROL|MACHINE|WIRE|GUIDES|RATE|G\s*(?:5[4-9]|154|54\.1)\s*(?:P\s*(?<p>\d+))?|T\s*(?<t>\d+))(?![\w.])\s*[:=]?\s*(?<rest>.*)$", Options);
+    internal static readonly Regex Entry = new(@"^(?<key>STOCK|VISE|CLAMP|CHUCK|TAILSTOCK|POLAR|CONTROL|MACHINE|WIRE|GUIDES|RATE|G\s*(?:5[4-9]|154|54\.1)\s*(?:P\s*(?<p>\d+))?|T\s*(?<t>\d+))(?![\w.])\s*[:=]?\s*(?<rest>.*)$", Options);
     private static readonly Regex Word = new(@"\G\s*(?<letter>[A-Z])\s*=?\s*(?<value>[+-]?(?:\d+(?:[.,]\d*)?|[.,]\d+))", Options);
 
     private readonly Dictionary<int, Vec3> _workOffsets = [];
@@ -43,6 +43,9 @@ public sealed class ProgramSettings
 
     /// <summary>The name of the machine the program is for, among <see cref="InterpreterOptions.Machines"/>.</summary>
     public string? Machine { get; private set; }
+
+    /// <summary>A lathe: X is a radius between G12.1 and G13.1 (true) or a diameter (false); null when it is not said.</summary>
+    public bool? PolarRadius { get; private set; }
 
     /// <summary>Wire diameter, radial gap and part height, mm.</summary>
     public double? WireDiameter { get; private set; }
@@ -93,7 +96,7 @@ public sealed class ProgramSettings
         {
             var entry = Entry.Match(text);
             if (!entry.Success)
-                settings.Refuse(line, text, "it starts with none of STOCK, VISE, CLAMP, CHUCK, TAILSTOCK, T1, G54 … G59, G54.1 P1, WIRE, GUIDES, RATE, MACHINE, CONTROL");
+                settings.Refuse(line, text, "it starts with none of STOCK, VISE, CLAMP, CHUCK, TAILSTOCK, POLAR, T1, G54 … G59, G54.1 P1, WIRE, GUIDES, RATE, MACHINE, CONTROL");
             else if (entry.Groups["key"].Value.Equals("CONTROL", StringComparison.OrdinalIgnoreCase))
                 settings.ReadControl(line, text, entry.Groups["rest"].Value);
             else if (entry.Groups["key"].Value.Equals("MACHINE", StringComparison.OrdinalIgnoreCase))
@@ -123,6 +126,7 @@ public sealed class ProgramSettings
             options = options with { Dialect = read.Dialect, Machine = read.Machine };
         return options with
         {
+            PolarRadius = PolarRadius ?? options.PolarRadius,
             WireDiameter = WireDiameter ?? options.WireDiameter,
             WireGap = WireGap ?? options.WireGap,
             WireFeedRate = WireFeed ?? options.WireFeedRate,
@@ -224,7 +228,10 @@ public sealed class ProgramSettings
             }
             Given(line, $"T{number}");
             _tools[number] = tool;
-            Used(line, tool.Turning is { } insert ? (LocalText)$"T{number} {insert.Describe(scale > 1)}" : tool.Holder is null
+            Used(line, tool.Turning is { } insert ? (LocalText)$"T{number} {insert.Describe(scale > 1)}"
+                : _lathe && tool.Radial is true ? $"T{number} Ø{tool.Diameter:0.###} mm {tool.ShapeName}, driven, along X"
+                : _lathe && tool.Radial is false ? $"T{number} Ø{tool.Diameter:0.###} mm {tool.ShapeName}, driven, along Z"
+                : tool.Holder is null
                 ? (LocalText)$"T{number} Ø{tool.Diameter:0.###} mm {tool.ShapeName}"
                 : $"T{number} Ø{tool.Diameter:0.###} mm {tool.ShapeName}, holder {tool.Holder}");
             return;
@@ -244,6 +251,20 @@ public sealed class ProgramSettings
             }
             string speeds = string.Join(", ", rates.Select(r => FormattableString.Invariant($"{r.Key} {r.Value:0.####} mm/min")));
             Used(line, $"wire speed {speeds}");
+            return;
+        }
+
+        if (key == "POLAR")
+        {
+            string way = rest.ToUpperInvariant();
+            if (!_lathe || way is not ("RADIUS" or "DIAMETER"))
+            {
+                Refuse(line, text, "it says how X is written between G12.1 and G13.1 on a lathe: POLAR RADIUS or POLAR DIAMETER");
+                return;
+            }
+            Given(line, key);
+            PolarRadius = way == "RADIUS";
+            Used(line, PolarRadius.Value ? "X is a radius between G12.1 and G13.1" : (LocalText)"X is a diameter between G12.1 and G13.1");
             return;
         }
 
