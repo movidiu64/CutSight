@@ -638,6 +638,7 @@ public partial class ViewerControl
         FitPending((float)(ViewHost.ActualWidth / Math.Max(1, ViewHost.ActualHeight)));
         var (vp, w, h) = Screen();
         DrawHandles(vp, w, h);
+        await Task.Delay(50); // the layer is drawn with the next pass
     }
 
     /// <summary>Every step of the setup page, with what can be chosen in it; and an arrow that is pulled.</summary>
