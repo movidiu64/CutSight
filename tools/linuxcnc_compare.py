@@ -34,8 +34,10 @@ def linuxcnc(rs274, program):
     with tempfile.NamedTemporaryFile("w", suffix=".ini") as ini:
         ini.write(SETTINGS)
         ini.flush()
-        run = subprocess.run([Path(rs274).resolve(), "-i", ini.name, "-g", program.name], cwd=program.parent, env=env, capture_output=True,
-                             text=True, errors="replace", timeout=60)
+        table = program.with_name("test.tbl")
+        tools = ["-t", table.name] if table.exists() else []
+        run = subprocess.run([Path(rs274).resolve(), *tools, "-i", ini.name, "-g", program.name],
+                             cwd=program.parent, env=env, capture_output=True, text=True, errors="replace", timeout=60)
     unit, plane, feed, perminute = 1.0, "XY", 0.0, True
     g5x, g92, turn, first = [0.0] * 3, [0.0] * 3, 0.0, None
     moves = []
@@ -85,7 +87,12 @@ def linuxcnc(rs274, program):
 
 
 def cutsight(program, inspect):
-    run = subprocess.run([*inspect, str(program), "--control", "linuxcnc", "--json", "-"], capture_output=True, text=True, timeout=120)
+    # A tool table of LinuxCNC next to the program, or the tool that rs274 has without one; diameters are in inches.
+    table = program.with_name("test.tbl")
+    text = table.read_text() if table.exists() else "T1 D0.125"
+    radii = [word for tool, diameter in re.findall(r"^T(\d+).*?\bD([-\d.]+)", text, re.M)
+             for word in ("--radius", f"{tool}={float(diameter) * 25.4 / 2}")]
+    run = subprocess.run([*inspect, str(program), *radii, "--control", "linuxcnc", "--json", "-"], capture_output=True, text=True, timeout=120)
     start = run.stdout.find("{")
     if start < 0:
         sys.exit(f"{program}: {run.stdout}{run.stderr}")

@@ -647,7 +647,7 @@ public sealed partial class Interpreter
             bool added = s.Lathe!.Incremental || words.ContainsKey('U') || words.ContainsKey('W');
             double x = words.TryGetValue('X', out var xw) ? FromDiameter(xw, s) + (s.Lathe.Incremental ? old.X : 0) : words.TryGetValue('U', out var uw) ? old.X + FromDiameter(uw, s) : old.X;
             double z = words.TryGetValue('Z', out var zw) ? Length(zw, s) + (s.Lathe.Incremental ? old.Z : 0) : words.TryGetValue('W', out var ww) ? old.Z + Length(ww, s) : old.Z;
-            s.SetWork(code, Lathe.Point(z, x), added);
+            s.SetWork(code, Lathe.Point(z, x), line, added);
             return;
         }
         if (kind != 0)

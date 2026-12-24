@@ -246,6 +246,15 @@ public class CompensationTests
     }
 
     [Fact]
+    public void Wear_from_the_program_is_added_to_a_radius_from_elsewhere()
+    {
+        var tp = Run("(T1 D10.)", "T1 M6", "G10 L13 P1 R0.2", "G0 X-10 Y0", "G41 D1 G1 X0 Y0 F100", "X20", "G40 X30");
+
+        AssertPoint(0, 5.2, tp.Moves.Single(m => m.Line == 4).End, "5 from the comment and 0.2 of wear");
+        Assert.Contains(tp.Diagnostics, d => d.Message.Contains("wear 0.2"));
+    }
+
+    [Fact]
     public void Move_indexes_follow_the_tool_centre_path()
     {
         var tp = Run(

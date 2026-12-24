@@ -111,6 +111,45 @@ public class HeidenhainContourTests
     }
 
     [Fact]
+    public void An_outline_that_begins_in_the_middle_of_a_side_gets_no_circle_there()
+    {
+        // The two halves of the side differ by a hair in direction, as rounded points do: an outside corner, but no full circle round it.
+        var tp = Interpreter.Run("""
+            %T G71*
+            G99 T1 L+0 R+4*
+            T1 G17 S2000*
+            G00 G40 G90 Z+50 M3*
+            G37 P01 1*
+            G120 Q1=-5 Q2=1 Q3=+0 Q4=+0 Q5=+0 Q6=2 Q7=+30 Q8=0 Q9=+1*
+            G122 Q10=-5 Q11=100 Q12=500 Q18=0 Q19=0 Q208=0*
+            G79*
+            G00 G40 G90 Z+50 M30*
+            G98 L1*
+            G01 G41 X+30 Y+0.0001*
+            G01 X+60 Y+0*
+            G01 X+60 Y+40*
+            G01 X+0 Y+40*
+            G01 X+0 Y+0*
+            G01 X+30 Y+0.0001*
+            G98 L0*
+            N99 %T G71*
+            """, new InterpreterOptions { Dialect = Dialect.HeidenhainIso });
+        NoProblems(tp);
+        Assert.NotEmpty(tp.Moves.Where(m => m.End.Z < 0));
+        Assert.DoesNotContain(tp.Moves, m => m.IsArc && Math.Abs(ArcMath.Sweep(m)) > 6);
+    }
+
+    [Fact]
+    public void Blocks_without_blanks()
+    {
+        const string program = "%TEST G71*\nN2Q2 = 5*\nN3Q3 = 7*\nN4G00G40G90X+0Y+0Z+0*\nN10G01X+Q2Y+Q3F200*\nN20G54X+100Y+0*\nN30G28XY*\nN40G01X+10Y+20*\n"
+            + "N50L1,1*\nN60G00G40G90M30*\nN70G98L1*\nN80G01G91X-Q2*\nN90G98L0*\nN99%TEST G71*";
+        var tp = Interpreter.Run(program, new InterpreterOptions { Dialect = Dialect.HeidenhainIso });
+        NoProblems(tp);
+        Assert.Equal([(5.0, 7.0), (90, -20), (95, -20)], tp.Moves.Where(m => !m.IsRapid).Take(3).Select(m => (Math.Round(m.End.X, 6), Math.Round(m.End.Y, 6))));
+    }
+
+    [Fact]
     public void G06_follows_a_rotated_and_mirrored_program()
     {
         var tp = Run("G00 G40 G90 X-20 Y+0 Z-1", "G73 G90 H+30", "G28 X", "G01 X-10 Y+0 F500", "G01 X+0", "G06 X+20 Y+20");

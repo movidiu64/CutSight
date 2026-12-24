@@ -223,9 +223,11 @@ public sealed partial class Interpreter
             Go(MoveKind.Rapid, x, y, top);
             Go(MoveKind.Linear, x, y, z);
         }
+        // With K on the wall the tool may not fit in a corner that it does fit in at the end: it is a sharp corner until then.
+        var rough = finish > 0 && toolRadius > 0 ? SharpCorners(outline, toolRadius, roughRadius, compensation) : outline;
         void Outline(double radius, bool back)
         {
-            foreach (var m in outline)
+            foreach (var m in back ? rough : outline)
             {
                 Emit(m with
                 {
@@ -277,6 +279,44 @@ public sealed partial class Interpreter
         s.Position = finished
             ? new Vec3(s.Position.X, s.Position.Y, pocket.Bottom)
             : pocket.Start with { Z = pocket.Bottom };
+    }
+
+    /// <summary>Inside corners that are round enough for the tool, but not with what it leaves on the wall, as two lines.</summary>
+    private static List<Move> SharpCorners(List<Move> outline, double toolRadius, double roughRadius, CutterCompensation side)
+    {
+        var moves = new List<Move>();
+        foreach (var m in outline)
+        {
+            var (from, to) = (m.Start - m.Center, m.End - m.Center);
+            double radius = Math.Sqrt(from.X * from.X + from.Y * from.Y);
+            bool isInside = m.Kind == (side == CutterCompensation.Left ? MoveKind.ArcCounterClockwise : MoveKind.ArcClockwise);
+            double turn = (from.X * to.Y - from.Y * to.X) * (side == CutterCompensation.Left ? 1 : -1) / (radius * radius);
+            double along = 1 + (from.X * to.X + from.Y * to.Y) / (radius * radius);
+            if (!m.IsArc || !isInside || radius < toolRadius - 1e-6 || radius >= roughRadius - 1e-9 || turn <= 1e-6 || along < 0.02)
+            {
+                moves.Add(m);
+                continue;
+            }
+            // Where the tangents at the two ends of the arc meet.
+            var corner = m.Center + (from + to) * (1 / along);
+            var middle = new Vec3(corner.X, corner.Y, m.Start.Z);
+            moves.Add(m with { Kind = MoveKind.Linear, End = middle, Center = Vec3.Zero });
+            moves.Add(m with { Kind = MoveKind.Linear, Start = middle, Center = Vec3.Zero });
+        }
+        if (moves.Count == outline.Count)
+            return outline;
+        // The pieces go on along the lines beside them; the first move only leads to the outline.
+        for (int i = moves.Count - 1; i > 1; i--)
+        {
+            var (a, b) = (moves[i - 1], moves[i]);
+            var (u, v) = (a.End - a.Start, b.End - b.Start);
+            double lengths = Math.Sqrt((u.X * u.X + u.Y * u.Y) * (v.X * v.X + v.Y * v.Y));
+            if (a.IsArc || b.IsArc || Math.Abs(u.X * v.Y - u.Y * v.X) > 1e-3 * lengths || u.X * v.X + u.Y * v.Y <= 0)
+                continue;
+            moves[i - 1] = a with { End = b.End };
+            moves.RemoveAt(i);
+        }
+        return moves;
     }
 
     /// <summary>The moves of an outline read from a subprogram (and its pauses) are not part of the program's path.</summary>

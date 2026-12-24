@@ -64,6 +64,8 @@ public sealed partial class Interpreter
         s.InfoOnce("ph-pocket", line, $"G87 / G88 / G89: the pocket or groove is cleared layer by layer (K), from the middle out by I % of the tool diameter"
             + $"{(pocket.Step is null ? (LocalText)$" (left out: {PhilipsStepPercent:0} %, the machine's constant is not known)" : "")}, "
             + $"without a finishing cut, as the control does.");
+        if (c.Code == 880 && halfY > 2 * tool + 1e-6)
+            s.Warning(line, $"G88: the groove is wider than three tool diameters. The control goes through its middle and then round its sides, so a ridge is left between them (8.2.2).");
         RequireFeed(line, s);
         double feed = s.Feed, bottom = surface - depth, clear = surface + c.Clearance;
         double turn = angle * Math.PI / 180, cos = Math.Cos(turn), sin = Math.Sin(turn);
@@ -177,16 +179,10 @@ public sealed partial class Interpreter
                 inner = Math.Min(tool, least / rings);
                 apart = (least - inner) / (rings - 1);
             }
-            for (int k = rings - 1; k > 0; k--)
-            {
-                double x = halfX - k * apart, y = halfY - k * apart;
-                Line(x, -y);
-                Line(x, y);
-                Line(-x, y);
-                Line(-x, -y);
-                Line(x, -y);
-            }
             double r = Math.Clamp((pocket.Radius ?? 0) - tool, 0, least);
+            // A ring has the corners of the contour, less what it is further in: a square one could go over a large radius.
+            for (int k = rings - 1; k > 0; k--)
+                Ring(halfX - k * apart, halfY - k * apart, Math.Max(0, r - k * apart));
             if (least < 1e-9)
             {
                 // As wide as the tool: to and fro.
@@ -195,21 +191,27 @@ public sealed partial class Interpreter
                 Line(halfX, -halfY);
                 return;
             }
-            Line(halfX, -halfY + r);
-            Line(halfX, halfY - r);
-            Round(halfX - r, halfY, halfX - r, halfY - r);
-            Line(-halfX + r, halfY);
-            Round(-halfX, halfY - r, -halfX + r, halfY - r);
-            Line(-halfX, -halfY + r);
-            Round(-halfX + r, -halfY, -halfX + r, -halfY + r);
-            Line(halfX - r, -halfY);
-            Round(halfX, -halfY + r, halfX - r, -halfY + r);
+            Ring(halfX, halfY, r);
             Line(halfX - r, -halfY + r); // off the wall, to the centre of the corner
 
-            void Round(double x, double y, double cx, double cy)
+            void Ring(double x, double y, double radius)
             {
-                if (r > 1e-9)
-                    Arc(x, y, cx, cy);
+                double r = radius > 1e-9 ? radius : 0;
+                Line(x, -y + r);
+                Line(x, y - r);
+                Round(x - r, y, x - r, y - r);
+                Line(-x + r, y);
+                Round(-x, y - r, -x + r, y - r);
+                Line(-x, -y + r);
+                Round(-x + r, -y, -x + r, -y + r);
+                Line(x - r, -y);
+                Round(x, -y + r, x - r, -y + r);
+
+                void Round(double toX, double toY, double cx, double cy)
+                {
+                    if (r > 0)
+                        Arc(toX, toY, cx, cy);
+                }
             }
         }
     }

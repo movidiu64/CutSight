@@ -4,7 +4,7 @@ using CutSight.Core.Toolpaths;
 
 namespace CutSight.Core.Tests;
 
-/// <summary>Rotation (G68), scaling (G51), mirror (G51.1, Haas G101), polar coordinates (G16) and the wire's G05 / G06 / G08 / G26.</summary>
+/// <summary>Rotation (G68), scaling (G51), mirror (G51.1, Haas G101), all of them together, polar coordinates (G16) and the wire's G05 / G06 / G08 / G26.</summary>
 public class TransformTests
 {
     private static Toolpath Run(params string[] lines) => Interpreter.Run(string.Join("\n", lines));
@@ -141,5 +141,52 @@ public class TransformTests
         Assert.Contains(plane.Diagnostics, d => d.Severity == DiagnosticSeverity.Warning && d.Message.Contains("G68", StringComparison.Ordinal));
         var point = Interpreter.Run("G0 X0 Y0 Z0\nG51 X0 Y0 P2.\nG50\nM30", options);
         Assert.Contains(point.Diagnostics, d => d.Severity == DiagnosticSeverity.Warning && d.Message.Contains("PS0007", StringComparison.Ordinal));
+    }
+
+    [Theory]
+    [InlineData("fanuc", "G51.1 X0")]
+    [InlineData("haas", "G101 X0")]
+    public void A_mirror_in_one_axis_turns_the_rotation_round(string control, string mirror)
+    {
+        // Fanuc B-64604EN §15.1: with one axis mirrored, the directions of the rotation are interchanged.
+        var path = Run($"G17 G90 G0 X0 Y0 Z0\n{mirror}\nG68 X0 Y0 R30.\nG1 X10. Y0 F100\nM30", control);
+        Near(new Vec3(-10 * Math.Cos(Math.PI / 6), 5, 0), path.Moves[^1].End);
+    }
+
+    [Fact]
+    public void The_centre_of_G68_is_scaled_with_the_rest()
+    {
+        // Fanuc B-64604EN-2 §6.12: under G51 the centre of the rotation is scaled too, the angle is not.
+        var path = Run("G17 G90 G0 X0 Y0 Z0\nG51 X0 Y0 P500\nG68 X20. Y0 R90.\nG1 X40. Y0 F100\nM30", "fanuc");
+        Near(new Vec3(10, 10, 0), path.Moves[^1].End);
+    }
+
+    [Theory]
+    [InlineData("G73 G90 H+90 *\nG54 X+20 Y+0 *", 0, 30)] // the shift goes along the turned axes
+    [InlineData("G54 X+20 Y+0 *\nG73 G90 H+90 *", 20, 10)]
+    [InlineData("G28 X *\nG73 G90 H+90 *", 0, 10)]
+    [InlineData("G73 G90 H+30 *\nG28 X *", -8.660254, -5)]
+    [InlineData("G28 X *\nG73 G90 H+30 *", -8.660254, 5)]
+    [InlineData("G28 X *\nG54 X+20 Y+0 *\nG28 *", 30, 0)] // the mirror is off again, the shift as it was written
+    public void Heidenhain_transformations_stand_in_those_programmed_before(string cycles, double x, double y)
+    {
+        // TNC 640 ISO manual 9/2016, p. 122–123: the result depends on the programming sequence.
+        var path = Run($"%T G71 *\nT1 G17 S1000 *\nG00 G40 G90 X+0 Y+0 Z+0 *\n{cycles}\nG01 X+10 Y+0 F100 *\nN9 %T G71 *", "heidenhain-iso");
+        Near(new Vec3(x, y, 0), path.Moves[^1].End);
+    }
+
+    [Fact]
+    public void A_new_work_offset_leaves_the_tool_where_it_is_under_a_rotation()
+    {
+        // The X left out in the last block is where the machine stands: 10 above the centre, seen in G55 turned by 90 degrees.
+        var path = Run("G10 L2 P1 X0 Y0 Z0\nG10 L2 P2 X5. Y0 Z0\nG17 G90 G54 G0 X0 Y0 Z0\nG68 X0 Y0 R90.\nG1 X10. Y0 F100\nG55 G1 Y0\nM30", "fanuc");
+        Near(new Vec3(0, 10, 0), path.Moves[^2].End);
+        Near(new Vec3(5, 10, 0), path.Moves[^1].End);
+    }
+
+    private static Toolpath Run(string program, string control)
+    {
+        var (dialect, machine) = ControlCatalog.All[control];
+        return Interpreter.Run(program, new InterpreterOptions { Dialect = dialect, Machine = machine });
     }
 }

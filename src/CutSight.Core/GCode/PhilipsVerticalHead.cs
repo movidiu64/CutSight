@@ -15,8 +15,8 @@ public static class PhilipsVerticalHead
 {
     private const RegexOptions Options = RegexOptions.IgnoreCase | RegexOptions.CultureInvariant;
 
-    private static readonly Regex PlaneCode = new(@"\bG\s*0*1([789])\b", Options);
-    private static readonly Regex G18 = new(@"\bG\s*0*18\b", Options);
+    private static readonly Regex PlaneCode = new(@"(?<![A-Z])G\s*0*1([789])(?!\d)", Options);
+    private static readonly Regex G18 = new(@"(?<![A-Z])G\s*0*18(?!\d)", Options);
     private static readonly Regex SpecialCode = new(@"(?<![A-Z])G\s*0*(8[1-9]|1[14]|2[239]|7[37])(?![\d.])", Options);
     private static readonly Regex AxisWord = new(@"(?<![A-Z])([YZJK])(\s*)([+-]?)(\d+\.?\d*|\.\d+)(?![\d.]*\s*[+-]?\s*=)", Options);
 

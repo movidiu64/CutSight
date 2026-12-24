@@ -27,13 +27,26 @@ a new major version may need changes on your side, minor versions add features, 
 - A click on a surface of the cut stock goes to the line of the program that cut it, also in Notepad++, and names its tool: a floor, a wall, a hole, the wall that a wire leaves. A paused simulation goes back to the moment when the tool was there. On the blank it says that no move cut it. A click on a line of the path still goes to that line; lines behind a solid stock no longer take the click.
 - For AI programs: `settings_help` explains the `CUTSIGHT` comments, with their letters, units and examples, so that they are not guessed.
 - AI programs can change lines of the program in Notepad++, if you allow it: **Settings → AI programs → Let them also change the program in Notepad++**, off at first. One Undo takes a change back, the file is not saved, and nothing changes when the lines are not what the AI read.
+- A warning for a feed move after a tool change with no Z before it: it is drawn up at the height of the change, but on the machine the tool may stand lower.
 - A warning when the jaws of the vise stand beside the stock, or hold less than half of what they could: a wrong `C`.
 
 ### Changed
 - The bar is in the order of the work: the program, then what it runs on (control, machines, tools, stock), the view, measuring, the panels, the settings. **Machines** and **Tools** have buttons there, and the menu of the control has only the controls.
 
 ### Fixed
+- Mirror and rotation together (G51.1 or G101 with G68) drew the figure turned to the wrong side: with one axis mirrored the rotation goes the other way (Fanuc B-64604EN §15.1). With scaling on (G51), the centre of G68 is scaled too.
+- Heidenhain: datum shift, mirror, rotation and scaling (cycles 7, 8, 10, 11; G54, G28, G73, G72) work on each other in the order they are programmed, as the manual says. A shift after a rotation goes along the turned axes, and a rotation after a mirror is mirrored too; before, the order was always the same.
+- A new work offset or G92 while the axes are turned, mirrored or scaled: an axis left out in the next block stays where the machine stands.
+- Philips 432, G87 with a large corner radius: the inner rounds had square corners and went over the round corner of the pocket. They now have its radius too. A groove (G88) wider than three tool diameters gets a warning, because the control leaves a ridge in it.
+- Haas G150: a corner as round as the tool, with K left for the finishing pass, was reported as too small for the tool.
+- Heidenhain cycles 21 to 24: where a contour begins or bends by a hair in a side, a full circle could be drawn into the wall. With Q2 over 1 a note says that material may be left in acute corners, as the manual warns.
+- Heidenhain cycle 19 and `PLANE AXIAL` with a mirror on get a warning: the control does not mirror the plane, CutSight does.
 - LinuxCNC, compared with its own interpreter: drilling cycles without G98 or G99 go back to R after each hole, as LinuxCNC does, not to the height they began at, with a note to write the one you want; G98 after G99 goes up on the way to the next hole; with G91 and G99 the holes of a series no longer climb from line to line; holes repeated round a circle (`G91 G81 ^60 L6`) are on the circle; `EXISTS[#1]` is read.
+- LinuxCNC, G41 / G42: the lead-in, the first corner, a turn straight back and an outside corner before a G0 are where LinuxCNC's own interpreter has them, up to a cutter radius away from what was shown before; the lead-in may be an arc; a D below zero (`G41.1 D-6`) is the other side; a lead-in that is not longer than the radius is an error, as on the machine.
+- `G10 L13` (wear) counts also when the radius itself comes from a tool comment or the setup; before, it was left out without a word.
+- Heidenhain Klartext: `FN 10: IF +Q1 NE +5 GOTO LBL 1` jumps; it was left out with a warning. `FN` lines are read without blanks too, as the manuals have them (`FN11: IF+Q1 GT+10 …`).
+- Heidenhain ISO and Philips 432: blocks written without blanks (`N10G01X+Q2Y+Q3F200*`, `N50G98L1*`, `G28XY`) are read whole; with a Q parameter or a label in them they gave errors.
+- A G54 that a program sets only after its first moves gets a note: those moves are drawn as with the same offset, because the one from before is not known.
 - For AI programs: after another program had written a file that was open in Notepad++, `open_program` answered for the file, and the tools after it for the text in Notepad++. It now answers for the text that stays, and `status` says when the file on the disk is another one.
 
 ## [0.6.0] - 2026-12-23
