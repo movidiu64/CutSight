@@ -4,13 +4,19 @@ using CutSight.Core.Toolpaths;
 
 namespace CutSight.Core.Machining;
 
-/// <summary>A chuck that holds the bar from outside, as it is seen by the tool. Sizes in mm.</summary>
+/// <summary>A chuck that holds the bar from outside, as it is seen by the tool: that of a lathe, or that of the rotary table of a mill. Sizes in mm.</summary>
 /// <param name="Diameter">Outside diameter, over everything that turns with it.</param>
-/// <param name="Face">Z of its foremost point: the end of the jaws, in program coordinates.</param>
+/// <param name="Face">Z of its foremost point: the end of the jaws, in program coordinates. X where it lies along X.</param>
 /// <param name="JawLength">How far the jaws stand out of the body; null: the chuck counts as one round piece.</param>
 /// <param name="JawDiameter">Diameter over the jaws where they are smaller than the body.</param>
 public sealed record Chuck(double Diameter, double Face, double? JawLength = null, double? JawDiameter = null)
 {
+    /// <summary>On a mill: it lies along X, on the rotary table.</summary>
+    public bool AlongX { get; init; }
+
+    /// <summary>One along X holds the end of the bar at the right, towards +X; otherwise the one at the left.</summary>
+    public bool AtRight { get; init; }
+
     public bool IsValid => double.IsFinite(Face) && Diameter > 0 && JawLength is not <= 0 && JawDiameter is not <= 0 && (JawDiameter is null || JawLength is not null);
 }
 
@@ -27,7 +33,7 @@ public sealed record Tailstock(double Rest, double Diameter, double Length)
 internal static class LatheFixture
 {
     /// <summary>How much of a chuck and a tailstock is drawn behind what matters.</summary>
-    private const double Behind = 60;
+    internal const double Behind = 60;
 
     /// <summary>How deep the point stands in its centre hole: assumed, and only for its drawing and the narrow end of the point.</summary>
     private const double InCentreHole = 4;
@@ -61,8 +67,14 @@ internal static class LatheFixture
 
     private static IReadOnlyList<TurnPoint> Ring(double from, double to, double inner, double outer) => [new(from, inner), new(to, inner), new(to, outer), new(from, outer)];
 
+    /// <summary>The same pieces, lying along X about the axis of a rotary table.</summary>
+    /// <param name="way">1 when the chuck is at the left and its bar goes towards +X, −1 the other way.</param>
+    public static StlMesh? LyingMesh(IReadOnlyList<Piece> pieces, double y, double z, int way) =>
+        Mesh(pieces, p => way > 0 ? new Vec3(p.Z, y + p.X, z + p.Y) : new Vec3(-p.Z, y + p.Y, z + p.X));
+
     /// <summary>The pieces for the drawing. The quarter towards the viewer, which a section takes out of the part, holds no jaw.</summary>
-    public static StlMesh? Mesh(IReadOnlyList<Piece> pieces)
+    /// <param name="place">Where a point about the Z axis goes; null: it stays.</param>
+    public static StlMesh? Mesh(IReadOnlyList<Piece> pieces, Func<Vec3, Vec3>? place = null)
     {
         var triangles = new List<(Vec3, Vec3, Vec3)>();
         var owner = new List<int>();
@@ -73,6 +85,8 @@ internal static class LatheFixture
             while (owner.Count < triangles.Count)
                 owner.Add(k);
         }
+        if (place is not null)
+            triangles = [.. triangles.Select(t => (place(t.Item1), place(t.Item2), place(t.Item3)))];
         return triangles.Count == 0 ? null : new StlMesh(triangles, [.. owner]);
     }
 

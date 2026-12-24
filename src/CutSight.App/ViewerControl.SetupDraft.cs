@@ -33,6 +33,7 @@ public partial class ViewerControl
     private void SetUpSetupPage()
     {
         _setup.Writes = step => HoldsInProgram(step) ? (CanWrite, false) : (WritesInProgram, CanWrite);
+        _setup.HoldsInstead = HeldByProgram;
         _setup.Lines = () => [.. SetupTexts(_setup.Step).Select(t => $"(CUTSIGHT {t.Text})")];
         _setup.Changed += pageOnly =>
         {
@@ -384,7 +385,7 @@ public partial class ViewerControl
             if (write)
             {
                 texts.AddRange(draft.FixtureTexts(inch, cam));
-                keys.AddRange(lathe ? [SettingsComments.Fixture, SettingsComments.Chuck, SettingsComments.Tailstock] : [SettingsComments.Fixture, SettingsComments.Vise, SettingsComments.Clamp]);
+                keys.AddRange(lathe ? [SettingsComments.Fixture, SettingsComments.Chuck, SettingsComments.Tailstock] : [SettingsComments.Fixture, SettingsComments.Vise, SettingsComments.Clamp, SettingsComments.Chuck]);
             }
             // Beside a CAM folder the vise and the STL of the viewer do not count, and stay for the other programs.
             // On a mill they are those of this program alone: once written in it, none are left here to come back when the comment is taken out.
@@ -448,7 +449,7 @@ public partial class ViewerControl
         if (_toolpath.IsTurning)
             (_settings.Chuck, _settings.Tailstock) = (fixture.Chuck, fixture.Tailstock);
         else
-            KeepFixtureOfFile((KeptFixture ?? new()) with { Vise = fixture.Vise, Clamps = [.. fixture.Clamps.Select(c => new[] { c.Min.X, c.Min.Y, c.Min.Z, c.Max.X, c.Max.Y, c.Max.Z })] });
+            KeepFixtureOfFile((KeptFixture ?? new()) with { Vise = fixture.Vise, Chuck = fixture.Chuck, Clamps = [.. fixture.Clamps.Select(c => new[] { c.Min.X, c.Min.Y, c.Min.Z, c.Max.X, c.Max.Y, c.Max.Z })] });
     }
 
     private void KeepWholeBlank(bool whole)

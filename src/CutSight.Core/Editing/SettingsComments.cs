@@ -31,7 +31,7 @@ public static class SettingsComments
     public static SettingText NoFixture { get; } = new(Fixture, $"{Fixture} NONE");
 
     /// <summary>The order in which they stand in a program.</summary>
-    private static readonly string[] Order = [Machine, Control, Stock, Fixture, Vise, Clamp, Polar, Rotary, "G", "T", Wire, Guides, Rate];
+    private static readonly string[] Order = [Machine, Control, Stock, Fixture, Vise, Clamp, Chuck, Polar, Rotary, "G", "T", Wire, Guides, Rate];
 
     private static readonly Regex ProgramNumber = new(@"^\s*(?:O\s*\d+(?!\d)|:\s*\d+(?!\d)|O?<[^>]+>)(?!\s*(?:SUB|CALL|IF|WHILE|DO|REPEAT|ENDSUB)\b)", Options);
     private static readonly Regex PhilipsNumber = new(@"^\s*N9\d{3,}\b", Options);
@@ -258,8 +258,8 @@ public static class SettingsComments
         }
         if (fixture.Chuck is { } h)
         {
-            texts.Add(new(Chuck, $"{Chuck} D{N(h.Diameter, inch)} Z{N(h.Face, inch)}" + (h.JawLength is double l ? $" L{N(l, inch)}" : "")
-                + (h.JawDiameter is double j ? $" J{N(j, inch)}" : "")));
+            texts.Add(new(Chuck, $"{Chuck} D{N(h.Diameter, inch)} {(h.AlongX ? "X" : "Z")}{N(h.Face, inch)}" + (h.JawLength is double l ? $" L{N(l, inch)}" : "")
+                + (h.JawDiameter is double j ? $" J{N(j, inch)}" : "") + (h is { AlongX: true, AtRight: true } ? " RIGHT" : "")));
         }
         if (fixture.Tailstock is { } t)
             texts.Add(new(Tailstock, $"{Tailstock} D{N(t.Diameter, inch)} Z{N(t.Rest, inch)} L{N(t.Length, inch)}"));

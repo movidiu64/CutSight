@@ -867,6 +867,21 @@ public partial class ViewerControl
                 await Save("repaired");
             }
         }
+        if (_toolpath.TurnedTable is not null)
+        {
+            // The bar in the chuck of the table, kept for this program alone.
+            _setup.Use(_setup.Draft.WithStock(StockSource.Round, stock.AsLyingBar(_toolpath.TurnedTable)));
+            _setup.Use(_setup.Draft.HeldBy(SetupDraft.NewTableChuck(_setup.Draft.Stock!, _toolpath)));
+            await Save("table-chuck", whole: true);
+            Check(_review is { Mesh: not null } && _review.Draft.Chuck is { AlongX: true }, "the chuck of the table is not checked");
+            if (_review?.FixtureNotes.FirstOrDefault(n => n.Repair is not null)?.Repair is { } pull && pull.Find(default) is { } free)
+            {
+                _setup.Use(free);
+                await Save("table-chuck-repaired", whole: true);
+                Check(_review.FixtureNotes.All(n => n.State != NoteState.Error), "the chuck is still in the way");
+            }
+            _setup.Use(_setup.Draft.Held(null).WithStock(StockSource.Block, StockEdit.AsBlock(stock)));
+        }
         if (!lathe && !wire)
         {
             _setup.Use((_setup.Draft with { Vise = null }).WithClamps(ClampSide.Left, ClampSide.Right));

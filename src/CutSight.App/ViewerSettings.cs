@@ -44,7 +44,10 @@ internal sealed record FixtureOfFile
     public string? Stl { get; init; }
 
     [JsonIgnore]
-    public bool IsEmpty => Vise is null && Clamps is not { Count: > 0 } && string.IsNullOrEmpty(Stl);
+    /// <summary>The chuck of the rotary table; that of a lathe is kept for all its programs.</summary>
+    public Chuck? Chuck { get; init; }
+
+    public bool IsEmpty => Vise is null && Chuck is null && Clamps is not { Count: > 0 } && string.IsNullOrEmpty(Stl);
 }
 
 /// <summary>View options kept between runs, in %APPDATA%\CutSight\viewer.json.</summary>

@@ -84,7 +84,7 @@ public partial class ViewerControl
             (true, ToolPart.Cutter) => (LocalText)$"T{h.Tool} runs into the tailstock, {h.Depth:0.##} mm deep.",
             _ => (LocalText)$"T{h.Tool}: what holds the tool runs into the tailstock, {h.Depth:0.##} mm deep.",
         };
-        return h.IfEachAxis ? new Diagnostic(h.Line, DiagnosticSeverity.Warning, OnlyIfXAndZ(message)) : new Diagnostic(h.Line, DiagnosticSeverity.Error, message);
+        return h.IfEachAxis ? new Diagnostic(h.Line, DiagnosticSeverity.Warning, h.Chuck ? OnlyIfEachAxis(message) : OnlyIfXAndZ(message)) : new Diagnostic(h.Line, DiagnosticSeverity.Error, message);
     }
 
     /// <summary>The part shown: cut up to the tool while simulating, otherwise finished.</summary>

@@ -133,6 +133,9 @@ internal sealed class SetupPage : UserControl
     /// <summary>Apply writes what is on this step into the program, and the person can choose that.</summary>
     public Func<SetupStep, (bool On, bool Choice)>? Writes { get; set; }
 
+    /// <summary>What holds instead of what is set on a step, to be said there.</summary>
+    public Func<SetupStep, string?>? HoldsInstead { get; set; }
+
     private Toolpath Path => _context!.Path;
     private bool Lathe => Path.IsTurning;
     private double Unit => Path.InchUnits ? 25.4 : 1;
@@ -249,13 +252,6 @@ internal sealed class SetupPage : UserControl
         _error.Visibility = text is null ? Visibility.Collapsed : Visibility.Visible;
     }
 
-    /// <summary>Something that holds instead of what is set here.</summary>
-    public void Warn(string? text)
-    {
-        _why.Text = text ?? "";
-        _why.Visibility = text is null ? Visibility.Collapsed : Visibility.Visible;
-    }
-
     /// <summary>The page again: another form, or another language.</summary>
     public void Rebuild()
     {
@@ -305,6 +301,8 @@ internal sealed class SetupPage : UserControl
     public void ShowLines()
     {
         var keep = WriteCheck;
+        string? instead = HoldsInstead?.Invoke(Step);
+        (_why.Text, _why.Visibility) = (instead ?? "", instead is null ? Visibility.Collapsed : Visibility.Visible);
         if (Writes?.Invoke(Step) is { } writes)
         {
             (WriteCheck.IsChecked, WriteCheck.IsEnabled) = writes;
@@ -658,7 +656,7 @@ internal sealed class SetupPage : UserControl
         var cam = _context!.CamFixtures;
         var tiles = new List<ToggleButton>
         {
-            PageParts.Tile("PartNone", T("Without"), draft.Vise is null && !_strapsOpen && !stl && !draft.FromCam, () => Clear(Draft!.Held(null))),
+            PageParts.Tile("PartNone", T("Without"), draft.Vise is null && draft.Chuck is null && !_strapsOpen && !stl && !draft.FromCam, () => Clear(Draft!.Held(null))),
             PageParts.Tile("PartVise", T("Vise"), draft.Vise is not null, () => Use(Draft!.Held(Draft!.Vise is null && Draft.Stock is { } s ? SetupDraft.NewVise(s) : null, Draft.Clamps))),
             PageParts.Tile("PartClamp", T("Clamps"), _strapsOpen, () =>
             {
@@ -667,6 +665,17 @@ internal sealed class SetupPage : UserControl
                 Refresh();
             }),
         };
+        // What turns with a table is held by its chuck; so is a bar that lies.
+        if (draft.Chuck is not null || TurnedTable is not null || draft.Stock?.Shape == StockShape.Bar)
+        {
+            tiles.Insert(1, PageParts.Tile("PartChuck", T("Chuck"), draft.Chuck is not null, () =>
+            {
+                if (Draft!.Chuck is null && Draft.Stock is { } s)
+                    Clear(Draft.HeldBy(SetupDraft.NewTableChuck(s, Path)));
+                else
+                    Clear(Draft.Held(null));
+            }, T("The chuck of the rotary table, which turns with the part")));
+        }
         if (cam is not null) // a model has no place in the program, and what CAM wrote would win over it
             tiles.Insert(0, PageParts.Tile("PartCam", T("From CAM"), draft.FromCam, () => Clear(Draft!.HeldByCam()), T($"The fixtures from {cam}, which CAM wrote beside the program")));
         else
@@ -699,6 +708,8 @@ internal sealed class SetupPage : UserControl
         }
         if (draft.Vise is not null)
             BuildVise();
+        if (draft.Chuck is not null)
+            BuildTableChuck();
         if (_strapsOpen)
             BuildClamps();
 
@@ -846,6 +857,41 @@ internal sealed class SetupPage : UserControl
 
     private void Remove() => Use(Draft! with { Clamps = [.. Draft!.Clamps.Where((_, i) => i != Clamp)] });
 
+    /// <summary>The chuck of a rotary table: how much of the bar it holds, at which end, and its sizes.</summary>
+    private void BuildTableChuck()
+    {
+        Chuck C() => Draft!.Chuck!;
+        double End() => C().AtRight ? Stock.Max.X : Stock.Min.X;
+        int In() => C().AtRight ? -1 : 1; // from the end of the bar into it
+        var stands = Number(T("How far the bar stands out"), "out", () => TableChuck.StandsOut(C(), Stock), v => Draft! with { Chuck = C() with { Face = C().AtRight ? Stock.Min.X + v : Stock.Max.X - v } });
+        AddSketch(150, (s, dc) => SetupSketch.DrawTableChuck(s, dc, Stock, C(), _review?.FixtureNotes.Any(n => n.State == NoteState.Error && n.Repair?.Name.English == "Pull the bar out") == true, _path, new(stands, null, null, _hot)), stands);
+        AddRow(T("How much it holds"), Number(T("How much it holds"), "ch", () => (C().Face - End()) * In(), v => Draft! with { Chuck = C() with { Face = End() + In() * Math.Max(v, StockEdit.Least) } }));
+        Add(PageParts.Choice(
+            (T("At the left"), !C().AtRight, () => Turn(false)),
+            (T("At the right"), C().AtRight, () => Turn(true))));
+        BuildChuckSizes();
+
+        void Turn(bool right)
+        {
+            if (C().AtRight != right)
+                Use(Draft! with { Chuck = C() with { AtRight = right, Face = Stock.Min.X + Stock.Max.X - C().Face } });
+            Rebuild();
+        }
+    }
+
+    /// <summary>The sizes that the chucks of a lathe and of a table have.</summary>
+    private void BuildChuckSizes()
+    {
+        Chuck C() => Draft!.Chuck!;
+        Add(PageParts.Head(T("Chuck")));
+        if (!Path.InchUnits)
+            AddChips(new double[] { 125, 160, 200, 250 }.Select(d => ($"Ø{d:0}", (Func<bool>)(() => Same(C().Diameter, d)), (Action)(() => Use(Draft! with { Chuck = C() with { Diameter = d } })))));
+        else
+            AddRow(T("Chuck Ø"), Number(T("Chuck Ø"), "cd", () => C().Diameter, v => Draft! with { Chuck = C() with { Diameter = Math.Max(v, 1) } }));
+        AddRow(T("Jaws stand out"), Number(T("Jaws stand out"), "cl", () => C().JawLength, v => Draft! with { Chuck = C() with { JawLength = Math.Max(v, 1), JawDiameter = C().JawDiameter ?? C().Diameter } }));
+        AddRow(T("Diameter over the jaws"), Number(T("Diameter over the jaws"), "cj", () => C().JawDiameter, v => Draft! with { Chuck = C() with { JawDiameter = Math.Max(v, 1), JawLength = C().JawLength ?? 30 } }));
+    }
+
     private void BuildChuck()
     {
         Add(PageParts.Tiles(
@@ -863,15 +909,7 @@ internal sealed class SetupPage : UserControl
                 stands is null ? [] : [stands]);
         }
         if (Draft.Chuck is not null)
-        {
-            Add(PageParts.Head(T("Chuck")));
-            if (!Path.InchUnits)
-                AddChips(new double[] { 125, 160, 200, 250 }.Select(d => ($"Ø{d:0}", (Func<bool>)(() => Same(C().Diameter, d)), (Action)(() => Use(Draft! with { Chuck = C() with { Diameter = d } })))));
-            else
-                AddRow(T("Chuck Ø"), Number(T("Chuck Ø"), "cd", () => C().Diameter, v => Draft! with { Chuck = C() with { Diameter = Math.Max(v, 1) } }));
-            AddRow(T("Jaws stand out"), Number(T("Jaws stand out"), "cl", () => C().JawLength, v => Draft! with { Chuck = C() with { JawLength = Math.Max(v, 1), JawDiameter = C().JawDiameter ?? C().Diameter } }));
-            AddRow(T("Diameter over the jaws"), Number(T("Diameter over the jaws"), "cj", () => C().JawDiameter, v => Draft! with { Chuck = C() with { JawDiameter = Math.Max(v, 1), JawLength = C().JawLength ?? 30 } }));
-        }
+            BuildChuckSizes();
         if (Draft.Tailstock is not null)
         {
             Add(PageParts.Head(T("Tailstock")));

@@ -3253,6 +3253,9 @@ msgstr "Semifabricatul din acest comentariu rămâne cum este: verifică-l."
 msgid "The vise of this comment stays as it is: check it."
 msgstr "Menghina din acest comentariu rămâne cum este: verific-o."
 
+msgid "The chuck of this comment stays as it is: check it."
+msgstr "Universalul din acest comentariu rămâne cum este: verifică-l."
+
 msgid "The blank stays as it is: check it."
 msgstr "Semifabricatul rămâne cum este: verifică-l."
 
@@ -3923,8 +3926,8 @@ msgstr "masă rotativă A cu axa la Y{0:0.###} Z{1:0.###}"
 msgid "it only says that there is none: FIXTURE NONE. What there is has CHUCK and TAILSTOCK"
 msgstr "spune doar că nu este niciunul: FIXTURE NONE. Pentru ce există sunt CHUCK și TAILSTOCK"
 
-msgid "it only says that there is none: FIXTURE NONE. What there is has VISE and CLAMP"
-msgstr "spune doar că nu este niciunul: FIXTURE NONE. Pentru ce există sunt VISE și CLAMP"
+msgid "it only says that there is none: FIXTURE NONE. What there is has VISE, CLAMP and CHUCK"
+msgstr "spune doar că nu este niciunul: FIXTURE NONE. Pentru ce există sunt VISE, CLAMP și CHUCK"
 
 msgid "no fixture"
 msgstr "fără dispozitiv"
@@ -3935,8 +3938,8 @@ msgstr "după primul cuvânt se citesc numai litere cu numere, de exemplu X10 Y-
 msgid "a lathe holds the part in a chuck, e.g. CHUCK D160 Z-70, and at the other end with a centre, e.g. TAILSTOCK D60 Z0 L35"
 msgstr "strungul ține piesa într-un universal, de exemplu CHUCK D160 Z-70, iar la celălalt capăt cu un vârf, de exemplu TAILSTOCK D60 Z0 L35"
 
-msgid "only a lathe has one: for a mill there are VISE and CLAMP"
-msgstr "doar strungul are așa ceva: la freză sunt VISE și CLAMP"
+msgid "only a lathe has one: for a mill there are VISE, CLAMP and CHUCK"
+msgstr "doar strungul are așa ceva: la freză sunt VISE, CLAMP și CHUCK"
 
 msgid "a lathe turns a round bar: its diameter and length (D50 L80, face at Z0; or D50 Z-80 Z1), and B for a hole along the axis (D50 B20 Z-80 Z1)"
 msgstr "la strung semifabricatul este o bară rotundă: diametrul și lungimea ei (D50 L80, cu fața la Z0; sau D50 Z-80 Z1) și B pentru o gaură pe axă (D50 B20 Z-80 Z1)"
@@ -3974,8 +3977,17 @@ msgstr "menghină pe X, fața de sus a bacurilor la Z{0:0.###} mm, late de {1:0.
 msgid "vise along Y, top of the jaws Z{0:0.###} mm, {1:0.###} mm wide"
 msgstr "menghină pe Y, fața de sus a bacurilor la Z{0:0.###} mm, late de {1:0.###} mm"
 
+msgid "the chuck of a rotary table needs D (its diameter) and X (the end of its jaws); L is how far the jaws stand out of it, J their diameter, and RIGHT when it holds the end towards +X, e.g. CHUCK D160 X-110 L30 J110"
+msgstr "universalul unei mese rotative are nevoie de D (diametrul lui) și X (capătul bacurilor); L este cât ies bacurile din el, J diametrul lor, iar RIGHT se scrie când prinde capătul dinspre +X, de exemplu CHUCK D160 X-110 L30 J110"
+
 msgid "a chuck needs D (its diameter) and Z (the end of its jaws); L is how far the jaws stand out of it and J their diameter, e.g. CHUCK D160 Z-70 L30 J110"
 msgstr "universalul are nevoie de D (diametrul lui) și Z (capătul bacurilor); L este cât ies bacurile din el, iar J diametrul lor, de exemplu CHUCK D160 Z-70 L30 J110"
+
+msgid "chuck Ø{0:0.###} mm on the rotary table, at the right, its jaws end at X{1:0.###} mm"
+msgstr "universal Ø{0:0.###} mm pe masa rotativă, în dreapta, cu bacurile până la X{1:0.###} mm"
+
+msgid "chuck Ø{0:0.###} mm on the rotary table, at the left, its jaws end at X{1:0.###} mm"
+msgstr "universal Ø{0:0.###} mm pe masa rotativă, în stânga, cu bacurile până la X{1:0.###} mm"
 
 msgid "chuck Ø{0:0.###} mm, its jaws Ø{1:0.###} mm from Z{2:0.###} to Z{3:0.###} mm"
 msgstr "universal Ø{0:0.###} mm, cu bacuri Ø{1:0.###} mm de la Z{2:0.###} la Z{3:0.###} mm"
@@ -4425,6 +4437,9 @@ msgstr "Fără"
 msgid "Clamps"
 msgstr "Bride"
 
+msgid "The chuck of the rotary table, which turns with the part"
+msgstr "Universalul mesei rotative, care se rotește odată cu piesa"
+
 msgid "The fixtures from {0}, which CAM wrote beside the program"
 msgstr "Dispozitivele din {0}, scris de CAM lângă program"
 
@@ -4544,6 +4559,12 @@ msgstr "Șurub Ø"
 
 msgid "How far the bar stands out"
 msgstr "Cât iese bara"
+
+msgid "At the left"
+msgstr "În stânga"
+
+msgid "At the right"
+msgstr "În dreapta"
 
 msgid "Chuck Ø"
 msgstr "Universal Ø"
@@ -4706,6 +4727,9 @@ msgstr "brida {0}"
 msgid "Move it to where it is free"
 msgstr "Mut-o unde e liber"
 
+msgid "the chuck"
+msgstr "universal"
+
 msgid "Closest is T{0}, {1} away"
 msgstr "Cel mai aproape trece T{0}, la {1}"
 
@@ -4730,6 +4754,24 @@ msgstr "Menghina prinde {0}"
 msgid "The jaws go up to Z{0}."
 msgstr "Bacurile urcă până la Z{0}."
 
+msgid "The jaws do not reach the bar"
+msgstr "Bacurile nu ajung la bară"
+
+msgid "It ends at X{0}, the jaws at X{1}."
+msgstr "Ea se termină la X{0}, bacurile la X{1}."
+
+msgid "The jaws hold {0} of the bar"
+msgstr "Bacurile prind {0} din bară"
+
+msgid "The bar stands out {0:0.#} times its diameter"
+msgstr "Bara iese de {0:0.#} ori diametrul ei"
+
+msgid "Without a centre at its free end it can bend or chatter."
+msgstr "Fără un vârf la capătul liber se poate îndoi sau poate vibra."
+
+msgid "The chuck is not checked where the tool is tilted towards X"
+msgstr "Universalul nu este verificat unde scula este înclinată spre X"
+
 msgid "Only one clamp"
 msgstr "O singură bridă"
 
@@ -4745,6 +4787,9 @@ msgstr "linia {0}, cu avans rapid, la Z{1}"
 msgid "line {0}, cutting, at Z{1}"
 msgstr "linia {0}, în avans, la Z{1}"
 
+msgid "Pull the bar out"
+msgstr "Scoate bara mai mult"
+
 msgid "Nothing holds the bar"
 msgstr "Bara nu este prinsă"
 
@@ -4757,26 +4802,14 @@ msgstr "{0} {1:intră|intră|intră} în bacuri, {2} adâncime"
 msgid "line {0}, at Z{1}"
 msgstr "linia {0}, la Z{1}"
 
-msgid "Pull the bar out"
-msgstr "Scoate bara mai mult"
-
 msgid "T{0} runs into the tailstock"
 msgstr "T{0} intră în păpușă"
 
 msgid "Without the tailstock"
 msgstr "Fără păpușă"
 
-msgid "The jaws do not reach the bar"
-msgstr "Bacurile nu ajung la bară"
-
 msgid "It ends at Z{0}, the jaws at Z{1}."
 msgstr "Ea se termină la Z{0}, bacurile la Z{1}."
-
-msgid "The jaws hold {0} of the bar"
-msgstr "Bacurile prind {0} din bară"
-
-msgid "The bar stands out {0:0.#} times its diameter"
-msgstr "Bara iese de {0:0.#} ori diametrul ei"
 
 msgid "Without a tailstock it can bend or chatter."
 msgstr "Fără păpușă se poate încovoia sau poate vibra."
@@ -5100,6 +5133,9 @@ msgstr "menghină pe X, bacuri sus la Z{0}"
 
 msgid "vise along Y, top of the jaws Z{0}"
 msgstr "menghină pe Y, bacuri sus la Z{0}"
+
+msgid "chuck Ø{0:0.###}, jaws to X{1:0.###}"
+msgstr "universal Ø{0:0.###}, bacuri până la X{1:0.###}"
 
 msgid "chuck Ø{0:0.###}, jaws to Z{1:0.###}"
 msgstr "universal Ø{0:0.###}, bacuri până la Z{1:0.###}"
@@ -6014,8 +6050,11 @@ msgstr "Se verifică…"
 
 # ---- ViewerControl.Comments.cs
 
-msgid "This program has its own stock or fixture in CUTSIGHT comments, which win over what is kept in the viewer. Write it in the program to change them."
-msgstr "Programul are semifabricatul sau prinderea lui în comentarii CUTSIGHT, care contează înaintea celor ținute în vizualizator. Scrie în program ca să le schimbi."
+msgid "This program has its own stock in a CUTSIGHT comment, which wins over what is kept in the viewer. Write it in the program to change it."
+msgstr "Programul are semifabricatul lui într-un comentariu CUTSIGHT, care contează înaintea celui ținut în vizualizator. Scrie în program ca să îl schimbi."
+
+msgid "This program has its own fixture in CUTSIGHT comments, which win over what is kept in the viewer. Write it in the program to change it."
+msgstr "Programul are prinderea lui în comentarii CUTSIGHT, care contează înaintea celei ținute în vizualizator. Scrie în program ca să o schimbi."
 
 msgid "The program has these settings already."
 msgstr "Programul are deja aceste setări."
@@ -6244,6 +6283,12 @@ msgstr "Menghina nu se verifică: fața de sus a bacurilor, Z{0:0.###} mm, nu es
 
 msgid "The fixtures from {0} were moved with the sides of the stock, which is not the one of that folder."
 msgstr "Dispozitivele din {0} au fost mutate odată cu laturile semifabricatului, care nu mai este cel din acel dosar."
+
+msgid "The jaws of the chuck do not reach the stock: they end at X{0:0.###} mm. Is it at the right end of the bar?"
+msgstr "Bacurile universalului nu ajung la semifabricat: se termină la X{0:0.###} mm. Este la capătul potrivit al barei?"
+
+msgid "The tools are not checked against the chuck where they are tilted towards X."
+msgstr "Sculele nu sunt verificate față de universal acolo unde sunt înclinate spre X."
 
 msgid "The stock stands {0:0.##} mm in the fixture: one of them has a wrong size or place."
 msgstr "Semifabricatul intră {0:0.##} mm în prindere: unul dintre ele are mărimea sau locul greșit."

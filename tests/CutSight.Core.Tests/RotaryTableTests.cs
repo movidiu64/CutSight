@@ -353,7 +353,7 @@ public class RotaryTableTests
     }
 
     [Fact]
-    public void A_vise_is_not_advised_on_a_table_that_turns()
+    public void What_holds_the_part_is_asked_for_on_a_table_too()
     {
         static bool Advised(string cut)
         {
@@ -361,6 +361,6 @@ public class RotaryTableTests
             return NextStep.Find(path, new(), path.Diagnostics).Any(s => s.Kind == StepKind.Fixture);
         }
         Assert.True(Advised("G0 Z5.\nG1 Z-5. F100"));
-        Assert.False(Advised("G0 A90.\nG0 Z25.\nG1 Z20. F100"));
+        Assert.True(Advised("G0 A90.\nG0 Z25.\nG1 Z20. F100"));
     }
 }

@@ -303,7 +303,7 @@ public sealed class ProgramSettings
         {
             if (!rest.Trim().Equals("NONE", StringComparison.OrdinalIgnoreCase))
             {
-                Refuse(line, text, _lathe ? "it only says that there is none: FIXTURE NONE. What there is has CHUCK and TAILSTOCK" : "it only says that there is none: FIXTURE NONE. What there is has VISE and CLAMP");
+                Refuse(line, text, _lathe ? "it only says that there is none: FIXTURE NONE. What there is has CHUCK and TAILSTOCK" : "it only says that there is none: FIXTURE NONE. What there is has VISE, CLAMP and CHUCK");
                 return;
             }
             NoFixture = true;
@@ -315,6 +315,10 @@ public sealed class ProgramSettings
         if (key == "VISE" && Regex.Match(rest, @"^(?<axis>[XY])(?=\s+[A-Z]|\s*$)\s*", Options) is { Success: true } axis)
             (alongX, rest) = (axis.Groups["axis"].Value.Equals("X", StringComparison.OrdinalIgnoreCase), rest[axis.Length..]);
 
+        bool atRight = false;
+        if (key == "CHUCK" && !_lathe && Regex.Match(rest, @"\s*\bRIGHT$", Options) is { Success: true } right)
+            (atRight, rest) = (true, rest[..right.Index]);
+
         if (Words(rest) is not { } words)
         {
             Refuse(line, text, "after the first word only letters with numbers are read, e.g. X10 Y-5");
@@ -324,10 +328,10 @@ public sealed class ProgramSettings
         double? One(char letter) => All(letter) is [var value] ? value : null;
         bool Only(string letters) => words.All(w => letters.Contains(w.Letter));
 
-        if (_lathe ? key is "VISE" or "CLAMP" : key is "CHUCK" or "TAILSTOCK")
+        if (_lathe ? key is "VISE" or "CLAMP" : key is "TAILSTOCK")
         {
             Refuse(line, text, _lathe ? "a lathe holds the part in a chuck, e.g. CHUCK D160 Z-70, and at the other end with a centre, e.g. TAILSTOCK D60 Z0 L35"
-                : "only a lathe has one: for a mill there are VISE and CLAMP");
+                : "only a lathe has one: for a mill there are VISE, CLAMP and CHUCK");
             return;
         }
 
@@ -378,14 +382,20 @@ public sealed class ProgramSettings
         }
         else if (key == "CHUCK")
         {
-            if (!Only("DZLJ") || words.DistinctBy(w => w.Letter).Count() != words.Count || One('D') is not { } outside || One('Z') is not { } face
-                || new Chuck(outside, face, One('L'), One('J')) is not { IsValid: true } chuck)
+            if (!Only(_lathe ? "DZLJ" : "DXLJ") || words.DistinctBy(w => w.Letter).Count() != words.Count || One('D') is not { } outside || One(_lathe ? 'Z' : 'X') is not { } face
+                || new Chuck(outside, face, One('L'), One('J')) { AlongX = !_lathe, AtRight = atRight } is not { IsValid: true } chuck)
             {
-                Refuse(line, text, "a chuck needs D (its diameter) and Z (the end of its jaws); L is how far the jaws stand out of it and J their diameter, e.g. CHUCK D160 Z-70 L30 J110");
+                Refuse(line, text, !_lathe ? "the chuck of a rotary table needs D (its diameter) and X (the end of its jaws); L is how far the jaws stand out of it, J their diameter, and RIGHT when it holds the end towards +X, e.g. CHUCK D160 X-110 L30 J110"
+                    : (LocalText)"a chuck needs D (its diameter) and Z (the end of its jaws); L is how far the jaws stand out of it and J their diameter, e.g. CHUCK D160 Z-70 L30 J110");
                 return;
             }
             Given(line, key);
             Fixture = Fixture with { Chuck = chuck };
+            if (!_lathe)
+            {
+                Used(line, atRight ? (LocalText)$"chuck Ø{outside:0.###} mm on the rotary table, at the right, its jaws end at X{face:0.###} mm" : $"chuck Ø{outside:0.###} mm on the rotary table, at the left, its jaws end at X{face:0.###} mm");
+                return;
+            }
             Used(line, chuck.JawLength is { } jaws ? (LocalText)$"chuck Ø{outside:0.###} mm, its jaws Ø{chuck.JawDiameter ?? outside:0.###} mm from Z{face - jaws:0.###} to Z{face:0.###} mm"
                 : $"chuck Ø{outside:0.###} mm up to Z{face:0.###} mm");
         }

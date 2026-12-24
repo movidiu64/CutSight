@@ -556,9 +556,9 @@ public partial class ViewerControl
             answer["note"] = string.Join(" ", _partProblems.Select(p => p.English));
         if (_part is null && _otherToolpath is { } before)
         {
-            var (now, fixture) = (_toolpath, _fixture);
-            answer["changes"] = Measurements.Changes(await Task.Run(() => fixture is null || now.IsTurning ? ProgramChanges.Find(before, now)
-                : ProgramChanges.Find(before, now, FixtureClearance.Find(before, fixture), FixtureClearance.Find(now, fixture))));
+            var (now, fixture, more, stock, held) = (_toolpath, Clamping, FixtureShape, _stock, _fixture is not null);
+            answer["changes"] = Measurements.Changes(await Task.Run(() => !held || now.IsTurning ? ProgramChanges.Find(before, now)
+                : ProgramChanges.Find(before, now, FixtureClearance.Find(before, fixture, stock, more), FixtureClearance.Find(now, fixture, stock, more))));
         }
         return Json(answer);
     }

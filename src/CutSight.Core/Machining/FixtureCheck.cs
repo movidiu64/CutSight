@@ -7,7 +7,8 @@ namespace CutSight.Core.Machining;
 /// <summary>A move where the tool or holder runs into the fixture.</summary>
 /// <param name="IfEachAxis">Not on the straight line, only if the axes of the machine run each at its own rapid speed (<see cref="RapidShape.NotKnown"/>).</param>
 /// <param name="Tailstock">On a lathe: the tailstock, not the chuck.</param>
-public sealed record FixtureHit(int MoveIndex, int Line, int Tool, double Depth, ToolPart Part, bool IfEachAxis = false, bool Tailstock = false);
+/// <param name="Chuck">On a mill: the chuck of the rotary table, not a vise or a clamp.</param>
+public sealed record FixtureHit(int MoveIndex, int Line, int Tool, double Depth, ToolPart Part, bool IfEachAxis = false, bool Tailstock = false, bool Chuck = false);
 
 /// <summary>What <see cref="FixtureCheck.Run"/> found.</summary>
 /// <param name="Contacts">Where along the path the tool stands in the fixture.</param>
@@ -23,6 +24,21 @@ public static class FixtureCheck
 {
     public static IReadOnlyList<FixtureHit> Check(Toolpath toolpath, StlMesh fixture, CancellationToken cancel = default) =>
         Run(toolpath, fixture, cancel).Hits;
+
+    /// <summary>All that holds the part on a mill. A chuck is round and turns with the part, so it is not seen from above but as it is.</summary>
+    /// <param name="more">The shape of an STL, or what CAM wrote.</param>
+    /// <returns>The pieces that are hit are those of <see cref="SimpleFixture.Mesh"/>.</returns>
+    public static FixtureRun Run(Toolpath toolpath, SimpleFixture fixture, StockBox? stock, StlMesh? more = null, CancellationToken cancel = default)
+    {
+        var flat = fixture.OnTable.Mesh(stock, more);
+        var run = flat is null ? new FixtureRun([], [], new HashSet<int>()) : Run(toolpath, flat, cancel);
+        if (fixture.Chuck is not { AlongX: true } chuck)
+            return run;
+        var held = TableChuck.Run(toolpath, chuck, stock, cancel);
+        int before = flat?.Triangles.Count ?? 0;
+        return new FixtureRun([.. run.Hits.Concat(held.Hits).OrderBy(h => h.MoveIndex)], [.. run.Contacts.Concat(held.Contacts).OrderBy(c => c.MoveIndex)],
+            run.Struck.Concat(held.Struck.Select(t => t + before)).ToHashSet());
+    }
 
     /// <summary>The moves that run into the fixture, where along them, and the pieces of the fixture they hit.</summary>
     public static FixtureRun Run(Toolpath toolpath, StlMesh fixture, CancellationToken cancel = default)
