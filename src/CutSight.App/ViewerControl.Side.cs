@@ -4,12 +4,12 @@ using System.Windows.Controls;
 namespace CutSight.App;
 
 /// <summary>
-/// The pages with something to set, in place of the properties: the setup, the section, an edit, the templates, the display, the comparison. One is
+/// The pages with something to set, in place of the properties: the setup, the section, an edit, the templates, the display, the comparison, the help. One is
 /// open at a time, and it stays while other pages of the panel are looked at.
 /// </summary>
 public partial class ViewerControl
 {
-    private enum SidePageKind { None, Setup, Section, Edit, Templates, Display, Compare }
+    private enum SidePageKind { None, Setup, Section, Edit, Templates, Display, Compare, Help }
 
     private SidePageKind _side;
 
@@ -21,6 +21,7 @@ public partial class ViewerControl
         SidePageKind.Templates => _templates,
         SidePageKind.Display => _display,
         SidePageKind.Compare => _compare,
+        SidePageKind.Help => _help,
         _ => null,
     };
 
@@ -29,8 +30,9 @@ public partial class ViewerControl
         SetUpSectionPage();
         SetUpEditPage();
         SetUpComparePage();
+        SetUpHelp();
         _display.Changed += UseDisplay;
-        foreach (var page in new SidePage[] { _sectionPage, _edit, _templates, _display })
+        foreach (var page in new SidePage[] { _sectionPage, _edit, _templates, _display, _help })
             page.Closed += CloseSide;
         _compare.Closed += StopComparing;
     }
@@ -76,5 +78,6 @@ public partial class ViewerControl
     {
         StockSetupButton.IsChecked = _side == SidePageKind.Setup;
         DisplayButton.IsChecked = _side == SidePageKind.Display;
+        HelpButton.IsChecked = _side == SidePageKind.Help;
     }
 }

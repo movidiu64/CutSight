@@ -85,6 +85,11 @@ public partial class ViewerControl
         }
         if (SetupIsOpen && _setup.StopAdding())
             return true;
+        if (_side == SidePageKind.Help && _page == PanelPage.Properties)
+        {
+            _help.GoBack();
+            return true;
+        }
         if (_side is SidePageKind.Edit or SidePageKind.Templates)
         {
             CloseSide();
