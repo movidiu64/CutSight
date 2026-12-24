@@ -7,7 +7,7 @@ a new major version may need changes on your side, minor versions add features, 
 
 ### Added
 - **STEP models** (`.step`, `.stp`) wherever an STL is taken: the part in **Compare**, the stock and the fixture in **Setup**, a file dropped on the view, and `compare` for AI programs. Every body of an assembly is placed where the assembly has it, inches become millimetres, and round surfaces are divided within a few thousandths of a millimetre. Most parts take a moment, large assemblies longer: a bar shows it and can stop it. A file that did not change is there at once the next time. What of the file could not be read is told beside the result.
-  - The models are read by [solidcore](https://github.com/tangency-labs/solidcraft), the open-source 3D kernel of SolidCraft (Apache License 2.0), in a small program of its own, `cutsight-step.exe`, beside the viewer. Its licences are in `cutsight-step-licences.txt`. It makes the ZIPs about 16 MB larger.
+  - The models are read by [solidcore](https://github.com/tangency-labs/solidcraft), the open-source 3D kernel of SolidCraft (Apache License 2.0), in a small program of its own, `cutsight-step.exe`, beside the viewer. Its licences are in `cutsight-step-licences.txt`. It makes the ZIPs about 17 MB larger.
   - `samples/guide-plate.step` is the finished part of `samples/guide-plate.nc`.
 
 ## [0.7.0] - 2026-12-24
