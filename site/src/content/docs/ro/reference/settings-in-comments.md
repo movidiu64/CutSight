@@ -23,6 +23,7 @@ Ce îi trebuie simulării și nu este în program se poate scrie chiar în progr
 | `STOCK D60 L40` | O bară rotundă pe Z, cu fața de sus la Z0; cu un singur Z, acela este fața de sus (`D60 L40 Z2`) |
 | `STOCK D60 Z-40 Z0 X10 Y5` | La fel, de jos până sus, cu centrul ei |
 | `STOCK D50 B20 Z-80 Z1` | La strung: o bară cu gaură pe axă. `B` este diametrul găurii; fără el, bara este plină |
+| `FIXTURE NONE` | Nu ține nimic piesa: pentru un program al cărui folder CAM are dispozitive pe care nu le vrei, sau ca să nu conteze cele ținute în CutSight. Ce ține piesa se dă cu cuvintele de mai jos |
 | `VISE Y Z-12 W150 T40` | O menghină care ține semifabricatul între bacuri: axa pe care strânge (`X` sau `Y`), fața de sus a bacurilor, lățimea și grosimea unui bac; `C50` pune mijlocul bacurilor la X50 (la Y50 când strâng pe X), o poziție din program, nu o distanță; fără el, bacurile stau la mijlocul semifabricatului |
 | `CLAMP X-20 Y10 Z-20 X15 Y40 Z12` | O bridă, din două colțuri opuse; câte o linie pentru fiecare. Rotundă, ca un șurub: `CLAMP D20 X-10 Y25 Z0 Z30` |
 | `CHUCK D160 Z-70 L30 J110` | La strung: universalul, cu diametrul lui și Z unde se termină bacurile. `L` este cât ies bacurile din corp, iar `J` diametrul peste ele; fără amândouă, se ia ca o singură piesă rotundă |

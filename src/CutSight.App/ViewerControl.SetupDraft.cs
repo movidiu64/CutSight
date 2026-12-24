@@ -32,6 +32,7 @@ public partial class ViewerControl
 
     private void SetUpSetupPage()
     {
+        _setup.Writes = step => HoldsInProgram(step) ? (CanWrite, false) : (WritesInProgram, CanWrite);
         _setup.Lines = () => [.. SetupTexts(_setup.Step).Select(t => $"(CUTSIGHT {t.Text})")];
         _setup.Changed += pageOnly =>
         {
@@ -79,7 +80,7 @@ public partial class ViewerControl
             return;
         }
         StopSimulation();
-        var draft = SetupDraft.Of(StockSourceNow(), _stock, Clamping);
+        var draft = SetupDraft.Of(StockSourceNow(), _stock, Clamping) with { FromCam = CamFixture is not null };
         string? stl = FixtureStlPath;
         var context = SetupContextNow();
         _setupBefore = (draft, stl, context.Offsets);
@@ -120,9 +121,8 @@ public partial class ViewerControl
         string? blank = null;
         if (!lathe && Cam?.Stock is null && _path is not null && _toolpath.Settings?.Stock is null && StockBox.Fitted(_toolpath) is not null && StockBox.FromProgram(_toolpath) is { } whole)
             blank = T($"The whole blank of the program ({L(whole.Size.X)} × {L(whole.Size.Y)} × {L(whole.Size.Z)} {UnitName})");
-        string? note = CamFixture is not null ? T($"CAM wrote the fixtures of this program in {Cam!.Name}. They go with the sides of the stock. A vise or clamps applied here go into the program, and hold instead of them.") : null;
         var used = _toolpath.Modes.Select(m => m.WorkCode).Distinct().ToHashSet();
-        return new(_toolpath, StockByItself, automatic, blank, HasStl: !lathe, HasFixture: !wire || CanWrite, note, WorkOffsetsNow(), used);
+        return new(_toolpath, StockByItself, automatic, blank, HasStl: !lathe, HasFixture: !wire || CanWrite, Cam?.Stock is not null, Cam?.Fixture is not null ? Cam.Name : null, WorkOffsetsNow(), used);
     }
 
     /// <summary>G54 to G59 as they hold for this program, mm; X of a lathe as a radius.</summary>
@@ -183,7 +183,7 @@ public partial class ViewerControl
             await Task.Delay(40, cancel.Token);
             var (path, before) = (_toolpath, _review);
             bool estimated = draft.Source == StockSource.Automatic && StockByItselfIsEstimated(_setup.WholeBlank);
-            var stl = _setup.FixtureStl is { } file ? ReadFixture(file) : draft.Fixture.IsEmpty ? CamFixtureAt(draft.Stock) : null;
+            var stl = _setup.FixtureStl is { } file ? ReadFixture(file) : draft.FromCam ? CamFixtureAt(draft.Stock) : null;
             var review = await Task.Run(() => SetupReview.Find(path, draft, estimated, stl, before, cancel.Token), cancel.Token);
             if (cancel.IsCancellationRequested || !SetupIsOpen || !ReferenceEquals(path, _toolpath))
                 return;
@@ -266,8 +266,8 @@ public partial class ViewerControl
                 return; // changed meanwhile
             if (found is null)
                 _setup.Fail(T("No way was found that keeps it clear. Move it by hand, or change the program."));
-            else
-                _setup.Use(found);
+            else // the automatic one is that of CAM where there is one
+                _setup.Use(found.Source == StockSource.Automatic ? found.WithStock(StockSource.Automatic, StockByItself(_setup.WholeBlank)) : found);
         }
         catch (OperationCanceledException)
         {
@@ -313,7 +313,7 @@ public partial class ViewerControl
         return step switch
         {
             SetupStep.Stock => [.. StockTexts(draft, inch)],
-            SetupStep.Fixture => [.. SettingsComments.For(draft.Fixture, inch)],
+            SetupStep.Fixture => [.. draft.FixtureTexts(inch, HoldsInProgram(step))],
             _ => [.. _setup.Offsets.OrderBy(o => o.Key).Select(o => SettingsComments.For(o.Key, o.Value, inch, lathe))],
         };
     }
@@ -325,7 +325,7 @@ public partial class ViewerControl
         bool inch = _toolpath.InchUnits, lathe = _toolpath.IsTurning, writes = WritesInProgram;
         var before = _setupBefore;
         bool stockChanged = draft.Source != before.Draft.Source || draft.Stock != before.Draft.Stock || _setup.WholeBlank != WholeBlank;
-        bool fixtureChanged = _setup.FixtureStl != before.Stl || !SettingsComments.For(draft.Fixture, inch).SequenceEqual(SettingsComments.For(before.Draft.Fixture, inch));
+        bool fixtureChanged = _setup.FixtureStl != before.Stl || draft.FromCam != before.Draft.FromCam || !SettingsComments.For(draft.Fixture, inch).SequenceEqual(SettingsComments.For(before.Draft.Fixture, inch));
         var offsets = Enumerable.Range(54, 6).Where(c => _setup.Offsets.TryGetValue(c, out var now) != before.Offsets.TryGetValue(c, out var then) || now != then).ToList();
         if (!stockChanged && !fixtureChanged && offsets.Count == 0)
             (stockChanged, fixtureChanged) = (true, _setup.Step == SetupStep.Fixture); // what is shown is what is wanted
@@ -334,12 +334,17 @@ public partial class ViewerControl
             _setup.Fail(T("This STL could not be read as a stock."));
             return;
         }
+        if (!CanWrite && ((stockChanged && HoldsInProgram(SetupStep.Stock)) || (fixtureChanged && HoldsInProgram(SetupStep.Fixture))))
+        {
+            _setup.Fail(T($"What differs from {Cam!.Name} can only stand in the program, and it cannot be written into now."));
+            return;
+        }
 
         var (texts, keys) = (new List<SettingText>(), new List<string>());
         if (stockChanged)
         {
             // The stock of the CAM program wins over the settings of the viewer: another one can only go into the program.
-            bool cam = Cam?.Stock is not null && !lathe, write = writes || (cam && CanWrite && draft.Source != StockSource.Automatic);
+            bool cam = HoldsInProgram(SetupStep.Stock), write = writes || cam;
             var text = StockTexts(draft, inch);
             if (write)
             {
@@ -354,15 +359,16 @@ public partial class ViewerControl
         if (fixtureChanged)
         {
             var fixture = draft.Fixture;
-            bool write = writes || (Cam?.Fixture is not null && CanWrite && !fixture.IsEmpty);
+            bool cam = HoldsInProgram(SetupStep.Fixture), write = writes || cam;
             if (write)
             {
-                texts.AddRange(SettingsComments.For(fixture, inch));
-                keys.AddRange(lathe ? [SettingsComments.Chuck, SettingsComments.Tailstock] : [SettingsComments.Vise, SettingsComments.Clamp]);
+                texts.AddRange(draft.FixtureTexts(inch, cam));
+                keys.AddRange(lathe ? [SettingsComments.Fixture, SettingsComments.Chuck, SettingsComments.Tailstock] : [SettingsComments.Fixture, SettingsComments.Vise, SettingsComments.Clamp]);
             }
-            if (!write || fixture.IsEmpty)
+            // Beside a CAM folder the vise and the STL of the viewer do not count, and stay for the other programs.
+            if ((!write || fixture.IsEmpty) && !cam)
                 KeepFixture(fixture);
-            if (!lathe)
+            if (!lathe && !cam)
                 _settings.FixtureStl = _setup.FixtureStl;
         }
         bool reload = false;

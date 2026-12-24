@@ -50,8 +50,8 @@ inline const char* Romanian(std::string_view english) {
          "Program liber, sub licența GNU GPL v3."},
 
         // Tips of the CUTSIGHT comments (CodeTip.h)
-        {"CUTSIGHT - A setting for the viewer: STOCK, VISE, CLAMP, CHUCK, TAILSTOCK, POLAR, T1, G54, WIRE, GUIDES, RATE, MACHINE or CONTROL",
-         "CUTSIGHT - O setare pentru CutSight: STOCK, VISE, CLAMP, CHUCK, TAILSTOCK, POLAR, T1, G54, WIRE, GUIDES, RATE, MACHINE sau CONTROL"},
+        {"CUTSIGHT - A setting for the viewer: STOCK, FIXTURE, VISE, CLAMP, CHUCK, TAILSTOCK, POLAR, T1, G54, WIRE, GUIDES, RATE, MACHINE or CONTROL",
+         "CUTSIGHT - O setare pentru CutSight: STOCK, FIXTURE, VISE, CLAMP, CHUCK, TAILSTOCK, POLAR, T1, G54, WIRE, GUIDES, RATE, MACHINE sau CONTROL"},
         {"MACHINE - The machine the program is for, as it is saved in CutSight or as a template: MACHINE Haas VF-2",
          "MACHINE - Mașina pentru care este programul, cum e salvată în CutSight sau ca șablon: MACHINE Haas VF-2"},
         {"STOCK - Two corners: X0 Y0 Z-20 X100 Y80 Z0. A round bar: D60 L40 (top at Z0) or D60 Z-40 Z0. On a lathe B is a hole: D50 B20 Z-80 Z1",
@@ -63,6 +63,8 @@ inline const char* Romanian(std::string_view english) {
          "TAILSTOCK - Vârful de la capătul liber al piesei strunjite: Z fața în care intră, D diametrul corpului, L de la față până la corp: TAILSTOCK D60 Z0 L35"},
         {"POLAR - How a lathe has X between G12.1 and G13.1: POLAR RADIUS or POLAR DIAMETER",
          "POLAR - Cum este scris X la strung între G12.1 și G13.1: POLAR RADIUS (rază) sau POLAR DIAMETER (diametru)"},
+        {"FIXTURE - FIXTURE NONE: nothing holds the part, also when the CAM folder or the viewer has fixtures",
+         "FIXTURE - FIXTURE NONE: nu ține nimic piesa, chiar dacă folderul CAM sau CutSight are dispozitive"},
         {"VISE - A vise that holds the stock: the axis it presses along, X or Y, Z top of the jaws, W width and T thickness of a jaw, C the position of their middle (not a distance): VISE Y Z-12 W150 T40",
          "VISE - O menghină care ține semifabricatul: axa pe care strânge, X sau Y, Z fața de sus a bacurilor, W lățimea și "
          "T grosimea unui bac, C poziția mijlocului lor (nu o distanță): VISE Y Z-12 W150 T40"},

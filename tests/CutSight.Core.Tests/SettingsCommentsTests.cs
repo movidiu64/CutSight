@@ -53,6 +53,32 @@ public class SettingsCommentsTests
     }
 
     [Fact]
+    public void Nothing_that_holds_the_part_is_said_and_taken_back()
+    {
+        const string program = "%\nO1 (PLATE)\n(CUTSIGHT VISE Y Z-12 W150 T40)\n(CUTSIGHT CLAMP X0 Y0 Z0 X10 Y10 Z10)\nG21\nG0 X0 Y0 Z5\nM30\n";
+        string none = SettingsComments.Set(program, Dialect.Generic, [SettingsComments.NoFixture]).Apply();
+        Assert.Equal("%\nO1 (PLATE)\n(CUTSIGHT FIXTURE NONE)\nG21\nG0 X0 Y0 Z5\nM30\n", none.ReplaceLineEndings("\n"));
+        var settings = Interpreter.Run(none).Settings!;
+        Assert.True(settings is { NoFixture: true, SetsFixture: true, Fixture.IsEmpty: true });
+        Assert.Contains(SettingsComments.NoFixture, SettingsComments.All(settings, false));
+
+        // A vise from a template takes its place.
+        string held = SettingsComments.Insert(none, Dialect.Generic, false, "G21\n(CUTSIGHT VISE X Z-5 W100 T20)\n").Apply();
+        Assert.DoesNotContain("FIXTURE", held);
+        Assert.True(Interpreter.Run(held).Settings is { NoFixture: false, Fixture.Vise.AlongX: true });
+    }
+
+    [Theory]
+    [InlineData("(CUTSIGHT FIXTURE NONE)\n(CUTSIGHT VISE Y Z-12 W150 T40)", "does not count", true)]
+    [InlineData("(CUTSIGHT FIXTURE VISE)", "is not read", false)]
+    public void None_beside_a_fixture_or_another_word_is_told(string comments, string message, bool vise)
+    {
+        var path = Interpreter.Run($"G21\n{comments}\nG0 X0 Y0 Z5\nM30");
+        Assert.Contains(path.Diagnostics, d => d.Line == 1 && d.Severity == DiagnosticSeverity.Warning && d.Text.English.Contains(message));
+        Assert.True(path.Settings is { NoFixture: false } s && s.Fixture.IsEmpty != vise);
+    }
+
+    [Fact]
     public void Clamps_are_as_many_as_given()
     {
         const string a = "CLAMP X0 Y0 Z0 X1 Y1 Z1", b = "CLAMP X5 Y0 Z0 X6 Y1 Z1", c = "CLAMP D5 X9 Y0 Z0 Z1";

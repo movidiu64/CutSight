@@ -43,6 +43,9 @@ other program may write it too.
 
 So a stock, a clamp or a tool changed in a card of the viewer goes into the program, as a comment, also when **Write it in the program** is not ticked.
 
+In **Setup**, the stock and the fixtures of the folder have a choice of their own, **From CAM**. **Without** at the fixture leaves out what the
+folder has, with `(CUTSIGHT FIXTURE NONE)` in the program, and **From CAM** takes that comment away again.
+
 ## When it does not fit
 
 - The program cuts more than 0.05 mm farther or less far than the planned paths: a warning, for one of the two was written again without the

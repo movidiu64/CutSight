@@ -56,7 +56,7 @@ public sealed record NextStep(StepKind Kind, LocalText Text, int Line = -1, int 
         // A wire cuts right through: the size of its stock changes nothing.
         if (input.StockEstimated && !toolpath.IsWireEdm)
             steps.Add(new(StepKind.Stock, "The stock is estimated from the program: give the real one."));
-        if (!toolpath.IsWireEdm && !input.FixtureChosen)
+        if (!toolpath.IsWireEdm && !input.FixtureChosen && toolpath.Settings?.NoFixture != true)
         {
             steps.Add(new(StepKind.Fixture, toolpath.IsTurning ? "Give the chuck, so that the tools are checked against its jaws."
                 : "Show how the part is held, so that the tools are checked against it."));

@@ -60,11 +60,14 @@ public partial class ViewerControl
             check.IsEnabled = CanWrite;
         }
         // Kept in the viewer, the values do not count while the program has its own.
-        _setup.Warn(!writes && (_toolpath.Settings?.Stock is not null || FixtureFromProgram)
+        _setup.Warn(!writes && ((_toolpath.Settings?.Stock is not null && !HoldsInProgram(SetupStep.Stock)) || (FixtureFromProgram && !HoldsInProgram(SetupStep.Fixture)))
             ? T("This program has its own stock or fixture in CUTSIGHT comments, which win over what is kept in the viewer. Write it in the program to change them.") : null);
         _setup.ShowLines();
         ToolCard.ShowWrites();
     }
+
+    /// <summary>CAM wrote this beside the program, which wins over the settings of the viewer: what differs from it can only stand in the program.</summary>
+    private bool HoldsInProgram(SetupStep step) => step switch { SetupStep.Stock => Cam?.Stock is not null, SetupStep.Fixture => Cam?.Fixture is not null, _ => false };
 
     /// <summary>Gives these settings of the program these texts and no others; false when it has them already.</summary>
     private bool WriteSettings(IReadOnlyList<SettingText> texts, params string[] keys) =>

@@ -83,7 +83,7 @@ public partial class ViewerControl
         };
         if (wire)
             return rows;
-        rows.Add(new(turning ? T("Chuck and tailstock") : T("Vise and clamps"), FixtureText() ?? T("not given"), HasFixture, StepKind.Fixture));
+        rows.Add(new(turning ? T("Chuck and tailstock") : T("Vise and clamps"), FixtureText() ?? (_toolpath.Settings?.NoFixture == true ? T("none, as the program says") : T("not given")), HasFixture, StepKind.Fixture));
         var tools = _toolpath.Operations.DistinctBy(o => o.Tool).Select(o => OperationFacts.ToolOf(_toolpath, o)).OfType<ToolDefinition>().OrderBy(t => t.Number).ToList();
         var open = tools.Where(t => OperationFacts.IsUnknown(t) || OperationFacts.Missing(t).Count > 0).Select(t => $"T{t.Number}").ToList();
         rows.Add(new(T("Tools"), open.Count == 0 ? T($"{tools.Count}, all their sizes are given") : T($"{tools.Count}, sizes missing for {string.Join(", ", open.Take(4)) + (open.Count > 4 ? " …" : "")}"),

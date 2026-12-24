@@ -203,6 +203,19 @@ public class SetupDraftTests
         Assert.Same(first.Cut, second.Cut);
     }
 
+    [Fact]
+    public void What_CAM_wrote_holds_until_something_else_or_nothing_is_chosen()
+    {
+        var cam = new SetupDraft(StockSource.Automatic, Block) { FromCam = true };
+        Assert.Empty(cam.FixtureTexts(false, cam: true));
+        Assert.True(cam.WithStock(StockSource.Block, Block with { Max = Block.Max + new Vec3(5, 0, 0) }).FromCam);
+        Assert.Equal("FIXTURE NONE", Assert.Single(cam.Held(null).FixtureTexts(false, cam: true)).Text);
+        Assert.Empty(cam.Held(null).FixtureTexts(false, cam: false));
+        Assert.StartsWith("VISE", Assert.Single(cam.Held(SetupDraft.NewVise(Block)).FixtureTexts(false, cam: true)).Text);
+        Assert.False(cam.WithClamps(ClampSide.Left).FromCam);
+        Assert.True(cam.WithClamps(ClampSide.Left).HeldByCam() is { FromCam: true, Fixture.IsEmpty: true });
+    }
+
     private const string Shaft = """
         (CUTSIGHT T1 CNMG120408 PCLNR2525M12)
         (CUTSIGHT T5 D10 DRILL SO60)

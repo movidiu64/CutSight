@@ -291,6 +291,7 @@ public partial class ViewerControl
         {
             OpenSetup(step);
             await Reviewed();
+            Check(_setup.Draft is { FromCam: true, Source: StockSource.Automatic } && _setup.WriteCheck is { IsChecked: true, IsEnabled: false }, "the page does not say that it is from CAM");
             await Picture(InfoPanel, $"setup-{step.ToString().ToLowerInvariant()}-cam");
         }
         CloseSide();
@@ -321,6 +322,23 @@ public partial class ViewerControl
         await Read();
         Check(_toolpath.Settings?.Stock is not null && CamStock is null && _stock?.Max.Z == Cam.Stock.Max.Z + 1 && _settings.StockMax is [10, 10, 0], "a stock typed in did not go into the program");
         Check(CompareButton.IsChecked == true && ReferenceEquals(_part, Cam.Part) && CamFixture is not null, "the rest of it is gone after a change");
+        // Its fixtures are left out, and brought back, without a word in the settings.
+        var (vise, clamps) = (_settings.Vise, _settings.Clamps);
+        OpenSetup(SetupStep.Fixture);
+        _setup.Use(_setup.Draft!.Held(null));
+        await Reviewed();
+        Check(_review?.Mesh is null, "the fixtures are still drawn");
+        await Picture(this, "setup-none-cam");
+        ApplySetupPage();
+        await Read();
+        Check(_toolpath.Settings?.NoFixture == true && CamFixture is null && !HasFixture && _fixture is null, "the fixtures were not left out");
+        OpenSetup(SetupStep.Fixture);
+        Check(_setup.Draft is { FromCam: false, Vise: null }, "the page does not say that nothing holds the part");
+        _setup.Use(_setup.Draft!.HeldByCam());
+        ApplySetupPage();
+        await Read();
+        Check(_toolpath.Settings?.NoFixture != true && CamFixture is not null && _fixture is not null, "the fixtures did not come back");
+        Check(_settings.Vise == vise && _settings.Clamps == clamps, "the vise of the viewer was changed");
         _settings.WriteInProgram = writes;
 
         string alone = Path.Combine(folder, "alone.nc");

@@ -21,10 +21,11 @@ internal enum SetupStep
 /// <param name="Automatic">The automatic stock, without the comment of the program; true for the whole blank of it.</param>
 /// <param name="AutomaticText">Where that stock comes from.</param>
 /// <param name="Blank">The blank written in the program when it is far larger than the cuts, in words; or null.</param>
-/// <param name="FixtureNote">What else holds the part when nothing is chosen here, or null.</param>
+/// <param name="CamStock">The automatic stock is the one that CAM wrote beside the program.</param>
+/// <param name="CamFixtures">The name of the CAM folder whose fixtures can hold the part, or null.</param>
 /// <param name="Offsets">G54 to G59 as they are set, mm; X of a lathe as a radius.</param>
 /// <param name="Used">The offsets that the program works in.</param>
-internal sealed record SetupContext(Toolpath Path, Func<bool, StockBox?> Automatic, string AutomaticText, string? Blank, bool HasStl, bool HasFixture, string? FixtureNote,
+internal sealed record SetupContext(Toolpath Path, Func<bool, StockBox?> Automatic, string AutomaticText, string? Blank, bool HasStl, bool HasFixture, bool CamStock, string? CamFixtures,
     IReadOnlyDictionary<int, Vec3> Offsets, IReadOnlyCollection<int> Used);
 
 /// <summary>
@@ -54,6 +55,7 @@ internal sealed class SetupPage : UserControl
     {
         Quality.Margin = new Thickness(0);
         WriteCheck.Content = PageParts.Text(T("Write it in the program"));
+        ToolTipService.SetShowOnDisabled(WriteCheck, true);
         _error.Foreground = PageParts.Brush("#FF6B6B");
         _why.Foreground = PageParts.Brush("#FFC857");
         _error.Visibility = _why.Visibility = Visibility.Collapsed;
@@ -93,6 +95,7 @@ internal sealed class SetupPage : UserControl
     public new Slider Opacity { get; } = new() { Minimum = 10, Maximum = 100, SmallChange = 5, LargeChange = 10, TickFrequency = 5, IsSnapToTickEnabled = true, IsMoveToPointEnabled = true, Value = 100, VerticalAlignment = VerticalAlignment.Center };
     public TextBlock OpacityText { get; } = new() { Width = 40, TextAlignment = TextAlignment.Right, VerticalAlignment = VerticalAlignment.Center, Text = "100 %" };
     public CheckBox WriteCheck { get; } = new() { Margin = new Thickness(0, 8, 0, 0) };
+    private string WriteTip { get; set; } = "";
     private Button CancelButton { get; }
     private Button ApplyButton { get; }
 
@@ -127,6 +130,9 @@ internal sealed class SetupPage : UserControl
     /// <summary>The comments that Apply would write.</summary>
     public Func<IReadOnlyList<string>>? Lines { get; set; }
 
+    /// <summary>Apply writes what is on this step into the program, and the person can choose that.</summary>
+    public Func<SetupStep, (bool On, bool Choice)>? Writes { get; set; }
+
     private Toolpath Path => _context!.Path;
     private bool Lathe => Path.IsTurning;
     private double Unit => Path.InchUnits ? 25.4 : 1;
@@ -151,6 +157,8 @@ internal sealed class SetupPage : UserControl
         _path = SetupSketch.Path(context.Path);
         if (Draft?.Source == StockSource.Automatic)
             Draft = Draft.WithStock(StockSource.Automatic, context.Automatic(WholeBlank));
+        if (Draft is { FromCam: true } && context.CamFixtures is null)
+            Draft = Draft with { FromCam = false };
         Rebuild();
     }
 
@@ -202,7 +210,7 @@ internal sealed class SetupPage : UserControl
         if (Draft is not { Stock: { } stock } draft)
             return;
         (Adding, Clamp) = (false, draft.Clamps.Count);
-        var added = draft with { Clamps = [.. draft.Clamps, ClampItem.Of(StrapClamp.Near(stock, x, y), stock)] };
+        var added = draft.Held(draft.Vise, [.. draft.Clamps, ClampItem.Of(StrapClamp.Near(stock, x, y), stock)]);
         Draft = added;
         Refresh();
         Changed?.Invoke(false);
@@ -261,7 +269,7 @@ internal sealed class SetupPage : UserControl
         CancelButton.Content = T("Cancel");
         ApplyButton.Content = T("Apply");
         ((TextBlock)WriteCheck.Content).Text = T("Write it in the program");
-        WriteCheck.ToolTip = T("Apply puts the values in a CUTSIGHT comment at the top of the program, or changes the one that is there. After that a number can be changed right in the text. Undo in Notepad++ takes it back; without Notepad++ the file itself is changed. Off: the values are kept in the viewer, for every program without such a comment.");
+        WriteTip = T("Apply puts the values in a CUTSIGHT comment at the top of the program, or changes the one that is there. After that a number can be changed right in the text. Undo in Notepad++ takes it back; without Notepad++ the file itself is changed. Off: the values are kept in the viewer, for every program without such a comment.");
         switch (Step)
         {
             case SetupStep.Stock when Lathe: BuildBar(); break;
@@ -275,7 +283,7 @@ internal sealed class SetupPage : UserControl
     }
 
     /// <summary>What the page is made of: another form of it is built anew, the same one only gets its numbers.</summary>
-    private string Form() => string.Join('|', Step, Draft!.Source, Draft.Stock is null, _corners, _more, Draft.Vise is not null, Draft.Clamps.Count, Clamp,
+    private string Form() => string.Join('|', Step, Draft!.Source, Draft.Stock is null, _corners, _more, Draft.Vise is not null, Draft.FromCam, _context!.CamFixtures, Draft.Clamps.Count, Clamp,
         string.Concat(Draft.Clamps.Select(c => c.Strap is null ? 'b' : 's')), _strapsOpen, Adding, Draft.Chuck is not null, Draft.Tailstock is not null, FixtureStl, StockStl,
         Draft.Stock?.Bore > 0, string.Join(',', Offsets.Keys.Order()));
 
@@ -297,6 +305,11 @@ internal sealed class SetupPage : UserControl
     public void ShowLines()
     {
         var keep = WriteCheck;
+        if (Writes?.Invoke(Step) is { } writes)
+        {
+            (WriteCheck.IsChecked, WriteCheck.IsEnabled) = writes;
+            WriteCheck.ToolTip = writes is { On: true, Choice: false } ? T("A CAM folder beside the program wins over what is kept in the viewer: what differs from it can only stand in the program.") : WriteTip;
+        }
         _code.Children.Clear();
         if (Lines?.Invoke() is { Count: > 0 } lines && WriteCheck.IsChecked == true)
             _code.Children.Add(PageParts.Code(lines));
@@ -420,7 +433,8 @@ internal sealed class SetupPage : UserControl
         var source = Draft!.Source;
         var tiles = new List<ToggleButton>
         {
-            PageParts.Tile("PartAuto", T("Automatic"), source == StockSource.Automatic, () => Source(StockSource.Automatic), _context!.AutomaticText),
+            _context!.CamStock ? PageParts.Tile("PartCam", T("From CAM"), source == StockSource.Automatic, () => Source(StockSource.Automatic), _context.AutomaticText)
+                : PageParts.Tile("PartAuto", T("Automatic"), source == StockSource.Automatic, () => Source(StockSource.Automatic), _context.AutomaticText),
             PageParts.Tile("PartBlock", T("Block"), source == StockSource.Block, () => Source(StockSource.Block)),
             PageParts.Tile("PartRound", T("Round"), source == StockSource.Round, () => Source(StockSource.Round), T("A round bar with its axis along Z")),
         };
@@ -610,22 +624,22 @@ internal sealed class SetupPage : UserControl
     {
         var draft = Draft!;
         bool stl = !string.IsNullOrEmpty(FixtureStl);
-        Add(PageParts.Tiles(
-            PageParts.Tile("PartNone", T("Without"), draft.Vise is null && !_strapsOpen && !stl, () =>
-            {
-                (_strapsOpen, FixtureStl, Adding) = (false, null, false);
-                Use(Draft! with { Vise = null, Clamps = [] });
-                Refresh();
-            }),
-            PageParts.Tile("PartVise", T("Vise"), draft.Vise is not null, () => Use(Draft! with { Vise = Draft!.Vise is null && Draft.Stock is { } s ? SetupDraft.NewVise(s) : null })),
+        var cam = _context!.CamFixtures;
+        var tiles = new List<ToggleButton>
+        {
+            PageParts.Tile("PartNone", T("Without"), draft.Vise is null && !_strapsOpen && !stl && !draft.FromCam, () => Clear(Draft!.Held(null))),
+            PageParts.Tile("PartVise", T("Vise"), draft.Vise is not null, () => Use(Draft!.Held(Draft!.Vise is null && Draft.Stock is { } s ? SetupDraft.NewVise(s) : null, Draft.Clamps))),
             PageParts.Tile("PartClamp", T("Clamps"), _strapsOpen, () =>
             {
                 _strapsOpen = !_strapsOpen;
-                if (!_strapsOpen)
-                    Use(Draft! with { Clamps = [] });
+                Use(Draft!.Held(Draft!.Vise, _strapsOpen ? Draft.Clamps : []));
                 Refresh();
             }),
-            PageParts.Tile("PartMesh", T("From an STL"), stl, () =>
+        };
+        if (cam is not null) // an STL has no place in the program, and what CAM wrote would win over it
+            tiles.Insert(0, PageParts.Tile("PartCam", T("From CAM"), draft.FromCam, () => Clear(Draft!.HeldByCam()), T($"The fixtures from {cam}, which CAM wrote beside the program")));
+        else
+            tiles.Add(PageParts.Tile("PartMesh", T("From an STL"), stl, () =>
             {
                 if (!stl)
                 {
@@ -635,15 +649,18 @@ internal sealed class SetupPage : UserControl
                 FixtureStl = null;
                 Rebuild();
                 Changed?.Invoke(false);
-            }, T("The fixture as a whole, in program coordinates"))));
+            }, T("The fixture as a whole, in program coordinates")));
+        Add(PageParts.Tiles([.. tiles]));
         if (stl)
         {
             Add(PageParts.Row(System.IO.Path.GetFileName(FixtureStl)!, PageParts.Button(T("Another file…"), () => StlWanted?.Invoke(false))));
             if (!draft.Fixture.IsEmpty)
                 Add(PageParts.Tip(T("An STL has no place in a comment: written in the program, the vise and the clamps hold instead of it.")));
         }
-        if (_context!.FixtureNote is { } note && draft.Fixture.IsEmpty && !stl)
-            Add(PageParts.Tip(note));
+        if (draft.FromCam)
+            Add(PageParts.Tip(T($"The fixtures from {cam}, which CAM wrote beside the program. They go with the sides of the stock.")));
+        else if (cam is not null)
+            Add(PageParts.Tip(T($"The fixtures from {cam} are left out. \"From CAM\" brings them back.")));
         if (draft.Stock is null)
         {
             Add(PageParts.Tip(T("The vise and the clamps are placed by the stock: choose it first.")));
@@ -653,6 +670,13 @@ internal sealed class SetupPage : UserControl
             BuildVise();
         if (_strapsOpen)
             BuildClamps();
+
+        void Clear(SetupDraft held)
+        {
+            (_strapsOpen, FixtureStl, Adding) = (false, null, false);
+            Use(held);
+            Refresh();
+        }
     }
 
     private void BuildVise()

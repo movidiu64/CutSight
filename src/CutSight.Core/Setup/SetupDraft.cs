@@ -1,3 +1,4 @@
+using CutSight.Core.Editing;
 using CutSight.Core.Geometry;
 using CutSight.Core.Machining;
 
@@ -26,6 +27,9 @@ public sealed record SetupDraft(StockSource Source, StockBox? Stock)
     public Chuck? Chuck { get; init; }
     public Tailstock? Tailstock { get; init; }
 
+    /// <summary>The fixtures that CAM wrote beside the program hold the part, and nothing set here.</summary>
+    public bool FromCam { get; init; }
+
     public static SetupDraft Of(StockSource source, StockBox? stock, SimpleFixture fixture) => new(source, stock)
     {
         Vise = fixture.Vise, Clamps = ClampItem.Read(fixture.Clamps, stock), Chuck = fixture.Chuck, Tailstock = fixture.Tailstock,
@@ -52,6 +56,17 @@ public sealed record SetupDraft(StockSource Source, StockBox? Stock)
         double low = vise.AlongX ? to.Min.Y - from.Min.Y : to.Min.X - from.Min.X, high = vise.AlongX ? to.Max.Y - from.Max.Y : to.Max.X - from.Max.X;
         return vise with { Top = vise.Top + to.Min.Z - from.Min.Z, Centre = vise.Centre is double centre && Math.Abs(low - high) < 1e-9 ? centre + low : vise.Centre };
     }
+
+    /// <summary>Something else holds the part now, in the place of what CAM wrote; nothing when all of it is empty.</summary>
+    public SetupDraft Held(Vise? vise, params IReadOnlyList<ClampItem> clamps) => this with { FromCam = false, Vise = vise, Clamps = clamps };
+
+    /// <summary>What CAM wrote holds the part again.</summary>
+    public SetupDraft HeldByCam() => Held(null) with { FromCam = true };
+
+    /// <summary>What the program has to say about what holds the part.</summary>
+    /// <param name="cam">There are fixtures of CAM: that they do not hold has to be said too.</param>
+    public IReadOnlyList<SettingText> FixtureTexts(bool inch, bool cam) =>
+        FromCam ? [] : cam && Fixture.IsEmpty ? [SettingsComments.NoFixture] : SettingsComments.For(Fixture, inch);
 
     public SetupDraft WithClamp(int index, ClampItem item) => this with { Clamps = [.. Clamps.Select((c, i) => i == index ? item : c)] };
 
@@ -85,6 +100,6 @@ public sealed record SetupDraft(StockSource Source, StockBox? Stock)
         var middle = new Vec3((stock.Min.X + stock.Max.X) / 2, (stock.Min.Y + stock.Max.Y) / 2, 0);
         var items = sides.Select(s => StrapClamp.Near(stock, s == ClampSide.Left ? stock.Min.X - 1e6 : s == ClampSide.Right ? stock.Max.X + 1e6 : middle.X,
             s == ClampSide.Front ? stock.Min.Y - 1e6 : s == ClampSide.Back ? stock.Max.Y + 1e6 : middle.Y)).Select(s => ClampItem.Of(s, stock));
-        return this with { Clamps = [.. items] };
+        return Held(Vise, [.. items]);
     }
 }

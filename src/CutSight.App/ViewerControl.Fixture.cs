@@ -33,7 +33,7 @@ public partial class ViewerControl
     private SimpleFixture OwnFixture => _toolpath.IsTurning ? SimpleFixture.None with { Chuck = _settings.Chuck, Tailstock = _settings.Tailstock } : new(_settings.Vise,
         [.. (_settings.Clamps ?? []).Where(c => c is { Length: 6 }).Select(c => new StockBox(new Vec3(c[0], c[1], c[2]), new Vec3(c[3], c[4], c[5]))).Where(c => c.IsValid)]);
 
-    private bool FixtureFromProgram => _toolpath.Settings?.Fixture.IsEmpty == false;
+    private bool FixtureFromProgram => _toolpath.Settings?.SetsFixture == true;
 
     /// <summary>The vise and the clamps that hold for this program. On a wire machine only those that the program gives, and none beside those of the CAM program.</summary>
     private SimpleFixture Clamping => FixtureFromProgram ? _toolpath.Settings!.Fixture : _toolpath.IsWireEdm || CamFixture is not null ? SimpleFixture.None : OwnFixture;

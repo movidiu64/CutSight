@@ -3726,8 +3726,11 @@ msgstr "Aceasta nu se face pentru programe de strung: acolo X este diametru, iar
 
 # ---- ProgramSettings.cs
 
-msgid "it starts with none of STOCK, VISE, CLAMP, CHUCK, TAILSTOCK, POLAR, T1, G54 … G59, G54.1 P1, WIRE, GUIDES, RATE, MACHINE, CONTROL"
-msgstr "nu începe cu niciunul dintre STOCK, VISE, CLAMP, CHUCK, TAILSTOCK, POLAR, T1, G54 … G59, G54.1 P1, WIRE, GUIDES, RATE, MACHINE, CONTROL"
+msgid "it starts with none of STOCK, FIXTURE, VISE, CLAMP, CHUCK, TAILSTOCK, POLAR, T1, G54 … G59, G54.1 P1, WIRE, GUIDES, RATE, MACHINE, CONTROL"
+msgstr "nu începe cu niciunul dintre STOCK, FIXTURE, VISE, CLAMP, CHUCK, TAILSTOCK, POLAR, T1, G54 … G59, G54.1 P1, WIRE, GUIDES, RATE, MACHINE, CONTROL"
+
+msgid "CUTSIGHT comment: FIXTURE NONE does not count, for the program gives a fixture too."
+msgstr "Comentariul CUTSIGHT: FIXTURE NONE nu contează, fiindcă programul dă și un dispozitiv."
 
 msgid "the controls are {0}"
 msgstr "comenzile sunt {0}"
@@ -3782,6 +3785,15 @@ msgstr "X este o rază între G12.1 și G13.1"
 
 msgid "X is a diameter between G12.1 and G13.1"
 msgstr "X este un diametru între G12.1 și G13.1"
+
+msgid "it only says that there is none: FIXTURE NONE. What there is has CHUCK and TAILSTOCK"
+msgstr "spune doar că nu este niciunul: FIXTURE NONE. Pentru ce există sunt CHUCK și TAILSTOCK"
+
+msgid "it only says that there is none: FIXTURE NONE. What there is has VISE and CLAMP"
+msgstr "spune doar că nu este niciunul: FIXTURE NONE. Pentru ce există sunt VISE și CLAMP"
+
+msgid "no fixture"
+msgstr "fără dispozitiv"
 
 msgid "after the first word only letters with numbers are read, e.g. X10 Y-5"
 msgstr "după primul cuvânt se citesc numai litere cu numere, de exemplu X10 Y-5"
@@ -4119,6 +4131,9 @@ msgstr "Aplică"
 msgid "Apply puts the values in a CUTSIGHT comment at the top of the program, or changes the one that is there. After that a number can be changed right in the text. Undo in Notepad++ takes it back; without Notepad++ the file itself is changed. Off: the values are kept in the viewer, for every program without such a comment."
 msgstr "Aplică pune valorile într-un comentariu CUTSIGHT sus în program sau îl schimbă pe cel care există. După aceea ajunge să modifici un număr direct în text. Undo din Notepad++ anulează schimbarea; fără Notepad++ se schimbă chiar fișierul. Debifat: valorile rămân în CutSight, pentru toate programele fără un astfel de comentariu."
 
+msgid "A CAM folder beside the program wins over what is kept in the viewer: what differs from it can only stand in the program."
+msgstr "Folderul CAM de lângă program contează înaintea celor ținute în vizualizator: ce este altfel decât în el poate sta doar în program."
+
 msgid "Where they are"
 msgstr "Unde sunt"
 
@@ -4130,6 +4145,9 @@ msgstr "Universal"
 
 msgid "Zero points"
 msgstr "Zero piesă"
+
+msgid "From CAM"
+msgstr "Din CAM"
 
 msgid "Automatic"
 msgstr "Automat"
@@ -4245,11 +4263,20 @@ msgstr "Menghină"
 msgid "Clamps"
 msgstr "Bride"
 
+msgid "The fixtures from {0}, which CAM wrote beside the program"
+msgstr "Dispozitivele din {0}, scris de CAM lângă program"
+
 msgid "The fixture as a whole, in program coordinates"
 msgstr "Tot dispozitivul, în coordonatele programului"
 
 msgid "An STL has no place in a comment: written in the program, the vise and the clamps hold instead of it."
 msgstr "Un STL nu încape într-un comentariu: scrise în program, menghina și bridele îi iau locul."
+
+msgid "The fixtures from {0}, which CAM wrote beside the program. They go with the sides of the stock."
+msgstr "Dispozitivele din {0}, scris de CAM lângă program. Se mută odată cu laturile semifabricatului."
+
+msgid "The fixtures from {0} are left out. \"From CAM\" brings them back."
+msgstr "Dispozitivele din {0} sunt lăsate deoparte. „Din CAM” le aduce înapoi."
 
 msgid "The vise and the clamps are placed by the stock: choose it first."
 msgstr "Menghina și bridele se așază după semifabricat: alege-l întâi pe el."
@@ -6215,6 +6242,9 @@ msgstr "Universal și păpușă mobilă"
 msgid "Vise and clamps"
 msgstr "Menghină și bride"
 
+msgid "none, as the program says"
+msgstr "fără, așa spune programul"
+
 msgid "not given"
 msgstr "nu este dată"
 
@@ -6385,9 +6415,6 @@ msgstr "Semifabricatul scris în program"
 msgid "The whole blank of the program ({0} × {1} × {2} {3})"
 msgstr "Tot semifabricatul din program ({0} × {1} × {2} {3})"
 
-msgid "CAM wrote the fixtures of this program in {0}. They go with the sides of the stock. A vise or clamps applied here go into the program, and hold instead of them."
-msgstr "Dispozitivele acestui program le-a scris CAM-ul în {0}. Se mută odată cu laturile semifabricatului. O menghină sau bride aplicate aici intră în program și țin locul lor."
-
 msgid "No way was found that keeps it clear. Move it by hand, or change the program."
 msgstr "Nu s-a găsit un loc liber. Mută-o cu mâna, sau schimbă programul."
 
@@ -6402,6 +6429,9 @@ msgstr "Dispozitiv (STL)"
 
 msgid "This STL could not be read as a stock."
 msgstr "Acest STL nu a putut fi citit ca semifabricat."
+
+msgid "What differs from {0} can only stand in the program, and it cannot be written into now."
+msgstr "Ce este altfel decât în {0} poate sta doar în program, iar acum nu se poate scrie în el."
 
 msgid "Draft"
 msgstr "Schiță"

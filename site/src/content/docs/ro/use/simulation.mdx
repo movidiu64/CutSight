@@ -26,6 +26,7 @@ Singur, CutSight ia semifabricatul scris în program (BLK FORM, G30 / G31, G99).
 3. **Zero piesă**: G54 până la G59, ca pe mașină. Fiecare stă la locul lui în vedere, cu semifabricatul lui.
 
 - Când semifabricatul primește altă mărime, bacurile și bridele se mută odată cu laturile lui, și cele scrise de un program CAM.
+- Bacurile pe care nu le-ai pus tu vin din [folderul programului CAM](#din-cam-fără-să-setezi-nimic): atunci este ales **Din CAM**. **Fără** le scoate din programul acesta, iar **Din CAM** le aduce înapoi.
 - **Verificat pe loc** spune ce intră în ce, cu linia, și ce rămâne deasupra, dedesubt sau pe lângă. Unde există o rezolvare sigură, un buton o face, de exemplu **Mut-o unde e liber**.
 - **Precizie**: cât de fin se taie semifabricatul. *Automat* o ia după scula cea mai subțire.
 - **Aplică** îl scrie [în program](../../reference/settings-in-comments/), într-un comentariu sus: `(CUTSIGHT STOCK X0 Y0 Z-20 X100 Y80 Z0)`. De acolo modifici doar un număr. La fel fac sculele și mașina, iar **Editare → Șabloane…** ține toate aceste comentarii pentru alte programe; acolo alegi care dintre ele intră.
