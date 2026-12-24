@@ -11,6 +11,7 @@ internal readonly record struct P2(double X, double Y)
     public static P2 operator *(P2 a, double s) => new(a.X * s, a.Y * s);
     public double Length => Math.Sqrt(X * X + Y * Y);
     public P2 Normalized => this * (1 / Length);
+    public override string ToString() => string.Create(CultureInfo.InvariantCulture, $"({X:0.####}, {Y:0.####})");
 }
 
 /// <summary>What the tool does in a random part, as it is meant and not in the words of any control. Lengths in mm.</summary>
