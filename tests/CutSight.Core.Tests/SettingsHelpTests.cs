@@ -38,7 +38,7 @@ public class SettingsHelpTests
         Assert.All(examples, e =>
         {
             var path = Interpreter.Run($"G21\n(CUTSIGHT {e.Text})\nG0 X0 Z5\nM30",
-                new InterpreterOptions { Machines = MachineTemplates.All, Dialect = e.Lathe ? Dialect.FanucLathe : Dialect.Generic });
+                new InterpreterOptions { Machines = MachineTemplates.All, Dialect = e.Lathe ? Dialect.FanucLathe : Dialect.Generic, TemplateSource = _ => ("G21\n(CUTSIGHT CONTROL haas)\n", "Vise 150") });
             Assert.Contains(path.Diagnostics, d => d.Line == 1 && d.Text.English.Contains("From the CUTSIGHT comment"));
             Assert.DoesNotContain(path.Diagnostics, d => d.Line == 1 && d.Severity != DiagnosticSeverity.Info);
         });

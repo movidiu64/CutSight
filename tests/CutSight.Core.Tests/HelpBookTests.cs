@@ -34,9 +34,9 @@ public class HelpBookTests
     }
 
     [Theory]
-    [InlineData(ToolUse.Milling, "STOCK VISE CLAMP CHUCK ROTARY T1 G55 MACHINE CONTROL")]
-    [InlineData(ToolUse.Turning, "STOCK CHUCK TAILSTOCK POLAR T1 G55 MACHINE CONTROL")]
-    [InlineData(ToolUse.Wire, "STOCK G55 WIRE GUIDES RATE MACHINE CONTROL")]
+    [InlineData(ToolUse.Milling, "STOCK VISE CLAMP CHUCK ROTARY T1 G55 MACHINE CONTROL TEMPLATE")]
+    [InlineData(ToolUse.Turning, "STOCK CHUCK TAILSTOCK POLAR T1 G55 MACHINE CONTROL TEMPLATE")]
+    [InlineData(ToolUse.Wire, "STOCK G55 WIRE GUIDES RATE MACHINE CONTROL TEMPLATE")]
     public void The_first_page_has_one_line_for_each_thing(ToolUse use, string keys)
     {
         foreach (var book in new[] { English, Romanian })
@@ -67,7 +67,7 @@ public class HelpBookTests
             Assert.Null(edit.Refusal);
             string text = edit.Apply();
             Assert.Contains(SettingsComments.Comment(setting.Text, dialect), text);
-            var path = Interpreter.Run(text, new InterpreterOptions { Machines = MachineTemplates.All, Dialect = dialect });
+            var path = Interpreter.Run(text, new InterpreterOptions { Machines = MachineTemplates.All, Dialect = dialect, TemplateSource = _ => ("G21\n(CUTSIGHT CONTROL haas)\n", "Vise 150") });
             Assert.Contains(path.Diagnostics, d => d.Line == 2 && d.Text.English.Contains("From the CUTSIGHT comment"));
             Assert.DoesNotContain(path.Diagnostics, d => d.Line == 2 && d.Severity != DiagnosticSeverity.Info);
         });

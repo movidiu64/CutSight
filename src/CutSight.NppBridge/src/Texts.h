@@ -50,8 +50,8 @@ inline const char* Romanian(std::string_view english) {
          "Program liber, sub licența GNU GPL v3."},
 
         // Tips of the CUTSIGHT comments (CodeTip.h)
-        {"CUTSIGHT - A setting for the viewer: STOCK, FIXTURE, VISE, CLAMP, CHUCK, TAILSTOCK, POLAR, ROTARY, T1, G54, WIRE, GUIDES, RATE, MACHINE or CONTROL",
-         "CUTSIGHT - O setare pentru CutSight: STOCK, FIXTURE, VISE, CLAMP, CHUCK, TAILSTOCK, POLAR, ROTARY, T1, G54, WIRE, GUIDES, RATE, MACHINE sau CONTROL"},
+        {"CUTSIGHT - A setting for the viewer: STOCK, FIXTURE, VISE, CLAMP, CHUCK, TAILSTOCK, POLAR, ROTARY, T1, G54, WIRE, GUIDES, RATE, MACHINE, CONTROL or TEMPLATE",
+         "CUTSIGHT - O setare pentru CutSight: STOCK, FIXTURE, VISE, CLAMP, CHUCK, TAILSTOCK, POLAR, ROTARY, T1, G54, WIRE, GUIDES, RATE, MACHINE, CONTROL sau TEMPLATE"},
         {"MACHINE - The machine the program is for, as it is saved in CutSight or as a template: MACHINE Haas VF-2",
          "MACHINE - Mașina pentru care este programul, cum e salvată în CutSight sau ca șablon: MACHINE Haas VF-2"},
         {"STOCK - Two corners: X0 Y0 Z-20 X100 Y80 Z0. A round bar: D60 L40 (top at Z0) or D60 Z-40 Z0, lying along X: D50 X-120 X0. On a lathe B is a hole: D50 B20 Z-80 Z1",
@@ -80,6 +80,8 @@ inline const char* Romanian(std::string_view english) {
          "RATE - Viteza de tăiere a unei condiții: RATE C001 F2.5, sau a unui contur cu 3 treceri: RATE P3 F2"},
         {"CONTROL - The control the program is for: CONTROL haas",
          "CONTROL - Comanda pentru care este programul: CONTROL haas"},
+        {"TEMPLATE - A saved template, by its name: the program takes from it all that it does not say itself: TEMPLATE Vise 150",
+         "TEMPLATE - Un șablon salvat, după nume: programul ia din el tot ce nu spune singur: TEMPLATE Menghina 150"},
         {"G54 ... G59, G54.1 P - A work offset: G55 X100 Y0 Z0",
          "G54 ... G59, G54.1 P - O origine a piesei: G55 X100 Y0 Z0"},
         {"T - A tool: D diameter, R corner radius, FL flute length, SO stick-out, BALL / DRILL / SPOT / CHAMFER\n"
