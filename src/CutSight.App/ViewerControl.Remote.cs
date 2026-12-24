@@ -535,7 +535,7 @@ public partial class ViewerControl
         bool ready = await WhenReady();
         JsonObject answer;
         if (ready && lathe && _renderer.Turned is { } turned && TurnedReferenceFor(turned) is { } model)
-            answer = Measurements.Comparison(model.Compare(turned, tolerance, LeftOutOf(model)), model, tolerance, turned.Step);
+            answer = Measurements.Comparison(model.Compare(turned, _toolpath, tolerance, LeftOutOf(model)), model, tolerance, turned.Step);
         else if (ready && !lathe && _renderer.StockMap is { } map && ReferenceFor(map) is { } with)
             answer = Measurements.Comparison(with.Compare(map, tolerance), tolerance, map.Cell);
         else

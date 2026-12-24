@@ -2,6 +2,7 @@ using CutSight.Core.GCode;
 using CutSight.Core.Geometry;
 using CutSight.Core.Machining;
 using CutSight.Core.Parts;
+using CutSight.Core.Toolpaths;
 
 namespace CutSight.Core.Tests;
 
@@ -43,14 +44,78 @@ public class ComparedPlaceTests
         var bar = StockBox.Cylinder(0, 0, 50, -60, 0);
         var path = Interpreter.Run(Head + "X40.4\nG1 Z-20 F0.2\nX52\nG0 Z2\nM30\n", new InterpreterOptions { Dialect = Dialect.FanucLathe });
         var other = Interpreter.Run(Head + "X40\nG1 Z-20 F0.2\nX52\nG0 Z2\nM30\n", new InterpreterOptions { Dialect = Dialect.FanucLathe });
-        var with = TurnedReference.Of(TurnedSimulation.Run(other, bar).Result);
+        var with = TurnedReference.Of(TurnedSimulation.Run(other, bar).Result, other);
 
-        var places = ComparedPlace.Of(with.Compare(TurnedSimulation.Run(path, bar).Result, 0.05));
+        var places = ComparedPlace.Of(with.Compare(TurnedSimulation.Run(path, bar).Result, path, 0.05));
 
         var place = Assert.Single(places);
         Assert.Equal(0.2, place.Off, 2);
         Assert.InRange(place.At.X, 20, 20.3);
         Assert.InRange(place.At.Z, -20, 0);
         Assert.Equal(4, path.Moves[place.Move].Line);
+    }
+
+    private const string Driven = """
+        T0101 (CNMG120408)
+        G97 S1000 M3
+        G0 X30. Z2.
+        G1 Z-30. F0.2
+        X44.
+        G0 Z50.
+        M5
+        (CUTSIGHT T7 D8 RADIAL)
+        T0707
+        G97 S2400 M13
+        G98
+        G0 X34. Z-12. C30.
+        G1 X22. F150
+        Z-20. F200
+        G0 X34.
+        G0 C180.
+        G1 X20. F150
+        G0 X34.
+        Z20.
+        M30
+        """;
+
+    private static IReadOnlyList<ComparedPlace> Places(string program, string other)
+    {
+        var bar = StockBox.Cylinder(0, 0, 40, -60, 0);
+        var (path, with) = (Read(program), Read(other));
+        return ComparedPlace.Of(TurnedReference.Of(TurnedSimulation.Run(with, bar).Result, with).Compare(TurnedSimulation.Run(path, bar).Result, path, 0.1));
+
+        static Toolpath Read(string text) => Interpreter.Run(text, new InterpreterOptions { Dialect = Dialect.FanucLathe });
+    }
+
+    [Fact]
+    public void A_keyway_of_a_driven_tool_is_one_place_with_its_angle_and_its_line()
+    {
+        var places = Places(Driven, Driven.Replace("G1 X22.", "G1 X24."));
+
+        Assert.All(places, p => Assert.True(p.Off < 0));
+        Assert.Equal(-1, places[0].Off, 1);
+        Assert.InRange(places[0].C!.Value, 10, 50);
+        Assert.InRange(places[0].At.Z, -24, -8);
+        Assert.InRange(places[0].Move, 1, int.MaxValue);
+        Assert.Single(places);
+    }
+
+    [Fact]
+    public void Two_places_of_driven_tools_stay_two_and_a_missing_hole_is_found()
+    {
+        var places = Places(Driven.Replace("G1 X20. F150", ""), Driven.Replace("G1 X22.", "G1 X24."));
+
+        Assert.Contains(places, p => p.Off < -0.9 && p.C is > 10 and < 50);
+        Assert.Contains(places, p => p.Off > 2 && p.C is > 160 and < 200);
+        Assert.True(places.Count <= 3, string.Join("; ", places));
+    }
+
+    [Fact]
+    public void Another_diameter_with_a_keyway_through_it_is_one_place()
+    {
+        var places = Places(Driven, Driven.Replace("G0 X30. Z2.", "G0 X31. Z2."));
+
+        Assert.True(places.Count(p => p.Size > 1) == 1, string.Join("; ", places));
+        Assert.Equal(-0.5, places[0].Off, 1);
     }
 }

@@ -28,6 +28,9 @@ public class TurnedReferenceTests
     // The same shaft: its outline from the axis at the front to the axis at the back.
     private static readonly (double Z, double R)[] Outline = [(0, 0), (0, 15), (-20, 15), (-26, 18), (-40, 18), (-40, 0)];
 
+    /// <summary>A program without driven tools.</summary>
+    private static readonly Toolpath Turning = Interpreter.Run("", new InterpreterOptions { Dialect = Dialect.FanucLathe });
+
     private static TurnedStock Cut(string program, StockBox? bar = null)
     {
         var path = Interpreter.Run(program, new InterpreterOptions { Dialect = Dialect.FanucLathe });
@@ -62,7 +65,7 @@ public class TurnedReferenceTests
         var part = Cut(Shaft);
         var model = TurnedReference.Of(Turned(Outline), part);
         Assert.True(model.IsRound);
-        var result = model.Compare(part, 0.02);
+        var result = model.Compare(part, Turning, 0.02);
         Assert.Equal((0, 0), (result.TooDeep, result.Left));
         Assert.Null(result.DeepestAt);
         Assert.Null(result.MostAt);
@@ -78,7 +81,7 @@ public class TurnedReferenceTests
     public void A_wrong_diameter_is_found_with_its_size_and_place(double radius, TurnedMatch expected)
     {
         var part = Cut(Shaft);
-        var result = TurnedReference.Of(Turned([(0, 0), (0, radius), (-20, radius), (-26, 18), (-40, 18), (-40, 0)]), part).Compare(part, 0.05);
+        var result = TurnedReference.Of(Turned([(0, 0), (0, radius), (-20, radius), (-26, 18), (-40, 18), (-40, 0)]), part).Compare(part, Turning, 0.05);
         var (off, at, surface, other) = expected == TurnedMatch.TooDeep ? (result.Deepest, result.DeepestAt, result.TooDeep, result.Left)
             : (result.Most, result.MostAt, result.Left, result.TooDeep);
         Assert.Equal(0.1, off, 0.01);
@@ -91,7 +94,7 @@ public class TurnedReferenceTests
     public void A_shoulder_in_the_wrong_place_is_found_along_z()
     {
         var part = Cut(Shaft.Replace("Z-40.", "Z-39.5"));
-        var result = TurnedReference.Of(Turned([.. Outline.SkipLast(2), (-40, 18), (-40, 20), (-50, 20), (-50, 0)]), part).Compare(part, 0.05);
+        var result = TurnedReference.Of(Turned([.. Outline.SkipLast(2), (-40, 18), (-40, 20), (-50, 20), (-50, 0)]), part).Compare(part, Turning, 0.05);
         Assert.Equal(0.5, result.Most, 0.05);
         Assert.InRange(result.MostAt!.Value.Z, -40.1, -39.4);
     }
@@ -100,7 +103,7 @@ public class TurnedReferenceTests
     public void A_groove_that_is_missing_shows_its_whole_depth()
     {
         var part = Cut(Shaft);
-        var result = TurnedReference.Of(Turned([(0, 0), (0, 15), (-10, 15), (-10, 12), (-12, 12), (-12, 15), .. Outline.Skip(2)]), part).Compare(part, 0.05);
+        var result = TurnedReference.Of(Turned([(0, 0), (0, 15), (-10, 15), (-10, 12), (-12, 12), (-12, 15), .. Outline.Skip(2)]), part).Compare(part, Turning, 0.05);
         Assert.Equal(3, result.Most, 0.05);
         Assert.InRange(result.MostAt!.Value.Z, -12.1, -9.9);
         Assert.Equal(0, result.TooDeep);
@@ -114,9 +117,9 @@ public class TurnedReferenceTests
         const string bore = "(T0202 CCMT060200 A16R-SCLCR06)\nT0202\nG97 S1000 M3\nG0 X24. Z3.\nG1 Z-30. F0.1\nX19.\nG0 Z3.\n";
         var part = Cut(bore, bar);
         StlMesh Model(double radius) => Turned([(1, radius), (1, 20), (-60, 20), (-60, 10), (-30, 10), (-30, radius), (1, radius)]);
-        var same = TurnedReference.Of(Model(12), part).Compare(part, 0.02);
+        var same = TurnedReference.Of(Model(12), part).Compare(part, Turning, 0.02);
         Assert.Equal((0, 0), (same.TooDeep, same.Left));
-        var small = TurnedReference.Of(Model(12.2), part).Compare(part, 0.05);
+        var small = TurnedReference.Of(Model(12.2), part).Compare(part, Turning, 0.05);
         Assert.Equal(0.2, small.Most, 0.01);
         Assert.Equal(0, small.TooDeep);
     }
@@ -128,7 +131,7 @@ public class TurnedReferenceTests
         // A flat over a sixth of the turn, milled after the turning.
         var model = TurnedReference.Of(Turned(Outline, 48, side => side < 8 ? 13 : 100), part);
         Assert.False(model.IsRound);
-        var result = model.Compare(part, 0.02);
+        var result = model.Compare(part, Turning, 0.02);
         Assert.Equal((0, 0), (result.TooDeep, result.Left));
     }
 
@@ -137,14 +140,14 @@ public class TurnedReferenceTests
     {
         const string thread = "\nT0404 (T0404 THREAD 60DEG)\nG97 S500 M3\nG0 X32. Z3.\nG92 X29.4 Z-15. F1.5\nX28.6\nX28.16\nG0 X50. Z50.\n";
         var (plain, threaded) = (Cut(Shaft), Cut(Shaft + thread));
-        var result = TurnedReference.Of(plain).Compare(threaded, 0.05);
+        var result = TurnedReference.Of(plain, Turning).Compare(threaded, Turning, 0.05);
         Assert.True(result.TooDeep > 0);
         Assert.Equal(0.92, result.Deepest, 0.05);
-        Assert.Equal(0, TurnedReference.Of(plain).Compare(plain, 0).TooDeep);
+        Assert.Equal(0, TurnedReference.Of(plain, Turning).Compare(plain, Turning, 0).TooDeep);
 
         // A model has a cylinder there: the thread is left out.
         var path = Interpreter.Run(Shaft + thread, new InterpreterOptions { Dialect = Dialect.FanucLathe });
-        var model = TurnedReference.Of(Turned(Outline), threaded).Compare(threaded, 0.05, by => by >= 0 && path.Moves[by].Turning is { IsThread: true });
+        var model = TurnedReference.Of(Turned(Outline), threaded).Compare(threaded, Turning, 0.05, by => by >= 0 && path.Moves[by].Turning is { IsThread: true });
         Assert.Equal((0, 0), (model.TooDeep, model.Left));
         Assert.Contains(model.Faces, f => f.Match == TurnedMatch.None && f.Face.From.Z > -10);
     }

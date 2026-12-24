@@ -83,7 +83,7 @@ public partial class ViewerControl
     {
         double unit = _toolpath.InchUnits ? 25.4 : 1;
         string At(double v) => (v / unit).ToString("0.##", CultureInfo.InvariantCulture);
-        string text = _toolpath.IsTurning ? $"Ø{At(2 * place.At.X)} Z{At(place.At.Z)}" : $"X{At(place.At.X)} Y{At(place.At.Y)} Z{At(place.At.Z)}";
+        string text = _toolpath.IsTurning ? $"Ø{At(2 * Math.Sqrt(place.At.X * place.At.X + place.At.Y * place.At.Y))} Z{At(place.At.Z)}" + (place.C is double c ? $" C{c.ToString("0.#", CultureInfo.InvariantCulture)}°" : "") : $"X{At(place.At.X)} Y{At(place.At.Y)} Z{At(place.At.Z)}";
         bool part = _part is not null;
         string how = place.Off < 0 ? part ? T("cut too deep") : T("cut deeper here") : part ? T("material left") : T("left higher here");
         return (text, _placeLines.TryGetValue(place, out int line) ? T($"line {line + 1}") + ", " + how : how);

@@ -1,3 +1,4 @@
+using System.Buffers;
 using CutSight.Core.Geometry;
 using CutSight.Core.Machining;
 using CutSight.Core.Parts;
@@ -31,7 +32,7 @@ internal sealed class StockMesh(Heightmap map, Vec3 origin, Rgb stock, Rgb[] ope
     private sealed class Tile
     {
         public int I0, J0, I1, J1;
-        public int Vao, Vbo, Ebo, IndexCount;
+        public int Vao, Vbo, Ebo, FloatCount, IndexCount;
         public float[] Vertices = [];
         public int[] Indices = [];
     }
@@ -72,7 +73,8 @@ internal sealed class StockMesh(Heightmap map, Vec3 origin, Rgb stock, Rgb[] ope
     private void Make(Tile tile)
     {
         var surface = StockSurface.Tile(map, tile.I0, tile.J0, tile.I1, tile.J1);
-        var data = new float[surface.Points.Count * FloatsPerVertex];
+        // Borrowed until they are on the graphics card: new arrays for each picture would make the program stop to clean up.
+        var data = ArrayPool<float>.Shared.Rent(surface.Points.Count * FloatsPerVertex);
         int k = 0;
         foreach (var p in surface.Points)
         {
@@ -87,8 +89,10 @@ internal sealed class StockMesh(Heightmap map, Vec3 origin, Rgb stock, Rgb[] ope
             data[k++] = c.G;
             data[k++] = c.B;
         }
-        tile.Vertices = data;
-        tile.Indices = surface.Triangles.ToArray();
+        (tile.Vertices, tile.FloatCount) = (data, k);
+        tile.Indices = ArrayPool<int>.Shared.Rent(surface.Triangles.Count);
+        surface.Triangles.CopyTo(tile.Indices);
+        tile.IndexCount = surface.Triangles.Count;
     }
 
     /// <summary>The colour of a face: of the operation that cut it, or on top how it compares with the part.</summary>
@@ -126,7 +130,6 @@ internal sealed class StockMesh(Heightmap map, Vec3 origin, Rgb stock, Rgb[] ope
 
     private static void Upload(Tile tile)
     {
-        tile.IndexCount = tile.Indices.Length;
         if (tile.IndexCount > 0)
         {
             bool isNew = tile.Vao == 0;
@@ -138,9 +141,9 @@ internal sealed class StockMesh(Heightmap map, Vec3 origin, Rgb stock, Rgb[] ope
             }
             GL.BindVertexArray(tile.Vao);
             GL.BindBuffer(BufferTarget.ArrayBuffer, tile.Vbo);
-            GL.BufferData(BufferTarget.ArrayBuffer, tile.Vertices.Length * sizeof(float), tile.Vertices, BufferUsageHint.DynamicDraw);
+            GL.BufferData(BufferTarget.ArrayBuffer, tile.FloatCount * sizeof(float), tile.Vertices, BufferUsageHint.DynamicDraw);
             GL.BindBuffer(BufferTarget.ElementArrayBuffer, tile.Ebo);
-            GL.BufferData(BufferTarget.ElementArrayBuffer, tile.Indices.Length * sizeof(int), tile.Indices, BufferUsageHint.DynamicDraw);
+            GL.BufferData(BufferTarget.ElementArrayBuffer, tile.IndexCount * sizeof(int), tile.Indices, BufferUsageHint.DynamicDraw);
             if (isNew)
             {
                 const int stride = FloatsPerVertex * sizeof(float);
@@ -152,7 +155,9 @@ internal sealed class StockMesh(Heightmap map, Vec3 origin, Rgb stock, Rgb[] ope
             }
             GL.BindVertexArray(0);
         }
-        (tile.Vertices, tile.Indices) = ([], []); // the GPU has them now
+        ArrayPool<float>.Shared.Return(tile.Vertices); // the GPU has them now
+        ArrayPool<int>.Shared.Return(tile.Indices);
+        (tile.Vertices, tile.Indices) = ([], []);
     }
 
     public void Dispose()

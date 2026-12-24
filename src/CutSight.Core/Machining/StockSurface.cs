@@ -21,8 +21,8 @@ public sealed class StockSurface
     private readonly Heightmap _map;
     private readonly int _i0, _j0, _i1, _j1, _width;
     private readonly int[] _first;              // where the faces of each column start
-    private readonly List<float> _z = [];       // the faces of a column from the bottom up: down, up, down, up …
-    private readonly List<byte> _cutBy = [];
+    private readonly List<float> _z;       // the faces of a column from the bottom up: down, up, down, up …
+    private readonly List<byte> _cutBy;
     private readonly float _step;               // higher between two columns: a wall
     private readonly StockContour _contour;     // where each column is drawn
     private readonly int[] _right, _left, _back, _front; // the face each one joins, towards +X, −X, +Y and −Y
@@ -35,6 +35,8 @@ public sealed class StockSurface
         _first = new int[columns + 1];
         _contour = new StockContour(map, _i0, _j0, _i1, _j1);
         _step = (float)(StockContour.WallStep * map.Cell);
+        (_z, _cutBy) = (new List<float>(2 * columns), new List<byte>(2 * columns));
+        (Points, Triangles) = (new List<SurfacePoint>(columns + columns / 4), new List<int>(7 * columns));
         Span<Layer> buffer = new Layer[2];
         for (int c = 0; c < columns; c++)
         {
@@ -59,10 +61,10 @@ public sealed class StockSurface
         }
     }
 
-    public List<SurfacePoint> Points { get; } = [];
+    public List<SurfacePoint> Points { get; }
 
     /// <summary>Three for each triangle, counterclockwise seen from outside.</summary>
-    public List<int> Triangles { get; } = [];
+    public List<int> Triangles { get; }
 
     /// <summary>
     /// The surface between the columns i0…i1 and j0…j1 (the middles of the cells). −1 and Nx (Ny) stand for the empty
@@ -72,6 +74,7 @@ public sealed class StockSurface
     {
         var surface = new StockSurface(map, i0, j0, i1, j1);
         surface.Build(i0, j0, i1, j1);
+        surface._contour.Release();
         return surface;
     }
 

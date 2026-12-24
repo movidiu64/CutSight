@@ -1380,7 +1380,9 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
         FitPending(aspect);
         DrawViewCube();
         var viewProjection = _camera.ViewProjection(aspect);
+        long before = Stopwatch.GetTimestamp();
         _renderer.Render(viewProjection, _camera.ViewHeight, -_camera.Forward);
+        StockDrawn(Stopwatch.GetElapsedTime(before));
         GiveFrame();
         DrawMeasureOverlay(viewProjection, (float)ViewHost.ActualWidth, (float)ViewHost.ActualHeight);
         DrawHandles(viewProjection, (float)ViewHost.ActualWidth, (float)ViewHost.ActualHeight);
@@ -1436,7 +1438,8 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
         var position = _timeline.Locate(_simTime);
         _renderer.SetSimulation(_toolpath, position);
         SelectCurrentOperation();
-        UpdateStockView();
+        if (!StockCanWait())
+            CutStock();
         if (!fromSlider)
         {
             _settingSlider = true;
@@ -1459,7 +1462,11 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
             HighlightLine(line, fromEditor: true);
             FollowInEditor(force: !_playing);
         }
-        UpdateMachine(position);
+        if (!_playing || Stopwatch.GetElapsedTime(_readoutAt).TotalMilliseconds >= 50) // more often than that nobody can read it
+        {
+            _readoutAt = Stopwatch.GetTimestamp();
+            UpdateMachine(position);
+        }
         View.InvalidateVisual();
     }
 
@@ -1508,8 +1515,12 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
         PlayButton.Content = "\uE768";
         CompositionTarget.Rendering -= OnFrame;
         FollowInEditor(force: true);
-        if (_piecesOut.Count > 0)
-            UpdateStockView(); // while playing they are taken out now and then only
+        // What was left behind while playing: pieces taken out, the stock and the readout.
+        if (_piecesOut.Count > 0 || _stockWaited)
+            UpdateStockView();
+        _stockWaited = false;
+        if (_simActive && _timeline.MoveCount > 0)
+            UpdateMachine(_timeline.Locate(_simTime));
     }
 
     private void StopSimulation()

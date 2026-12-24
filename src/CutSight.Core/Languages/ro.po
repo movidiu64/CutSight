@@ -5882,6 +5882,9 @@ msgstr "Programul nu a putut fi citit: {0}"
 msgid "The part is not in the bar. It is turned about Z, with its zero where the program has it."
 msgstr "Piesa nu este în bară. Axa ei trebuie să fie Z, cu zero acolo unde îl are programul."
 
+msgid "(max {0:0.###} {1} at Ø{2:0.##} Z{3:0.##} C{4:0.#}°)"
+msgstr "(max {0:0.###} {1} la Ø{2:0.##} Z{3:0.##} C{4:0.#}°)"
+
 msgid "(max {0:0.###} {1} at Ø{2:0.##} Z{3:0.##})"
 msgstr "(max {0:0.###} {1} la Ø{2:0.##} Z{3:0.##})"
 
@@ -5906,14 +5909,14 @@ msgstr "rămas mai sus aici"
 msgid "Measured square to the surface, outside and inside: the part in program coordinates, turned about Z. Threads and the bar behind the part are not compared."
 msgstr "Măsurat perpendicular pe suprafață, la exterior și la interior: piesa în coordonatele programului, cu axa pe Z. Filetele și bara din spatele piesei nu se compară."
 
+msgid "With driven tools the angle counts too: C0 of the program is the X axis of the model."
+msgstr "Cu scule antrenate contează și unghiul: C0 din program este axa X a modelului."
+
 msgid "The part is not the same all round: its largest circle is compared, as a lathe leaves it."
 msgstr "Piesa nu este la fel de jur împrejur: se compară cercul ei cel mai mare, cum îl lasă strungul."
 
 msgid "The part of this program against the one {0} leaves, both cut from this program's bar with the same zero, measured square to the surface."
 msgstr "Piesa acestui program față de cea pe care o lasă {0}, ambele tăiate din bara acestui program, cu același zero, măsurat perpendicular pe suprafață."
-
-msgid "What driven tools cut is not compared: it stays in the colour of the stock."
-msgstr "Ce taie sculele antrenate nu se compară: rămâne în culoarea semifabricatului."
 
 msgid "Cutting the stock with {0}…"
 msgstr "Se taie semifabricatul cu {0}…"

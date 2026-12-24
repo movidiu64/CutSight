@@ -85,8 +85,10 @@ The **setup sheet** has the part in half section with what holds it, the inserts
 
 **Compare** colours the turned part against a model (STL) or against the part of another program: green is the same, red is cut too deep, blue is left. The model has its axis on Z and its zero where the program has it. The difference is measured square to the surface, also in grooves and bores, and the largest one is given with its Ø and Z.
 
-Threads stay grey, because a model usually has a plain cylinder there, and so does the bar behind the part. Where a part has flats, slots or cross holes, its largest circle counts: what the lathe leaves for the milling.
+Threads stay grey, because a model usually has a plain cylinder there, and so does the bar behind the part. Where a part has flats, slots or cross holes, its largest circle counts, as long as the program only turns: what the lathe leaves for the milling.
+
+With **driven tools** in the program every place of the part is compared where it is: holes, flats, slots and shapes on the face, with their depth and position. The largest difference then has its angle C too. The angle of the model counts: C0 of the program is its X axis, C90 its Y axis. A model that stands at another angle shows its holes and flats as wrong; turn it in your CAD program first.
 
 ## Not yet
 
-A second spindle and a second turret are left out, with a message. Compare sees only what was turned, not what driven tools cut. The tables of [Fanuc](../../controls/fanuc-lathe/) and [Haas](../../controls/haas-lathe/) say what is done with each code.
+A second spindle and a second turret are left out, with a message. The tables of [Fanuc](../../controls/fanuc-lathe/) and [Haas](../../controls/haas-lathe/) say what is done with each code.
