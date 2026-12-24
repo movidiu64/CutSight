@@ -239,4 +239,13 @@ public class TurnedStockTests
         Assert.Equal("""{"z":-10,"material":[{"fromDiameter":10,"toDiameter":30}]}""", Measurements.Turned(run.Result, -10).ToJsonString());
         Assert.Contains("outside", Measurements.Turned(run.Result, 5).ToJsonString());
     }
+
+    [Fact]
+    public void What_an_insert_has_beyond_the_axis_does_not_cut_the_other_wall()
+    {
+        // The far corner of this insert is 13 mm beyond the axis, in a hole of radius 6.
+        var run = Run("(T0202 ID DCMT11T304)\nT0202\nG97 S1000 M3\nG0 X11. Z2.\nZ-20.\nZ2.\n", Bar with { Bore = 12 });
+        Assert.Empty(run.Collisions);
+        Assert.DoesNotContain(true, run.Cuts);
+    }
 }

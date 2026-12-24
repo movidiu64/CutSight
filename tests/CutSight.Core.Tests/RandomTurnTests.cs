@@ -121,7 +121,5 @@ public partial class RandomProgramTests
             }
         }
         return looked > 10 ? null : $"only {looked} points to look at";
-
-        static P2 Seen(Vec3 p) => new(p.Z, p.X);
     }
 }

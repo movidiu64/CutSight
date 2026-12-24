@@ -1074,7 +1074,13 @@ public sealed partial class Interpreter
             s.Moves[i] = CutterCompensator.ToXy(s.Moves[i]);
         CutCorners(s, first);
         for (int i = first; i < s.Moves.Count; i++)
-            s.Moves[i] = CutterCompensator.FromXy(s.Moves[i], Plane.ZX);
+        {
+            var move = CutterCompensator.FromXy(s.Moves[i], Plane.ZX);
+            // With G96 the feed is the mean over the diameters of a move: each piece at a corner has its own.
+            if (move is { IsRapid: false, Turning: { SurfaceSpeed: > 0, FeedPerTurn: > 0, IsThread: false } motion })
+                move = move with { Feed = Lathe.MinuteFeed(motion, move.SpindleSpeed, move.Kind, move.Start, move.End, move.Center) };
+            s.Moves[i] = move;
+        }
         foreach (int index in s.Corners.Keys.Where(k => k >= first).ToList())
             s.Corners.Remove(index);
     }
