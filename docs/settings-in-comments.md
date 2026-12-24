@@ -27,7 +27,7 @@ In Heidenhain programs, where a comment starts with a semicolon:
 | `CLAMP X-20 Y10 Z-20 X15 Y40 Z12` | A clamp, from two opposite corners; a line for each. Round, as a bolt: `CLAMP D20 X-10 Y25 Z0 Z30` |
 | `CHUCK D160 Z-70 L30 J110` | On a lathe: the chuck, its diameter and the Z where its jaws end. `L` is how far the jaws stand out of its body and `J` the diameter over them; without both it counts as one round piece |
 | `TAILSTOCK D60 Z0 L35` | On a lathe: a centre in the face at `Z0`, with a point of 60° and, `L` behind the face, a body of diameter `D`. It is there all the time; in a Haas program from `M21` on, and not after `M22` |
-| `FIXTURE NONE` | Nothing holds the part: for a program whose CAM folder has fixtures that are not to be used, or to leave out those kept in the viewer. What does hold it is given with the words above |
+| `FIXTURE NONE` | Nothing holds the part: for a program whose CAM folder has fixtures that are not to be used, or to leave out those kept in the viewer for it. What does hold it is given with the words above |
 | `ROTARY Y0 Z-25` | A rotary table that turns the part about X, with `A`: where its axis is, in the coordinates of G54; without it at Y0 Z0. A90 brings the front of the part (−Y) up to the tool; `ROTARY Y0 Z-25 REVERSED` is for a table that turns the other way |
 | `POLAR RADIUS` | On a lathe: X between `G12.1` and `G13.1` is a radius, `POLAR DIAMETER` a diameter. Fanuc machines are set up either way; without it the arcs of the program tell, or the manual (a radius), with a message |
 | `T1 D10 R1 FL30 SO45` | A tool: diameter, corner radius, flute length, stick-out; `BALL`, `DRILL`, `SPOT`, `CHAMFER` as in CAM tool comments |
@@ -63,7 +63,7 @@ a number in the text and the picture follows.
 - With Notepad++, one Undo takes it back, and the file is not saved until you save it. Without Notepad++, the file that is open is changed.
 - Only what you change in **Machine setup** is written. *Auto* for the stock, or an empty field, takes the comment away.
 - What has no comment stays in the viewer: a model (STEP, STL), the speed of each pass of the wire, how corners are rounded, the quality of the stock.
-- Untick **Write it in the program** in a card to keep its values in the viewer, for every program without such a comment.
+- Untick **Write it in the program** in a card to keep its values in the viewer, for every program without such a comment. A vise, clamps and the model of a fixture are kept for this milling program alone, and so is a tool that the program describes itself.
 - **Edit → Write them all** puts in all that the program is shown with: machine, stock, vise and clamps, work offsets it uses, tools, wire. A size that is only assumed is left out, but for the stock.
 - **Edit → Templates…** saves all these comments of a program under a name and puts them into another one. Those of the same kind that it has are replaced, the others stay. Millimetres and inches are converted. The templates are text files in `%APPDATA%\CutSight\Templates`.
 - The editing tools take the stock and the clamps along when the program is shifted, mirrored, rotated or scaled; a vise only when it is shifted.

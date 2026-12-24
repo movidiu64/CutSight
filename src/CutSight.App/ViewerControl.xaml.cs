@@ -202,7 +202,7 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
             if (tool is null && op.FirstMove >= 0)
                 tool = _toolpath.ToolFor(_toolpath.Moves[op.FirstMove]);
             rows.Add(new OperationRow(op, tool, _renderer.ToolColour(op.Tool), end - start, _renderer.HiddenOperations.Contains(op.Number),
-                !_toolpath.IsWireEdm && InToolTable(op.Tool), _toolpath.InchUnits, _toolpath.WireRegister(op.Tool)));
+                InToolTable(op.Tool) ? T("tool table") : InFileTools(op.Tool) ? T("set in the viewer") : null, _toolpath.InchUnits, _toolpath.WireRegister(op.Tool)));
         }
         OperationsList.ItemsSource = rows;
         MarkOperations([.. AllMessages()]);
@@ -1011,7 +1011,8 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
         WireFeedRate = _settings.WireFeedRate,
         WireFeedIsAverage = !_settings.WireFeedPerPass,
         WireRates = _settings.WireRates ?? [],
-        Tools = new Dictionary<int, ToolDefinition>(_toolTable.Tools),
+        Tools = _toolTable.Tools.Values.Concat(_toolTable.OfFile(path).Values).GroupBy(t => t.Number).ToDictionary(g => g.Key, g => g.Last()),
+        SetTools = _toolTable.OfFile(path).Keys.ToHashSet(),
         SubprogramSource = SubprogramFiles(path),
         NamedSubprogramSource = NamedSubprogramFiles(path),
         OutsideCorners = _settings.StraightOutsideCorners ? OutsideCorners.Straight : OutsideCorners.Arc,
@@ -2067,7 +2068,7 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
 /// <summary>A row of the operations list.</summary>
 internal sealed class OperationRow : INotifyPropertyChanged
 {
-    public OperationRow(Operation operation, ToolDefinition? tool, Rgb colour, double seconds, bool hidden, bool fromTable, bool inch, string wireRegister)
+    public OperationRow(Operation operation, ToolDefinition? tool, Rgb colour, double seconds, bool hidden, string? source, bool inch, string wireRegister)
     {
         // Sizes in the program's units: an inch program shows its tools in inches.
         double k = inch ? 1 / 25.4 : 1;
@@ -2091,11 +2092,11 @@ internal sealed class OperationRow : INotifyPropertyChanged
                 : tool.Shape == ToolShape.Bull ? " R" + (tool.CornerRadius * k).ToString(sizeFormat, CultureInfo.InvariantCulture) + unit
                 : "");
         string? comment = tool?.Description is { Length: > 0 } d && d != "assumed" ? d : null;
-        if (tool?.Description == "assumed" && !fromTable)
+        if (tool?.Description == "assumed" && source is null)
             comment = T("Assumed");
         if (tool is { Shape: ToolShape.Wire })
             comment = comment is not null && comment.StartsWith('H') && comment.Length > 5 ? T($"pass {comment[5..].Trim()}") : null;
-        Detail = (comment is null ? "" : comment + " · ") + (fromTable ? T("tool table") + " · " : "") + T($"line {operation.StartLine + 1}");
+        Detail = (comment is null ? "" : comment + " · ") + (source is null ? "" : source + " · ") + T($"line {operation.StartLine + 1}");
         var time = seconds >= TimeSpan.MaxValue.TotalSeconds ? TimeSpan.MaxValue : TimeSpan.FromSeconds(seconds);
         Time = time.TotalHours >= 1 ? ToolpathTimeline.FormatDuration(time) : time.ToString(@"m\:ss", CultureInfo.InvariantCulture);
         ToolTip = T($"Operation {operation.Number}: {Title}\nStarts at line {operation.StartLine + 1}\nFeed {operation.FeedLength:0.#} mm · rapid {operation.RapidLength:0.#} mm · {Time}\n"

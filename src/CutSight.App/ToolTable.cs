@@ -6,8 +6,8 @@ using CutSight.Core.Toolpaths;
 namespace CutSight.App;
 
 /// <summary>
-/// Tools set by hand in the viewer, by T number, in %APPDATA%\CutSight\tools.json. They win
-/// over what the program's comments say, for every program, like the machine's tool table.
+/// Tools set by hand in the viewer, by T number, in %APPDATA%\CutSight\tools.json. They hold
+/// for every program that does not say what its tools are, and complete those of the same size that it does.
 /// </summary>
 internal sealed class ToolTable
 {
@@ -20,8 +20,14 @@ internal sealed class ToolTable
 
     private readonly Dictionary<int, ToolDefinition> _tools = new();
 
-    private static string FilePath =>
-        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "CutSight", "tools.json");
+    /// <summary>Tools set by hand for one program that says something else of them, by its full path in upper case.</summary>
+    private readonly Dictionary<string, Dictionary<int, ToolDefinition>> _ofFiles = new();
+
+    private static string FilePath => InFolder("tools.json");
+
+    private static string OfFilesPath => InFolder("tools-by-program.json");
+
+    private static string InFolder(string name) => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "CutSight", name);
 
     public IReadOnlyDictionary<int, ToolDefinition> Tools => _tools;
 
@@ -39,58 +45,93 @@ internal sealed class ToolTable
             Save();
     }
 
+    /// <summary>The tools set for one program alone.</summary>
+    public IReadOnlyDictionary<int, ToolDefinition> OfFile(string? path) =>
+        path is not null && _ofFiles.TryGetValue(ControlChoice.Key(path), out var tools) ? tools : new Dictionary<int, ToolDefinition>();
+
+    public void SetForFile(string path, ToolDefinition tool)
+    {
+        string key = ControlChoice.Key(path);
+        if (!_ofFiles.TryGetValue(key, out var tools))
+        {
+            if (_ofFiles.Count >= 300)
+                _ofFiles.Remove(_ofFiles.Keys.First());
+            _ofFiles[key] = tools = new();
+        }
+        tools[tool.Number] = tool;
+        SaveOfFiles();
+    }
+
+    public void RemoveForFile(string? path, int number)
+    {
+        if (path is null || !_ofFiles.TryGetValue(ControlChoice.Key(path), out var tools) || !tools.Remove(number))
+            return;
+        if (tools.Count == 0)
+            _ofFiles.Remove(ControlChoice.Key(path));
+        SaveOfFiles();
+    }
+
     public static ToolTable Load()
     {
         var table = new ToolTable();
-        try
+        foreach (var tool in Read<List<Entry>>(FilePath)?.Where(e => e.IsTool).Select(e => e.Tool) ?? [])
+            table._tools[tool.Number] = tool;
+        foreach (var (file, entries) in Read<Dictionary<string, List<Entry>>>(OfFilesPath) ?? [])
         {
-            if (File.Exists(FilePath))
-            {
-                var entries = JsonSerializer.Deserialize<List<Entry>>(File.ReadAllText(FilePath), Json) ?? [];
-                foreach (var e in entries.Where(e => e.Number >= 0 && e.Diameter > 0))
-                {
-                    table._tools[e.Number] = new ToolDefinition(e.Number, e.Shape, e.Diameter, e.CornerRadius,
-                        e.FluteLength, e.StickOut, e.Description, e.PointAngle)
-                    {
-                        ShankDiameter = Math.Max(e.ShankDiameter, 0),
-                        Holder = e.Holder is null ? null : ToolHolder.Parse(e.Holder),
-                    };
-                }
-            }
-        }
-        catch (JsonException)
-        {
-            SettingsFile.KeepUnreadable(FilePath);
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
+            var tools = new Dictionary<int, ToolDefinition>();
+            foreach (var entry in (entries ?? []).Where(e => e.IsTool))
+                tools[entry.Number] = entry.Tool;
+            if (tools.Count > 0)
+                table._ofFiles[file] = tools;
         }
         return table;
     }
 
-    private void Save()
+    private static T? Read<T>(string path) where T : class
     {
         try
         {
-            var entries = _tools.Values.OrderBy(t => t.Number).Select(t => new Entry
-            {
-                Number = t.Number,
-                Shape = t.Shape,
-                Diameter = t.Diameter,
-                CornerRadius = t.CornerRadius,
-                PointAngle = t.PointAngle,
-                FluteLength = t.FluteLength,
-                StickOut = t.StickOut,
-                ShankDiameter = t.ShankDiameter,
-                Holder = t.Holder?.ToString(),
-                Description = t.Description,
-            });
-            SettingsFile.WriteAtomically(FilePath, JsonSerializer.Serialize(entries, Json));
+            if (File.Exists(path))
+                return JsonSerializer.Deserialize<T>(File.ReadAllText(path), Json);
+        }
+        catch (JsonException)
+        {
+            SettingsFile.KeepUnreadable(path);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+        }
+        return null;
+    }
+
+    private void Save() => Write(FilePath, Entries(_tools));
+
+    private void SaveOfFiles() => Write(OfFilesPath, _ofFiles.ToDictionary(f => f.Key, f => Entries(f.Value)));
+
+    private static void Write<T>(string path, T entries)
+    {
+        try
+        {
+            SettingsFile.WriteAtomically(path, JsonSerializer.Serialize(entries, Json));
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
         }
     }
+
+    private static List<Entry> Entries(Dictionary<int, ToolDefinition> tools) => [.. tools.Values.OrderBy(t => t.Number).Select(t => new Entry
+    {
+        Number = t.Number,
+        Shape = t.Shape,
+        Diameter = t.Diameter,
+        CornerRadius = t.CornerRadius,
+        PointAngle = t.PointAngle,
+        FluteLength = t.FluteLength,
+        StickOut = t.StickOut,
+        ShankDiameter = t.ShankDiameter,
+        Holder = t.Holder?.ToString(),
+        Description = t.Description,
+    })];
 
     private sealed class Entry
     {
@@ -114,5 +155,15 @@ internal sealed class ToolTable
         public string? Holder { get; set; }
 
         public string? Description { get; set; }
+
+        [JsonIgnore]
+        public bool IsTool => Number >= 0 && Diameter > 0;
+
+        [JsonIgnore]
+        public ToolDefinition Tool => new(Number, Shape, Diameter, CornerRadius, FluteLength, StickOut, Description, PointAngle)
+        {
+            ShankDiameter = Math.Max(ShankDiameter, 0),
+            Holder = Holder is null ? null : ToolHolder.Parse(Holder),
+        };
     }
 }
