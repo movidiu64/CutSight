@@ -27,10 +27,7 @@ jobs:
           key: step-converter-${{ hashFiles('src/CutSight.Step/**', '!src/CutSight.Step/README.md') }}
       - name: Build
         if: steps.kept.outputs.cache-hit != 'true'
-        run: |
-          sudo apt-get update -qq
-          sudo apt-get install -y -qq mingw-w64
-          src/CutSight.Step/build.sh out/step
+        run: src/CutSight.Step/build.sh out/step
       - run: ls -l out/step
       - uses: actions/upload-artifact@v4
         with:

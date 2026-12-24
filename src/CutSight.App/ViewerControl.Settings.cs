@@ -70,7 +70,7 @@ public partial class ViewerControl
         scale.Freeze();
         FrameworkElement?[] parts =
         [
-            Status, SimBar, CommandBar, InfoPanel, OpsPanel, PieceCard, _compareMenu, _shop,
+            Status, SimBar, CommandBar, InfoPanel, OpsPanel, PieceCard, ModelBusy, _compareMenu, _shop,
             .. new[] { SettingsPopup, DxfPopup }.Select(p => p.Child as FrameworkElement),
             .. new[] { FileMenuButton, EditMenuButton, ControlMenuButton }.Select(b => b.ContextMenu),
         ];
