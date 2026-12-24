@@ -38,7 +38,7 @@ Klartext: HEIDENHAIN TNC 640 User's Manual, HEIDENHAIN Conversational Programmin
 | G24 | Chamfer R between two lines, F for the chamfer only (p. 150) | Simulated | ✅ |
 | G25 | Rounding arc R between two elements, F for the arc only (p. 151) | Simulated between lines and arcs | ✅ |
 | G26 / G27 | Tangential approach / departure with R, after the first / last compensated block (p. 139) | Simulated: the tool centre on an arc of radius R that touches the contour at its first / last point, a straight line tangent to it from the start / to the end point (R taken as the tool centre's radius) | ⚠️ |
-| G28 | Mirror image | Simulated about the datum | ✅ |
+| G28 | Mirror image | Simulated about the datum; mirror, shift, rotation and scaling in the order they are programmed: each one stands in the coordinates of those before it (9/2016, p. 122–123); one that is changed under a later one keeps its place (an assumption, with a note) | ✅ |
 | G29 | Pole = last programmed position (p. 152, 161) | Simulated | ✅ |
 | G30 / G31 | Blank form min / max point (p. 87), BLK FORM 0.1 / 0.2 in Klartext | The automatic stock when the program cuts into it; one far larger than the cuts (4 times both ways) is cut down to them; plain numbers only (no Q), no cylinder | ✅ |
 | G36 | Spindle orientation | Accepted | ✅ |
@@ -49,14 +49,14 @@ Klartext: HEIDENHAIN TNC 640 User's Manual, HEIDENHAIN Conversational Programmin
 | G43 / G44 | Paraxial compensation, longer / shorter path for G07 | Left out | ❌ |
 | G51 | Prepare the next tool (T) | Left out (no scaling, as on Fanuc) | ✅ |
 | G53 | Datum shift from the datum table | Left out (table not known) | ❌ |
-| G54 | Datum shift in the program (X Y Z) | Simulated, G91 adds | ✅ |
+| G54 | Datum shift in the program (X Y Z) | Simulated, G91 adds; after a rotation it goes along the turned axes | ✅ |
 | G55 | Touch probe: reference plane | Left out with a message | ❌ |
 | G62 | Tolerance | Accepted | ✅ |
 | G70 / G71 | Inch / mm, at the start | Simulated | ✅ |
 | G72 | Scaling, factor F | Simulated about the datum | ✅ |
 | G73 | Rotation, angle H | Simulated about the datum | ✅ |
 | G79 | Cycle call | Simulated | ✅ |
-| G80 | Tilted working plane (cycle 19): G80 A B C tilts, G80 alone resets (9/2016 manual, p. 753, 757) | Simulated like CYCL DEF 19 below | ⚠️ |
+| G80 | Tilted working plane (cycle 19): G80 A B C tilts, G80 alone resets (9/2016 manual, p. 753, 757) | Simulated like CYCL DEF 19 below; with a mirror on there is a warning, because the control does not turn the plane round then (p. 459) | ⚠️ |
 | G83 P01–P05 | Older cycle 1, pecking: P01 set-up clearance, P02 depth, P03 peck, P04 dwell, P05 feed | Simulated from where the tool is at the call; out at rapid after each peck | 🔸 |
 | G84 / G86 | Older cycles: tapping with a floating holder, thread cutting | Not simulated | ❌ |
 | G85 P01–P03 | Older cycle 17, rigid tapping: P03 the pitch | Simulated, feed = S × pitch, out at feed | 🔸 |
@@ -65,7 +65,7 @@ Klartext: HEIDENHAIN TNC 640 User's Manual, HEIDENHAIN Conversational Programmin
 | G99 | Tool definition T L R | Simulated (radius) | ✅ |
 | G120 | Contour data (cycle 20): Q1 depth, Q2 overlap, Q3 / Q4 allowances, Q5 surface, Q6 / Q7 clearances, Q8 inside corner radius of the tool centre, Q9 climb (+1) or up-cut (7.4) | In force for G121–G124 | ✅ |
 | G121 | Pilot drilling (cycle 21) where the rough-out tool Q13 goes down (7.5) | Simulated; the points are those of the G122 drawn here, which may not be the control's | ⚠️ |
-| G122 | Rough-out (cycle 22) at each depth Q10 from the inside out (7.6) | Simulated; the order of the paths is an assumption, the shape is the same. Q19: down along the first path at 3° (ANGLE is in the control's tool table). Q18 (coarse tool) is named: the whole contour is cleared again | ✅ |
+| G122 | Rough-out (cycle 22) at each depth Q10 from the inside out (7.6) | Simulated; the order of the paths is an assumption, the shape is the same. Q19: down along the first path at 3° (ANGLE is in the control's tool table). Q2 over 1 gets a note: material may be left in acute corners (p. 190). Q18 (coarse tool) is named: the whole contour is cleared again | ✅ |
 | G123 | Floor finishing (cycle 23) (7.7) | Simulated, straight down instead of on a vertical arc | ✅ |
 | G124 | Side finishing (cycle 24): each wall on its own, on and off on an arc, Q14 stays on (7.8) | Simulated; Q9 is read as climb / up-cut for pockets and islands alike | ✅ |
 | G125 | Contour train (cycle 25): an open contour, the first label only, Q15 climb (+1), up-cut (−1) or to and fro (0) (7.9) | Simulated, straight down at the start of the contour and up at its end | ✅ |

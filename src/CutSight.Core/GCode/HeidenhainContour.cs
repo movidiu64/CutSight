@@ -130,12 +130,14 @@ public sealed partial class Interpreter
         var mirror = (s.MirrorX, s.MirrorY, s.MirrorZ, s.MirrorAt);
         var turned = (s.ScaleFactors, s.ScaleCentre, s.RotationDegrees, s.RotationCentre, s.RotationPlane);
         var (shift, pole, planePole) = (s.LocalShift, s.HhPole, s.HhPlanePole);
+        var (built, written) = (s.Built, s.HhShift);
         var path = (s.HhLastArc, s.HhTangent, s.HhPolar);
         var parameters = withParameters ? new Dictionary<int, double>(s.Q) : null;
         return () =>
         {
             (s.MirrorX, s.MirrorY, s.MirrorZ, s.MirrorAt) = mirror;
             (s.ScaleFactors, s.ScaleCentre, s.RotationDegrees, s.RotationCentre, s.RotationPlane) = turned;
+            (s.Built, s.HhShift) = (built, written);
             s.UpdateTransform(rebase: false);
             s.LocalShift = shift;
             s.UpdateShift();
@@ -302,7 +304,9 @@ public sealed partial class Interpreter
 
         public void Follow(PlaneCurve curve, double feed, double? z = null)
         {
-            if (curve.IsArc)
+            // An arc that ends where it starts is a full circle, so a crumb of one (round a corner of a hair) is a line.
+            bool isCrumb = Math.Abs(curve.Sweep) < 1 && Point2.Distance(curve.Start, curve.End) < 1e-3;
+            if (curve.IsArc && !isCrumb)
                 Add(curve.Sweep > 0 ? MoveKind.ArcCounterClockwise : MoveKind.ArcClockwise, curve.End, z ?? Height, curve.Centre, feed);
             else
                 Add(MoveKind.Linear, curve.End, z ?? Height, null, feed);
@@ -643,6 +647,8 @@ public sealed partial class Interpreter
             return;
         }
         s.InfoOnce("hh-sl", line, "SL cycles (G121–G124): the contour is cleared with paths beside its walls, from the inside out. The order of the paths is an assumption; the finished shape is the same.");
+        if (data.Overlap > 1)
+            s.InfoOnce("hh-sl-overlap", line, $"Q2 = {data.Overlap:0.###}: with an overlap factor over 1 some material may be left in acute inside corners, on the control too (Cycle Programming 3/2014, p. 190). Its paths may lie elsewhere than here.");
         if (ramp)
             s.InfoOnce("hh-sl-plunge", line, "Q19: the tool goes down along its first path. The angle (ANGLE in the control's tool table) is not in the program; 3° is drawn.");
         double above = from;

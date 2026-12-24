@@ -22,6 +22,7 @@ namespace CutSight.Core.Toolpaths;
 /// tool goes further out on the straight moves.</item>
 /// <item>Moves without XY motion (Z only) keep the current offset; a G40 on such a move ends
 /// the offset on the move before it.</item>
+/// <item>LinuxCNC starts in its own way: see the parameter of <see cref="Apply"/>.</item>
 /// <item>Cancelling on an arc is an error, as starting on one is.</item>
 /// </list>
 /// </summary>
@@ -45,14 +46,22 @@ internal static class CutterCompensator
     /// </summary>
     private const double MeetTolerance = 0.01;
 
+    /// <summary>LinuxCNC: a corner that turns by less than this (radians) is none, and one this close to a full reversal is an outside one.</summary>
+    private const double LinuxCncCorner = 0.05;
+
     /// <param name="directionCheck">
     /// The control checks the direction of every offset move (Fanuc, Haas: PS0041 even for a reversal
     /// of a hair); a corner joined as tangent because of rounding then gets a warning.
     /// </param>
-    public static IReadOnlyList<Move> Apply(IReadOnlyList<Move> moves, List<Diagnostic> diagnostics, bool straightOutsideCorners = false, bool directionCheck = false)
+    /// <param name="linuxCnc">
+    /// LinuxCNC's start: the tool goes to the side of the entry move itself, at its end, and the corner to the next move is one like
+    /// any other (an arc outside, trimmed inside). The entry move may be an arc. Round an outside corner before a rapid it goes straight.
+    /// </param>
+    public static IReadOnlyList<Move> Apply(IReadOnlyList<Move> moves, List<Diagnostic> diagnostics, bool straightOutsideCorners = false, bool directionCheck = false,
+        bool linuxCnc = false)
     {
         if (moves.All(m => m.Plane == Plane.XY && ReferenceEquals(m.Tilt, moves[0].Tilt)))
-            return ApplyInPlane(moves, diagnostics, straightOutsideCorners, directionCheck);
+            return ApplyInPlane(moves, diagnostics, straightOutsideCorners, directionCheck, linuxCnc);
         if (!moves.Any(m => m.Compensation != CutterCompensation.Off && m.CompensationRadius > 0))
             return moves;
 
@@ -67,7 +76,7 @@ internal static class CutterCompensator
             var run = new List<Move>(end - first);
             for (int k = first; k < end; k++)
                 run.Add(ToXy(moves[k] with { Index = k - first, SourceIndex = -1 }));
-            foreach (var m in ApplyInPlane(run, diagnostics, straightOutsideCorners, directionCheck))
+            foreach (var m in ApplyInPlane(run, diagnostics, straightOutsideCorners, directionCheck, linuxCnc))
             {
                 int source = first + (m.SourceIndex >= 0 ? m.SourceIndex : m.Index);
                 output.Add(FromXy(m, plane) with { Index = output.Count, SourceIndex = source });
@@ -102,7 +111,8 @@ internal static class CutterCompensator
         };
     }
 
-    private static IReadOnlyList<Move> ApplyInPlane(IReadOnlyList<Move> moves, List<Diagnostic> diagnostics, bool straightOutsideCorners, bool directionCheck)
+    private static IReadOnlyList<Move> ApplyInPlane(IReadOnlyList<Move> moves, List<Diagnostic> diagnostics, bool straightOutsideCorners, bool directionCheck,
+        bool linuxCnc)
     {
         if (!moves.Any(IsCompensated))
             return moves;
@@ -151,7 +161,20 @@ internal static class CutterCompensator
             int next = NextPlanar(moves, i + 1);
             bool nextCompensated = next >= 0 && IsCompensated(moves[next]);
 
-            if (!active)
+            bool entry = false;
+            if (!active && linuxCnc)
+            {
+                double way = Distance2D(center, m.End);
+                if (way <= r)
+                {
+                    diagnostics.Add(new Diagnostic(m.Line, DiagnosticSeverity.Error,
+                        $"The entry move of the cutter compensation is {way:0.###} mm long, not more than the cutter radius {r:0.###}: LinuxCNC stops with an error."));
+                }
+                if (m.IsArc)
+                    m = EntryArc(m, center, side * r);
+                active = entry = true; // to its end and round the corner as any other move
+            }
+            else if (!active)
             {
                 if (m.IsArc)
                 {
@@ -191,16 +214,26 @@ internal static class CutterCompensator
                 var tStart = TangentStart(n);
                 var bStart = OffsetPoint(m.End, tStart, Side(n) * n.CompensationRadius);
                 double cross = Cross(tEnd, tStart);
+                bool inside = side * cross > Eps;
+                var reference = new V2((aEnd.X + bStart.X) / 2, (aEnd.Y + bStart.Y) / 2);
+                bool hair = linuxCnc && Math.Abs(cross) < Math.Sin(LinuxCncCorner);
+                if (hair && Dot(tEnd, tStart) < 0)
+                {
+                    // Straight back: outside, but next to an arc with the tool on its outer side it stays above the arc.
+                    bool Over(Move arc) => arc.IsArc && (arc.Kind == MoveKind.ArcClockwise) == (side > 0);
+                    inside = Over(n) || (Over(m) && !n.IsArc);
+                    reference -= tEnd * r;
+                }
 
-                if (Distance2D(aEnd, bStart) < PointTolerance
+                if ((hair && Dot(tEnd, tStart) > 0 && Side(n) == side)
+                    || Distance2D(aEnd, bStart) < PointTolerance
                     || (Side(n) == side && Distance2D(aEnd, bStart) < Math.Min(TangentTolerance, 0.1 * Math.Max(r, n.CompensationRadius))))
                 {
                     segmentEnd = afterCorner = aEnd; // tangent continuation (also when only rounding apart)
                 }
-                else if (Side(n) == side && side * cross > Eps)
+                else if (Side(n) == side && inside)
                 {
                     // Inside corner: trim both offset moves where they meet.
-                    var reference = new V2((aEnd.X + bStart.X) / 2, (aEnd.Y + bStart.Y) / 2);
                     var hit = Intersect(Offset(m, side * r), Offset(n, Side(n) * n.CompensationRadius), reference);
                     if (hit is V2 x && !m.IsArc && RoundingReversal(m, center, x))
                     {
@@ -238,13 +271,17 @@ internal static class CutterCompensator
                     // Outside corner (or a reversal).
                     segmentEnd = aEnd;
                     afterCorner = bStart;
-                    if (straightOutsideCorners)
+                    if (linuxCnc && n.IsRapid)
+                    {
+                        corner = [Connector(m, aEnd, bStart) with { Kind = MoveKind.Rapid, Feed = 0 }];
+                    }
+                    else if (straightOutsideCorners)
                     {
                         corner = StraightCorner(m, aEnd, bStart, tEnd, tStart, side, r);
                     }
                     else
                     {
-                        bool ccw = Math.Abs(cross) > Eps ? cross > 0 : side < 0;
+                        bool ccw = Math.Abs(cross) > Eps && !hair ? cross > 0 : side < 0;
                         corner =
                         [
                             m with
@@ -255,6 +292,7 @@ internal static class CutterCompensator
                                 Center = new Vec3(m.End.X, m.End.Y, aEnd.Z),
                                 Plane = Plane.XY,
                                 Source = MoveSource.CornerArc,
+                                Feed = linuxCnc ? n.Feed : m.Feed,
                             },
                         ];
                     }
@@ -280,7 +318,8 @@ internal static class CutterCompensator
             }
 
             var offsetMove = m with { Start = center, End = segmentEnd, Source = MoveSource.Compensated };
-            CheckInterference(m, offsetMove, side * r, diagnostics, directionCheck);
+            if (!entry)
+                CheckInterference(m, offsetMove, side * r, diagnostics, directionCheck);
             Emit(offsetMove);
             if (corner is not null)
             {
@@ -294,6 +333,22 @@ internal static class CutterCompensator
         }
 
         return output;
+    }
+
+    /// <summary>
+    /// LinuxCNC, an arc as the entry move: from where the tool is, without an offset yet, to the offset end of the arc.
+    /// Its centre moves along the radius at the end until both are as far from it.
+    /// </summary>
+    private static Move EntryArc(Move m, Vec3 from, double signedRadius)
+    {
+        var end = V2.Of(OffsetPoint(m.End, TangentEnd(m), signedRadius));
+        var toCentre = (V2.Of(m.Center) - V2.Of(m.End)).Normalized;
+        var chord = V2.Of(from) - end;
+        double along = Dot(chord, toCentre);
+        if (Math.Abs(along) < Eps)
+            return m;
+        var centre = end + toCentre * (Dot(chord, chord) / (2 * along));
+        return m with { Center = new Vec3(centre.X, centre.Y, m.Center.Z) };
     }
 
     /// <summary>

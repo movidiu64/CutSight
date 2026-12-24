@@ -34,6 +34,23 @@ back to `no`: check them again, then write how. A new message alone does not tou
 Write it with invented geometry (nothing from a real part or from a CAM system), short and with round numbers, into the
 folder of its control. Run the command above for it, read the moves, and write in the first line who checked them.
 
+## Parts at random
+
+These tests make parts up at random and write each one for every control that has it, in the words of its manual. Where the
+moves are, or what is left of the stock, is worked out in the test, not by CutSight. So a control that is read in another way than
+the others is seen.
+
+| Test | What it makes |
+|---|---|
+| `RandomProgramTests` | Lines, arcs, helices, contours with G41 / G42, holes, subprograms and loops; shifted, turned, mirrored and scaled, one or all together in the order of each control. Wire contours in one or two passes, upright, leaning, and with a shape of its own on each face |
+| `RandomPocketTests` | Pockets, slots, studs and outlines of any shape with islands, cut into the stock: nothing past the drawing, nothing left where the cutter reaches |
+| `RandomTiltTests` | Planes tilted in the ways of each control: moves, compensation and cycles in them, and a pocket in the stock |
+
+When a part fails, the message has its number, what is wrong and the whole program: save it and look at it with
+`tools/inspect.cs`. After a change to the interpreter, raise `Parts` or `Pockets` for one run. What only one control has is not in
+there and needs a program of its own above. Not made at random yet: compensation in G18 / G19, corner styles of a taper, thread
+and trochoidal cycles, the stock that a wire leaves.
+
 ## Is it Core or the viewer?
 
 Core gives these moves, the viewer draws them. Look at the moves of a program that looks wrong, with arcs as arcs:

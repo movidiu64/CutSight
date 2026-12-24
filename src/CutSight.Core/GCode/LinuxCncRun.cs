@@ -118,7 +118,7 @@ public sealed partial class Interpreter
                 if (axis == 9)
                     state.Reframe(() => Rotations[code] = value);
                 else
-                    state.Reframe(() => state.SetWork(code, With(state.WorkTable.GetValueOrDefault(code), axis, value * Unit), added: _g54Read));
+                    state.Reframe(() => state.SetWork(code, With(state.WorkTable.GetValueOrDefault(code), axis, value * Unit), null, added: _g54Read));
             }
             else if (n is >= 5211 and <= 5213)
                 StoredG92 = With(StoredG92, n - 5211, value * Unit);

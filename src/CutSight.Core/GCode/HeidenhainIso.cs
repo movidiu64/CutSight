@@ -80,7 +80,7 @@ public static class HeidenhainIsoReader
 
     private static readonly Regex StartOrEnd = new(@"^\s*(?:N\s*\d+\s*)?%[^\s*;]*", Options);
     private static readonly Regex ProgramCall = new(@"%[^\s*;]+", Options);
-    private static readonly Regex Assignment = new(@"\bQ\s*(\d+)\s*=\s*(" + Number + ")", Options);
+    private static readonly Regex Assignment = new(@"(?<![A-Z])Q\s*(\d+)\s*=\s*(" + Number + ")", Options);
     private static readonly Regex Formula = new(@"^\s*(N\s*\d+\s*)?Q\s*(\d+)\s*=\s*(.+?)\s*$", Options);
     private static readonly Regex PlainNumber = new(@"^" + Number + "$", Options);
     private static readonly Regex Fn = new(@"^\s*(N\s*\d+\s*)?D\s*(\d+)\s+Q\s*(\d+)\s+P\s*0?1\s+(\S+)(?:\s+P\s*0?2\s+(\S+))?(?:\s+P\s*0?3\s+(\S+))?\s*$", Options);
@@ -88,20 +88,20 @@ public static class HeidenhainIsoReader
     private static readonly Regex LeadingSequence = new(@"^\s*N\s*\d+", Options);
     private static readonly Regex FnAny = new(@"^\s*(N\s*\d+\s*)?D\s*\d+\b", Options);
     private static readonly Regex QOperand = new(@"^([+-]?)\s*Q\s*(\d+)$", Options);
-    private static readonly Regex QInWord = new(@"\b([XYZIJKRFHSABC])\s*([+-]?)\s*Q\s*(\d+)", Options);
-    private static readonly Regex CycleName = new(@"\b(G\s*0*2\d\d)\b((?:\s+[A-Z][A-Z_]+)+)", Options);
-    private static readonly Regex MirrorBlock = new(@"\bG\s*0*28\b", Options);
-    private static readonly Regex BareAxis = new(@"\b([XYZ])(?=\s|$)", Options);
-    private static readonly Regex LabelCall = new(@"\bL\s*(\d+)\s*,\s*(\d+)", Options);
-    private static readonly Regex LabelDefinition = new(@"\bG\s*0*98\s*L\s*(\d+)\b", Options);
-    private static readonly Regex ContourList = new(@"\bG\s*0*37\b(.*)$", Options);
+    private static readonly Regex QInWord = new(@"(?<![A-Z])([XYZIJKRFHSABC])\s*([+-]?)\s*Q\s*(\d+)", Options);
+    private static readonly Regex CycleName = new(@"(?<![A-Z])(G\s*0*2\d\d)(?!\d)((?:\s+[A-Z][A-Z_]+)+)", Options);
+    private static readonly Regex MirrorBlock = new(@"(?<![A-Z])G\s*0*28(?!\d)", Options);
+    private static readonly Regex BareAxis = new(@"(?<![A-W])([XYZ])(?=\s|$|[XYZ])", Options);
+    private static readonly Regex LabelCall = new(@"(?<![A-Z])L\s*(\d+)\s*,\s*(\d+)", Options);
+    private static readonly Regex LabelDefinition = new(@"(?<![A-Z])G\s*0*98\s*L\s*(\d+)", Options);
+    private static readonly Regex ContourList = new(@"(?<![A-Z])G\s*0*37(?!\d)(.*)$", Options);
     private static readonly Regex ContourLabel = new(@"\bP\s*\d+\s+(\d+)", Options);
-    private static readonly Regex Blank = new(@"\bG\s*0*3([01])\b", Options);
+    private static readonly Regex Blank = new(@"(?<![A-Z])G\s*0*3([01])(?!\d)", Options);
     private static readonly Regex BlankAxis = new(@"\b(I?)([XYZ])\s*(" + Number + @")(?=\s|$|I?[XYZ])", Options);
-    private static readonly Regex Incremental = new(@"\bG\s*0*91\b", Options);
-    private static readonly Regex QReference = new(@"\bQ\s*(\d+)\s*=\s*([+-]?)\s*Q\s*(\d+)", Options);
-    private static readonly Regex NamedValue = new(@"\bQ\s*(\d+)\s*=\s*(FMAX|FAUTO|FU|FZ|PREDEF)\b(\s*[+-]?[\d.]+)?", Options);
-    private static readonly Regex OldCycle = new(@"\bG\s*0*8[3-6]\b", Options);
+    private static readonly Regex Incremental = new(@"(?<![A-Z])G\s*0*91(?!\d)", Options);
+    private static readonly Regex QReference = new(@"(?<![A-Z])Q\s*(\d+)\s*=\s*([+-]?)\s*Q\s*(\d+)", Options);
+    private static readonly Regex NamedValue = new(@"(?<![A-Z])Q\s*(\d+)\s*=\s*(FMAX|FAUTO|FU|FZ|PREDEF)\b(\s*[+-]?[\d.]+)?", Options);
+    private static readonly Regex OldCycle = new(@"(?<![A-Z])G\s*0*8[3-6](?!\d)", Options);
     private static readonly Regex OldParameter = new(@"\bP\s*0?([1-9])\s+F?\s*(" + Number + ")", Options);
 
     public static HeidenhainSetup Read(string[] lines)
