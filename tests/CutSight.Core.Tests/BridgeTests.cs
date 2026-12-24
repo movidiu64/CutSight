@@ -79,6 +79,11 @@ public class BridgeProtocolTests
     }
 }
 
+/// <summary>By themselves: beside the tests that keep every thread busy, the pipe waits past its time.</summary>
+[CollectionDefinition("Bridge", DisableParallelization = true)]
+public sealed class BridgeCollection;
+
+[Collection("Bridge")]
 public class BridgeServerTests
 {
     private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(10);
