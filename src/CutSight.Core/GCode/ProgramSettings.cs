@@ -110,7 +110,12 @@ public sealed class ProgramSettings
     {
         var profile = MachineProfile.Find(options.Machines, Machine);
         if (profile is not null)
-            options = profile.Wire ? options with { WireEdmMachine = profile } : options with { MillingMachine = profile };
+            options = profile.Use switch
+            {
+                ToolUse.Wire => options with { WireEdmMachine = profile },
+                ToolUse.Turning => options with { TurningMachine = profile },
+                _ => options with { MillingMachine = profile },
+            };
         if ((Control ?? profile?.Control) is { } control && ControlCatalog.All.TryGetValue(control, out var read))
             options = options with { Dialect = read.Dialect, Machine = read.Machine };
         return options with
@@ -193,7 +198,7 @@ public sealed class ProgramSettings
             return null;
         return MachineProfile.Find(options.Machines, Machine) is { } machine
             ? new Diagnostic(_machineLine, DiagnosticSeverity.Info, $"From the {Keyword} comment: the machine is {machine.Name}.", DiagnosticKind.Assumption)
-            : new Diagnostic(_machineLine, DiagnosticSeverity.Warning, $"{Keyword} comment: there is no machine \"{Machine}\". Save it by this name in the viewer (Machines in the menu of the control), or use the name of a template.");
+            : new Diagnostic(_machineLine, DiagnosticSeverity.Warning, $"{Keyword} comment: there is no machine \"{Machine}\". Save it by this name in the viewer (Machines in the bar), or use the name of a template.");
     }
 
     private void Read(int line, string text, Match entry, double scale)

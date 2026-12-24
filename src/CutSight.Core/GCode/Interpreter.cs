@@ -78,6 +78,7 @@ public sealed record InterpreterOptions
     /// <summary>The machine that milling programs run on, and the one for wire EDM.</summary>
     public Machines.MachineProfile? MillingMachine { get; init; }
     public Machines.MachineProfile? WireEdmMachine { get; init; }
+    public Machines.MachineProfile? TurningMachine { get; init; }
 
     /// <summary>The machines a program can name in a CUTSIGHT MACHINE comment.</summary>
     public IReadOnlyList<Machines.MachineProfile> Machines { get; init; } = [];
@@ -216,14 +217,23 @@ public sealed partial class Interpreter
             && _options.Machine is not (MachineKind.WireEdm or MachineKind.Lathe) && _options.MillingMachine is { Wire: false, Control: string chosen }
             && ControlCatalog.All.TryGetValue(chosen, out var ofMachine) && ofMachine.Machine == MachineKind.Mill
             && (_options.Machine == MachineKind.Mill || !WireEdmDialect.Detect(lines));
+        var controlOf = _options.MillingMachine;
         if (machineControl)
-            _dialect = ControlCatalog.All[_options.MillingMachine!.Control!].Dialect;
+        {
+            _dialect = ControlCatalog.All[controlOf!.Control!].Dialect;
+        }
+        else if (klartext is null && ReferenceEquals(_options.Dialect, Dialect.Generic) && ReferenceEquals(_dialect, Dialect.FanucLathe)
+            && _options.TurningMachine is { Lathe: true, Control: string ofLathe } && ControlCatalog.All.TryGetValue(ofLathe, out var lathe) && lathe.Dialect.Turning)
+        {
+            // A lathe program without a sign of its control is read as Fanuc.
+            (machineControl, controlOf, _dialect) = (true, _options.TurningMachine, lathe.Dialect);
+        }
         state.ReturnToInitial = !_dialect.LinuxCnc; // LinuxCNC starts with G99, the others with G98
         _numbersWithoutPointAreIncrements = _dialect.CharmillesWire ? CharmillesImplicitPoint(lines) : _dialect.NumbersWithoutPointAreIncrements;
         if (klartext is not null || !ReferenceEquals(_dialect, _options.Dialect))
         {
             string control = klartext is not null ? "Heidenhain Klartext" : _dialect.Name;
-            state.Info(0, machineControl ? (LocalText)$"Read as {control}, the control of {_options.MillingMachine!.Name}." : $"Read as {control}.");
+            state.Info(0, machineControl ? (LocalText)$"Read as {control}, the control of {controlOf!.Name}." : $"Read as {control}.");
         }
         state.ArcCenterAbsolute = _dialect.ArcCentersAbsolute;
         _heidenhain = _dialect.HeidenhainCycles ? HeidenhainIsoReader.Read(lines) : null;
@@ -781,7 +791,7 @@ public sealed partial class Interpreter
         }
         cancel.ThrowIfCancellationRequested();
         bool compensated = !ReferenceEquals(toolCentre, state.Moves);
-        var machine = state.IsWire ? _options.WireEdmMachine : _dialect.Turning ? null : _options.MillingMachine;
+        var machine = state.IsWire ? _options.WireEdmMachine : _dialect.Turning ? _options.TurningMachine : _options.MillingMachine;
         double rapid = machine?.Rapid ?? _options.RapidFeedRate;
         var rapidSpeeds = new Vec3(rapid, rapid, machine?.RapidZ ?? rapid);
         var rapids = state.IsWire ? RapidShape.Straight : machine?.Rapids ?? RapidPath.Of(_dialect);
@@ -888,8 +898,10 @@ public sealed partial class Interpreter
             var assumed = bent.FirstOrDefault(m => m.RapidSpeed > 0 && (machine.Rapid is null || Math.Abs(state.Moves[m.ProgramIndex].End.Z - state.Moves[m.ProgramIndex].Start.Z) > 1e-6));
             if (assumed is not null)
             {
-                state.Info(assumed.Line, machine.Rapid is null
-                    ? $"The rapids are drawn as {machine.Name} runs them, each axis at its own speed. How fast is not set in Machines: the same speed is assumed for X, Y and Z."
+                state.Info(assumed.Line, machine.Lathe
+                    ? $"The rapids are drawn as {machine.Name} runs them, each axis at its own speed. The rapids of X and Z are not both set in Machines: {(machine.Rapid is null ? (LocalText)"the same speed is assumed for both" : "Z is assumed to be as fast as X")}."
+                    : machine.Rapid is null
+                    ? (LocalText)$"The rapids are drawn as {machine.Name} runs them, each axis at its own speed. How fast is not set in Machines: the same speed is assumed for X, Y and Z."
                     : (LocalText)$"The rapids are drawn as {machine.Name} runs them, each axis at its own speed. The rapid of Z is not set in Machines: it is assumed to be that of X and Y.");
             }
         }

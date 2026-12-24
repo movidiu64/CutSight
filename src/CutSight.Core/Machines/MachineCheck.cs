@@ -62,6 +62,8 @@ public static class MachineCheck
             {
                 if (travel is null)
                     continue;
+                if (machine.Lathe && axis == 'Y')
+                    continue;
                 var use = machine.Wire && axis == 'Z' ? Thickness(toolpath, travel) : Longest(toolpath, axis, travel);
                 if (use is null)
                     continue;
@@ -70,10 +72,11 @@ public static class MachineCheck
                 {
                     Warn(use.HighLine, machine.Wire && axis == 'Z'
                         ? $"The part is {use.Needs * scale:0.###} {unit} high, but Z of {machine.Name} travels {travel.Length * scale:0.###} {unit}."
+                        : machine.Lathe && axis == 'X' ? $"The slide of X needs {use.Needs * scale:0.###} {unit} (Ø{use.Needs * 2 * scale:0.###} from line {use.LowLine + 1} to line {use.HighLine + 1}), but {machine.Name} travels {travel.Length * scale:0.###} {unit}."
                         : (LocalText)$"{axis} needs {use.Needs * scale:0.###} {unit} (from line {use.LowLine + 1} to line {use.HighLine + 1}), but {machine.Name} travels {travel.Length * scale:0.###} {unit}.");
                 }
             }
-            if (toolpath.WorkZero is { } zero)
+            if (toolpath.WorkZero is { } zero && !machine.Lathe)
             {
                 foreach (var (axis, travel, at) in new[] { ('X', machine.X, zero.X), ('Y', machine.Y, zero.Y) })
                 {
@@ -88,14 +91,21 @@ public static class MachineCheck
             }
         }
 
-        if (axes.Count > 0 && !atItsPlace)
+        if (machine is { Lathe: true, MaxDiameter: double largest } && Extent(toolpath.Moves.Where(m => !m.IsRapid && !m.NotCutting), 'X') is var (_, widest)
+            && 2 * widest.Value > largest + Tolerance)
+            Warn(widest.Line, $"The program turns at Ø{2 * widest.Value * scale:0.###} {unit}, but {machine.Name} turns up to Ø{largest * scale:0.###} {unit}.");
+
+        if (axes.Count > 0 && machine.Lathe)
+            messages.Add(new Diagnostic(toolpath.Moves[0].Line, DiagnosticSeverity.Info,
+                $"Compared with {machine.Name} by size only: where the zero of the program and the tips of the tools are on the machine is not known.", DiagnosticKind.Assumption));
+        else if (axes.Count > 0 && !atItsPlace)
             messages.Add(new Diagnostic(toolpath.Moves[0].Line, DiagnosticSeverity.Info,
                 $"Compared with {machine.Name} by size only: where the zero of the program is on the machine is not known. For its limits too, write the travels as limits (-762..0) in Machines and G54 in Machine setup.",
                 DiagnosticKind.Assumption));
         messages = speeds;
         if (!machine.Wire)
         {
-            if (machine.Spindle is double fastest && Over(m => m.SpindleSpeed, fastest) is var (speed, speedAt, speedLines))
+            if (machine.Spindle is double fastest && Over(m => m.Turning is { SurfaceSpeed: > 0 } ? 0 : m.SpindleSpeed, fastest) is var (speed, speedAt, speedLines))
                 Warn(speedAt, $"S{speed:0} is more than the {fastest:0} rpm of {machine.Name} (lines over it: {speedLines}).");
             if (machine.Feed is double most && Over(m => m.IsRapid ? 0 : m.Feed, most) is var (feed, feedAt, feedLines))
                 Warn(feedAt, $"The feed of {feed * scale:0.###} {unit}/min is more than the {most * scale:0.###} {unit}/min of {machine.Name} (lines over it: {feedLines}).");
@@ -111,12 +121,13 @@ public static class MachineCheck
 
     /// <summary>
     /// The longest stretch of an axis that the machine has to have. Where the work offsets are not known, the places of G54
-    /// and G55 cannot be compared: each is measured by itself. In Z each tool is, because its length moves the head.
+    /// and G55 cannot be compared: each is measured by itself. In Z each tool is, because its length moves the head, and on a
+    /// lathe in X too: each tip is at another place of the turret.
     /// </summary>
     private static AxisUse? Longest(Toolpath toolpath, char axis, AxisTravel travel)
     {
         AxisUse? longest = null;
-        foreach (var group in toolpath.Moves.GroupBy(m => (axis == 'Z' ? m.Tool : 0, toolpath.WorkOffsetsKnown ? 0 : WorkOf(m))))
+        foreach (var group in toolpath.Moves.GroupBy(m => (axis == 'Z' || toolpath.IsTurning ? m.Tool : 0, toolpath.WorkOffsetsKnown ? 0 : WorkOf(m))))
         {
             if (Extent(group, axis, toolpath.HomeHeight) is var (low, high) && (longest is null || high.Value - low.Value > longest.Needs))
                 longest = new AxisUse(axis, high.Value - low.Value, travel, low.Line, high.Line);

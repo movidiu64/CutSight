@@ -155,7 +155,7 @@ wire leaning with taper in the stock, comparison with an STL part, error / warni
 - ✅ Setup sheet (PDF): picture, stock, tools, operations or wire passes, time, open problems.
 - ✅ The operations on the time slider: a piece in the colour of each, tool changes marked, name, tool and time under the mouse.
 - ✅ A warning for cutting with the spindle stopped, counter-clockwise (M04) or without S, and for an operation that stays above the material.
-- ✅ Machines saved by name and templates of known ones (travel of X / Y / Z, spindle, feed, control, guides of the wire): a program that does not fit is named with its line.
+- ✅ Machines saved by name and templates of known ones (travel of X / Y / Z, spindle, feed, control, guides of the wire, largest diameter of a lathe): a program that does not fit is named with its line.
 - · Travel in 3+2 programs, whose working plane is tilted.
 - ✅ A short list of what was checked for a program (rapids, holder, fixture, spindle, travel): in order, with problems, or not checked and why.
 - ✅ A warning for a tool without its length (no G43) or with the H of another tool.

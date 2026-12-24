@@ -17,15 +17,20 @@ a new major version may need changes on your side, minor versions add features, 
   - **Measure** gives diameters: a cylinder has its Ø drawn across the part, a cone its angles. On the stock a cylinder, a face, a cone or a corner of the part is picked, and the distance between two of them.
   - The setup sheet has the part in half section with the chuck and the tailstock, the inserts, the speeds with G96 and their limit, and the finished diameters with room for what you measure.
   - The control is found by itself, or chosen in the menu of the control. Driven tools with C and Y are left out with a message.
-- **Tools** (menu of the control, or the pencil of an operation): the tools for milling, turning and wire EDM in one place. The tools of the program, those you saved by name and common ones to start from are in a list; beside it the tool is drawn to scale while you change it.
+- **Tools** (button in the bar, or the pencil of an operation): the tools for milling, turning and wire EDM in one place. The tools of the program, those you saved by name and common ones to start from are in a list; beside it the tool is drawn to scale while you change it.
   - For turning: shape, relief angle, edge length and nose radius of the insert, style and hand of the holder, shank or bar, direction of the tip. Only the holders in which the insert can cut are offered, and the card says what it reaches: a square shoulder or not, and how far down behind it. Outside, boring bar, groove, thread and drill.
   - For milling: flat, ball, corner radius, drill, spot and chamfer, with flute length, stick-out and holder. For wire EDM: the wire and its gap on each side.
   - The code or the comment can be typed or pasted in one line too, and the fields and the drawing follow.
   - **Use in the program** writes it as a CUTSIGHT comment. A tool goes only into a program of its kind: no wire on a lathe, no insert on a mill. Your tool table is kept as it was.
+- **Machines** has lathes too, with one in use for turning: travel of the X and Z slides, largest diameter, spindle, rapids and control, and 19 templates of Haas, DN Solutions, DMG MORI and Mazak with the values that they publish. A lathe program that needs more gets a warning with its line. With G96 the spindle is taken no faster than the machine turns, also for the time.
+- Tools, Machines and Machine setup are pages of one window of their own, which stays open beside the program. You go from one to the other at its top, put in one tool after another, and it follows the program when that is changed. It opens where you left it.
 - A click on a surface of the cut stock goes to the line of the program that cut it, also in Notepad++, and names its tool: a floor, a wall, a hole, the wall that a wire leaves. A paused simulation goes back to the moment when the tool was there. On the blank it says that no move cut it. A click on a line of the path still goes to that line; lines behind a solid stock no longer take the click.
 - For AI programs: `settings_help` explains the `CUTSIGHT` comments, with their letters, units and examples, so that they are not guessed.
 - AI programs can change lines of the program in Notepad++, if you allow it: **Settings → AI programs → Let them also change the program in Notepad++**, off at first. One Undo takes a change back, the file is not saved, and nothing changes when the lines are not what the AI read.
 - A warning when the jaws of the vise stand beside the stock, or hold less than half of what they could: a wrong `C`.
+
+### Changed
+- The bar is in the order of the work: the program, then what it runs on (control, machines, tools, stock), the view, measuring, the panels, the settings. **Machines** and **Tools** have buttons there, and the menu of the control has only the controls.
 
 ### Fixed
 - LinuxCNC, compared with its own interpreter: drilling cycles without G98 or G99 go back to R after each hole, as LinuxCNC does, not to the height they began at, with a note to write the one you want; G98 after G99 goes up on the way to the next hole; with G91 and G99 the holes of a series no longer climb from line to line; holes repeated round a circle (`G91 G81 ^60 L6`) are on the circle; `EXISTS[#1]` is read.

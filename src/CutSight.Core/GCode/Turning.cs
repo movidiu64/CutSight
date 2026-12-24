@@ -133,7 +133,7 @@ public sealed partial class Interpreter
         {
             int offset = ActiveD ?? 0;
             var motion = new TurningMotion(lathe.SurfaceSpeedOn ? lathe.SurfaceSpeed : 0, lathe.MaxSpeed, FeedMode == FeedPerRevolution ? Feed : 0,
-                lathe.Lead, offset, lathe.Tips.TryGetValue(offset, out int tip) ? tip : null);
+                lathe.Lead, offset, lathe.Tips.TryGetValue(offset, out int tip) ? tip : null, _options.TurningMachine?.Spindle);
             return lathe.Motion = motion == lathe.Motion ? lathe.Motion : motion;
         }
 
@@ -419,7 +419,7 @@ public sealed partial class Interpreter
         }
         if (once != 500 && lathe.SurfaceSpeedOn && lathe.MaxSpeed is null && lathe.SurfaceSpeed > 0)
         {
-            s.InfoOnce("g96-limit", line, $"G96 without a limit (G50 S): towards the centre the spindle goes up to the highest speed of the machine. {Lathe.AssumedMaxSpeed:0} rpm is assumed for the time.");
+            s.InfoOnce("g96-limit", line, $"G96 without a limit (G50 S): towards the centre the spindle goes up to the highest speed of the machine. {(_options.TurningMachine is { Spindle: double most } machine ? (LocalText)$"For {machine.Name} that is {most:0} rpm." : $"{Lathe.AssumedMaxSpeed:0} rpm is assumed for the time.")}");
         }
         if (words.TryGetValue('F', out var f))
         {

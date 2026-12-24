@@ -70,8 +70,8 @@ public partial class ViewerControl
         scale.Freeze();
         FrameworkElement?[] parts =
         [
-            Status, SimBar, SectionBar, CommandBar, InfoPanel, OpsPanel, PieceCard, CompareCard, EditCard, _compareMenu,
-            .. new[] { SettingsPopup, DxfPopup, StockPopup, FixturePopup, SetupPopup, MachinePopup, ToolPopup }.Select(p => p.Child as FrameworkElement),
+            Status, SimBar, SectionBar, CommandBar, InfoPanel, OpsPanel, PieceCard, CompareCard, EditCard, _compareMenu, _shop,
+            .. new[] { SettingsPopup, DxfPopup, StockPopup, FixturePopup }.Select(p => p.Child as FrameworkElement),
             .. new[] { FileMenuButton, EditMenuButton, DisplayMenuButton, ControlMenuButton }.Select(b => b.ContextMenu),
         ];
         foreach (var part in parts)

@@ -1,6 +1,5 @@
 using System.Windows;
 using System.Windows.Controls;
-using System.Windows.Controls.Primitives;
 using CutSight.Core.Editing;
 using CutSight.Core.Toolpaths;
 
@@ -9,16 +8,15 @@ namespace CutSight.App;
 /// <summary>The tools of the program and those saved by name.</summary>
 public partial class ViewerControl
 {
-    /// <summary>The tool whose pencil opened the card.</summary>
+    /// <summary>The tool of the program that the card is to show when it is filled.</summary>
     private int? _editedTool;
 
     private void SetUpTools()
     {
-        ToolPopup.Opened += (_, _) => ShowTools(_editedTool);
         ToolCard.Used += UseTool;
         ToolCard.Reset += number =>
         {
-            ToolPopup.IsOpen = false;
+            (_editedTool, _) = (number, _shopStale.Add(ShopPage.Tools));
             if (_toolpath.IsWireEdm || !InToolTable(number))
             {
                 WriteSettings([], _toolpath.IsWireEdm ? SettingsComments.Wire : $"T{number}");
@@ -49,25 +47,14 @@ public partial class ViewerControl
         };
     }
 
-    private void ToolsItem_Click(object sender, RoutedEventArgs e)
-    {
-        _editedTool = null;
-        (ToolPopup.PlacementTarget, ToolPopup.Placement, ToolPopup.HorizontalOffset) = (ControlMenuButton, PlacementMode.Bottom, 0);
-        OpenFromMenu(ToolPopup);
-    }
-
     private void OperationEdit_Click(object sender, RoutedEventArgs e)
     {
-        if (sender is not Button { Tag: OperationRow row } button)
+        if (sender is not Button { Tag: OperationRow row })
             return;
         if (_toolpath.IsWireEdm)
-        {
-            SetupPopup.IsOpen = true;
-            return;
-        }
-        _editedTool = row.Operation.Tool;
-        (ToolPopup.PlacementTarget, ToolPopup.Placement, ToolPopup.HorizontalOffset) = (button, PlacementMode.Right, 6);
-        ToolPopup.IsOpen = true;
+            OpenShop(ShopPage.Setup);
+        else
+            OpenShop(ShopPage.Tools, row.Operation.Tool);
     }
 
     /// <summary>Whether a tool is the one of the tool table: a CUTSIGHT comment of the program wins over it.</summary>
@@ -118,7 +105,8 @@ public partial class ViewerControl
     /// </summary>
     private void UseTool(ToolDefinition tool, int number)
     {
-        ToolPopup.IsOpen = false;
+        // The card stays open for the next tool; it shows this one as the program has it then.
+        (_editedTool, _) = (number, _shopStale.Add(ShopPage.Tools));
         bool inch = _toolpath.InchUnits;
         if (_toolpath.IsWireEdm)
         {

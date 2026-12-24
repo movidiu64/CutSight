@@ -107,6 +107,10 @@ internal sealed class ViewerSettings
     /// <summary>Names of the machines in use, own ones or templates.</summary>
     public string? MillingMachine { get; set; }
     public string? WireEdmMachine { get; set; }
+    public string? TurningMachine { get; set; }
+
+    /// <summary>Where the window of the tools and machines was: left, top, width, height.</summary>
+    public double[]? ShopPlace { get; set; }
 
     /// <summary>Apply in the cards writes into the program, in its CUTSIGHT comments, instead of the settings here.</summary>
     public bool WriteInProgram { get; set; } = true;

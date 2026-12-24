@@ -33,7 +33,7 @@ In Heidenhain programs, where a comment starts with a semicolon:
 | `WIRE D0.25 G0.02 H40 F2` | Wire EDM: wire diameter, gap on each side, height of the part (only where the program sets none), average speed of a contour with all its passes (its length counted once), for the time where the program gives no F; any of them |
 | `GUIDES U120 L27 T35 A30` | Wire EDM: from the table up to the upper guide and down to the lower one, travel of U and V to each side, largest angle of the wire in degrees; any of them. A taper that needs more gets a warning |
 | `RATE C001 F2.5 C002 F6` | Wire EDM: the speed each cutting condition reaches (mm/min, or inches), for the time where the program gives no F; `S1 F2.5` on Fanuc. `RATE P3 F2`: a contour with 3 passes takes its length, counted once, at 2 mm/min for all of them together |
-| `MACHINE Haas VF-2` | The machine, by the name it has under **Machines** in the viewer or among the [templates](machines.md): its travels, spindle, feed and guides are checked, its rapids run as set there, and its control is used unless `CONTROL` is given |
+| `MACHINE Haas VF-2` | The machine, by the name it has under **Machines** in the viewer or among the [templates](machines.md), a mill, a lathe or a wire machine: its travels, spindle, feed and guides are checked, its rapids run as set there, and its control is used unless `CONTROL` is given |
 | `CONTROL haas` | The control: `fanuc`, `fanuc-increments`, `haas`, `heidenhain-iso`, `philips-432`, `linuxcnc`, `fanuc-lathe`, `haas-lathe`, `sodick-wire`, `charmilles-wire`, `fanuc-wire` |
 
 - Positions are in program coordinates and in the units of the program (mm, or inches with G20 / G70 / INCH).

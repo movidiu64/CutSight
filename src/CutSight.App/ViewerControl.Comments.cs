@@ -5,6 +5,7 @@ using CutSight.Core;
 using CutSight.Core.Bridge;
 using CutSight.Core.Editing;
 using CutSight.Core.Machines;
+using CutSight.Core.Toolpaths;
 
 namespace CutSight.App;
 
@@ -17,7 +18,7 @@ public partial class ViewerControl
     /// <summary>Apply in the cards changes the comments of the program, not the settings of the viewer.</summary>
     private bool WritesInProgram => _settings.WriteInProgram && CanWrite;
 
-    private CheckBox[] WriteChecks => [StockWriteCheck, SetupWriteCheck, ToolCard.WriteCheck, FixtureCard.WriteCheck, MachineCard.WriteCheck];
+    private CheckBox[] WriteChecks => [StockWriteCheck, SetupCard.WriteCheck, ToolCard.WriteCheck, FixtureCard.WriteCheck, MachineCard.WriteCheck];
 
     private void SetUpComments()
     {
@@ -30,7 +31,7 @@ public partial class ViewerControl
                 UpdateWriteChecks();
             };
         }
-        foreach (var popup in new[] { StockPopup, SetupPopup, ToolPopup, FixturePopup, MachinePopup })
+        foreach (var popup in new[] { StockPopup, FixturePopup })
             popup.Opened += (_, _) => UpdateWriteChecks();
 
         TemplateCard.Saved += name =>
@@ -116,7 +117,11 @@ public partial class ViewerControl
             Say(sent ? T("Written in the program as CUTSIGHT comments; Undo in Notepad++ takes it back.") : T("Notepad++ is not connected any more. Nothing was changed."));
         }
 
-        void Say(string text) => SelectionStatus.ToolTip = SelectionStatus.Text = text;
+        void Say(string text)
+        {
+            SelectionStatus.ToolTip = SelectionStatus.Text = text;
+            _shop.Say(text);
+        }
     }
 
     private void WriteAllItem_Click(object sender, RoutedEventArgs e)
@@ -124,8 +129,7 @@ public partial class ViewerControl
         if (!CanWrite)
             return;
         string control = ControlFor(_path);
-        string? machine = MachineProfile.Find(MachinesFor(_toolpath.IsWireEdm),
-            _toolpath.Settings?.Machine ?? (_toolpath.IsWireEdm ? _settings.WireEdmMachine : _settings.MillingMachine))?.Name;
+        string? machine = MachineProfile.Find(MachinesFor(SavedTool.UseOf(_toolpath)), _toolpath.Settings?.Machine ?? MachineInUse(SavedTool.UseOf(_toolpath)))?.Name;
         Write(SettingsComments.Set(_text!, _toolpath.Dialect, SettingsComments.InUse(_toolpath, OptionsFor(_textPath, CancellationToken.None),
             _stock, Clamping, machine, _toolpath.Settings?.Control ?? (control == ControlChoice.Auto ? null : control))));
     }

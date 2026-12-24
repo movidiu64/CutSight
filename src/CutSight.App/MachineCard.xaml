@@ -2,7 +2,7 @@
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:l="clr-namespace:CutSight.App.Languages"
-             Foreground="#F2F2F2" FontSize="13" Width="320">
+             Foreground="#F2F2F2" FontSize="13">
     <UserControl.Resources>
         <ResourceDictionary>
             <ResourceDictionary.MergedDictionaries>
@@ -10,96 +10,143 @@
             </ResourceDictionary.MergedDictionaries>
             <Style x:Key="FieldName" TargetType="TextBlock">
                 <Setter Property="FontSize" Value="11" />
+                <Setter Property="Opacity" Value="0.85" />
+                <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+                <Setter Property="Margin" Value="0,0,0,2" />
+            </Style>
+            <Style x:Key="Field" TargetType="StackPanel">
+                <Setter Property="Margin" Value="0,0,8,9" />
                 <Setter Property="VerticalAlignment" Value="Bottom" />
-                <Setter Property="TextWrapping" Value="Wrap" />
-                <Setter Property="Margin" Value="0,6,6,0" />
             </Style>
         </ResourceDictionary>
     </UserControl.Resources>
-    <StackPanel>
-        <StackPanel Orientation="Horizontal" Margin="0,0,0,6">
-            <Path Style="{StaticResource CardIcon}" Data="{StaticResource IconMachine}" />
-            <TextBlock Text="{l:T 'Machines'}" FontSize="14" FontWeight="SemiBold" />
-        </StackPanel>
-        <TextBlock FontSize="11" Opacity="0.7" TextWrapping="Wrap" Margin="0,0,0,6"
-                   Text="{l:T 'The machine that your programs run on. A program that needs more than it has gets a warning with its line. Empty boxes are not checked.'}" />
-        <StackPanel Orientation="Horizontal" Margin="0,0,0,4">
+    <DockPanel>
+        <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,0,0,10">
             <RadioButton x:Name="MillRadio" GroupName="MachineKind" Content="{l:T 'Milling'}" Margin="0,0,14,0" Click="Kind_Click" />
+            <RadioButton x:Name="TurnRadio" GroupName="MachineKind" Content="{l:T 'Turning'}" Margin="0,0,14,0" Click="Kind_Click" />
             <RadioButton x:Name="WireRadio" GroupName="MachineKind" Content="{l:T 'Wire EDM'}" Click="Kind_Click" />
         </StackPanel>
-        <ComboBox x:Name="MachineList" HorizontalAlignment="Stretch" MaxDropDownHeight="340" SelectionChanged="Machine_Chosen"
-                  ToolTip="{l:T 'Your machines first, then templates with the values their makers publish'}">
-            <ComboBox.ItemTemplate>
-                <DataTemplate>
-                    <StackPanel Orientation="Horizontal">
-                        <TextBlock Text="{Binding Name}" />
-                        <TextBlock Text="{Binding Kind}" FontSize="11" Opacity="0.6" Margin="8,0,0,0" VerticalAlignment="Center" />
-                    </StackPanel>
-                </DataTemplate>
-            </ComboBox.ItemTemplate>
-        </ComboBox>
 
-        <TextBlock Style="{StaticResource FieldName}" Text="{l:T 'Name'}" />
-        <TextBox x:Name="NameBox" Margin="0,2,0,0" ToolTip="{l:T 'Under another name it is saved as another machine. A program can name it: (CUTSIGHT MACHINE name)'}" />
-        <TextBlock x:Name="ControlText" Style="{StaticResource FieldName}" />
-        <ComboBox x:Name="ControlList" HorizontalAlignment="Stretch" Margin="0,2,0,0" />
-        <UniformGrid Columns="3">
-            <TextBlock Style="{StaticResource FieldName}" Text="{l:T 'X travel (mm)'}" />
-            <TextBlock Style="{StaticResource FieldName}" Text="{l:T 'Y travel (mm)'}" />
-            <TextBlock Style="{StaticResource FieldName}" Text="{l:T 'Z travel (mm)'}" />
-            <TextBox x:Name="XBox" Margin="0,2,6,0" />
-            <TextBox x:Name="YBox" Margin="0,2,6,0" />
-            <TextBox x:Name="ZBox" Margin="0,2,0,0" />
-        </UniformGrid>
-        <TextBlock FontSize="11" Opacity="0.7" TextWrapping="Wrap" Margin="0,4,0,0"
-                   Text="{l:T 'The length, e.g. 762, or its limits on the machine, e.g. -762..0. With the limits and G54 in Machine setup, X and Y are checked at their place too.'}" />
-        <UniformGrid x:Name="MillFields" Columns="3">
-            <TextBlock Style="{StaticResource FieldName}" Text="{l:T 'Spindle (rpm)'}" />
-            <TextBlock Style="{StaticResource FieldName}" Text="{l:T 'Feed (mm/min)'}" />
-            <TextBlock />
-            <TextBox x:Name="SpindleBox" Margin="0,2,6,0" ToolTip="{l:T 'The highest speed'}" />
-            <TextBox x:Name="FeedBox" Margin="0,2,6,0" ToolTip="{l:T 'The highest feed while cutting'}" />
-        </UniformGrid>
-        <Grid x:Name="RapidFields">
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition />
-                <ColumnDefinition />
-                <ColumnDefinition />
-            </Grid.ColumnDefinitions>
-            <Grid.RowDefinitions>
-                <RowDefinition Height="Auto" />
-                <RowDefinition Height="Auto" />
-                <RowDefinition Height="Auto" />
-                <RowDefinition Height="Auto" />
-            </Grid.RowDefinitions>
-            <TextBlock Style="{StaticResource FieldName}" Text="{l:T 'Rapid X / Y (m/min)'}" />
-            <TextBlock Grid.Column="1" Style="{StaticResource FieldName}" Text="{l:T 'Rapid Z (m/min)'}" />
-            <TextBox x:Name="RapidBox" Grid.Row="1" Margin="0,2,6,0" ToolTip="{l:T 'For the estimated time and the way of the rapids; 10 when empty'}" />
-            <TextBox x:Name="RapidZBox" Grid.Row="1" Grid.Column="1" Margin="0,2,6,0" ToolTip="{l:T 'When Z is slower or faster; empty: as X and Y'}" />
-            <TextBlock Grid.Row="2" Grid.ColumnSpan="3" Style="{StaticResource FieldName}" Text="{l:T 'A rapid (G0) with more than one axis runs'}" />
-            <ComboBox x:Name="RapidList" Grid.Row="3" Grid.ColumnSpan="3" HorizontalAlignment="Stretch" Margin="0,2,0,0"
-                      ToolTip="{l:T 'Haas: Setting 335. Fanuc: parameter 1401, bit 1 (LRP): 1 is a straight line. With each axis at its own speed the path has corners and can meet a clamp that the straight line passes by.'}" />
-        </Grid>
-        <UniformGrid x:Name="WireFields" Columns="2">
-            <TextBlock Style="{StaticResource FieldName}" Text="{l:T 'Table to upper guide (mm)'}" />
-            <TextBlock Style="{StaticResource FieldName}" Text="{l:T 'Table to lower guide (mm)'}" />
-            <TextBox x:Name="UpperGuideBox" Margin="0,2,6,0" ToolTip="{l:T 'TABLE TO UPPER on Sodick'}" />
-            <TextBox x:Name="LowerGuideBox" Margin="0,2,0,0" ToolTip="{l:T 'TABLE TO LOWER on Sodick, without a sign'}" />
-            <TextBlock Style="{StaticResource FieldName}" Text="{l:T 'U / V travel, each side (mm)'}" />
-            <TextBlock Style="{StaticResource FieldName}" Text="{l:T 'Largest angle (°)'}" />
-            <TextBox x:Name="WireTravelBox" Margin="0,2,6,0" />
-            <TextBox x:Name="WireAngleBox" Margin="0,2,0,0" ToolTip="{l:T 'What the guides and nozzles of the machine take'}" />
-        </UniformGrid>
-        <TextBlock x:Name="TemplateText" FontSize="11" Opacity="0.7" TextWrapping="Wrap" Margin="0,8,0,0"
-                   Text="{l:T 'A template: values published by the maker for this model. Check them against your machine.'}" />
-        <CheckBox x:Name="WriteCheck" Margin="0,10,0,0"
-                  ToolTip="{l:T 'Apply puts the values in a CUTSIGHT comment at the top of the program, or changes the one that is there. After that a number can be changed right in the text. Undo in Notepad++ takes it back; without Notepad++ the file itself is changed. Off: the values are kept in the viewer, for every program without such a comment.'}">
-            <TextBlock Text="{l:T 'Write it in the program'}" TextWrapping="Wrap" />
-        </CheckBox>
-        <TextBlock x:Name="ErrorText" Foreground="#FF6B6B" FontSize="11" TextWrapping="Wrap" Margin="0,6,0,0" Visibility="Collapsed" />
-        <DockPanel Margin="0,10,0,0" LastChildFill="False">
-            <Button x:Name="DeleteButton" DockPanel.Dock="Left" Content="{l:T 'Delete'}" Click="Delete_Click" Padding="8,3" />
-            <Button DockPanel.Dock="Right" Content="{l:T 'Save and use'}" Style="{DynamicResource AccentButtonStyle}" Click="Use_Click" Padding="12,3" IsDefault="True" />
-        </DockPanel>
-    </StackPanel>
+        <!-- The machines of the shop, then the templates. -->
+        <Border DockPanel.Dock="Left" Width="264" Margin="0,0,18,0" BorderBrush="#26FFFFFF" BorderThickness="1" CornerRadius="6">
+            <ListBox x:Name="MachineList" Background="Transparent" BorderThickness="0" SelectionChanged="Machine_Chosen" VirtualizingPanel.IsVirtualizing="False"
+                     ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                <ListBox.ItemContainerStyle>
+                    <Style TargetType="ListBoxItem" BasedOn="{StaticResource {x:Type ListBoxItem}}">
+                        <Setter Property="Padding" Value="6,3" />
+                        <Setter Property="MinHeight" Value="0" />
+                        <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                        <Setter Property="IsEnabled" Value="{Binding IsMachine}" />
+                    </Style>
+                </ListBox.ItemContainerStyle>
+                <ListBox.ItemTemplate>
+                    <DataTemplate>
+                        <DockPanel>
+                            <TextBlock DockPanel.Dock="Right" Text="{Binding Mark}" FontSize="11" Foreground="#8CE6A6" VerticalAlignment="Center" Margin="6,0,0,0" />
+                            <StackPanel>
+                                <TextBlock Text="{Binding Name}" FontSize="{Binding NameSize}" TextTrimming="CharacterEllipsis" />
+                                <TextBlock Text="{Binding Kind}" FontSize="11" Opacity="0.65" TextTrimming="CharacterEllipsis" Visibility="{Binding KindShown}" />
+                            </StackPanel>
+                        </DockPanel>
+                    </DataTemplate>
+                </ListBox.ItemTemplate>
+            </ListBox>
+        </Border>
+
+        <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+        <StackPanel Margin="0,0,14,0" MaxWidth="640" HorizontalAlignment="Left">
+            <TextBlock FontSize="11" Opacity="0.7" TextWrapping="Wrap" Margin="0,0,0,10"
+                       Text="{l:T 'The machine that your programs run on. A program that needs more than it has gets a warning with its line. Empty boxes are not checked.'}" />
+            <UniformGrid Columns="2" Margin="0,0,-8,0">
+                <StackPanel Style="{StaticResource Field}">
+                    <TextBlock Style="{StaticResource FieldName}" Text="{l:T 'Name'}" />
+                    <TextBox x:Name="NameBox" ToolTip="{l:T 'Under another name it is saved as another machine. A program can name it: (CUTSIGHT MACHINE name)'}" />
+                </StackPanel>
+                <StackPanel Style="{StaticResource Field}">
+                    <TextBlock x:Name="ControlText" Style="{StaticResource FieldName}" />
+                    <ComboBox x:Name="ControlList" HorizontalAlignment="Stretch" />
+                </StackPanel>
+            </UniformGrid>
+            <UniformGrid Columns="3" Margin="0,0,-8,0">
+                <StackPanel x:Name="XField" Style="{StaticResource Field}">
+                    <TextBlock x:Name="XLabel" Style="{StaticResource FieldName}" Text="{l:T 'X travel (mm)'}" />
+                    <TextBox x:Name="XBox" />
+                </StackPanel>
+                <StackPanel x:Name="YField" Style="{StaticResource Field}">
+                    <TextBlock x:Name="YLabel" Style="{StaticResource FieldName}" Text="{l:T 'Y travel (mm)'}" />
+                    <TextBox x:Name="YBox" />
+                </StackPanel>
+                <StackPanel x:Name="ZField" Style="{StaticResource Field}">
+                    <TextBlock x:Name="ZLabel" Style="{StaticResource FieldName}" Text="{l:T 'Z travel (mm)'}" />
+                    <TextBox x:Name="ZBox" />
+                </StackPanel>
+                <StackPanel x:Name="DiameterField" Style="{StaticResource Field}">
+                    <TextBlock x:Name="DiameterLabel" Style="{StaticResource FieldName}" Text="{l:T 'Largest diameter (mm)'}" />
+                    <TextBox x:Name="DiameterBox"
+                             ToolTip="{l:T 'That the machine turns, with its usual turret'}" />
+                </StackPanel>
+            </UniformGrid>
+            <TextBlock x:Name="TravelText" FontSize="11" Opacity="0.7" TextWrapping="Wrap" Margin="0,-3,0,10" />
+            <UniformGrid x:Name="SpeedFields" Columns="3" Margin="0,0,-8,0">
+                <StackPanel x:Name="SpindleField" Style="{StaticResource Field}">
+                    <TextBlock x:Name="SpindleLabel" Style="{StaticResource FieldName}" Text="{l:T 'Spindle (rpm)'}" />
+                    <TextBox x:Name="SpindleBox"
+                             ToolTip="{l:T 'The highest speed'}" />
+                </StackPanel>
+                <StackPanel x:Name="FeedField" Style="{StaticResource Field}">
+                    <TextBlock x:Name="FeedLabel" Style="{StaticResource FieldName}" Text="{l:T 'Feed (mm/min)'}" />
+                    <TextBox x:Name="FeedBox"
+                             ToolTip="{l:T 'The highest feed while cutting'}" />
+                </StackPanel>
+                <StackPanel />
+                <StackPanel x:Name="RapidField" Style="{StaticResource Field}">
+                    <TextBlock x:Name="RapidLabel" Style="{StaticResource FieldName}" />
+                    <TextBox x:Name="RapidBox" ToolTip="{l:T 'For the estimated time and the way of the rapids; 10 when empty'}" />
+                </StackPanel>
+                <StackPanel x:Name="RapidZField" Style="{StaticResource Field}">
+                    <TextBlock x:Name="RapidZLabel" Style="{StaticResource FieldName}" Text="{l:T 'Rapid Z (m/min)'}" />
+                    <TextBox x:Name="RapidZBox"
+                             ToolTip="{l:T 'When Z is slower or faster; empty: as the other'}" />
+                </StackPanel>
+            </UniformGrid>
+            <StackPanel x:Name="RapidsField" Style="{StaticResource Field}" Margin="0,0,0,9">
+                <TextBlock Style="{StaticResource FieldName}" Text="{l:T 'A rapid (G0) with more than one axis runs'}" />
+                <ComboBox x:Name="RapidList" HorizontalAlignment="Stretch"
+                          ToolTip="{l:T 'Haas: Setting 335. Fanuc: parameter 1401, bit 1 (LRP): 1 is a straight line. With each axis at its own speed the path has corners and can meet a clamp that the straight line passes by.'}" />
+            </StackPanel>
+            <UniformGrid x:Name="WireFields" Columns="2" Margin="0,0,-8,0">
+                <StackPanel x:Name="UpperGuideField" Style="{StaticResource Field}">
+                    <TextBlock x:Name="UpperGuideLabel" Style="{StaticResource FieldName}" Text="{l:T 'Table to upper guide (mm)'}" />
+                    <TextBox x:Name="UpperGuideBox"
+                             ToolTip="{l:T 'TABLE TO UPPER on Sodick'}" />
+                </StackPanel>
+                <StackPanel x:Name="LowerGuideField" Style="{StaticResource Field}">
+                    <TextBlock x:Name="LowerGuideLabel" Style="{StaticResource FieldName}" Text="{l:T 'Table to lower guide (mm)'}" />
+                    <TextBox x:Name="LowerGuideBox"
+                             ToolTip="{l:T 'TABLE TO LOWER on Sodick, without a sign'}" />
+                </StackPanel>
+                <StackPanel x:Name="WireTravelField" Style="{StaticResource Field}">
+                    <TextBlock x:Name="WireTravelLabel" Style="{StaticResource FieldName}" Text="{l:T 'U / V travel, each side (mm)'}" />
+                    <TextBox x:Name="WireTravelBox" />
+                </StackPanel>
+                <StackPanel x:Name="WireAngleField" Style="{StaticResource Field}">
+                    <TextBlock x:Name="WireAngleLabel" Style="{StaticResource FieldName}" Text="{l:T 'Largest angle (°)'}" />
+                    <TextBox x:Name="WireAngleBox"
+                             ToolTip="{l:T 'What the guides and nozzles of the machine take'}" />
+                </StackPanel>
+            </UniformGrid>
+            <TextBlock x:Name="TemplateText" FontSize="11" Opacity="0.7" TextWrapping="Wrap" Margin="0,2,0,0"
+                       Text="{l:T 'A template: values published by the maker for this model. Check them against your machine.'}" />
+            <CheckBox x:Name="WriteCheck" Margin="0,10,0,0"
+                      ToolTip="{l:T 'Apply puts the values in a CUTSIGHT comment at the top of the program, or changes the one that is there. After that a number can be changed right in the text. Undo in Notepad++ takes it back; without Notepad++ the file itself is changed. Off: the values are kept in the viewer, for every program without such a comment.'}">
+                <TextBlock Text="{l:T 'Write it in the program'}" TextWrapping="Wrap" />
+            </CheckBox>
+            <TextBlock x:Name="ErrorText" Foreground="#FF6B6B" FontSize="12" TextWrapping="Wrap" Margin="0,6,0,0" Visibility="Collapsed" />
+            <DockPanel Margin="0,12,0,0" LastChildFill="False">
+                <Button x:Name="DeleteButton" DockPanel.Dock="Left" Content="{l:T 'Delete'}" Click="Delete_Click" Padding="8,3" />
+                <Button x:Name="UseButton" DockPanel.Dock="Right" Content="{l:T 'Save and use'}" Style="{DynamicResource AccentButtonStyle}" Click="Use_Click" Padding="14,3" IsDefault="True" />
+            </DockPanel>
+        </StackPanel>
+        </ScrollViewer>
+    </DockPanel>
 </UserControl>

@@ -1,0 +1,64 @@
+<UserControl x:Class="CutSight.App.ShopPanel"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:l="clr-namespace:CutSight.App.Languages"
+             xmlns:local="clr-namespace:CutSight.App"
+             Foreground="#F2F2F2" Background="#20252E" FontSize="13">
+    <UserControl.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceDictionary Source="MenuStyles.xaml" />
+            </ResourceDictionary.MergedDictionaries>
+            <!-- A page: its icon and name, with a line under the one that is open. -->
+            <Style x:Key="PageTab" TargetType="RadioButton">
+                <Setter Property="Cursor" Value="Hand" />
+                <Setter Property="Margin" Value="0,0,4,0" />
+                <Setter Property="Template">
+                    <Setter.Value>
+                        <ControlTemplate TargetType="RadioButton">
+                            <Border x:Name="Tab" Padding="12,8,14,8" Background="Transparent" BorderBrush="Transparent" BorderThickness="0,0,0,2" CornerRadius="6,6,0,0">
+                                <StackPanel Orientation="Horizontal">
+                                    <Path x:Name="Outline" Width="16" Height="16" Margin="0,0,8,0" VerticalAlignment="Center" Data="{TemplateBinding local:BarMenu.Icon}"
+                                          Stroke="#C9D4E2" StrokeThickness="1.2" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round" />
+                                    <ContentPresenter VerticalAlignment="Center" TextElement.FontSize="13.5" TextElement.Foreground="#F2F2F2" />
+                                </StackPanel>
+                            </Border>
+                            <ControlTemplate.Triggers>
+                                <Trigger Property="IsMouseOver" Value="True">
+                                    <Setter TargetName="Tab" Property="Background" Value="#14FFFFFF" />
+                                </Trigger>
+                                <Trigger Property="IsKeyboardFocused" Value="True">
+                                    <Setter TargetName="Tab" Property="Background" Value="#24FFFFFF" />
+                                </Trigger>
+                                <Trigger Property="IsChecked" Value="True">
+                                    <Setter TargetName="Tab" Property="Background" Value="#263A8EE6" />
+                                    <Setter TargetName="Tab" Property="BorderBrush" Value="#6DB8FF" />
+                                    <Setter TargetName="Outline" Property="Stroke" Value="#8CC4FF" />
+                                </Trigger>
+                            </ControlTemplate.Triggers>
+                        </ControlTemplate>
+                    </Setter.Value>
+                </Setter>
+            </Style>
+        </ResourceDictionary>
+    </UserControl.Resources>
+    <DockPanel>
+        <Border DockPanel.Dock="Top" BorderBrush="#26FFFFFF" BorderThickness="0,0,0,1" Padding="14,8,16,0">
+            <DockPanel>
+                <TextBlock x:Name="ProgramText" DockPanel.Dock="Right" FontSize="12" Opacity="0.7" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Margin="12,0,0,0" />
+                <StackPanel Orientation="Horizontal">
+                    <RadioButton x:Name="ToolsTab" Style="{StaticResource PageTab}" GroupName="ShopPage" local:BarMenu.Icon="{StaticResource IconTools}" Content="{l:T 'Tools'}" Click="Tab_Click" />
+                    <RadioButton x:Name="MachinesTab" Style="{StaticResource PageTab}" GroupName="ShopPage" local:BarMenu.Icon="{StaticResource IconMachine}" Content="{l:T 'Machines'}" Click="Tab_Click" />
+                    <RadioButton x:Name="SetupTab" Style="{StaticResource PageTab}" GroupName="ShopPage" local:BarMenu.Icon="{StaticResource IconSetup}" Content="{l:T 'Machine setup'}" Click="Tab_Click" />
+                </StackPanel>
+            </DockPanel>
+        </Border>
+        <!-- What the last button did. -->
+        <TextBlock x:Name="SaidText" DockPanel.Dock="Bottom" FontSize="12" Foreground="#8CE6A6" TextTrimming="CharacterEllipsis" Margin="18,0,18,10" MinHeight="17" />
+        <Grid Margin="18,14,18,6">
+            <local:ToolCard x:Name="ToolCard" />
+            <local:MachineCard x:Name="MachineCard" Visibility="Collapsed" />
+            <local:SetupCard x:Name="SetupCard" Visibility="Collapsed" />
+        </Grid>
+    </DockPanel>
+</UserControl>

@@ -9,7 +9,8 @@ namespace CutSight.Core.Toolpaths;
 /// <param name="Lead">On a threading move: the lead, mm; 0 elsewhere.</param>
 /// <param name="Offset">The offset number of the T word in force.</param>
 /// <param name="Tip">The direction of the tip for the nose radius (0–9, as on the control), when the program says it.</param>
-public sealed record TurningMotion(double SurfaceSpeed, double? MaxSpeed, double FeedPerTurn, double Lead, int Offset, int? Tip = null)
+/// <param name="MachineSpeed">The highest spindle speed of the machine, rpm; null when it is not known.</param>
+public sealed record TurningMotion(double SurfaceSpeed, double? MaxSpeed, double FeedPerTurn, double Lead, int Offset, int? Tip = null, double? MachineSpeed = null)
 {
     public bool IsThread => Lead > 0;
 }
@@ -47,7 +48,7 @@ public static class Lathe
     {
         if (motion.SurfaceSpeed <= 0)
             return speed;
-        double max = motion.MaxSpeed ?? AssumedMaxSpeed;
+        double max = Math.Min(motion.MaxSpeed ?? motion.MachineSpeed ?? AssumedMaxSpeed, motion.MachineSpeed ?? double.PositiveInfinity);
         double around = 2 * Math.PI * Math.Abs(radius) / 1000; // metres
         return around * max <= motion.SurfaceSpeed ? max : motion.SurfaceSpeed / around;
     }

@@ -91,7 +91,7 @@ public class RapidPathTests
         Assert.Equal(RapidShape.Straight, Run("G0 X1", dialect: Dialect.LinuxCncNgc).Rapids);
         Assert.Equal(RapidShape.EachAxis, Run("G0 X1", RapidShape.EachAxis, dialect: Dialect.LinuxCncNgc).Rapids);
         // The Haas manual: "Generally, rapid motion will not be in a single straight line."
-        Assert.All(MachineTemplates.All, m => Assert.Equal(m.Control == "haas" ? RapidShape.EachAxis : null, m.Rapids));
+        Assert.All(MachineTemplates.All, m => Assert.Equal(m.Control is "haas" or "haas-lathe" ? RapidShape.EachAxis : null, m.Rapids));
     }
 
     // Past a clamp beside the part: the straight line from X0 Y0 to X100 Y40 is clear of it, the way at 45° is not.

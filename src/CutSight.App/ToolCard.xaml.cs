@@ -63,7 +63,7 @@ public partial class ToolCard : UserControl
     private ToolUse _use, _programUse;
     private ToolDefinition _tool = ToolDefinition.Default(0, 10);
     private Control? _typing;
-    private bool _loading, _inch, _open;
+    private bool _loading, _inch, _open, _edited;
 
     public ToolCard() => InitializeComponent();
 
@@ -110,6 +110,31 @@ public partial class ToolCard : UserControl
         var first = ToolList.Items.OfType<Item>().FirstOrDefault(i => i.InProgram is { } t && t.Number == (number ?? t.Number)) ?? ToolList.Items.OfType<Item>().First(i => i.IsTool);
         ToolList.SelectedItem = first;
         ToolList.ScrollIntoView(first);
+    }
+
+    /// <summary>The same program was read again: its tools are those of now. What is being edited stays, and so does the kind that is looked at.</summary>
+    internal void Refresh(IReadOnlyList<ProgramTool> program, bool open, bool inch)
+    {
+        if (inch != _inch)
+        {
+            Show(program, _programUse, open, inch, _saved, _table);
+            return;
+        }
+        var chosen = ToolList.SelectedItem as Item;
+        int? target = Target;
+        (_program, _open) = (program, open);
+        _loading = true;
+        TargetList.ItemsSource = program.Select(t => new Choice(t.Number, $"T{t.Number}")).ToList();
+        TargetList.SelectedItem = TargetList.Items.OfType<Choice>().FirstOrDefault(c => Equals(c.Value, target));
+        if (TargetList.SelectedItem is null && program.Count > 0)
+            TargetList.SelectedIndex = 0;
+        FillList();
+        var same = chosen is null ? null : ToolList.Items.OfType<Item>().FirstOrDefault(i => i.IsTool && i.InProgram?.Number == chosen.InProgram?.Number && i.Saved == chosen.Saved
+            && i.InTable == chosen.InTable && (chosen.InProgram is not null || i.Text == chosen.Text));
+        _loading = _edited || same?.InProgram is null;
+        ToolList.SelectedItem = same;
+        _loading = false;
+        ShowUsable();
     }
 
     /// <summary>The saved tools changed; the one that is being edited stays.</summary>
@@ -168,7 +193,7 @@ public partial class ToolCard : UserControl
         if (tool.Turning is not { } insert)
             return $"Ø{N(tool.Diameter)}" + (tool.Shape == ToolShape.Wire ? "" : $" {(tool.Shape == ToolShape.Drill && !tool.IsTwistDrill ? T("spot drill") : tool.ShapeName.Local)}")
                 + (tool.Shape == ToolShape.Bull ? $" R{N(tool.CornerRadius)}" : "");
-        string text = insert.Holder is { } holder ? $"{holder} · {TurningOutline.ApproachAngle(insert):0.#}°" : insert.Describe(_inch).Local;
+        string text = insert.Holder is { } holder ? $"{holder} · {TurningOutline.ApproachAngle(insert):0.#}°".Replace(" · °", "", StringComparison.Ordinal) : insert.Describe(_inch).Local;
         return insert is { Inside: true, Holder: null } ? text + " · " + T("inside") : insert.Face ? text + " · " + T("in the face") : text;
     }
 
@@ -188,6 +213,7 @@ public partial class ToolCard : UserControl
         if (tool is { Description: "assumed", Turning: { } unknown })
             tool = Lathe(TurningToolEdit.New(unknown.Kind, unknown.Inside, unknown.Face));
         Take(tool, null);
+        _edited = false;
     }
 
     // ---------------------------------------------------------------- types
@@ -247,7 +273,7 @@ public partial class ToolCard : UserControl
     /// <summary>Shows a tool everywhere but in the field that is being typed in.</summary>
     private void Take(ToolDefinition tool, Control? typing)
     {
-        (_tool, _typing, _loading) = (tool, typing, true);
+        (_tool, _typing, _loading, _edited) = (tool, typing, true, true);
         if (typing is null)
         {
             _wrong.Clear();

@@ -1403,6 +1403,15 @@ msgstr "Semifabricatul automat îl preia."
 msgid "The program does not cut into it: the automatic stock goes around the cuts instead."
 msgstr "Programul nu taie în el: semifabricatul automat se ia în jurul tăierilor."
 
+msgid "The rapids are drawn as {0} runs them, each axis at its own speed. The rapids of X and Z are not both set in Machines: {1}."
+msgstr "Rapidele sunt desenate cum le face {0}, fiecare axă cu viteza ei. Rapidele lui X și Z nu sunt date amândouă în Mașini: {1}."
+
+msgid "the same speed is assumed for both"
+msgstr "se presupune aceeași viteză pentru amândouă"
+
+msgid "Z is assumed to be as fast as X"
+msgstr "se presupune că Z este la fel de rapid ca X"
+
 msgid "The rapids are drawn as {0} runs them, each axis at its own speed. How fast is not set in Machines: the same speed is assumed for X, Y and Z."
 msgstr "Mișcările rapide sunt desenate cum le face {0}, fiecare axă cu viteza ei. Cât de repede nu este pus în Mașini: se presupune aceeași viteză pe X, Y și Z."
 
@@ -2355,20 +2364,17 @@ msgstr "Expresia are prea multe niveluri."
 
 # ---- MachineCard.xaml
 
-msgid "Machines"
-msgstr "Mașini"
-
-msgid "The machine that your programs run on. A program that needs more than it has gets a warning with its line. Empty boxes are not checked."
-msgstr "Mașina pe care rulezi programele. Un program care cere mai mult decât are ea primește o atenționare cu linia lui. Căsuțele goale nu se verifică."
-
 msgid "Milling"
 msgstr "Frezare"
+
+msgid "Turning"
+msgstr "Strunjire"
 
 msgid "Wire EDM"
 msgstr "Electroeroziune cu fir"
 
-msgid "Your machines first, then templates with the values their makers publish"
-msgstr "Întâi mașinile tale, apoi șabloane cu valorile publicate de producători"
+msgid "The machine that your programs run on. A program that needs more than it has gets a warning with its line. Empty boxes are not checked."
+msgstr "Mașina pe care rulezi programele. Un program care cere mai mult decât are ea primește o atenționare cu linia lui. Căsuțele goale nu se verifică."
 
 msgid "Name"
 msgstr "Nume"
@@ -2385,32 +2391,32 @@ msgstr "Cursa Y (mm)"
 msgid "Z travel (mm)"
 msgstr "Cursa Z (mm)"
 
-msgid "The length, e.g. 762, or its limits on the machine, e.g. -762..0. With the limits and G54 in Machine setup, X and Y are checked at their place too."
-msgstr "Lungimea, de ex. 762, sau limitele de pe mașină, de ex. -762..0. Cu limitele și cu G54 în Setări mașină, X și Y se verifică și la locul lor."
+msgid "Largest diameter (mm)"
+msgstr "Diametrul maxim (mm)"
+
+msgid "That the machine turns, with its usual turret"
+msgstr "Cel mai mare diametru strunjit, cu turela obișnuită"
 
 msgid "Spindle (rpm)"
 msgstr "Turație (rot/min)"
 
-msgid "Feed (mm/min)"
-msgstr "Avans (mm/min)"
-
 msgid "The highest speed"
 msgstr "Turația cea mai mare"
+
+msgid "Feed (mm/min)"
+msgstr "Avans (mm/min)"
 
 msgid "The highest feed while cutting"
 msgstr "Avansul de lucru cel mai mare"
 
-msgid "Rapid X / Y (m/min)"
-msgstr "Rapid X / Y (m/min)"
+msgid "For the estimated time and the way of the rapids; 10 when empty"
+msgstr "Pentru timpul estimat și drumul mișcărilor rapide; 10 când este gol"
 
 msgid "Rapid Z (m/min)"
 msgstr "Rapid Z (m/min)"
 
-msgid "For the estimated time and the way of the rapids; 10 when empty"
-msgstr "Pentru timpul estimat și drumul mișcărilor rapide; 10 când este gol"
-
-msgid "When Z is slower or faster; empty: as X and Y"
-msgstr "Când Z este mai lent sau mai rapid; gol: ca X și Y"
+msgid "When Z is slower or faster; empty: as the other"
+msgstr "Când Z este mai lent sau mai rapid; gol: ca celălalt"
 
 msgid "A rapid (G0) with more than one axis runs"
 msgstr "Un rapid (G0) cu mai multe axe merge"
@@ -2421,11 +2427,11 @@ msgstr "Haas: Setting 335. Fanuc: parametrul 1401, bitul 1 (LRP): 1 înseamnă l
 msgid "Table to upper guide (mm)"
 msgstr "Masă – ghidaj sus (mm)"
 
-msgid "Table to lower guide (mm)"
-msgstr "Masă – ghidaj jos (mm)"
-
 msgid "TABLE TO UPPER on Sodick"
 msgstr "TABLE TO UPPER la Sodick"
+
+msgid "Table to lower guide (mm)"
+msgstr "Masă – ghidaj jos (mm)"
 
 msgid "TABLE TO LOWER on Sodick, without a sign"
 msgstr "TABLE TO LOWER la Sodick, fără semn"
@@ -2445,10 +2451,19 @@ msgstr "Un șablon: valori publicate de producător pentru acest model. Verific�
 msgid "Delete"
 msgstr "Șterge"
 
-msgid "Save and use"
-msgstr "Salvează și folosește"
-
 # ---- MachineCard.xaml.cs
+
+msgid "Rapid X (m/min)"
+msgstr "Rapid X (m/min)"
+
+msgid "Rapid X / Y (m/min)"
+msgstr "Rapid X / Y (m/min)"
+
+msgid "The way of the slides. That of X is half of what the diameter changes."
+msgstr "Drumul saniilor. Al lui X este jumătate din cât se schimbă diametrul."
+
+msgid "The length, e.g. 762, or its limits on the machine, e.g. -762..0. With the limits and G54 in Machine setup, X and Y are checked at their place too."
+msgstr "Lungimea, de ex. 762, sau limitele de pe mașină, de ex. -762..0. Cu limitele și cu G54 în Setări mașină, X și Y se verifică și la locul lor."
 
 msgid "As its control does; not known: checked both ways"
 msgstr "Ca la comanda ei; dacă nu se știe, verificat în ambele feluri"
@@ -2468,17 +2483,35 @@ msgstr "Comanda, pentru programele care nu o arată pe a lor"
 msgid "Not known"
 msgstr "Necunoscută"
 
+msgid "Not known: as Fanuc"
+msgstr "Nu se știe: ca Fanuc"
+
 msgid "Not known: as Fanuc / Haas"
 msgstr "Necunoscută: ca Fanuc / Haas"
 
 msgid "No machine"
 msgstr "Nicio mașină"
 
-msgid "template"
-msgstr "șablon"
+msgid "in use"
+msgstr "folosită"
+
+msgid "Your machines"
+msgstr "Mașinile tale"
+
+msgid "Templates, with the values of their makers"
+msgstr "Șabloane, cu valorile producătorilor"
 
 msgid "Fanuc, in increments"
 msgstr "Fanuc, în incremente"
+
+msgid "Use"
+msgstr "Folosește"
+
+msgid "Save and use"
+msgstr "Salvează și folosește"
+
+msgid "On a lathe a travel is given by its length, e.g. 213."
+msgstr "La strung cursa se dă ca lungime, de ex. 213."
 
 msgid "A travel is a length (762) or its two limits (-762..0)."
 msgstr "O cursă este o lungime (762) sau cele două limite ale ei (-762..0)."
@@ -2497,11 +2530,20 @@ msgstr "Cursele mașinii {0} nu sunt verificate: programul înclină planul de l
 msgid "The part is {0:0.###} {1} high, but Z of {2} travels {3:0.###} {4}."
 msgstr "Piesa are {0:0.###} {1} înălțime, dar Z la {2} are cursa de {3:0.###} {4}."
 
+msgid "The slide of X needs {0:0.###} {1} (Ø{2:0.###} from line {3} to line {4}), but {5} travels {6:0.###} {7}."
+msgstr "Sania X are nevoie de {0:0.###} {1} (Ø{2:0.###} de la linia {3} la linia {4}), dar {5} are cursa de {6:0.###} {7}."
+
 msgid "{0} needs {1:0.###} {2} (from line {3} to line {4}), but {5} travels {6:0.###} {7}."
 msgstr "{0} are nevoie de {1:0.###} {2} (de la linia {3} la linia {4}), dar {5} are cursa de {6:0.###} {7}."
 
 msgid "{0} goes to {1:0.###} {2} on the machine, past the limit of {3} at {4:0.###} {5}."
 msgstr "{0} ajunge la {1:0.###} {2} pe mașină, peste limita mașinii {3}, de {4:0.###} {5}."
+
+msgid "The program turns at Ø{0:0.###} {1}, but {2} turns up to Ø{3:0.###} {4}."
+msgstr "Programul strunjește la Ø{0:0.###} {1}, dar {2} strunjește până la Ø{3:0.###} {4}."
+
+msgid "Compared with {0} by size only: where the zero of the program and the tips of the tools are on the machine is not known."
+msgstr "Comparat cu {0} doar ca mărime: nu se știe unde sunt pe mașină zeroul programului și vârfurile sculelor."
 
 msgid "Compared with {0} by size only: where the zero of the program is on the machine is not known. For its limits too, write the travels as limits (-762..0) in Machines and G54 in Machine setup."
 msgstr "Comparat cu {0} doar după mărime: nu se știe unde este zeroul programului pe mașină. Ca să fie verificate și limitele, scrie cursele ca limite (-762..0) la Mașini și G54 în Setări mașină."
@@ -3384,8 +3426,8 @@ msgstr "primește numele unei mașini, cum e salvată în CutSight sau ca șablo
 msgid "From the {0} comment: the machine is {1}."
 msgstr "Din comentariul {0}: mașina este {1}."
 
-msgid "{0} comment: there is no machine \"{1}\". Save it by this name in the viewer (Machines in the menu of the control), or use the name of a template."
-msgstr "Comentariul {0}: nu există mașina \"{1}\". Salveaz-o cu acest nume în CutSight (Mașini, în meniul comenzii) sau folosește numele unui șablon."
+msgid "{0} comment: there is no machine \"{1}\". Save it by this name in the viewer (Machines in the bar), or use the name of a template."
+msgstr "Comentariul {0}: nu există nicio mașină \"{1}\". Salveaz-o cu acest nume în vizualizator (Mașini, în bară) sau folosește numele unui șablon."
 
 msgid "a lathe tool needs its insert, e.g. T1 CNMG120408, T2 GROOVE W3 R0.2, T3 THREAD 60DEG or T4 R0.8 TIP3; a drill its diameter, e.g. T5 D8.5 DRILL"
 msgstr "o sculă de strung are nevoie de plăcuța ei, de ex. T1 CNMG120408, T2 GROOVE W3 R0.2, T3 THREAD 60DEG sau T4 R0.8 TIP3; un burghiu, de diametru, de ex. T5 D8.5 DRILL"
@@ -3551,6 +3593,53 @@ msgstr "Numele este al unui fișier: nu poate avea \\ / : * ? \" < > | în el."
 
 msgid "The template could not be saved: {0}"
 msgstr "Șablonul nu a putut fi salvat: {0}"
+
+# ---- SetupCard.xaml
+
+msgid "Clear all"
+msgstr "Șterge tot"
+
+msgid "As on the machine (machine coordinates of each zero). Only the differences matter: the view is in G54. G10 L2 in the program wins."
+msgstr "Ca la mașină (coordonatele mașină ale fiecărui zero). Contează numai diferențele: fereastra este în G54. G10 L2 din program are prioritate."
+
+msgid "Cutter compensation (G41 / G42)"
+msgstr "Compensarea razei (G41 / G42)"
+
+msgid "How the tool goes round outside corners. The part is the same; straight moves take the tool further out (Fanuc's default)."
+msgstr "Cum ocolește scula colțurile exterioare. Piesa este aceeași; mișcările drepte duc scula mai în afară (așa vine Fanuc din fabrică)."
+
+msgid "Arc around the corner"
+msgstr "Arc în jurul colțului"
+
+msgid "Straight moves (Fanuc)"
+msgstr "Mișcări drepte (Fanuc)"
+
+msgid "R of G10 L12 / L13 in a Haas program is then a diameter; Fanuc offsets stay radii."
+msgstr "R din G10 L12 / L13 într-un program Haas este atunci diametru; corecțiile Fanuc rămân raze."
+
+msgid "Haas: offsets are diameters (Setting 40 DIAMETER)"
+msgstr "Haas: corecțiile sunt diametre (Setarea 40 DIAMETER)"
+
+msgid "Leave diameter blank to estimate kerf from H. Feed applies where F is missing."
+msgstr "Lasă diametrul gol ca să fie estimat din H. Avansul se folosește unde lipsește F."
+
+msgid "Wire Ø (mm)"
+msgstr "Fir Ø (mm)"
+
+msgid "Gap/side (mm)"
+msgstr "Joc/parte (mm)"
+
+msgid "As in the technology data of the machine: 150 mm at 2 mm/min take 75 minutes with all the passes together. Off: every pass runs at this feed."
+msgstr "Ca în datele tehnologice ale mașinii: 150 mm la 2 mm/min durează 75 de minute cu toate trecerile la un loc. Nebifat: fiecare trecere merge cu acest avans."
+
+msgid "Feed is the average of a contour with all its passes"
+msgstr "Avansul este media unui contur cu toate trecerile lui"
+
+msgid "Known speeds, if any. P3 F2: average with 3 passes. C001 F2.5 (Fanuc S1 F2.5): one condition."
+msgstr "Viteze cunoscute, dacă sunt. P3 F2: media la 3 treceri. C001 F2.5 (Fanuc S1 F2.5): o condiție."
+
+msgid "Several can be given: P1 F4  P2 F2.5  P3 F2. Contours and conditions that are not here use the feed above."
+msgstr "Pot fi mai multe: P1 F4  P2 F2.5  P3 F2. Contururile și condițiile care nu sunt aici folosesc avansul de mai sus."
 
 # ---- SetupSheet.Turning.cs
 
@@ -3975,9 +4064,6 @@ msgstr "Plan de lucru înclinat: nu se simulează cum se rotesc axele mașinii �
 
 # ---- ToolCard.xaml
 
-msgid "Turning"
-msgstr "Strunjire"
-
 msgid "As the control counts them, with X up and the chuck on the left"
 msgstr "Cum le numără comanda, cu X în sus și universalul la stânga"
 
@@ -4365,8 +4451,14 @@ msgstr "{0}: sculele antrenate și axele C și Y ale strungului nu se simulează
 msgid "G66 (modal macro call) is not simulated for a lathe: only its own block is left out."
 msgstr "G66 (apel modal de macro) nu se simulează la strung: se ignoră numai blocul lui."
 
-msgid "G96 without a limit (G50 S): towards the centre the spindle goes up to the highest speed of the machine. {0:0} rpm is assumed for the time."
-msgstr "G96 fără limită (G50 S): spre centru arborele urcă până la turația maximă a mașinii. Pentru timp se presupun {0:0} rot/min."
+msgid "G96 without a limit (G50 S): towards the centre the spindle goes up to the highest speed of the machine. {0}"
+msgstr "G96 fără limită (G50 S): spre centru axul urcă până la turația maximă a mașinii. {0}"
+
+msgid "For {0} that is {1:0} rpm."
+msgstr "La {0} aceasta este {1:0} rot/min."
+
+msgid "{0:0} rpm is assumed for the time."
+msgstr "Pentru timp se presupun {0:0} rot/min."
 
 msgid "No G98 or G99 in the program: F is read as mm per revolution (G99), what a lathe starts with; parameter 3402 can change it."
 msgstr "Niciun G98 sau G99 în program: F se citește ca mm pe rotație (G99), cum pornește un strung; parametrul 3402 poate schimba aceasta."
@@ -4867,6 +4959,12 @@ msgstr "{0}: pus pe linia {1}. Cu un clic ajungi acolo."
 msgid "My wire machine"
 msgstr "Mașina mea cu fir"
 
+msgid "No machine is used."
+msgstr "Nu se folosește nicio mașină."
+
+msgid "{0} is used."
+msgstr "Se folosește {0}."
+
 msgid "{0} {1:0.#} of {2:0.#}"
 msgstr "{0} {1:0.#} din {2:0.#}"
 
@@ -5021,6 +5119,20 @@ msgstr "din stânga"
 msgid "View from {0} · drag to turn"
 msgstr "Vedere {0} · trage ca să rotești"
 
+# ---- ViewerControl.Setup.cs
+
+msgid "G{0}: every value must be a number."
+msgstr "G{0}: toate valorile trebuie să fie numere."
+
+msgid "Enter positive diameter and feed, with a non-negative gap. For automatic diameter use gap 0."
+msgstr "Scrie un diametru și un avans mai mari decât 0 și un joc care nu este negativ. Pentru diametru automat, jocul este 0."
+
+msgid "Known speeds: write P and the number of passes, or a condition, each with its feed, e.g. P3 F2  C001 F2.5."
+msgstr "Viteze cunoscute: scrie P și numărul de treceri, sau o condiție, fiecare cu avansul ei, de exemplu P3 F2  C001 F2.5."
+
+msgid "Applied."
+msgstr "Aplicat."
+
 # ---- ViewerControl.SetupSheet.cs
 
 msgid "Setup sheet"
@@ -5034,6 +5146,14 @@ msgstr "Fișa de reglaj salvată în {0}"
 
 msgid "Could not save the setup sheet. {0}"
 msgstr "Fișa de reglaj nu a putut fi salvată. {0}"
+
+# ---- ViewerControl.Shop.cs
+
+msgid "Machines"
+msgstr "Mașini"
+
+msgid "Machine setup"
+msgstr "Setări mașină"
 
 # ---- ViewerControl.StockMeasure.cs
 
@@ -5412,6 +5532,33 @@ msgstr "Salvate după nume, pentru alte programe"
 msgid "Edit"
 msgstr "Editare"
 
+msgid "The control the program is read for: found from the program (Auto), or chosen here and kept for this file."
+msgstr "Comanda pentru care este citit programul: găsită din program (Auto) sau aleasă aici și păstrată pentru acest fișier."
+
+msgid "Auto"
+msgstr "Automat"
+
+msgid "Without a point, X1000 = 1 mm"
+msgstr "Fără punct, X1000 = 1 mm"
+
+msgid "DIN/ISO; Klartext is found by itself"
+msgstr "DIN/ISO; Klartext este recunoscut singur"
+
+msgid "G code systems A and B; X is a diameter"
+msgstr "Sistemele A și B de coduri G; X este diametru"
+
+msgid "The machines that your programs run on, and their setup: work offsets, compensation, wire"
+msgstr "Mașinile pe care rulezi programele și setările lor: origini, compensare, fir"
+
+msgid "The tools: mills, inserts with their holders, wires; saved by name"
+msgstr "Sculele: freze, plăcuțe cu suporturi, fire; salvate cu nume"
+
+msgid "Material removal: the block is cut as the tool runs; stopped, it shows the finished part (M)"
+msgstr "Îndepărtarea materialului: blocul se taie pe măsură ce merge scula; oprit, arată piesa finită (M)"
+
+msgid "Stock size, shape and resolution"
+msgstr "Mărimea, forma și precizia semifabricatului"
+
 msgid "Fit toolpath and visible stock (F)\nFit stock (Shift+F or Shift+click)"
 msgstr "Încadrează traseul și semifabricatul (F)\nÎncadrează semifabricatul (Shift+F sau Shift+clic)"
 
@@ -5466,12 +5613,6 @@ msgstr "Taie semifabricatul și traseele pe X, Y sau Z"
 msgid "Section"
 msgstr "Secțiune"
 
-msgid "Material removal: the block is cut as the tool runs; stopped, it shows the finished part (M)"
-msgstr "Îndepărtarea materialului: blocul se taie pe măsură ce merge scula; oprit, arată piesa finită (M)"
-
-msgid "Stock size, shape and resolution"
-msgstr "Mărimea, forma și precizia semifabricatului"
-
 msgid "Measure programmed geometry or stock (D)"
 msgstr "Măsoară geometria programată sau semifabricatul (D)"
 
@@ -5489,39 +5630,6 @@ msgstr "Scoate o bucată tăiată complet (un deșeu, o piesă de pe un profil):
 
 msgid "Take out"
 msgstr "Scoate"
-
-msgid "The control the program is read for: found from the program (Auto), or chosen here and kept for this file. Also the machine setup: offsets, compensation, wire."
-msgstr "Comanda pentru care se citește programul: găsită din program (Automat) sau aleasă aici și ținută minte pentru acest fișier. Tot aici sunt setările mașinii: origini, compensare, fir."
-
-msgid "Auto"
-msgstr "Automat"
-
-msgid "Without a point, X1000 = 1 mm"
-msgstr "Fără punct, X1000 = 1 mm"
-
-msgid "DIN/ISO; Klartext is found by itself"
-msgstr "DIN/ISO; Klartext este recunoscut singur"
-
-msgid "G code systems A and B; X is a diameter"
-msgstr "Sistemele A și B de coduri G; X este diametru"
-
-msgid "Machines…"
-msgstr "Mașini…"
-
-msgid "Travels, spindle, control; saved by name"
-msgstr "Curse, turație, comandă; salvate după nume"
-
-msgid "Tools…"
-msgstr "Scule…"
-
-msgid "Mills, inserts and holders, wires; saved by name"
-msgstr "Freze, plăcuțe și suporturi, fire; salvate cu nume"
-
-msgid "Machine setup…"
-msgstr "Setări mașină…"
-
-msgid "Work offsets, compensation, wire"
-msgstr "Origini piesă, compensare, fir"
 
 msgid "Show or hide the operations (O)"
 msgstr "Arată sau ascunde operațiile (O)"
@@ -5669,54 +5777,6 @@ msgstr "Mărime auto"
 
 msgid "Fill in the automatic size"
 msgstr "Completează mărimea automată"
-
-msgid "Machine setup"
-msgstr "Setări mașină"
-
-msgid "As on the machine (machine coordinates of each zero). Only the differences matter: the view is in G54. G10 L2 in the program wins."
-msgstr "Ca la mașină (coordonatele mașină ale fiecărui zero). Contează numai diferențele: fereastra este în G54. G10 L2 din program are prioritate."
-
-msgid "Cutter compensation (G41 / G42)"
-msgstr "Compensarea razei (G41 / G42)"
-
-msgid "How the tool goes round outside corners. The part is the same; straight moves take the tool further out (Fanuc's default)."
-msgstr "Cum ocolește scula colțurile exterioare. Piesa este aceeași; mișcările drepte duc scula mai în afară (așa vine Fanuc din fabrică)."
-
-msgid "Arc around the corner"
-msgstr "Arc în jurul colțului"
-
-msgid "Straight moves (Fanuc)"
-msgstr "Mișcări drepte (Fanuc)"
-
-msgid "R of G10 L12 / L13 in a Haas program is then a diameter; Fanuc offsets stay radii."
-msgstr "R din G10 L12 / L13 într-un program Haas este atunci diametru; corecțiile Fanuc rămân raze."
-
-msgid "Haas: offsets are diameters (Setting 40 DIAMETER)"
-msgstr "Haas: corecțiile sunt diametre (Setarea 40 DIAMETER)"
-
-msgid "Leave diameter blank to estimate kerf from H. Feed applies where F is missing."
-msgstr "Lasă diametrul gol ca să fie estimat din H. Avansul se folosește unde lipsește F."
-
-msgid "Wire Ø (mm)"
-msgstr "Fir Ø (mm)"
-
-msgid "Gap/side (mm)"
-msgstr "Joc/parte (mm)"
-
-msgid "As in the technology data of the machine: 150 mm at 2 mm/min take 75 minutes with all the passes together. Off: every pass runs at this feed."
-msgstr "Ca în datele tehnologice ale mașinii: 150 mm la 2 mm/min durează 75 de minute cu toate trecerile la un loc. Nebifat: fiecare trecere merge cu acest avans."
-
-msgid "Feed is the average of a contour with all its passes"
-msgstr "Avansul este media unui contur cu toate trecerile lui"
-
-msgid "Known speeds, if any. P3 F2: average with 3 passes. C001 F2.5 (Fanuc S1 F2.5): one condition."
-msgstr "Viteze cunoscute, dacă sunt. P3 F2: media la 3 treceri. C001 F2.5 (Fanuc S1 F2.5): o condiție."
-
-msgid "Several can be given: P1 F4  P2 F2.5  P3 F2. Contours and conditions that are not here use the feed above."
-msgstr "Pot fi mai multe: P1 F4  P2 F2.5  P3 F2. Contururile și condițiile care nu sunt aici folosesc avansul de mai sus."
-
-msgid "Clear all"
-msgstr "Șterge tot"
 
 msgid "Hide the information (I)"
 msgstr "Ascunde informațiile (I)"
@@ -5920,15 +5980,6 @@ msgstr "la Z {0}"
 
 msgid "Open on the sides: no pocket size here."
 msgstr "Deschis pe laturi: aici nu există mărime de buzunar."
-
-msgid "G{0}: every value must be a number."
-msgstr "G{0}: toate valorile trebuie să fie numere."
-
-msgid "Enter positive diameter and feed, with a non-negative gap. For automatic diameter use gap 0."
-msgstr "Scrie un diametru și un avans mai mari decât 0 și un joc care nu este negativ. Pentru diametru automat, jocul este 0."
-
-msgid "Known speeds: write P and the number of passes, or a condition, each with its feed, e.g. P3 F2  C001 F2.5."
-msgstr "Viteze cunoscute: scrie P și numărul de treceri, sau o condiție, fiecare cu avansul ei, de exemplu P3 F2  C001 F2.5."
 
 msgid "An STL is a part, stock or fixture: load it with Compare, or in the stock setup."
 msgstr "Un STL este o piesă, un semifabricat sau un dispozitiv: încarcă-l din Compară sau din setarea semifabricatului."
