@@ -131,8 +131,9 @@ public sealed record ClampItem(StrapClamp? Strap, IReadOnlyList<StockBox> Pieces
         return items;
     }
 
-    /// <summary>On another stock: a strap clamp goes with its edge, a block of its own stays.</summary>
-    public ClampItem On(StockBox stock) => Strap is null ? this : Of(Strap with { At = Strap.Within(stock, Strap.At) }, stock);
+    /// <summary>On another stock: a clamp goes with the edge or the side it stands at.</summary>
+    public ClampItem On(StockBox stock, StockBox from) =>
+        Strap is null ? Moved(FixtureFit.Shift(Bounds, from, stock)) : Of(Strap with { At = Strap.Within(stock, Strap.At) }, stock);
 
     /// <summary>A block of its own moved along the axes.</summary>
     public ClampItem Moved(Vec3 by) => new(null, [.. Pieces.Select(p => p with { Min = p.Min + by, Max = p.Max + by })]);

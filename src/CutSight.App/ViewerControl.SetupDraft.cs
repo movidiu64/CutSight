@@ -120,7 +120,7 @@ public partial class ViewerControl
         string? blank = null;
         if (!lathe && Cam?.Stock is null && _path is not null && _toolpath.Settings?.Stock is null && StockBox.Fitted(_toolpath) is not null && StockBox.FromProgram(_toolpath) is { } whole)
             blank = T($"The whole blank of the program ({L(whole.Size.X)} × {L(whole.Size.Y)} × {L(whole.Size.Z)} {UnitName})");
-        string? note = CamFixture is not null ? T($"CAM wrote the fixtures of this program in {Cam!.Name}. A vise or clamps applied here go into the program, and hold instead of them.") : null;
+        string? note = CamFixture is not null ? T($"CAM wrote the fixtures of this program in {Cam!.Name}. They go with the sides of the stock. A vise or clamps applied here go into the program, and hold instead of them.") : null;
         var used = _toolpath.Modes.Select(m => m.WorkCode).Distinct().ToHashSet();
         return new(_toolpath, StockByItself, automatic, blank, HasStl: !lathe, HasFixture: !wire || CanWrite, note, WorkOffsetsNow(), used);
     }
@@ -183,7 +183,7 @@ public partial class ViewerControl
             await Task.Delay(40, cancel.Token);
             var (path, before) = (_toolpath, _review);
             bool estimated = draft.Source == StockSource.Automatic && StockByItselfIsEstimated(_setup.WholeBlank);
-            var stl = _setup.FixtureStl is { } file ? ReadFixture(file) : draft.Fixture.IsEmpty ? Cam?.Fixture : null;
+            var stl = _setup.FixtureStl is { } file ? ReadFixture(file) : draft.Fixture.IsEmpty ? CamFixtureAt(draft.Stock) : null;
             var review = await Task.Run(() => SetupReview.Find(path, draft, estimated, stl, before, cancel.Token), cancel.Token);
             if (cancel.IsCancellationRequested || !SetupIsOpen || !ReferenceEquals(path, _toolpath))
                 return;

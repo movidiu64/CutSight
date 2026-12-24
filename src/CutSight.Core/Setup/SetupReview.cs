@@ -36,6 +36,9 @@ public sealed class SetupReview
     /// <summary>How far a repair keeps the tools from the fixture, mm.</summary>
     private const double Clear = 2;
 
+    /// <summary>What a stock and a fixture may be in each other by their rounded sizes, mm.</summary>
+    public const double Touching = 0.1;
+
     private readonly Toolpath _path;
     private readonly bool _inch;
 
@@ -74,7 +77,7 @@ public sealed class SetupReview
             review.StockNotes = path.IsTurning ? review.OfBar(estimated) : review.OfStock(estimated, cancel);
         }
         cancel.ThrowIfCancellationRequested();
-        review.FixtureNotes = path.IsTurning ? review.OfChuck(cancel) : review.OfFixture(stl, cancel);
+        review.FixtureNotes = path.IsTurning ? review.OfChuck(cancel) : review.OfFixture(stl, estimated, cancel);
         return review;
     }
 
@@ -197,7 +200,7 @@ public sealed class SetupReview
 
     // ---------------------------------------------------------------- what holds it on a mill
 
-    private List<SetupNote> OfFixture(StlMesh? stl, CancellationToken cancel)
+    private List<SetupNote> OfFixture(StlMesh? stl, bool estimated, CancellationToken cancel)
     {
         var fixture = Draft.Fixture;
         Mesh = fixture.Mesh(Draft.Stock, stl);
@@ -212,6 +215,8 @@ public sealed class SetupReview
             Check(stl, "the fixture", null);
         if (Draft.Vise is { } vise && Draft.Stock is { } held && new SimpleFixture(vise, []).Mesh(held) is { } jaws)
             Check(jaws, "the vise", new("Lower the jaws", LowerJaws));
+        if (Draft.Stock is { } inside && !estimated && FixtureFit.Overlap(Mesh, inside) is > Touching and var deep)
+            notes.Add(new(NoteState.Error, $"The stock stands {L(deep)} in the fixture", "One of them has a wrong size or place."));
         var clampHits = new List<int?>();
         for (int k = 0; k < Draft.Clamps.Count; k++)
         {

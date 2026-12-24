@@ -905,7 +905,7 @@ public sealed partial class Interpreter
         };
         state.DescribeBlank(settings?.Stock is not null ? "The stock of the CUTSIGHT comment is used instead."
             : Machining.StockBox.Fitted(toolpath) is not null
-                ? "It is far larger than what the program cuts, so the automatic stock goes around the cuts; Stock setup can show the whole blank."
+                ? "It is far larger than what the program cuts, so the automatic stock goes around the cuts; Setup can show the whole blank."
             : Machining.StockBox.FromProgram(toolpath) is not null ? "The automatic stock takes it over."
             : "The program does not cut into it: the automatic stock goes around the cuts instead.");
         return toolpath;

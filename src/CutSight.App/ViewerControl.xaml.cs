@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using System.Diagnostics;
 using System.Globalization;
 using System.IO;
@@ -204,6 +205,7 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
                 !_toolpath.IsWireEdm && InToolTable(op.Tool), _toolpath.InchUnits, _toolpath.WireRegister(op.Tool)));
         }
         OperationsList.ItemsSource = rows;
+        MarkOperations([.. AllMessages()]);
         TimeStrip.Show(rows.Select(r => (_timeline.SpanOf(r.Operation), (Brush)r.Brush, r.Hidden)), TimeSlider);
         int hidden = rows.Count(r => r.Hidden);
         OpsHeader.Text = rows.Count == 0 ? T("Operations") : hidden > 0 ? T($"Operations ({rows.Count - hidden} of {rows.Count})") : T($"Operations ({rows.Count})");
@@ -747,7 +749,7 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
         _stock = StockIsManual ? _toolpath.IsTurning ? ManualBar() : ManualStock() : AutomaticStock();
         RefreshSection();
         if (StockIsManual && _stock is null && StockCheck.IsChecked == true)
-            _stockMessages = [new Diagnostic(0, DiagnosticSeverity.Error, "Manual stock unavailable. Check Stock setup. Material removal and stock collisions were not evaluated.")];
+            _stockMessages = [new Diagnostic(0, DiagnosticSeverity.Error, "Manual stock unavailable. Check Setup. Material removal and stock collisions were not evaluated.")];
         if (StockCheck.IsChecked == true && _stock is not null)
         {
             if (_toolpath.IsTurning)
@@ -757,7 +759,7 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
         }
         ShowMessages();
         UpdateStockView();
-        if (Clamping.Vise is not null && _stock != _fixtureStock)
+        if (HasFixture && _stock != _fixtureStock)
             CheckFixture();
     }
 
@@ -801,7 +803,7 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
             if (estimated && !toolpath.IsWireEdm && run.AnyRapid is { } rapid)
             {
                 messages.Insert(0, new Diagnostic(rapid.Line,
-                    DiagnosticSeverity.Info, $"Rapid checks use estimated stock with top Z{L(stock.Max.Z)} {UnitName}. Verify the actual blank in Stock setup."));
+                    DiagnosticSeverity.Info, $"Rapid checks use estimated stock with top Z{L(stock.Max.Z)} {UnitName}. Verify the actual blank in Setup."));
             }
             _stockMessages = messages;
             ShowMessages();
@@ -1209,8 +1211,8 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
         RefreshMessages(messages);
         int errors = messages.Count(d => d.Severity == DiagnosticSeverity.Error);
         int warnings = messages.Count(d => d.Severity == DiagnosticSeverity.Warning);
-        PillText.Text = $"⛔ {errors}  ⚠ {warnings}";
-        UpdateMessagesTab(errors, warnings);
+        ShowProblems(errors, warnings);
+        MarkOperations(messages);
     }
 
     private string StockSummary(StockBox stock)
@@ -2059,7 +2061,7 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
 }
 
 /// <summary>A row of the operations list.</summary>
-internal sealed class OperationRow
+internal sealed class OperationRow : INotifyPropertyChanged
 {
     public OperationRow(Operation operation, ToolDefinition? tool, Rgb colour, double seconds, bool hidden, bool fromTable, bool inch, string wireRegister)
     {
@@ -2096,6 +2098,22 @@ internal sealed class OperationRow
             + $"Click: go to the tool change\nDouble click: show only this operation, or all again");
     }
 
+    public event PropertyChangedEventHandler? PropertyChanged;
+
+    /// <summary>The errors and warnings on the lines of the operation.</summary>
+    public UIElement? Problems { get; private set; }
+
+    private (int Errors, int Warnings) _problems;
+
+    public void Mark(int errors, int warnings)
+    {
+        if (_problems == (errors, warnings))
+            return;
+        _problems = (errors, warnings);
+        Problems = PageParts.Badges(errors, warnings);
+        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Problems)));
+    }
+
     public Operation Operation { get; }
 
     public SolidColorBrush Brush { get; }
@@ -2118,7 +2136,7 @@ internal sealed class OperationRow
 }
 
 /// <summary>A row of the messages list.</summary>
-internal sealed record DiagnosticRow(int Line, string Icon, string Message, DiagnosticKind Kind)
+internal sealed record DiagnosticRow(int Line, string Icon, string Message, DiagnosticKind Kind, DiagnosticSeverity Severity)
 {
     public DiagnosticRow(Diagnostic d)
         : this(d.Line, d.Severity switch
@@ -2126,7 +2144,7 @@ internal sealed record DiagnosticRow(int Line, string Icon, string Message, Diag
             DiagnosticSeverity.Error => "⛔",
             DiagnosticSeverity.Warning => "⚠",
             _ => "ℹ",
-        }, d.Text.Local, d.Kind)
+        }, d.Text.Local, d.Kind, d.Severity)
     {
     }
 
@@ -2139,5 +2157,12 @@ internal sealed record DiagnosticRow(int Line, string Icon, string Message, Diag
     };
 
     public string Icons => $"{Icon} {Category[0]}";
+
+    private static readonly Brush RedInk = PageParts.Brush(PageParts.Red), RedFill = PageParts.Brush("#33FF4D4D"),
+        AmberInk = PageParts.Brush(PageParts.Amber), AmberFill = PageParts.Brush("#24FFC04D"), Plain = PageParts.Brush("#B3F2F2F2");
+
+    public Brush Ink => Severity switch { DiagnosticSeverity.Error => RedInk, DiagnosticSeverity.Warning => AmberInk, _ => Plain };
+    public Brush Edge => Severity == DiagnosticSeverity.Info ? Brushes.Transparent : Ink;
+    public Brush Fill => Severity switch { DiagnosticSeverity.Error => RedFill, DiagnosticSeverity.Warning => AmberFill, _ => Brushes.Transparent };
     public int DisplayLine => Line + 1;
 }

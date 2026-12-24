@@ -5,6 +5,7 @@ using CutSight.Core.GCode;
 using CutSight.Core.Geometry;
 using CutSight.Core.Machining;
 using CutSight.Core.Parts;
+using CutSight.Core.Setup;
 using CutSight.Core.Toolpaths;
 
 namespace CutSight.App;
@@ -85,6 +86,13 @@ public partial class ViewerControl
         else if (_stock is not null && clamping.Vise?.Misplaced(_stock) is { } misplaced)
         {
             notes.Add(new Diagnostic(0, DiagnosticSeverity.Warning, misplaced));
+        }
+        if (CamFixture is { } placed && !ReferenceEquals(placed, Cam!.Fixture))
+            notes.Add(new Diagnostic(0, DiagnosticSeverity.Info, $"The fixtures from {Cam.Name} were moved with the sides of the stock, which is not the one of that folder.", DiagnosticKind.Assumption));
+        if (_fixture is not null && _stock is not null && !_toolpath.IsTurning && !_toolpath.IsWireEdm && !StockIsEstimated(_toolpath)
+            && FixtureFit.Overlap(_fixture, _stock) is > SetupReview.Touching and var deep)
+        {
+            notes.Add(new Diagnostic(0, DiagnosticSeverity.Warning, $"The stock stands {deep:0.##} mm in the fixture: one of them has a wrong size or place."));
         }
         _fixtureMessages = notes;
         ShowMessages();

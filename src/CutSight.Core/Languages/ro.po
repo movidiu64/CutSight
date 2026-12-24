@@ -1556,8 +1556,8 @@ msgstr "Diametrul firului nu este dat. Lățimea tăieturii este estimată din H
 msgid "The stock of the CUTSIGHT comment is used instead."
 msgstr "Se folosește semifabricatul din comentariul CUTSIGHT."
 
-msgid "It is far larger than what the program cuts, so the automatic stock goes around the cuts; Stock setup can show the whole blank."
-msgstr "Este mult mai mare decât ce taie programul, așa că semifabricatul automat se ia în jurul tăierilor; din setarea semifabricatului îl poți vedea întreg."
+msgid "It is far larger than what the program cuts, so the automatic stock goes around the cuts; Setup can show the whole blank."
+msgstr "Este mult mai mare decât ce taie programul, așa că semifabricatul automat se ia în jurul tăierilor; din Pregătire îl poți vedea întreg."
 
 msgid "The automatic stock takes it over."
 msgstr "Semifabricatul automat îl preia."
@@ -3623,11 +3623,11 @@ msgstr "Sculele față de universal și păpușa mobilă"
 msgid "Tool and holder against the fixture"
 msgstr "Scula și suportul față de dispozitiv"
 
-msgid "no chuck given (Stock setup)"
-msgstr "niciun universal dat (setarea semifabricatului)"
+msgid "no chuck given (Setup)"
+msgstr "niciun universal dat (Pregătire)"
 
-msgid "no fixture chosen (Stock setup)"
-msgstr "niciun dispozitiv ales (setarea semifabricatului)"
+msgid "no fixture chosen (Setup)"
+msgstr "niciun dispozitiv ales (Pregătire)"
 
 msgid "the fixture could not be used: see Messages"
 msgstr "dispozitivul nu a putut fi folosit: vezi Mesaje"
@@ -4507,6 +4507,12 @@ msgstr "menghină"
 
 msgid "Lower the jaws"
 msgstr "Coboară bacurile"
+
+msgid "The stock stands {0} in the fixture"
+msgstr "Semifabricatul intră {0} în prindere"
+
+msgid "One of them has a wrong size or place."
+msgstr "Unul dintre ele are mărimea sau locul greșit."
 
 msgid "clamp {0}"
 msgstr "brida {0}"
@@ -6018,6 +6024,12 @@ msgstr "Menghina nu se verifică: locul ei îl dă semifabricatul, iar acum nu e
 msgid "The vise is not checked: the top of its jaws, Z{0:0.###} mm, is not above the bottom of the stock, Z{1:0.###} mm."
 msgstr "Menghina nu se verifică: fața de sus a bacurilor, Z{0:0.###} mm, nu este deasupra feței de jos a semifabricatului, Z{1:0.###} mm."
 
+msgid "The fixtures from {0} were moved with the sides of the stock, which is not the one of that folder."
+msgstr "Dispozitivele din {0} au fost mutate odată cu laturile semifabricatului, care nu mai este cel din acel dosar."
+
+msgid "The stock stands {0:0.##} mm in the fixture: one of them has a wrong size or place."
+msgstr "Semifabricatul intră {0:0.##} mm în prindere: unul dintre ele are mărimea sau locul greșit."
+
 msgid "T{0}: the cutter touches the fixture."
 msgstr "T{0}: tăișul sculei atinge dispozitivul."
 
@@ -6373,8 +6385,8 @@ msgstr "Semifabricatul scris în program"
 msgid "The whole blank of the program ({0} × {1} × {2} {3})"
 msgstr "Tot semifabricatul din program ({0} × {1} × {2} {3})"
 
-msgid "CAM wrote the fixtures of this program in {0}. A vise or clamps applied here go into the program, and hold instead of them."
-msgstr "CAM a scris prinderile acestui program în {0}. O menghină sau bride aplicate aici intră în program și le iau locul."
+msgid "CAM wrote the fixtures of this program in {0}. They go with the sides of the stock. A vise or clamps applied here go into the program, and hold instead of them."
+msgstr "Dispozitivele acestui program le-a scris CAM-ul în {0}. Se mută odată cu laturile semifabricatului. O menghină sau bride aplicate aici intră în program și țin locul lor."
 
 msgid "No way was found that keeps it clear. Move it by hand, or change the program."
 msgstr "Nu s-a găsit un loc liber. Mută-o cu mâna, sau schimbă programul."
@@ -6523,8 +6535,8 @@ msgstr "Scoate din program comentariul CUTSIGHT al acestei scule"
 
 # ---- ViewerControl.Turned.cs
 
-msgid "Rapid checks use an estimated bar, Ø{0}, Z{1} to Z{2} {3}. Give the real one in Stock setup or in a comment, such as (CUTSIGHT STOCK D50 Z-100 Z1)."
-msgstr "Verificarea rapidelor folosește o bară estimată, Ø{0}, Z{1} până la Z{2} {3}. Dă bara reală în setarea semifabricatului sau într-un comentariu, de exemplu (CUTSIGHT STOCK D50 Z-100 Z1)."
+msgid "Rapid checks use an estimated bar, Ø{0}, Z{1} to Z{2} {3}. Give the real one in Setup or in a comment, such as (CUTSIGHT STOCK D50 Z-100 Z1)."
+msgstr "Verificarea rapidelor folosește o bară estimată, Ø{0}, Z{1} până la Z{2} {3}. Dă bara reală în Pregătire sau într-un comentariu, de exemplu (CUTSIGHT STOCK D50 Z-100 Z1)."
 
 msgid "{0} That is if X and Z rapid each at its own speed, as on most lathes; in a straight line this move is clear."
 msgstr "{0} Asta dacă X și Z merg în rapid fiecare cu viteza ei, ca la cele mai multe strunguri; în linie dreaptă mișcarea este liberă."
@@ -6814,8 +6826,8 @@ msgstr "Sculele: freze, plăcuțe cu suporturi, fire; salvate cu nume"
 msgid "Material removal: the block is cut as the tool runs; stopped, it shows the finished part (M)"
 msgstr "Îndepărtarea materialului: blocul se taie pe măsură ce merge scula; oprit, arată piesa finită (M)"
 
-msgid "Stock size, shape and resolution"
-msgstr "Mărimea, forma și precizia semifabricatului"
+msgid "Edit the stock, what holds it and the zero points"
+msgstr "Editează semifabricatul, prinderea și punctele de zero"
 
 msgid "Fit toolpath and visible stock (F)\nFit stock (Shift+F or Shift+click)"
 msgstr "Încadrează traseul și semifabricatul (F)\nÎncadrează semifabricatul (Shift+F sau Shift+clic)"
@@ -7131,11 +7143,11 @@ msgstr "Un STL este o piesă, un semifabricat sau un dispozitiv: încarcă-l din
 msgid "CutSight"
 msgstr "CutSight"
 
-msgid "Manual stock unavailable. Check Stock setup. Material removal and stock collisions were not evaluated."
-msgstr "Semifabricatul dat manual nu poate fi folosit. Verifică setarea semifabricatului. Îndepărtarea materialului și coliziunile cu semifabricatul nu au fost calculate."
+msgid "Manual stock unavailable. Check Setup. Material removal and stock collisions were not evaluated."
+msgstr "Semifabricatul dat manual nu poate fi folosit. Verifică în Pregătire. Îndepărtarea materialului și coliziunile cu semifabricatul nu au fost calculate."
 
-msgid "Rapid checks use estimated stock with top Z{0} {1}. Verify the actual blank in Stock setup."
-msgstr "Verificarea mișcărilor rapide folosește un semifabricat estimat, cu partea de sus la Z{0} {1}. Verifică semifabricatul real în setarea semifabricatului."
+msgid "Rapid checks use estimated stock with top Z{0} {1}. Verify the actual blank in Setup."
+msgstr "Verificarea mișcărilor rapide folosește un semifabricat estimat, cu partea de sus la Z{0} {1}. Verifică semifabricatul real în Pregătire."
 
 msgid "{0} That is if X, Y and Z rapid each at its own speed; in a straight line this move is clear. Machines tells CutSight how yours does it."
 msgstr "{0} Asta dacă în rapid X, Y și Z merg fiecare cu viteza ei; în linie dreaptă mișcarea este liberă. Alege în Mașini cum face mașina ta."

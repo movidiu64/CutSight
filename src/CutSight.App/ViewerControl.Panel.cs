@@ -1,5 +1,7 @@
 using System.Windows;
 using System.Windows.Controls;
+using CutSight.Core.GCode;
+using CutSight.Core.Toolpaths;
 
 namespace CutSight.App;
 
@@ -85,9 +87,42 @@ public partial class ViewerControl
         ViewHost.Focus();
     }
 
-    /// <summary>The Messages tab tells how many errors and warnings there are.</summary>
-    private void UpdateMessagesTab(int errors, int warnings)
+    /// <summary>Red with errors, amber with warnings: on the button of the bar and on the tab of the messages.</summary>
+    private void ShowProblems(int errors, int warnings)
     {
-        MessagesTab.Content = T("Messages") + (errors > 0 ? $"  ⛔ {errors}" : "") + (warnings > 0 ? $"  ⚠ {warnings}" : "");
+        bool none = errors + warnings == 0;
+        string colour = errors > 0 ? PageParts.Red : PageParts.Amber;
+        PillGlyph.Text = errors > 0 ? "\uE783" : none ? "\uE946" : "\uE7BA";
+        PillText.Content = (UIElement?)PageParts.Badges(errors, warnings) ?? new TextBlock { Text = T("Messages"), Style = (Style)FindResource("BarCaption") };
+        foreach (string key in new[] { "BarChecked", "BarCheckedBorder" })
+            InfoToggle.Resources.Remove(key);
+        if (none)
+        {
+            PillGlyph.ClearValue(TextBlock.ForegroundProperty);
+            InfoToggle.ClearValue(BackgroundProperty);
+            InfoToggle.ClearValue(BorderBrushProperty);
+        }
+        else
+        {
+            var brush = PageParts.Brush(colour);
+            PillGlyph.Foreground = brush;
+            InfoToggle.Resources["BarChecked"] = PageParts.Brush(errors > 0 ? "#66E5484D" : "#4DFFB020");
+            InfoToggle.Resources["BarCheckedBorder"] = brush;
+            InfoToggle.Background = PageParts.Brush(errors > 0 ? "#38E5484D" : "#24FFB020");
+            InfoToggle.BorderBrush = PageParts.Brush(errors > 0 ? "#99FF6B6B" : "#80FFC04D");
+        }
+        MessagesBadges.Content = PageParts.Badges(errors, warnings);
+    }
+
+    /// <summary>Each operation shows the errors and warnings of its own lines.</summary>
+    private void MarkOperations(IReadOnlyList<Diagnostic> messages)
+    {
+        if (OperationsList.ItemsSource is not List<OperationRow> rows || rows.Count != _toolpath.Operations.Count)
+            return;
+        var spans = Enumerable.Range(0, rows.Count).Select(i => Operation.LinesOf(_toolpath.Operations, i, _toolpath.ProgrammedMoves)).ToList();
+        var problems = messages.Where(m => m.Line > 0 && m.Severity != DiagnosticSeverity.Info)
+            .Select(m => (At: spans.FindIndex(s => m.Line >= s.First && m.Line <= s.Last), IsError: m.Severity == DiagnosticSeverity.Error)).ToLookup(m => m.At, m => m.IsError);
+        for (int i = 0; i < rows.Count; i++)
+            rows[i].Mark(problems[i].Count(e => e), problems[i].Count(e => !e));
     }
 }

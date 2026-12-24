@@ -5,6 +5,7 @@ using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
+using CutSight.Core.GCode;
 using CutSight.Core.Geometry;
 using CutSight.Core.Machining;
 using CutSight.Core.Setup;
@@ -165,6 +166,17 @@ public partial class ViewerControl
             ShowContacts();
             await Save(SimBar, "time-bar-hits");
             await Save(InfoPanel, "panel-hits");
+            // An error and a warning have to be seen at once, everywhere they are told.
+            var (before, page) = (_fixtureMessages, _page);
+            var (first, last) = (_toolpath.Moves[middle], _toolpath.Moves[^1]);
+            _fixtureMessages = [new Diagnostic(first.Line, DiagnosticSeverity.Error, $"T{first.Tool}: the holder runs into the fixture, {2.5:0.##} mm deep."),
+                new Diagnostic(last.Line, DiagnosticSeverity.Warning, $"T{last.Tool}: the holder passes only {0.4:0.0#} mm from the fixture.")];
+            ShowMessages();
+            ShowPage(PanelPage.Messages);
+            await Save(this, "problems");
+            _fixtureMessages = before;
+            ShowMessages();
+            ShowPage(page);
             _fixtureContacts = [];
             ShowContacts();
         }
@@ -288,6 +300,16 @@ public partial class ViewerControl
         OpenShop(ShopPage.Tools, Cam.Tools.Keys.Max());
         await Picture(_shop, "card-tools-cam");
         _shopWindow?.Close();
+
+        // Wider at the front: the jaw there goes along, the one at the back stays.
+        OpenSetup(SetupStep.Stock);
+        var (own, made) = (Cam.Stock!, Cam.Fixture!.Bounds);
+        _setup.Use(_setup.Draft!.WithStock(StockSource.Block, own with { Min = own.Min - new Vec3(0, 14, 0) }));
+        await Reviewed();
+        Check(_review?.Mesh is { } moved && Math.Abs(moved.Bounds.Min.Y - made.Min.Y + 14) < 1e-6 && Math.Abs(moved.Bounds.Max.Y - made.Max.Y) < 1e-6, "the jaw does not go with the stock");
+        Check(!_review!.FixtureNotes.Any(n => n.State == NoteState.Error), "the stock stands in the jaws");
+        await Picture(this, "setup-wider-cam");
+        CloseSide();
 
         // Another stock typed in goes into the program, whose comment wins; the rest of the folder stays.
         bool writes = _settings.WriteInProgram;

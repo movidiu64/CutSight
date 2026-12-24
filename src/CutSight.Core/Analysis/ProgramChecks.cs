@@ -260,7 +260,7 @@ public static class ProgramChecks
     {
         LocalText name = toolpath.IsTurning ? "Tools against the chuck and the tailstock" : "Tool and holder against the fixture";
         if (!input.FixtureChosen)
-            return new(name, CheckState.NotChecked, toolpath.IsTurning ? "no chuck given (Stock setup)" : "no fixture chosen (Stock setup)");
+            return new(name, CheckState.NotChecked, toolpath.IsTurning ? "no chuck given (Setup)" : "no fixture chosen (Setup)");
         if (input.FixtureRunning)
             return new(name, CheckState.Running);
         if (input.FixtureHits is not { } hits)

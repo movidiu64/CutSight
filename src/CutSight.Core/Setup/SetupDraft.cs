@@ -33,9 +33,25 @@ public sealed record SetupDraft(StockSource Source, StockBox? Stock)
 
     public SimpleFixture Fixture => new(Vise, [.. Clamps.SelectMany(c => c.Pieces)]) { Chuck = Chuck, Tailstock = Tailstock };
 
-    /// <summary>Another stock; the strap clamps stay on its edges.</summary>
-    public SetupDraft WithStock(StockSource source, StockBox? stock) =>
-        this with { Source = source, Stock = stock, Clamps = stock is null || stock == Stock ? Clamps : [.. Clamps.Select(c => c.On(stock))] };
+    /// <summary>Another stock; what holds it goes with its sides, and with the bottom that it stands on.</summary>
+    public SetupDraft WithStock(StockSource source, StockBox? stock)
+    {
+        var next = this with { Source = source, Stock = stock };
+        if (stock is null || Stock is not { } from || stock == from)
+            return next;
+        return next with
+        {
+            Vise = Vise is null ? null : FollowedBy(Vise, from, stock),
+            Clamps = [.. Clamps.Select(c => c.On(stock, from))],
+        };
+    }
+
+    /// <summary>The jaws are put at the sides by the stock itself; they hold as much of its height as before.</summary>
+    private static Vise FollowedBy(Vise vise, StockBox from, StockBox to)
+    {
+        double low = vise.AlongX ? to.Min.Y - from.Min.Y : to.Min.X - from.Min.X, high = vise.AlongX ? to.Max.Y - from.Max.Y : to.Max.X - from.Max.X;
+        return vise with { Top = vise.Top + to.Min.Z - from.Min.Z, Centre = vise.Centre is double centre && Math.Abs(low - high) < 1e-9 ? centre + low : vise.Centre };
+    }
 
     public SetupDraft WithClamp(int index, ClampItem item) => this with { Clamps = [.. Clamps.Select((c, i) => i == index ? item : c)] };
 

@@ -32,6 +32,27 @@ internal static class PageParts
         Stroke = Brush("#D5E4F5"), Fill = Brush("#1F9FCFFF"),
     };
 
+    public const string Red = "#FF6B6B", Amber = "#FFC04D";
+
+    /// <summary>How many errors (red) and warnings (amber) there are, to be seen at once; null when there are none.</summary>
+    public static Panel? Badges(int errors, int warnings)
+    {
+        if (errors + warnings == 0)
+            return null;
+        var row = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
+        if (errors > 0)
+            row.Children.Add(Badge("⛔", errors, "#D9363E", "#FFFFFF"));
+        if (warnings > 0)
+            row.Children.Add(Badge("⚠", warnings, Amber, "#1B1405"));
+        return row;
+
+        static Border Badge(string sign, int count, string fill, string ink) => new()
+        {
+            Background = Brush(fill), CornerRadius = new CornerRadius(7), Padding = new Thickness(6, 0, 6, 1), Margin = new Thickness(1, 1, 1, 0),
+            Child = new TextBlock { Text = $"{sign} {count}", FontSize = 10.5, FontWeight = FontWeights.Bold, Foreground = Brush(ink) },
+        };
+    }
+
     public static TextBlock Text(string text, double size = 12, double opacity = 1) => new() { Text = text, FontSize = size, Opacity = opacity, TextWrapping = TextWrapping.Wrap };
 
     public static TextBlock Tip(string text) => new() { Text = text, FontSize = 11, Opacity = 0.65, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 5, 0, 5) };

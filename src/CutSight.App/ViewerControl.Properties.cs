@@ -123,7 +123,7 @@ public partial class ViewerControl
     private void UpdateNextStep()
     {
         int errors = _steps.Count(s => s.Kind == StepKind.Error), open = OpenSteps().Count(s => s.Kind is not (StepKind.Error or StepKind.Run));
-        InfoPillText.Text = errors > 0 ? $"⛔ {errors}" : open > 0 ? $"◇ {open}" : "✓";
+        InfoPillText.Content = errors > 0 ? PageParts.Badges(errors, 0) : open > 0 ? $"◇ {open}" : "✓";
         InfoPill.ToolTip = (errors > 0 ? T($"{errors} {errors:error|errors}") : open > 0 ? T($"{open} {open:thing|things} to fill in") : T("Nothing to fill in")) + Environment.NewLine + T("Show the panel (I)");
         // The messages have the errors in their list, with all the rest; a page where something is set has its own buttons.
         if (Shown() is not { } step || (_side != SidePageKind.None && _page == PanelPage.Properties) || (step.Kind == StepKind.Error && _page == PanelPage.Messages))

@@ -84,8 +84,8 @@
                         </Grid>
                         <ControlTemplate.Triggers>
                             <Trigger Property="ToggleButton.IsChecked" Value="True">
-                                <Setter TargetName="Bg" Property="Background" Value="{StaticResource BarChecked}" />
-                                <Setter TargetName="Bg" Property="BorderBrush" Value="{StaticResource BarCheckedBorder}" />
+                                <Setter TargetName="Bg" Property="Background" Value="{DynamicResource BarChecked}" />
+                                <Setter TargetName="Bg" Property="BorderBrush" Value="{DynamicResource BarCheckedBorder}" />
                             </Trigger>
                             <Trigger Property="IsMouseOver" Value="True">
                                 <Trigger.EnterActions>
@@ -116,11 +116,6 @@
         </Style>
         <Style x:Key="BarButton" TargetType="Button" BasedOn="{StaticResource BarButtonBase}" />
         <Style x:Key="BarToggle" TargetType="ToggleButton" BasedOn="{StaticResource BarButtonBase}" />
-        <Style x:Key="BarSmallToggle" TargetType="ToggleButton" BasedOn="{StaticResource BarButtonBase}">
-            <Setter Property="MinWidth" Value="0" />
-            <Setter Property="Padding" Value="3,4" />
-            <Setter Property="Margin" Value="-2,0,2,0" />
-        </Style>
         <Style x:Key="BarCaption" TargetType="TextBlock">
             <Setter Property="FontSize" Value="10.5" />
             <Setter Property="Opacity" Value="0.85" />
@@ -171,17 +166,17 @@
                 <Setter.Value>
                     <ControlTemplate TargetType="RadioButton">
                         <Border x:Name="Frame" Background="Transparent" BorderBrush="Transparent" BorderThickness="0,0,0,2" Padding="7,4,7,5">
-                            <ContentPresenter x:Name="Text" TextElement.FontSize="12" Opacity="0.7" />
+                            <ContentPresenter x:Name="Text" TextElement.FontSize="12" TextElement.Foreground="#B3F2F2F2" />
                         </Border>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="Text" Property="Opacity" Value="1" />
+                                <Setter TargetName="Text" Property="TextElement.Foreground" Value="#F2F2F2" />
                             </Trigger>
                             <Trigger Property="IsKeyboardFocused" Value="True">
                                 <Setter TargetName="Frame" Property="Background" Value="#26FFFFFF" />
                             </Trigger>
                             <Trigger Property="IsChecked" Value="True">
-                                <Setter TargetName="Text" Property="Opacity" Value="1" />
+                                <Setter TargetName="Text" Property="TextElement.Foreground" Value="#F2F2F2" />
                                 <Setter TargetName="Frame" Property="BorderBrush" Value="#4FC3F7" />
                             </Trigger>
                         </ControlTemplate.Triggers>
@@ -401,8 +396,11 @@
                                 <TextBlock Text="{l:T 'Stock'}" Style="{StaticResource BarCaption}" />
                             </StackPanel>
                         </ToggleButton>
-                        <ToggleButton x:Name="StockSetupButton" Style="{StaticResource BarSmallToggle}" Click="StockSetup_Click" ToolTip="{l:T 'Stock size, shape and resolution'}">
-                            <TextBlock Text="&#xE70D;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="9" VerticalAlignment="Top" Margin="0,4,0,0" />
+                        <ToggleButton x:Name="StockSetupButton" Style="{StaticResource BarToggle}" Click="StockSetup_Click" ToolTip="{l:T 'Edit the stock, what holds it and the zero points'}">
+                            <StackPanel>
+                                <Path Style="{StaticResource BarIcon}" Data="M1,3 L4.5,3 L4.5,11.5 L1,11.5 Z M15,3 L11.5,3 L11.5,11.5 L15,11.5 Z M4.5,5.5 L11.5,5.5 L11.5,11.5 L4.5,11.5 Z M0.5,14 L15.5,14" Fill="#33A0A8B8" />
+                                <TextBlock Text="{l:T 'Setup'}" Style="{StaticResource BarCaption}" />
+                            </StackPanel>
                         </ToggleButton>
                         <Rectangle Style="{StaticResource BarDivider}" />
                         <Button Style="{StaticResource BarButton}" Click="Fit_Click" ToolTip="{l:T 'Fit toolpath and visible stock (F)&#10;Fit stock (Shift+F or Shift+click)'}">
@@ -461,8 +459,8 @@
                         <ToggleButton x:Name="InfoToggle" Style="{StaticResource BarToggle}" Click="Pill_Click"
                                       ToolTip="{l:T 'The messages (errors and warnings); again to hide the panel (I hides or shows it)'}">
                             <StackPanel>
-                                <TextBlock Text="&#xE946;" Style="{StaticResource BarGlyph}" />
-                                <TextBlock x:Name="PillText" Text="⛔ 0  ⚠ 0" Style="{StaticResource BarCaption}" />
+                                <TextBlock x:Name="PillGlyph" Text="&#xE946;" Style="{StaticResource BarGlyph}" />
+                                <ContentControl x:Name="PillText" Focusable="False" HorizontalAlignment="Center" MinHeight="16" />
                             </StackPanel>
                         </ToggleButton>
                         <ToggleButton x:Name="OnTopToggle" Style="{StaticResource BarToggle}" Click="OnTop_Click" Visibility="Collapsed"
@@ -580,7 +578,7 @@
                     </Button.Template>
                     <StackPanel Orientation="Horizontal">
                         <TextBlock Text="&#xE76B;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="10" VerticalAlignment="Center" Margin="0,0,7,0" />
-                        <TextBlock x:Name="InfoPillText" FontSize="12" />
+                        <ContentControl x:Name="InfoPillText" FontSize="12" Focusable="False" />
                     </StackPanel>
                 </Button>
                 <!-- The panel on the right floats over the view and follows what you do: the operation that is chosen, the program, its messages,
@@ -609,7 +607,26 @@
                                 <RadioButton x:Name="InfoTab" Style="{StaticResource SideTab}" GroupName="PanelPage" Tag="Info"
                                              Content="{l:T 'Program'}" Click="PanelTab_Click" />
                                 <RadioButton x:Name="MessagesTab" Style="{StaticResource SideTab}" GroupName="PanelPage" Tag="Messages"
-                                             Content="{l:T 'Messages'}" Click="PanelTab_Click" />
+                                             AutomationProperties.Name="{l:T 'Messages'}" Click="PanelTab_Click">
+                                    <StackPanel Orientation="Horizontal">
+                                        <TextBlock Text="{l:T 'Messages'}">
+                                            <TextBlock.Style>
+                                                <Style TargetType="TextBlock">
+                                                    <Setter Property="Opacity" Value="0.7" />
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding IsChecked, ElementName=MessagesTab}" Value="True">
+                                                            <Setter Property="Opacity" Value="1" />
+                                                        </DataTrigger>
+                                                        <DataTrigger Binding="{Binding IsMouseOver, ElementName=MessagesTab}" Value="True">
+                                                            <Setter Property="Opacity" Value="1" />
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </TextBlock.Style>
+                                        </TextBlock>
+                                        <ContentControl x:Name="MessagesBadges" Focusable="False" Margin="4,0,0,0" />
+                                    </StackPanel>
+                                </RadioButton>
                                 <RadioButton x:Name="MeasureTab" Style="{StaticResource SideTab}" GroupName="PanelPage" Tag="Measure"
                                              Content="{l:T 'Measure'}" Click="PanelTab_Click" />
                                 <RadioButton x:Name="WireTab" Style="{StaticResource SideTab}" GroupName="PanelPage" Tag="Wire"
@@ -680,7 +697,7 @@
                                 <!-- Not synchronized: a list with a view of its own would choose its first message by itself, and choosing one
                                      moves the caret in Notepad++. -->
                                 <ListBox x:Name="DiagnosticsList" Grid.Row="1" Margin="6,0,6,0" Background="Transparent" BorderThickness="0"
-                                         IsSynchronizedWithCurrentItem="False"
+                                         IsSynchronizedWithCurrentItem="False" HorizontalContentAlignment="Stretch"
                                          ScrollViewer.HorizontalScrollBarVisibility="Disabled" SelectionChanged="Diagnostics_SelectionChanged">
                                     <ListBox.GroupStyle>
                                         <GroupStyle>
@@ -696,17 +713,19 @@
                                     </ListBox.GroupStyle>
                                     <ListBox.ItemTemplate>
                                         <DataTemplate>
+                                            <Border Background="{Binding Fill}" BorderBrush="{Binding Edge}" BorderThickness="3,0,0,0" CornerRadius="3" Padding="6,3,4,3">
                                             <Grid>
                                                 <Grid.ColumnDefinitions>
                                                     <ColumnDefinition Width="38" />
                                                     <ColumnDefinition Width="44" />
                                                     <ColumnDefinition Width="*" />
                                                 </Grid.ColumnDefinitions>
-                                                <TextBlock Text="{Binding Icons}" ToolTip="{Binding Category}" FontSize="12" />
+                                                <TextBlock Text="{Binding Icons}" ToolTip="{Binding Category}" FontSize="12" Foreground="{Binding Ink}" />
                                                 <TextBlock Grid.Column="1" Text="{Binding DisplayLine, StringFormat=L{0}}" FontSize="12"
                                                            FontFamily="Consolas" Opacity="0.7" />
                                                 <TextBlock Grid.Column="2" Text="{Binding Message}" FontSize="12" TextWrapping="Wrap" />
                                             </Grid>
+                                            </Border>
                                         </DataTemplate>
                                     </ListBox.ItemTemplate>
                                 </ListBox>
@@ -994,8 +1013,10 @@
                                             <TextBlock Text="{Binding Title}" FontSize="12" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
                                             <TextBlock Text="{Binding Detail}" FontSize="11" Opacity="0.7" TextTrimming="CharacterEllipsis" />
                                         </StackPanel>
-                                        <TextBlock Grid.Column="3" Text="{Binding Time}" FontSize="11" FontFamily="Consolas"
-                                                   Opacity="0.7" VerticalAlignment="Top" Margin="6,1,2,0" />
+                                        <StackPanel Grid.Column="3" Margin="6,1,2,0">
+                                            <TextBlock Text="{Binding Time}" FontSize="11" FontFamily="Consolas" Opacity="0.7" HorizontalAlignment="Right" />
+                                            <ContentControl Content="{Binding Problems}" Focusable="False" HorizontalAlignment="Right" />
+                                        </StackPanel>
                                         <Button Grid.Column="4" Content="&#xE70F;" Click="OperationEdit_Click" Tag="{Binding}"
                                                 FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="11" Padding="3" MinWidth="0"
                                                 Background="Transparent" BorderThickness="0" VerticalAlignment="Center" Opacity="0.75"

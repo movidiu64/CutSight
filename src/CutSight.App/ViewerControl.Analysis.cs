@@ -77,7 +77,7 @@ public partial class ViewerControl
         // The program's, stock and fixture messages stay; the report adds only its findings.
         // The error / warning totals stay unfiltered.
         IReadOnlyList<Diagnostic> source = _report is null ? messages : [.. messages, .. _report.Findings];
-        var rows = source.Where(d => IncludesKind(d.Kind)).Select(d => new DiagnosticRow(d)).ToList();
+        var rows = source.Where(d => IncludesKind(d.Kind)).OrderBy(d => d.Severity switch { DiagnosticSeverity.Error => 0, DiagnosticSeverity.Warning => 1, _ => 2 }).Select(d => new DiagnosticRow(d)).ToList();
         var view = new ListCollectionView(rows);
         if (_report is not null)
             view.GroupDescriptions.Add(new PropertyGroupDescription(nameof(DiagnosticRow.Category)));
