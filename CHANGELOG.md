@@ -10,6 +10,9 @@ a new major version may need changes on your side, minor versions add features, 
   - The models are read by [solidcore](https://github.com/tangency-labs/solidcraft), the open-source 3D kernel of SolidCraft (Apache License 2.0), in a small program of its own, `cutsight-step.exe`, beside the viewer. Its licences are in `cutsight-step-licences.txt`. It makes the ZIPs about 17 MB larger.
   - `samples/guide-plate.step` is the finished part of `samples/guide-plate.nc`.
 
+### Changed
+- **Compare** belongs to the program it was started for. In another tab of Notepad++ it is off, or shows what that program is compared with, and it is there again when you come back.
+
 ## [0.7.0] - 2026-12-24
 
 Turning: lathe programs for Fanuc and Haas, with driven tools, inserts and holders, chuck and tailstock. A new interface: a panel on the right

@@ -1092,6 +1092,7 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
             ClearMeasure(); // points picked on another part
         }
         _piecesApplied.Clear();
+        string? before = _path;
         _path = path;
         UpdateControlMenu();
         FindPasses();
@@ -1136,13 +1137,15 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
         // A caret message can arrive while a new document is being interpreted.
         // Refresh both the highlighted path and the readout from this same result.
         HighlightLine(_highlightLine, fromEditor: true);
-        TakePartOfCam(newFile || tooLarge);
         if (newFile || tooLarge)
         {
             if (_side is SidePageKind.Setup or SidePageKind.Templates || tooLarge)
                 CloseSide();
             Array.Clear(_sectionAt);
         }
+        if (newFile)
+            SwitchComparison(before, path);
+        TakePartOfCam(newFile || tooLarge);
         RecomputeStock(); // also shows the summary and messages
         CheckFixture(); // the vise stands at the new stock
         FollowSetup(newFile || tooLarge);

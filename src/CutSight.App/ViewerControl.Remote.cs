@@ -510,10 +510,13 @@ public partial class ViewerControl
             }
             else
             {
+                string? program = _path;
                 try
                 {
                     if (await PrepareModel(path) is not { } problems)
                         return RemoteAnswer.Fail("The person stopped reading the part.");
+                    if (!SamePath(program, _path))
+                        return RemoteAnswer.Fail("Another program was opened while the part was read. Try again.");
                     LoadPart(path, problems);
                 }
                 catch (Exception ex) when (IsReadError(ex))
