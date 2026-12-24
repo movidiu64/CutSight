@@ -52,7 +52,6 @@ public partial class ViewerControl
     {
         // The programmed path is what gets measured: show it while measuring, then put back the path shown before.
         bool program = MeasuringProgram;
-        PathCentreItem.IsEnabled = !program; // the profiles of a wire cut can still be chosen
         if (program)
             _pathBeforeMeasure ??= _renderer.Mode;
         var mode = program ? PathMode.Programmed : _pathBeforeMeasure ?? _renderer.Mode;
@@ -61,7 +60,6 @@ public partial class ViewerControl
         if (mode != _renderer.Mode)
         {
             _renderer.Mode = mode;
-            UpdatePathMenu();
             RebuildPath();
         }
 
@@ -79,9 +77,17 @@ public partial class ViewerControl
     /// <summary>Right click or Esc in a tool: first clear what was picked, then leave the tool. False if no tool is on.</summary>
     private bool CancelTool()
     {
-        if (EditCard.IsOpen)
+        if (_pull is { } pull)
         {
-            EditCard.Close();
+            _pull = null;
+            pull.Handle.Pull(pull.Handle.Start); // back to where it was
+            return true;
+        }
+        if (SetupIsOpen && _setup.StopAdding())
+            return true;
+        if (_side is SidePageKind.Edit or SidePageKind.Templates)
+        {
+            CloseSide();
             return true;
         }
         if (MeasureButton.IsChecked == true)

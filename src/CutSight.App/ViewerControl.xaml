@@ -84,8 +84,8 @@
                         </Grid>
                         <ControlTemplate.Triggers>
                             <Trigger Property="ToggleButton.IsChecked" Value="True">
-                                <Setter TargetName="Bg" Property="Background" Value="{StaticResource BarChecked}" />
-                                <Setter TargetName="Bg" Property="BorderBrush" Value="{StaticResource BarCheckedBorder}" />
+                                <Setter TargetName="Bg" Property="Background" Value="{DynamicResource BarChecked}" />
+                                <Setter TargetName="Bg" Property="BorderBrush" Value="{DynamicResource BarCheckedBorder}" />
                             </Trigger>
                             <Trigger Property="IsMouseOver" Value="True">
                                 <Trigger.EnterActions>
@@ -116,11 +116,6 @@
         </Style>
         <Style x:Key="BarButton" TargetType="Button" BasedOn="{StaticResource BarButtonBase}" />
         <Style x:Key="BarToggle" TargetType="ToggleButton" BasedOn="{StaticResource BarButtonBase}" />
-        <Style x:Key="BarSmallToggle" TargetType="ToggleButton" BasedOn="{StaticResource BarButtonBase}">
-            <Setter Property="MinWidth" Value="0" />
-            <Setter Property="Padding" Value="3,4" />
-            <Setter Property="Margin" Value="-2,0,2,0" />
-        </Style>
         <Style x:Key="BarCaption" TargetType="TextBlock">
             <Setter Property="FontSize" Value="10.5" />
             <Setter Property="Opacity" Value="0.85" />
@@ -158,6 +153,37 @@
         <!-- Cube outline for the view buttons; each view fills one face. -->
         <Geometry x:Key="CubeOutline">M8,1 L15,4.5 L15,11.5 L8,15 L1,11.5 L1,4.5 Z M1,4.5 L8,8 L15,4.5 M8,8 L8,15</Geometry>
         <!-- The tabs of the panel on the right: small chips. -->
+        <!-- The box of the next step: blue, or red for an error. -->
+        <SolidColorBrush x:Key="NextFill" Color="#264FC3F7" />
+        <SolidColorBrush x:Key="NextEdge" Color="#664FC3F7" />
+        <SolidColorBrush x:Key="ErrorFill" Color="#26FF6B6B" />
+        <SolidColorBrush x:Key="ErrorEdge" Color="#99FF6B6B" />
+        <!-- The tabs of the panel on the right, underlined; PanelTab is a chip inside a page. -->
+        <Style x:Key="SideTab" TargetType="RadioButton">
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Foreground" Value="#F2F2F2" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="RadioButton">
+                        <Border x:Name="Frame" Background="Transparent" BorderBrush="Transparent" BorderThickness="0,0,0,2" Padding="7,4,7,5">
+                            <ContentPresenter x:Name="Text" TextElement.FontSize="12" TextElement.Foreground="#B3F2F2F2" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Text" Property="TextElement.Foreground" Value="#F2F2F2" />
+                            </Trigger>
+                            <Trigger Property="IsKeyboardFocused" Value="True">
+                                <Setter TargetName="Frame" Property="Background" Value="#26FFFFFF" />
+                            </Trigger>
+                            <Trigger Property="IsChecked" Value="True">
+                                <Setter TargetName="Text" Property="TextElement.Foreground" Value="#F2F2F2" />
+                                <Setter TargetName="Frame" Property="BorderBrush" Value="#4FC3F7" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
         <Style x:Key="PanelTab" TargetType="RadioButton">
             <Setter Property="Margin" Value="0,0,4,2" />
             <Setter Property="Cursor" Value="Hand" />
@@ -205,20 +231,6 @@
         </StatusBar>
 
         <DockPanel>
-            <Border x:Name="SectionBar" DockPanel.Dock="Bottom" Background="#262A33" Padding="8,4" Visibility="Collapsed">
-                <DockPanel>
-                    <ComboBox x:Name="SectionAxis" SelectedIndex="0" Width="62" SelectionChanged="SectionChanged"
-                              ToolTip="{l:T 'Section axis'}">
-                        <ComboBoxItem Content="X" />
-                        <ComboBoxItem Content="Y" />
-                        <ComboBoxItem Content="Z" />
-                    </ComboBox>
-                    <CheckBox x:Name="SectionReverse" Content="{l:T 'Flip'}" Margin="8,0" Click="SectionChanged" VerticalAlignment="Center" />
-                    <TextBlock x:Name="SectionValue" DockPanel.Dock="Right" MinWidth="84" FontFamily="Consolas" VerticalAlignment="Center" />
-                    <Slider x:Name="SectionPosition" Minimum="0" Maximum="1" Value="0.5" SmallChange="0.005" LargeChange="0.05"
-                            IsMoveToPointEnabled="True" ValueChanged="SectionChanged" Margin="6,0,12,0" VerticalAlignment="Center" />
-                </DockPanel>
-            </Border>
             <!-- Simulation: the tool runs along the path. -->
             <Border x:Name="SimBar" DockPanel.Dock="Bottom" Background="#262A33" Padding="6,4">
                 <DockPanel>
@@ -276,6 +288,8 @@
                         <gl:GLWpfControl x:Name="View" Render="View_Render" />
                         <!-- Measuring: the hovered element, snaps and dimensions, drawn over the 3D view. -->
                         <Canvas x:Name="MeasureOverlay" IsHitTestVisible="False" ClipToBounds="True" />
+                        <!-- Arrows to pull and sizes, while something is set on a page of the panel. -->
+                        <local:HandleLayer x:Name="HandleOverlay" IsHitTestVisible="False" ClipToBounds="True" />
                     </Grid>
                 </Border>
 
@@ -382,8 +396,11 @@
                                 <TextBlock Text="{l:T 'Stock'}" Style="{StaticResource BarCaption}" />
                             </StackPanel>
                         </ToggleButton>
-                        <ToggleButton x:Name="StockSetupButton" Style="{StaticResource BarSmallToggle}" Checked="StockSetup_Opened" ToolTip="{l:T 'Stock size, shape and resolution'}">
-                            <TextBlock Text="&#xE70D;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="9" VerticalAlignment="Top" Margin="0,4,0,0" />
+                        <ToggleButton x:Name="StockSetupButton" Style="{StaticResource BarToggle}" Click="StockSetup_Click" ToolTip="{l:T 'Edit the stock, what holds it and the zero points'}">
+                            <StackPanel>
+                                <Path Style="{StaticResource BarIcon}" Data="M1,3 L4.5,3 L4.5,11.5 L1,11.5 Z M15,3 L11.5,3 L11.5,11.5 L15,11.5 Z M4.5,5.5 L11.5,5.5 L11.5,11.5 L4.5,11.5 Z M0.5,14 L15.5,14" Fill="#33A0A8B8" />
+                                <TextBlock Text="{l:T 'Setup'}" Style="{StaticResource BarCaption}" />
+                            </StackPanel>
                         </ToggleButton>
                         <Rectangle Style="{StaticResource BarDivider}" />
                         <Button Style="{StaticResource BarButton}" Click="Fit_Click" ToolTip="{l:T 'Fit toolpath and visible stock (F)&#10;Fit stock (Shift+F or Shift+click)'}">
@@ -392,44 +409,13 @@
                                 <TextBlock Text="{l:T 'Fit'}" Style="{StaticResource BarCaption}" />
                             </StackPanel>
                         </Button>
-                        <Button x:Name="DisplayMenuButton" Style="{StaticResource BarButton}" Click="BarMenu_Click" ToolTip="{l:T 'What the lines show, their colours, the tool'}">
-                            <Button.ContextMenu>
-                                <ContextMenu Style="{StaticResource BarMenuStyle}">
-                                    <MenuItem Style="{StaticResource BarMenuHeader}" Header="{l:T 'Path'}" />
-                                    <MenuItem x:Name="PathProgrammedItem" Style="{StaticResource BarMenuItem}" Header="{l:T 'As programmed'}" local:BarMenu.Icon="{StaticResource IconContour}" local:BarMenu.Detail="{l:T 'The lines show the G-code'}" IsCheckable="True" StaysOpenOnClick="True" Tag="Programmed" Click="PathMenuItem_Click" />
-                                    <MenuItem x:Name="PathCentreItem" Style="{StaticResource BarMenuItem}" Header="{l:T 'Centre of the tool or wire'}" local:BarMenu.Icon="{StaticResource IconToolCentre}" local:BarMenu.Detail="{l:T 'The lines show where it goes'}" IsCheckable="True" StaysOpenOnClick="True" Tag="ToolCentre" Click="PathMenuItem_Click" />
-                                    <Separator Style="{StaticResource BarMenuSeparator}" x:Name="FacesSeparator" Visibility="Collapsed" />
-                                    <MenuItem x:Name="FacesBothItem" Style="{StaticResource BarMenuItem}" Header="{l:T 'Upper and lower profile'}" local:BarMenu.Icon="{StaticResource IconFacesBoth}" IsCheckable="True" StaysOpenOnClick="True" Tag="Both" Click="Faces_Click" Visibility="Collapsed" />
-                                    <MenuItem x:Name="FacesUpperItem" Style="{StaticResource BarMenuItem}" Header="{l:T 'Upper profile'}" local:BarMenu.Icon="{StaticResource IconFacesUpper}" IsCheckable="True" StaysOpenOnClick="True" Tag="Upper" Click="Faces_Click" Visibility="Collapsed" />
-                                    <MenuItem x:Name="FacesLowerItem" Style="{StaticResource BarMenuItem}" Header="{l:T 'Lower profile'}" local:BarMenu.Icon="{StaticResource IconFacesLower}" IsCheckable="True" StaysOpenOnClick="True" Tag="Lower" Click="Faces_Click" Visibility="Collapsed" />
-                                    <Separator Style="{StaticResource BarMenuSeparator}" />
-                                    <MenuItem Style="{StaticResource BarMenuHeader}" Header="{l:T 'Line colours'}" InputGestureText="C" />
-                                    <MenuItem x:Name="ColourMotionItem" Style="{StaticResource BarMenuItem}" Header="{l:T 'By motion'}" IsCheckable="True" StaysOpenOnClick="True" Tag="Motion" Click="ColourMenuItem_Click">
-                                        <MenuItem.Icon>
-                                            <Grid Width="16" Height="16"><Path Data="M1,3 L15,3" Stroke="#FFB266" StrokeThickness="1.8" StrokeDashArray="1.6,1.2" /><Path Data="M1,8 L15,8" Stroke="#80CCFF" StrokeThickness="1.8" /><Path Data="M1,14 C5,11 11,11 15,14" Stroke="#8CE6A6" StrokeThickness="1.8" /></Grid>
-                                        </MenuItem.Icon>
-                                    </MenuItem>
-                                    <MenuItem x:Name="ColourFeedItem" Style="{StaticResource BarMenuItem}" Header="{l:T 'By feed rate'}" local:BarMenu.Icon="{StaticResource IconFeed}" IsCheckable="True" StaysOpenOnClick="True" Tag="Feed" Click="ColourMenuItem_Click" />
-                                    <MenuItem x:Name="ColourToolItem" Style="{StaticResource BarMenuItem}" Header="{l:T 'By tool'}" IsCheckable="True" StaysOpenOnClick="True" Tag="Tool" Click="ColourMenuItem_Click">
-                                        <MenuItem.Icon>
-                                            <Grid Width="16" Height="16"><Path Data="M1,3 L15,3" Stroke="#80CCFF" StrokeThickness="1.8" /><Path Data="M1,8 L15,8" Stroke="#8CE6A6" StrokeThickness="1.8" /><Path Data="M1,13 L15,13" Stroke="#FFE680" StrokeThickness="1.8" /></Grid>
-                                        </MenuItem.Icon>
-                                    </MenuItem>
-                                    <Separator Style="{StaticResource BarMenuSeparator}" />
-                                    <MenuItem Style="{StaticResource BarMenuHeader}" Header="{l:T 'Tool'}" />
-                                    <MenuItem x:Name="HolderBox" Style="{StaticResource BarMenuItem}" Header="{l:T 'Show the holder'}" local:BarMenu.Icon="{StaticResource IconHolder}" IsCheckable="True" StaysOpenOnClick="True" Click="ToolDisplay_Changed" />
-                                    <MenuItem x:Name="SeeThroughBox" Style="{StaticResource BarMenuItem}" Header="{l:T 'See-through'}" local:BarMenu.Icon="{StaticResource IconSeeThrough}" IsCheckable="True" StaysOpenOnClick="True" Click="ToolDisplay_Changed" />
-                                </ContextMenu>
-                            </Button.ContextMenu>
+                        <ToggleButton x:Name="DisplayButton" Style="{StaticResource BarToggle}" Click="Display_Click" ToolTip="{l:T 'What is seen: the part, its fixture, the tool, the lines and their colours'}">
                             <StackPanel>
                                 <TextBlock Text="&#xE7B3;" Style="{StaticResource BarGlyph}" />
-                                <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
-                                    <TextBlock Text="{l:T 'Display'}" Style="{StaticResource BarCaption}" />
-                                    <TextBlock Style="{StaticResource BarArrow}" />
-                                </StackPanel>
+                                <TextBlock Text="{l:T 'Display'}" Style="{StaticResource BarCaption}" />
                             </StackPanel>
-                        </Button>
-                        <ToggleButton x:Name="SectionButton" Style="{StaticResource BarToggle}" Click="SectionChanged"
+                        </ToggleButton>
+                        <ToggleButton x:Name="SectionButton" Style="{StaticResource BarToggle}" Click="Section_Click"
                                       ToolTip="{l:T 'Slice the stock and paths along X, Y or Z'}">
                             <StackPanel>
                                 <TextBlock Text="&#xE8A7;" Style="{StaticResource BarGlyph}" />
@@ -473,8 +459,8 @@
                         <ToggleButton x:Name="InfoToggle" Style="{StaticResource BarToggle}" Click="Pill_Click"
                                       ToolTip="{l:T 'The messages (errors and warnings); again to hide the panel (I hides or shows it)'}">
                             <StackPanel>
-                                <TextBlock Text="&#xE946;" Style="{StaticResource BarGlyph}" />
-                                <TextBlock x:Name="PillText" Text="⛔ 0  ⚠ 0" Style="{StaticResource BarCaption}" />
+                                <TextBlock x:Name="PillGlyph" Text="&#xE946;" Style="{StaticResource BarGlyph}" />
+                                <ContentControl x:Name="PillText" Focusable="False" HorizontalAlignment="Center" MinHeight="16" />
                             </StackPanel>
                         </ToggleButton>
                         <ToggleButton x:Name="OnTopToggle" Style="{StaticResource BarToggle}" Click="OnTop_Click" Visibility="Collapsed"
@@ -555,12 +541,6 @@
                         </ScrollViewer>
                     </Border>
                 </Popup>
-                <Popup x:Name="TemplatePopup" StaysOpen="False" Opened="Templates_Opened"
-                       PlacementTarget="{Binding ElementName=EditMenuButton}" Placement="Bottom" AllowsTransparency="True">
-                    <Border Style="{StaticResource BarCard}">
-                        <local:TemplateCard x:Name="TemplateCard" />
-                    </Border>
-                </Popup>
                 <Popup x:Name="DxfPopup" StaysOpen="False"
                        PlacementTarget="{Binding ElementName=FileMenuButton}" Placement="Bottom" AllowsTransparency="True">
                     <Border Style="{StaticResource BarCard}">
@@ -578,129 +558,31 @@
                         </StackPanel>
                     </Border>
                 </Popup>
-                            <Popup x:Name="StockPopup" IsOpen="{Binding IsChecked, ElementName=StockSetupButton}" StaysOpen="False"
-                                   PlacementTarget="{Binding ElementName=StockSetupButton}" Placement="Bottom" AllowsTransparency="True"
-                                   Closed="StockPopup_Closed">
-                                <Border Style="{StaticResource BarCard}">
-                                    <StackPanel Width="312">
-                                        <StackPanel Orientation="Horizontal" Margin="0,0,0,6">
-                                <Path Style="{StaticResource CardIcon}" Data="{StaticResource IconPart}" />
-                                <TextBlock Text="{l:T 'Stock'}" FontSize="14" FontWeight="SemiBold" />
-                            </StackPanel>
-                                        <TextBlock x:Name="StockFromComment" TextWrapping="Wrap" FontSize="11" Foreground="#FFC857" Margin="0,0,0,6" Visibility="Collapsed"
-                                                   Text="{l:T 'This program sets its stock in a CUTSIGHT comment, which wins over the choice here. Change or remove the comment to use another one.'}" />
-                                        <RadioButton x:Name="StockAutoRadio" GroupName="stock" Margin="0,2">
-                                            <TextBlock x:Name="StockAutoText" TextWrapping="Wrap"
-                                                       Text="{l:T 'Auto: the blank in the program (BLK FORM, G30 / G31, G99), otherwise around the cuts, top at Z0 or at the highest cut'}" />
-                                        </RadioButton>
-                                        <CheckBox x:Name="StockWholeCheck" Margin="22,2,0,4" Click="StockWhole_Click" Visibility="Collapsed"
-                                                  ToolTip="{l:T 'The blank in this program is far larger than what it cuts, so the stock goes around the cuts. On: the blank as written, for this file.'}">
-                                            <TextBlock x:Name="StockWholeText" TextWrapping="Wrap" />
-                                        </CheckBox>
-                                        <RadioButton x:Name="StockManualRadio" GroupName="stock" Margin="0,2" Content="{l:T 'Block (program coordinates, mm):'}" />
-                                        <Grid x:Name="StockBlockFields" Margin="20,6,0,0" IsEnabled="{Binding IsChecked, ElementName=StockManualRadio}">
-                                            <Grid.ColumnDefinitions>
-                                                <ColumnDefinition Width="24" />
-                                                <ColumnDefinition Width="*" />
-                                                <ColumnDefinition Width="8" />
-                                                <ColumnDefinition Width="*" />
-                                            </Grid.ColumnDefinitions>
-                                            <Grid.RowDefinitions>
-                                                <RowDefinition Height="Auto" />
-                                                <RowDefinition Height="Auto" />
-                                                <RowDefinition Height="Auto" />
-                                                <RowDefinition Height="Auto" />
-                                            </Grid.RowDefinitions>
-                                            <TextBlock Grid.Column="1" Text="{l:T 'min'}" FontSize="11" Opacity="0.7" />
-                                            <TextBlock Grid.Column="3" Text="{l:T 'max'}" FontSize="11" Opacity="0.7" />
-                                            <TextBlock Grid.Row="1" Text="X" VerticalAlignment="Center" />
-                                            <TextBox x:Name="StockXMin" Grid.Row="1" Grid.Column="1" Margin="0,2" />
-                                            <TextBox x:Name="StockXMax" Grid.Row="1" Grid.Column="3" Margin="0,2" />
-                                            <TextBlock Grid.Row="2" Text="Y" VerticalAlignment="Center" />
-                                            <TextBox x:Name="StockYMin" Grid.Row="2" Grid.Column="1" Margin="0,2" />
-                                            <TextBox x:Name="StockYMax" Grid.Row="2" Grid.Column="3" Margin="0,2" />
-                                            <TextBlock Grid.Row="3" Text="Z" VerticalAlignment="Center" />
-                                            <TextBox x:Name="StockZMin" Grid.Row="3" Grid.Column="1" Margin="0,2" />
-                                            <TextBox x:Name="StockZMax" Grid.Row="3" Grid.Column="3" Margin="0,2" />
-                                        </Grid>
-                                        <RadioButton x:Name="StockRoundRadio" GroupName="stock" Margin="0,8,0,2" Content="{l:T 'Round bar, axis along Z:'}" />
-                                        <Grid Margin="20,6,0,0" IsEnabled="{Binding IsChecked, ElementName=StockRoundRadio}">
-                                            <Grid.ColumnDefinitions>
-                                                <ColumnDefinition Width="74" />
-                                                <ColumnDefinition Width="*" />
-                                                <ColumnDefinition Width="8" />
-                                                <ColumnDefinition Width="*" />
-                                            </Grid.ColumnDefinitions>
-                                            <Grid.RowDefinitions>
-                                                <RowDefinition Height="Auto" />
-                                                <RowDefinition Height="Auto" />
-                                                <RowDefinition Height="Auto" />
-                                                <RowDefinition Height="Auto" />
-                                                <RowDefinition Height="Auto" />
-                                            </Grid.RowDefinitions>
-                                            <TextBlock x:Name="StockRoundXText" Grid.Column="1" Text="X" FontSize="11" Opacity="0.7" />
-                                            <TextBlock x:Name="StockRoundYText" Grid.Column="3" Text="Y" FontSize="11" Opacity="0.7" />
-                                            <TextBlock x:Name="StockRoundCentreText" Grid.Row="1" Text="{l:T 'Centre'}" VerticalAlignment="Center" />
-                                            <TextBox x:Name="StockRoundX" Grid.Row="1" Grid.Column="1" Margin="0,2" />
-                                            <TextBox x:Name="StockRoundY" Grid.Row="1" Grid.Column="3" Margin="0,2" />
-                                            <TextBlock Grid.Row="2" Text="{l:T 'Diameter'}" VerticalAlignment="Center" />
-                                            <TextBox x:Name="StockRoundD" Grid.Row="2" Grid.Column="1" Margin="0,2" />
-                                            <TextBlock Grid.Row="3" Text="{l:T 'Z min/max'}" VerticalAlignment="Center" />
-                                            <TextBox x:Name="StockRoundZMin" Grid.Row="3" Grid.Column="1" Margin="0,2" />
-                                            <TextBox x:Name="StockRoundZMax" Grid.Row="3" Grid.Column="3" Margin="0,2" />
-                                            <TextBlock x:Name="StockRoundBoreText" Grid.Row="4" Text="{l:T 'Hole Ø'}" VerticalAlignment="Center" />
-                                            <TextBox x:Name="StockRoundBore" Grid.Row="4" Grid.Column="1" Margin="0,2" ToolTip="{l:T 'A hole along the axis that is there before the program starts; 0 for a full bar.'}" />
-                                        </Grid>
-                                        <RadioButton x:Name="StockStlRadio" GroupName="stock" Margin="0,8,0,2"
-                                                     ToolTip="{l:T 'In program coordinates; its top, seen from above, is the material.'}">
-                                            <TextBlock TextWrapping="Wrap" Text="{l:T 'From an STL (casting, earlier operation):'}" />
-                                        </RadioButton>
-                                        <DockPanel x:Name="StockStlFields" Margin="20,6,0,0" IsEnabled="{Binding IsChecked, ElementName=StockStlRadio}">
-                                            <Button DockPanel.Dock="Right" Content="{l:T 'Browse…'}" Click="StockStlBrowse_Click" Margin="6,0,0,0" Padding="8,2" />
-                                            <TextBox x:Name="StockStlPath" IsReadOnly="True" />
-                                        </DockPanel>
-                                        <DockPanel x:Name="StockFixtureRow" Margin="0,12,0,0">
-                                            <TextBlock Text="{l:T 'Fixture'}" VerticalAlignment="Center" Width="82" />
-                                            <Button x:Name="FixtureButton" DockPanel.Dock="Right" Content="{l:T 'Vise and clamps…'}" Click="FixtureOpen_Click" Margin="6,0,0,0" Padding="8,2"
-                                                    ToolTip="{l:T 'From a few sizes or an STL; the tool, its shank and its holder are checked against them'}" />
-                                            <TextBlock x:Name="FixtureSummary" FontSize="11" Opacity="0.7" TextWrapping="Wrap" VerticalAlignment="Center" />
-                                        </DockPanel>
-                                        <DockPanel x:Name="StockQualityRow" Margin="0,10,0,0">
-                                            <TextBlock Text="{l:T 'Quality'}" VerticalAlignment="Center" Width="82" />
-                                            <ComboBox x:Name="StockResolution"
-                                                      ToolTip="{l:T 'How fine the stock is cut: the size of its cells. Automatic takes it from the thinnest tool or the wire. Finer shows small details better but takes more memory and time.'}" />
-                                        </DockPanel>
-                                        <DockPanel Margin="0,8,0,0" ToolTip="{l:T 'Lower it to see the path and the tool inside the stock. Applies at once.'}">
-                                            <TextBlock Text="{l:T 'Opacity'}" VerticalAlignment="Center" Width="82" />
-                                            <TextBlock x:Name="StockOpacityText" DockPanel.Dock="Right" Width="38" TextAlignment="Right"
-                                                       VerticalAlignment="Center" Text="100 %" />
-                                            <Slider x:Name="StockOpacitySlider" Minimum="10" Maximum="100" SmallChange="5" LargeChange="10"
-                                                    TickFrequency="5" IsSnapToTickEnabled="True" IsMoveToPointEnabled="True"
-                                                    VerticalAlignment="Center" Value="100" ValueChanged="StockOpacity_Changed" />
-                                        </DockPanel>
-                                        <CheckBox x:Name="StockWriteCheck" Margin="0,10,0,0"
-                                                  ToolTip="{l:T 'Apply puts the values in a CUTSIGHT comment at the top of the program, or changes the one that is there. After that a number can be changed right in the text. Undo in Notepad++ takes it back; without Notepad++ the file itself is changed. Off: the values are kept in the viewer, for every program without such a comment.'}">
-                                            <TextBlock Text="{l:T 'Write it in the program'}" TextWrapping="Wrap" />
-                                        </CheckBox>
-                                        <TextBlock x:Name="StockSetupError" Foreground="#FF6B6B" FontSize="11" TextWrapping="Wrap" Margin="0,6,0,0"
-                                                   Visibility="Collapsed" />
-                                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,10,0,0">
-                                            <Button Content="{l:T 'Auto size'}" Click="StockTakeAuto_Click" Margin="0,0,6,0" Padding="8,3" ToolTip="{l:T 'Fill in the automatic size'}" />
-                                            <Button Content="{l:T 'Apply'}" Style="{DynamicResource AccentButtonStyle}" Click="StockApply_Click" Padding="12,3" IsDefault="True" />
-                                        </StackPanel>
-                                    </StackPanel>
-                                </Border>
-                            </Popup>
-                            <Popup x:Name="FixturePopup" StaysOpen="False" Opened="Fixture_Opened"
-                                   PlacementTarget="{Binding ElementName=StockSetupButton}" Placement="Bottom" AllowsTransparency="True">
-                                <Border Style="{StaticResource BarCard}">
-                                    <local:FixtureCard x:Name="FixtureCard" />
-                                </Border>
-                            </Popup>
 
-                <!-- Information floats over the view, top right, half transparent; it can be folded to a small pill. -->
-                <!-- The panel on the right shows what you are doing: the program, its messages, measuring, the wire.
-                     The tabs go back to the others. -->
+                <!-- Hidden, the panel on the right leaves a small button with what is wrong or still to be filled in. -->
+                <Button x:Name="InfoPill" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="10" Visibility="Collapsed" Click="FoldInfo_Click" Cursor="Hand">
+                    <Button.Template>
+                        <ControlTemplate TargetType="Button">
+                            <Border x:Name="Frame" CornerRadius="8" Background="#D9181C24" BorderBrush="#40FFFFFF" BorderThickness="1" Padding="10,7">
+                                <ContentPresenter />
+                            </Border>
+                            <ControlTemplate.Triggers>
+                                <Trigger Property="IsMouseOver" Value="True">
+                                    <Setter TargetName="Frame" Property="Background" Value="#F2303743" />
+                                </Trigger>
+                                <Trigger Property="IsKeyboardFocused" Value="True">
+                                    <Setter TargetName="Frame" Property="BorderBrush" Value="#4FC3F7" />
+                                </Trigger>
+                            </ControlTemplate.Triggers>
+                        </ControlTemplate>
+                    </Button.Template>
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Text="&#xE76B;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="10" VerticalAlignment="Center" Margin="0,0,7,0" />
+                        <ContentControl x:Name="InfoPillText" FontSize="12" Focusable="False" />
+                    </StackPanel>
+                </Button>
+                <!-- The panel on the right floats over the view and follows what you do: the operation that is chosen, the program, its messages,
+                     measuring, the wire. Under every page stands the next step. -->
                 <Border x:Name="InfoPanel" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="10"
                         Width="320" CornerRadius="8" Background="#D9181C24" BorderBrush="#40FFFFFF" BorderThickness="1"
                         Padding="0,0,0,6">
@@ -709,6 +591,7 @@
                             <RowDefinition Height="Auto" />
                             <RowDefinition Height="Auto" />
                             <RowDefinition Height="*" />
+                            <RowDefinition Height="Auto" />
                         </Grid.RowDefinitions>
                         <DockPanel Margin="12,6,4,0">
                             <Button x:Name="FoldButton" DockPanel.Dock="Right" Content="&#xE76C;" Click="FoldInfo_Click"
@@ -717,18 +600,46 @@
                             <TextBlock x:Name="FileTitle" Text="{l:T 'No program'}" FontSize="14" FontWeight="SemiBold"
                                        VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
                         </DockPanel>
-                        <WrapPanel Grid.Row="1" Margin="10,6,8,4">
-                            <RadioButton x:Name="InfoTab" Style="{StaticResource PanelTab}" GroupName="PanelPage" Tag="Info"
-                                         Content="{l:T 'Program'}" IsChecked="True" Click="PanelTab_Click" />
-                            <RadioButton x:Name="MessagesTab" Style="{StaticResource PanelTab}" GroupName="PanelPage" Tag="Messages"
-                                         Content="{l:T 'Messages'}" Click="PanelTab_Click" />
-                            <RadioButton x:Name="MeasureTab" Style="{StaticResource PanelTab}" GroupName="PanelPage" Tag="Measure"
-                                         Content="{l:T 'Measure'}" Click="PanelTab_Click" Visibility="Collapsed" />
-                            <RadioButton x:Name="WireTab" Style="{StaticResource PanelTab}" GroupName="PanelPage" Tag="Wire"
-                                         Content="{l:T 'Wire'}" Click="PanelTab_Click" Visibility="Collapsed" />
-                        </WrapPanel>
+                        <Border Grid.Row="1" BorderBrush="#24FFFFFF" BorderThickness="0,0,0,1" Margin="0,2,0,6" Padding="5,0">
+                            <WrapPanel Margin="0,0,0,-1">
+                                <RadioButton x:Name="PropertiesTab" Style="{StaticResource SideTab}" GroupName="PanelPage" Tag="Properties"
+                                             Content="{l:T 'Properties'}" IsChecked="True" Click="PanelTab_Click" />
+                                <RadioButton x:Name="InfoTab" Style="{StaticResource SideTab}" GroupName="PanelPage" Tag="Info"
+                                             Content="{l:T 'Program'}" Click="PanelTab_Click" />
+                                <RadioButton x:Name="MessagesTab" Style="{StaticResource SideTab}" GroupName="PanelPage" Tag="Messages"
+                                             AutomationProperties.Name="{l:T 'Messages'}" Click="PanelTab_Click">
+                                    <StackPanel Orientation="Horizontal">
+                                        <TextBlock Text="{l:T 'Messages'}">
+                                            <TextBlock.Style>
+                                                <Style TargetType="TextBlock">
+                                                    <Setter Property="Opacity" Value="0.7" />
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding IsChecked, ElementName=MessagesTab}" Value="True">
+                                                            <Setter Property="Opacity" Value="1" />
+                                                        </DataTrigger>
+                                                        <DataTrigger Binding="{Binding IsMouseOver, ElementName=MessagesTab}" Value="True">
+                                                            <Setter Property="Opacity" Value="1" />
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </TextBlock.Style>
+                                        </TextBlock>
+                                        <ContentControl x:Name="MessagesBadges" Focusable="False" Margin="4,0,0,0" />
+                                    </StackPanel>
+                                </RadioButton>
+                                <RadioButton x:Name="MeasureTab" Style="{StaticResource SideTab}" GroupName="PanelPage" Tag="Measure"
+                                             Content="{l:T 'Measure'}" Click="PanelTab_Click" />
+                                <RadioButton x:Name="WireTab" Style="{StaticResource SideTab}" GroupName="PanelPage" Tag="Wire"
+                                             Content="{l:T 'Wire'}" Click="PanelTab_Click" Visibility="Collapsed" />
+                            </WrapPanel>
+                        </Border>
                         <Grid Grid.Row="2">
-                            <ScrollViewer x:Name="InfoPage" VerticalScrollBarVisibility="Auto">
+                            <ScrollViewer x:Name="PropertiesPage" VerticalScrollBarVisibility="Auto">
+                                <local:PropertiesCard x:Name="PropertiesCard" />
+                            </ScrollViewer>
+                            <!-- What is being set, in place of the properties: see ViewerControl.Side.cs. -->
+                            <ContentControl x:Name="SideHost" Focusable="False" Visibility="Collapsed" />
+                            <ScrollViewer x:Name="InfoPage" Visibility="Collapsed" VerticalScrollBarVisibility="Auto">
                                 <StackPanel Margin="0,0,0,4">
                                 <TextBlock x:Name="Summary" Margin="12,4,12,0" TextWrapping="Wrap" FontSize="12" Opacity="0.85" />
                                 <ItemsControl x:Name="LegendList" Margin="12,8,8,0">
@@ -786,7 +697,7 @@
                                 <!-- Not synchronized: a list with a view of its own would choose its first message by itself, and choosing one
                                      moves the caret in Notepad++. -->
                                 <ListBox x:Name="DiagnosticsList" Grid.Row="1" Margin="6,0,6,0" Background="Transparent" BorderThickness="0"
-                                         IsSynchronizedWithCurrentItem="False"
+                                         IsSynchronizedWithCurrentItem="False" HorizontalContentAlignment="Stretch"
                                          ScrollViewer.HorizontalScrollBarVisibility="Disabled" SelectionChanged="Diagnostics_SelectionChanged">
                                     <ListBox.GroupStyle>
                                         <GroupStyle>
@@ -802,17 +713,19 @@
                                     </ListBox.GroupStyle>
                                     <ListBox.ItemTemplate>
                                         <DataTemplate>
+                                            <Border Background="{Binding Fill}" BorderBrush="{Binding Edge}" BorderThickness="3,0,0,0" CornerRadius="3" Padding="6,3,4,3">
                                             <Grid>
                                                 <Grid.ColumnDefinitions>
                                                     <ColumnDefinition Width="38" />
                                                     <ColumnDefinition Width="44" />
                                                     <ColumnDefinition Width="*" />
                                                 </Grid.ColumnDefinitions>
-                                                <TextBlock Text="{Binding Icons}" ToolTip="{Binding Category}" FontSize="12" />
+                                                <TextBlock Text="{Binding Icons}" ToolTip="{Binding Category}" FontSize="12" Foreground="{Binding Ink}" />
                                                 <TextBlock Grid.Column="1" Text="{Binding DisplayLine, StringFormat=L{0}}" FontSize="12"
                                                            FontFamily="Consolas" Opacity="0.7" />
                                                 <TextBlock Grid.Column="2" Text="{Binding Message}" FontSize="12" TextWrapping="Wrap" />
                                             </Grid>
+                                            </Border>
                                         </DataTemplate>
                                     </ListBox.ItemTemplate>
                                 </ListBox>
@@ -1034,6 +947,19 @@
                                 </ListView>
                             </Grid>
                         </Grid>
+                        <!-- One thing at a time: what is wrong, or what is not known yet, and the button that goes there. -->
+                        <Border x:Name="NextBox" Grid.Row="3" Visibility="Collapsed" CornerRadius="6" BorderThickness="1" Margin="8,4,8,2" Padding="10,8">
+                            <StackPanel>
+                                <TextBlock x:Name="NextCaption" FontSize="10.5" FontWeight="SemiBold" Opacity="0.85" />
+                                <TextBlock x:Name="NextText" FontSize="12" TextWrapping="Wrap" MaxHeight="68" TextTrimming="CharacterEllipsis" Margin="0,2,0,0"
+                                           ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}" />
+                                <TextBlock x:Name="NextCode" FontFamily="Consolas" FontSize="12" Background="#66000000" Padding="7,3" Margin="0,5,0,0" TextTrimming="CharacterEllipsis" />
+                                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,7,0,0">
+                                    <Button x:Name="NextOther" Click="NextOther_Click" FontSize="12" Padding="10,3" Margin="0,0,6,0" />
+                                    <Button x:Name="NextButton" Style="{DynamicResource AccentButtonStyle}" Click="Next_Click" FontSize="12" Padding="12,3" />
+                                </StackPanel>
+                            </StackPanel>
+                        </Border>
                     </Grid>
                 </Border>
 
@@ -1087,8 +1013,10 @@
                                             <TextBlock Text="{Binding Title}" FontSize="12" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
                                             <TextBlock Text="{Binding Detail}" FontSize="11" Opacity="0.7" TextTrimming="CharacterEllipsis" />
                                         </StackPanel>
-                                        <TextBlock Grid.Column="3" Text="{Binding Time}" FontSize="11" FontFamily="Consolas"
-                                                   Opacity="0.7" VerticalAlignment="Top" Margin="6,1,2,0" />
+                                        <StackPanel Grid.Column="3" Margin="6,1,2,0">
+                                            <TextBlock Text="{Binding Time}" FontSize="11" FontFamily="Consolas" Opacity="0.7" HorizontalAlignment="Right" />
+                                            <ContentControl Content="{Binding Problems}" Focusable="False" HorizontalAlignment="Right" />
+                                        </StackPanel>
                                         <Button Grid.Column="4" Content="&#xE70F;" Click="OperationEdit_Click" Tag="{Binding}"
                                                 FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="11" Padding="3" MinWidth="0"
                                                 Background="Transparent" BorderThickness="0" VerticalAlignment="Center" Opacity="0.75"
@@ -1119,67 +1047,6 @@
                 </Border>
 
                 <!-- Comparing with the part: bottom centre over the view. -->
-                <Border x:Name="CompareCard" HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="10"
-                        CornerRadius="8" Background="#B3181C24" BorderBrush="#40FFFFFF" BorderThickness="1"
-                        Padding="12,8" Visibility="Collapsed">
-                    <StackPanel>
-                        <DockPanel>
-                            <Button DockPanel.Dock="Right" Content="&#xE711;" Click="CompareClose_Click"
-                                    FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="10" Padding="5,3" MinWidth="0"
-                                    Background="Transparent" BorderThickness="0" ToolTip="{l:T 'Stop comparing'}" />
-                            <Button DockPanel.Dock="Right" Content="&#xE8E5;" Click="CompareWith_Click"
-                                    FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="11" Padding="5,3" MinWidth="0"
-                                    Background="Transparent" BorderThickness="0" ToolTip="{l:T 'Compare with another part or program…'}" />
-                            <TextBlock x:Name="CompareTitle" Text="{l:T 'Compare'}" FontWeight="SemiBold" VerticalAlignment="Center" />
-                        </DockPanel>
-                        <StackPanel Orientation="Horizontal" Margin="0,6,0,0">
-                            <TextBlock Text="{l:T 'Tolerance ±'}" VerticalAlignment="Center" />
-                            <TextBox x:Name="CompareTolerance" Width="72" Margin="4,0" Text="0.05" VerticalAlignment="Center"
-                                     LostFocus="CompareTolerance_Changed" KeyDown="CompareTolerance_KeyDown" />
-                            <TextBlock x:Name="CompareUnit" Text="mm" VerticalAlignment="Center" />
-                        </StackPanel>
-                        <StackPanel x:Name="CompareFigures" Orientation="Horizontal" Margin="0,6,0,0">
-                            <Rectangle Width="10" Height="10" Fill="#5CC273" Margin="0,0,4,0" VerticalAlignment="Center" />
-                            <TextBlock x:Name="CompareOk" Margin="0,0,12,0" />
-                            <Rectangle Width="10" Height="10" Fill="#EB4D47" Margin="0,0,4,0" VerticalAlignment="Center" />
-                            <TextBlock x:Name="CompareGouge" Margin="0,0,12,0" />
-                            <Rectangle Width="10" Height="10" Fill="#5994F2" Margin="0,0,4,0" VerticalAlignment="Center" />
-                            <TextBlock x:Name="CompareLeft" />
-                        </StackPanel>
-                        <StackPanel x:Name="ChangesPanel" MaxWidth="480" HorizontalAlignment="Left" Margin="0,8,0,0" Visibility="Collapsed">
-                            <TextBlock Text="{l:T 'What changed, before → in this program'}" FontSize="12" FontWeight="SemiBold" />
-                            <ScrollViewer x:Name="ChangesScroll" VerticalScrollBarVisibility="Auto" MaxHeight="150" Margin="0,2,0,0">
-                                <ItemsControl x:Name="ChangesList" Margin="0,0,14,0">
-                                    <ItemsControl.ItemTemplate>
-                                        <DataTemplate>
-                                            <DockPanel Margin="0,2,0,1">
-                                                <TextBlock Text="{Binding Name}" FontSize="12" FontWeight="SemiBold" MinWidth="34" Margin="0,0,8,0" />
-                                                <ItemsControl ItemsSource="{Binding Changes}">
-                                                    <ItemsControl.ItemsPanel>
-                                                        <ItemsPanelTemplate>
-                                                            <WrapPanel />
-                                                        </ItemsPanelTemplate>
-                                                    </ItemsControl.ItemsPanel>
-                                                    <ItemsControl.ItemTemplate>
-                                                        <DataTemplate>
-                                                            <TextBlock Text="{Binding Text}" Foreground="{Binding Colour}" FontSize="12" TextWrapping="Wrap" Margin="0,0,14,0"
-                                                                       Background="Transparent" Cursor="{Binding Hand}" ToolTip="{Binding Tip}" MouseLeftButtonUp="Change_Click" />
-                                                        </DataTemplate>
-                                                    </ItemsControl.ItemTemplate>
-                                                </ItemsControl>
-                                            </DockPanel>
-                                        </DataTemplate>
-                                    </ItemsControl.ItemTemplate>
-                                </ItemsControl>
-                            </ScrollViewer>
-                        </StackPanel>
-                        <TextBlock x:Name="CompareNote" FontSize="11" Opacity="0.65" TextWrapping="Wrap" MaxWidth="480" Margin="0,6,0,0" />
-                    </StackPanel>
-                </Border>
-
-                <!-- An editing tool: what it would change, before anything is changed. Over the comparison, if that is open. -->
-                <local:EditCard x:Name="EditCard" HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="10" Visibility="Collapsed"
-                                LineChosen="EditCard_LineChosen" Applied="EditCard_Applied" Closed="EditCard_Closed" SettingsChanged="EditCard_SettingsChanged" />
 
                 <Canvas x:Name="ViewCube" Width="128" Height="128" Background="Transparent" Margin="6"
                         HorizontalAlignment="Right" VerticalAlignment="Bottom"

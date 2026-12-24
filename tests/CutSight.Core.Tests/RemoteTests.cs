@@ -6,6 +6,7 @@ using CutSight.Core.Remote;
 namespace CutSight.Core.Tests;
 
 /// <summary>The tools for AI programs: the pipe to the viewer and the protocol in front of it.</summary>
+[Collection("Bridge")] // beside the tests that take all processors a pipe may not answer for many seconds
 public class RemoteTests
 {
     private const int Limit = 30_000;
@@ -126,7 +127,7 @@ public class RemoteTests
         Assert.Contains("VISE Y Z-12", (string?)vise["content"]![0]!["text"]);
         var none = (await asker.AskAsync("tools/call", """{"name":"settings_help","arguments":{"word":"turret"}}"""))["result"]!;
         Assert.True((bool?)none["isError"]);
-        Assert.Contains("STOCK, VISE", (string?)none["content"]![0]!["text"]);
+        Assert.Contains("STOCK, FIXTURE, VISE", (string?)none["content"]![0]!["text"]);
     }
 
     [Fact(Timeout = Limit)]

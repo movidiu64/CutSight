@@ -21,7 +21,7 @@ public sealed class ProgramSettings
     internal static readonly Regex Comment = new(
         @"\(\s*CUTSIGHT\b[\s:]*(?<text>[^()]*)\)?|(?:;|\*\s*-)\s*CUTSIGHT\b[\s:]*(?<text>.*)$", Options);
 
-    internal static readonly Regex Entry = new(@"^(?<key>STOCK|VISE|CLAMP|CHUCK|TAILSTOCK|POLAR|CONTROL|MACHINE|WIRE|GUIDES|RATE|G\s*(?:5[4-9]|154|54\.1)\s*(?:P\s*(?<p>\d+))?|T\s*(?<t>\d+))(?![\w.])\s*[:=]?\s*(?<rest>.*)$", Options);
+    internal static readonly Regex Entry = new(@"^(?<key>STOCK|FIXTURE|VISE|CLAMP|CHUCK|TAILSTOCK|POLAR|CONTROL|MACHINE|WIRE|GUIDES|RATE|G\s*(?:5[4-9]|154|54\.1)\s*(?:P\s*(?<p>\d+))?|T\s*(?<t>\d+))(?![\w.])\s*[:=]?\s*(?<rest>.*)$", Options);
     private static readonly Regex Word = new(@"\G\s*(?<letter>[A-Z])\s*=?\s*(?<value>[+-]?(?:\d+(?:[.,]\d*)?|[.,]\d+))", Options);
 
     private readonly Dictionary<int, Vec3> _workOffsets = [];
@@ -37,6 +37,12 @@ public sealed class ProgramSettings
 
     /// <summary>The vise and the clamps, for the check of the tool against them.</summary>
     public SimpleFixture Fixture { get; private set; } = SimpleFixture.None;
+
+    /// <summary>The program says that nothing is there to run into: neither the fixtures of its CAM folder nor those of the viewer hold for it.</summary>
+    public bool NoFixture { get; private set; }
+
+    /// <summary>What holds the part is the word of the program, also when that is nothing.</summary>
+    public bool SetsFixture => NoFixture || !Fixture.IsEmpty;
 
     /// <summary>The control's id in <see cref="ControlCatalog"/>.</summary>
     public string? Control { get; private set; }
@@ -96,7 +102,7 @@ public sealed class ProgramSettings
         {
             var entry = Entry.Match(text);
             if (!entry.Success)
-                settings.Refuse(line, text, "it starts with none of STOCK, VISE, CLAMP, CHUCK, TAILSTOCK, POLAR, T1, G54 … G59, G54.1 P1, WIRE, GUIDES, RATE, MACHINE, CONTROL");
+                settings.Refuse(line, text, "it starts with none of STOCK, FIXTURE, VISE, CLAMP, CHUCK, TAILSTOCK, POLAR, T1, G54 … G59, G54.1 P1, WIRE, GUIDES, RATE, MACHINE, CONTROL");
             else if (entry.Groups["key"].Value.Equals("CONTROL", StringComparison.OrdinalIgnoreCase))
                 settings.ReadControl(line, text, entry.Groups["rest"].Value);
             else if (entry.Groups["key"].Value.Equals("MACHINE", StringComparison.OrdinalIgnoreCase))
@@ -108,6 +114,12 @@ public sealed class ProgramSettings
         double scale = inch ? 25.4 : 1;
         foreach (var (line, text, entry) in entries)
             settings.Read(line, text, entry, scale);
+        if (settings.NoFixture && !settings.Fixture.IsEmpty)
+        {
+            settings.NoFixture = false;
+            int at = entries.Find(e => e.Entry.Groups["key"].Value.Equals("FIXTURE", StringComparison.OrdinalIgnoreCase)).Line;
+            settings.Messages.Add(new Diagnostic(at, DiagnosticSeverity.Warning, $"{Keyword} comment: FIXTURE NONE does not count, for the program gives a fixture too."));
+        }
         return settings;
     }
 
@@ -265,6 +277,18 @@ public sealed class ProgramSettings
             Given(line, key);
             PolarRadius = way == "RADIUS";
             Used(line, PolarRadius.Value ? "X is a radius between G12.1 and G13.1" : (LocalText)"X is a diameter between G12.1 and G13.1");
+            return;
+        }
+
+        if (key == "FIXTURE")
+        {
+            if (!rest.Trim().Equals("NONE", StringComparison.OrdinalIgnoreCase))
+            {
+                Refuse(line, text, _lathe ? "it only says that there is none: FIXTURE NONE. What there is has CHUCK and TAILSTOCK" : "it only says that there is none: FIXTURE NONE. What there is has VISE and CLAMP");
+                return;
+            }
+            NoFixture = true;
+            Used(line, "no fixture");
             return;
         }
 

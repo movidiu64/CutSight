@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using System.Diagnostics;
 using System.Globalization;
 using System.IO;
@@ -76,16 +77,16 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
         CloseOnSecondClick(FileMenuButton, FileMenuButton.ContextMenu);
         CloseOnSecondClick(FileMenuButton, DxfPopup);
         CloseOnSecondClick(EditMenuButton, EditMenuButton.ContextMenu);
-        CloseOnSecondClick(DisplayMenuButton, DisplayMenuButton.ContextMenu);
-        CloseOnSecondClick(StockSetupButton, StockPopup);
         CloseOnSecondClick(ControlMenuButton, ControlMenuButton.ContextMenu);
         CloseOnSecondClick(CompareButton, _compareMenu);
         CloseOnSecondClick(SettingsButton, SettingsPopup);
         SetUpSettings();
         SetUpMachines();
         SetUpTools();
+        SetUpProperties();
         SetUpShop();
-        SetUpFixture();
+        SetUpSetupPage();
+        SetUpSidePages();
         SetUpComments();
         if (!settings.Temporary)
         {
@@ -101,6 +102,7 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
         PreviewDrop += OnDrop;
         Body.SizeChanged += (_, _) => UpdateInfoSize();
         CommandBar.SizeChanged += (_, _) => UpdateInfoSize();
+        InfoPanel.SizeChanged += (_, _) => UpdateInfoSize();
         _saveTimer.Tick += (_, _) =>
         {
             _saveTimer.Stop();
@@ -114,16 +116,12 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
         FollowEditor.IsChecked = _settings.FollowEditor;
         _renderer.Mode = _settings.PathMode;
         _renderer.Colouring = _settings.ColourMode;
-        UpdateColourMenu();
         _renderer.ShowHolder = _settings.ShowHolder;
         _renderer.SeeThroughTool = _settings.SeeThroughTool;
-        UpdatePathMenu();
-        HolderBox.IsChecked = _settings.ShowHolder;
-        SeeThroughBox.IsChecked = _settings.SeeThroughTool;
+        (_renderer.ShowGrid, _renderer.ShowAxes) = (_settings.ShowGrid, _settings.ShowAxes);
         double opacity = double.IsFinite(_settings.StockOpacity) ? Math.Clamp(_settings.StockOpacity, 0.1, 1) : 1;
         _renderer.StockOpacity = (float)opacity;
-        StockOpacitySlider.Value = Math.Round(opacity * 100);
-        StockOpacityText.Text = $"{StockOpacitySlider.Value:0} %";
+        _setup.Opacity.Value = Math.Round(opacity * 100);
         _initializing = false;
         UpdateClock();
 
@@ -169,7 +167,8 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
         // Sizes inside a panel are before its scaling (the size of the texts, in the settings), margins after it.
         double scale = InterfaceScale;
         // The wire tables need more room than the other pages.
-        InfoPanel.Width = Math.Clamp(Body.ActualWidth * 0.45 / scale, 200, _page == PanelPage.Wire ? 480 : 340);
+        InfoPanel.Width = _side != SidePageKind.None && _page == PanelPage.Properties ? Math.Clamp(Body.ActualWidth * 0.6 / scale, 260, 340)
+            : Math.Clamp(Body.ActualWidth * 0.45 / scale, 200, _page == PanelPage.Wire ? 480 : 340);
         OpsPanel.Width = Math.Clamp(Body.ActualWidth * 0.35 / scale, 180, 260);
 
         // The side panels go below the command bar where they would run into it.
@@ -179,13 +178,16 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
         double leftTop = barBottom;
         double rightTop = barRight > Body.ActualWidth - InfoPanel.Width * scale - 20 ? barBottom : 10;
         OpsPanel.Margin = new Thickness(10, leftTop, 10, 10);
-        InfoPanel.Margin = new Thickness(10, rightTop, 10, 10);
+        InfoPanel.Margin = InfoPill.Margin = new Thickness(10, rightTop, 10, 10);
         double room = Body.ActualHeight - Math.Max(leftTop, rightTop) - 10;
         OpsPanel.MaxHeight = Math.Max(80, room / scale);
         // The cube stays free under the panel, unless too little is left to read.
         double aboveCube = room - ViewCube.Height - 10;
-        InfoPanel.MaxHeight = Math.Max(80, (aboveCube >= 280 ? aboveCube : room) / scale);
-        EditCard.MaxHeight = Math.Max(160, Body.ActualHeight * 0.55 / scale);
+        bool side = _side != SidePageKind.None && _page == PanelPage.Properties;
+        InfoPanel.MaxHeight = Math.Max(80, (aboveCube >= 280 && !side ? aboveCube : room) / scale);
+        // A page with something to set gets all the height, and the cube goes beside it.
+        double beside = side && InfoPanel.Visibility == Visibility.Visible && InfoPanel.ActualHeight * scale > aboveCube ? InfoPanel.Width * scale + 12 : 0;
+        ViewCube.Margin = new Thickness(6, 6, 6 + beside, 6);
     }
 
     // ---------------------------------------------------------------- operations
@@ -203,6 +205,7 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
                 !_toolpath.IsWireEdm && InToolTable(op.Tool), _toolpath.InchUnits, _toolpath.WireRegister(op.Tool)));
         }
         OperationsList.ItemsSource = rows;
+        MarkOperations([.. AllMessages()]);
         TimeStrip.Show(rows.Select(r => (_timeline.SpanOf(r.Operation), (Brush)r.Brush, r.Hidden)), TimeSlider);
         int hidden = rows.Count(r => r.Hidden);
         OpsHeader.Text = rows.Count == 0 ? T("Operations") : hidden > 0 ? T($"Operations ({rows.Count - hidden} of {rows.Count})") : T($"Operations ({rows.Count})");
@@ -236,10 +239,14 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
         }
         if (index == _currentOperation && !force)
             return;
+        // A line picked in the view or in the editor shows its operation; a program that is read again or that runs leaves the whole program where it is.
+        if (index >= 0 && !force && !_playing)
+            _wholeProgram = false;
         _currentOperation = index;
         OperationsList.SelectedIndex = index;
         if (index >= 0)
             OperationsList.ScrollIntoView(OperationsList.SelectedItem);
+        UpdateProperties();
         PublishOperation();
     }
 
@@ -278,6 +285,7 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
         if (row.Operation.FirstMove >= 0)
             JumpTo(_timeline.StartOf(row.Operation.FirstMove));
         HighlightLine(row.Operation.StartLine, fromEditor: false);
+        ShowOperation();
         ViewHost.Focus();
     }
 
@@ -335,7 +343,6 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
         bool on = MeasureButton.IsChecked == true; // the pieces taken out stay out: what is left gets measured
         if (on)
             PieceButton.IsChecked = false;
-        MeasureTab.Visibility = on ? Visibility.Visible : Visibility.Collapsed;
         if (on)
             OpenToolPage(PanelPage.Measure);
         else
@@ -384,7 +391,7 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
         PieceActions.Visibility = count > 0 ? Visibility.Visible : Visibility.Collapsed;
         PieceMore.Visibility = picking ? Visibility.Collapsed : Visibility.Visible;
         PieceText.Text = picking ? T("Click a piece cut free to take it out.") : T($"{count} {count:piece is|pieces are} out.");
-        ViewHost.Cursor = MeasureButton.IsChecked == true ? Cursors.Cross : picking ? Cursors.Hand : null;
+        UpdateViewCursor();
     }
 
     private void PieceMore_Click(object sender, RoutedEventArgs e)
@@ -668,6 +675,7 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
     private void SetInfoFolded(bool folded)
     {
         InfoPanel.Visibility = folded ? Visibility.Collapsed : Visibility.Visible;
+        InfoPill.Visibility = folded ? Visibility.Visible : Visibility.Collapsed;
         InfoToggle.IsChecked = !folded;
     }
 
@@ -741,7 +749,7 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
         _stock = StockIsManual ? _toolpath.IsTurning ? ManualBar() : ManualStock() : AutomaticStock();
         RefreshSection();
         if (StockIsManual && _stock is null && StockCheck.IsChecked == true)
-            _stockMessages = [new Diagnostic(0, DiagnosticSeverity.Error, "Manual stock unavailable. Check Stock setup. Material removal and stock collisions were not evaluated.")];
+            _stockMessages = [new Diagnostic(0, DiagnosticSeverity.Error, "Manual stock unavailable. Check Setup. Material removal and stock collisions were not evaluated.")];
         if (StockCheck.IsChecked == true && _stock is not null)
         {
             if (_toolpath.IsTurning)
@@ -751,7 +759,7 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
         }
         ShowMessages();
         UpdateStockView();
-        if (Clamping.Vise is not null && _stock != _fixtureStock)
+        if (HasFixture && _stock != _fixtureStock)
             CheckFixture();
     }
 
@@ -765,24 +773,6 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
 
     /// <summary>The program's blank is far larger than the cuts, and the stock shown goes around the cuts instead.</summary>
     private bool StockIsFitted => !StockIsManual && CamStock is null && !WholeBlank && StockBox.Fitted(_toolpath) is not null;
-
-    private void StockWhole_Click(object sender, RoutedEventArgs e)
-    {
-        if (_path is null)
-            return;
-        var files = _settings.WholeBlankFiles ??= [];
-        string key = ControlChoice.Key(_path);
-        files.Remove(key);
-        if (StockWholeCheck.IsChecked == true)
-            files.Add(key); // added last: the oldest go first when there are many
-        if (files.Count > 300)
-            files.RemoveAt(0);
-        StockAutoRadio.IsChecked = true;
-        _settings.StockManual = false;
-        StockCheck.IsChecked = true;
-        RecomputeStock();
-        SaveSettings();
-    }
 
     private int StockCells => _settings.StockCells > 0 ? Math.Clamp(_settings.StockCells, 200, StockGrid.VeryFine)
         : _stock is null ? StockGrid.Normal : StockGrid.Automatic(_toolpath, _stock);
@@ -813,7 +803,7 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
             if (estimated && !toolpath.IsWireEdm && run.AnyRapid is { } rapid)
             {
                 messages.Insert(0, new Diagnostic(rapid.Line,
-                    DiagnosticSeverity.Info, $"Rapid checks use estimated stock with top Z{L(stock.Max.Z)} {UnitName}. Verify the actual blank in Stock setup."));
+                    DiagnosticSeverity.Info, $"Rapid checks use estimated stock with top Z{L(stock.Max.Z)} {UnitName}. Verify the actual blank in Setup."));
             }
             _stockMessages = messages;
             ShowMessages();
@@ -865,6 +855,8 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
     private void UpdateStockView()
     {
         ForgetOldPicks();
+        if (KeepsDraft())
+            return;
         if (_toolpath.IsTurning)
         {
             _renderer.SetStock(null);
@@ -907,106 +899,7 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
         }
         RecomputeStock();
         SaveSettings();
-    }
-
-    private void StockSetup_Opened(object sender, RoutedEventArgs e)
-    {
-        // A lathe has a bar on its axis, and nothing else.
-        bool lathe = _toolpath.IsTurning;
-        foreach (var part in new FrameworkElement[] { StockManualRadio, StockBlockFields, StockStlRadio, StockStlFields, StockQualityRow,
-            StockRoundX, StockRoundY, StockRoundXText, StockRoundYText, StockRoundCentreText })
-            part.Visibility = lathe ? Visibility.Collapsed : Visibility.Visible;
-        StockRoundBore.Visibility = StockRoundBoreText.Visibility = lathe ? Visibility.Visible : Visibility.Collapsed;
-        FixtureSummary.Text = FixtureText() ?? T("none");
-        StockAutoText.Text = CamStock is not null ? T($"Auto: the stock from {Cam!.Name}, which CAM wrote beside the program") : lathe ? T("Auto: a bar a little larger than what is cut, estimated from the program")
-            : T("Auto: the blank in the program (BLK FORM, G30 / G31, G99), otherwise around the cuts, top at Z0 or at the highest cut");
-        FixtureButton.Content = lathe ? T("Chuck and tailstock…") : T("Vise and clamps…");
-        if (lathe)
-        {
-            StockWholeCheck.Visibility = StockSetupError.Visibility = Visibility.Collapsed;
-            bool set = StockIsManual || (WritesInProgram && _toolpath.Settings?.Stock is not null);
-            (StockAutoRadio.IsChecked, StockRoundRadio.IsChecked) = (!set, set);
-            FillRoundFields(_stock ?? AutomaticStock());
-            return;
-        }
-        bool manual = _settings.StockManual && CamStock is null;
-        StockAutoRadio.IsChecked = !manual;
-        bool oversized = CamStock is null && StockBox.Fitted(_toolpath) is not null && _path is not null;
-        StockWholeCheck.Visibility = oversized ? Visibility.Visible : Visibility.Collapsed;
-        StockWholeCheck.IsChecked = WholeBlank;
-        if (oversized && StockBox.FromProgram(_toolpath) is { } blank)
-            StockWholeText.Text = T($"The whole blank of the program ({L(blank.Size.X)} × {L(blank.Size.Y)} × {L(blank.Size.Z)} {UnitName})");
-        StockManualRadio.IsChecked = manual && !_settings.StockRound && !_settings.StockFromStl;
-        StockRoundRadio.IsChecked = manual && _settings.StockRound && !_settings.StockFromStl;
-        StockStlRadio.IsChecked = manual && _settings.StockFromStl;
-        if (WritesInProgram && _toolpath.Settings?.Stock is { } own)
-            (own.Shape == StockShape.Cylinder ? StockRoundRadio : StockManualRadio).IsChecked = true;
-        StockStlPath.Text = _settings.StockStl ?? "";
-        StockSetupError.Visibility = Visibility.Collapsed;
-        FillStockQuality();
-        var current = _toolpath.Settings?.Stock ?? CamStock ?? ManualStock() ?? _stock;
-        FillStockFields(current is { Shape: StockShape.Box or StockShape.Mesh } ? new StockBox(current.Min, current.Max) : AutomaticStock());
-        FillRoundFields(current is { Shape: StockShape.Cylinder } ? current : AutomaticStock()?.AsCylinder());
-    }
-
-    /// <summary>The levels of quality, with the size of a cell each gives on this stock.</summary>
-    private void FillStockQuality()
-    {
-        StockResolution.Items.Clear();
-        Add(T("Automatic"), 0);
-        Add(T("Draft"), StockGrid.Draft);
-        Add(T("Normal"), StockGrid.Normal);
-        Add(T("Fine"), StockGrid.Fine);
-        Add(T("Very fine"), StockGrid.VeryFine);
-        StockResolution.SelectedIndex = _settings.StockCells switch
-        {
-            <= 0 => 0,
-            <= StockGrid.Draft => 1,
-            <= StockGrid.Normal => 2,
-            <= StockGrid.Fine => 3,
-            _ => 4,
-        };
-
-        void Add(string name, int cells)
-        {
-            string text = name;
-            if (_stock is { } stock)
-                text += $" · {L(StockGrid.CellSize(stock, cells > 0 ? cells : StockGrid.Automatic(_toolpath, stock)))} {UnitName}";
-            StockResolution.Items.Add(new ComboBoxItem { Content = text, Tag = cells });
-        }
-    }
-
-    private void FillRoundFields(StockBox? bar)
-    {
-        string F(double v) => v.ToString("0.###", CultureInfo.InvariantCulture);
-        StockRoundX.Text = bar is null ? "" : F(bar.CentreX);
-        StockRoundY.Text = bar is null ? "" : F(bar.CentreY);
-        StockRoundD.Text = bar is null ? "" : F(bar.Diameter);
-        StockRoundZMin.Text = bar is null ? "" : F(bar.Min.Z);
-        StockRoundZMax.Text = bar is null ? "" : F(bar.Max.Z);
-        StockRoundBore.Text = F(bar?.Bore ?? 0);
-    }
-
-    private void StockPopup_Closed(object sender, EventArgs e) => StockSetupButton.IsChecked = false;
-
-    private void FillStockFields(StockBox? box)
-    {
-        string F(double v) => v.ToString("0.###", CultureInfo.InvariantCulture);
-        StockXMin.Text = box is null ? "" : F(box.Min.X);
-        StockYMin.Text = box is null ? "" : F(box.Min.Y);
-        StockZMin.Text = box is null ? "" : F(box.Min.Z);
-        StockXMax.Text = box is null ? "" : F(box.Max.X);
-        StockYMax.Text = box is null ? "" : F(box.Max.Y);
-        StockZMax.Text = box is null ? "" : F(box.Max.Z);
-    }
-
-    private void StockTakeAuto_Click(object sender, RoutedEventArgs e)
-    {
-        var auto = AutomaticStock();
-        FillStockFields(auto);
-        FillRoundFields(auto?.AsCylinder());
-        if (StockAutoRadio.IsChecked == true)
-            (_toolpath.IsTurning ? StockRoundRadio : StockManualRadio).IsChecked = true;
+        UpdateDisplay();
     }
 
     private static DateTime WrittenAt(string? path)
@@ -1019,141 +912,6 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
         {
             return default;
         }
-    }
-
-    private void StockStlBrowse_Click(object sender, RoutedEventArgs e)
-    {
-        var dialog = new OpenFileDialog { Title = T("Stock (STL)"), Filter = StlFilter };
-        if (dialog.ShowDialog() == true)
-        {
-            StockStlPath.Text = dialog.FileName;
-            StockStlRadio.IsChecked = true;
-        }
-    }
-
-    /// <summary>The numbers typed in some of the stock's fields, or null (and a message) when one is not a number.</summary>
-    private double[]? StockNumbers(params TextBox[] fields)
-    {
-        var values = new double[fields.Length];
-        for (int k = 0; k < fields.Length; k++)
-        {
-            if (!double.TryParse(fields[k].Text.Replace(',', '.'), NumberStyles.Float, CultureInfo.InvariantCulture, out values[k])
-                || !double.IsFinite(values[k]))
-            {
-                ShowStockError("Every field needs a number.");
-                return null;
-            }
-        }
-        return values;
-    }
-
-    /// <summary>The block typed in: X, Y, Z min and then max; null (and a message) when it is not one.</summary>
-    private double[]? TypedBlock()
-    {
-        if (StockNumbers(StockXMin, StockYMin, StockZMin, StockXMax, StockYMax, StockZMax) is not { } values)
-            return null;
-        if (new StockBox(new Vec3(values[0], values[1], values[2]), new Vec3(values[3], values[4], values[5])).IsValid)
-            return values;
-        ShowStockError("Each max must be larger than its min.");
-        return null;
-    }
-
-    /// <summary>The round bar typed in: centre X and Y, diameter, Z min and max; null (and a message) when it is not one.</summary>
-    private double[]? TypedBar()
-    {
-        if (StockNumbers(StockRoundX, StockRoundY, StockRoundD, StockRoundZMin, StockRoundZMax) is not { } values)
-            return null;
-        if (values[2] > 0 && values[4] > values[3])
-            return values;
-        ShowStockError("The diameter must be above 0 and Z max above Z min.");
-        return null;
-    }
-
-    private void ApplyBar()
-    {
-        StockBox? typed = null;
-        if (StockRoundRadio.IsChecked == true)
-        {
-            if (StockNumbers(StockRoundD, StockRoundBore, StockRoundZMin, StockRoundZMax) is not { } v)
-                return;
-            typed = StockBox.Cylinder(0, 0, v[0], v[2], v[3]) with { Bore = v[1] };
-            if (v[0] <= 0 || !typed.IsValid)
-            {
-                ShowStockError("The diameter must be above 0 and larger than the hole, and Z max above Z min.");
-                return;
-            }
-            if (!WritesInProgram)
-                _settings.StockLathe = v;
-        }
-        else if (!WritesInProgram)
-        {
-            _settings.StockLathe = null;
-        }
-        StockSetupButton.IsChecked = false;
-        StockCheck.IsChecked = true;
-        if (!WritesInProgram || !WriteSettings(typed is not null && SettingsComments.For(typed, _toolpath.InchUnits) is { } text ? [text] : [], SettingsComments.Stock))
-            RecomputeStock();
-        SaveSettings();
-    }
-
-    private void StockApply_Click(object sender, RoutedEventArgs e)
-    {
-        if (_toolpath.IsTurning)
-        {
-            ApplyBar();
-            return;
-        }
-        // The stock of the CAM program wins over the settings of the viewer: another one can only go into the program.
-        bool cam = CamStock is not null, stl = StockStlRadio.IsChecked == true, write = WritesInProgram || (cam && CanWrite && StockAutoRadio.IsChecked != true);
-        if (cam && stl)
-        {
-            ShowStockError($"The stock of {Cam!.Name} is used, and an STL cannot be written into the program. Take the folder away to use another STL.");
-            return;
-        }
-        StockBox? typed = null;
-        if (StockManualRadio.IsChecked == true)
-        {
-            if (TypedBlock() is not { } v)
-                return;
-            typed = new StockBox(new Vec3(v[0], v[1], v[2]), new Vec3(v[3], v[4], v[5]));
-            if (!write)
-                (_settings.StockMin, _settings.StockMax) = (v[..3], v[3..]);
-        }
-        else if (StockRoundRadio.IsChecked == true)
-        {
-            if (TypedBar() is not { } v)
-                return;
-            typed = StockBox.Cylinder(v[0], v[1], v[2], v[3], v[4]);
-            if (!write)
-                _settings.StockCylinder = v;
-        }
-        else if (stl)
-        {
-            if (StlStock(StockStlPath.Text) is null)
-            {
-                ShowStockError("Choose an STL file that can be read (Browse…).");
-                return;
-            }
-            _settings.StockStl = StockStlPath.Text;
-        }
-        _settings.StockCells = StockResolution.SelectedItem is ComboBoxItem { Tag: int cells } ? cells : 0;
-        if ((!write || typed is null) && !cam) // an STL has no place in a comment, and without one the stock set here would come back
-        {
-            _settings.StockManual = StockAutoRadio.IsChecked != true;
-            _settings.StockRound = StockRoundRadio.IsChecked == true;
-            _settings.StockFromStl = stl;
-        }
-        StockSetupButton.IsChecked = false;
-        StockCheck.IsChecked = true;
-        if (!write || !WriteSettings(typed is not null && SettingsComments.For(typed, _toolpath.InchUnits) is { } text ? [text] : [], SettingsComments.Stock))
-            RecomputeStock();
-        SaveSettings();
-    }
-
-    private void ShowStockError(LocalText message)
-    {
-        StockSetupError.Text = message.Local;
-        StockSetupError.Visibility = Visibility.Visible;
     }
 
     // ---------------------------------------------------------------- program
@@ -1360,7 +1118,10 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
             _simTime = Math.Min(_simTime, _timeline.TotalSeconds);
         UpdateClock();
         if (newFile)
+        {
             _fitPending = FitTarget.Toolpath;
+            _wholeProgram = true;
+        }
         UseViewOf(toolpath);
 
         FileTitle.Text = path is null ? T("Untitled") : Path.GetFileName(path);
@@ -1368,15 +1129,22 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
         TitleChanged?.Invoke(path is null ? "CutSight" : $"{Path.GetFileName(path)} – CutSight");
         UpdateOperations();
         UpdateWirePanel();
-        UpdateEditCard();
+        UpdateEdit();
         RefreshShop();
         // Only now, with the operations and passes of this program: these also tell the editor which lines are the current operation.
         // A caret message can arrive while a new document is being interpreted.
         // Refresh both the highlighted path and the readout from this same result.
         HighlightLine(_highlightLine, fromEditor: true);
         TakePartOfCam(newFile || tooLarge);
+        if (newFile || tooLarge)
+        {
+            if (_side is SidePageKind.Setup or SidePageKind.Templates || tooLarge)
+                CloseSide();
+            Array.Clear(_sectionAt);
+        }
         RecomputeStock(); // also shows the summary and messages
         CheckFixture(); // the vise stands at the new stock
+        FollowSetup(newFile || tooLarge);
         // Only now: before RecomputeStock the material simulation is still the previous program's.
         if (resume)
             ApplySimulation();
@@ -1439,12 +1207,12 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
                 summary += Environment.NewLine + T($"Path at or above stock top Z{L(stock.Max.Z)} {UnitName}. No material removed.");
         }
         Summary.Text = summary;
-        UpdateChecks();
+        UpdateChecks(messages);
         RefreshMessages(messages);
         int errors = messages.Count(d => d.Severity == DiagnosticSeverity.Error);
         int warnings = messages.Count(d => d.Severity == DiagnosticSeverity.Warning);
-        PillText.Text = $"⛔ {errors}  ⚠ {warnings}";
-        UpdateMessagesTab(errors, warnings);
+        ShowProblems(errors, warnings);
+        MarkOperations(messages);
     }
 
     private string StockSummary(StockBox stock)
@@ -1611,6 +1379,19 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
     private void View_Render(TimeSpan delta)
     {
         float aspect = (float)(ViewHost.ActualWidth / Math.Max(1, ViewHost.ActualHeight));
+        FitPending(aspect);
+        DrawViewCube();
+        var viewProjection = _camera.ViewProjection(aspect);
+        long before = Stopwatch.GetTimestamp();
+        _renderer.Render(viewProjection, _camera.ViewHeight, -_camera.Forward);
+        StockDrawn(Stopwatch.GetElapsedTime(before));
+        GiveFrame();
+        DrawMeasureOverlay(viewProjection, (float)ViewHost.ActualWidth, (float)ViewHost.ActualHeight);
+        DrawHandles(viewProjection, (float)ViewHost.ActualWidth, (float)ViewHost.ActualHeight);
+    }
+
+    private void FitPending(float aspect)
+    {
         if (_fitPending != FitTarget.None && ViewHost.ActualWidth > 0 && ViewHost.ActualHeight > 0)
         {
             var (min, max) = _renderer.LocalBounds;
@@ -1621,16 +1402,19 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
                     bounds = bounds.Union(_toolpath.Bounds);
                 (min, max) = (_renderer.ToLocal(bounds.Min), _renderer.ToLocal(bounds.Max));
             }
-            _camera.Fit(min, max, aspect);
+            // Into what the panels leave free, unless that is too narrow.
+            double width = ViewHost.ActualWidth, scale = InterfaceScale;
+            double left = OpsPanel.Visibility == Visibility.Visible ? OpsPanel.ActualWidth * scale + 20 : 0, right = InfoPanel.Visibility == Visibility.Visible ? InfoPanel.ActualWidth * scale + 20 : 0;
+            if (width - left - right < width * 0.4)
+                left = 0;
+            if (width - left - right < width * 0.4)
+                right = 0;
+            _camera.Fit(min, max, (float)(aspect * (width - left - right) / width));
+            if (SetupIsOpen)
+                _camera.ViewHeight *= 1.2f; // the sizes stand round the stock
+            _camera.Pan((float)((left - right) / 2), 0, (float)ViewHost.ActualHeight);
             _fitPending = FitTarget.None;
         }
-        DrawViewCube();
-        var viewProjection = _camera.ViewProjection(aspect);
-        long before = Stopwatch.GetTimestamp();
-        _renderer.Render(viewProjection, _camera.ViewHeight, -_camera.Forward);
-        StockDrawn(Stopwatch.GetElapsedTime(before));
-        GiveFrame();
-        DrawMeasureOverlay(viewProjection, (float)ViewHost.ActualWidth, (float)ViewHost.ActualHeight);
     }
 
     private void Fit(FitTarget target = FitTarget.Toolpath)
@@ -2069,42 +1853,11 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
         ControlCaption.Text = _path is null ? T("Control") : readAs;
     }
 
-    private void ColourMenuItem_Click(object sender, RoutedEventArgs e)
-    {
-        if (sender is MenuItem { Tag: string tag } && Enum.TryParse<ColourMode>(tag, out var mode))
-            SetColourMode(mode);
-    }
-
     private void SetColourMode(ColourMode mode)
     {
         _renderer.Colouring = mode;
-        UpdateColourMenu();
         if (!_initializing)
             RebuildPath();
-    }
-
-    private void UpdateColourMenu()
-    {
-        ColourMotionItem.IsChecked = _renderer.Colouring == ColourMode.Motion;
-        ColourFeedItem.IsChecked = _renderer.Colouring == ColourMode.Feed;
-        ColourToolItem.IsChecked = _renderer.Colouring == ColourMode.Tool;
-    }
-
-    private void PathMenuItem_Click(object sender, RoutedEventArgs e)
-    {
-        if (sender is not MenuItem { Tag: string tag } || !Enum.TryParse<PathMode>(tag, out var mode))
-            return;
-        _renderer.Mode = mode;
-        UpdatePathMenu();
-        if (!_initializing)
-            RebuildPath();
-    }
-
-    private void UpdatePathMenu()
-    {
-        PathProgrammedItem.IsChecked = _renderer.Mode == PathMode.Programmed;
-        PathCentreItem.IsChecked = _renderer.Mode == PathMode.ToolCentre;
-        UpdateFaces();
     }
 
     private void RebuildPath()
@@ -2118,29 +1871,15 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
             ApplySimulation();
         HighlightLine(_highlightLine, fromEditor: true);
         View.InvalidateVisual();
+        UpdateDisplay();
         SaveSettings();
     }
 
     private void StockOpacity_Changed(object sender, RoutedPropertyChangedEventArgs<double> e)
     {
-        if (StockOpacityText is null)
-            return; // still loading the XAML
-        StockOpacityText.Text = $"{e.NewValue:0} %";
         if (_initializing)
             return;
         _renderer.StockOpacity = (float)(e.NewValue / 100);
-        View.InvalidateVisual();
-        SaveSettings();
-    }
-
-    private void ToolDisplay_Changed(object sender, RoutedEventArgs e)
-    {
-        if (_initializing)
-            return;
-        _renderer.ShowHolder = HolderBox.IsChecked == true;
-        _renderer.SeeThroughTool = SeeThroughBox.IsChecked == true;
-        if (_simActive)
-            ApplySimulation();
         View.InvalidateVisual();
         SaveSettings();
     }
@@ -2153,6 +1892,7 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
         _settings.ColourMode = _renderer.Colouring;
         _settings.ShowHolder = _renderer.ShowHolder;
         _settings.SeeThroughTool = _renderer.SeeThroughTool;
+        (_settings.ShowGrid, _settings.ShowAxes) = (_renderer.ShowGrid, _renderer.ShowAxes);
         _settings.FollowEditor = FollowEditor.IsChecked == true;
         _settings.InfoFolded = InfoPanel.Visibility != Visibility.Visible;
         _settings.OpsFolded = OpsPanel.Visibility != Visibility.Visible;
@@ -2170,12 +1910,15 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
         _dragged = false;
         ViewHost.CaptureMouse();
         ViewHost.Focus();
+        if (e.ChangedButton == MouseButton.Left)
+            TakeHandle(_mouseDown);
     }
 
     private void View_MouseMove(object sender, MouseEventArgs e)
     {
         if (_dragButton is null)
         {
+            HoverHandle(e.GetPosition(ViewHost));
             if (MeasuringProgram)
                 UpdateHover(e.GetPosition(ViewHost));
             else if (MeasureButton.IsChecked == true)
@@ -2183,6 +1926,11 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
             return;
         }
         var p = e.GetPosition(ViewHost);
+        if (_pull is not null)
+        {
+            PullHandle(p);
+            return;
+        }
         var d = p - _mouseLast;
         _mouseLast = p;
         if ((p - _mouseDown).Length > 3)
@@ -2202,9 +1950,17 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
         if (_dragButton == e.ChangedButton)
         {
             ViewHost.ReleaseMouseCapture();
-            if (!_dragged && e.ChangedButton == MouseButton.Left)
+            if (_pull is not null)
             {
-                if (MeasureButton.IsChecked == true)
+                _pull = null;
+                HoverHandle(e.GetPosition(ViewHost));
+                View.InvalidateVisual();
+            }
+            else if (!_dragged && e.ChangedButton == MouseButton.Left)
+            {
+                if (ClickSetup(e.GetPosition(ViewHost)) || ClickSection(e.GetPosition(ViewHost)))
+                    View.InvalidateVisual();
+                else if (MeasureButton.IsChecked == true)
                     MeasureAt(e.GetPosition(ViewHost));
                 else if (PieceButton.IsChecked == true)
                     TakeOutAt(e.GetPosition(ViewHost));
@@ -2259,6 +2015,7 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
             case Key.D3 or Key.NumPad3: SetView(StandardView.Front); break;
             case Key.D4 or Key.NumPad4: SetView(StandardView.Right); break;
             case Key.I: ToggleInfo(); break;
+            case Key.F8: NextError(); break;
             case Key.T when Keyboard.Modifiers == ModifierKeys.None: SetOnTop(!_settings.AlwaysOnTop); break;
             case Key.M:
                 StockCheck.IsChecked = StockCheck.IsChecked != true;
@@ -2304,7 +2061,7 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
 }
 
 /// <summary>A row of the operations list.</summary>
-internal sealed class OperationRow
+internal sealed class OperationRow : INotifyPropertyChanged
 {
     public OperationRow(Operation operation, ToolDefinition? tool, Rgb colour, double seconds, bool hidden, bool fromTable, bool inch, string wireRegister)
     {
@@ -2341,6 +2098,22 @@ internal sealed class OperationRow
             + $"Click: go to the tool change\nDouble click: show only this operation, or all again");
     }
 
+    public event PropertyChangedEventHandler? PropertyChanged;
+
+    /// <summary>The errors and warnings on the lines of the operation.</summary>
+    public UIElement? Problems { get; private set; }
+
+    private (int Errors, int Warnings) _problems;
+
+    public void Mark(int errors, int warnings)
+    {
+        if (_problems == (errors, warnings))
+            return;
+        _problems = (errors, warnings);
+        Problems = PageParts.Badges(errors, warnings);
+        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Problems)));
+    }
+
     public Operation Operation { get; }
 
     public SolidColorBrush Brush { get; }
@@ -2363,7 +2136,7 @@ internal sealed class OperationRow
 }
 
 /// <summary>A row of the messages list.</summary>
-internal sealed record DiagnosticRow(int Line, string Icon, string Message, DiagnosticKind Kind)
+internal sealed record DiagnosticRow(int Line, string Icon, string Message, DiagnosticKind Kind, DiagnosticSeverity Severity)
 {
     public DiagnosticRow(Diagnostic d)
         : this(d.Line, d.Severity switch
@@ -2371,7 +2144,7 @@ internal sealed record DiagnosticRow(int Line, string Icon, string Message, Diag
             DiagnosticSeverity.Error => "⛔",
             DiagnosticSeverity.Warning => "⚠",
             _ => "ℹ",
-        }, d.Text.Local, d.Kind)
+        }, d.Text.Local, d.Kind, d.Severity)
     {
     }
 
@@ -2384,5 +2157,12 @@ internal sealed record DiagnosticRow(int Line, string Icon, string Message, Diag
     };
 
     public string Icons => $"{Icon} {Category[0]}";
+
+    private static readonly Brush RedInk = PageParts.Brush(PageParts.Red), RedFill = PageParts.Brush("#33FF4D4D"),
+        AmberInk = PageParts.Brush(PageParts.Amber), AmberFill = PageParts.Brush("#24FFC04D"), Plain = PageParts.Brush("#B3F2F2F2");
+
+    public Brush Ink => Severity switch { DiagnosticSeverity.Error => RedInk, DiagnosticSeverity.Warning => AmberInk, _ => Plain };
+    public Brush Edge => Severity == DiagnosticSeverity.Info ? Brushes.Transparent : Ink;
+    public Brush Fill => Severity switch { DiagnosticSeverity.Error => RedFill, DiagnosticSeverity.Warning => AmberFill, _ => Brushes.Transparent };
     public int DisplayLine => Line + 1;
 }

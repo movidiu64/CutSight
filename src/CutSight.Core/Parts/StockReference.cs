@@ -29,6 +29,13 @@ public abstract class StockReference(int nx, int ny)
     /// <summary>Whether a cell counts at all.</summary>
     protected virtual bool Counts(Heightmap sim, int i, int j) => !sim.IsOutside(i, j);
 
+    /// <summary>What a cell is to what it is compared with: too much (1), too little (-1), the same or not compared (0).</summary>
+    internal int Side(Heightmap sim, int i, int j, double tolerance, out double off)
+    {
+        off = Counts(sim, i, j) ? Deviation(sim, i, j) : 0;
+        return off > tolerance ? 1 : off < -tolerance ? -1 : 0;
+    }
+
     public ComparisonSummary Compare(Heightmap sim, double tolerance)
     {
         if (sim.Nx != Nx || sim.Ny != Ny)

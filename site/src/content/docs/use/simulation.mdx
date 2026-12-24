@@ -4,7 +4,7 @@ description: Set the stock, the tools and the holders, run the program, and read
 ---
 
 import { Image } from 'astro:assets';
-import stock from '../../../assets/card-stock-en.png';
+import stock from '../../../assets/setup-stock-en.png';
 import simulate from '../../../assets/view-simulate.webp';
 
 Press <kbd>Space</kbd> to run. The slider goes to any point of the program, and the stock is always the one at that point. The bar itself shows the operations, each in the colour of its tool and as long as it takes, bright up to the handle and dim after it; with the mouse over it you see the tool, its time and the line. A double click on the speed gives real time (1×). Times have no acceleration in them, so a program with many short moves takes longer on the machine.
@@ -17,13 +17,19 @@ The line at the bottom right shows the machine at that point: motion, position, 
 
 By itself, CutSight takes the blank written in the program (BLK FORM, G30 / G31, G99). Without one it puts a block around the cuts, with the top at Z0 or at the highest cut. **That is a guess**: for collision checks that mean something, set the real one.
 
-<Image src={stock} alt="The stock card: automatic, block, round bar, from an STL, fixture, quality and opacity" />
+**Setup** on the bar opens in the panel on the right, in three steps. What you change is seen at once, in the drawing and in the view, and nothing goes into the program before **Apply**.
 
-- **Block** or **round bar** along Z, in program coordinates.
-- **From an STL**: a casting, or the part after an earlier operation. Its shape from above is used.
-- **Fixture → Vise and clamps…**: a vise from the height, width and thickness of its jaws, clamps from two corners each, or an STL. The tool, the shank and the holder are checked against them.
+<Image src={stock} alt="The first step of the setup: the kind of stock, a drawing with its sizes, and what was checked" />
+
+1. **Stock**: a block, a round bar along Z, or an STL (a casting, or the part after an earlier operation; its shape from above is used). In the drawing, click the point where you took the zero and write the sizes, or pull the arrows in the view.
+2. **Fixture**: a **vise** by how much it holds and the width of its jaws, **clamps** that you put on an edge with one click and pull to their place, or an STL. The tool, the shank and the holder are checked against them.
+3. **Zero points**: G54 to G59 as on the machine. Each stands at its place in the view, with its stock.
+
+- When the stock gets another size, the jaws and clamps go with its sides, also those that a CAM program wrote.
+- Jaws that you did not set come from the [folder of the CAM program](#from-cam-without-setting-anything): **From CAM** is chosen then. **Without** takes them out of this program, **From CAM** brings them back.
+- **Checked at once** says what runs into what, with the line, and what stays on the top, below or beside. Where there is a sure way out, a button takes it, such as **Move it to where it is free**.
 - **Quality**: how fine the stock is cut. *Automatic* takes it from the thinnest tool.
-- **Apply** writes it [in the program](../../reference/settings-in-comments/), as a comment on top: `(CUTSIGHT STOCK X0 Y0 Z-20 X100 Y80 Z0)`. From then on you only change a number there. The cards of the vise, the tools and the machine do the same, and **Edit → Templates…** keeps all these comments for other programs.
+- **Apply** writes it [in the program](../../reference/settings-in-comments/), as a comment on top: `(CUTSIGHT STOCK X0 Y0 Z-20 X100 Y80 Z0)`. From then on you only change a number there. The tools and the machine do the same, and **Edit → Templates…** keeps all these comments for other programs; there you choose which of them go in.
 
 ## From CAM, without setting anything
 
@@ -54,7 +60,7 @@ Where something hits is **red**: the stretch of the path, also inside a clamp or
 
 ## Does it fit the machine?
 
-**Machines**, in the bar, keeps your machines by name: the travel of X, Y and Z, the highest spindle speed and feed, the rapid and the control. Pick one, or start from a [template](https://github.com/movidiu64/CutSight/blob/main/docs/machines.md); what you change is saved as a machine of your own. From then on every program is checked against it, and the Program page shows how much of each travel it takes. Milling, turning and wire EDM each have their machine.
+**Machines**, in the bar, keeps your machines by name: the travel of X, Y and Z, the highest spindle speed and feed, the rapid and the control. Pick one, or start from a [template](https://github.com/movidiu64/CutSight/blob/main/docs/machines.md): the templates are grouped by maker, and the box above the list searches them. **Use** takes one as it is, **Save to your machines** keeps it under **Your machines**, and what you change is saved as a machine of your own. From then on every program is checked against it, and the Program page shows how much of each travel it takes. Milling, turning and wire EDM each have their machine.
 
 A machine also says how it runs a **G0 with more than one axis**: in a straight line, or each axis at its own speed. In the second case the tool first goes at an angle and then along the axis that is left, so it can meet a clamp that the straight line passes by. On Haas this is Setting 335, on Fanuc parameter 1401 (LRP). As long as it is not set, CutSight draws a straight line, checks both ways and tells you when only the other one hits something. The rapid of X / Y and of Z gives the corners; acceleration is left out.
 

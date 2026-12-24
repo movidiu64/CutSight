@@ -59,7 +59,7 @@ public class ProgramChecksTests
         var checks = Find(Slot(), cut: false);
         foreach (string name in new[] { Rapids, Shank, Holder, Spindle, Length, Nothing })
             Assert.Equal((CheckState.NotChecked, "the stock is off or not set"), (checks[name].State, checks[name].Note!.English));
-        Assert.Equal("no fixture chosen (Stock setup)", checks[Fixture].Note!.English);
+        Assert.Equal("no fixture chosen (Setup)", checks[Fixture].Note!.English);
         Assert.Equal((CheckState.NotChecked, "no machine chosen (Machines)"), (checks[Travel].State, checks[Travel].Note!.English));
         Assert.False(checks.ContainsKey(Speeds));
 

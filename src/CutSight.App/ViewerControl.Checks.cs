@@ -2,6 +2,7 @@ using System.Windows;
 using System.Windows.Input;
 using System.Windows.Media;
 using CutSight.Core.Analysis;
+using CutSight.Core.GCode;
 using CutSight.Core.Machining;
 
 namespace CutSight.App;
@@ -32,14 +33,16 @@ public partial class ViewerControl
         FixtureRunning = _fixture is not null && _fixtureHits is null,
     };
 
-    private async void UpdateChecks()
+    private async void UpdateChecks(IReadOnlyList<Diagnostic> messages)
     {
         int version = ++_checksVersion;
         var (toolpath, input) = (_toolpath, ChecksInput());
         // A long program has many moves to look at.
-        var checks = await Task.Run(() => ProgramChecks.Find(toolpath, input));
+        var (checks, steps) = await Task.Run(() => (ProgramChecks.Find(toolpath, input), NextStep.Find(toolpath, input, messages)));
         if (version != _checksVersion)
             return;
+        UpdateProperties(); // the stock and the fixture are known now
+        ShowSteps(steps);
         _checkShown = default;
         ChecksList.ItemsSource = checks.Select(c => new CheckRow(c)).ToList();
         ChecksHeader.Visibility = checks.Count > 0 ? Visibility.Visible : Visibility.Collapsed;

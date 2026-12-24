@@ -105,11 +105,7 @@ public partial class ViewerControl
     private void UpdateFaces()
     {
         var visible = _renderer.HasFaces ? Visibility.Visible : Visibility.Collapsed;
-        FacesSeparator.Visibility = FacesBothItem.Visibility = FacesUpperItem.Visibility = FacesLowerItem.Visibility = visible;
         FacesPanel.Visibility = visible;
-        FacesBothItem.IsChecked = _renderer.Faces == WireFaces.Both;
-        FacesUpperItem.IsChecked = _renderer.Faces == WireFaces.Upper;
-        FacesLowerItem.IsChecked = _renderer.Faces == WireFaces.Lower;
         FacesBothRadio.IsChecked = _renderer.Faces == WireFaces.Both;
         FacesUpperRadio.IsChecked = _renderer.Faces == WireFaces.Upper;
         FacesLowerRadio.IsChecked = _renderer.Faces == WireFaces.Lower;

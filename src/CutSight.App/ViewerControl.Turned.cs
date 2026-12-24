@@ -43,7 +43,7 @@ public partial class ViewerControl
             if (estimated && run.Collisions.FirstOrDefault(c => c.Kind == CollisionKind.Rapid) is { Depth: > 0 } rapid)
             {
                 messages.Insert(0, new Diagnostic(rapid.Line, DiagnosticSeverity.Info,
-                    $"Rapid checks use an estimated bar, Ø{L(bar.Diameter)}, Z{L(bar.Min.Z)} to Z{L(bar.Max.Z)} {UnitName}. Give the real one in Stock setup or in a comment, such as (CUTSIGHT STOCK D50 Z-100 Z1)."));
+                    $"Rapid checks use an estimated bar, Ø{L(bar.Diameter)}, Z{L(bar.Min.Z)} to Z{L(bar.Max.Z)} {UnitName}. Give the real one in Setup or in a comment, such as (CUTSIGHT STOCK D50 Z-100 Z1)."));
             }
             _stockMessages = messages;
             _stockContacts = run.Contacts;

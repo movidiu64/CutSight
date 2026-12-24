@@ -18,7 +18,7 @@ public partial class ViewerControl
     /// <summary>Apply in the cards changes the comments of the program, not the settings of the viewer.</summary>
     private bool WritesInProgram => _settings.WriteInProgram && CanWrite;
 
-    private CheckBox[] WriteChecks => [StockWriteCheck, SetupCard.WriteCheck, ToolCard.WriteCheck, FixtureCard.WriteCheck, MachineCard.WriteCheck];
+    private CheckBox[] WriteChecks => [_setup.WriteCheck, SetupCard.WriteCheck, ToolCard.WriteCheck, MachineCard.WriteCheck];
 
     private void SetUpComments()
     {
@@ -31,23 +31,22 @@ public partial class ViewerControl
                 UpdateWriteChecks();
             };
         }
-        foreach (var popup in new[] { StockPopup, FixturePopup })
-            popup.Opened += (_, _) => UpdateWriteChecks();
 
-        TemplateCard.Saved += name =>
+        _templates.Saved += name =>
         {
             if (_text is not { } text || SettingsComments.Template(text, _toolpath.InchUnits) is not { } template)
                 return T("This program has no CUTSIGHT comments yet. \"Write them all\" in the Edit menu puts them in.");
             return SettingsTemplates.Save(name, template);
         };
-        TemplateCard.Inserted += template =>
+        _templates.Inserted += (template, kinds) =>
         {
-            TemplatePopup.IsOpen = false;
-            Write(SettingsComments.Insert(_text!, _toolpath.Dialect, _toolpath.InchUnits, template));
+            var edit = SettingsComments.Insert(_text!, _toolpath.Dialect, _toolpath.InchUnits, template, kinds);
+            CloseSide();
+            Write(edit);
         };
-        TemplateCard.Opened += path =>
+        _templates.Opened += path =>
         {
-            TemplatePopup.IsOpen = false;
+            CloseSide();
             OpenFile(path);
         };
     }
@@ -60,18 +59,15 @@ public partial class ViewerControl
             check.IsChecked = writes;
             check.IsEnabled = CanWrite;
         }
-        static Visibility Shown(bool shown) => shown ? Visibility.Visible : Visibility.Collapsed;
-        // Kept in the viewer, the values of a card do not count while the program has its own.
-        StockFromComment.Visibility = Shown(CamStock is not null || (!writes && _toolpath.Settings?.Stock is not null));
-        StockFromComment.Text = CamStock is not null
-            ? T($"CAM wrote the stock of this program in {Cam!.Name}, and it wins over the settings of the viewer. A block or a round bar applied here goes into the program, as a CUTSIGHT comment.")
-            : T("This program sets its stock in a CUTSIGHT comment, which wins over the choice here. Change or remove the comment to use another one.");
-        FixtureCard.FromProgramText.Visibility = Shown(CamFixture is not null || (!writes && FixtureFromProgram));
-        FixtureCard.FromProgramText.Text = CamFixture is not null
-            ? T($"CAM wrote the fixtures of this program in {Cam!.Name}, and they win over the settings of the viewer. A vise or clamps applied here go into the program, as CUTSIGHT comments, and hold instead of them.")
-            : T("This program sets its fixture in CUTSIGHT comments, which win over what is chosen here.");
+        // Kept in the viewer, the values do not count while the program has its own.
+        _setup.Warn(!writes && ((_toolpath.Settings?.Stock is not null && !HoldsInProgram(SetupStep.Stock)) || (FixtureFromProgram && !HoldsInProgram(SetupStep.Fixture)))
+            ? T("This program has its own stock or fixture in CUTSIGHT comments, which win over what is kept in the viewer. Write it in the program to change them.") : null);
+        _setup.ShowLines();
         ToolCard.ShowWrites();
     }
+
+    /// <summary>CAM wrote this beside the program, which wins over the settings of the viewer: what differs from it can only stand in the program.</summary>
+    private bool HoldsInProgram(SetupStep step) => step switch { SetupStep.Stock => Cam?.Stock is not null, SetupStep.Fixture => Cam?.Fixture is not null, _ => false };
 
     /// <summary>Gives these settings of the program these texts and no others; false when it has them already.</summary>
     private bool WriteSettings(IReadOnlyList<SettingText> texts, params string[] keys) =>
@@ -140,8 +136,13 @@ public partial class ViewerControl
             _stock, Clamping, machine, _toolpath.Settings?.Control ?? (control == ControlChoice.Auto ? null : control))));
     }
 
-    private void TemplatesItem_Click(object sender, RoutedEventArgs e) => OpenFromMenu(TemplatePopup);
+    private readonly TemplatePage _templates = new();
 
-    private void Templates_Opened(object? sender, EventArgs e) =>
-        TemplateCard.Show(CanWrite, _text is { } text ? SettingsComments.Of(text).Count : 0);
+    private void TemplatesItem_Click(object sender, RoutedEventArgs e)
+    {
+        ShowTemplates();
+        OpenSide(SidePageKind.Templates);
+    }
+
+    private void ShowTemplates() => _templates.Show(CanWrite, _text is { } text ? SettingsComments.Of(text) : []);
 }

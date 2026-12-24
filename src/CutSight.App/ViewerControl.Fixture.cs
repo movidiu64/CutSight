@@ -1,13 +1,12 @@
 using System.IO;
 using System.Windows;
 using CutSight.Core;
-using CutSight.Core.Editing;
 using CutSight.Core.GCode;
 using CutSight.Core.Geometry;
 using CutSight.Core.Machining;
 using CutSight.Core.Parts;
+using CutSight.Core.Setup;
 using CutSight.Core.Toolpaths;
-using Microsoft.Win32;
 
 namespace CutSight.App;
 
@@ -27,11 +26,14 @@ public partial class ViewerControl
     private List<Diagnostic> _fixtureMessages = [];
     private CancellationTokenSource? _fixtureCancel;
 
+    /// <summary>The triangles of it that a tool runs into.</summary>
+    private IReadOnlySet<int>? _fixtureStruck;
+
     /// <summary>The vise and the clamps set in the viewer.</summary>
     private SimpleFixture OwnFixture => _toolpath.IsTurning ? SimpleFixture.None with { Chuck = _settings.Chuck, Tailstock = _settings.Tailstock } : new(_settings.Vise,
         [.. (_settings.Clamps ?? []).Where(c => c is { Length: 6 }).Select(c => new StockBox(new Vec3(c[0], c[1], c[2]), new Vec3(c[3], c[4], c[5]))).Where(c => c.IsValid)]);
 
-    private bool FixtureFromProgram => _toolpath.Settings?.Fixture.IsEmpty == false;
+    private bool FixtureFromProgram => _toolpath.Settings?.SetsFixture == true;
 
     /// <summary>The vise and the clamps that hold for this program. On a wire machine only those that the program gives, and none beside those of the CAM program.</summary>
     private SimpleFixture Clamping => FixtureFromProgram ? _toolpath.Settings!.Fixture : _toolpath.IsWireEdm || CamFixture is not null ? SimpleFixture.None : OwnFixture;
@@ -52,51 +54,12 @@ public partial class ViewerControl
         return parts.Count > 0 ? string.Join(", ", parts) : null;
     }
 
-    private void SetUpFixture()
+    private void ShowFixture(IReadOnlySet<int>? struck)
     {
-        FixtureCard.Applied += fixture =>
-        {
-            FixturePopup.IsOpen = false;
-            // The fixtures of the CAM program win over the settings of the viewer: others can only go into the program.
-            bool write = WritesInProgram || (CamFixture is not null && CanWrite && !fixture.IsEmpty);
-            if (!write || fixture.IsEmpty) // none in the program: those set here would come back
-            {
-                if (_toolpath.IsTurning)
-                    (_settings.Chuck, _settings.Tailstock) = (fixture.Chuck, fixture.Tailstock);
-                else
-                    (_settings.Vise, _settings.Clamps) = (fixture.Vise, [.. fixture.Clamps.Select(c => new[] { c.Min.X, c.Min.Y, c.Min.Z, c.Max.X, c.Max.Y, c.Max.Z })]);
-                _settings.Save();
-            }
-            if (!write || !WriteSettings(SettingsComments.For(fixture, _toolpath.InchUnits),
-                _toolpath.IsTurning ? [SettingsComments.Chuck, SettingsComments.Tailstock] : [SettingsComments.Vise, SettingsComments.Clamp]))
-                CheckFixture();
-        };
-        FixtureCard.StlChanged += choose =>
-        {
-            string? path = null;
-            if (choose)
-            {
-                var dialog = new OpenFileDialog { Title = T("Fixture (STL)"), Filter = StlFilter };
-                if (dialog.ShowDialog() != true)
-                    return;
-                path = dialog.FileName;
-            }
-            _settings.FixtureStl = path;
-            _settings.Save();
-            FixtureCard.ShowStl(path);
-            CheckFixture();
-        };
+        _fixtureStruck = struck;
+        if (!_draftShown)
+            _renderer.SetFixture(_fixture, struck);
     }
-
-    private void FixtureOpen_Click(object sender, RoutedEventArgs e)
-    {
-        StockSetupButton.IsChecked = false;
-        // After the click: otherwise the mouse button going up closes it again.
-        Dispatcher.BeginInvoke(() => FixturePopup.IsOpen = true, System.Windows.Threading.DispatcherPriority.Input);
-    }
-
-    private void Fixture_Opened(object? sender, EventArgs e) => 
-        FixtureCard.Show(WritesInProgram && FixtureFromProgram ? _toolpath.Settings!.Fixture : OwnFixture, _settings.FixtureStl, _stock, _toolpath.IsTurning);
 
     /// <summary>Loads the fixture when it changed, draws it and checks the program against it in the background.</summary>
     private async void CheckFixture()
@@ -111,7 +74,7 @@ public partial class ViewerControl
         LoadFixtureStl(FixtureStlPath);
         var clamping = Clamping;
         _fixture = CamFixture ?? clamping.Mesh(_stock, _fixtureStl);
-        _renderer.SetFixture(_fixture);
+        ShowFixture(null);
         View.InvalidateVisual();
 
         List<Diagnostic> notes = _fixtureStlError is null ? [] : [_fixtureStlError];
@@ -123,6 +86,13 @@ public partial class ViewerControl
         else if (_stock is not null && clamping.Vise?.Misplaced(_stock) is { } misplaced)
         {
             notes.Add(new Diagnostic(0, DiagnosticSeverity.Warning, misplaced));
+        }
+        if (CamFixture is { } placed && !ReferenceEquals(placed, Cam!.Fixture))
+            notes.Add(new Diagnostic(0, DiagnosticSeverity.Info, $"The fixtures from {Cam.Name} were moved with the sides of the stock, which is not the one of that folder.", DiagnosticKind.Assumption));
+        if (_fixture is not null && _stock is not null && !_toolpath.IsTurning && !_toolpath.IsWireEdm && !StockIsEstimated(_toolpath)
+            && FixtureFit.Overlap(_fixture, _stock) is > SetupReview.Touching and var deep)
+        {
+            notes.Add(new Diagnostic(0, DiagnosticSeverity.Warning, $"The stock stands {deep:0.##} mm in the fixture: one of them has a wrong size or place."));
         }
         _fixtureMessages = notes;
         ShowMessages();
@@ -144,7 +114,7 @@ public partial class ViewerControl
                 return;
             _fixtureHits = run.Hits;
             _fixtureContacts = run.Contacts;
-            _renderer.SetFixture(fixture, run.Struck);
+            ShowFixture(run.Struck);
             ShowContacts();
             _fixturePasses = passes;
             _fixtureMessages = [.. notes, .. run.Hits.Select(Describe), .. FixtureClearance.TightPasses(passes, run.Hits).Select(Near)];

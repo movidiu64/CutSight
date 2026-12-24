@@ -4,6 +4,8 @@ using System.Windows.Controls;
 using System.Windows.Threading;
 using CutSight.Core.Bridge;
 using CutSight.Core.Editing;
+using CutSight.Core.GCode;
+using CutSight.Core.Toolpaths;
 using Microsoft.Win32;
 
 namespace CutSight.App;
@@ -19,48 +21,70 @@ public partial class ViewerControl
     {
         if (sender is not MenuItem { Tag: string tag } || !Enum.TryParse<EditTool>(tag, out var tool))
             return;
-        EditCard.Open(tool);
-        UpdateEditCard();
+        OpenEdit(tool);
     }
 
-    private void EditCard_SettingsChanged() => UpdateEditCard();
+    private readonly EditPage _edit = new();
 
-    private void EditCard_LineChosen(int line) => HighlightLine(line, fromEditor: false);
+    private bool EditIsOpen => _side == SidePageKind.Edit;
 
-    private void EditCard_Closed()
+    private void SetUpEditPage()
+    {
+        _edit.SettingsChanged += UpdateEdit;
+        _edit.LineChosen += line => HighlightLine(line, fromEditor: false);
+        _edit.Applied += ApplyEdit;
+    }
+
+    private void OpenEdit(EditTool tool)
+    {
+        StopSimulation();
+        _edit.Open(tool);
+        OpenSide(SidePageKind.Edit);
+        UpdateEdit();
+    }
+
+    private void CloseEdit()
     {
         _editCancel?.Cancel();
+        _renderer.SetGhost(null);
         ViewHost.Focus();
     }
 
     /// <summary>The program, how it is read or the tool's settings changed: works the edit out again.</summary>
-    private async void UpdateEditCard()
+    private async void UpdateEdit()
     {
         _editCancel?.Cancel();
-        if (!EditCard.IsOpen)
+        if (!EditIsOpen)
             return;
-        EditCard.SetTarget(EditsInEditor, _toolpath.InchUnits);
+        _edit.SetTarget(EditsInEditor, _toolpath.InchUnits);
         if (_text is not { } text || string.IsNullOrWhiteSpace(text))
         {
-            EditCard.Fail("There is no program to edit.");
+            ShowGhost(null);
+            _edit.Fail("There is no program to edit.");
             return;
         }
-        if (EditCard.Job() is not { } job)
+        if (_edit.Job() is not { } job)
+        {
+            ShowGhost(null);
             return;
-        EditCard.Working();
+        }
+        _edit.Working();
         using var cancel = new CancellationTokenSource();
         _editCancel = cancel;
         try
         {
             await Task.Delay(200, cancel.Token); // a number is still being typed
             var options = OptionsFor(_textPath, cancel.Token);
-            var (edit, rows) = await Task.Run(() =>
+            bool moves = _edit.MovesPath;
+            var (edit, rows, path) = await Task.Run(() =>
             {
                 var result = job(text, options);
-                return (result, EditRow.For(result));
+                return (result, EditRow.For(result), moves && result.Refusal is null && result.Lines.Count > 0 ? Interpreter.Run(result.Apply(), options) : null);
             }, cancel.Token);
-            if (!cancel.IsCancellationRequested)
-                EditCard.Show(edit, rows);
+            if (cancel.IsCancellationRequested)
+                return;
+            _edit.Show(edit, rows);
+            ShowGhost(path);
         }
         catch (OperationCanceledException) when (cancel.IsCancellationRequested)
         {
@@ -68,7 +92,7 @@ public partial class ViewerControl
         catch (Exception ex)
         {
             if (!cancel.IsCancellationRequested)
-                EditCard.Fail($"This could not be worked out: {ex.Reason()}");
+                _edit.Fail($"This could not be worked out: {ex.Reason()}");
         }
         finally
         {
@@ -77,21 +101,28 @@ public partial class ViewerControl
         }
     }
 
-    private async void EditCard_Applied()
+    /// <summary>Where the program would go after the edit, over the path as it is.</summary>
+    private void ShowGhost(Toolpath? path)
     {
-        if (EditCard.Edit is not { } edit || edit.Source != _text)
+        _renderer.SetGhost(path);
+        View.InvalidateVisual();
+    }
+
+    private async void ApplyEdit()
+    {
+        if (_edit.Edit is not { } edit || edit.Source != _text)
             return;
         if (EditsInEditor)
         {
             // Closed first: the changed program comes back, and a shift must not be worked out on it again.
             long revision = _editorRevision!.Value;
-            EditCard.Close();
+            CloseSide();
             bool sent = await _bridge.SendAsync(EditMessage.For(_textPath ?? "", edit, revision));
             SelectionStatus.Text = sent ? T($"{Lines(edit)} sent to Notepad++; Undo there takes it back.") : T("Notepad++ is not connected any more. Nothing was changed.");
         }
         else if (SaveEdited(edit) is { } path)
         {
-            EditCard.Close();
+            CloseSide();
             OpenFile(path);
             SelectionStatus.Text = T($"{Lines(edit)} changed, saved to {path}");
         }

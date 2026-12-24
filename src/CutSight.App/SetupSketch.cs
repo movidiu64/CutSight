@@ -1,0 +1,284 @@
+using System.Globalization;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
+using System.Windows.Input;
+using System.Windows.Media;
+using CutSight.Core.GCode;
+using CutSight.Core.Machining;
+using CutSight.Core.Setup;
+using CutSight.Core.Toolpaths;
+
+namespace CutSight.App;
+
+/// <summary>
+/// A drawing with its sizes on it, each in a field that can be typed in. The program is in the drawing too, so that one sees where its cuts lie.
+/// </summary>
+internal sealed class SetupSketch : Canvas
+{
+    private static readonly Pen Outline = Pen("#C9D2DE", 1.2), Plain = Pen("#8FA0B4", 1), Hot = Pen("#4FC3F7", 1.4), Cuts = Pen("#7FB8E8", 1), Zero = Pen("#5B8CF0", 1, 4, 3),
+        AxisX = Pen("#FF7F7F", 1.6), AxisY = Pen("#6FDC86", 1.6), Middle = Pen("#AAAABB", 0.8, 8, 3, 2, 3), Jaw = Pen("#C9D2DE", 1), JawHit = Pen("#FF8A8A", 1), Table = Pen("#5B6676", 2),
+        Bolt = Pen("#C9D2DE", 7), Nut = Pen("#C9D2DE", 6);
+    private static readonly Brush Material = PageParts.Brush("#2EB4C4D8"), JawFill = PageParts.Brush("#805A7896"), JawHitFill = PageParts.Brush("#99B84A46"), Words = PageParts.Brush("#9FB4D8");
+
+    private readonly Action<SetupSketch, DrawingContext> _draw;
+
+    public SetupSketch(double height, Action<SetupSketch, DrawingContext> draw)
+    {
+        (_draw, Height, Background, ClipToBounds, Margin) = (draw, height, PageParts.Brush("#99101319"), true, new Thickness(0, 0, 0, 6));
+        SizeChanged += (_, _) => InvalidateVisual();
+    }
+
+    private static Pen Pen(string colour, double width, params double[] dash)
+    {
+        var pen = new Pen(PageParts.Brush(colour), width) { LineJoin = PenLineJoin.Round };
+        if (dash.Length > 0)
+            pen.DashStyle = new DashStyle(dash, 0);
+        pen.Freeze();
+        return pen;
+    }
+
+    protected override void OnRender(DrawingContext dc)
+    {
+        base.OnRender(dc);
+        if (ActualWidth > 60)
+            _draw(this, dc);
+    }
+
+    /// <summary>A field or a point with its middle here, kept inside the drawing.</summary>
+    private void Put(FrameworkElement? part, double x, double y)
+    {
+        if (part is null)
+            return;
+        double w = part.Width, h = part.Height;
+        SetLeft(part, Math.Clamp(x - w / 2, 2, Math.Max(2, ActualWidth - w - 2)));
+        SetTop(part, Math.Clamp(y - h / 2, 2, Math.Max(2, ActualHeight - h - 2)));
+    }
+
+    private void Write(DrawingContext dc, string text, double x, double y) =>
+        dc.DrawText(new FormattedText(text, CultureInfo.InvariantCulture, FlowDirection.LeftToRight, new Typeface("Segoe UI"), 11, Words, VisualTreeHelper.GetDpi(this).PixelsPerDip), new Point(x, y));
+
+    private static void Across(DrawingContext dc, Pen pen, double x1, double x2, double y, double from)
+    {
+        dc.DrawLine(pen, new(x1, from), new(x1, y + 4));
+        dc.DrawLine(pen, new(x2, from), new(x2, y + 4));
+        dc.DrawLine(pen, new(x1, y), new(x2, y));
+    }
+
+    private static void Down(DrawingContext dc, Pen pen, double x, double y1, double y2, double from)
+    {
+        double past = x < from ? -4 : 4;
+        dc.DrawLine(pen, new(from, y1), new(x + past, y1));
+        dc.DrawLine(pen, new(from, y2), new(x + past, y2));
+        dc.DrawLine(pen, new(x, y1), new(x, y2));
+    }
+
+    private static Pen Of(bool hot) => hot ? Hot : Plain;
+
+    // ---------------------------------------------------------------- the stock of a mill: from above and from the front
+
+    /// <summary>What a drawing shows and which of its fields is being written in.</summary>
+    internal sealed record Fields(NumberBox? A, NumberBox? B, NumberBox? C, string Hot = "");
+
+    /// <param name="path">The feed moves from above, in program coordinates.</param>
+    /// <param name="points">The nine points that the zero can be in, or none.</param>
+    public static void DrawStock(SetupSketch s, DrawingContext dc, StockBox stock, Geometry? path, Fields fields, IReadOnlyList<ToggleButton> points)
+    {
+        double wide = s.ActualWidth, left = 78, room = wide - left - 34, high = 104;
+        var size = stock.Size;
+        double k = Math.Min(room / size.X, high / size.Y), w = size.X * k, d = size.Y * k, x = left + (room - w) / 2, y = 10 + (high - d) / 2;
+        double X(double v) => x + (v - stock.Min.X) * k;
+        double Y(double v) => y + d - (v - stock.Min.Y) * k;
+        bool round = stock.Shape == StockShape.Cylinder;
+        if (round)
+            dc.DrawEllipse(Material, Outline, new(x + w / 2, y + d / 2), w / 2, d / 2);
+        else
+            dc.DrawRectangle(Material, Outline, new Rect(x, y, w, d));
+        if (path is not null)
+        {
+            dc.PushClip(new RectangleGeometry(new Rect(x - 8, y - 8, w + 16, d + 16)));
+            var drawn = path.Clone();
+            drawn.Transform = new MatrixTransform(k, 0, 0, -k, X(0), Y(0));
+            dc.DrawGeometry(null, Cuts, drawn);
+            dc.Pop();
+        }
+        if (X(0) > 0 && X(0) < wide && Y(0) > 0 && Y(0) < high + 26)
+        {
+            Arrow(dc, AxisX, new(X(0), Y(0)), new(X(0) + 20, Y(0)));
+            Arrow(dc, AxisY, new(X(0), Y(0)), new(X(0), Y(0) - 20));
+            dc.DrawEllipse(Brushes.White, null, new(X(0), Y(0)), 2.5, 2.5);
+        }
+        Across(dc, Of(fields.Hot is "x" or "d"), x, x + w, y + d + 11, y + d + 4);
+        s.Put(fields.A, x + w / 2, y + d + 25);
+        if (!round)
+        {
+            Down(dc, Of(fields.Hot == "y"), x - 11, y, y + d, x - 4);
+            s.Put(fields.B, x - 46, y + d / 2);
+        }
+        for (int i = 0; i < points.Count; i++)
+            s.Put(points[i], x + w * (i % 3) / 2, y + d - d * (i / 3) / 2);
+
+        double low = 186, front = 24, top = low - 2, zero = top + front * Math.Clamp(stock.Max.Z / size.Z, -0.4, 1.4);
+        dc.DrawRectangle(Material, Outline, new Rect(x, top, w, front));
+        dc.DrawLine(Zero, new(x - 8, zero), new(x + w + 10, zero));
+        s.Write(dc, "Z0", Math.Min(x + w + 13, wide - 18), zero - 8);
+        Down(dc, Of(fields.Hot == "z"), x - 11, top, top + front, x - 4);
+        s.Put(fields.C, x - 46, top + front / 2);
+    }
+
+    private static void Arrow(DrawingContext dc, Pen pen, Point from, Point to)
+    {
+        dc.DrawLine(pen, from, to);
+        var way = to - from;
+        way.Normalize();
+        var side = new Vector(-way.Y, way.X);
+        dc.DrawLine(pen, to, to - way * 5 + side * 3);
+        dc.DrawLine(pen, to, to - way * 5 - side * 3);
+    }
+
+    // ---------------------------------------------------------------- the bar of a lathe
+
+    /// <param name="path">The feed moves with Z to the right and X up, in program coordinates.</param>
+    public static void DrawBar(SetupSketch s, DrawingContext dc, StockBox bar, Geometry? path, Fields fields)
+    {
+        double left = 78, room = s.ActualWidth - left - 24, high = 66, length = bar.Size.Z;
+        double k = Math.Min(room / length, high / bar.Diameter), w = length * k, h = bar.Diameter * k, x = left + (room - w) / 2, y = 34 + (high - h) / 2, mid = y + h / 2;
+        double Z(double v) => x + (v - bar.Min.Z) * k;
+        dc.DrawRectangle(Material, Outline, new Rect(x, y, w, h));
+        if (bar.Bore > 0)
+        {
+            double r = bar.Bore / 2 * k;
+            dc.DrawLine(Zero, new(x, mid - r), new(x + w, mid - r));
+            dc.DrawLine(Zero, new(x, mid + r), new(x + w, mid + r));
+        }
+        DrawPath(dc, path, new Rect(x - 6, y - 6, w + 12, h + 12), k, Z(0), mid);
+        dc.DrawLine(Middle, new(x - 10, mid), new(x + w + 12, mid));
+        dc.DrawLine(Zero, new(Z(0), y - 12), new(Z(0), y + h + 8));
+        s.Write(dc, "Z0", Z(0) - 18, y - 17);
+        Across(dc, Of(fields.Hot == "z"), x, x + w, y + h + 12, y + h + 4);
+        s.Put(fields.A, x + w / 2, y + h + 27);
+        Down(dc, Of(fields.Hot == "d"), x - 11, y, y + h, x - 4);
+        s.Put(fields.B, x - 46, mid);
+        s.Put(fields.C, x + w - 6, 16);
+    }
+
+    private static void DrawPath(DrawingContext dc, Geometry? path, Rect clip, double k, double zeroX, double zeroY)
+    {
+        if (path is null)
+            return;
+        dc.PushClip(new RectangleGeometry(clip));
+        foreach (int way in new[] { -1, 1 }) // both sides of the axis
+        {
+            var drawn = path.Clone();
+            drawn.Transform = new MatrixTransform(k, 0, 0, way * k, zeroX, zeroY);
+            dc.DrawGeometry(null, Cuts, drawn);
+        }
+        dc.Pop();
+    }
+
+    // ---------------------------------------------------------------- what holds it
+
+    public static void DrawVise(SetupSketch s, DrawingContext dc, StockBox stock, Vise vise, bool hit, double? deepest, Fields fields)
+    {
+        double w = Math.Min(150, s.ActualWidth - 190), x = (s.ActualWidth - w) / 2 - 34, y = 18, height = stock.Size.Z, k = 60 / height, h = 60;
+        double grip = Math.Clamp(vise.Top - stock.Min.Z, 0, height * 1.2) * k;
+        dc.DrawRectangle(Material, Outline, new Rect(x, y, w, h));
+        var (pen, fill) = hit ? (JawHit, JawHitFill) : (Jaw, JawFill);
+        dc.DrawRectangle(fill, pen, new Rect(x - 32, y + h - grip, 32, grip + 14));
+        dc.DrawRectangle(fill, pen, new Rect(x + w, y + h - grip, 32, grip + 14));
+        dc.DrawRectangle(fill, pen, new Rect(x - 44, y + h + 14, w + 88, 9));
+        if (deepest is double z && z < stock.Max.Z)
+        {
+            double line = y + (stock.Max.Z - Math.Max(z, stock.Min.Z)) * k;
+            dc.DrawLine(Cuts, new(x + 6, line), new(x + w - 6, line));
+            s.Write(dc, FormattableString.Invariant($"Z{z:0.##}"), x + w / 2 - 12, line - 16);
+        }
+        Down(dc, Of(fields.Hot == "grip"), x + w + 42, y + h - grip, y + h, x + w + 34);
+        s.Put(fields.A, x + w + 82, y + h - grip / 2);
+    }
+
+    public static void DrawClamp(SetupSketch s, DrawingContext dc, StrapClamp clamp, bool hit, Fields fields)
+    {
+        double k = Math.Min(1.5, 110 / Math.Max(clamp.Length - clamp.Over, 1)), over = Math.Min(clamp.Over * k, 90), length = clamp.Length * k, x = s.ActualWidth / 2, y = 74, thick = Math.Clamp(clamp.Height * 1.3, 6, 32);
+        dc.DrawRectangle(Material, Outline, new Rect(x, y, s.ActualWidth - x - 26, 38));
+        var (pen, fill) = hit ? (JawHit, JawHitFill) : (Jaw, JawFill);
+        dc.DrawRectangle(fill, pen, new Rect(x + over - length, y - thick, length, thick));
+        dc.DrawRectangle(fill, pen, new Rect(x + over - length, y, 16 * k, 38));
+        double bolt = x - (length - over - 16 * k) / 2;
+        dc.DrawLine(Bolt, new(bolt, y - thick - 14), new(bolt, y + 38));
+        dc.DrawLine(Nut, new(bolt - 10, y - thick - 4), new(bolt + 10, y - thick - 4));
+        dc.DrawLine(Table, new(20, y + 40), new(s.ActualWidth - 14, y + 40));
+        Across(dc, Of(fields.Hot == "over"), x, x + over, y - thick - 10, y - thick - 3);
+        s.Put(fields.A, x + over / 2 + 14, y - thick - 26);
+        Down(dc, Of(fields.Hot == "height"), x + over + 14, y - thick, y, x + over + 4);
+        s.Put(fields.B, x + over + 52, y - thick / 2);
+    }
+
+    /// <param name="path">As for <see cref="DrawBar"/>.</param>
+    public static void DrawChuck(SetupSketch s, DrawingContext dc, StockBox bar, Chuck? chuck, Tailstock? tail, bool chuckHit, bool tailHit, Geometry? path, Fields fields)
+    {
+        double mid = 62, end = chuck?.Face ?? bar.Min.Z, jaws = Math.Min(chuck?.JawLength ?? 30, 40) * 1.5, x0 = 34, x = chuck is null ? 40 : x0 + jaws, room = s.ActualWidth - x - (tail is null ? 24 : 78);
+        double k = Math.Min(room / Math.Max(bar.Max.Z - end, 1), 60 / bar.Diameter), r = bar.Diameter / 2 * k, right = x + (bar.Max.Z - end) * k;
+        if (chuck is not null)
+        {
+            var (pen, fill) = chuckHit ? (JawHit, JawHitFill) : (Jaw, JawFill);
+            dc.DrawRectangle(fill, pen, new Rect(6, mid - 56, x0 - 6, 112));
+            foreach (int way in new[] { -1, 1 })
+            {
+                double a = mid + way * r, b = mid + way * Math.Min(r + 12, 44), c = mid + way * Math.Min(r + 26, 52);
+                var jaw = new StreamGeometry();
+                using (var g = jaw.Open())
+                {
+                    g.BeginFigure(new(x0, a), true, true);
+                    g.PolyLineTo([new(x, a), new(x, b), new(x - jaws * 0.45, b), new(x - jaws * 0.45, c), new(x0, c)], true, true);
+                }
+                dc.DrawGeometry(fill, pen, jaw);
+            }
+        }
+        dc.DrawRectangle(Material, Outline, new Rect(chuck is null ? x : x0, mid - r, right - (chuck is null ? x : x0), 2 * r));
+        DrawPath(dc, path, new Rect(x - 20, mid - r - 6, right - x + 24, 2 * r + 12), k, x - end * k, mid);
+        if (tail is not null)
+        {
+            var (pen, fill) = tailHit ? (JawHit, JawHitFill) : (Jaw, JawFill);
+            double at = x + (tail.Rest - end) * k - 6;
+            var centre = new StreamGeometry();
+            using (var g = centre.Open())
+            {
+                g.BeginFigure(new(at, mid), true, true);
+                g.PolyLineTo([new(at + 14, mid - 7), new(at + 32, mid - 7), new(at + 32, mid - 21), new(at + 60, mid - 21), new(at + 60, mid + 21), new(at + 32, mid + 21), new(at + 32, mid + 7), new(at + 14, mid + 7)], true, true);
+            }
+            dc.DrawGeometry(fill, pen, centre);
+        }
+        if (chuck is null)
+            return;
+        Across(dc, Of(fields.Hot == "out"), x, right, mid + 56, mid + r + 5);
+        s.Put(fields.A, (x + right) / 2, mid + 73);
+    }
+
+    // ---------------------------------------------------------------- the program, for the drawings
+
+    /// <summary>The feed moves as thin lines: from above, or for a lathe with Z to the right and X up. Null when there is nothing to show, or far too much.</summary>
+    public static Geometry? Path(Toolpath path)
+    {
+        const int Most = 6000;
+        var cuts = path.Moves.Where(m => !m.IsRapid && !m.NotCutting && m.Frame is null).ToList();
+        if (cuts.Count is 0 or > 200_000)
+            return null;
+        int every = Math.Max(1, cuts.Count / Most);
+        var geometry = new StreamGeometry();
+        using (var g = geometry.Open())
+        {
+            for (int i = 0; i < cuts.Count; i += every)
+            {
+                var points = cuts[i].IsArc ? ArcMath.Tessellate(cuts[i], 0.05) : [cuts[i].Start, cuts[i].End];
+                g.BeginFigure(P(points[0]), false, false);
+                foreach (var p in points.Skip(1))
+                    g.LineTo(P(p), true, true);
+            }
+        }
+        geometry.Freeze();
+        return geometry;
+
+        Point P(CutSight.Core.Geometry.Vec3 p) => path.IsTurning ? new(p.Z, Math.Sqrt(p.X * p.X + p.Y * p.Y)) : new(p.X, p.Y);
+    }
+}

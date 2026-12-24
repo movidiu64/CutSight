@@ -30,7 +30,21 @@ public partial class ViewerControl
 
     private StockBox? CamStock => _toolpath.Settings?.Stock is null ? Cam?.Stock : null;
 
-    private StlMesh? CamFixture => FixtureFromProgram ? null : Cam?.Fixture;
+    /// <summary>At the stock that holds: CAM made the fixtures for its own, and they go with the sides of another one.</summary>
+    private StlMesh? CamFixture => FixtureFromProgram ? null : KeptCamFixture();
+
+    private (StlMesh Made, StockBox? Stock, StlMesh Placed)? _camFixture; // the same mesh as long as nothing changes
+
+    private StlMesh? KeptCamFixture()
+    {
+        if (Cam?.Fixture is not { } made)
+            return null;
+        if (_camFixture is not { } kept || !ReferenceEquals(kept.Made, made) || kept.Stock != _stock)
+            _camFixture = kept = (made, _stock, CamFixtureAt(_stock)!);
+        return kept.Placed;
+    }
+
+    private StlMesh? CamFixtureAt(StockBox? stock) => Cam is { Fixture: { } made, Stock: { } its } && stock is not null ? FixtureFit.Follow(made, its, stock) : Cam?.Fixture;
 
     private bool InCam(int tool) => Cam?.Tools.ContainsKey(tool) == true && _toolpath.Settings?.Tools.ContainsKey(tool) != true;
 
@@ -75,7 +89,8 @@ public partial class ViewerControl
             // It was the part of the program before.
             (_part, _partTop, _turnedReference) = (null, null, null);
             CompareButton.IsChecked = false;
-            CompareCard.Visibility = Visibility.Collapsed;
+            if (_side == SidePageKind.Compare)
+                CloseSide();
         }
     }
 }

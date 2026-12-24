@@ -1,19 +1,47 @@
 using System.Windows;
 using System.Windows.Controls;
 using CutSight.Core.Geometry;
+using CutSight.Core.Measure;
 using OpenTK.Mathematics;
 
 namespace CutSight.App;
 
 public partial class ViewerControl
 {
-    private void SectionChanged(object sender, RoutedEventArgs e)
+    private readonly SectionPage _sectionPage = new();
+    private int _sectionAxis;
+    private bool _sectionOther;
+
+    /// <summary>Where it was put on each axis, mm; null for the middle.</summary>
+    private readonly double?[] _sectionAt = new double?[3];
+
+    private void SetUpSectionPage()
     {
-        if (_initializing)
-            return;
+        _sectionPage.Moved += (axis, at) => MoveSection(axis, at ?? _sectionAt[axis], _sectionOther);
+        _sectionPage.Turned += () => MoveSection(_sectionAxis, _sectionAt[_sectionAxis], !_sectionOther);
+    }
+
+    private void Section_Click(object sender, RoutedEventArgs e)
+    {
+        // A lathe has nothing to choose: the quarter towards the viewer is cut away.
+        if (SectionButton.IsChecked == true && !_toolpath.IsTurning)
+            OpenSide(SidePageKind.Section);
+        else if (_side == SidePageKind.Section)
+            CloseSide();
+        RefreshSection();
+        View.InvalidateVisual();
+        ViewHost.Focus();
+    }
+
+    private void MoveSection(int axis, double? at, bool other)
+    {
+        (_sectionAxis, _sectionAt[axis], _sectionOther) = (axis, at, other);
         RefreshSection();
         View.InvalidateVisual();
     }
+
+    /// <summary>The place of the section on its axis, inside what there is to cut.</summary>
+    private double? SectionLevel => SectionSpan(_sectionAxis) is var (min, max) ? Math.Clamp(_sectionAt[_sectionAxis] ?? (min + max) / 2, min, max) : null;
 
     private void RefreshSection()
     {
@@ -21,20 +49,40 @@ public partial class ViewerControl
         if (_toolpath.IsTurning)
         {
             // The quarter towards the viewer is cut away, instead of a plane that moves.
-            SectionBar.Visibility = Visibility.Collapsed;
+            if (_side == SidePageKind.Section)
+                CloseSide();
             _renderer.SetSection(-1, 0, false);
             UpdateStockView();
             return;
         }
-        SectionBar.Visibility = on ? Visibility.Visible : Visibility.Collapsed;
-        int axis = SectionAxis.SelectedIndex;
-        var span = SectionSpan(axis);
-        bool valid = on && span is not null;
-        var (min, max) = span ?? default;
-        SectionPosition.IsEnabled = valid;
-        double level = valid ? min + (max - min) * SectionPosition.Value : 0;
-        SectionValue.Text = valid ? $"{L(level)} {UnitName}" : T("No span");
-        _renderer.SetSection(valid ? axis : -1, level, SectionReverse.IsChecked == true);
+        double? level = on ? SectionLevel : null;
+        _renderer.SetSection(level is null ? -1 : _sectionAxis, level ?? 0, _sectionOther);
+        if (_side == SidePageKind.Section)
+            ShowSection();
+    }
+
+    private void ShowSection()
+    {
+        double On(Vec3 p) => _sectionAxis switch { 0 => p.X, 1 => p.Y, _ => p.Z };
+        IReadOnlyList<double> holes = _sectionAxis == 2 ? [] : [.. (_sectionHoles.Of == _toolpath ? _sectionHoles.Holes : (_sectionHoles = (_toolpath, GeometryMeasure.Holes(_toolpath))).Holes)
+            .Select(h => Math.Round(On(h.Position), 3)).Distinct().Order()];
+        var deepest = _toolpath.ProgrammedMoves.Where(m => !m.IsRapid).MinBy(m => m.End.Z);
+        _sectionPage.Show(new(_sectionAxis, SectionLevel ?? 0, _sectionOther, SectionSpan(_sectionAxis), holes, _sectionAxis == 2 || deepest is null ? null : On(deepest.End), _toolpath.InchUnits));
+    }
+
+    private (CutSight.Core.Toolpaths.Toolpath? Of, IReadOnlyList<SnapPoint> Holes) _sectionHoles = (null, []);
+
+    /// <summary>A click on the part puts the section there.</summary>
+    private bool ClickSection(Point mouse)
+    {
+        if (_side != SidePageKind.Section || _simActive)
+            return false;
+        var (origin, direction) = RayAt(mouse);
+        var map = StockCheck.IsChecked == true ? _renderer.StockMap : null;
+        if (map is null || _renderer.ToSection(origin, direction) is not { } from || map.Raycast(from, direction) is not { } hit)
+            return false;
+        MoveSection(_sectionAxis, Math.Round(_sectionAxis switch { 0 => hit.Point.X, 1 => hit.Point.Y, _ => hit.Point.Z }, 2), _sectionOther);
+        return true;
     }
 
     /// <summary>From where to where the section can go along an axis (0 X, 1 Y, 2 Z): over the path and the stock shown.</summary>

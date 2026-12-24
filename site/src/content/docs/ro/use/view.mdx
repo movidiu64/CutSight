@@ -1,11 +1,11 @@
 ---
 title: Imaginea 3D
-description: Mouse-ul, tastele, ce înseamnă culorile, secțiunile și meniul de afișare.
+description: Mouse-ul, tastele, ce înseamnă culorile, secțiunile și ce se vede.
 ---
 
 import { Image } from 'astro:assets';
 import section from '../../../../assets/view-section.webp';
-import display from '../../../../assets/menu-display-ro.png';
+import display from '../../../../assets/display-ro.png';
 
 ## Mouse-ul
 
@@ -42,14 +42,14 @@ Dacă rotița merge invers decât vrei, o întorci din **Setări → Mouse**.
 
 Mișcările rapide sunt portocalii, întrerupte, tăierile drepte albastre, arcele verzi. Cu G41 / G42, linia subțire deschisă la culoare este drumul centrului sculei.
 
-Meniul **Afișare** schimbă asta: traseul cum este programat sau centrul sculei, culori după mișcare, după avans sau după sculă, suportul, scula transparentă.
+**Afișare** schimbă asta, în panoul din dreapta: tot, doar piesa sau doar traseul dintr-o apăsare, apoi fiecare lucru în parte: semifabricatul și opacitatea lui, prinderea, suportul, avansul și rapidul, traseul cum este programat sau centrul sculei, culori după mișcare, după avans sau după sculă, axele și grila.
 
-<Image src={display} alt="Meniul Afișare: traseul, culorile liniilor și scula" />
+<Image src={display} alt="Pagina Afișare: piesa, scula, traseul, culorile liniilor" />
 
 ## În interiorul piesei
 
-**Secțiune** taie imaginea pe X, Y sau Z. Tragi cursorul ca să muți tăietura și o întorci ca să vezi partea cealaltă.
+**Secțiune** taie imaginea pe X, Y sau Z. Tragi de săgeata ei din vedere, miști cursorul sau scrii locul. **Mijloc**, **găuri** și **tăierea cea mai adâncă** duc acolo dintr-o apăsare, iar un clic pe piesă trece secțiunea prin punctul acela. **Cealaltă parte** arată ce era tăiat. **Gata** închide pagina și lasă secțiunea; butonul de pe bară o scoate.
 
 <Image src={section} alt="Placa tăiată prin buzunar și prin cep" />
 
-Ca să vezi traseul din material fără secțiune, scade **Opacitate** în fereastra semifabricatului.
+Ca să vezi traseul din material fără secțiune, scade **Opacitate** în **Afișare**.

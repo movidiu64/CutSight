@@ -1,11 +1,11 @@
 ---
 title: The 3D view
-description: Mouse, keys, what the colours mean, sections and the display menu.
+description: Mouse, keys, what the colours mean, sections and what is shown.
 ---
 
 import { Image } from 'astro:assets';
 import section from '../../../assets/view-section.webp';
-import display from '../../../assets/menu-display-en.png';
+import display from '../../../assets/display-en.png';
 
 ## Mouse
 
@@ -42,14 +42,14 @@ If your wheel zooms the wrong way, **Settings → Mouse** turns it round.
 
 Rapid moves are dashed orange, straight cuts blue, arcs green. With G41 / G42 the thin light line is the way of the tool centre.
 
-The **Display** menu changes this: the path as programmed or the centre of the tool, colours by motion, by feed or by tool, the holder, and a see-through tool.
+**Display** changes this, in the panel on the right: everything, only the part or only the path with one click, then each thing by itself: the stock and its opacity, what holds it, the holder, cuts and rapids, the path as programmed or the centre of the tool, colours by motion, by feed or by tool, axes and grid.
 
-<Image src={display} alt="The Display menu: path, line colours and tool" />
+<Image src={display} alt="The Display page: part, tool, path, line colours" />
 
 ## Look inside the part
 
-**Section** cuts the view along X, Y or Z. Drag the slider to move the cut, and flip it to see the other side.
+**Section** cuts the view along X, Y or Z. Pull its arrow in the view, drag the slider or write the place. **The middle**, **holes** and **the deepest cut** go there with one click, and a click on the part puts the section through that point. **The other part** shows what was cut away. **Done** closes the page and leaves the section; the button on the bar takes it off.
 
 <Image src={section} alt="The plate cut through the pocket and the boss" />
 
-To see the path inside the stock without a section, lower **Opacity** in the stock card.
+To see the path inside the stock without a section, lower **Opacity** in **Display**.

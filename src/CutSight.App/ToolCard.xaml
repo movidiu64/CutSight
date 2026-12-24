@@ -73,15 +73,58 @@
     </UserControl.Resources>
     <DockPanel>
         <DockPanel DockPanel.Dock="Top" Margin="0,0,0,10">
-            <StackPanel Orientation="Horizontal">
-                <RadioButton x:Name="MillRadio" GroupName="ToolUse" Content="{l:T 'Milling'}" Margin="0,0,14,0" Click="Use_Chosen" />
-                <RadioButton x:Name="TurnRadio" GroupName="ToolUse" Content="{l:T 'Turning'}" Margin="0,0,14,0" Click="Use_Chosen" />
-                <RadioButton x:Name="WireRadio" GroupName="ToolUse" Content="{l:T 'Wire EDM'}" Click="Use_Chosen" />
-            </StackPanel>
+            <Border DockPanel.Dock="Left" Style="{StaticResource SegmentFrame}">
+                <StackPanel Orientation="Horizontal">
+                    <RadioButton x:Name="MillRadio" Style="{StaticResource Segment}" GroupName="ToolUse" Content="{l:T 'Milling'}" Click="Use_Chosen" />
+                    <RadioButton x:Name="TurnRadio" Style="{StaticResource Segment}" GroupName="ToolUse" Content="{l:T 'Turning'}" Click="Use_Chosen" />
+                    <RadioButton x:Name="WireRadio" Style="{StaticResource Segment}" GroupName="ToolUse" Content="{l:T 'Wire EDM'}" Click="Use_Chosen" />
+                </StackPanel>
+            </Border>
+            <!-- Where the program or the viewer has the chosen tool from. -->
+            <TextBlock x:Name="SourceText" FontSize="11" Opacity="0.75" TextWrapping="Wrap" VerticalAlignment="Center" Margin="12,0,0,0" />
         </DockPanel>
+
+        <!-- What to do with the tool: always at the same place. -->
+        <Border DockPanel.Dock="Bottom" BorderBrush="#26FFFFFF" BorderThickness="0,1,0,0" Margin="0,8,0,0" Padding="0,8,0,0">
+            <StackPanel>
+                <TextBlock x:Name="ErrorText" Foreground="#FF6B6B" FontSize="12" TextWrapping="Wrap" Margin="0,0,0,6" Visibility="Collapsed" />
+                <DockPanel>
+                    <CheckBox x:Name="WriteCheck" DockPanel.Dock="Left" Margin="0,0,14,6" VerticalAlignment="Center"
+                              ToolTip="{l:T 'Apply puts the values in a CUTSIGHT comment at the top of the program, or changes the one that is there. After that a number can be changed right in the text. Undo in Notepad++ takes it back; without Notepad++ the file itself is changed. Off: the values are kept in the viewer, for every program without such a comment.'}">
+                        <TextBlock Text="{l:T 'Write it in the program'}" TextWrapping="Wrap" />
+                    </CheckBox>
+                    <TextBlock x:Name="NoteText" FontSize="11" Opacity="0.75" TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,0,0,6" />
+                </DockPanel>
+                <DockPanel LastChildFill="False">
+                    <Button x:Name="ResetButton" DockPanel.Dock="Left" Click="Reset_Click" Padding="10,3" Margin="0,0,8,0" />
+                    <Button x:Name="DeleteButton" DockPanel.Dock="Left" Content="{l:T 'Delete'}" Click="Delete_Click" Padding="10,3" />
+                    <Button x:Name="UseButton" DockPanel.Dock="Right" Content="{l:T 'Use in the program'}" Style="{DynamicResource AccentButtonStyle}" Click="Use_Click" Padding="16,3" IsDefault="True" />
+                    <ComboBox x:Name="TargetList" DockPanel.Dock="Right" MinWidth="74" Margin="0,0,8,0" SelectionChanged="Target_Changed" />
+                    <TextBlock x:Name="TargetLabel" DockPanel.Dock="Right" Text="{l:T 'as'}" VerticalAlignment="Center" Margin="0,0,6,0" />
+                    <Button DockPanel.Dock="Right" Content="{l:T 'Save to your tools'}" Click="Save_Click" Padding="10,3" Margin="0,0,14,0"
+                            ToolTip="{l:T 'Kept in CutSight under this name, for other programs'}" />
+                </DockPanel>
+            </StackPanel>
+        </Border>
 
         <!-- The tools of the program, the saved ones, those to start from. -->
         <Border DockPanel.Dock="Left" Width="214" Margin="0,0,14,0" BorderBrush="#26FFFFFF" BorderThickness="1" CornerRadius="6">
+            <DockPanel>
+            <Grid DockPanel.Dock="Top" Margin="6,6,6,4">
+                <TextBox x:Name="SearchBox" TextChanged="Search_Changed" KeyDown="Search_KeyDown" />
+                <TextBlock Text="{l:T 'Search for a tool'}" Opacity="0.55" Margin="11,0,0,0" VerticalAlignment="Center" IsHitTestVisible="False">
+                    <TextBlock.Style>
+                        <Style TargetType="TextBlock">
+                            <Setter Property="Visibility" Value="Collapsed" />
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding Text, ElementName=SearchBox}" Value="">
+                                    <Setter Property="Visibility" Value="Visible" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </TextBlock.Style>
+                </TextBlock>
+            </Grid>
             <ListBox x:Name="ToolList" Background="Transparent" BorderThickness="0" SelectionChanged="Tool_Chosen" VirtualizingPanel.IsVirtualizing="False"
                      ScrollViewer.HorizontalScrollBarVisibility="Disabled">
                 <ListBox.ItemContainerStyle>
@@ -89,8 +132,12 @@
                         <Setter Property="Padding" Value="6,3" />
                         <Setter Property="MinHeight" Value="0" />
                         <Setter Property="HorizontalContentAlignment" Value="Stretch" />
-                        <Setter Property="IsEnabled" Value="{Binding IsTool}" />
                         <Setter Property="ToolTip" Value="{Binding Text}" />
+                        <Setter Property="IsHitTestVisible" Value="{Binding Clickable}" />
+                        <Setter Property="Focusable" Value="{Binding Clickable}" />
+                        <!-- A title opens and closes its group; it is not chosen. -->
+                        <EventSetter Event="PreviewMouseLeftButtonDown" Handler="Title_Click" />
+                        <EventSetter Event="KeyDown" Handler="Title_Key" />
                     </Style>
                 </ListBox.ItemContainerStyle>
                 <ListBox.ItemTemplate>
@@ -100,16 +147,19 @@
                                 <ColumnDefinition Width="Auto" />
                                 <ColumnDefinition Width="*" />
                             </Grid.ColumnDefinitions>
+                            <TextBlock Text="{Binding Chevron}" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="8" Opacity="0.7"
+                                       Width="14" VerticalAlignment="Center" Visibility="{Binding ChevronShown}" />
                             <Path Data="{Binding Image}" Width="22" Height="24" Margin="0,0,8,0" Stretch="Uniform" Stroke="#8CC4FF" StrokeThickness="1" StrokeLineJoin="Round"
                                   Visibility="{Binding ImageShown}" />
                             <StackPanel Grid.Column="1" VerticalAlignment="Center">
-                                <TextBlock Text="{Binding Name}" FontSize="{Binding NameSize}" TextTrimming="CharacterEllipsis" />
+                                <TextBlock Text="{Binding Name}" FontSize="{Binding NameSize}" Opacity="{Binding NameOpacity}" TextTrimming="CharacterEllipsis" />
                                 <TextBlock Text="{Binding Detail}" FontSize="11" Opacity="0.65" TextTrimming="CharacterEllipsis" Visibility="{Binding ImageShown}" />
                             </StackPanel>
                         </Grid>
                     </DataTemplate>
                 </ListBox.ItemTemplate>
             </ListBox>
+            </DockPanel>
         </Border>
 
         <!-- What it looks like. -->
@@ -136,7 +186,6 @@
 
         <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
         <StackPanel Margin="0,0,14,0">
-            <TextBlock x:Name="SourceText" FontSize="11" Opacity="0.75" TextWrapping="Wrap" Margin="0,0,0,8" />
             <ItemsControl x:Name="TypeList">
                 <ItemsControl.ItemsPanel>
                     <ItemsPanelTemplate>
@@ -149,7 +198,12 @@
                     </DataTemplate>
                 </ItemsControl.ItemTemplate>
             </ItemsControl>
-            <UniformGrid x:Name="Fields" Columns="3" Margin="0,4,-8,0">
+            <HeaderedContentControl x:Name="CuttingHead" Style="{StaticResource SectionHead}" />
+            <UniformGrid x:Name="CuttingFields" Columns="3" Margin="0,0,-8,0">
+                <StackPanel x:Name="WhereField" Style="{StaticResource Field}">
+                    <TextBlock x:Name="WhereLabel" Style="{StaticResource FieldName}" Text="{l:T 'Works'}" />
+                    <ComboBox x:Name="WhereList" HorizontalAlignment="Stretch" MaxDropDownHeight="320" SelectionChanged="Choice_Changed" />
+                </StackPanel>
                 <StackPanel x:Name="ShapeField" Style="{StaticResource Field}">
                     <TextBlock x:Name="ShapeLabel" Style="{StaticResource FieldName}" Text="{l:T 'Shape of the insert'}" />
                     <ComboBox x:Name="ShapeList" HorizontalAlignment="Stretch" MaxDropDownHeight="320" SelectionChanged="Choice_Changed" />
@@ -198,10 +252,13 @@
                     <TextBlock x:Name="NoseLabel" Style="{StaticResource FieldName}" Text="{l:T 'Nose radius'}" />
                     <ComboBox x:Name="NoseBox" HorizontalAlignment="Stretch" IsEditable="True" IsTextSearchEnabled="False" MaxDropDownHeight="320" TextBoxBase.TextChanged="Number_Changed" />
                 </StackPanel>
-                <StackPanel x:Name="WhereField" Style="{StaticResource Field}">
-                    <TextBlock x:Name="WhereLabel" Style="{StaticResource FieldName}" Text="{l:T 'Works'}" />
-                    <ComboBox x:Name="WhereList" HorizontalAlignment="Stretch" MaxDropDownHeight="320" SelectionChanged="Choice_Changed" />
+                <StackPanel x:Name="FluteField" Style="{StaticResource Field}">
+                    <TextBlock x:Name="FluteLabel" Style="{StaticResource FieldName}" Text="{l:T 'Flute length'}" />
+                    <TextBox x:Name="FluteBox" TextChanged="Number_Changed" ToolTip="{l:T '0 = 2.5 × diameter; for a drill the usual length of its size (DIN 338 / 345)'}" />
                 </StackPanel>
+            </UniformGrid>
+            <HeaderedContentControl x:Name="HoldingHead" Style="{StaticResource SectionHead}" Header="{l:T 'Tool holder'}" />
+            <UniformGrid x:Name="HoldingFields" Columns="3" Margin="0,0,-8,0">
                 <StackPanel x:Name="StyleField" Style="{StaticResource Field}">
                     <TextBlock x:Name="StyleLabel" Style="{StaticResource FieldName}" Text="{l:T 'Holder'}" />
                     <ComboBox x:Name="StyleList" HorizontalAlignment="Stretch" MaxDropDownHeight="320" SelectionChanged="Choice_Changed" ToolTip="{l:T 'The letter of the style in the code of the holder, and the angle that it gives the edge (ISO 5608). Only those in which this insert can cut'}" />
@@ -218,10 +275,6 @@
                 <StackPanel x:Name="ShankField" Style="{StaticResource Field}">
                     <TextBlock x:Name="ShankLabel" Style="{StaticResource FieldName}" Text="{l:T 'Shank'}" />
                     <ComboBox x:Name="ShankBox" HorizontalAlignment="Stretch" IsEditable="True" IsTextSearchEnabled="False" MaxDropDownHeight="320" TextBoxBase.TextChanged="Number_Changed" />
-                </StackPanel>
-                <StackPanel x:Name="FluteField" Style="{StaticResource Field}">
-                    <TextBlock x:Name="FluteLabel" Style="{StaticResource FieldName}" Text="{l:T 'Flute length'}" />
-                    <TextBox x:Name="FluteBox" TextChanged="Number_Changed" ToolTip="{l:T '0 = 2.5 × diameter; for a drill the usual length of its size (DIN 338 / 345)'}" />
                 </StackPanel>
                 <StackPanel x:Name="StickOutField" Style="{StaticResource Field}">
                     <TextBlock x:Name="StickOutLabel" Style="{StaticResource FieldName}" Text="{l:T 'Stick-out'}" />
@@ -250,7 +303,7 @@
                         <ColumnDefinition Width="0.9*" />
                     </Grid.ColumnDefinitions>
                     <StackPanel Style="{StaticResource Field}">
-                        <TextBlock Style="{StaticResource FieldName}" Text="{l:T 'Tool holder'}" />
+                        <TextBlock Style="{StaticResource FieldName}" Text="{l:T 'Spindle taper'}" />
                         <ComboBox x:Name="TaperList" HorizontalAlignment="Stretch" MaxDropDownHeight="320" SelectionChanged="Holder_Changed"
                                   ToolTip="{l:T 'The taper that goes into the spindle. Not given: a collet chuck sized after the tool. Own steps: a holder that you write with its diameters and lengths'}" />
                     </StackPanel>
@@ -274,28 +327,10 @@
                              ToolTip="{l:T 'E.g. D32 L50 D50 L30. A cone has two diameters, the lower one first: D32/50 L30'}" />
                 </StackPanel>
             </StackPanel>
-            <TextBlock Style="{StaticResource FieldName}" Text="{l:T 'In one line, as in the program'}" />
+            <HeaderedContentControl Style="{StaticResource SectionHead}" Header="{l:T 'In one line, as in the program'}" />
             <TextBox x:Name="CodeBox" ToolTip="{l:T 'A code or words can be typed or pasted here too: DNMG150608 DDJNR2525M15, GROOVE W3, D10 R1'}" FontFamily="Consolas" CharacterCasing="Upper" TextChanged="Code_Changed" />
-            <Rectangle Height="1" Fill="#1FFFFFFF" Margin="0,12,0,10" />
-            <DockPanel>
-                <TextBlock Text="{l:T 'Name'}" VerticalAlignment="Center" Margin="0,0,8,0" />
-                <Button x:Name="DeleteButton" DockPanel.Dock="Right" Content="{l:T 'Delete'}" Click="Delete_Click" Padding="8,3" Margin="6,0,0,0" />
-                <Button DockPanel.Dock="Right" Content="{l:T 'Save the tool'}" Click="Save_Click" Padding="10,3" Margin="6,0,0,0"
-                        ToolTip="{l:T 'Kept in CutSight under this name, for other programs'}" />
-                <TextBox x:Name="NameBox" KeyDown="Name_KeyDown" />
-            </DockPanel>
-            <CheckBox x:Name="WriteCheck" Margin="0,10,0,0"
-                      ToolTip="{l:T 'Apply puts the values in a CUTSIGHT comment at the top of the program, or changes the one that is there. After that a number can be changed right in the text. Undo in Notepad++ takes it back; without Notepad++ the file itself is changed. Off: the values are kept in the viewer, for every program without such a comment.'}">
-                <TextBlock Text="{l:T 'Write it in the program'}" TextWrapping="Wrap" />
-            </CheckBox>
-            <TextBlock x:Name="NoteText" FontSize="11" Opacity="0.75" TextWrapping="Wrap" Margin="0,6,0,0" />
-            <TextBlock x:Name="ErrorText" Foreground="#FF6B6B" FontSize="11" TextWrapping="Wrap" Margin="0,6,0,0" Visibility="Collapsed" />
-            <DockPanel Margin="0,10,0,0" LastChildFill="False">
-                <Button x:Name="ResetButton" DockPanel.Dock="Left" Click="Reset_Click" Padding="8,3" />
-                <Button x:Name="UseButton" DockPanel.Dock="Right" Content="{l:T 'Use in the program'}" Style="{DynamicResource AccentButtonStyle}" Click="Use_Click" Padding="14,3" IsDefault="True" />
-                <ComboBox x:Name="TargetList" DockPanel.Dock="Right" MinWidth="74" Margin="0,0,6,0" SelectionChanged="Target_Changed" />
-                <TextBlock x:Name="TargetLabel" DockPanel.Dock="Right" Text="{l:T 'as'}" VerticalAlignment="Center" Margin="0,0,6,0" />
-            </DockPanel>
+            <TextBlock Style="{StaticResource FieldName}" Text="{l:T 'Name, to keep it under Your tools'}" Margin="0,9,0,2" />
+            <TextBox x:Name="NameBox" KeyDown="Name_KeyDown" ToolTip="{l:T 'Empty: the line above is its name'}" />
         </StackPanel>
         </ScrollViewer>
     </DockPanel>
