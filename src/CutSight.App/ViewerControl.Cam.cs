@@ -73,7 +73,7 @@ public partial class ViewerControl
         else if (had)
         {
             // It was the part of the program before.
-            (_part, _partTop) = (null, null);
+            (_part, _partTop, _turnedReference) = (null, null, null);
             CompareButton.IsChecked = false;
             CompareCard.Visibility = Visibility.Collapsed;
         }
