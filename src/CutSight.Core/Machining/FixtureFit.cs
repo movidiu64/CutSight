@@ -75,9 +75,11 @@ public static class FixtureFit
             }
             if (stock.Shape == StockShape.Cylinder)
                 d.Round = Math.Max(d.Round, stock.Diameter / 2 - FromAxis(polygon, stock.CentreX, stock.CentreY));
+            else if (stock.Shape == StockShape.Bar)
+                d.Round = Math.Max(d.Round, stock.Diameter / 2 - FromAxis([.. polygon.Select(p => new Vec3(p.Y, p.Z, p.X))], stock.CentreY, stock.CentreZ));
             depth[fixture.Pieces[t]] = d;
         }
-        return depth.Values.Select(d => new[] { d.X0, d.X1, d.Y0, d.Y1, d.Z0, d.Z1, stock.Shape == StockShape.Cylinder ? d.Round : double.MaxValue }.Min()).DefaultIfEmpty(0).Max();
+        return depth.Values.Select(d => new[] { d.X0, d.X1, d.Y0, d.Y1, d.Z0, d.Z1, stock.IsRound ? d.Round : double.MaxValue }.Min()).DefaultIfEmpty(0).Max();
     }
 
     /// <summary>What of a polygon is on the side where <paramref name="inside"/> is not below zero.</summary>

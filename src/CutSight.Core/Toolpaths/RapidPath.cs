@@ -68,12 +68,18 @@ public static class RapidPath
     /// <summary>The same as moves in place of the rapid, each with its speed along the path; null when it is a straight line.</summary>
     internal static IReadOnlyList<Move>? Pieces(Move move, Vec3 speeds)
     {
-        if (!move.IsRapid || move.NotCutting || move.Frame is not null || move.Driven is not null || Corners(move.Start, move.End, speeds) is not { } corners)
+        // A rotary table that stands still only turns the axes; how the slides run while it turns is not known.
+        var table = move.Rotary is { Turns: false } ? move.Rotary : null;
+        if (!move.IsRapid || move.NotCutting || (move.Frame is not null && table is null) || move.Driven is not null || move.Rotary is { Turns: true })
+            return null;
+        var (start, end) = table is null ? (move.Start, move.End) : (table.OnMachine(move.Start, 0).Point, table.OnMachine(move.End, 1).Point);
+        if (Corners(start, end, speeds) is not { } corners)
             return null;
         var pieces = new List<Move>(corners.Count);
         var (at, since) = (move.Start, 0.0);
-        foreach (var (point, minutes) in corners)
+        foreach (var (corner, minutes) in corners)
         {
+            var point = table is null ? corner : minutes == corners[^1].Minutes ? move.End : table.Table.OnPart(corner, table.EndA);
             pieces.Add(move with { Start = at, End = point, SourceIndex = move.ProgramIndex, RapidSpeed = Vec3.Distance(at, point) / (minutes - since) });
             (at, since) = (point, minutes);
         }

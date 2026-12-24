@@ -447,10 +447,11 @@ public sealed partial class SetupSheet
         Fact(T("Estimated time"), _toolpath.IsWireEdm ? Time(_source.Timeline.TotalSeconds) : T($"{Time(_source.Timeline.TotalSeconds)} (no acceleration, no tool changes)"));
         if ((_source.Part?.Stock ?? _source.Turned?.Bar) is { } stock)
         {
-            string size = stock.Shape == StockShape.Cylinder ? $"Ø{L(stock.Diameter)}{(stock.Bore > 0 ? $" / Ø{L(stock.Bore)}" : "")} × {L(stock.Size.Z)} {UnitName}"
+            string size = stock.IsRound ? $"Ø{L(stock.Diameter)}{(stock.Bore > 0 ? $" / Ø{L(stock.Bore)}" : "")} × {L(stock.Length)} {UnitName}"
                 : $"{L(stock.Size.X)} × {L(stock.Size.Y)} × {L(stock.Size.Z)} {UnitName}";
             Fact(T("Stock"), _source.StockEstimated ? T($"{size} (estimated)") : stock.Mesh is null ? size : T($"{size}, from an STL"), _source.StockEstimated ? Warn : null);
-            Fact(T("Program zero"), _toolpath.IsTurning ? T("on the axis") + ", Z " + FromFace(stock.Max.Z) : $"X {FromSide(stock.Min.X, stock.Max.X)}, Y {FromFront(stock.Min.Y, stock.Max.Y)}, Z {FromTop(stock)}");
+            Fact(T("Program zero"), _toolpath.IsTurning ? T("on the axis") + ", Z " + FromFace(stock.Max.Z)
+                : stock is { Shape: StockShape.Bar, CentreY: 0, CentreZ: 0 } ? $"X {FromSide(stock.Min.X, stock.Max.X)}, Y Z {T("on the axis")}" : $"X {FromSide(stock.Min.X, stock.Max.X)}, Y {FromFront(stock.Min.Y, stock.Max.Y)}, Z {FromTop(stock)}");
         }
         if (!_toolpath.Dialect.HeidenhainCycles) // a datum there, set at the machine
             Fact(T("Work offset"), string.Join(", ", _toolpath.ProgrammedMoves.Select(m => _toolpath.ModeOf(m)?.WorkName).OfType<string>().Distinct().Take(12)));

@@ -60,6 +60,24 @@ public sealed partial class Heightmap
         return buffer[..n];
     }
 
+    /// <summary>A round bar along X, with its hole: each column has material between the lower and the upper side of the circle.</summary>
+    private void LayBar(StockBox bar)
+    {
+        _layers = new Layer[]?[_height.Length];
+        double outside = bar.Diameter / 2, inside = bar.Bore / 2;
+        for (int j = 0; j < Ny; j++)
+        {
+            double y = CellY(j) - bar.CentreY;
+            float High(double radius) => (float)Math.Sqrt(Math.Max(0, radius * radius - y * y));
+            float half = Math.Max(High(outside), 2 * Thinnest), hole = High(inside), middle = (float)bar.CentreZ;
+            Layer[] column = hole > 0
+                ? [new Layer(middle - half, middle - hole, 0, 0), new Layer(middle + hole, middle + half, 0, 0)]
+                : [new Layer(middle - half, middle + half, 0, 0)];
+            Array.Fill(_layers, column, j * Nx, Nx); // one for the row: the arrays are never changed
+            Array.Fill(_height, middle + half, j * Nx, Nx);
+        }
+    }
+
     /// <summary>Thinner material than this is rounding, mm.</summary>
     private const float Thinnest = 1e-4f;
 

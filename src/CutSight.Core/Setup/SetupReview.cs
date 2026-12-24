@@ -104,9 +104,12 @@ public sealed class SetupReview
         {
             double free = Math.Min(_path.Moves[rapid.MoveIndex].Start.Z, _path.Moves[rapid.MoveIndex].End.Z);
             notes.Add(new(NoteState.Error, $"T{rapid.Tool} goes {L(rapid.Depth)} into the stock with a rapid", $"line {rapid.Line + 1}", rapid.Line,
-                stock.Shape != StockShape.Mesh && free < stock.Max.Z - 1e-6 && free > stock.Min.Z + StockEdit.Least ? new("Lower the top", c => LowerTop(free, c)) : null));
+                stock.Shape is StockShape.Box or StockShape.Cylinder && _path.Moves[rapid.MoveIndex].Frame is null && free < stock.Max.Z - 1e-6 && free > stock.Min.Z + StockEdit.Least ? new("Lower the top", c => LowerTop(free, c)) : null));
         }
 
+        // On a rotary table every side has its turn on top: what is faced and how deep the cuts go says nothing about the stock.
+        if (cuts.Any(m => m.Rotary is { } table && (table.Turns || m.Frame is not null)))
+            return notes;
         double left = stock.Max.Z - TopLeft(run.Result);
         if (left <= 1e-6 && stock.Max.Z > 1e-6)
             notes.Add(new(NoteState.Info, $"{L(stock.Max.Z)} stay on the top, above Z0", "No tool faces it."));
@@ -166,7 +169,7 @@ public sealed class SetupReview
         return null;
     }
 
-    private static StockSource Kind(StockBox stock) => stock.Shape == StockShape.Cylinder ? StockSource.Round : StockSource.Block;
+    private static StockSource Kind(StockBox stock) => stock.IsRound ? StockSource.Round : StockSource.Block;
 
     private List<SetupNote> OfBar(bool estimated)
     {

@@ -65,6 +65,8 @@ public static class PathMeasure
             return DrivenMeasure.Of(pick);
         if (LatheMeasure.Is(m))
             return LatheMeasure.Of(pick);
+        if (RotaryMeasure.Is(m))
+            return RotaryMeasure.Of(pick);
         switch (pick.Kind)
         {
             case PickKind.Line:
@@ -119,6 +121,8 @@ public static class PathMeasure
             (a, b) = (b, a);
         if (DrivenMeasure.Is(a.Move) || DrivenMeasure.Is(b.Move))
             return DrivenMeasure.Between(a, b);
+        if (RotaryMeasure.Is(a.Move) || RotaryMeasure.Is(b.Move))
+            return RotaryMeasure.Between(a, b);
         if (LatheMeasure.Is(a.Move) && LatheMeasure.Is(b.Move))
             return LatheMeasure.Between(a, b);
         return (a.Kind, b.Kind) switch
@@ -293,6 +297,8 @@ public static class PathMeasure
             return LatheMeasure.Back(ClosestOnElement(LatheMeasure.Flat(move), LatheMeasure.Flat(p)));
         if (DrivenMeasure.Is(move) && move.Frame is { } frame)
             return frame.ToPart(ClosestOnElement(DrivenMeasure.Flat(move, frame), frame.ToPlane(p)));
+        if (RotaryMeasure.Is(move))
+            return RotaryMeasure.OnPart(ClosestOnElement(RotaryMeasure.Flat(move), RotaryMeasure.Back(p, move)), move);
         if (!move.IsArc)
         {
             double dx = move.End.X - move.Start.X, dy = move.End.Y - move.Start.Y;
@@ -327,6 +333,8 @@ public static class PathMeasure
             return [];
         if (DrivenMeasure.Is(a) && DrivenMeasure.Is(b) && (a.Frame ?? b.Frame) is { } frame)
             return a.Frame == b.Frame ? [.. Intersections(DrivenMeasure.Flat(a, frame), DrivenMeasure.Flat(b, frame)).Select(frame.ToPart)] : [];
+        if (RotaryMeasure.Is(a) || RotaryMeasure.Is(b))
+            return RotaryMeasure.SameSide(a, b) ? [.. Intersections(RotaryMeasure.Flat(a), RotaryMeasure.Flat(b)).Select(p => RotaryMeasure.OnPart(p, a))] : [];
         var found = new List<Vec3>();
         bool arcA = a.IsArc, arcB = b.IsArc;
         if ((arcA && !a.IsLevel) || (arcB && !b.IsLevel))
