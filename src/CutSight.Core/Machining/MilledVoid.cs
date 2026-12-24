@@ -14,12 +14,43 @@ public readonly record struct MilledSpan(float Low, float High, int LowBy, int H
 public sealed class MilledVoid
 {
     private const float Touch = 1e-5f;
-    private static readonly MilledSpan[] None = [];
+
+    /// <summary>
+    /// The spans of the cells of one slice. Nearly every cell has one or none: those lie side by side and are changed in place, since an
+    /// array for each would leave a great many small ones to clean up while the program plays.
+    /// </summary>
+    private sealed class Row(int sectors)
+    {
+        private readonly MilledSpan[] _one = new MilledSpan[sectors]; // empty (Low = High) for none
+        private MilledSpan[]?[]? _more; // the cells with several
+
+        public Row(Row other) : this(other._one.Length)
+        {
+            other._one.CopyTo(_one, 0);
+            _more = (MilledSpan[]?[]?)other._more?.Clone(); // these are replaced, never changed
+        }
+
+        public ReadOnlySpan<MilledSpan> this[int sector] => _more?[sector] is { } more ? more : _one[sector] is var one && one.High > one.Low ? _one.AsSpan(sector, 1) : default;
+
+        public void Set(int sector, ReadOnlySpan<MilledSpan> spans)
+        {
+            _one[sector] = spans[0];
+            if (spans.Length > 1)
+                (_more ??= new MilledSpan[_one.Length][])[sector] = spans.ToArray();
+            else if (_more is not null)
+                _more[sector] = null;
+        }
+    }
 
     // A row is replaced when it is shared with a copy, so copies are cheap.
-    private readonly MilledSpan[]?[]?[] _rows;
+    private readonly Row?[] _rows;
     private readonly bool[] _own;
     private readonly double[] _sin, _cos;
+
+    // The last cut that changed each block of sectors in each row, or a cell next to it; 0 for none. Cuts are numbered across all copies, so
+    // of two states of one part the same number means the same cells.
+    private readonly long[] _changed;
+    private static long _lastCut;
 
     internal MilledVoid(StockBox bar)
     {
@@ -30,8 +61,9 @@ public sealed class MilledVoid
         Step = length / rows;
         // A multiple of 96, so that flats, squares and hexagons have their corners on a ray and the round faces fit beside.
         Sectors = Math.Clamp((int)Math.Ceiling(2 * Math.PI * Radius / 0.2 / 96) * 96, 384, 1152);
-        _rows = new MilledSpan[]?[]?[rows + 1];
+        _rows = new Row?[rows + 1];
         _own = new bool[rows + 1];
+        _changed = new long[(rows + 1) * Blocks];
         (_sin, _cos) = (new double[Sectors], new double[Sectors]);
         for (int k = 0; k < Sectors; k++)
             (_sin[k], _cos[k]) = Math.SinCos(AngleOf(k));
@@ -40,9 +72,22 @@ public sealed class MilledVoid
     private MilledVoid(MilledVoid other)
     {
         (Bottom, Radius, Step, Sectors, _sin, _cos) = (other.Bottom, other.Radius, other.Step, other.Sectors, other._sin, other._cos);
-        _rows = (MilledSpan[]?[]?[])other._rows.Clone();
+        _rows = (Row?[])other._rows.Clone();
         _own = new bool[_rows.Length];
         Array.Clear(other._own); // from now on both share them
+        _changed = (long[])other._changed.Clone();
+    }
+
+    /// <summary>The sectors are looked after in so many blocks, for a surface that is made again only where a cut changed it.</summary>
+    internal const int Blocks = 12;
+
+    /// <summary>The number of the last cut that changed something in a block of sectors, or right beside it, on some slices; 0 for none.</summary>
+    internal long LastChange(int block, int firstSlice, int lastSlice)
+    {
+        long last = 0;
+        for (int j = Math.Max(firstSlice, 0), end = Math.Min(lastSlice, _rows.Length - 1); j <= end; j++)
+            last = Math.Max(last, _changed[j * Blocks + block]);
+        return last;
     }
 
     public double Bottom { get; }
@@ -66,10 +111,10 @@ public sealed class MilledVoid
     public bool HasCuts(int slice) => slice >= 0 && slice < _rows.Length && _rows[slice] is not null;
 
     /// <summary>What is gone along a ray, from the axis out.</summary>
-    public IReadOnlyList<MilledSpan> SpansOf(int slice, int sector) => SpansAt(slice, sector);
+    public IReadOnlyList<MilledSpan> SpansOf(int slice, int sector) => SpansAt(slice, sector).ToArray();
 
-    /// <summary>The same as the array itself, for the drawing, which asks for millions.</summary>
-    internal MilledSpan[] SpansAt(int slice, int sector) => _rows[slice]?[sector] ?? None;
+    /// <summary>The same without a copy, for the drawing, which asks for millions; only good until the next cut.</summary>
+    internal ReadOnlySpan<MilledSpan> SpansAt(int slice, int sector) => _rows[slice] is { } row ? row[sector] : default;
 
     internal MilledVoid Clone() => new(this);
 
@@ -84,10 +129,10 @@ public sealed class MilledVoid
     /// <summary>The span a point is in; null where nothing is gone.</summary>
     public MilledSpan? At(Vec3 p)
     {
-        if (_rows[SliceAt(p.Z)] is not { } row || row[SectorAt(p.X, p.Y)] is not { } spans)
+        if (_rows[SliceAt(p.Z)] is not { } row)
             return null;
         double r = Math.Sqrt(p.X * p.X + p.Y * p.Y);
-        foreach (var span in spans)
+        foreach (var span in row[SectorAt(p.X, p.Y)])
         {
             if (r > span.Low && (r < span.High || span.High > Radius - 1e-4)) // open to the outside
                 return span;
@@ -105,9 +150,9 @@ public sealed class MilledVoid
                 continue;
             var rings = stock.RingsOf(stock.SliceAt(ZOf(j)));
             double slice = 0;
-            foreach (var spans in row)
+            for (int k = 0; k < Sectors; k++)
             {
-                foreach (var span in spans ?? None)
+                foreach (var span in row[k])
                 {
                     foreach (var ring in rings)
                     {
@@ -244,6 +289,7 @@ public sealed class MilledVoid
 
         double deepest = 0;
         int cells = 0;
+        long cut = remove ? Interlocked.Increment(ref _lastCut) : 0;
         for (int j = first; j <= end; j++)
         {
             var rings = stock.RingsOf(stock.SliceAt(ZOf(j)));
@@ -253,7 +299,7 @@ public sealed class MilledVoid
                 float low = _low[cell], high = _high[cell];
                 if (high - low <= Touch)
                     continue;
-                double taken = Material(rings, _rows[j]?[sector], low, high);
+                double taken = Material(rings, SpansAt(j, sector), low, high);
                 if (taken > Touch)
                 {
                     deepest = Math.Max(deepest, taken);
@@ -261,7 +307,7 @@ public sealed class MilledVoid
                 }
                 // Also where the bar is turned away already: a cell half in the part must not leave a skin.
                 if (remove)
-                    Remove(j, sector, low, high, by);
+                    Remove(j, sector, low, high, by, cut);
             }
         }
         return new Taken(deepest, cells);
@@ -390,7 +436,7 @@ public sealed class MilledVoid
     }
 
     /// <summary>How much of a span is still material.</summary>
-    private static double Material(IReadOnlyList<TurnedRing> rings, MilledSpan[]? gone, double low, double high)
+    private static double Material(IReadOnlyList<TurnedRing> rings, ReadOnlySpan<MilledSpan> gone, double low, double high)
     {
         double sum = 0;
         foreach (var ring in rings)
@@ -399,40 +445,47 @@ public sealed class MilledVoid
             if (b <= a)
                 continue;
             sum += b - a;
-            foreach (var span in gone ?? None)
+            foreach (var span in gone)
                 sum -= Math.Max(0, Math.Min(span.High, b) - Math.Max(span.Low, a));
         }
         return sum;
     }
 
-    private void Remove(int slice, int sector, float low, float high, int by)
+    private void Remove(int slice, int sector, float low, float high, int by, long cut)
     {
         var row = _rows[slice];
-        if (row?[sector] is { } known && Array.Exists(known, s => s.Low <= low + Touch && s.High >= high - Touch))
-            return;
-        if (row is null)
-            (_rows[slice], _own[slice]) = (row = new MilledSpan[Sectors][], true);
-        else if (!_own[slice])
-            (_rows[slice], _own[slice]) = (row = (MilledSpan[]?[])row.Clone(), true);
-        if (row[sector] is not { } old)
+        foreach (var span in SpansAt(slice, sector))
         {
-            row[sector] = [new MilledSpan(low, high, by, by)];
-            return;
+            if (span.Low <= low + Touch && span.High >= high - Touch)
+                return;
         }
+        int block = Sectors / Blocks;
+        _changed[slice * Blocks + sector / block] = cut;
+        _changed[slice * Blocks + (sector + 1) % Sectors / block] = cut;
+        _changed[slice * Blocks + (sector + Sectors - 1) % Sectors / block] = cut;
+        if (row is null)
+            (_rows[slice], _own[slice]) = (row = new Row(Sectors), true);
+        else if (!_own[slice])
+            (_rows[slice], _own[slice]) = (row = new Row(row), true);
+        var old = row[sector];
         var joined = new MilledSpan(low, high, by, by);
-        var spans = new List<MilledSpan>(old.Length + 1);
+        // What it does not touch stays, in order, and it goes in between.
+        Span<MilledSpan> spans = old.Length < 16 ? stackalloc MilledSpan[old.Length + 1] : new MilledSpan[old.Length + 1];
+        int count = 0;
         foreach (var span in old)
         {
             if (span.High < joined.Low - Touch || span.Low > joined.High + Touch)
             {
-                spans.Add(span);
+                spans[count++] = span;
                 continue;
             }
             joined = new MilledSpan(Math.Min(span.Low, joined.Low), Math.Max(span.High, joined.High),
                 span.Low < joined.Low ? span.LowBy : joined.LowBy, span.High > joined.High ? span.HighBy : joined.HighBy);
         }
-        spans.Add(joined);
-        spans.Sort((a, b) => a.Low.CompareTo(b.Low));
-        row[sector] = [.. spans];
+        int at = count++;
+        for (; at > 0 && spans[at - 1].Low > joined.Low; at--)
+            spans[at] = spans[at - 1];
+        spans[at] = joined;
+        row.Set(sector, spans[..count]);
     }
 }
