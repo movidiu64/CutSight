@@ -1,3 +1,4 @@
+using CutSight.Core.Analysis;
 using CutSight.Core.Editing;
 using CutSight.Core.Export;
 using CutSight.Core.GCode;
@@ -349,5 +350,17 @@ public class RotaryTableTests
     {
         Tells(Interpreter.Run("(CUTSIGHT ROTARY Y0 Z0)\nG0 X20. Z5.\n", new InterpreterOptions { Dialect = Dialect.FanucLathe }), DiagnosticSeverity.Warning, "a lathe has no rotary table");
         Assert.DoesNotContain(Run("G0 A90.\nG1 Z20. F100", Dialect.LinuxCncNgc).Moves, m => m.Rotary is not null);
+    }
+
+    [Fact]
+    public void A_vise_is_not_advised_on_a_table_that_turns()
+    {
+        static bool Advised(string cut)
+        {
+            var path = Run(cut);
+            return NextStep.Find(path, new(), path.Diagnostics).Any(s => s.Kind == StepKind.Fixture);
+        }
+        Assert.True(Advised("G0 Z5.\nG1 Z-5. F100"));
+        Assert.False(Advised("G0 A90.\nG0 Z25.\nG1 Z20. F100"));
     }
 }

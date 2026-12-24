@@ -285,7 +285,7 @@ internal sealed class SetupPage : UserControl
     /// <summary>What the page is made of: another form of it is built anew, the same one only gets its numbers.</summary>
     private string Form() => string.Join('|', Step, Draft!.Source, Draft.Stock is null, _corners, _more, Draft.Vise is not null, Draft.FromCam, _context!.CamFixtures, Draft.Clamps.Count, Clamp,
         string.Concat(Draft.Clamps.Select(c => c.Strap is null ? 'b' : 's')), _strapsOpen, Adding, Draft.Chuck is not null, Draft.Tailstock is not null, FixtureStl, StockStl,
-        Draft.Stock?.Bore > 0, string.Join(',', Offsets.Keys.Order()));
+        Draft.Stock?.Bore > 0, Draft.Stock?.Shape == StockShape.Bar, string.Join(',', Offsets.Keys.Order()));
 
     public void Refresh()
     {
