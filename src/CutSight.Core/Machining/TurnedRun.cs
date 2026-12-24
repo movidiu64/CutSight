@@ -14,7 +14,7 @@ public sealed class TurnedSimulation
     private const int Checkpoints = 64;
 
     private readonly Toolpath _toolpath;
-    private readonly double[] _turns; // of the thread before each move, since its start
+    private readonly double[] _turns; // of the spindle before each threading move, since its mark at the start of the thread
     private readonly SortedList<int, TurnedStock> _saved = [];
     private readonly int _every;
     private int _done;
@@ -30,16 +30,16 @@ public sealed class TurnedSimulation
         for (int i = 1; i < _turns.Length; i++)
         {
             var (before, move) = (toolpath.Moves[i - 1], toolpath.Moves[i]);
-            if (Lead(before) > 0 && Lead(before) == Lead(move) && Vec3.Distance(before.End, move.Start) < 1e-6)
-                _turns[i] = _turns[i - 1] + Turns(before);
+            if (move.Turning is not { IsThread: true } thread)
+                continue;
+            // Threading blocks one after the other are one thread, also when the lead is another one.
+            _turns[i] = before.Turning is { IsThread: true } && Vec3.Distance(before.End, move.Start) < 1e-6 ? _turns[i - 1] + Turns(before) : thread.StartAngle / 360;
         }
     }
 
     public TurnedStock Current { get; }
 
-    private static double Lead(Move move) => move.Turning?.Lead ?? 0;
-
-    private static double Turns(Move move) => Math.Max(Math.Abs(move.End.Z - move.Start.Z), Math.Abs(move.End.X - move.Start.X)) / Lead(move);
+    private static double Turns(Move move) => move.Turning!.TurnsOver(Lathe.LongerWay(move.Start, move.End));
 
     /// <summary>Cuts everything up to a move and a fraction of it.</summary>
     public void AdvanceTo(int moveIndex, double fraction)
@@ -84,7 +84,7 @@ public sealed class TurnedSimulation
             return default;
         var shape = TurnedStock.ShapeOf(tool);
         double radial = 0, axial = 0;
-        foreach (var part in Lead(move) > 0 ? Stamps(index, shape, from, to) : Sweeps(move, shape, from, to))
+        foreach (var part in move.Turning is { IsThread: true } ? Stamps(index, shape, from, to) : Sweeps(move, shape, from, to))
         {
             var cut = Current.Cut(part, index, tool.Turning is null);
             (radial, axial) = (Math.Max(radial, cut.Radial), axial + cut.Axial);
@@ -96,12 +96,13 @@ public sealed class TurnedSimulation
     private IEnumerable<IReadOnlyList<TurnPoint>> Stamps(int index, IReadOnlyList<TurnPoint> shape, double from, double to)
     {
         var move = _toolpath.Moves[index];
-        double turns = Turns(move), before = _turns[index];
-        if (turns <= 0)
+        double way = Lathe.LongerWay(move.Start, move.End), before = _turns[index];
+        if (Turns(move) <= 0)
             yield break;
-        for (int k = (int)Math.Ceiling(before + from * turns - 1e-9); k <= before + to * turns + 1e-9; k++)
+        double first = move.Turning!.TurnsOver(from * way), last = move.Turning.TurnsOver(to * way);
+        for (int k = (int)Math.Ceiling(before + first - 1e-9); k <= before + last + 1e-9; k++)
         {
-            var at = move.Start + (move.End - move.Start) * Math.Clamp((k - before) / turns, 0, 1);
+            var at = move.Start + (move.End - move.Start) * Math.Clamp(move.Turning.WayAfter(k - before) / way, 0, 1);
             yield return TurnedStock.Sweep(shape, at, at);
         }
     }

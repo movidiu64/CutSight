@@ -106,7 +106,7 @@ How far each control is checked. Every code is listed, with its source, in [docs
 | [Haas mills (NGC)](docs/controls/haas-mill.md) | **93 %** | 84 % | 40 | 6 | 0 | 0 | 9 |
 | [MAHO / Philips 432](docs/controls/philips-432.md) | **93 %** | 88 % | 33 | 5 | 0 | 0 | 5 |
 | [HEIDENHAIN TNC 640, ISO and Klartext](docs/controls/heidenhain-iso.md) | **91 %** | 84 % | 86 | 13 | 3 | 1 | 19 |
-| [Fanuc lathes (0i-F)](docs/controls/fanuc-lathe.md) | **90 %** | 91 % | 34 | 7 | 1 | 0 | 4 |
+| [Fanuc lathes (0i-F)](docs/controls/fanuc-lathe.md) | **92 %** | 93 % | 36 | 6 | 1 | 0 | 3 |
 | [LinuxCNC](docs/controls/linuxcnc.md) | **89 %** | 86 % | 40 | 9 | 0 | 1 | 8 |
 | [Sodick wire EDM, LN2W](docs/controls/sodick-wire.md) | **81 %** | 92 % | 26 | 5 | 0 | 4 | 3 |
 | [Charmilles Robofil wire EDM, ISO](docs/controls/charmilles-wire.md) | **73 %** | 92 % | 14 | 4 | 0 | 4 | 2 |

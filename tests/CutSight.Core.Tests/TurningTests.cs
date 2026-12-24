@@ -448,6 +448,15 @@ public class TurningTests
     }
 
     [Fact]
+    public void G66_calls_its_macro_after_every_block_that_moves()
+    {
+        const string program = "O1\nT0101\nG97 S1000 M3\nG0 X50. Z2.\nG66 P2 A3. F0.1\nG0 Z-10.\nZ-20.\nG67\nG0 Z-30.\nM30\nO2\nG1 U-#1 F#9\nG0 U#1\nM99\n";
+        var path = Run(program);
+        Assert.Equal([(-10, 25), (-10, 23.5), (-10, 25), (-20, 25), (-20, 23.5), (-20, 25), (-30, 25)], path.Moves.Skip(path.Moves.Count - 7).Select(m => At(m.End)));
+        Assert.DoesNotContain(path.Diagnostics, d => d.Severity >= DiagnosticSeverity.Warning && d.Text.English.Contains("G66"));
+    }
+
+    [Fact]
     public void A_work_offset_in_a_comment_has_X_as_a_diameter()
     {
         const string program = "(CUTSIGHT G55 X4 Z-50)\n(T0101 CNMG120408)\nG54\nT0101\nG97 S500 M3\nG0 X40. Z2.\nG55\nG1 X40. Z-20. F0.2\n";

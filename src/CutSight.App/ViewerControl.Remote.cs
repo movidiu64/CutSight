@@ -546,7 +546,7 @@ public partial class ViewerControl
         if (_part is null && _otherToolpath is { } before)
         {
             var (now, fixture) = (_toolpath, _fixture);
-            answer["changes"] = Measurements.Changes(await Task.Run(() => fixture is null ? ProgramChanges.Find(before, now)
+            answer["changes"] = Measurements.Changes(await Task.Run(() => fixture is null || now.IsTurning ? ProgramChanges.Find(before, now)
                 : ProgramChanges.Find(before, now, FixtureClearance.Find(before, fixture), FixtureClearance.Find(now, fixture))));
         }
         return Json(answer);

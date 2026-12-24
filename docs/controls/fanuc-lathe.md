@@ -25,8 +25,8 @@ point that the program gives. The codes are those of G code system A; system B i
 | G20 / G21 | Inch / mm | Simulated | ✅ |
 | G28 / G30 | Return to the reference position through the point given; U0 W0 goes straight there | Home is drawn outside all that the program does | ⚠️ |
 | G31 | Skip: feed until a signal comes | Drawn to the programmed end | ⚠️ |
-| G32 | Threading at the lead F, along Z, X or a cone (p. 24) | Simulated | ✅ |
-| G34 | Threading with a changing lead K | The lead of F is used all along | ⚠️ |
+| G32 | Threading at the lead F, along Z, X or a cone (p. 24); Q is the angle at which it starts, for threads with several starts (p. 32) | Simulated; blocks one after the other are one thread | ✅ |
+| G34 | Threading with a lead that changes by K each turn (p. 27) | Simulated, with the alarm for a lead that gets down to nothing (PS0313) | ✅ |
 | G36 / G37 | Automatic tool offset by a probe | Left out: its result is only on the machine | ❌ |
 | G40 / G41 / G42 | Nose radius compensation off, left, right, with the radius and the tip direction of the offset (p. 153) | Simulated, from G10, a CUTSIGHT comment or the comment of the tool; without a direction it is worked out from the side of the part, with a message; written between P and Q it is for G70 only, with a message (p. 61) | ✅ |
 | G50 | With S the highest spindle speed for G96; with X Z the coordinates of the place where the tool is | Simulated; at home it leaves the part where it is | ✅ |
@@ -34,7 +34,7 @@ point that the program gives. The codes are those of G code system A; system B i
 | G53 | Machine coordinates, this block | Drawn as a move home | ⚠️ |
 | G54–G59 | Work offsets | Simulated | ✅ |
 | G65 | Macro call | Simulated | ✅ |
-| G66 | Modal macro call | Left out with a message | ❌ |
+| G66 | Modal macro call: after every block that moves an axis, until G67 | Simulated | ✅ |
 | G68 / G69 | Mirror image for a double turret, or balanced cutting | Left out with a message | ❌ |
 | G70 | Finishing along the blocks P to Q, with their own F and S (p. 74) | Simulated | ✅ |
 | G71 | Roughing along Z to the figure P–Q: U depth, R escape; U and W left for finishing; pockets when the first block has X and Z (p. 52) | Simulated, with the alarms for a figure that turns back (PS0064) or has a pocket in type I (PS0329) | ✅ |

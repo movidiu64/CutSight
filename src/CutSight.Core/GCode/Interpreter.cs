@@ -1318,22 +1318,7 @@ public sealed partial class Interpreter
                 MacroCall(words, line, s, _numbersWithoutPointAreIncrements);
                 return;
             }
-            // G66 P… L… args: the macro is called after every following block that moves an axis, until G67.
-            if (words.TryGetValue('P', out var mp))
-            {
-                var args = new double?[34];
-                foreach (var (letter, word) in words)
-                {
-                    if (MacroArgument(letter) is int n)
-                        args[n] = ArgumentValue(letter, word, s, _numbersWithoutPointAreIncrements);
-                }
-                int repeats = words.TryGetValue('L', out var ml) ? (int)Math.Round(ml.Value) : 1;
-                s.ModalMacro = new ModalMacroCall((int)Math.Round(mp.Value), repeats, args, s.MacroDepth);
-            }
-            else
-            {
-                s.Error(line, "G66 without a program number (P).");
-            }
+            SetModalMacro(words, line, s);
             return;
         }
 
@@ -1704,12 +1689,35 @@ public sealed partial class Interpreter
             }
         }
 
-        // G66: after a block that moves an axis, the modal macro (not from inside that macro itself).
-        if (hasAxes && s.ModalMacro is { } modal && s.Call is null && !s.Return && s.MacroDepth == modal.Depth)
+        if (hasAxes)
+            CallModalMacro(s);
+    }
+
+    /// <summary>G66 P… L… args: the macro is called after every following block that moves an axis, until G67.</summary>
+    private void SetModalMacro(Dictionary<char, Word> words, int line, State s)
+    {
+        if (!words.TryGetValue('P', out var program))
         {
-            s.Call = (modal.Program, modal.Repeats);
-            s.CallArgs = (double?[])modal.Args.Clone();
+            s.Error(line, "G66 without a program number (P).");
+            return;
         }
+        var args = new double?[34];
+        foreach (var (letter, word) in words)
+        {
+            if (MacroArgument(letter) is int n)
+                args[n] = ArgumentValue(letter, word, s, _numbersWithoutPointAreIncrements);
+        }
+        int repeats = words.TryGetValue('L', out var l) ? (int)Math.Round(l.Value) : 1;
+        s.ModalMacro = new ModalMacroCall((int)Math.Round(program.Value), repeats, args, s.MacroDepth);
+    }
+
+    /// <summary>After a block that moves an axis, the macro of G66 (not from inside that macro itself).</summary>
+    private static void CallModalMacro(State s)
+    {
+        if (s.ModalMacro is not { } modal || s.Call is not null || s.Return || s.MacroDepth != modal.Depth)
+            return;
+        s.Call = (modal.Program, modal.Repeats);
+        s.CallArgs = (double?[])modal.Args.Clone();
     }
 
     /// <summary>

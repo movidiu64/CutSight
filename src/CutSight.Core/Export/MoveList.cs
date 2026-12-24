@@ -39,7 +39,7 @@ public static class MoveList
     /// <summary>What a lathe has besides: <c>G96 V200 max 2500</c>, <c>f0.25</c> per turn, <c>lead 1.5</c>, <c>tip 3</c>.</summary>
     private static string Turning(Move m) => m.Turning is not { } t ? ""
         : (t.SurfaceSpeed == 0 ? "" : $" G96 V{N(t.SurfaceSpeed)}" + (t.MaxSpeed is double most ? $" max {N(most)}" : ""))
-            + (t.IsThread ? $" lead {N(t.Lead)}" : t.FeedPerTurn == 0 || m.IsRapid ? "" : $" f{N(t.FeedPerTurn)}") + (t.Tip is int tip ? $" tip {tip}" : "");
+            + (t.IsThread ? $" lead {N(t.Lead)}" + (t.LeadChange == 0 ? "" : $" change {N(t.LeadChange)}") + (t.StartAngle == 0 ? "" : $" from {N(t.StartAngle)}°") : t.FeedPerTurn == 0 || m.IsRapid ? "" : $" f{N(t.FeedPerTurn)}") + (t.Tip is int tip ? $" tip {tip}" : "");
 
     private static readonly string[] LatheColumns = ["surface_speed", "max_speed", "feed_per_turn", "lead", "tip"];
 
@@ -116,7 +116,13 @@ public static class MoveList
                     if (t is { SurfaceSpeed: not 0, MaxSpeed: double most })
                         json.WriteNumber("maxSpeed", Rounded(most, 6));
                     if (t.IsThread)
+                    {
                         json.WriteNumber("lead", Rounded(t.Lead, 6));
+                        if (t.LeadChange != 0)
+                            json.WriteNumber("leadChange", Rounded(t.LeadChange, 6));
+                        if (t.StartAngle != 0)
+                            json.WriteNumber("startAngle", Rounded(t.StartAngle, 6));
+                    }
                     else if (t.FeedPerTurn != 0)
                         json.WriteNumber("feedPerTurn", Rounded(t.FeedPerTurn, 6));
                     if (t.Tip is int tip)
