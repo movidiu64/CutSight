@@ -382,11 +382,11 @@ public sealed class ProgramSettings
         }
         else if (key == "CHUCK")
         {
-            if (!Only(_lathe ? "DZLJ" : "DXLJ") || words.DistinctBy(w => w.Letter).Count() != words.Count || One('D') is not { } outside || One(_lathe ? 'Z' : 'X') is not { } face
-                || new Chuck(outside, face, One('L'), One('J')) { AlongX = !_lathe, AtRight = atRight } is not { IsValid: true } chuck)
+            if (!Only(_lathe ? "DZLJW" : "DXLJW") || words.DistinctBy(w => w.Letter).Count() != words.Count || One('D') is not { } outside || One(_lathe ? 'Z' : 'X') is not { } face
+                || new Chuck(outside, face, One('L'), One('J')) { AlongX = !_lathe, AtRight = atRight, Body = One('W') } is not { IsValid: true } chuck)
             {
-                Refuse(line, text, !_lathe ? "the chuck of a rotary table needs D (its diameter) and X (the end of its jaws); L is how far the jaws stand out of it, J their diameter, and RIGHT when it holds the end towards +X, e.g. CHUCK D160 X-110 L30 J110"
-                    : (LocalText)"a chuck needs D (its diameter) and Z (the end of its jaws); L is how far the jaws stand out of it and J their diameter, e.g. CHUCK D160 Z-70 L30 J110");
+                Refuse(line, text, !_lathe ? "the chuck of a rotary table needs D (its diameter) and X (the end of its jaws); L is how far the jaws stand out of it, J their diameter, W the thickness of its body, and RIGHT when it holds the end towards +X, e.g. CHUCK D160 X-110 L30 J110"
+                    : (LocalText)"a chuck needs D (its diameter) and Z (the end of its jaws); L is how far the jaws stand out of it, J their diameter and W the thickness of its body, e.g. CHUCK D160 Z-70 L30 J110");
                 return;
             }
             Given(line, key);

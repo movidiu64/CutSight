@@ -25,6 +25,8 @@ public class TableChuckTests
     [InlineData("CHUCK D160 X-70 L30")]
     [InlineData("CHUCK D160 X-70 L30 J110")]
     [InlineData("CHUCK D160 X70 L30 J110 RIGHT")]
+    [InlineData("CHUCK D163.5 X-70 L28 J96 W72.5")]
+    [InlineData("CHUCK D163.5 X70 L28 J96 W72.5 RIGHT")]
     public void The_comment_says_what_it_reads(string text)
     {
         var path = Run($"(CUTSIGHT {text})");
@@ -40,6 +42,7 @@ public class TableChuckTests
     [InlineData("CHUCK D160 Z-70")] // of a lathe
     [InlineData("CHUCK X-70")]
     [InlineData("CHUCK D160 X-70 J110")]
+    [InlineData("CHUCK D160 X-70 W0")]
     [InlineData("CHUCK D160 X-70 LEFT")]
     [InlineData("TAILSTOCK D60 X0 L35")]
     public void What_it_cannot_read_is_said(string text)
@@ -199,6 +202,16 @@ public class TableChuckTests
         Assert.Equal((true, -30.0), (right.AtRight, right.Face));
         // Little room: only as much as is free, or the tools would run into the jaws at once.
         Assert.Equal(-85, SetupDraft.NewTableChuck(Bar, Run("G0 X-78.\nG1 Z15. F200\nG1 X10.\nG0 Z60.")).Face);
+    }
+
+    [Fact]
+    public void One_that_was_measured_gives_its_sizes_to_the_next_program()
+    {
+        var measured = new Chuck(163.5, 40, 28, 96) { AlongX = true, AtRight = true, Body = 72.5 };
+        var next = SetupDraft.NewTableChuck(Bar, Run("G0 X-60.\nG1 Z15. F200\nG1 X10.\nG0 Z60."), measured);
+        Assert.Equal(new Chuck(163.5, -70, 28, 100) { AlongX = true, Body = 72.5 }, next);
+        var bounds = With(next).Mesh(Bar)!.Bounds;
+        Assert.Equal((-170.5, -70.0, 163.5), (Math.Round(bounds.Min.X, 6), Math.Round(bounds.Max.X, 6), Math.Round(bounds.Max.Z - bounds.Min.Z, 6)));
     }
 
     [Fact]

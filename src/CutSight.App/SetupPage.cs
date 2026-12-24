@@ -133,6 +133,9 @@ internal sealed class SetupPage : UserControl
     /// <summary>Apply writes what is on this step into the program, and the person can choose that.</summary>
     public Func<SetupStep, (bool On, bool Choice)>? Writes { get; set; }
 
+    /// <summary>The chuck of the table that was set last, on any program: a new one begins with its sizes.</summary>
+    public Chuck? UsualChuck { get; set; }
+
     /// <summary>What holds instead of what is set on a step, to be said there.</summary>
     public Func<SetupStep, string?>? HoldsInstead { get; set; }
 
@@ -671,7 +674,7 @@ internal sealed class SetupPage : UserControl
             tiles.Insert(1, PageParts.Tile("PartChuck", T("Chuck"), draft.Chuck is not null, () =>
             {
                 if (Draft!.Chuck is null && Draft.Stock is { } s)
-                    Clear(Draft.HeldBy(SetupDraft.NewTableChuck(s, Path)));
+                    Clear(Draft.HeldBy(SetupDraft.NewTableChuck(s, Path, UsualChuck)));
                 else
                     Clear(Draft.Held(null));
             }, T("The chuck of the rotary table, which turns with the part")));
@@ -886,8 +889,8 @@ internal sealed class SetupPage : UserControl
         Add(PageParts.Head(T("Chuck")));
         if (!Path.InchUnits)
             AddChips(new double[] { 125, 160, 200, 250 }.Select(d => ($"Ø{d:0}", (Func<bool>)(() => Same(C().Diameter, d)), (Action)(() => Use(Draft! with { Chuck = C() with { Diameter = d } })))));
-        else
-            AddRow(T("Chuck Ø"), Number(T("Chuck Ø"), "cd", () => C().Diameter, v => Draft! with { Chuck = C() with { Diameter = Math.Max(v, 1) } }));
+        AddRow(T("Chuck Ø"), Number(T("Chuck Ø"), "cd", () => C().Diameter, v => Draft! with { Chuck = C() with { Diameter = Math.Max(v, 1) } }));
+        AddRow(T("Thickness of its body"), Number(T("Thickness of its body"), "cw", () => C().Body ?? Chuck.UsualBody, v => Draft! with { Chuck = C() with { Body = Math.Max(v, 1) } }));
         AddRow(T("Jaws stand out"), Number(T("Jaws stand out"), "cl", () => C().JawLength, v => Draft! with { Chuck = C() with { JawLength = Math.Max(v, 1), JawDiameter = C().JawDiameter ?? C().Diameter } }));
         AddRow(T("Diameter over the jaws"), Number(T("Diameter over the jaws"), "cj", () => C().JawDiameter, v => Draft! with { Chuck = C() with { JawDiameter = Math.Max(v, 1), JawLength = C().JawLength ?? 30 } }));
     }

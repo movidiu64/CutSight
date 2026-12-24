@@ -259,7 +259,7 @@ public static class SettingsComments
         if (fixture.Chuck is { } h)
         {
             texts.Add(new(Chuck, $"{Chuck} D{N(h.Diameter, inch)} {(h.AlongX ? "X" : "Z")}{N(h.Face, inch)}" + (h.JawLength is double l ? $" L{N(l, inch)}" : "")
-                + (h.JawDiameter is double j ? $" J{N(j, inch)}" : "") + (h is { AlongX: true, AtRight: true } ? " RIGHT" : "")));
+                + (h.JawDiameter is double j ? $" J{N(j, inch)}" : "") + (h.Body is double w ? $" W{N(w, inch)}" : "") + (h is { AlongX: true, AtRight: true } ? " RIGHT" : "")));
         }
         if (fixture.Tailstock is { } t)
             texts.Add(new(Tailstock, $"{Tailstock} D{N(t.Diameter, inch)} Z{N(t.Rest, inch)} L{N(t.Length, inch)}"));

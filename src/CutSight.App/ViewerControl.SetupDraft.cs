@@ -88,6 +88,7 @@ public partial class ViewerControl
         _review = null;
         UpdateWriteChecks();
         FillStockQuality();
+        _setup.UsualChuck = _settings.TableChuck;
         _setup.Open(context, draft, WholeBlank, KeptStock?.Model, stl, step);
         OpenSide(SidePageKind.Setup);
         SelectionStatus.Text = _toolpath.InchUnits ? T("Pull an arrow: in steps of 0.02 in; with Alt, 0.005.") : T("Pull an arrow: in steps of 0.5 mm; with Alt, 0.1.");
@@ -362,6 +363,8 @@ public partial class ViewerControl
         if (fixtureChanged)
         {
             var fixture = draft.Fixture;
+            if (fixture.Chuck is { AlongX: true } own)
+                _settings.TableChuck = own;
             bool cam = HoldsInProgram(SetupStep.Fixture), write = writes || cam;
             if (write)
             {
