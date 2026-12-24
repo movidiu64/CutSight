@@ -49,6 +49,7 @@ the others is seen.
 | `RandomWireStockTests` | What the wire leaves of the stock, at three heights: the wall of the drawing, upright, leaning or from one shape to another, in one or two passes, before and after the waste is taken out |
 | `RandomWireCornerTests` | Corners of a leaning wire, sharp, with R or as a cone, on both faces of the part |
 | `RandomThreadTests`, `RandomTrochoidTests` | Heidenhain's milled threads (G262–G265, G267): all turns on one screw. Its trochoidal slots (cycle 275), in ISO and Klartext |
+| `RandomFkTests` | Free contours (FK) of which only some sizes are written: the contour is found, or it is told that the data allow others or are not enough |
 | `RandomTurnTests` | Turned contours, outside and in a bore, roughed with G71, G72 or G73 and finished with G70, with G41 / G42, in mm, inches and G code system B |
 | `RandomTurnCycleTests` | The simple cycles of a lathe: G90, G92 and G94, G74, G75, G76, drilling |
 | `RandomLatheProgramTests` | Lathe programs without cycles: arcs, angles, corners, threads, loops, zeros, and the time that every move takes, also with G96 |
