@@ -21,16 +21,20 @@ In Heidenhain programs, where a comment starts with a semicolon:
 | `STOCK X0 Y0 Z-20 X100 Y80 Z0` | A block, from two opposite corners |
 | `STOCK D60 L40` | A round bar along Z, its top at Z0; with one Z, that is the top (`D60 L40 Z2`) |
 | `STOCK D60 Z-40 Z0 X10 Y5` | The same from bottom to top, with its centre |
+| `STOCK D50 B20 Z-80 Z1` | On a lathe: a bar with a hole along its axis. `B` is the diameter of the hole; without it the bar is solid |
 | `VISE Y Z-12 W150 T40` | A vise that holds the stock between its jaws: the axis it presses along (`X` or `Y`), top of the jaws, width and thickness of a jaw; `C50` puts the middle of the jaws at X50 (at Y50 when they press along X), a position in the program and not a distance; without it, they stand at the middle of the stock |
 | `CLAMP X-20 Y10 Z-20 X15 Y40 Z12` | A clamp, from two opposite corners; a line for each. Round, as a bolt: `CLAMP D20 X-10 Y25 Z0 Z30` |
+| `CHUCK D160 Z-70 L30 J110` | On a lathe: the chuck, its diameter and the Z where its jaws end. `L` is how far the jaws stand out of its body and `J` the diameter over them; without both it counts as one round piece |
+| `TAILSTOCK D60 Z0 L35` | On a lathe: a centre in the face at `Z0`, with a point of 60° and, `L` behind the face, a body of diameter `D`. It is there all the time; in a Haas program from `M21` on, and not after `M22` |
 | `T1 D10 R1 FL30 SO45` | A tool: diameter, corner radius, flute length, stick-out; `BALL`, `DRILL`, `SPOT`, `CHAMFER` as in CAM tool comments |
 | `T1 D10 FL30 SO45 HOLDER D32 L50 D50 L30` | The same with its holder: a diameter and a length for each step, from the tool up. Without it, a collet chuck sized after the tool |
+| `T1 CNMG120408`, `T2 GROOVE W3 R0.2`, `T3 THREAD 60DEG`, `T4 ID CCMT09T304` | A lathe tool: the code of its insert (ISO, or ANSI as `CNMG-432`), a grooving tool with its width, a threading tool with its angle. `R0.8` is the nose radius where no code gives it, `INSERT 35DEG` the angle of the corner, `ID` a tool that works inside, `FACE` a grooving tool for the face, `TIP3` the direction of the tip as on the control (3 outside and 2 inside, both towards the chuck). `SH25` is the size of the shank, or the diameter of a boring bar, and `SO50` how far a bar stands out of its holder or a grooving blade out of its shank: given, they are checked against the part and the chuck. The code of the holder can stand beside the insert, `T1 CNMG120408 PCLNR2525M12` or `T4 CCMT09T304 A16R-SCLCR09 SO50` for a boring bar: it gives the size of the shank, and the angle of the edge, from which follows how steeply the contour can go down behind the nose. `KR93` gives that angle without a holder; `WF32` and `LH28` are, from the catalogue, the distance from the tip to the far side of the shank (to the middle of a bar) and the length of the head. Drills as on a mill: `T5 D8.5 DRILL` |
 | `G55 X100 Y0 Z0`, `G54.1 P2 X50` | A work offset; an axis left out is 0. Only the differences to G54 matter |
 | `WIRE D0.25 G0.02 H40 F2` | Wire EDM: wire diameter, gap on each side, height of the part (only where the program sets none), average speed of a contour with all its passes (its length counted once), for the time where the program gives no F; any of them |
 | `GUIDES U120 L27 T35 A30` | Wire EDM: from the table up to the upper guide and down to the lower one, travel of U and V to each side, largest angle of the wire in degrees; any of them. A taper that needs more gets a warning |
 | `RATE C001 F2.5 C002 F6` | Wire EDM: the speed each cutting condition reaches (mm/min, or inches), for the time where the program gives no F; `S1 F2.5` on Fanuc. `RATE P3 F2`: a contour with 3 passes takes its length, counted once, at 2 mm/min for all of them together |
-| `MACHINE Haas VF-2` | The machine, by the name it has under **Machines** in the viewer or among the [templates](machines.md): its travels, spindle, feed and guides are checked, its rapids run as set there, and its control is used unless `CONTROL` is given |
-| `CONTROL haas` | The control: `fanuc`, `fanuc-increments`, `haas`, `heidenhain-iso`, `philips-432`, `linuxcnc`, `sodick-wire`, `charmilles-wire`, `fanuc-wire` |
+| `MACHINE Haas VF-2` | The machine, by the name it has under **Machines** in the viewer or among the [templates](machines.md), a mill, a lathe or a wire machine: its travels, spindle, feed and guides are checked, its rapids run as set there, and its control is used unless `CONTROL` is given |
+| `CONTROL haas` | The control: `fanuc`, `fanuc-increments`, `haas`, `heidenhain-iso`, `philips-432`, `linuxcnc`, `fanuc-lathe`, `haas-lathe`, `sodick-wire`, `charmilles-wire`, `fanuc-wire` |
 
 - Positions are in program coordinates and in the units of the program (mm, or inches with G20 / G70 / INCH).
 - The stock of a comment also wins over the blank of the program (BLK FORM, G30 / G31, G99).
@@ -39,7 +43,7 @@ In Heidenhain programs, where a comment starts with a semicolon:
 
 ## Written by the viewer
 
-You do not have to type them. **Apply** in the cards of the viewer (stock, vise and clamps, tool, machine setup, machines)
+You do not have to type them. **Apply** in the cards of the viewer (stock, vise and clamps, tools, machine setup, machines)
 writes the comment at the top of the program, under its number, or changes the one that is there. From then on, change
 a number in the text and the picture follows.
 

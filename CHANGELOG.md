@@ -6,11 +6,32 @@ a new major version may need changes on your side, minor versions add features, 
 ## [Unreleased]
 
 ### Added
+- Lathe programs, for Fanuc (G code systems A and B) and Haas. X is read and shown as a diameter, the view is that of the operator with Z to the right, and the time follows G96, G50 S and the feed per turn.
+  - The cycles G70–G76 (roughing with pockets, facing, pattern, grooves, deep holes, threads), G90, G92, G94 and the drilling cycles, chamfers and rounds (`,C ,R`, I, K), lines given by their angle (`,A`), macros and subprograms.
+  - G41 / G42 with the nose radius: the path of the tip is drawn beside the programmed one. The radius and the direction of the tip come from G10, from the code of the insert in the comment of the tool (`CNMG120408`), or from `(CUTSIGHT T1 CNMG120408)`. What is not said is worked out or assumed, and a message says so.
+  - The part is cut from a round bar by the shape of each insert, drill, grooving and threading tool, with a colour for each operation, also during the simulation. **Section** cuts a quarter of it away, so that bores and the path are seen. The bar comes from Stock setup or from `(CUTSIGHT STOCK D50 Z-80 Z1)`, with `B20` for a hole, and is estimated without them. A click on the part gives its diameter there and goes to the line that cut it.
+  - Messages when a rapid goes through the material, when the path goes down steeper than the back edge of the insert allows, when the holder of a drill touches the part and when the spindle stands still in the cut. A rapid is also checked for the way it takes when X and Z run each at its own speed, as on most lathes.
+  - **Chuck and tailstock**, from a few sizes: Stock setup → **Chuck and tailstock**, or `(CUTSIGHT CHUCK D160 Z-70 L30 J110)` and `(CUTSIGHT TAILSTOCK D60 Z0 L35)`. They are drawn round the part, and a tool that runs into them is told and shown in red. In a Haas program the tailstock follows M21 / M22.
+  - The size of a shank or a boring bar and how far it stands out (`SH16 SO50` in the comment of the tool) are checked against the part, the chuck and the tailstock: a bar too thick for the hole, a bar or a grooving blade too short.
+  - The tool is drawn with its insert, the head of its holder and its shank. The holder can be given by its code too (`CNMG120408 PCLNR2525M12`, `A16R-SCLCR09` for a boring bar): it sets the angle of the insert, and with it how steeply the contour can go down behind the nose. An insert that does not go into its holder, or that is set for facing and turns along the axis, is told.
+  - **Measure** gives diameters: a cylinder has its Ø drawn across the part, a cone its angles. On the stock a cylinder, a face, a cone or a corner of the part is picked, and the distance between two of them.
+  - The setup sheet has the part in half section with the chuck and the tailstock, the inserts, the speeds with G96 and their limit, and the finished diameters with room for what you measure.
+  - The control is found by itself, or chosen in the menu of the control. Driven tools with C and Y are left out with a message.
+- **Tools** (button in the bar, or the pencil of an operation): the tools for milling, turning and wire EDM in one place. The tools of the program, those you saved by name and common ones to start from are in a list; beside it the tool is drawn to scale while you change it.
+  - For turning: shape, relief angle, edge length and nose radius of the insert, style and hand of the holder, shank or bar, direction of the tip. Only the holders in which the insert can cut are offered, and the card says what it reaches: a square shoulder or not, and how far down behind it. Outside, boring bar, groove, thread and drill.
+  - For milling: flat, ball, corner radius, drill, spot and chamfer, with flute length, stick-out and holder. For wire EDM: the wire and its gap on each side.
+  - The code or the comment can be typed or pasted in one line too, and the fields and the drawing follow.
+  - **Use in the program** writes it as a CUTSIGHT comment. A tool goes only into a program of its kind: no wire on a lathe, no insert on a mill. Your tool table is kept as it was.
+- **Machines** has lathes too, with one in use for turning: travel of the X and Z slides, largest diameter, spindle, rapids and control, and 19 templates of Haas, DN Solutions, DMG MORI and Mazak with the values that they publish. A lathe program that needs more gets a warning with its line. With G96 the spindle is taken no faster than the machine turns, also for the time.
+- Tools, Machines and Machine setup are pages of one window of their own, which stays open beside the program. You go from one to the other at its top, put in one tool after another, and it follows the program when that is changed. It opens where you left it.
 - A click on a surface of the cut stock goes to the line of the program that cut it, also in Notepad++, and names its tool: a floor, a wall, a hole, the wall that a wire leaves. A paused simulation goes back to the moment when the tool was there. On the blank it says that no move cut it. A click on a line of the path still goes to that line; lines behind a solid stock no longer take the click.
 - For AI programs: `settings_help` explains the `CUTSIGHT` comments, with their letters, units and examples, so that they are not guessed.
 - AI programs can change lines of the program in Notepad++, if you allow it: **Settings → AI programs → Let them also change the program in Notepad++**, off at first. One Undo takes a change back, the file is not saved, and nothing changes when the lines are not what the AI read.
 - A warning for a feed move after a tool change with no Z before it: it is drawn up at the height of the change, but on the machine the tool may stand lower.
 - A warning when the jaws of the vise stand beside the stock, or hold less than half of what they could: a wrong `C`.
+
+### Changed
+- The bar is in the order of the work: the program, then what it runs on (control, machines, tools, stock), the view, measuring, the panels, the settings. **Machines** and **Tools** have buttons there, and the menu of the control has only the controls.
 
 ### Fixed
 - Mirror and rotation together (G51.1 or G101 with G68) drew the figure turned to the wrong side: with one axis mirrored the rotation goes the other way (Fanuc B-64604EN §15.1). With scaling on (G51), the centre of G68 is scaled too.

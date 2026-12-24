@@ -333,6 +333,59 @@
                             </StackPanel>
                         </Button>
                         <Rectangle Style="{StaticResource BarDivider}" />
+                        <Button x:Name="ControlMenuButton" Style="{StaticResource BarButton}" Click="BarMenu_Click" ToolTip="{l:T 'The control the program is read for: found from the program (Auto), or chosen here and kept for this file.'}">
+                            <Button.ContextMenu>
+                                <ContextMenu Style="{StaticResource BarMenuStyle}">
+                                    <MenuItem x:Name="ControlAutoItem" Style="{StaticResource BarMenuItem}" Header="{l:T 'Auto'}" local:BarMenu.Icon="{StaticResource IconFind}" local:BarMenu.Detail="{l:T 'Found from the program'}" IsCheckable="True" Tag="auto" Click="ControlMenuItem_Click" />
+                                    <Separator Style="{StaticResource BarMenuSeparator}" />
+                                    <MenuItem Style="{StaticResource BarMenuHeader}" Header="{l:T 'Milling'}" />
+                                    <MenuItem Style="{StaticResource BarMenuItem}" Header="Fanuc" local:BarMenu.Icon="{StaticResource IconMill}" IsCheckable="True" Tag="fanuc" Click="ControlMenuItem_Click" />
+                                    <MenuItem Style="{StaticResource BarMenuItem}" Header="{l:T 'Fanuc, in increments'}" local:BarMenu.Icon="{StaticResource IconMill}" local:BarMenu.Detail="{l:T 'Without a point, X1000 = 1 mm'}" IsCheckable="True" Tag="fanuc-increments" Click="ControlMenuItem_Click" />
+                                    <MenuItem Style="{StaticResource BarMenuItem}" Header="Haas" local:BarMenu.Icon="{StaticResource IconMill}" IsCheckable="True" Tag="haas" Click="ControlMenuItem_Click" />
+                                    <MenuItem Style="{StaticResource BarMenuItem}" Header="Heidenhain" local:BarMenu.Icon="{StaticResource IconMill}" local:BarMenu.Detail="{l:T 'DIN/ISO; Klartext is found by itself'}" IsCheckable="True" Tag="heidenhain-iso" Click="ControlMenuItem_Click" />
+                                    <MenuItem Style="{StaticResource BarMenuItem}" Header="MAHO Philips 432" local:BarMenu.Icon="{StaticResource IconMill}" IsCheckable="True" Tag="philips-432" Click="ControlMenuItem_Click" />
+                                    <MenuItem Style="{StaticResource BarMenuItem}" Header="LinuxCNC" local:BarMenu.Icon="{StaticResource IconMill}" IsCheckable="True" Tag="linuxcnc" Click="ControlMenuItem_Click" />
+                                    <Separator Style="{StaticResource BarMenuSeparator}" />
+                                    <MenuItem Style="{StaticResource BarMenuHeader}" Header="{l:T 'Turning'}" />
+                                    <MenuItem Style="{StaticResource BarMenuItem}" Header="{l:T 'Fanuc lathe'}" local:BarMenu.Icon="{StaticResource IconLathe}" local:BarMenu.Detail="{l:T 'G code systems A and B; X is a diameter'}" IsCheckable="True" Tag="fanuc-lathe" Click="ControlMenuItem_Click" />
+                                    <MenuItem Style="{StaticResource BarMenuItem}" Header="{l:T 'Haas lathe'}" local:BarMenu.Icon="{StaticResource IconLathe}" IsCheckable="True" Tag="haas-lathe" Click="ControlMenuItem_Click" />
+                                    <Separator Style="{StaticResource BarMenuSeparator}" />
+                                    <MenuItem Style="{StaticResource BarMenuHeader}" Header="{l:T 'Wire EDM'}" />
+                                    <MenuItem Style="{StaticResource BarMenuItem}" Header="Sodick" local:BarMenu.Icon="{StaticResource IconWire}" IsCheckable="True" Tag="sodick-wire" Click="ControlMenuItem_Click" />
+                                    <MenuItem Style="{StaticResource BarMenuItem}" Header="Charmilles Robofil, ISO" local:BarMenu.Icon="{StaticResource IconWire}" local:BarMenu.Detail="2020 / 4020 / 6020" IsCheckable="True" Tag="charmilles-wire" Click="ControlMenuItem_Click" />
+                                    <MenuItem Style="{StaticResource BarMenuItem}" Header="Fanuc ROBOCUT" local:BarMenu.Icon="{StaticResource IconWire}" IsCheckable="True" Tag="fanuc-wire" Click="ControlMenuItem_Click" />
+                                </ContextMenu>
+                            </Button.ContextMenu>
+                            <StackPanel>
+                                <TextBlock Text="&#xE7F4;" Style="{StaticResource BarGlyph}" />
+                                <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
+                                    <TextBlock x:Name="ControlCaption" Text="{l:T 'Auto'}" Style="{StaticResource BarCaption}" />
+                                    <TextBlock Style="{StaticResource BarArrow}" />
+                                </StackPanel>
+                            </StackPanel>
+                        </Button>
+                        <ToggleButton x:Name="MachinesButton" Style="{StaticResource BarToggle}" Click="MachinesButton_Click" ToolTip="{l:T 'The machines that your programs run on, and their setup: work offsets, compensation, wire'}">
+                            <StackPanel>
+                                <Path Style="{StaticResource BarIcon}" Data="{StaticResource IconMachine}" />
+                                <TextBlock Text="{l:T 'Machines'}" Style="{StaticResource BarCaption}" />
+                            </StackPanel>
+                        </ToggleButton>
+                        <ToggleButton x:Name="ToolsButton" Style="{StaticResource BarToggle}" Click="ToolsButton_Click" ToolTip="{l:T 'The tools: mills, inserts with their holders, wires; saved by name'}">
+                            <StackPanel>
+                                <Path Style="{StaticResource BarIcon}" Data="{StaticResource IconTools}" />
+                                <TextBlock Text="{l:T 'Tools'}" Style="{StaticResource BarCaption}" />
+                            </StackPanel>
+                        </ToggleButton>
+                        <ToggleButton x:Name="StockCheck" Style="{StaticResource BarToggle}" Click="StockCheck_Click" ToolTip="{l:T 'Material removal: the block is cut as the tool runs; stopped, it shows the finished part (M)'}">
+                            <StackPanel>
+                                <Path Style="{StaticResource BarIcon}" Data="M1,5 L8,1.5 L15,5 L15,11 L8,14.5 L1,11 Z M1,5 L8,8.5 L15,5 M8,8.5 L8,14.5 M5,7 L5,4.5 L10,2.2" Fill="#33A0A8B8" />
+                                <TextBlock Text="{l:T 'Stock'}" Style="{StaticResource BarCaption}" />
+                            </StackPanel>
+                        </ToggleButton>
+                        <ToggleButton x:Name="StockSetupButton" Style="{StaticResource BarSmallToggle}" Checked="StockSetup_Opened" ToolTip="{l:T 'Stock size, shape and resolution'}">
+                            <TextBlock Text="&#xE70D;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="9" VerticalAlignment="Top" Margin="0,4,0,0" />
+                        </ToggleButton>
+                        <Rectangle Style="{StaticResource BarDivider}" />
                         <Button Style="{StaticResource BarButton}" Click="Fit_Click" ToolTip="{l:T 'Fit toolpath and visible stock (F)&#10;Fit stock (Shift+F or Shift+click)'}">
                             <StackPanel>
                                 <Path Style="{StaticResource BarIcon}" Data="M1,5 L1,1 L5,1 M11,1 L15,1 L15,5 M15,11 L15,15 L11,15 M5,15 L1,15 L1,11 M5,5 L11,5 L11,11 L5,11 Z" Fill="Transparent" />
@@ -384,15 +437,6 @@
                             </StackPanel>
                         </ToggleButton>
                         <Rectangle Style="{StaticResource BarDivider}" />
-                        <ToggleButton x:Name="StockCheck" Style="{StaticResource BarToggle}" Click="StockCheck_Click" ToolTip="{l:T 'Material removal: the block is cut as the tool runs; stopped, it shows the finished part (M)'}">
-                            <StackPanel>
-                                <Path Style="{StaticResource BarIcon}" Data="M1,5 L8,1.5 L15,5 L15,11 L8,14.5 L1,11 Z M1,5 L8,8.5 L15,5 M8,8.5 L8,14.5 M5,7 L5,4.5 L10,2.2" Fill="#33A0A8B8" />
-                                <TextBlock Text="{l:T 'Stock'}" Style="{StaticResource BarCaption}" />
-                            </StackPanel>
-                        </ToggleButton>
-                        <ToggleButton x:Name="StockSetupButton" Style="{StaticResource BarSmallToggle}" Checked="StockSetup_Opened" ToolTip="{l:T 'Stock size, shape and resolution'}">
-                            <TextBlock Text="&#xE70D;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="9" VerticalAlignment="Top" Margin="0,4,0,0" />
-                        </ToggleButton>
                         <ToggleButton x:Name="MeasureButton" Style="{StaticResource BarToggle}" Click="MeasureButton_Click" ToolTip="{l:T 'Measure programmed geometry or stock (D)'}">
                             <StackPanel>
                                 <TextBlock Text="&#xED5E;" Style="{StaticResource BarGlyph}" />
@@ -411,37 +455,6 @@
                                 <TextBlock Text="{l:T 'Take out'}" Style="{StaticResource BarCaption}" />
                             </StackPanel>
                         </ToggleButton>
-                        <Rectangle Style="{StaticResource BarDivider}" />
-                        <Button x:Name="ControlMenuButton" Style="{StaticResource BarButton}" Click="BarMenu_Click" ToolTip="{l:T 'The control the program is read for: found from the program (Auto), or chosen here and kept for this file. Also the machine setup: offsets, compensation, wire.'}">
-                            <Button.ContextMenu>
-                                <ContextMenu Style="{StaticResource BarMenuStyle}">
-                                    <MenuItem x:Name="ControlAutoItem" Style="{StaticResource BarMenuItem}" Header="{l:T 'Auto'}" local:BarMenu.Icon="{StaticResource IconFind}" local:BarMenu.Detail="{l:T 'Found from the program'}" IsCheckable="True" Tag="auto" Click="ControlMenuItem_Click" />
-                                    <Separator Style="{StaticResource BarMenuSeparator}" />
-                                    <MenuItem Style="{StaticResource BarMenuHeader}" Header="{l:T 'Milling'}" />
-                                    <MenuItem Style="{StaticResource BarMenuItem}" Header="Fanuc" local:BarMenu.Icon="{StaticResource IconMill}" IsCheckable="True" Tag="fanuc" Click="ControlMenuItem_Click" />
-                                    <MenuItem Style="{StaticResource BarMenuItem}" Header="{l:T 'Fanuc, in increments'}" local:BarMenu.Icon="{StaticResource IconMill}" local:BarMenu.Detail="{l:T 'Without a point, X1000 = 1 mm'}" IsCheckable="True" Tag="fanuc-increments" Click="ControlMenuItem_Click" />
-                                    <MenuItem Style="{StaticResource BarMenuItem}" Header="Haas" local:BarMenu.Icon="{StaticResource IconMill}" IsCheckable="True" Tag="haas" Click="ControlMenuItem_Click" />
-                                    <MenuItem Style="{StaticResource BarMenuItem}" Header="Heidenhain" local:BarMenu.Icon="{StaticResource IconMill}" local:BarMenu.Detail="{l:T 'DIN/ISO; Klartext is found by itself'}" IsCheckable="True" Tag="heidenhain-iso" Click="ControlMenuItem_Click" />
-                                    <MenuItem Style="{StaticResource BarMenuItem}" Header="MAHO Philips 432" local:BarMenu.Icon="{StaticResource IconMill}" IsCheckable="True" Tag="philips-432" Click="ControlMenuItem_Click" />
-                                    <MenuItem Style="{StaticResource BarMenuItem}" Header="LinuxCNC" local:BarMenu.Icon="{StaticResource IconMill}" IsCheckable="True" Tag="linuxcnc" Click="ControlMenuItem_Click" />
-                                    <Separator Style="{StaticResource BarMenuSeparator}" />
-                                    <MenuItem Style="{StaticResource BarMenuHeader}" Header="{l:T 'Wire EDM'}" />
-                                    <MenuItem Style="{StaticResource BarMenuItem}" Header="Sodick" local:BarMenu.Icon="{StaticResource IconWire}" IsCheckable="True" Tag="sodick-wire" Click="ControlMenuItem_Click" />
-                                    <MenuItem Style="{StaticResource BarMenuItem}" Header="Charmilles Robofil, ISO" local:BarMenu.Icon="{StaticResource IconWire}" local:BarMenu.Detail="2020 / 4020 / 6020" IsCheckable="True" Tag="charmilles-wire" Click="ControlMenuItem_Click" />
-                                    <MenuItem Style="{StaticResource BarMenuItem}" Header="Fanuc ROBOCUT" local:BarMenu.Icon="{StaticResource IconWire}" IsCheckable="True" Tag="fanuc-wire" Click="ControlMenuItem_Click" />
-                                    <Separator Style="{StaticResource BarMenuSeparator}" />
-                                    <MenuItem Style="{StaticResource BarMenuItem}" Header="{l:T 'Machines…'}" local:BarMenu.Icon="{StaticResource IconMachine}" local:BarMenu.Detail="{l:T 'Travels, spindle, control; saved by name'}" Click="MachinesItem_Click" />
-                                    <MenuItem Style="{StaticResource BarMenuItem}" Header="{l:T 'Machine setup…'}" local:BarMenu.Icon="{StaticResource IconSetup}" local:BarMenu.Detail="{l:T 'Work offsets, compensation, wire'}" Click="SetupItem_Click" />
-                                </ContextMenu>
-                            </Button.ContextMenu>
-                            <StackPanel>
-                                <TextBlock Text="&#xE7F4;" Style="{StaticResource BarGlyph}" />
-                                <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
-                                    <TextBlock x:Name="ControlCaption" Text="{l:T 'Auto'}" Style="{StaticResource BarCaption}" />
-                                    <TextBlock Style="{StaticResource BarArrow}" />
-                                </StackPanel>
-                            </StackPanel>
-                        </Button>
                         <Rectangle Style="{StaticResource BarDivider}" />
                         <ToggleButton x:Name="OpsToggle" Style="{StaticResource BarToggle}" Click="FoldOps_Click"
                                       ToolTip="{l:T 'Show or hide the operations (O)'}">
@@ -577,7 +590,7 @@
                                         <TextBlock x:Name="StockFromComment" TextWrapping="Wrap" FontSize="11" Foreground="#FFC857" Margin="0,0,0,6" Visibility="Collapsed"
                                                    Text="{l:T 'This program sets its stock in a CUTSIGHT comment, which wins over the choice here. Change or remove the comment to use another one.'}" />
                                         <RadioButton x:Name="StockAutoRadio" GroupName="stock" Margin="0,2">
-                                            <TextBlock TextWrapping="Wrap"
+                                            <TextBlock x:Name="StockAutoText" TextWrapping="Wrap"
                                                        Text="{l:T 'Auto: the blank in the program (BLK FORM, G30 / G31, G99), otherwise around the cuts, top at Z0 or at the highest cut'}" />
                                         </RadioButton>
                                         <CheckBox x:Name="StockWholeCheck" Margin="22,2,0,4" Click="StockWhole_Click" Visibility="Collapsed"
@@ -585,7 +598,7 @@
                                             <TextBlock x:Name="StockWholeText" TextWrapping="Wrap" />
                                         </CheckBox>
                                         <RadioButton x:Name="StockManualRadio" GroupName="stock" Margin="0,2" Content="{l:T 'Block (program coordinates, mm):'}" />
-                                        <Grid Margin="20,6,0,0" IsEnabled="{Binding IsChecked, ElementName=StockManualRadio}">
+                                        <Grid x:Name="StockBlockFields" Margin="20,6,0,0" IsEnabled="{Binding IsChecked, ElementName=StockManualRadio}">
                                             <Grid.ColumnDefinitions>
                                                 <ColumnDefinition Width="24" />
                                                 <ColumnDefinition Width="*" />
@@ -623,10 +636,11 @@
                                                 <RowDefinition Height="Auto" />
                                                 <RowDefinition Height="Auto" />
                                                 <RowDefinition Height="Auto" />
+                                                <RowDefinition Height="Auto" />
                                             </Grid.RowDefinitions>
-                                            <TextBlock Grid.Column="1" Text="X" FontSize="11" Opacity="0.7" />
-                                            <TextBlock Grid.Column="3" Text="Y" FontSize="11" Opacity="0.7" />
-                                            <TextBlock Grid.Row="1" Text="{l:T 'Centre'}" VerticalAlignment="Center" />
+                                            <TextBlock x:Name="StockRoundXText" Grid.Column="1" Text="X" FontSize="11" Opacity="0.7" />
+                                            <TextBlock x:Name="StockRoundYText" Grid.Column="3" Text="Y" FontSize="11" Opacity="0.7" />
+                                            <TextBlock x:Name="StockRoundCentreText" Grid.Row="1" Text="{l:T 'Centre'}" VerticalAlignment="Center" />
                                             <TextBox x:Name="StockRoundX" Grid.Row="1" Grid.Column="1" Margin="0,2" />
                                             <TextBox x:Name="StockRoundY" Grid.Row="1" Grid.Column="3" Margin="0,2" />
                                             <TextBlock Grid.Row="2" Text="{l:T 'Diameter'}" VerticalAlignment="Center" />
@@ -634,22 +648,24 @@
                                             <TextBlock Grid.Row="3" Text="{l:T 'Z min/max'}" VerticalAlignment="Center" />
                                             <TextBox x:Name="StockRoundZMin" Grid.Row="3" Grid.Column="1" Margin="0,2" />
                                             <TextBox x:Name="StockRoundZMax" Grid.Row="3" Grid.Column="3" Margin="0,2" />
+                                            <TextBlock x:Name="StockRoundBoreText" Grid.Row="4" Text="{l:T 'Hole Ø'}" VerticalAlignment="Center" />
+                                            <TextBox x:Name="StockRoundBore" Grid.Row="4" Grid.Column="1" Margin="0,2" ToolTip="{l:T 'A hole along the axis that is there before the program starts; 0 for a full bar.'}" />
                                         </Grid>
                                         <RadioButton x:Name="StockStlRadio" GroupName="stock" Margin="0,8,0,2"
                                                      ToolTip="{l:T 'In program coordinates; its top, seen from above, is the material.'}">
                                             <TextBlock TextWrapping="Wrap" Text="{l:T 'From an STL (casting, earlier operation):'}" />
                                         </RadioButton>
-                                        <DockPanel Margin="20,6,0,0" IsEnabled="{Binding IsChecked, ElementName=StockStlRadio}">
+                                        <DockPanel x:Name="StockStlFields" Margin="20,6,0,0" IsEnabled="{Binding IsChecked, ElementName=StockStlRadio}">
                                             <Button DockPanel.Dock="Right" Content="{l:T 'Browse…'}" Click="StockStlBrowse_Click" Margin="6,0,0,0" Padding="8,2" />
                                             <TextBox x:Name="StockStlPath" IsReadOnly="True" />
                                         </DockPanel>
-                                        <DockPanel Margin="0,12,0,0">
+                                        <DockPanel x:Name="StockFixtureRow" Margin="0,12,0,0">
                                             <TextBlock Text="{l:T 'Fixture'}" VerticalAlignment="Center" Width="82" />
-                                            <Button DockPanel.Dock="Right" Content="{l:T 'Vise and clamps…'}" Click="FixtureOpen_Click" Margin="6,0,0,0" Padding="8,2"
+                                            <Button x:Name="FixtureButton" DockPanel.Dock="Right" Content="{l:T 'Vise and clamps…'}" Click="FixtureOpen_Click" Margin="6,0,0,0" Padding="8,2"
                                                     ToolTip="{l:T 'From a few sizes or an STL; the tool, its shank and its holder are checked against them'}" />
                                             <TextBlock x:Name="FixtureSummary" FontSize="11" Opacity="0.7" TextWrapping="Wrap" VerticalAlignment="Center" />
                                         </DockPanel>
-                                        <DockPanel Margin="0,10,0,0">
+                                        <DockPanel x:Name="StockQualityRow" Margin="0,10,0,0">
                                             <TextBlock Text="{l:T 'Quality'}" VerticalAlignment="Center" Width="82" />
                                             <ComboBox x:Name="StockResolution"
                                                       ToolTip="{l:T 'How fine the stock is cut: the size of its cells. Automatic takes it from the thinnest tool or the wire. Finer shows small details better but takes more memory and time.'}" />
@@ -679,111 +695,6 @@
                                    PlacementTarget="{Binding ElementName=StockSetupButton}" Placement="Bottom" AllowsTransparency="True">
                                 <Border Style="{StaticResource BarCard}">
                                     <local:FixtureCard x:Name="FixtureCard" />
-                                </Border>
-                            </Popup>
-                            <Popup x:Name="MachinePopup" StaysOpen="False" Opened="Machines_Opened"
-                                   PlacementTarget="{Binding ElementName=ControlMenuButton}" Placement="Bottom" AllowsTransparency="True">
-                                <Border Style="{StaticResource BarCard}">
-                                    <local:MachineCard x:Name="MachineCard" />
-                                </Border>
-                            </Popup>
-                            <Popup x:Name="SetupPopup" StaysOpen="False" Opened="Setup_Opened"
-                                   PlacementTarget="{Binding ElementName=ControlMenuButton}" Placement="Bottom" AllowsTransparency="True">
-                                <Border Style="{StaticResource BarCard}">
-                                    <ScrollViewer MaxHeight="560" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-                                    <StackPanel Width="300" Margin="0,0,16,0">
-                                        <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
-                                            <Path Style="{StaticResource CardIcon}" Data="{StaticResource IconSetup}" />
-                                            <TextBlock Text="{l:T 'Machine setup'}" FontSize="14" FontWeight="SemiBold" />
-                                        </StackPanel>
-                                        <TextBlock Text="{l:T 'Work offsets'}" FontWeight="SemiBold" />
-                                        <TextBlock FontSize="11" Opacity="0.7" TextWrapping="Wrap" Margin="0,2,0,8"
-                                                   Text="{l:T 'As on the machine (machine coordinates of each zero). Only the differences matter: the view is in G54. G10 L2 in the program wins.'}" />
-                                        <Grid>
-                                            <Grid.ColumnDefinitions>
-                                                <ColumnDefinition Width="40" />
-                                                <ColumnDefinition Width="*" />
-                                                <ColumnDefinition Width="6" />
-                                                <ColumnDefinition Width="*" />
-                                                <ColumnDefinition Width="6" />
-                                                <ColumnDefinition Width="*" />
-                                            </Grid.ColumnDefinitions>
-                                            <Grid.RowDefinitions>
-                                                <RowDefinition Height="Auto" />
-                                                <RowDefinition Height="Auto" />
-                                                <RowDefinition Height="Auto" />
-                                                <RowDefinition Height="Auto" />
-                                                <RowDefinition Height="Auto" />
-                                                <RowDefinition Height="Auto" />
-                                                <RowDefinition Height="Auto" />
-                                            </Grid.RowDefinitions>
-                                            <TextBlock Grid.Column="1" Text="X" FontSize="11" Opacity="0.7" />
-                                            <TextBlock Grid.Column="3" Text="Y" FontSize="11" Opacity="0.7" />
-                                            <TextBlock Grid.Column="5" Text="Z" FontSize="11" Opacity="0.7" />
-                                            <TextBlock Grid.Row="1" Text="G54" VerticalAlignment="Center" />
-                                            <TextBox x:Name="WorkX54" Grid.Row="1" Grid.Column="1" Margin="0,2" />
-                                            <TextBox x:Name="WorkY54" Grid.Row="1" Grid.Column="3" Margin="0,2" />
-                                            <TextBox x:Name="WorkZ54" Grid.Row="1" Grid.Column="5" Margin="0,2" />
-                                            <TextBlock Grid.Row="2" Text="G55" VerticalAlignment="Center" />
-                                            <TextBox x:Name="WorkX55" Grid.Row="2" Grid.Column="1" Margin="0,2" />
-                                            <TextBox x:Name="WorkY55" Grid.Row="2" Grid.Column="3" Margin="0,2" />
-                                            <TextBox x:Name="WorkZ55" Grid.Row="2" Grid.Column="5" Margin="0,2" />
-                                            <TextBlock Grid.Row="3" Text="G56" VerticalAlignment="Center" />
-                                            <TextBox x:Name="WorkX56" Grid.Row="3" Grid.Column="1" Margin="0,2" />
-                                            <TextBox x:Name="WorkY56" Grid.Row="3" Grid.Column="3" Margin="0,2" />
-                                            <TextBox x:Name="WorkZ56" Grid.Row="3" Grid.Column="5" Margin="0,2" />
-                                            <TextBlock Grid.Row="4" Text="G57" VerticalAlignment="Center" />
-                                            <TextBox x:Name="WorkX57" Grid.Row="4" Grid.Column="1" Margin="0,2" />
-                                            <TextBox x:Name="WorkY57" Grid.Row="4" Grid.Column="3" Margin="0,2" />
-                                            <TextBox x:Name="WorkZ57" Grid.Row="4" Grid.Column="5" Margin="0,2" />
-                                            <TextBlock Grid.Row="5" Text="G58" VerticalAlignment="Center" />
-                                            <TextBox x:Name="WorkX58" Grid.Row="5" Grid.Column="1" Margin="0,2" />
-                                            <TextBox x:Name="WorkY58" Grid.Row="5" Grid.Column="3" Margin="0,2" />
-                                            <TextBox x:Name="WorkZ58" Grid.Row="5" Grid.Column="5" Margin="0,2" />
-                                            <TextBlock Grid.Row="6" Text="G59" VerticalAlignment="Center" />
-                                            <TextBox x:Name="WorkX59" Grid.Row="6" Grid.Column="1" Margin="0,2" />
-                                            <TextBox x:Name="WorkY59" Grid.Row="6" Grid.Column="3" Margin="0,2" />
-                                            <TextBox x:Name="WorkZ59" Grid.Row="6" Grid.Column="5" Margin="0,2" />
-                                        </Grid>
-                                        <TextBlock Text="{l:T 'Cutter compensation (G41 / G42)'}" FontWeight="SemiBold" Margin="0,12,0,2" />
-                                        <TextBlock FontSize="11" Opacity="0.7" TextWrapping="Wrap" Margin="0,0,0,4"
-                                                   Text="{l:T 'How the tool goes round outside corners. The part is the same; straight moves take the tool further out (Fanuc\'s default).'}" />
-                                        <RadioButton x:Name="CornersArcRadio" GroupName="corners" Margin="0,2" Content="{l:T 'Arc around the corner'}" />
-                                        <RadioButton x:Name="CornersStraightRadio" GroupName="corners" Margin="0,2" Content="{l:T 'Straight moves (Fanuc)'}" />
-                                        <CheckBox x:Name="HaasDiameterCheck" Margin="0,6,0,2"
-                                                  ToolTip="{l:T 'R of G10 L12 / L13 in a Haas program is then a diameter; Fanuc offsets stay radii.'}">
-                                            <TextBlock TextWrapping="Wrap" Text="{l:T 'Haas: offsets are diameters (Setting 40 DIAMETER)'}" />
-                                        </CheckBox>
-                                        <TextBlock Text="{l:T 'Wire EDM'}" FontWeight="SemiBold" Margin="0,10,0,2" />
-                                        <TextBlock Text="{l:T 'Leave diameter blank to estimate kerf from H. Feed applies where F is missing.'}"
-                                                   FontSize="11" Opacity="0.7" TextWrapping="Wrap" Margin="0,0,0,4" />
-                                        <UniformGrid Columns="3">
-                                            <TextBlock Text="{l:T 'Wire Ø (mm)'}" FontSize="11" />
-                                            <TextBlock Text="{l:T 'Gap/side (mm)'}" FontSize="11" />
-                                            <TextBlock Text="{l:T 'Feed (mm/min)'}" FontSize="11" />
-                                            <TextBox x:Name="WireDiameterBox" Margin="0,2,6,2" />
-                                            <TextBox x:Name="WireGapBox" Margin="0,2,6,2" />
-                                            <TextBox x:Name="WireFeedBox" Margin="0,2,0,2" />
-                                        </UniformGrid>
-                                        <CheckBox x:Name="WireAverageCheck" Margin="0,4,0,2"
-                                                  ToolTip="{l:T 'As in the technology data of the machine: 150 mm at 2 mm/min take 75 minutes with all the passes together. Off: every pass runs at this feed.'}">
-                                            <TextBlock TextWrapping="Wrap" Text="{l:T 'Feed is the average of a contour with all its passes'}" />
-                                        </CheckBox>
-                                        <TextBlock Text="{l:T 'Known speeds, if any. P3 F2: average with 3 passes. C001 F2.5 (Fanuc S1 F2.5): one condition.'}" FontSize="11" TextWrapping="Wrap" Margin="0,4,0,0" />
-                                        <TextBox x:Name="WireRatesBox" Margin="0,2,0,2"
-                                                 ToolTip="{l:T 'Several can be given: P1 F4  P2 F2.5  P3 F2. Contours and conditions that are not here use the feed above.'}" />
-                                        <CheckBox x:Name="SetupWriteCheck" Margin="0,10,0,0"
-                                                  ToolTip="{l:T 'Apply puts the values in a CUTSIGHT comment at the top of the program, or changes the one that is there. After that a number can be changed right in the text. Undo in Notepad++ takes it back; without Notepad++ the file itself is changed. Off: the values are kept in the viewer, for every program without such a comment.'}">
-                                            <TextBlock Text="{l:T 'Write it in the program'}" TextWrapping="Wrap" />
-                                        </CheckBox>
-                                        <TextBlock x:Name="SetupError" Foreground="#FF6B6B" FontSize="11" TextWrapping="Wrap" Margin="0,6,0,0"
-                                                   Visibility="Collapsed" />
-                                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,10,0,0">
-                                            <Button Content="{l:T 'Clear all'}" Click="SetupClear_Click" Margin="0,0,6,0" Padding="8,3" />
-                                            <Button Content="{l:T 'Apply'}" Style="{DynamicResource AccentButtonStyle}" Click="SetupApply_Click" Padding="12,3" IsDefault="True" />
-                                        </StackPanel>
-                                    </StackPanel>
-                                    </ScrollViewer>
                                 </Border>
                             </Popup>
 
@@ -1181,7 +1092,7 @@
                                         <Button Grid.Column="4" Content="&#xE70F;" Click="OperationEdit_Click" Tag="{Binding}"
                                                 FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="11" Padding="3" MinWidth="0"
                                                 Background="Transparent" BorderThickness="0" VerticalAlignment="Center" Opacity="0.75"
-                                                ToolTip="{l:T 'Edit this tool: diameter, shape, corner radius, point angle'}" />
+                                                ToolTip="{l:T 'Edit this tool: its shape and sizes, with a drawing'}" />
                                     </Grid>
                                 </DataTemplate>
                             </ListBox.ItemTemplate>
@@ -1273,64 +1184,6 @@
                 <Canvas x:Name="ViewCube" Width="128" Height="128" Background="Transparent" Margin="6"
                         HorizontalAlignment="Right" VerticalAlignment="Bottom"
                         MouseDown="ViewCube_MouseDown" MouseMove="ViewCube_MouseMove" MouseUp="ViewCube_MouseUp" />
-
-                <!-- Tool editor, opened from the pencil of an operation. -->
-                <Popup x:Name="ToolPopup" StaysOpen="False" Placement="Right" AllowsTransparency="True" HorizontalOffset="6">
-                    <Border Style="{StaticResource BarCard}">
-                        <StackPanel Width="260">
-                            <TextBlock x:Name="ToolEditTitle" Text="T1" FontWeight="SemiBold" />
-                            <TextBlock x:Name="ToolEditSource" FontSize="11" Opacity="0.75" TextWrapping="Wrap" Margin="0,2,0,8" />
-                            <Grid>
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="110" />
-                                    <ColumnDefinition Width="*" />
-                                </Grid.ColumnDefinitions>
-                                <Grid.RowDefinitions>
-                                    <RowDefinition Height="Auto" />
-                                    <RowDefinition Height="Auto" />
-                                    <RowDefinition Height="Auto" />
-                                    <RowDefinition Height="Auto" />
-                                    <RowDefinition Height="Auto" />
-                                    <RowDefinition Height="Auto" />
-                                    <RowDefinition Height="Auto" />
-                                </Grid.RowDefinitions>
-                                <TextBlock Text="{l:T 'Shape'}" VerticalAlignment="Center" />
-                                <ComboBox x:Name="ToolEditShape" Grid.Column="1" Margin="0,2" SelectionChanged="ToolEditShape_Changed">
-                                    <ComboBoxItem Content="{l:T 'Flat end mill'}" />
-                                    <ComboBoxItem Content="{l:T 'Ball nose'}" />
-                                    <ComboBoxItem Content="{l:T 'Bull nose'}" />
-                                    <ComboBoxItem Content="{l:T 'Drill / spot drill'}" />
-                                </ComboBox>
-                                <TextBlock Grid.Row="1" Text="{l:T 'Diameter'}" VerticalAlignment="Center" />
-                                <TextBox x:Name="ToolEditDiameter" Grid.Row="1" Grid.Column="1" Margin="0,2" />
-                                <TextBlock Grid.Row="2" Text="{l:T 'Corner radius'}" VerticalAlignment="Center" />
-                                <TextBox x:Name="ToolEditCorner" Grid.Row="2" Grid.Column="1" Margin="0,2" />
-                                <TextBlock Grid.Row="3" Text="{l:T 'Point angle °'}" VerticalAlignment="Center" />
-                                <TextBox x:Name="ToolEditAngle" Grid.Row="3" Grid.Column="1" Margin="0,2"
-                                         ToolTip="{l:T '118 for a twist drill, 90 for a spot drill'}" />
-                                <TextBlock Grid.Row="4" Text="{l:T 'Flute length'}" VerticalAlignment="Center" />
-                                <TextBox x:Name="ToolEditFlute" Grid.Row="4" Grid.Column="1" Margin="0,2" ToolTip="{l:T '0 = 2.5 × diameter; for a drill the usual length of its size (DIN 338 / 345)'}" />
-                                <TextBlock Grid.Row="5" Text="{l:T 'Stick-out'}" VerticalAlignment="Center" />
-                                <TextBox x:Name="ToolEditStickOut" Grid.Row="5" Grid.Column="1" Margin="0,2" ToolTip="{l:T '0 = 4 × diameter'}" />
-                                <TextBlock Grid.Row="6" Text="{l:T 'Holder'}" VerticalAlignment="Center" />
-                                <TextBox x:Name="ToolEditHolder" Grid.Row="6" Grid.Column="1" Margin="0,2"
-                                         ToolTip="{l:T 'Diameter and length of each step from the tool up, e.g. D32 L50 D50 L30. Empty = a collet chuck sized after the tool'}" />
-                            </Grid>
-                            <CheckBox x:Name="ToolWriteCheck" Margin="0,10,0,0"
-                                      ToolTip="{l:T 'Apply puts the values in a CUTSIGHT comment at the top of the program, or changes the one that is there. After that a number can be changed right in the text. Undo in Notepad++ takes it back; without Notepad++ the file itself is changed. Off: the values are kept in the viewer, for every program without such a comment.'}">
-                                <TextBlock Text="{l:T 'Write it in the program'}" TextWrapping="Wrap" />
-                            </CheckBox>
-                            <TextBlock x:Name="ToolEditError" Foreground="#FF6B6B" FontSize="11" TextWrapping="Wrap" Margin="0,6,0,0"
-                                       Visibility="Collapsed" />
-                            <TextBlock x:Name="ToolEditTable" Text="{l:T 'Saved in the tool table by T number; it wins over the program\'s comment, for every program.'}"
-                                       FontSize="11" Opacity="0.6" TextWrapping="Wrap" Margin="0,8,0,0" />
-                            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,10,0,0">
-                                <Button x:Name="ToolEditReset" Click="ToolEditReset_Click" Margin="0,0,6,0" Padding="8,3" />
-                                <Button Content="{l:T 'Save'}" Style="{DynamicResource AccentButtonStyle}" Click="ToolEditSave_Click" Padding="14,3" IsDefault="True" />
-                            </StackPanel>
-                        </StackPanel>
-                    </Border>
-                </Popup>
 
             </Grid>
         </DockPanel>

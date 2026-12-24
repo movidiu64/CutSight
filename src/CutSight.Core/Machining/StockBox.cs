@@ -29,7 +29,7 @@ public sealed record StockBox(Vec3 Min, Vec3 Max, StockShape Shape = StockShape.
 
     public bool IsValid => Max.X - Min.X > 1e-6 && Max.Y - Min.Y > 1e-6 && Max.Z - Min.Z > 1e-6
         && (Shape != StockShape.Cylinder || Math.Abs((Max.X - Min.X) - (Max.Y - Min.Y)) < 1e-6)
-        && (Shape != StockShape.Mesh || Mesh is not null);
+        && (Shape != StockShape.Mesh || Mesh is not null) && Bore >= 0 && (Bore == 0 || Bore < Diameter);
 
     /// <summary>For <see cref="StockShape.Mesh"/>: the shape, in program coordinates.</summary>
     public CutSight.Core.Parts.StlMesh? Mesh { get; init; }
@@ -42,6 +42,9 @@ public sealed record StockBox(Vec3 Min, Vec3 Max, StockShape Shape = StockShape.
     public static StockBox Cylinder(double centreX, double centreY, double diameter, double zMin, double zMax) =>
         new(new Vec3(centreX - diameter / 2, centreY - diameter / 2, zMin),
             new Vec3(centreX + diameter / 2, centreY + diameter / 2, zMax), StockShape.Cylinder);
+
+    /// <summary>Diameter of the hole along the axis of a <see cref="StockShape.Cylinder"/>, for a lathe; 0 for a full bar.</summary>
+    public double Bore { get; init; }
 
     public double CentreX => (Min.X + Max.X) / 2;
 
@@ -108,7 +111,8 @@ public sealed record StockBox(Vec3 Min, Vec3 Max, StockShape Shape = StockShape.
     /// larger than what is cut, unless <paramref name="wholeBlank"/>), otherwise <see cref="Auto"/>.
     /// </summary>
     public static StockBox? Automatic(Toolpath toolpath, bool wholeBlank = false) =>
-        (wholeBlank ? null : Fitted(toolpath)) ?? FromProgram(toolpath) ?? Auto(toolpath);
+        toolpath.IsTurning ? toolpath.Settings?.Stock is { Shape: StockShape.Cylinder } bar ? bar : TurnedStock.Automatic(toolpath)
+        : (wholeBlank ? null : Fitted(toolpath)) ?? FromProgram(toolpath) ?? Auto(toolpath);
 
     /// <summary>How many times larger than the cuts, both ways, the blank of a program is taken for a size that every program gets.</summary>
     private const double OversizedRatio = 4;
@@ -123,7 +127,7 @@ public sealed record StockBox(Vec3 Min, Vec3 Max, StockShape Shape = StockShape.
     /// </summary>
     public static StockBox? Fitted(Toolpath toolpath)
     {
-        if (toolpath.Settings?.Stock is not null || FromProgram(toolpath) is not { } blank || Auto(toolpath) is not { } cuts)
+        if (toolpath.IsTurning || toolpath.Settings?.Stock is not null || FromProgram(toolpath) is not { } blank || Auto(toolpath) is not { } cuts)
             return null;
         if (!Oversized(blank.Size.X, cuts.Size.X) || !Oversized(blank.Size.Y, cuts.Size.Y))
             return null;

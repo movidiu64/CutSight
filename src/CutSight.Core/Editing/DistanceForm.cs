@@ -46,7 +46,7 @@ public static class DistanceForm
         // The same start and home for both: without them, they come from the highest Z written in the program.
         options = (options ?? new InterpreterOptions()) with { InitialPosition = new Vec3(-1234.5, -2345.6, 987.6), HomeHeight = 1000 };
         var path = ProgramEdit.Read(before, options);
-        if (path.IsWireEdm || path.Dialect.HeidenhainCycles || path.Dialect.PhilipsCycles)
+        if (path.IsWireEdm || path.IsTurning || path.Dialect.HeidenhainCycles || path.Dialect.PhilipsCycles)
             return ProgramEdit.Refuse(program, "This is only done for milling programs of Fanuc, Haas and LinuxCNC.");
         string[] after = [.. before];
         var notes = new List<EditNote>();

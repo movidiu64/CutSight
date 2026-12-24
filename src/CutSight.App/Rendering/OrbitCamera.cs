@@ -4,7 +4,8 @@ namespace CutSight.App.Rendering;
 
 /// <summary>
 /// Orthographic camera orbiting a target, Z up (machine convention). Works in the renderer's
-/// local coordinates (program coordinates minus the renderer origin).
+/// local coordinates (program coordinates minus the renderer origin). For a lathe the axes stand as its
+/// operator sees them: Z to the right, X up.
 /// </summary>
 internal sealed class OrbitCamera
 {
@@ -24,6 +25,17 @@ internal sealed class OrbitCamera
     /// <summary>Distance of the eye from the target; only bounds the depth range.</summary>
     public float Distance { get; set; } = 1000;
 
+    /// <summary>Z to the right and X up, as at a lathe.</summary>
+    public bool Lathe { get; set; }
+
+    /// <summary>
+    /// A direction of the camera's own axes (to the right, away from the front, up) in the axes of the program. On a mill they are the same.
+    /// </summary>
+    public Vector3 ToProgram(Vector3 v) => Lathe ? new(v.Z, -v.Y, v.X) : v;
+
+    /// <summary>The other way round, which for a lathe is the same exchange.</summary>
+    public Vector3 FromProgram(Vector3 v) => ToProgram(v);
+
     public OrbitCamera() => SetView(StandardView.Isometric);
 
     public Vector3 Forward
@@ -31,15 +43,15 @@ internal sealed class OrbitCamera
         get
         {
             var toEye = new Vector3(MathF.Cos(Pitch) * MathF.Cos(Yaw), MathF.Cos(Pitch) * MathF.Sin(Yaw), MathF.Sin(Pitch));
-            return -toEye;
+            return ToProgram(-toEye);
         }
     }
 
-    public Vector3 Right => Vector3.Normalize(Vector3.Cross(Forward, Vector3.UnitZ));
+    public Vector3 Right => Vector3.Normalize(Vector3.Cross(Forward, ToProgram(Vector3.UnitZ)));
 
     public Vector3 Up => Vector3.Cross(Right, Forward);
 
-    public Matrix4 View => Matrix4.LookAt(Target - Forward * Distance, Target, Vector3.UnitZ);
+    public Matrix4 View => Matrix4.LookAt(Target - Forward * Distance, Target, ToProgram(Vector3.UnitZ));
 
     public Matrix4 Projection(float aspect) =>
         Matrix4.CreateOrthographic(ViewHeight * aspect, ViewHeight, 0.01f, Distance * 2);

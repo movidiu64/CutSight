@@ -15,6 +15,8 @@ NAMES = {
     "philips-432": "MAHO / Philips 432",
     "linuxcnc": "LinuxCNC",
     "fanuc-mill": "Fanuc 0i-F / 31i-B milling",
+    "fanuc-lathe": "Fanuc lathes (0i-F)",
+    "haas-lathe": "Haas lathes (NGC)",
     "sodick-wire": "Sodick wire EDM, LN2W",
     "charmilles-wire": "Charmilles Robofil wire EDM, ISO",
     "fanuc-wire": "Fanuc wire EDM (ROBOCUT)",

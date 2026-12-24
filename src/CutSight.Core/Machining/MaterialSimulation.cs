@@ -268,7 +268,7 @@ public sealed class MaterialSimulation
     }
 
     /// <summary>Operation number of each tool-centre move (capped at 255 for the per-cell mark).</summary>
-    internal static byte[] OperationOfMoves(Toolpath toolpath)
+    public static byte[] OperationOfMoves(Toolpath toolpath)
     {
         var result = new byte[toolpath.Moves.Count];
         foreach (var op in toolpath.Operations)

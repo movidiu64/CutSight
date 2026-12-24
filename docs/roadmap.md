@@ -66,11 +66,15 @@ Order: 3-axis milling first, then wire EDM in 2 and 4 axes, then turning. Small 
 
 ## F7 – Turning (lathe)
 
-- Fanuc lathe programs: XZ plane, X on the diameter, G96 / G97 constant surface speed, G95 feed per revolution, G50 speed limit.
-- Cycles G70–G76 (finishing, rough turning and facing, pattern repeat, peck drilling and grooving, threading) and G90 / G92 / G94.
-- Tool nose radius compensation G41 / G42 with the tip direction (T…, 0–9).
-- Stock as a bar turned about Z: a 2D profile (radius along Z) cut by the insert shape, shown revolved; chuck and tailstock as fixtures.
-- Tool shapes: turning insert (angle, nose radius), grooving, threading, drill on the axis.
+- ✅ Fanuc lathe programs, systems A and B, and Haas: XZ plane, X on the diameter, G96 / G97 constant surface speed, feed per revolution, G50 speed limit.
+- ✅ Cycles G70–G76 (finishing, rough turning and facing, pattern repeat, peck drilling and grooving, threading) and G90 / G92 / G94, drilling cycles.
+- ✅ Tool nose radius compensation G41 / G42 with the tip direction (0–9).
+- ✅ Stock as a bar turned about Z: a profile (radius along Z) cut by the shape of the tool, shown revolved, with a quarter cut away.
+- ✅ Tool shapes: turning insert (angle, nose radius), grooving, threading, drill on the axis.
+- ✅ Tools for milling, turning and wire in one card: inserts and holders by their ISO codes, drawn to scale, saved by name, only into programs of their kind.
+- ✅ Rapids through the material, the back edge of the insert against the contour, the holder of a drill.
+- ✅ Chuck and tailstock from a few sizes, shanks and boring bars with their stick-out.
+- ✅ Setup sheet with the part in half section and its diameters; measuring with diameters, on the program and on the part.
 - Later: driven tools (C axis, Y axis), sub-spindle.
 
 ## Proposals (December 2026)
@@ -151,7 +155,7 @@ wire leaning with taper in the stock, comparison with an STL part, error / warni
 - ✅ Setup sheet (PDF): picture, stock, tools, operations or wire passes, time, open problems.
 - ✅ The operations on the time slider: a piece in the colour of each, tool changes marked, name, tool and time under the mouse.
 - ✅ A warning for cutting with the spindle stopped, counter-clockwise (M04) or without S, and for an operation that stays above the material.
-- ✅ Machines saved by name and templates of known ones (travel of X / Y / Z, spindle, feed, control, guides of the wire): a program that does not fit is named with its line.
+- ✅ Machines saved by name and templates of known ones (travel of X / Y / Z, spindle, feed, control, guides of the wire, largest diameter of a lathe): a program that does not fit is named with its line.
 - · Travel in 3+2 programs, whose working plane is tilted.
 - ✅ A short list of what was checked for a program (rapids, holder, fixture, spindle, travel): in order, with problems, or not checked and why.
 - ✅ A warning for a tool without its length (no G43) or with the H of another tool.

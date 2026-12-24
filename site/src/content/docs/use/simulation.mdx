@@ -27,9 +27,9 @@ By itself, CutSight takes the blank written in the program (BLK FORM, G30 / G31,
 
 ## Tools and holders
 
-The tool is read from the comment at its call, such as `(D10 FLAT END MILL)`. Without one it is taken as Ø10 flat, with a message. The pencil next to an operation opens the tool: shape, diameter, corner radius, flute length, stick-out and holder.
+The tool is read from the comment at its call, such as `(D10 FLAT END MILL)`. Without one it is taken as Ø10 flat, with a message. The pencil next to an operation opens it in [Tools](../tools/), with its shape and sizes and a drawing.
 
-A holder is written as a diameter and a length for each step, from the tool up: `D32 L50 D50 L30`. **Save** writes the tool in the program; with **Write it in the program** unticked it is kept by its number, for every program.
+A holder is written as a diameter and a length for each step, from the tool up: `D32 L50 D50 L30`. **Use in the program** writes the tool in the program; with **Write it in the program** unticked it is kept by its number, for every program.
 
 ## What is checked
 
@@ -44,11 +44,13 @@ Where something hits is **red**: the stretch of the path, also inside a clamp or
 
 ## Does it fit the machine?
 
-**Machines**, in the menu of the control, keeps your machines by name: the travel of X, Y and Z, the highest spindle speed and feed, the rapid and the control. Pick one, or start from a [template](https://github.com/movidiu64/CutSight/blob/main/docs/machines.md); what you change is saved as a machine of your own. From then on every program is checked against it, and the Program page shows how much of each travel it takes. Milling and wire EDM each have their machine.
+**Machines**, in the bar, keeps your machines by name: the travel of X, Y and Z, the highest spindle speed and feed, the rapid and the control. Pick one, or start from a [template](https://github.com/movidiu64/CutSight/blob/main/docs/machines.md); what you change is saved as a machine of your own. From then on every program is checked against it, and the Program page shows how much of each travel it takes. Milling, turning and wire EDM each have their machine.
 
 A machine also says how it runs a **G0 with more than one axis**: in a straight line, or each axis at its own speed. In the second case the tool first goes at an angle and then along the axis that is left, so it can meet a clamp that the straight line passes by. On Haas this is Setting 335, on Fanuc parameter 1401 (LRP). As long as it is not set, CutSight draws a straight line, checks both ways and tells you when only the other one hits something. The rapid of X / Y and of Z gives the corners; acceleration is left out.
 
 A travel can be a length, such as `762`, or the two limits on the machine, such as `-762..0`. By length, CutSight only sees whether the program is too large. With the limits, and with G54 in **Machine setup**, it also sees whether X and Y stay inside them where the part is clamped. How deep Z can go depends on the length of the tool, so Z is checked by its length only.
+
+Of a lathe X is the way of its slide, half of what the diameter changes, and each tool of the turret is measured by itself. The largest diameter is checked too, and with G96 the spindle is taken no faster than the machine turns.
 
 The templates have the values that the makers publish, and empty boxes where they publish none. Options and model years differ: check them against your machine. A program can name its machine: `(CUTSIGHT MACHINE Haas VF-2)`.
 

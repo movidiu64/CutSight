@@ -82,7 +82,7 @@ public static class CutCheck
             && move.End.Z < run.Stock.Max.Z + toolpath.ToolFor(move).EffectiveStickOut;
     }
 
-    private static void CheckSpindle(Toolpath toolpath, bool[] cuts, List<Diagnostic> found)
+    internal static void CheckSpindle(Toolpath toolpath, bool[] cuts, List<Diagnostic> found)
     {
         if (toolpath.Modes.Count != toolpath.ProgrammedMoves.Count)
             return;
@@ -111,12 +111,12 @@ public static class CutCheck
                     stopped = true;
                     continue;
                 }
-                if (move.SpindleSpeed <= 0 && !noSpeed)
+                if (move.SpindleSpeed <= 0 && move.Turning is not { SurfaceSpeed: > 0 } && !noSpeed)
                 {
                     Add(DiagnosticSeverity.Warning, $"T{move.Tool} cuts without a spindle speed: there is no S before it.");
                     noSpeed = true;
                 }
-                if (mode.Spindle == SpindleTurn.CounterClockwise && !wrongWay)
+                if (mode.Spindle == SpindleTurn.CounterClockwise && !wrongWay && !toolpath.IsTurning) // a lathe tool is mounted for either way
                 {
                     Add(DiagnosticSeverity.Warning, $"T{move.Tool} cuts with the spindle turning counter-clockwise (M04): only a left-hand tool cuts that way.");
                     wrongWay = true;

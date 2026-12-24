@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text.Json.Serialization;
 using System.Text.RegularExpressions;
 using CutSight.Core.GCode;
 using CutSight.Core.Toolpaths;
@@ -41,18 +42,29 @@ public sealed record MachineProfile
 {
     public required string Name { get; init; }
 
-    /// <summary>A wire EDM machine; otherwise a milling machine.</summary>
+    /// <summary>A wire EDM machine.</summary>
     public bool Wire { get; init; }
+
+    /// <summary>A lathe. Neither this nor <see cref="Wire"/>: a milling machine.</summary>
+    public bool Lathe { get; init; }
+
+    /// <summary>What programs it is for.</summary>
+    [JsonIgnore]
+    public ToolUse Use => Wire ? ToolUse.Wire : Lathe ? ToolUse.Turning : ToolUse.Milling;
 
     /// <summary>The control's id in <see cref="ControlCatalog"/>, for programs that do not show themselves which one they are for.</summary>
     public string? Control { get; init; }
 
+    /// <summary>On a lathe the way of the slide, so half of what the diameter changes; Y stays empty there.</summary>
     public AxisTravel? X { get; init; }
     public AxisTravel? Y { get; init; }
     public AxisTravel? Z { get; init; }
 
     /// <summary>Highest spindle speed, rpm.</summary>
     public double? Spindle { get; init; }
+
+    /// <summary>Lathe: the largest diameter that it turns.</summary>
+    public double? MaxDiameter { get; init; }
 
     /// <summary>Highest feed while cutting.</summary>
     public double? Feed { get; init; }

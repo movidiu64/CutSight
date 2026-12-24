@@ -26,6 +26,7 @@ internal static class ControlChoice
         var d = toolpath.Dialect;
         if (toolpath.IsWireEdm)
             return d.CharmillesWire ? T("Charmilles wire") : d.FanucWire ? T("Fanuc wire") : T("Sodick wire");
+        if (d.Turning) return d.HaasRules == true ? T("Haas lathe") : T("Fanuc lathe");
         if (d.HeidenhainCycles) return "Heidenhain";
         if (d.PhilipsCycles) return "Philips 432";
         if (d.LinuxCnc) return "LinuxCNC";

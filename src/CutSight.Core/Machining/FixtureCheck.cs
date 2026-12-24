@@ -6,7 +6,8 @@ namespace CutSight.Core.Machining;
 
 /// <summary>A move where the tool or holder runs into the fixture.</summary>
 /// <param name="IfEachAxis">Not on the straight line, only if the axes of the machine run each at its own rapid speed (<see cref="RapidShape.NotKnown"/>).</param>
-public sealed record FixtureHit(int MoveIndex, int Line, int Tool, double Depth, ToolPart Part, bool IfEachAxis = false);
+/// <param name="Tailstock">On a lathe: the tailstock, not the chuck.</param>
+public sealed record FixtureHit(int MoveIndex, int Line, int Tool, double Depth, ToolPart Part, bool IfEachAxis = false, bool Tailstock = false);
 
 /// <summary>What <see cref="FixtureCheck.Run"/> found.</summary>
 /// <param name="Contacts">Where along the path the tool stands in the fixture.</param>

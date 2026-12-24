@@ -44,7 +44,7 @@ public static class UnitForm
         options = (options ?? new InterpreterOptions()) with { InitialPosition = new Vec3(-1234.5, -2345.6, 987.6), HomeHeight = 1000 };
         var path = ProgramEdit.Read(before, options);
         var dialect = path.Dialect;
-        if (path.IsWireEdm || dialect.HeidenhainCycles || dialect.PhilipsCycles || dialect.UnitsG70G71)
+        if (path.IsWireEdm || path.IsTurning || dialect.HeidenhainCycles || dialect.PhilipsCycles || dialect.UnitsG70G71)
             return ProgramEdit.Refuse(program, "This is only done for milling programs of Fanuc, Haas and LinuxCNC.");
         var units = before.SelectMany(l => UnitWord.Matches(ProgramEdit.Code(l, false))).Select(m => m.Groups["unit"].Value == "0").Distinct().ToList();
         if (units.Count == 0)

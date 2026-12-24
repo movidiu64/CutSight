@@ -11,6 +11,8 @@ is visible as such (also in the program, as *Assumption* and *Not simulated* mes
 | [fanuc-mill.md](fanuc-mill.md) | Fanuc 0i-F / 31i-B milling | 0i-F Operator's Manual: machining centre volume (B-64604EN-2) and common volume (B-64604EN) |
 | [philips-432.md](philips-432.md) | MAHO / Philips 432 | Programming Manual CNC 3460/700 (432 M700), 891025 |
 | [linuxcnc.md](linuxcnc.md) | LinuxCNC | G-code, M-code and O-code pages of the LinuxCNC documentation (linuxcnc.org), December 2026 |
+| [fanuc-lathe.md](fanuc-lathe.md) | Fanuc 0i-F lathes, G code systems A and B | 0i-F Operator's Manual, lathe volume (B-64604EN-1) |
+| [haas-lathe.md](haas-lathe.md) | Haas lathes (NGC) | Haas Lathe Operator's Manual NGC, 96-8910 rev. V, December 2025 |
 | [sodick-wire.md](sodick-wire.md) | Sodick wire EDM, LN2W | Sodick Wire EDM Training, LN1W / LN2W (2012) |
 | [charmilles-wire.md](charmilles-wire.md) | Charmilles Robofil wire EDM, ISO | Robofil ISO programming, 4 939 420/F (1996); Robofil 2020 / 4020 / 6020 pocket guide |
 | [fanuc-wire.md](fanuc-wire.md) | Fanuc wire EDM (ROBOCUT) | US patent 4 703 146 (Fanuc); programs published by owners of the machines. No operator's manual yet |
@@ -22,7 +24,9 @@ with `Q…=`; Philips from `%PM` or G79 with a G81–G89 cycle written with Y an
 or G64 P; Haas from a code only
 Haas has (G154, G187, G47, G150, G110–G129, M97); a Sodick wire program from its header (`H000 =`,
 `C000 =`), TP / TN, or G92 with T84–T91; a Fanuc wire program from G92 with I, or T with G51 / G52, without Z or a tool change; a Charmilles Robofil wire program from G38 / G39 with G92 and no
-S or T word. Anything else is read as Fanuc / Haas, where the few words the
+S or T word. A lathe program is found by G96, G50 S, G28 U W, G70–G76 with P and Q, or tools
+written as T0101 with moves in X and Z only; it is read for Haas when the tool has three digits (T101) or a cycle stands in one block (G71 with D).
+Anything else is read as Fanuc / Haas, where the few words the
 two read differently (G73 K, G04 P with a point, M97) are decided by their context, with a message.
 The **Control** button in the viewer chooses one for the file instead; the choice is kept.
 
@@ -40,6 +44,7 @@ The **Control** button in the viewer chooses one for the file instead; the choic
 
 - **HEIDENHAIN**: a move with an undefined Q (the control does not make it; CutSight reads 0), and the older cycles G83 / G85, which are in the Cycle Programming manual (read as programs have them).
 - **Haas**: the way between the strokes in G150 pockets, and the G73 back-off between pecks (Setting 22, fixed at 0.5 mm here).
+- **Lathes**: the 45° run-out of G76 / G92 and the escape R of G71 / G72 when the program does not give them (parameters 5130 and 5133 of the machine), G71 with two axes in the first block on Haas, and G83 with an R written as a position.
 - **Philips 432**: the G41 / G42 start-up and the G40 end at the intersection of the offset moves (drawn at right angles), the machine constants behind G73 A4= (factor or percentage, tool axis scaled or not) and I of G87 / G89.
 - **LinuxCNC**: the lead-in of G41 / G42 (drawn at right angles to the first move), the knots of G5.2 / G5.3 curves; the machine's own values (INI file, HAL, stored offsets) are not known.
 - **Fanuc**: the rules of `,C` / `,R` corners and the order in which GOTO looks for a block number, macro argument specification II (repeated I / J / K), the interference check between blocks further apart (No. 19625) and the circular angle check, G28 / G30 to the machine's reference position.
@@ -56,4 +61,4 @@ Do you run one of these machines, or have its manual? An [issue](https://github.
 - Programs written for a control show what is sent to it: codes, word order, signs, units. They say nothing
   about alarms or settings, so they count half (🔸). Tests in `ProgramFormatTests` have such programs, with invented geometry.
 - Tests: `tests/CutSight.Core.Tests`, mostly `ControlSpecTests`, `DialectTests`, `ControlReviewTests`,
-  `FanucReviewTests`, `GeneralReviewTests`, `CompensationTests`, `WireEdmTests`, `ProgramFormatTests`. Test programs use invented geometry.
+  `FanucReviewTests`, `TurningTests`, `GeneralReviewTests`, `CompensationTests`, `WireEdmTests`, `ProgramFormatTests`. Test programs use invented geometry.

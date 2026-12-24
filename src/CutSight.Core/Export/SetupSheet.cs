@@ -25,6 +25,12 @@ public sealed record SetupSheetSource(string Name, Toolpath Toolpath, ToolpathTi
     /// <summary>The finished part; null without one, then the path is drawn.</summary>
     public Heightmap? Part { get; init; }
 
+    /// <summary>The finished part of a lathe, in place of <see cref="Part"/>.</summary>
+    public TurnedStock? Turned { get; init; }
+
+    /// <summary>What holds it there.</summary>
+    public SimpleFixture? Clamping { get; init; }
+
     /// <summary>The stock is worked out from the cuts, not given.</summary>
     public bool StockEstimated { get; init; }
 
@@ -94,12 +100,21 @@ public sealed partial class SetupSheet
     {
         var sheet = new SetupSheet(source);
         sheet.Header();
-        sheet.Pictures(cancel);
+        if (source.Turned is null)
+            sheet.Pictures(cancel);
+        else
+            sheet.TurnedPicture(source.Turned);
         sheet.Summary();
         if (source.Toolpath.IsWireEdm)
         {
             sheet.StartHoles();
             sheet.Passes();
+        }
+        else if (source.Toolpath.IsTurning)
+        {
+            sheet.TurningTools();
+            sheet.TurningOperations();
+            sheet.Diameters();
         }
         else
         {
@@ -399,8 +414,8 @@ public sealed partial class SetupSheet
             _page.Area([(x, y), (x - 4 * dx - 1.3 * dy, y - 4 * dy - 1.3 * dx), (x - 4 * dx + 1.3 * dy, y - 4 * dy + 1.3 * dx)], Quiet);
     }
 
-    /// <summary>The program zero: a circle in quarters, with X and Y.</summary>
-    private void Zero((double X, double Y) at)
+    /// <summary>The program zero: a circle in quarters, with its two axes.</summary>
+    private void Zero((double X, double Y) at, string right = "X", string up = "Y")
     {
         const double r = 3.6;
         _page.Area(Round(at.X, at.Y, r, 0, 360), PdfColour.White);
@@ -409,8 +424,8 @@ public sealed partial class SetupSheet
         Ring(at.X, at.Y, r, Bad);
         _page.Line(at.X + r, at.Y, at.X + 16, at.Y, 0.8, Bad);
         _page.Line(at.X, at.Y - r, at.X, at.Y - 16, 0.8, Bad);
-        _page.Text(at.X + 17.5, at.Y + 2.4, 6.5, "X", true, Bad);
-        _page.Text(at.X, at.Y - 18, 6.5, "Y", true, Bad, 0.5);
+        _page.Text(at.X + 17.5, at.Y + 2.4, 6.5, right, true, Bad);
+        _page.Text(at.X, at.Y - 18, 6.5, up, true, Bad, 0.5);
     }
 
     private void Ring(double x, double y, double radius, PdfColour colour) => _page.Path(Round(x, y, radius, 0, 360), 0.8, colour, closed: true);
@@ -430,12 +445,12 @@ public sealed partial class SetupSheet
         }
 
         Fact(T("Estimated time"), _toolpath.IsWireEdm ? Time(_source.Timeline.TotalSeconds) : T($"{Time(_source.Timeline.TotalSeconds)} (no acceleration, no tool changes)"));
-        if (_source.Part?.Stock is { } stock)
+        if ((_source.Part?.Stock ?? _source.Turned?.Bar) is { } stock)
         {
-            string size = stock.Shape == StockShape.Cylinder ? $"Ø{L(stock.Diameter)} × {L(stock.Size.Z)} {UnitName}"
+            string size = stock.Shape == StockShape.Cylinder ? $"Ø{L(stock.Diameter)}{(stock.Bore > 0 ? $" / Ø{L(stock.Bore)}" : "")} × {L(stock.Size.Z)} {UnitName}"
                 : $"{L(stock.Size.X)} × {L(stock.Size.Y)} × {L(stock.Size.Z)} {UnitName}";
             Fact(T("Stock"), _source.StockEstimated ? T($"{size} (estimated)") : stock.Mesh is null ? size : T($"{size}, from an STL"), _source.StockEstimated ? Warn : null);
-            Fact(T("Program zero"), $"X {FromSide(stock.Min.X, stock.Max.X)}, Y {FromFront(stock.Min.Y, stock.Max.Y)}, Z {FromTop(stock)}");
+            Fact(T("Program zero"), _toolpath.IsTurning ? T("on the axis") + ", Z " + FromFace(stock.Max.Z) : $"X {FromSide(stock.Min.X, stock.Max.X)}, Y {FromFront(stock.Min.Y, stock.Max.Y)}, Z {FromTop(stock)}");
         }
         if (!_toolpath.Dialect.HeidenhainCycles) // a datum there, set at the machine
             Fact(T("Work offset"), string.Join(", ", _toolpath.ProgrammedMoves.Select(m => _toolpath.ModeOf(m)?.WorkName).OfType<string>().Distinct().Take(12)));
@@ -455,6 +470,13 @@ public sealed partial class SetupSheet
                 Fact(T("U / V travel"), lean.Estimated ? T($"{travel} (estimated)") : travel);
             }
             Fact(T("Cut length"), T($"{WireGeometry.CutLength(_toolpath) * Unit:0.#} {UnitName}, all passes"));
+        }
+        else if (_toolpath.IsTurning)
+        {
+            var cuts = _toolpath.Moves.Where(m => !m.IsRapid && !m.NotCutting).ToList();
+            Fact(T("Farthest cut"), cuts.Count == 0 ? null : $"Z {L(cuts.Min(m => Math.Min(m.Start.Z, m.End.Z)))}");
+            var limits = cuts.Where(m => m.Turning is { SurfaceSpeed: > 0 }).Select(m => m.Turning!.MaxSpeed).Distinct().ToList();
+            Fact(T("Speed limit"), limits.Count == 0 ? null : limits.Contains(null) ? T("none for G96: set one with G50 S") : Range(limits.Select(v => v ?? 0), "0") + " " + T("rpm"), limits.Contains(null) ? Warn : null);
         }
         else if (_toolpath.ProgrammedMoves.Any(m => !m.IsRapid))
         {
@@ -477,6 +499,9 @@ public sealed partial class SetupSheet
             _page.Text(x + name, y, 8.5, PdfText.Fit(facts[i].Value, column - name - 6, 8.5), false, facts[i].Colour);
         }
         _y += (rows - 1) * line;
+
+        string FromFace(double face) => Math.Abs(face) < 1e-4 ? T("at the face of the stock")
+            : face > 0 ? T($"{L(face)} behind the face of the stock") : T($"{L(-face)} in front of the stock");
 
         string FromSide(double min, double max) =>
             Math.Abs(min) < 1e-4 ? T("left side") : Math.Abs(max) < 1e-4 ? T("right side") : Math.Abs(min + max) < 1e-3 ? T("middle")

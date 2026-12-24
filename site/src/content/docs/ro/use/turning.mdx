@@ -1,0 +1,72 @@
+---
+title: Strunjire
+description: Programe de strung Fanuc și Haas, bara și prinderea ei, plăcuțele, verificările și măsurarea cu diametre.
+---
+
+import { Image } from 'astro:assets';
+import turning from '../../../../assets/view-turning.webp';
+
+Un program de strung Fanuc sau Haas este recunoscut singur. Se desenează cum îl vede operatorul, cu Z spre dreapta și X în sus, iar X este diametru peste tot unde este arătat. Dacă un program este luat drept unul de freză, alege strungul din meniul comenzii sau scrie în el `(CUTSIGHT CONTROL fanuc-lathe)`.
+
+<Image src={turning} alt="Un arbore cu un sfert tăiat, în timp ce i se taie filetul" />
+
+Fiecare operație își lasă culoarea pe piesă. **Secțiune** taie un sfert din ea, ca să se vadă găurile, traseul și scula. Un clic pe piesă dă diametrul de acolo și duce la linia care l-a tăiat.
+
+## Bara
+
+Se dă în setarea semifabricatului (săgeata de lângă **Semifabricat**) sau în program:
+
+```
+(CUTSIGHT STOCK D50 Z-110 Z2)
+(CUTSIGHT STOCK D50 B20 Z-110 Z2)
+```
+
+A doua are o gaură de 20 mm. Fără ele, bara este estimată din program, iar verificările față de ea sunt doar atât de bune.
+
+## Plăcuțele
+
+Forma plăcuței hotărăște ce rămâne într-un colț și dacă spatele ei freacă. Se citește din comentariul sculei din program sau se alege în [Scule](../tools/), care o scrie acolo:
+
+| În comentariu | Scula |
+|---|---|
+| `T1 CNMG120408` | O plăcuță după codul ISO, sau ANSI ca `CNMG-432` |
+| `T1 CNMG120408 PCLNR2525M12` | Aceeași, cu suportul ei, sau cu bara de alezat: `CCMT09T304 A16R-SCLCR09` |
+| `T2 INSERT 35DEG R0.4` | O plăcuță după unghi și raza la vârf |
+| `T3 GROOVE W3 R0.2` | Un cuțit de canelat sau de retezat, lat de 3 mm |
+| `T4 THREAD 60DEG` | Un cuțit de filetat |
+| `T5 ID CCMT09T304 SH16 SO50` | O bară de alezat de 16 mm care iese 50 mm |
+| `T6 D10 DRILL` | Un burghiu pe axă |
+
+Suportul dă unghiul plăcuței și, cu el, cât de abrupt poate coborî conturul în spatele vârfului: 5° la un CNMG în PCLNR, 32° la un DNMG în DDJNR. Fără suport se ia unghiul suporturilor obișnuite.
+
+Direcția vârfului (`TIP3`) se deduce din felul sculei și se poate da și ea. G41 și G42 folosesc raza la vârf; traseul corectat se desenează lângă cel programat.
+
+## Universalul și păpușa mobilă
+
+În setarea semifabricatului, **Universal și păpușă…**, sau:
+
+```
+(CUTSIGHT CHUCK D160 Z-85 L30 J110)
+(CUTSIGHT TAILSTOCK D60 Z0 L35)
+```
+
+Bacurile se termină la Z-85, ies 30 mm din universal și au 110 mm peste ele. Păpușa mobilă ține fața de la Z0, iar corpul ei începe la 35 mm în spatele feței. Într-un program Haas vine cu `M21` și pleacă cu `M22`; în rest este acolo tot timpul.
+
+## Ce se verifică
+
+- un rapid care trece prin material, și pe drumul pe care îl face când X și Z merg fiecare cu viteza ei, ca la cele mai multe strunguri;
+- spatele plăcuței, unde traseul coboară mai abrupt decât permite ea;
+- coada, bara de alezat sau suportul față de piesă, când mărimea lor este dată (`SH`, `SO`);
+- fiecare sculă față de universal și de păpușa mobilă;
+- cursa saniilor, diametrul maxim și turația strungului tău, odată ales la **Mașini**;
+- o așchiere cu arborele oprit.
+
+## Măsurarea
+
+**Măsoară** vorbește în diametre. Pe **program**, o linie paralelă cu axa își dă Ø și lungimea, un con unghiurile, un arc raza. Pe **semifabricat**, fă clic pe un cilindru, o față, un con sau un colț al piesei terminate, apoi pe încă unul pentru distanța dintre ele.
+
+**Fișa de reglaj** are piesa în semisecțiune, cu ce o ține, plăcuțele, turațiile cu G96 și limita lor, și o listă cu diametrele finite, cu loc pentru ce ai măsurat.
+
+## Încă nu
+
+Sculele antrenate cu C și Y, al doilea arbore și al doilea cap revolver sunt lăsate deoparte, cu un mesaj. Tabelele [Fanuc](../../controls/fanuc-lathe/) și [Haas](../../controls/haas-lathe/) spun ce se face cu fiecare cod.

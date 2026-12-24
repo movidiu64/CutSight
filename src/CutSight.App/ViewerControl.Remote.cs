@@ -127,7 +127,7 @@ public partial class ViewerControl
     private async Task<bool> WhenReady()
     {
         long end = Environment.TickCount64 + (long)ReadingTime.TotalMilliseconds;
-        while (_parseCancel is not null || (_stock is not null && _finalStock is null))
+        while (_parseCancel is not null || StockIsPending)
         {
             if (Environment.TickCount64 > end)
                 return false;
@@ -313,7 +313,9 @@ public partial class ViewerControl
         status["file"] = await FileForTool();
         var messages = AllMessages().ToList();
         status["control"] = ControlChoice.ReadAs(_toolpath);
-        status["kind"] = _toolpath.IsWireEdm ? "wire EDM" : "mill";
+        status["kind"] = _toolpath.IsWireEdm ? "wire EDM" : _toolpath.IsTurning ? "lathe" : "mill";
+        if (_toolpath.IsTurning)
+            status["coordinates"] = "In mm; x is a radius, though the program writes X as a diameter. Z is the axis of the spindle.";
         status["programUnits"] = _toolpath.InchUnits ? "inch" : "mm";
         status["lines"] = _toolpath.LineCount;
         status["moves"] = _toolpath.Moves.Count;
@@ -462,6 +464,13 @@ public partial class ViewerControl
 
     private RemoteAnswer MeasureStockForTool(RemoteRequest request)
     {
+        if (_toolpath.IsTurning)
+        {
+            if (request.Number("z") is not double along)
+                return RemoteAnswer.Fail("Give z, in millimetres: a turned part is measured across its axis there.");
+            return (_renderer.Turned ?? (_simActive ? null : _turnedRun?.Result)) is { } part ? Json(Measurements.Turned(part, along))
+                : RemoteAnswer.Fail(_turnedRun is null ? "There is no stock." : "The stock is hidden: show it with the tool show, or leave the simulation.");
+        }
         if (request.Number("x") is not double x || request.Number("y") is not double y)
             return RemoteAnswer.Fail("Give x and y, in millimetres.");
         // Hidden, the stock is only there as the finished part.
@@ -473,7 +482,7 @@ public partial class ViewerControl
     private async Task<RemoteAnswer> CompareForTool(RemoteRequest request)
     {
         if (_finalStock is null)
-            return RemoteAnswer.Fail("There is no stock to compare.");
+            return RemoteAnswer.Fail(_toolpath.IsTurning ? "A turned part cannot be compared yet." : "There is no stock to compare.");
         if (_renderer.StockMap is null)
             return RemoteAnswer.Fail("The stock is hidden: show it with the tool show.");
         if (request.Text("path") is { } path)

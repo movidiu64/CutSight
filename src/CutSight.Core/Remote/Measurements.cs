@@ -73,11 +73,15 @@ public static class Measurements
             ["line"] = move.Line + 1,
             ["element"] = measured.Title.English,
             ["rapid"] = move.IsRapid,
-            ["start"] = Point(move.Start),
-            ["end"] = Point(move.End),
+            ["start"] = Place(move, move.Start),
+            ["end"] = Place(move, move.End),
             ["values"] = Values(measured),
         };
     }
+
+    /// <summary>A lathe has X as a diameter, as the program writes it, and no Y.</summary>
+    private static JsonNode Place(Move move, Vec3 p) =>
+        move.Turning is null ? Point(p) : new JsonObject { ["xDiameter"] = Number(2 * p.X), ["z"] = Number(p.Z) };
 
     private static JsonObject Values(PathMeasureResult result)
     {
@@ -130,6 +134,20 @@ public static class Measurements
     }
 
     // ---------------------------------------------------------------- the stock
+
+    /// <summary>A turned part across its axis: the diameters of the material there, from the axis out.</summary>
+    public static JsonObject Turned(TurnedStock part, double z)
+    {
+        var answer = new JsonObject { ["z"] = Number(z) };
+        int slice = (int)Math.Round((z - part.Bar.Min.Z) / part.Step);
+        if (slice < 0 || slice >= part.Slices)
+        {
+            answer["place"] = "outside the stock";
+            return answer;
+        }
+        answer["material"] = new JsonArray([.. part.RingsOf(slice).Select(r => new JsonObject { ["fromDiameter"] = Number(2 * r.Inner, 3), ["toDiameter"] = Number(2 * r.Outer, 3) })]);
+        return answer;
+    }
 
     /// <summary>
     /// The stock at a point: how high it is there, and the sizes through the point along X and Y. Without a height, of the free space

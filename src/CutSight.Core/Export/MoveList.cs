@@ -8,7 +8,8 @@ namespace CutSight.Core.Export;
 
 /// <summary>
 /// The moves of a program as text, CSV or JSON, for comparing: as they were interpreted, with arcs still arcs (centre
-/// and plane), before the viewer cuts them into short lines. Lengths in mm, feeds in mm/min, lines one-based as in the editor.
+/// and plane), before the viewer cuts them into short lines. Lengths in mm, feeds in mm/min, lines one-based as in the editor;
+/// X of a lathe is a radius.
 /// </summary>
 public static class MoveList
 {
@@ -30,10 +31,17 @@ public static class MoveList
             ? $" other face {Code(o.Kind)} {Point(o.Start)} -> {Point(o.End)}{(o.Kind is MoveKind.ArcClockwise or MoveKind.ArcCounterClockwise ? $" centre {Point(o.Center)}" : "")}"
             : m.Taper != 0 ? $" taper {N(m.Taper)}" : "";
         return $"{m.Line + 1,5} {Code(m.Kind)} {Point(m.Start)} -> {Point(m.End)}{arc}{other}"
-            + (m.IsRapid ? "" : $" F{N(m.Feed)}") + (m.SpindleSpeed == 0 ? "" : $" S{N(m.SpindleSpeed)}") + $" T{m.Tool}"
+            + (m.IsRapid ? "" : $" F{N(m.Feed)}") + (m.SpindleSpeed == 0 ? "" : $" S{N(m.SpindleSpeed)}") + Turning(m) + $" T{m.Tool}"
             + (m.Compensation == CutterCompensation.Off ? "" : $" {m.Compensation} r{N(m.CompensationRadius)}")
             + (m.IsCorner ? $" {m.Source}" : "") + (m.NotCutting ? " not cutting" : "") + (m.Frame is null ? "" : " tilted");
     }
+
+    /// <summary>What a lathe has besides: <c>G96 V200 max 2500</c>, <c>f0.25</c> per turn, <c>lead 1.5</c>, <c>tip 3</c>.</summary>
+    private static string Turning(Move m) => m.Turning is not { } t ? ""
+        : (t.SurfaceSpeed == 0 ? "" : $" G96 V{N(t.SurfaceSpeed)}" + (t.MaxSpeed is double most ? $" max {N(most)}" : ""))
+            + (t.IsThread ? $" lead {N(t.Lead)}" : t.FeedPerTurn == 0 || m.IsRapid ? "" : $" f{N(t.FeedPerTurn)}") + (t.Tip is int tip ? $" tip {tip}" : "");
+
+    private static readonly string[] LatheColumns = ["surface_speed", "max_speed", "feed_per_turn", "lead", "tip"];
 
     private static readonly string[] Columns =
     [
@@ -44,7 +52,7 @@ public static class MoveList
     /// <summary>All paths, one move in a row, with commas and points whatever the language of the system. The centre is empty for straight moves.</summary>
     public static void WriteCsv(TextWriter writer, Toolpath path)
     {
-        writer.WriteLine(string.Join(',', Columns));
+        writer.WriteLine(string.Join(',', path.IsTurning ? [.. Columns, .. LatheColumns] : Columns));
         foreach (var (name, moves) in Paths(path))
         {
             foreach (var m in moves)
@@ -52,7 +60,8 @@ public static class MoveList
                 string[] centre = m.IsArc ? [N(m.Center.X, 6), N(m.Center.Y, 6), N(m.Center.Z, 6)] : ["", "", ""];
                 writer.WriteLine(string.Join(',', [name, $"{m.Line + 1}", Code(m.Kind), N(m.Start.X, 6), N(m.Start.Y, 6), N(m.Start.Z, 6),
                     N(m.End.X, 6), N(m.End.Y, 6), N(m.End.Z, 6), .. centre, $"{m.Plane}", N(m.Feed, 6), N(m.SpindleSpeed, 6), $"{m.Tool}",
-                    $"{m.Compensation}", N(m.CompensationRadius, 6), $"{m.Source}", m.NotCutting ? "no" : "yes", N(m.Taper, 6), m.Frame is null ? "no" : "yes"]));
+                    $"{m.Compensation}", N(m.CompensationRadius, 6), $"{m.Source}", m.NotCutting ? "no" : "yes", N(m.Taper, 6), m.Frame is null ? "no" : "yes",
+                    .. path.IsTurning ? new[] { N(m.Turning?.SurfaceSpeed ?? 0, 6), m.Turning?.MaxSpeed is double most ? N(most, 6) : "", N(m.Turning?.FeedPerTurn ?? 0, 6), N(m.Turning?.Lead ?? 0, 6), $"{m.Turning?.Tip}" } : []]));
             }
         }
     }
@@ -75,7 +84,7 @@ public static class MoveList
             Raw(items.Count == 0 ? "]" : "\n  ]");
         }
 
-        Raw($"{{\n  \"control\": {JsonSerializer.Serialize(path.Dialect.Name)},\n  \"machine\": \"{(path.IsWireEdm ? "wire" : "mill")}\",\n  \"inch\": {(path.InchUnits ? "true" : "false")},\n  \"messages\": [");
+        Raw($"{{\n  \"control\": {JsonSerializer.Serialize(path.Dialect.Name)},\n  \"machine\": \"{(path.IsWireEdm ? "wire" : path.IsTurning ? "lathe" : "mill")}\",\n  \"inch\": {(path.InchUnits ? "true" : "false")},\n  \"messages\": [");
         Lines(path.Diagnostics, (json, d) =>
         {
             json.WriteNumber("line", d.Line + 1);
@@ -100,6 +109,19 @@ public static class MoveList
                 json.WriteNumber("feed", Rounded(m.Feed, 6));
                 json.WriteNumber("speed", Rounded(m.SpindleSpeed, 6));
                 json.WriteNumber("tool", m.Tool);
+                if (m.Turning is { } t)
+                {
+                    if (t.SurfaceSpeed != 0)
+                        json.WriteNumber("surfaceSpeed", Rounded(t.SurfaceSpeed, 6));
+                    if (t is { SurfaceSpeed: not 0, MaxSpeed: double most })
+                        json.WriteNumber("maxSpeed", Rounded(most, 6));
+                    if (t.IsThread)
+                        json.WriteNumber("lead", Rounded(t.Lead, 6));
+                    else if (t.FeedPerTurn != 0)
+                        json.WriteNumber("feedPerTurn", Rounded(t.FeedPerTurn, 6));
+                    if (t.Tip is int tip)
+                        json.WriteNumber("tip", tip);
+                }
                 if (m.Compensation != CutterCompensation.Off)
                 {
                     json.WriteString("compensation", m.Compensation.ToString());

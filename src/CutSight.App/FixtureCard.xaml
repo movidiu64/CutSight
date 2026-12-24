@@ -25,13 +25,38 @@
     <StackPanel>
         <StackPanel Orientation="Horizontal" Margin="0,0,0,6">
             <Path Style="{StaticResource CardIcon}" Data="{StaticResource IconVise}" />
-            <TextBlock Text="{l:T 'Vise and clamps'}" FontSize="14" FontWeight="SemiBold" />
+            <TextBlock x:Name="CardTitle" Text="{l:T 'Vise and clamps'}" FontSize="14" FontWeight="SemiBold" />
         </StackPanel>
         <TextBlock x:Name="FromProgramText" TextWrapping="Wrap" FontSize="11" Foreground="#FFC857" Margin="0,0,0,6" Visibility="Collapsed"
                    Text="{l:T 'This program sets its fixture in CUTSIGHT comments, which win over what is chosen here.'}" />
         <TextBlock FontSize="11" Opacity="0.7" TextWrapping="Wrap" Margin="0,0,0,6"
                    Text="{l:T 'Drawn with the stock and checked against the tool, shank and holder along every move. Sizes in mm, places in program coordinates.'}" />
 
+        <StackPanel x:Name="LatheFields" Visibility="Collapsed">
+            <CheckBox x:Name="ChuckCheck" Content="{l:T 'Chuck, holding the bar from outside'}" />
+            <UniformGrid Columns="4" Margin="20,0,0,4" IsEnabled="{Binding IsChecked, ElementName=ChuckCheck}">
+                <TextBlock Style="{StaticResource FieldName}" Text="{l:T 'Chuck Ø'}" />
+                <TextBlock Style="{StaticResource FieldName}" Text="{l:T 'End of jaws, Z'}" />
+                <TextBlock Style="{StaticResource FieldName}" Text="{l:T 'Jaws stand out'}" />
+                <TextBlock Style="{StaticResource FieldName}" Text="{l:T 'Jaws Ø'}" />
+                <TextBox x:Name="ChuckDiameterBox" Margin="0,2,6,0" />
+                <TextBox x:Name="ChuckFaceBox" Margin="0,2,6,0" ToolTip="{l:T 'The foremost point of the jaws, towards the tool'}" />
+                <TextBox x:Name="JawLengthBox" Margin="0,2,6,0" ToolTip="{l:T 'How far the jaws stand out of the body of the chuck; empty: all of it counts as one round piece'}" />
+                <TextBox x:Name="JawDiameterBox" Margin="0,2,0,0" ToolTip="{l:T 'Over the jaws; empty: as large as the chuck'}" />
+            </UniformGrid>
+            <CheckBox x:Name="TailCheck" Content="{l:T 'Tailstock with a centre'}" Margin="0,8,0,0" />
+            <UniformGrid Columns="4" Margin="20,0,0,4" IsEnabled="{Binding IsChecked, ElementName=TailCheck}">
+                <TextBlock Style="{StaticResource FieldName}" Text="{l:T 'Face of the part, Z'}" />
+                <TextBlock Style="{StaticResource FieldName}" Text="{l:T 'Body Ø'}" />
+                <TextBlock Style="{StaticResource FieldName}" Text="{l:T 'Face to body'}" />
+                <TextBlock />
+                <TextBox x:Name="TailFaceBox" Margin="0,2,6,0" ToolTip="{l:T 'Where the centre stands in the part'}" />
+                <TextBox x:Name="TailDiameterBox" Margin="0,2,6,0" ToolTip="{l:T 'The body of a live centre, or the quill'}" />
+                <TextBox x:Name="TailLengthBox" Margin="0,2,6,0" ToolTip="{l:T 'From the face of the part to where the body begins; up to there it is a point of 60°'}" />
+            </UniformGrid>
+        </StackPanel>
+
+        <StackPanel x:Name="MillFields">
         <CheckBox x:Name="ViseCheck" Content="{l:T 'Vise, holding the stock between its jaws'}" />
         <StackPanel Margin="20,0,0,4" IsEnabled="{Binding IsChecked, ElementName=ViseCheck}">
             <StackPanel Orientation="Horizontal" Margin="0,4,0,0">
@@ -97,6 +122,7 @@
             <Button DockPanel.Dock="Right" Content="{l:T 'Browse…'}" Click="BrowseStl_Click" Margin="6,0,0,0" Padding="8,2" />
             <TextBox x:Name="StlPath" IsReadOnly="True" />
         </DockPanel>
+        </StackPanel>
 
         <CheckBox x:Name="WriteCheck" Margin="0,10,0,0"
                   ToolTip="{l:T 'Apply puts the values in a CUTSIGHT comment at the top of the program, or changes the one that is there. After that a number can be changed right in the text. Undo in Notepad++ takes it back; without Notepad++ the file itself is changed. Off: the values are kept in the viewer, for every program without such a comment.'}">

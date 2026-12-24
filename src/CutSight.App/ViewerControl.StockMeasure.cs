@@ -16,7 +16,11 @@ public partial class ViewerControl
 {
     /// <summary>A pick on the stock: an edge or corner (Snap), or a surface (Surface).</summary>
     private sealed record StockPick(string Name, Vec3 Point, (double X, double Y)? Normal, StockSnap? Snap,
-        ProbeResult? Surface, double High = double.NaN, double Low = double.NaN);
+        ProbeResult? Surface, double High = double.NaN, double Low = double.NaN)
+    {
+        /// <summary>On a turned part: the surface or corner, measured as an element of the program is.</summary>
+        public PathPick? Turned { get; init; }
+    }
 
     private readonly List<StockPick> _stockPicks = new(2);
     private StockPick? _stockHover;
@@ -32,6 +36,8 @@ public partial class ViewerControl
     /// <summary>What a click here would take on the stock; <paramref name="exact"/> makes it exact (on a click).</summary>
     private StockPick? FindStockPick(Point mouse, bool exact)
     {
+        if (_toolpath.IsTurning)
+            return FindTurnedPick(mouse);
         var map = _renderer.StockMap;
         var (vp, w, h) = Screen();
         if (map is null || w < 1 || h < 1)
@@ -120,7 +126,7 @@ public partial class ViewerControl
 
     private void MeasureStockAt(Point mouse)
     {
-        if (_renderer.StockMap is null)
+        if (_renderer.StockMap is null && _renderer.Turned is null)
         {
             MeasureText.Text = "";
             MeasureNote.Text = _stock is null ? T("This program has no feed moves, so there is no stock to measure.") : T("The stock is still being cut…");
@@ -140,6 +146,11 @@ public partial class ViewerControl
     private void UpdateMeasure()
     {
         _renderer.SetMeasure([], []); // drawn over the view now
+        if (_toolpath.IsTurning)
+        {
+            UpdateTurnedMeasure();
+            return;
+        }
         var map = _renderer.StockMap;
         var lines = new List<string>();
         var dims = new List<MeasureDimension>();
@@ -233,6 +244,11 @@ public partial class ViewerControl
     {
         foreach (var pick in _stockPicks)
         {
+            if (pick.Turned is { Kind: PickKind.Line } surface)
+            {
+                Element(surface.Move, vp, w, h, PickBrush, 3);
+                continue;
+            }
             if (pick.Snap is { IsCorner: false } edge)
                 DrawRun(edge, vp, w, h, PickBrush, 3);
             if (ToScreen(pick.Point, vp, w, h) is Point p)
@@ -247,7 +263,9 @@ public partial class ViewerControl
         {
             if (hover.Snap is { IsCorner: false } run)
                 DrawRun(run, vp, w, h, HoverBrush, 3);
-            Glyph(hover.Snap is { IsCorner: true } ? SnapKind.End : SnapKind.Nearest, s);
+            if (hover.Turned is { Kind: PickKind.Line } surface)
+                Element(surface.Move, vp, w, h, HoverBrush, 3);
+            Glyph(hover.Snap is { IsCorner: true } || hover.Turned is { Snap: SnapKind.End } ? SnapKind.End : SnapKind.Nearest, s);
             Label(new Point(s.X + 14, s.Y + 14), hover.Name, SnapBrush, centred: false);
         }
     }

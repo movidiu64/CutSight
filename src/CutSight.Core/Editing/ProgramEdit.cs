@@ -38,6 +38,9 @@ public sealed class ProgramEdit
     /// <summary>Why nothing is changed, or null.</summary>
     public LocalText? Refusal { get; }
 
+    /// <summary>Why an edit that knows only the words of a mill leaves a lathe program alone.</summary>
+    internal static readonly LocalText NotForLathes = "This is not done for lathe programs: X is a diameter there, and the cycles have other words.";
+
     internal static ProgramEdit Refuse(string source, LocalText why) => new(source, [], [], why);
 
     /// <summary>The edit between two texts with the same lines; only those that differ are kept.</summary>

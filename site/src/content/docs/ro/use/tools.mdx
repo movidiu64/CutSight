@@ -1,0 +1,32 @@
+---
+title: Scule
+description: Freze, burghie, plăcuțe cu suporturile lor și fire într-o singură fereastră, desenate la scară, salvate cu nume și scrise în program.
+---
+
+**Scule** din bară, sau creionul de lângă o operație. O singură fereastră are sculele pentru frezare, strunjire și electroeroziune cu fir; se deschide cu cele din program. Rămâne deschisă cât lucrezi, iar din partea ei de sus treci la **Mașini** și la **Setări mașină**.
+
+## Alege una
+
+Lista din stânga are sculele programului, cele salvate de tine și unele obișnuite, de la care să pornești. Sus alegi felul: plană sau sferică, bară de alezat, canelare, filetare, burghiu. Desenul de lângă valori este la scară și urmează orice schimbare; crucea roșie este punctul pe care îl mișcă programul.
+
+Rândul de sub valori este scula așa cum o are programul. Acolo se poate scrie sau lipi și un cod, ca `DNMG150608 DDJNR2525M15` sau `D10 R1 FL22 SO40`, iar valorile îl urmează.
+
+## Plăcuțe și suporturi
+
+- **Forma, unghiul de așezare, lungimea muchiei și raza la vârf** sunt părțile codului ISO al plăcuței. O plăcuță fără cod se dă prin unghiul ei.
+- **Suport** este litera tipului, cu unghiul la care ține muchia. Se oferă numai cele în care plăcuța aceasta poate tăia.
+- **Direcția vârfului** se numără ca la comandă: 3 la exterior și 2 la interior, amândouă spre universal.
+- Sub desen scrie ce poate atinge plăcuța: dacă lasă un umăr drept și cât de abrupt poate coborî conturul în spatele lui. Linia întreruptă din desen este limita aceasta, iar un traseu care o depășește primește un avertisment pe linia lui.
+- **Vârf la latură (WF)** și **Lungimea capului (LH)** sunt în catalogul suportului. Fără ele se desenează cele obișnuite pentru mărimea lui.
+
+## Pune-o în program
+
+**Folosește în program** scrie scula într-un [comentariu CUTSIGHT](../../reference/settings-in-comments/), la numărul T de lângă buton. De acolo poți schimba un număr direct în text. Fereastra rămâne deschisă pentru scula următoare.
+
+O sculă merge numai într-un program de felul ei. Fără fir la strung și fără plăcuță la freză; un burghiu merge și la strung, și la freză.
+
+La frezare, cu **Scrie în program** debifat, scula se ține minte după număr, pentru toate programele. Acestea apar în listă la **Tabelul de scule**.
+
+## Păstreaz-o
+
+Dă-i un nume și apasă **Salvează scula**. De atunci este în listă la orice program de felul ei. Sculele salvate sunt în `%APPDATA%\CutSight\tool-library.json`, care se poate copia pe alt calculator.

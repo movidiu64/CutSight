@@ -107,6 +107,10 @@ internal sealed class ViewerSettings
     /// <summary>Names of the machines in use, own ones or templates.</summary>
     public string? MillingMachine { get; set; }
     public string? WireEdmMachine { get; set; }
+    public string? TurningMachine { get; set; }
+
+    /// <summary>Where the window of the tools and machines was: left, top, width, height.</summary>
+    public double[]? ShopPlace { get; set; }
 
     /// <summary>Apply in the cards writes into the program, in its CUTSIGHT comments, instead of the settings here.</summary>
     public bool WriteInProgram { get; set; } = true;
@@ -121,6 +125,9 @@ internal sealed class ViewerSettings
     public double[]? StockMin { get; set; }
 
     public double[]? StockMax { get; set; }
+
+    /// <summary>The bar of a lathe when it is set by hand: diameter, hole, Z min and max, mm; null for the automatic one.</summary>
+    public double[]? StockLathe { get; set; }
 
     /// <summary>With <see cref="StockManual"/>: a round bar instead of the block.</summary>
     public bool StockRound { get; set; }
@@ -141,6 +148,10 @@ internal sealed class ViewerSettings
 
     /// <summary>Clamps, each from X, Y, Z to X, Y, Z in program coordinates, mm.</summary>
     public List<double[]>? Clamps { get; set; }
+
+    /// <summary>The chuck and the tailstock of the lathe.</summary>
+    public Chuck? Chuck { get; set; }
+    public Tailstock? Tailstock { get; set; }
 
     private static string FilePath =>
         Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "CutSight", "viewer.json");

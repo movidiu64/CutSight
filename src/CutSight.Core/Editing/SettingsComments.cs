@@ -19,7 +19,7 @@ public static class SettingsComments
 {
     private const RegexOptions Options = RegexOptions.IgnoreCase | RegexOptions.CultureInvariant;
 
-    public const string Stock = "STOCK", Vise = "VISE", Clamp = "CLAMP", Machine = "MACHINE", Control = "CONTROL", Wire = "WIRE", Guides = "GUIDES", Rate = "RATE";
+    public const string Stock = "STOCK", Vise = "VISE", Clamp = "CLAMP", Chuck = "CHUCK", Tailstock = "TAILSTOCK", Machine = "MACHINE", Control = "CONTROL", Wire = "WIRE", Guides = "GUIDES", Rate = "RATE";
 
     /// <summary>The order in which they stand in a program.</summary>
     private static readonly string[] Order = [Machine, Control, Stock, Vise, Clamp, "G", "T", Wire, Guides, Rate];
@@ -225,7 +225,7 @@ public static class SettingsComments
     private static string? Piece(string key, StockBox piece, bool inch) => piece.Shape switch
     {
         StockShape.Box => $"{key} X{N(piece.Min.X, inch)} Y{N(piece.Min.Y, inch)} Z{N(piece.Min.Z, inch)} X{N(piece.Max.X, inch)} Y{N(piece.Max.Y, inch)} Z{N(piece.Max.Z, inch)}",
-        StockShape.Cylinder => $"{key} D{N(piece.Diameter, inch)} X{N(piece.CentreX, inch)} Y{N(piece.CentreY, inch)} Z{N(piece.Min.Z, inch)} Z{N(piece.Max.Z, inch)}",
+        StockShape.Cylinder => $"{key} D{N(piece.Diameter, inch)}{(piece.Bore > 0 ? $" B{N(piece.Bore, inch)}" : piece.CentreX == 0 && piece.CentreY == 0 ? "" : $" X{N(piece.CentreX, inch)} Y{N(piece.CentreY, inch)}")} Z{N(piece.Min.Z, inch)} Z{N(piece.Max.Z, inch)}",
         _ => null,
     };
 
@@ -239,13 +239,22 @@ public static class SettingsComments
             texts.Add(new(Vise, $"{Vise} {(v.AlongX ? "X" : "Y")} Z{N(v.Top, inch)} W{N(v.Width, inch)} T{N(v.Thickness, inch)}"
                 + (v.Centre is double c ? $" C{N(c, inch)}" : "")));
         }
+        if (fixture.Chuck is { } h)
+        {
+            texts.Add(new(Chuck, $"{Chuck} D{N(h.Diameter, inch)} Z{N(h.Face, inch)}" + (h.JawLength is double l ? $" L{N(l, inch)}" : "")
+                + (h.JawDiameter is double j ? $" J{N(j, inch)}" : "")));
+        }
+        if (fixture.Tailstock is { } t)
+            texts.Add(new(Tailstock, $"{Tailstock} D{N(t.Diameter, inch)} Z{N(t.Rest, inch)} L{N(t.Length, inch)}"));
         texts.AddRange(fixture.Clamps.Select(c => Piece(Clamp, c, inch)).OfType<string>().Select(t => new SettingText(Clamp, t)));
         return texts;
     }
 
-    /// <summary>A milling tool: its lengths only where they are known.</summary>
+    /// <summary>A tool: its lengths only where they are known; one of a lathe by its insert.</summary>
     public static SettingText For(ToolDefinition tool, bool inch)
     {
+        if (tool.Turning is { } insert)
+            return new($"T{tool.Number}", $"T{tool.Number} {insert.ToComment(v => N(v, inch))}");
         string text = $"T{tool.Number} D{N(tool.Diameter, inch)}" + tool.Shape switch
         {
             ToolShape.Ball => " BALL",
@@ -318,7 +327,7 @@ public static class SettingsComments
         if (settings.Count == 0)
             return ProgramEdit.Refuse(program, "There are no CUTSIGHT comments in this template.");
         bool from = Regex.IsMatch(template, @"^\s*G20\b", Options | RegexOptions.Multiline);
-        if (from != inch && ProgramSettings.Take(ProgramEdit.Split(template), _ => from) is { } read)
+        if (from != inch && ProgramSettings.Take(ProgramEdit.Split(template), _ => (from, dialect.Turning)) is { } read)
             settings = All(read, inch);
         return Set(program, dialect, settings);
     }

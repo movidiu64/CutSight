@@ -6,7 +6,7 @@ using CutSight.Core.Toolpaths;
 
 namespace CutSight.App;
 
-/// <summary>The machines saved by name: one in use for milling, one for wire EDM.</summary>
+/// <summary>The machines saved by name: one in use for milling, one for turning, one for wire EDM.</summary>
 public partial class ViewerControl
 {
     private void SetUpMachines()
@@ -21,63 +21,72 @@ public partial class ViewerControl
                 _settings.WireEdmMachine = _settings.Machines[0].Name;
             }
         }
-        MachineCard.Used += (wire, machine, save) =>
+        MachineCard.Used += (use, machine, save) =>
         {
             if (save && machine is not null)
                 _settings.Machines = [.. Without(machine), machine];
-            if (wire)
-                _settings.WireEdmMachine = machine?.Name;
-            else
-                _settings.MillingMachine = machine?.Name;
-            MachinePopup.IsOpen = false;
+            UseMachine(use, machine?.Name);
             SaveSettings();
+            _shop.Say(machine is null ? T("No machine is used.") : T($"{machine.Name} is used."));
             // The machine of the other kind of programs is only the one to use for them.
-            if (!WritesInProgram || wire != _toolpath.IsWireEdm
-                || !WriteSettings(machine is not null && SettingsComments.ForMachine(machine.Name) is { } name ? [name] : [], SettingsComments.Machine))
+            if (use != SavedTool.UseOf(_toolpath))
+            {
+                ShowMachines(use);
+                return;
+            }
+            _shopStale.Add(ShopPage.Machines);
+            if (!WritesInProgram || !WriteSettings(machine is not null && SettingsComments.ForMachine(machine.Name) is { } name ? [name] : [], SettingsComments.Machine))
                 Reload();
         };
         MachineCard.Deleted += machine =>
         {
             _settings.Machines = [.. Without(machine)];
-            if (MachineProfile.Find(MachinesFor(machine.Wire), machine.Name) is null)
-            {
-                // Without a template of that name nothing is left to use.
-                if (machine.Wire && MachineProfile.Find([machine], _settings.WireEdmMachine) is not null)
-                    _settings.WireEdmMachine = null;
-                if (!machine.Wire && MachineProfile.Find([machine], _settings.MillingMachine) is not null)
-                    _settings.MillingMachine = null;
-            }
+            // Without a template of that name nothing is left to use.
+            if (MachineProfile.Find(MachinesFor(machine.Use), machine.Name) is null && MachineProfile.Find([machine], MachineInUse(machine.Use)) is not null)
+                UseMachine(machine.Use, null);
             SaveSettings();
-            ShowMachines(machine.Wire);
+            ShowMachines(machine.Use);
             Reload();
         };
 
         IEnumerable<MachineProfile> Without(MachineProfile machine) =>
-            (_settings.Machines ?? []).Where(m => m.Wire != machine.Wire || MachineProfile.Find([m], machine.Name) is null);
+            (_settings.Machines ?? []).Where(m => m.Use != machine.Use || MachineProfile.Find([m], machine.Name) is null);
+    }
+
+    /// <summary>The name of the machine chosen for this kind of programs.</summary>
+    private string? MachineInUse(ToolUse use) => use switch { ToolUse.Wire => _settings.WireEdmMachine, ToolUse.Turning => _settings.TurningMachine, _ => _settings.MillingMachine };
+
+    private void UseMachine(ToolUse use, string? name)
+    {
+        switch (use)
+        {
+            case ToolUse.Wire: _settings.WireEdmMachine = name; break;
+            case ToolUse.Turning: _settings.TurningMachine = name; break;
+            default: _settings.MillingMachine = name; break;
+        }
     }
 
     /// <summary>The user's own machines, which win over a template of the same name, then the templates.</summary>
     private IReadOnlyList<MachineProfile> AllMachines => [.. _settings.Machines ?? [], .. MachineTemplates.All];
 
-    private IEnumerable<MachineProfile> MachinesFor(bool wire) => AllMachines.Where(m => m.Wire == wire);
+    private IEnumerable<MachineProfile> MachinesFor(ToolUse use) => AllMachines.Where(m => m.Use == use);
 
     private InterpreterOptions WithMachines(InterpreterOptions options) => options with
     {
         Machines = AllMachines,
-        MillingMachine = MachineProfile.Find(MachinesFor(wire: false), _settings.MillingMachine),
-        WireEdmMachine = MachineProfile.Find(MachinesFor(wire: true), _settings.WireEdmMachine),
+        MillingMachine = Chosen(ToolUse.Milling),
+        WireEdmMachine = Chosen(ToolUse.Wire),
+        TurningMachine = Chosen(ToolUse.Turning),
     };
 
-    private void MachinesItem_Click(object sender, RoutedEventArgs e) => OpenFromMenu(MachinePopup);
+    private MachineProfile? Chosen(ToolUse use) => MachineProfile.Find(MachinesFor(use), MachineInUse(use));
 
-    private void Machines_Opened(object? sender, EventArgs e) => ShowMachines(_toolpath.IsWireEdm);
-
-    private void ShowMachines(bool wire)
+    private void ShowMachines(ToolUse use)
     {
+        var program = SavedTool.UseOf(_toolpath);
         // The one that the program names, when it is changed there.
-        string? named = WritesInProgram ? MachineProfile.Find(MachinesFor(_toolpath.IsWireEdm), _toolpath.Settings?.Machine)?.Name : null;
-        MachineCard.Show(_settings.Machines ?? [], !_toolpath.IsWireEdm && named is not null ? named : _settings.MillingMachine,
-            _toolpath.IsWireEdm && named is not null ? named : _settings.WireEdmMachine, wire);
+        string? named = WritesInProgram ? MachineProfile.Find(MachinesFor(program), _toolpath.Settings?.Machine)?.Name : null;
+        MachineCard.Show(_settings.Machines ?? [], kind => kind == program && named is not null ? named : MachineInUse(kind), use);
     }
 
     /// <summary>What a program takes of the machine: "Haas VF-2: X 139 of 762 · Y 88 of 406 mm".</summary>

@@ -68,6 +68,9 @@ public sealed record Dialect
     /// </summary>
     public bool FanucWire { get; init; }
 
+    /// <summary>A lathe: X is a diameter, T0101 the tool with its offset, G70–G76 and G90–G94 the turning cycles; see <c>Turning.cs</c>.</summary>
+    public bool Turning { get; init; }
+
     /// <summary>
     /// LinuxCNC (RS274/NGC): O-codes (sub, call, if, while, repeat), named parameters, its own
     /// expressions and codes; the program is read by <see cref="LinuxCncParser"/>.
@@ -92,7 +95,7 @@ public sealed record Dialect
     };
 
     /// <summary>The dialects a user can choose, in the order they are offered.</summary>
-    public static IReadOnlyList<Dialect> All => [Fanuc, FanucIncrementNumbers, Haas, HeidenhainIso, Philips432, LinuxCncNgc, CharmillesRobofil, FanucWireEdm];
+    public static IReadOnlyList<Dialect> All => [Fanuc, FanucIncrementNumbers, Haas, HeidenhainIso, Philips432, LinuxCncNgc, CharmillesRobofil, FanucWireEdm, FanucLathe, HaasLathe];
 
     /// <summary>
     /// Charmilles Robofil wire EDM, ISO programming (manual 4 939 420/F, 1996): absolute arc
@@ -110,6 +113,12 @@ public sealed record Dialect
 
     /// <summary>Fanuc wire EDM (ROBOCUT and older).</summary>
     public static Dialect FanucWireEdm { get; } = new() { Name = "Fanuc wire EDM", HaasRules = false, FanucWire = true };
+
+    /// <summary>Fanuc lathes, G code systems A and B.</summary>
+    public static Dialect FanucLathe { get; } = new() { Name = "Fanuc lathe", HaasRules = false, Turning = true };
+
+    /// <summary>Haas lathes (NGC): as Fanuc system A, with the cycles in one block and R of a drilling cycle as a position.</summary>
+    public static Dialect HaasLathe { get; } = new() { Name = "Haas lathe", HaasRules = true, Turning = true };
 
     /// <summary>Heidenhain TNC in ISO programming (%name G71 … N99999999 %name G71).</summary>
     public static Dialect HeidenhainIso { get; } = new()
@@ -167,12 +176,27 @@ public sealed record Dialect
     /// <summary>Codes only Haas has: G154, G187, G47, G150, G110–G129, M97.</summary>
     private static readonly Regex HaasOnly = new(@"(?<![A-Z])(?:G\s*0*(?:154|187|47|150|1[12]\d)|M\s*0*97)(?![\d.])", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
 
+    // A lathe: a limit for G96, a home of one axis with U or W, a cycle with a figure from P to Q, a thread cycle with P Q R, or a tool with its
+    // offset (T0101) in a program without Y and without a tool change M06.
+    private static readonly Regex TurningOnly = new(
+        @"(?<![A-Z])G\s*0*96(?![\d.])|(?<![A-Z])G\s*0*50(?![\d.])\s*S\s*\d|(?<![A-Z])G\s*(?:28|30)\s*[UW]\s*[-+.\d]" +
+        @"|(?<![A-Z])G\s*7[0-3](?![\d.]).*(?<![A-Z])P\s*\d+.*(?<![A-Z])Q\s*\d+\s*(?:[UWDFIKS].*)?$|(?<![A-Z])G\s*76\s*P\s*\d{5,6}(?![\d.])",
+        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+    private static readonly Regex TurretTool = new(@"(?<![A-Z])T\s*(\d{3,4})(?!\d)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+    private static readonly Regex ToolChangeM6 = new(@"(?<![A-Z])M\s*0*6(?![\d.])", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+    private static readonly Regex AxisX = new(@"(?<![A-Z])X\s*[-+.\d]", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+    private static readonly Regex AnyY = new(@"(?<![A-Z])Y\s*[-+.\d#\[]", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+
+    /// <summary>What a Haas lathe writes: the cycles in one block with D or K, and T101 for tool 1.</summary>
+    private static readonly Regex HaasTurning = new(
+        @"(?<![A-Z])G\s*7[12](?![\d.]).*P\s*\d.*D\s*[.\d]|(?<![A-Z])G\s*76(?![\d.]).*X.*K\s*[.\d]", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+
     /// <summary>
     /// The dialect a program is written in, from what only that control writes: Heidenhain's
     /// "%name G71" start, "N99999999 %" end or G200… Q…= cycles; Philips' "%PM" / "%MM" start or G79
     /// cycle calls; LinuxCNC from O-codes, #&lt;names&gt;, G33.1, G59.1–G59.3 or G64 P; Haas from a code only Haas has (G154, G187, G47, G150, G110–G129, M97);
     /// Charmilles Robofil wire from G38 / G39, or a G92 with W / H / R, with G92 and no spindle,
-    /// tool or Sodick header; Fanuc wire from a G92 with I, or T with G51 / G52, and neither Z, a tool change nor a Sodick header.
+    /// tool or Sodick header; a lathe from G96, G50 S, G28 U / W, a cycle with a figure (G71 P Q), or T0101 without Y and M06; Fanuc wire from a G92 with I, or T with G51 / G52, and neither Z, a tool change nor a Sodick header.
     /// Anything else is <see cref="Generic"/>: Fanuc and Haas have no sure mark of their own.
     /// </summary>
     public static Dialect Detect(IReadOnlyList<string> lines)
@@ -185,6 +209,7 @@ public sealed record Dialect
         bool g79 = false, drill = false, haas = false;
         bool fanucWire = false, millOnly = false;
         bool g38 = false, g92 = false, mill = false, sodick = false;
+        bool turning = false, turret = false, x = false, z = false, y = false, m6 = false, haasTurning = false;
         foreach (string line in lines)
         {
             string code = Regex.Replace(line, @"\([^)]*\)?|;.*", " ");
@@ -200,6 +225,14 @@ public sealed record Dialect
             sodick |= SodickHeader.IsMatch(code);
             fanucWire |= OriginWithI.IsMatch(code) || TaperT.IsMatch(code);
             millOnly |= MillOnly.IsMatch(code);
+            turning |= TurningOnly.IsMatch(code);
+            var tool = TurretTool.Match(code);
+            turret |= tool.Success;
+            haasTurning |= tool is { Success: true, Groups: [_, { Length: 3 }] } || HaasTurning.IsMatch(code);
+            x |= AxisX.IsMatch(code);
+            z |= AxisZ.IsMatch(code);
+            y |= AnyY.IsMatch(code);
+            m6 |= ToolChangeM6.IsMatch(code);
             if (HeidenhainEnd.IsMatch(code) || HeidenhainCycle.IsMatch(code))
                 return HeidenhainIso;
             if (LinuxCncOnly.IsMatch(code))
@@ -210,6 +243,8 @@ public sealed record Dialect
             g79 |= PhilipsCall.IsMatch(code) && !PhilipsCallN.IsMatch(code);
             drill |= DrillCycle.IsMatch(code) && AxisY.IsMatch(code) && AxisZ.IsMatch(code) && !AxisR.IsMatch(code);
         }
+        if (!m6 && !sodick && x && z && ((turning && !(g79 && drill)) || (turret && !y)))
+            return haas || haasTurning ? HaasLathe : FanucLathe;
         if (fanucWire && g92 && !millOnly && !sodick)
             return FanucWireEdm;
         if (g38 && g92 && !mill && !sodick && !haas && !(g79 && drill))

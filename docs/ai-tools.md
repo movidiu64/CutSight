@@ -35,9 +35,9 @@ An AI program on the same computer, such as Claude Desktop or Claude Code, can u
 | `operations` | The operations with tool, lines, time and lengths |
 | `simulate` | Puts the tool at a line, a time, the start or the end, or one move further or back |
 | `show` | The view (top, front, …), direction, zoom, stock on or off, a section across X, Y or Z, the path of one operation only |
-| `measure_program` | What a line describes: start, end, length, angle, radius, diameter, centre; or the distance between two lines |
+| `measure_program` | What a line describes: start, end, length, angle, radius, diameter, centre; or the distance between two lines; on a lathe with X as a diameter |
 | `holes` | Where a tool goes straight down: X, Y, depth, and each tool that goes there |
-| `measure_stock` | The stock at X, Y: its height and depth there, the width of the pocket, slot or wall, the diameter of a round hole or boss |
+| `measure_stock` | The stock at X, Y: its height and depth there, the width of the pocket, slot or wall, the diameter of a round hole or boss; on a lathe the diameters of the material at Z |
 | `compare` | The stock against a part (STL) or the stock of another program: how much is the same, too deep or left, and the worst places; with another program also what changed for each tool |
 | `screenshot` | A picture of the CutSight window or of the 3D view, and of nothing else on the screen |
 

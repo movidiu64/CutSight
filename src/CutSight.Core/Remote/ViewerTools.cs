@@ -13,7 +13,7 @@ public static class ViewerTools
 
     /// <summary>For the AI program: what CutSight is and how the tools go together.</summary>
     public const string Instructions =
-        "CutSight simulates G-code for 3-axis mills and wire EDM machines. The tools use the CutSight window that is open on this computer, "
+        "CutSight simulates G-code for 3-axis mills, 2-axis lathes and wire EDM machines. The tools use the CutSight window that is open on this computer, "
         + "which the person sees change. Lines of a program are counted from 1, lengths are millimetres. "
         + "Usual order: open_program (or status for the one already open), messages, operations, simulate to a line, screenshot. "
         + "For sizes use holes, measure_program and measure_stock, not a picture. "
@@ -44,7 +44,7 @@ public static class ViewerTools
         Create(SettingsHelp, "Settings in the program", readOnly: true,
             "The comments that tell CutSight what a program does not carry, such as (CUTSIGHT VISE Y Z-12 W150 T40): stock, vise, clamps, tools, work offsets, wire, machine, control. "
             + "Each with its letters, units and an example. Works without an open program.", """
-            {"type":"object","properties":{"word":{"type":"string","description":"Only this one: STOCK, VISE, CLAMP, T1, G54, WIRE, GUIDES, RATE, MACHINE or CONTROL; all when left out"}},"additionalProperties":false}
+            {"type":"object","properties":{"word":{"type":"string","description":"Only this one: STOCK, VISE, CLAMP, CHUCK, TAILSTOCK, T1, G54, WIRE, GUIDES, RATE, MACHINE or CONTROL; all when left out"}},"additionalProperties":false}
             """),
         Create(Edit, "Change lines of the program", readOnly: false,
             "Replaces, adds or takes away lines of the open program in Notepad++. Off until the person allows it in the settings of CutSight. The file is not saved, and one Undo takes back the whole call. "
@@ -70,7 +70,7 @@ public static class ViewerTools
             """),
         Create(MeasureProgram, "Measure the program", readOnly: true,
             "The lines and arcs that a line of the program describes, as written (before radius compensation): start, end, length, angle, radius, diameter, centre. "
-            + "With a second line, the distance or angle between the first elements of the two, seen from above.", """
+            + "With a second line, the distance or angle between the first elements of the two, seen from above; on a lathe in the plane of Z and X, with X as a diameter.", """
             {"type":"object","properties":{"line":{"type":"integer","minimum":1},"other_line":{"type":"integer","minimum":1,"description":"Measure from line to this one"}},"required":["line"],"additionalProperties":false}
             """),
         Create(Holes, "Holes of the program", readOnly: true,
@@ -79,8 +79,9 @@ public static class ViewerTools
             """),
         Create(MeasureStock, "Measure the stock", readOnly: true,
             "The stock at a point, as it is cut now (the finished part, or up to where the simulation is): the height of the surface, its depth, and the free space "
-            + "or material around the point along X and Y; a round hole or boss also with its diameter and centre. Worked out from the tool path, to about 0.005 mm, not from the grid.", """
-            {"type":"object","properties":{"x":{"type":"number"},"y":{"type":"number"},"z":{"type":"number","description":"Measure at this height; left out, over the floor (halfway up its walls) and just under the surface"}},"required":["x","y"],"additionalProperties":false}
+            + "or material around the point along X and Y; a round hole or boss also with its diameter and centre. Worked out from the tool path, to about 0.005 mm, not from the grid. "
+            + "Give x and y. For a lathe give only z: the diameters of the material there, from the axis out.", """
+            {"type":"object","properties":{"x":{"type":"number"},"y":{"type":"number"},"z":{"type":"number","description":"Measure at this height; left out, over the floor (halfway up its walls) and just under the surface"}},"additionalProperties":false}
             """),
         Create(Compare, "Compare the stock", readOnly: false,
             "The stock against a part (STL, in the coordinates of the program) or against the stock that another program leaves: how much is in tolerance, cut too deep "

@@ -1,0 +1,72 @@
+---
+title: Turning
+description: Fanuc and Haas lathe programs, the bar and what holds it, inserts, checks and measuring with diameters.
+---
+
+import { Image } from 'astro:assets';
+import turning from '../../../assets/view-turning.webp';
+
+A Fanuc or Haas lathe program is found by itself. It is drawn as the operator sees it, Z to the right and X up, and X is a diameter everywhere it is shown. If a program is taken for one of a mill, choose the lathe in the menu of the control, or write `(CUTSIGHT CONTROL fanuc-lathe)` in it.
+
+<Image src={turning} alt="A shaft with a quarter cut away, while its thread is being cut" />
+
+Each operation leaves its colour on the part. **Section** cuts a quarter of it away, so that bores, the path and the tool are seen. A click on the part gives its diameter there and goes to the line that cut it.
+
+## The bar
+
+In the stock setup (the arrow beside **Stock**) or in the program:
+
+```
+(CUTSIGHT STOCK D50 Z-110 Z2)
+(CUTSIGHT STOCK D50 B20 Z-110 Z2)
+```
+
+The second one has a hole of 20 mm. Without either, the bar is estimated from the program, and what is checked against it is only as good as that.
+
+## Inserts
+
+The shape of the insert decides what is left in a corner and whether its back edge rubs. It is read from the comment of the tool in the program, or chosen in [Tools](../tools/), which writes it there:
+
+| In the comment | Tool |
+|---|---|
+| `T1 CNMG120408` | An insert by its ISO code, or ANSI as `CNMG-432` |
+| `T1 CNMG120408 PCLNR2525M12` | The same with its holder, or its boring bar: `CCMT09T304 A16R-SCLCR09` |
+| `T2 INSERT 35DEG R0.4` | An insert by its angle and nose radius |
+| `T3 GROOVE W3 R0.2` | A grooving or parting tool, 3 mm wide |
+| `T4 THREAD 60DEG` | A threading tool |
+| `T5 ID CCMT09T304 SH16 SO50` | A boring bar of 16 mm that stands out 50 mm |
+| `T6 D10 DRILL` | A drill on the axis |
+
+The holder sets the angle of the insert, and with it how steeply the contour can go down behind the nose: 5° for a CNMG in a PCLNR, 32° for a DNMG in a DDJNR. Without one, that of common holders is taken.
+
+The direction of the tip (`TIP3`) is worked out from the kind of tool and can be given too. G41 and G42 use the nose radius; the corrected path is drawn beside the programmed one.
+
+## Chuck and tailstock
+
+In the stock setup, **Chuck and tailstock…**, or:
+
+```
+(CUTSIGHT CHUCK D160 Z-85 L30 J110)
+(CUTSIGHT TAILSTOCK D60 Z0 L35)
+```
+
+The jaws end at Z-85, stand 30 mm out of the chuck and are 110 mm over their outside. The tailstock holds the face at Z0, and its body begins 35 mm behind it. In a Haas program it comes with `M21` and goes with `M22`; elsewhere it is there all the time.
+
+## What is checked
+
+- a rapid that goes through the material, also on the way it takes when X and Z run each at its own speed, as on most lathes;
+- the back edge of the insert where the path goes down steeper than it allows;
+- the shank, the boring bar or the holder against the part, when its size is given (`SH`, `SO`);
+- each tool against the chuck and the tailstock;
+- the travel of the slides, the largest diameter and the spindle of your lathe, once it is chosen in **Machines**;
+- a cut with the spindle stopped.
+
+## Measure
+
+**Measure** speaks in diameters. On the **program**, a line parallel to the axis gives its Ø and length, a cone its angles, an arc its radius. On the **stock**, click a cylinder, a face, a cone or a corner of the finished part, then a second one for the distance between them.
+
+The **setup sheet** has the part in half section with what holds it, the inserts, the speeds with G96 and its limit, and a list of the finished diameters with room to write what you measured.
+
+## Not yet
+
+Driven tools with C and Y, a second spindle and a second turret are left out, with a message. The tables of [Fanuc](../../controls/fanuc-lathe/) and [Haas](../../controls/haas-lathe/) say what is done with each code.

@@ -16,6 +16,11 @@ public static class MachineTemplates
     private const string Robocut = "https://www.fanuc.eu/eu-en/product/robocut/";
     private const string CutE = "https://www.agiecharmilles.com/wire-cutting-edm/cut-e-350-600-800";
     private const string Mv = "https://sg.mitsubishielectric.com/fa/en/download_files/mecha/edm/MV-Series.pdf";
+    private const string HaasSt20 = "https://www.haas.co.uk/lathes/st-20/";
+    private const string HaasSt25 = "https://www.haascnc.com/content/dam/haascnc/assets/seriesflyers/20.12_st2025-4_pager_39-20021b.pdf";
+    private const string Dnt = "https://images.machineryhouse.com.au/products/L7102/PDF/PUMA DNT2100_2600_1692329547.pdf";
+    private const string Clx = "https://be.dmgmori.com/products/machines/turning/universal-turning/clx/";
+    private const string Mazak = "https://www.mazak.com/uk-en/detail/";
     private const string Aq = "Sodick AQ327L / AQ537L brochure, 2008";
 
     public static IReadOnlyList<MachineProfile> All { get; } =
@@ -39,6 +44,26 @@ public static class MachineTemplates
         Mill("Fanuc Robodrill α-D21MiB5 Plus", 500, 400, 330, Robodrill + "robodrill-a-d21mib5-plus", "fanuc", feed: 30_000, rapid: 54_000),
         Mill("Fanuc Robodrill α-D21LiB5 Plus", 700, 400, 330, Robodrill + "robodrill-a-d21lib5-plus", "fanuc", feed: 30_000, rapid: 54_000),
 
+        Turn("Haas ST-10", null, null, 305, 6000, Haas, "haas-lathe"),
+        Turn("Haas ST-15", null, null, 305, 4000, Haas, "haas-lathe"),
+        Turn("Haas ST-20", 213, 572, 330, 4000, HaasSt20, "haas-lathe", 24_000, 24_000),
+        Turn("Haas ST-25", 213, 572, 330, 3400, HaasSt25, "haas-lathe"),
+        Turn("Haas ST-30", null, null, 381, 3400, Haas, "haas-lathe"),
+        Turn("Haas ST-35", null, null, 381, 3200, Haas, "haas-lathe"),
+        Turn("Haas TL-1", null, null, 406, 1800, Haas, "haas-lathe", 11_400, 11_400),
+        Turn("Haas TL-2", null, null, 406, 1800, Haas, "haas-lathe", 11_400, 11_400),
+        Turn("DN Solutions PUMA DNT 2100", 230, 580, 400, 4500, Dnt, rapid: 24_000, rapidZ: 30_000),
+        Turn("DN Solutions PUMA DNT 2600", 260, 680, 460, 3500, Dnt, rapid: 24_000, rapidZ: 30_000),
+        Turn("DN Solutions PUMA DNT 2600L", 260, 1100, 460, 3500, Dnt, rapid: 24_000, rapidZ: 30_000),
+        Turn("DMG MORI CLX 350", 242, 540, 320, 5000, Clx + "clx-350"),
+        Turn("DMG MORI CLX 450", 276, 830, 400, 4000, Clx + "clx-450"),
+        Turn("Mazak QUICK TURN 200 L 500U", 195, 560, 350, 5000, Mazak + "china/turning/cl-qt200el-all0/", rapid: 30_000, rapidZ: 33_000),
+        Turn("Mazak QUICK TURN 200 L 1000U", 195, 1105, 350, 5000, Mazak + "china/turning/cl-qt200el-all0/", rapid: 30_000, rapidZ: 33_000),
+        Turn("Mazak QUICK TURN 250 L 500U", 210, 560, 380, 4000, Mazak + "china/turning/cl-qt250el-all0/", rapid: 30_000, rapidZ: 33_000),
+        Turn("Mazak QUICK TURN 250 L 1000U", 210, 1105, 380, 4000, Mazak + "china/turning/cl-qt250el-all0/", rapid: 30_000, rapidZ: 33_000),
+        Turn("Mazak QUICK TURN 300 650U", 240, 710, 420, 4000, Mazak + "japan/turning/qt30em-all0/", rapid: 30_000, rapidZ: 33_000),
+        Turn("Mazak QUICK TURN 300 1250U", 240, 1314, 420, 4000, Mazak + "japan/turning/qt30em-all0/", rapid: 30_000, rapidZ: 33_000),
+
         Edm("Sodick AQ327L", 370, 270, 250, 60, 25, Aq, "sodick-wire"),
         Edm("Sodick AQ537L", 570, 370, 350, 60, 25, Aq, "sodick-wire"),
         Edm("Sodick VN400Q", 400, 300, 230, 45, 15, "https://www.sodick.co.jp/en/product/tool/wedm/item.php?id=vn400q", "sodick-wire"),
@@ -61,6 +86,15 @@ public static class MachineTemplates
         Name = name, X = new(x), Y = new(y), Z = new(z), Spindle = spindle, Feed = feed, Rapid = rapid, Control = control, Source = source,
         // Mill operator's manual, G00 (p. 322) and Setting 335 (p. 517): each axis by itself unless the setting says otherwise.
         Rapids = control == "haas" ? RapidShape.EachAxis : null,
+    };
+
+    private static MachineProfile Turn(string name, double? x, double? z, double diameter, double spindle, string source, string? control = null,
+        double? rapid = null, double? rapidZ = null) => new()
+    {
+        Name = name, Lathe = true, X = x is double wayX ? new(wayX) : null, Z = z is double wayZ ? new(wayZ) : null, MaxDiameter = diameter, Spindle = spindle,
+        Rapid = rapid, RapidZ = rapidZ, Control = control, Source = source,
+        // Lathe operator's manual, G00 (p. 321) and Setting 335 (p. 504): the same as on their mills.
+        Rapids = control == "haas-lathe" ? RapidShape.EachAxis : null,
     };
 
     /// <param name="uv">Travel of U and V to each side.</param>

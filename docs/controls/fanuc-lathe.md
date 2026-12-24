@@ -1,0 +1,65 @@
+# Fanuc lathes (0i-F)
+
+Source: FANUC Series 0i-MODEL F Operator's Manual, For Lathe System, B-64604EN-1/01: G code list p. 12–15, threading p. 24–,
+canned cycles p. 35–100, drilling cycles p. 92–106, chamfering and corner R p. 129–, direct drawing dimensions p. 136–, tool offset
+p. 142–147, nose radius compensation p. 153–. Codes that work as on a mill (macros, subprograms, G10, G65) are in
+[fanuc-mill.md](fanuc-mill.md). Rows marked 🔸 are known only from how programs are written.
+
+X and U are diameters; I, K, R and the depths of the cycles are radius values. The path shown is that of the imaginary tip, the
+point that the program gives. The codes are those of G code system A; system B is found from its own codes, with a message, and read too.
+
+## G codes
+
+| Code | On the control | CutSight | Status |
+|---|---|---|---|
+| G00 | Rapid, each axis at its own speed or in a straight line (parameter 1401 LRP, p. 365) | Drawn as a straight line; the checks try the other way too | ⚠️ |
+| G01 | Straight line at feed; I, K, C or R at its end cut a corner | Simulated | ✅ |
+| G02 / G03 | Arc clockwise / counter-clockwise, seen with X up and Z to the right; I and K from its start, or R | Simulated | ✅ |
+| I / K / C / R in a G01 block | Chamfer or round between a move along Z and one along X (p. 129) | Simulated | ✅ |
+| ,C / ,R in a G01 block | Chamfer or round between any two lines (p. 129) | Simulated | ✅ |
+| ,A in a G01 block | Angle of the line, instead of X or Z; two such lines meet where they cross (p. 136) | Simulated | ✅ |
+| G04 | Dwell: X or U in seconds, P in ms | Simulated | ✅ |
+| G10 | Set offsets: L2 / L20 work, P with X Z R Q a tool (P10001 and above the geometry) | Work offsets, the nose radius R and the tip direction Q; the lengths of the tools stay on the machine | ⚠️ |
+| G12.1 / G13.1, G07.1, G17 / G19 | Polar and cylindrical interpolation, other planes: driven tools with C and Y | Left out with a message | ❌ |
+| G18 | ZX plane, the plane of a lathe | Simulated | ✅ |
+| G20 / G21 | Inch / mm | Simulated | ✅ |
+| G28 / G30 | Return to the reference position through the point given; U0 W0 goes straight there | Home is drawn outside all that the program does | ⚠️ |
+| G31 | Skip: feed until a signal comes | Drawn to the programmed end | ⚠️ |
+| G32 | Threading at the lead F, along Z, X or a cone (p. 24) | Simulated | ✅ |
+| G34 | Threading with a changing lead K | The lead of F is used all along | ⚠️ |
+| G36 / G37 | Automatic tool offset by a probe | Left out: its result is only on the machine | ❌ |
+| G40 / G41 / G42 | Nose radius compensation off, left, right, with the radius and the tip direction of the offset (p. 153) | Simulated, from G10, a CUTSIGHT comment or the comment of the tool; without a direction it is worked out from the side of the part, with a message; written between P and Q it is for G70 only, with a message (p. 61) | ✅ |
+| G50 | With S the highest spindle speed for G96; with X Z the coordinates of the place where the tool is | Simulated; at home it leaves the part where it is | ✅ |
+| G52 | Local coordinate system | Simulated | ✅ |
+| G53 | Machine coordinates, this block | Drawn as a move home | ⚠️ |
+| G54–G59 | Work offsets | Simulated | ✅ |
+| G65 | Macro call | Simulated | ✅ |
+| G66 | Modal macro call | Left out with a message | ❌ |
+| G68 / G69 | Mirror image for a double turret, or balanced cutting | Left out with a message | ❌ |
+| G70 | Finishing along the blocks P to Q, with their own F and S (p. 74) | Simulated | ✅ |
+| G71 | Roughing along Z to the figure P–Q: U depth, R escape; U and W left for finishing; pockets when the first block has X and Z (p. 52) | Simulated, with the alarms for a figure that turns back (PS0064) or has a pocket in type I (PS0329) | ✅ |
+| G72 | Roughing along X to the figure P–Q: W depth, R escape (p. 66) | Simulated | ✅ |
+| G73 | Repeats the figure P–Q, nearer each time: U and W how far off, R how often (p. 70) | Simulated | ✅ |
+| G74 | Pecking along Z, for deep holes and grooves in the face: Q peck, P step in X, R retract (p. 78) | Simulated | ✅ |
+| G75 | Pecking along X, for grooves: P peck, Q step in Z, R retract (p. 80) | Simulated | ✅ |
+| G76 | Threading in several cuts, on one flank: P finishing cuts, run-out and angle, Q least cut, R finishing cut; then P height, Q first cut, R cone, F lead (p. 82) | Simulated, also written in one block (K, D, A) | ✅ |
+| G80 | Drilling cycle off | Simulated | ✅ |
+| G83 / G87 | Drilling along Z / X, in pecks with Q; R is the distance from the start (p. 93) | Simulated; an R that would go away from the hole is read as a position, with a message | ✅ |
+| G84 / G88 | Tapping along Z / X (p. 97) | Simulated | ✅ |
+| G85 / G89 | Boring along Z / X, out at feed | Simulated | ✅ |
+| G81, G82, G86 | Drilling as on a mill, in the other program format | Simulated | 🔸 |
+| G77 / G78 / G79 | System B: the turning, threading and facing cycles (G90, G92, G94 of system A) | Simulated | ✅ |
+| G90 | Turning cycle: in, along, out, back; R for a cone (p. 35). In system B: absolute positions | Simulated | ✅ |
+| G91 | System B: incremental positions | Simulated | ✅ |
+| G92 | Threading cycle, with a 45° run-out (p. 37). In system B: as G50 | Simulated; the run-out is one lead, parameter 5130 of the machine can change it | ⚠️ |
+| G94 | Facing cycle; R for a cone (p. 43). In system B: feed per minute | Simulated | ✅ |
+| G95 | System B: feed per revolution | Simulated | ✅ |
+| G96 / G97 | Constant cutting speed S in m/min / fixed spindle speed S in rpm | Simulated, for the time; without G50 S the highest speed is assumed | ✅ |
+| G98 / G99 | Feed per minute / per revolution. In system B: drilling cycles back to the start level / to R | Simulated | ✅ |
+
+## M codes and T
+
+| Code | On the control | CutSight | Status |
+|---|---|---|---|
+| T0101 | Tool and offset in one number: tool 1 with offset 1; T0100 cancels the offset (p. 143) | Simulated; T1 is read as tool 1 with offset 1, with a message | ✅ |
+| M98 / M99 | Subprogram call and return | Simulated | ✅ |

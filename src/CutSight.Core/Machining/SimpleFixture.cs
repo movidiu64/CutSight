@@ -69,12 +69,18 @@ public sealed record SimpleFixture(Vise? Vise, IReadOnlyList<StockBox> Clamps)
 
     public static SimpleFixture None { get; } = new(null, []);
 
-    public bool IsEmpty => Vise is null && Clamps.Count == 0;
+    /// <summary>What holds the part on a lathe.</summary>
+    public Chuck? Chuck { get; init; }
+    public Tailstock? Tailstock { get; init; }
+
+    public bool IsEmpty => Vise is null && Clamps.Count == 0 && Chuck is null && Tailstock is null;
 
     /// <summary>Everything as one shape, with that of an STL when there is one. Null when there is nothing to show.</summary>
     /// <param name="stock">What the vise holds; without one the vise is left out.</param>
     public StlMesh? Mesh(StockBox? stock, StlMesh? more = null)
     {
+        if (Chuck is not null || Tailstock is not null)
+            return LatheFixture.Mesh(LatheFixture.Pieces(this, stock));
         IEnumerable<StockBox> pieces = Vise is not null && stock is not null ? Vise.Jaws(stock).Concat(Clamps) : Clamps;
         // Each piece by itself, also where two touch: one that is hit is marked without its neighbour.
         int own = more?.Triangles.Count ?? 0;
@@ -93,6 +99,11 @@ public sealed record SimpleFixture(Vise? Vise, IReadOnlyList<StockBox> Clamps)
             double top = Math.Round(inch ? v.Top / 25.4 : v.Top, inch ? 4 : 3);
             parts.Add(v.AlongX ? (LocalText)$"vise along X, top of the jaws Z{top}" : $"vise along Y, top of the jaws Z{top}");
         }
+        double unit = inch ? 25.4 : 1;
+        if (Chuck is { } c)
+            parts.Add($"chuck Ø{c.Diameter / unit:0.###}, jaws to Z{c.Face / unit:0.###}");
+        if (Tailstock is { } t)
+            parts.Add($"tailstock at Z{t.Rest / unit:0.###}");
         if (Clamps.Count > 0)
             parts.Add($"{Clamps.Count} {Clamps.Count:clamp|clamps}");
         return parts;

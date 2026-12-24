@@ -13,7 +13,7 @@
 //   --programmed       with --moves: the path as programmed, before compensation
 //   --csv FILE         all moves as a table, arcs as arcs (centre and plane): as programmed, of the tool centre, of the other face
 //   --json FILE        the same with the messages; - instead of FILE prints only that
-//   --png FILE         a picture of the path; --view top (default), front, right or iso
+//   --png FILE         a picture of the path; --view top (default), front, right, iso or lathe (Z to the right, X up; the default for a lathe)
 //
 // The exit code is 1 when the program has errors, 2 when it could not be read.
 
@@ -28,7 +28,7 @@ using CutSight.Core.Toolpaths;
 
 CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
 
-string? file = null, control = null, png = null, view = "top", csv = null, json = null;
+string? file = null, control = null, png = null, view = null, csv = null, json = null;
 var radii = new Dictionary<int, double>();
 bool check = false, moves = false, programmed = false;
 int from = 1, to = int.MaxValue;
@@ -69,11 +69,11 @@ for (int i = 0; i < args.Length; i++)
     }
 }
 if (file is null)
-    return Fail("usage: dotnet run tools/inspect.cs -- program.nc [--control ID] [--radius D=R] [--check] [--moves [A-B]] [--programmed] [--csv FILE] [--json FILE] [--png FILE] [--view top|front|right|iso]");
+    return Fail("usage: dotnet run tools/inspect.cs -- program.nc [--control ID] [--radius D=R] [--check] [--moves [A-B]] [--programmed] [--csv FILE] [--json FILE] [--png FILE] [--view top|front|right|iso|lathe]");
 if (!File.Exists(file))
     return Fail($"{file}: no such file");
-if (view is not ("top" or "front" or "right" or "iso"))
-    return Fail($"no view {view}: top, front, right or iso");
+if (view is not (null or "top" or "front" or "right" or "iso" or "lathe"))
+    return Fail($"no view {view}: top, front, right, iso or lathe");
 string id = ControlCatalog.Auto;
 if (control is not null)
 {
@@ -104,14 +104,15 @@ if (csv == "-" || json == "-")
     return path.Diagnostics.Any(d => d.Severity == DiagnosticSeverity.Error) ? 1 : 0;
 }
 
-Console.WriteLine($"control      {path.Dialect.Name}{(path.IsWireEdm ? ", wire EDM" : "")}{(path.InchUnits ? ", inch (shown in mm)" : "")}");
+view ??= path.IsTurning ? "lathe" : "top";
+Console.WriteLine($"control      {path.Dialect.Name}{(path.IsWireEdm ? ", wire EDM" : path.IsTurning ? ", X as a radius" : "")}{(path.InchUnits ? ", inch (shown in mm)" : "")}");
 Console.WriteLine($"lines        {path.LineCount}, {path.ProgrammedMoves.Count} moves programmed, {path.Moves.Count} of the tool centre");
 Console.WriteLine($"size         {Box(path.Bounds)}");
 if (path.Blank is { } blank)
     Console.WriteLine($"blank        {Box(blank)}");
 Console.WriteLine($"feed, rapid  {path.Statistics.FeedLength:0.0} mm, {path.Statistics.RapidLength:0.0} mm; {path.Statistics.EstimatedTime:hh\\:mm\\:ss} without acceleration");
 foreach (var tool in path.Tools.Values.OrderBy(t => t.Number))
-    Console.WriteLine($"tool         T{tool.Number} {tool.Shape} D{tool.Diameter:0.###} R{tool.CornerRadius:0.###} {tool.Description}");
+    Console.WriteLine($"tool         T{tool.Number} {(tool.Turning is { } insert ? insert.Describe(path.InchUnits) : $"{tool.Shape} D{tool.Diameter:0.###} R{tool.CornerRadius:0.###}")} {tool.Description}");
 foreach (var op in path.Operations)
     Console.WriteLine($"operation    {op.Number}: T{op.Tool} from line {op.StartLine + 1}, feed {op.FeedLength:0.0} mm, rapid {op.RapidLength:0.0} mm");
 
@@ -184,6 +185,7 @@ void Draw(string target)
     {
         "front" => (p.X, p.Z),
         "right" => (p.Y, p.Z),
+        "lathe" => (p.Z, p.X),
         "iso" => ((p.X - p.Y) * S3, (p.X + p.Y) / 2 + p.Z),
         _ => (p.X, p.Y),
     };

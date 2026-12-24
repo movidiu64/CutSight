@@ -47,7 +47,7 @@ public partial class ViewerControl
 
     private async Task SavePictures(string folder)
     {
-        for (int i = 0; i < 100 && (_parseCancel is not null || (_stock is not null && _finalStock is null)); i++)
+        for (int i = 0; i < 100 && (_parseCancel is not null || StockIsPending); i++)
             await Task.Delay(100);
         await Task.Delay(500);
         // A line is chosen only by the user or the editor: otherwise the caret jumps in Notepad++ while typing.
@@ -65,10 +65,11 @@ public partial class ViewerControl
             await Save(menu, "menu-" + name);
             menu.IsOpen = false;
         }
+        ToolLibrary.FilePath = Path.Combine(folder, "tool-library.json");
         SettingsTemplates.Folder = Path.Combine(folder, "templates");
         SettingsTemplates.Save("Vise 150, HAAS VF-2", "G21\r\n(CUTSIGHT MACHINE HAAS VF-2)\r\n(CUTSIGHT VISE Y Z-10 W150 T40)\r\n(CUTSIGHT T1 D10 FL30 SO45)\r\n");
         SettingsTemplates.Save("Plate on clamps", "G21\r\n(CUTSIGHT CLAMP X-30 Y10 Z-20 X10 Y35 Z15)\r\n");
-        foreach (var (name, popup) in new[] { ("settings", SettingsPopup), ("stock", StockPopup), ("fixture", FixturePopup), ("machine", SetupPopup), ("machines", MachinePopup), ("dxf", DxfPopup), ("templates", TemplatePopup) })
+        foreach (var (name, popup) in new[] { ("settings", SettingsPopup), ("stock", StockPopup), ("fixture", FixturePopup), ("dxf", DxfPopup), ("templates", TemplatePopup) })
         {
             popup.IsOpen = true;
             await Save((FrameworkElement)popup.Child, "card-" + name);
@@ -79,6 +80,8 @@ public partial class ViewerControl
             }
             popup.IsOpen = false;
         }
+        await TryToolCard(Save);
+        await TryMachines(Save);
         // The longest texts of an update, and a download half way.
         _update = new Release("", new Version(9, 9, 9), "", DateTimeOffset.Now, "", []);
         Fail("The folder of CutSight cannot be written without administrator rights. Download the version from its page and copy it there.");
@@ -109,7 +112,7 @@ public partial class ViewerControl
             await Save(EditCard, "edit-" + tool.ToString().ToLowerInvariant());
         }
         EditCard.Close();
-        if (_stock is not null && _path is { } own && _text is { } text)
+        if (_stock is not null && !_toolpath.IsTurning && _path is { } own && _text is { } text)
         {
             // Against a version of itself that cut higher and slower.
             CompareWithProgram(own, Regex.Replace(Regex.Replace(text, @"(?<=\bF)(\d+)", m => (int.Parse(m.Value) + 1).ToString()), @"(?<=Z-)[1-9]", "1"), "another version");
@@ -226,16 +229,32 @@ public partial class ViewerControl
         await Read();
         var (stock, wire) = (_stock ?? throw new InvalidOperationException("there is no stock to write"), _toolpath.IsWireEdm);
         StockPopup.IsOpen = true;
-        StockManualRadio.IsChecked = true;
-        FillStockFields(new StockBox(stock.Min, stock.Max + new Core.Geometry.Vec3(1, 2, 0.5)));
+        bool lathe = _toolpath.IsTurning;
+        if (lathe)
+        {
+            await Task.Delay(300);
+            StockRoundRadio.IsChecked = true;
+            StockRoundBore.Text = "4";
+            await File.WriteAllBytesAsync(Path.Combine(folder, "card-bar.png"), Png(PictureOf((FrameworkElement)StockPopup.Child)));
+        }
+        else
+        {
+            StockManualRadio.IsChecked = true;
+            FillStockFields(new StockBox(stock.Min, stock.Max + new Core.Geometry.Vec3(1, 2, 0.5)));
+        }
         StockApply_Click(this, new RoutedEventArgs());
         await Read();
         if (_toolpath.Settings?.Stock is null || StockIsManual)
             throw new InvalidOperationException("the stock is not in the program");
-        SetupPopup.IsOpen = true;
+        if (lathe)
+        {
+            await TryLatheTool(folder, copy, Read);
+            return;
+        }
+        OpenShop(ShopPage.Setup);
         await Task.Delay(300);
-        WorkX55.Text = "150";
-        SetupApply_Click(this, new RoutedEventArgs());
+        SetupCard.WorkX55.Text = "150";
+        SetupCard.Apply_Click(this, new RoutedEventArgs());
         await Read();
         if (!wire)
         {
@@ -248,13 +267,10 @@ public partial class ViewerControl
             if (OperationsList.Items.Count > 0)
             {
                 OperationEdit_Click(new Button { Tag = OperationsList.Items[0] }, new RoutedEventArgs());
-                ToolPopup.IsOpen = false; // that button is in no window: at the list instead
-                ToolPopup.PlacementTarget = OperationsList;
-                ToolPopup.IsOpen = true;
                 await Task.Delay(500);
-                ToolEditStickOut.Text = "55";
-                await File.WriteAllBytesAsync(Path.Combine(folder, "card-tool.png"), Png(PictureOf((FrameworkElement)ToolPopup.Child)));
-                ToolEditSave_Click(this, new RoutedEventArgs());
+                ToolCard.StickOutBox.Text = "55";
+                await File.WriteAllBytesAsync(Path.Combine(folder, "card-tool.png"), Png(PictureOf(_shop)));
+                ToolCard.Use_Click(this, new RoutedEventArgs());
                 await Read();
             }
         }
@@ -271,9 +287,144 @@ public partial class ViewerControl
         async Task Read()
         {
             await Task.Delay(200);
-            for (int i = 0; i < 100 && (_parseCancel is not null || (_stock is not null && _finalStock is null)); i++)
+            for (int i = 0; i < 100 && (_parseCancel is not null || StockIsPending); i++)
                 await Task.Delay(100);
         }
+    }
+
+    /// <summary>
+    /// The card of the tools with every tool that it offers: each is read, drawn and written as the same text. One is saved by name, found again and
+    /// taken out, and one of another kind cannot be used in this program.
+    /// </summary>
+    private async Task TryToolCard(Func<FrameworkElement, string, Task> save)
+    {
+        static void Check(bool good, string what)
+        {
+            if (!good)
+                throw new InvalidOperationException("the tools: " + what);
+        }
+
+        var program = SavedTool.UseOf(_toolpath);
+        ToolsButton_Click(this, new RoutedEventArgs());
+        Check(_shopWindow is not null && ToolsButton.IsChecked == true, "their window is not open");
+        await Task.Delay(300);
+        await save(_shop, "card-tools");
+        foreach (var (use, radio) in new[] { (ToolUse.Milling, ToolCard.MillRadio), (ToolUse.Turning, ToolCard.TurnRadio), (ToolUse.Wire, ToolCard.WireRadio) })
+        {
+            radio.IsChecked = true;
+            ToolCard.Use_Chosen(radio, new RoutedEventArgs());
+            foreach (var item in ToolCard.ToolList.Items.OfType<ToolCard.Item>().Where(i => i is { IsTool: true, InProgram: null }).ToList())
+            {
+                ToolCard.ToolList.SelectedItem = item;
+                Check(ToolCard.CodeBox.Text.Length > 0 && ToolCard.Drawing.Children.Count > 0, $"{item.Text} is not shown");
+                Check(ToolCard.UseButton.IsEnabled == SavedTool.Fits(item.Tool!, use, program), $"{item.Text} in a program for {program}");
+                string text = ToolCard.CodeBox.Text;
+                ToolCard.CodeBox.Text = "";
+                ToolCard.CodeBox.Text = text;
+                Check(ToolCard.CodeBox.Text == text && ToolCard.ErrorText.Visibility != Visibility.Visible, $"{text} is not read again");
+            }
+            if (program == ToolUse.Turning && use == ToolUse.Turning)
+            {
+                foreach (var (name, text) in new[] { ("bar", "DCMT11T304 A20S-SDUCR11 SO60"), ("facing", "CNMG120408 PCKNR2525M12"), ("groove", "GROOVE W3 R0.2 SH20 SO15"), ("thread", "THREAD 60DEG SH20"), ("drill", "D8.5 DRILL") })
+                {
+                    ToolCard.CodeBox.Text = text;
+                    await save(_shop, "card-tools-" + name);
+                }
+            }
+            else if (use != program)
+            {
+                await save(_shop, "card-tools-other-" + use.ToString().ToLowerInvariant());
+            }
+        }
+        int before = ToolCard.ToolList.Items.Count;
+        ToolCard.NameBox.Text = "Wire of the shop";
+        ToolCard.WireBox.Text = "0.33";
+        ToolCard.Save_Click(this, new RoutedEventArgs());
+        Check(ToolCard.ToolList.SelectedItem is ToolCard.Item { Name: "Wire of the shop" } && ToolLibrary.Load().Any(t => t.Text.StartsWith("D0.33", StringComparison.Ordinal) || t.Inch), "the saved one is not in the list");
+        await save(_shop, "card-tools-saved");
+        ToolCard.Delete_Click(this, new RoutedEventArgs());
+        Check(ToolCard.ToolList.Items.Count == before && ToolLibrary.Load().Count == 0, "the deleted one is still there");
+    }
+
+    /// <summary>The machines of each kind and the setup, on their pages of the same window: every template is used once, and what is typed stays when the program is read again.</summary>
+    private async Task TryMachines(Func<FrameworkElement, string, Task> save)
+    {
+        static void Check(bool good, string what)
+        {
+            if (!good)
+                throw new InvalidOperationException("the machines: " + what);
+        }
+
+        var program = SavedTool.UseOf(_toolpath);
+        bool writes = _settings.WriteInProgram;
+        _settings.WriteInProgram = false; // this is the program itself, not a copy
+        MachinesButton_Click(this, new RoutedEventArgs());
+        Check(_shop.Page == ShopPage.Machines && MachinesButton.IsChecked == true && ToolsButton.IsChecked != true, "their page is not open");
+        await save(_shop, "card-machines");
+        foreach (var use in new[] { ToolUse.Milling, ToolUse.Turning, ToolUse.Wire })
+        {
+            foreach (var template in Core.Machines.MachineTemplates.All.Where(m => m.Use == use).Take(3))
+            {
+                UseMachine(use, template.Name);
+                ShowMachines(use);
+                Check(MachineCard.NameBox.Text == template.Name, $"{template.Name} is not shown");
+                MachineCard.Use_Click(this, new RoutedEventArgs());
+                Check(Chosen(use) == template && _settings.Machines is null or [], $"{template.Name} is not the same after its card");
+                await Wait();
+            }
+            if (use == program)
+                Check(_toolpath.Machine?.Use == use, "the program is not checked against its machine");
+            ShowMachines(use);
+            await save(_shop, "card-machines-" + use.ToString().ToLowerInvariant());
+        }
+        ShowMachines(program);
+        MachineCard.NameBox.Text = "Machine of the shop";
+        Reload();
+        await Wait();
+        Check(MachineCard.NameBox.Text == "Machine of the shop", "a name that was typed is gone when the program is read again");
+        MachineCard.Use_Click(this, new RoutedEventArgs());
+        await Wait();
+        Check(_settings.Machines is [{ Name: "Machine of the shop" }] && _toolpath.Machine?.Name == "Machine of the shop", "a machine is not saved by its name");
+        await save(_shop, "card-machines-saved");
+        MachineCard.Delete_Click(this, new RoutedEventArgs());
+        await Wait();
+        Check(_settings.Machines is null or [] && _toolpath.Machine is null, "the deleted one is still there");
+        OpenShop(ShopPage.Setup);
+        await save(_shop, "card-machine");
+        MachinesButton_Click(this, new RoutedEventArgs()); // the page of this button is open: it closes the window
+        Check(_shopWindow is null && MachinesButton.IsChecked != true, "the window does not close");
+        _settings.WriteInProgram = writes;
+
+        async Task Wait()
+        {
+            await Task.Delay(100);
+            for (int i = 0; i < 100 && _parseCancel is not null; i++)
+                await Task.Delay(50);
+        }
+    }
+
+    /// <summary>The tool of an operation of a lathe, changed in its card and read again from the program.</summary>
+    private async Task TryLatheTool(string folder, string copy, Func<Task> read)
+    {
+        FixturePopup.IsOpen = true;
+        await Task.Delay(300);
+        (FixtureCard.ChuckCheck.IsChecked, FixtureCard.ChuckFaceBox.Text, FixtureCard.TailCheck.IsChecked) = (true, "-90", true);
+        await File.WriteAllBytesAsync(Path.Combine(folder, "card-chuck.png"), Png(PictureOf((FrameworkElement)FixturePopup.Child)));
+        FixtureCard.Apply_Click(this, new RoutedEventArgs());
+        await read();
+        OperationEdit_Click(new Button { Tag = OperationsList.Items[0] }, new RoutedEventArgs());
+        await Task.Delay(500);
+        ToolCard.CodeBox.Text = "DNMG150608 DDJNR2525M15";
+        await File.WriteAllBytesAsync(Path.Combine(folder, "card-tool.png"), Png(PictureOf(_shop)));
+        ToolCard.Use_Click(this, new RoutedEventArgs());
+        await read();
+        string text = await File.ReadAllTextAsync(copy);
+        foreach (string setting in new[] { "STOCK D50 B4", "DNMG150608 DDJNR2525M15", "CHUCK D160 Z-90", "TAILSTOCK D60" })
+        {
+            if (!text.Contains(setting, StringComparison.Ordinal))
+                throw new InvalidOperationException($"{setting} is not in the program");
+        }
+        await File.WriteAllBytesAsync(Path.Combine(folder, "viewer-comments.png"), Png(PictureOf(this)));
     }
 
     /// <summary>

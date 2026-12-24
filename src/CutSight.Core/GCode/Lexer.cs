@@ -6,8 +6,8 @@ namespace CutSight.Core.GCode;
 /// <summary>Splits one line of G-code into address words and comments.</summary>
 public static class Lexer
 {
-    /// <summary>The letters of the words ,C (chamfer) and ,R (corner round) of Fanuc and Haas: not the axis C, nor R.</summary>
-    public const char CommaC = 'c', CommaR = 'r';
+    /// <summary>The letters of the words ,C (chamfer), ,R (corner round) and, on a lathe, ,A (angle of a line): not the axes C and A, nor R.</summary>
+    public const char CommaC = 'c', CommaR = 'r', CommaA = 'a';
 
     /// <summary>With more errors than this on a line, it is text and not a block with a slip in it.</summary>
     private const int MostErrorsInABlock = 2;
@@ -165,7 +165,7 @@ public static class Lexer
                 int j = i + 1;
                 SkipSpaces(text, ref j);
                 char next = j < text.Length ? char.ToUpperInvariant(text[j]) : ' ';
-                if (next is 'C' or 'R')
+                if (next is 'C' or 'R' or 'A')
                 {
                     j++;
                     SkipSpaces(text, ref j);
@@ -176,7 +176,7 @@ public static class Lexer
                             var parser = new MacroParser(text, j);
                             var expression = parser.ParseAddressValue();
                             i = parser.Position;
-                            block.Words.Add(new Word(next == 'C' ? CommaC : CommaR, 0, true, column, expression));
+                            block.Words.Add(new Word(char.ToLowerInvariant(next), 0, true, column, expression));
                         }
                         catch (FormatException ex)
                         {
@@ -185,7 +185,7 @@ public static class Lexer
                         continue;
                     }
                     if (TryReadNumber(text, ref j, out double size, out bool point) && double.IsFinite(size))
-                        block.Words.Add(new Word(next == 'C' ? CommaC : CommaR, size, point, column));
+                        block.Words.Add(new Word(char.ToLowerInvariant(next), size, point, column));
                     else
                         diagnostics.Add(new Diagnostic(line, DiagnosticSeverity.Error, $"',{next}' has no value."));
                     i = Math.Max(j, i + 1);

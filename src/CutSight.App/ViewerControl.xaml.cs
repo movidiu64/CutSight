@@ -78,13 +78,13 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
         CloseOnSecondClick(EditMenuButton, EditMenuButton.ContextMenu);
         CloseOnSecondClick(DisplayMenuButton, DisplayMenuButton.ContextMenu);
         CloseOnSecondClick(StockSetupButton, StockPopup);
-        CloseOnSecondClick(ControlMenuButton, SetupPopup);
-        CloseOnSecondClick(ControlMenuButton, MachinePopup);
         CloseOnSecondClick(ControlMenuButton, ControlMenuButton.ContextMenu);
         CloseOnSecondClick(CompareButton, _compareMenu);
         CloseOnSecondClick(SettingsButton, SettingsPopup);
         SetUpSettings();
         SetUpMachines();
+        SetUpTools();
+        SetUpShop();
         SetUpFixture();
         SetUpComments();
         if (!settings.Temporary)
@@ -153,6 +153,7 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
             _saveTimer.Stop();
             SaveSettings();
         }
+        _shopWindow?.Close();
         await EndUpdate();
         await EndRemote();
         await _bridge.DisposeAsync();
@@ -583,318 +584,6 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
         return string.Join(Environment.NewLine, lines);
     }
 
-    // ---------------------------------------------------------------- work offsets
-
-    private IEnumerable<(int Code, TextBox X, TextBox Y, TextBox Z)> WorkFields() =>
-        Enumerable.Range(54, 6).Select(code => (code,
-            (TextBox)FindName($"WorkX{code}"), (TextBox)FindName($"WorkY{code}"), (TextBox)FindName($"WorkZ{code}")));
-
-    private void Setup_Opened(object? sender, EventArgs e)
-    {
-        SetupError.Visibility = Visibility.Collapsed;
-        var table = new Dictionary<int, double[]>(_settings.WorkOffsets ?? new());
-        var own = WritesInProgram ? _toolpath.Settings : null; // what the program sets is changed there
-        foreach (var (code, offset) in own?.WorkOffsets ?? new Dictionary<int, Vec3>())
-            table[code] = [offset.X, offset.Y, offset.Z];
-        string F(double v) => v.ToString("0.####", CultureInfo.InvariantCulture);
-        foreach (var (code, x, y, z) in WorkFields())
-        {
-            bool known = table.TryGetValue(code, out var v) && v is { Length: 3 };
-            x.Text = known ? F(v![0]) : "";
-            y.Text = known ? F(v![1]) : "";
-            z.Text = known ? F(v![2]) : "";
-        }
-        WireDiameterBox.Text = (own?.WireDiameter ?? _settings.WireDiameter) is double diameter ? F(diameter) : "";
-        WireGapBox.Text = F(own?.WireGap ?? _settings.WireGap);
-        WireFeedBox.Text = F(own?.WireFeed ?? _settings.WireFeedRate);
-        WireAverageCheck.IsChecked = own?.WireFeed is not null || !_settings.WireFeedPerPass;
-        var rates = new Dictionary<string, double>(_settings.WireRates ?? []);
-        foreach (var (condition, rate) in own?.WireRates ?? new Dictionary<string, double>())
-            rates[condition] = rate;
-        WireRatesBox.Text = WireRates.Format(rates);
-        CornersStraightRadio.IsChecked = _settings.StraightOutsideCorners;
-        CornersArcRadio.IsChecked = !_settings.StraightOutsideCorners;
-        HaasDiameterCheck.IsChecked = _settings.HaasDiameterOffsets;
-        _setupShown = SetupTexts();
-    }
-
-    /// <summary>What the fields showed when the card opened: only what is changed goes into the program.</summary>
-    private Dictionary<string, string> _setupShown = [];
-
-    private Dictionary<string, string> SetupTexts()
-    {
-        var texts = WorkFields().ToDictionary(f => SettingsComments.OffsetKey(f.Code), f => $"{f.X.Text}|{f.Y.Text}|{f.Z.Text}");
-        texts["diameter"] = WireDiameterBox.Text;
-        texts["gap"] = WireGapBox.Text;
-        texts["feed"] = $"{WireFeedBox.Text}|{WireAverageCheck.IsChecked}";
-        texts[SettingsComments.Rate] = WireRatesBox.Text;
-        return texts;
-    }
-
-    /// <summary>
-    /// The changed fields as comments of the program. A field that is emptied goes from the viewer's settings too, or its
-    /// value there would come back. False when nothing was written.
-    /// </summary>
-    private bool WriteSetup(Dictionary<int, double[]> offsets, double? diameter, double gap, double feed, IReadOnlyDictionary<string, double> rates)
-    {
-        bool inch = _toolpath.InchUnits;
-        var now = SetupTexts();
-        bool Changed(string name) => now[name] != _setupShown.GetValueOrDefault(name);
-        var (keys, texts) = (new List<string>(), new List<SettingText>());
-        foreach (var (code, _, _, _) in WorkFields().Where(f => Changed(SettingsComments.OffsetKey(f.Code))))
-        {
-            keys.Add(SettingsComments.OffsetKey(code));
-            if (offsets.TryGetValue(code, out var v))
-                texts.Add(SettingsComments.For(code, new Vec3(v[0], v[1], v[2]), inch));
-            else
-                _settings.WorkOffsets?.Remove(code);
-        }
-        var own = _toolpath.Settings;
-        var (d, g, f) = (own?.WireDiameter, own?.WireGap, own?.WireFeed);
-        if (Changed("diameter") || Changed("gap"))
-        {
-            (d, g) = (diameter, diameter is null ? null : gap);
-            if (diameter is null)
-                (_settings.WireDiameter, _settings.WireGap) = (null, 0);
-        }
-        if (Changed("feed"))
-        {
-            f = WireAverageCheck.IsChecked == true ? feed : null;
-            if (f is null) // a speed of each pass has no comment
-                (_settings.WireFeedRate, _settings.WireFeedPerPass) = (feed, true);
-        }
-        if (Changed("diameter") || Changed("gap") || Changed("feed"))
-        {
-            keys.Add(SettingsComments.Wire);
-            if (SettingsComments.ForWire(d, g, own?.PartHeight, f, inch) is { } wire)
-                texts.Add(wire);
-        }
-        if (Changed(SettingsComments.Rate))
-        {
-            keys.Add(SettingsComments.Rate);
-            if (SettingsComments.For(rates, inch) is { } known)
-                texts.Add(known);
-            else
-                _settings.WireRates = null;
-        }
-        return WriteSettings(texts, [.. keys]);
-    }
-
-    private void SetupItem_Click(object sender, RoutedEventArgs e) => OpenFromMenu(SetupPopup);
-
-    private void SetupClear_Click(object sender, RoutedEventArgs e)
-    {
-        foreach (var (_, x, y, z) in WorkFields())
-            x.Text = y.Text = z.Text = "";
-        WireDiameterBox.Text = "";
-        WireGapBox.Text = "0";
-        WireFeedBox.Text = "3";
-        WireAverageCheck.IsChecked = true;
-        WireRatesBox.Text = "";
-    }
-
-    private void SetupApply_Click(object sender, RoutedEventArgs e)
-    {
-        var table = new Dictionary<int, double[]>();
-        foreach (var (code, x, y, z) in WorkFields())
-        {
-            var boxes = new[] { x, y, z };
-            if (boxes.All(b => string.IsNullOrWhiteSpace(b.Text)))
-                continue; // not set
-            var values = new double[3];
-            for (int k = 0; k < 3; k++)
-            {
-                string text = boxes[k].Text.Trim().Replace(',', '.');
-                if (text.Length == 0)
-                    text = "0";
-                if (!double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out values[k]) || !double.IsFinite(values[k]))
-                {
-                    SetupError.Text = T($"G{code}: every value must be a number.");
-                    SetupError.Visibility = Visibility.Visible;
-                    return;
-                }
-            }
-            table[code] = values;
-        }
-        static bool ReadWire(TextBox box, out double value) =>
-            double.TryParse(box.Text.Trim().Replace(',', '.'), NumberStyles.Float, CultureInfo.InvariantCulture, out value)
-            && double.IsFinite(value);
-
-        bool automatic = string.IsNullOrWhiteSpace(WireDiameterBox.Text);
-        double diameter = 0;
-        if ((!automatic && (!ReadWire(WireDiameterBox, out diameter) || diameter <= 0))
-            || !ReadWire(WireGapBox, out double gap) || gap < 0 || (automatic && gap != 0)
-            || !ReadWire(WireFeedBox, out double rate) || rate <= 0)
-        {
-            SetupError.Text = T("Enter positive diameter and feed, with a non-negative gap. For automatic diameter use gap 0.");
-            SetupError.Visibility = Visibility.Visible;
-            return;
-        }
-        if (WireRates.Parse(WireRatesBox.Text) is not { } rates)
-        {
-            SetupError.Text = T("Known speeds: write P and the number of passes, or a condition, each with its feed, e.g. P3 F2  C001 F2.5.");
-            SetupError.Visibility = Visibility.Visible;
-            return;
-        }
-        _settings.StraightOutsideCorners = CornersStraightRadio.IsChecked == true;
-        _settings.HaasDiameterOffsets = HaasDiameterCheck.IsChecked == true;
-        SetupPopup.IsOpen = false;
-        bool written = false;
-        if (WritesInProgram)
-        {
-            written = WriteSetup(table, automatic ? null : diameter, gap, rate, rates);
-        }
-        else
-        {
-            _settings.WireFeedPerPass = WireAverageCheck.IsChecked != true;
-            _settings.WireRates = rates.Count == 0 ? null : new Dictionary<string, double>(rates);
-            _settings.WireDiameter = automatic ? null : diameter;
-            _settings.WireGap = gap;
-            _settings.WireFeedRate = rate;
-            _settings.WorkOffsets = table;
-        }
-        _settings.Save();
-        if (!written)
-            Reload();
-    }
-
-    // ---------------------------------------------------------------- tool editor
-
-    private int _editedTool;
-
-    private void OperationEdit_Click(object sender, RoutedEventArgs e)
-    {
-        if (sender is not Button { Tag: OperationRow row } button)
-            return;
-        if (_toolpath.IsWireEdm)
-        {
-            SetupPopup.IsOpen = true;
-            return;
-        }
-        int number = row.Operation.Tool;
-        _editedTool = number;
-        var tool = _toolpath.Tools.GetValueOrDefault(number);
-        bool inTable = InToolTable(number), inComment = _toolpath.Settings?.Tools.ContainsKey(number) == true;
-        tool ??= row.Operation.FirstMove >= 0
-            ? _toolpath.ToolFor(_toolpath.Moves[row.Operation.FirstMove])
-            : ToolDefinition.Default(number, 10);
-
-        ToolEditTitle.Text = number == 0 ? T("Tool 0 (no tool change before these moves)") : $"T{number}";
-        ToolEditSource.Text = inComment ? T($"From the program's CUTSIGHT comment, which wins over the tool table: {tool.Description}")
-            : inTable ? T("From the tool table.")
-            : _toolpath.Tools.ContainsKey(number) ? T($"From the program comment: {tool.Description}")
-            : T($"Assumed Ø{tool.Diameter:0.###} mm flat end mill. Set the actual tool here.");
-        string F(double v) => v.ToString("0.###", CultureInfo.InvariantCulture);
-        ToolEditShape.SelectedIndex = (int)tool.Shape;
-        ToolEditDiameter.Text = F(tool.Diameter);
-        ToolEditCorner.Text = F(tool.Shape == ToolShape.Ball ? tool.Diameter / 2 : tool.CornerRadius);
-        ToolEditAngle.Text = F(tool.Shape == ToolShape.Drill ? tool.EffectivePointAngle : ToolDefinition.DefaultDrillAngle);
-        ToolEditFlute.Text = F(tool.FluteLength);
-        ToolEditStickOut.Text = F(tool.StickOut);
-        ToolEditHolder.Text = tool.Holder?.ToString() ?? "";
-        ToolEditReset.Visibility = inTable || (inComment && WritesInProgram) ? Visibility.Visible : Visibility.Collapsed;
-        ToolEditReset.Content = inTable ? T("Use the program's") : T("Remove the comment");
-        ToolEditReset.ToolTip = inTable ? T("Remove this tool from the tool table") : T("Take the CUTSIGHT comment of this tool out of the program");
-        ToolEditError.Visibility = Visibility.Collapsed;
-        UpdateToolEditFields();
-
-        ToolPopup.PlacementTarget = button;
-        ToolPopup.IsOpen = true;
-        ToolEditDiameter.Focus();
-        ToolEditDiameter.SelectAll();
-    }
-
-    /// <summary>Whether a tool is the one of the tool table: a CUTSIGHT comment of the program wins over it.</summary>
-    private bool InToolTable(int number) => _toolTable.Contains(number) && _toolpath.Settings?.Tools.ContainsKey(number) != true;
-
-    private void ToolEditShape_Changed(object sender, SelectionChangedEventArgs e) => UpdateToolEditFields();
-
-    private void UpdateToolEditFields()
-    {
-        if (ToolEditCorner is null)
-            return; // during InitializeComponent
-        var shape = (ToolShape)Math.Max(ToolEditShape.SelectedIndex, 0);
-        ToolEditCorner.IsEnabled = shape == ToolShape.Bull;
-        ToolEditAngle.IsEnabled = shape == ToolShape.Drill;
-    }
-
-    private void ToolEditSave_Click(object sender, RoutedEventArgs e)
-    {
-        static bool Read(TextBox box, out double value) =>
-            double.TryParse(box.Text.Replace(',', '.'), NumberStyles.Float, CultureInfo.InvariantCulture, out value)
-            && double.IsFinite(value); // "NaN" and "Infinity" parse, but are no size
-
-        var shape = (ToolShape)Math.Max(ToolEditShape.SelectedIndex, 0);
-        if (!Read(ToolEditDiameter, out double diameter) || diameter <= 0)
-        {
-            ShowToolError("The diameter must be a number above 0.");
-            return;
-        }
-        Read(ToolEditCorner, out double corner);
-        Read(ToolEditAngle, out double angle);
-        Read(ToolEditFlute, out double flute);
-        Read(ToolEditStickOut, out double stickOut);
-        if (shape == ToolShape.Bull && (corner <= 0 || corner > diameter / 2))
-        {
-            ShowToolError("A bull nose needs a corner radius above 0 and at most half the diameter.");
-            return;
-        }
-        if (shape == ToolShape.Drill && (angle <= 0 || angle >= 180))
-        {
-            ShowToolError("The point angle must be between 0° and 180°.");
-            return;
-        }
-
-        ToolHolder? holder = null;
-        if (!string.IsNullOrWhiteSpace(ToolEditHolder.Text) && (holder = ToolHolder.Parse(ToolEditHolder.Text)) is null)
-        {
-            ShowToolError("A holder is written with a diameter and a length for each step, from the tool up, e.g. D32 L50 D50 L30.");
-            return;
-        }
-
-        string? comment = _toolpath.Tools.GetValueOrDefault(_editedTool)?.Description;
-        var tool = new ToolDefinition(_editedTool, shape, diameter,
-            shape == ToolShape.Bull ? corner : 0, Math.Max(flute, 0), Math.Max(stickOut, 0),
-            comment is "assumed" ? null : comment, shape == ToolShape.Drill ? angle : 0)
-        {
-            Holder = holder,
-        };
-        ToolPopup.IsOpen = false;
-        if (WritesInProgram)
-        {
-            var text = SettingsComments.For(tool, _toolpath.InchUnits);
-            WriteSettings([text], text.Key);
-            return;
-        }
-        _toolTable.Set(tool);
-        Reload();
-    }
-
-    private void ToolEditReset_Click(object sender, RoutedEventArgs e)
-    {
-        ToolPopup.IsOpen = false;
-        if (!InToolTable(_editedTool))
-        {
-            WriteSettings([], $"T{_editedTool}");
-            return;
-        }
-        _toolTable.Remove(_editedTool);
-        Reload();
-    }
-
-    private void ShowToolError(LocalText message)
-    {
-        ToolEditError.Text = message.Local;
-        ToolEditError.Visibility = Visibility.Visible;
-    }
-
-    /// <summary>Runs the current program again, e.g. after a tool changed.</summary>
-    private void Reload()
-    {
-        if (_text is not null)
-            Load(_text, _textPath);
-    }
-
     private string? _textPath;
 
     private void ShowAllOps_Click(object sender, RoutedEventArgs e)
@@ -1040,16 +729,22 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
         _previousMaterial = _material ?? _previousMaterial; // its saved states still hold before the first change
         _material = null;
         _finalStock = null;
+        (_turnedRun, _turnedSimulation) = (null, null);
         ForgetOtherPart();
         _stockMessages = [];
         _stockContacts = [];
         ShowContacts();
-        _stock = StockIsManual ? ManualStock() : AutomaticStock();
+        _stock = StockIsManual ? _toolpath.IsTurning ? ManualBar() : ManualStock() : AutomaticStock();
         RefreshSection();
         if (StockIsManual && _stock is null && StockCheck.IsChecked == true)
             _stockMessages = [new Diagnostic(0, DiagnosticSeverity.Error, "Manual stock unavailable. Check Stock setup. Material removal and stock collisions were not evaluated.")];
         if (StockCheck.IsChecked == true && _stock is not null)
-            RunStock(_toolpath, _stock);
+        {
+            if (_toolpath.IsTurning)
+                RunTurned(_toolpath, _stock);
+            else
+                RunStock(_toolpath, _stock);
+        }
         ShowMessages();
         UpdateStockView();
         if (Clamping.Vise is not null && _stock != _fixtureStock)
@@ -1057,7 +752,7 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
     }
 
     /// <summary>The stock set in the viewer holds, unless the program gives its own in a CUTSIGHT comment.</summary>
-    private bool StockIsManual => _settings.StockManual && _toolpath.Settings?.Stock is null;
+    private bool StockIsManual => (_toolpath.IsTurning ? _settings.StockLathe is not null : _settings.StockManual) && _toolpath.Settings?.Stock is null;
 
     /// <summary>The stock when none is set here; the whole blank of the program when that was asked for this file.</summary>
     private StockBox? AutomaticStock() => StockBox.Automatic(_toolpath, WholeBlank);
@@ -1143,6 +838,8 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
 
     private Diagnostic DescribeCollision(Collision c)
     {
+        if (_toolpath.IsTurning)
+            return DescribeInBar(c);
         var tool = _toolpath.Tools.GetValueOrDefault(c.Tool);
         LocalText lengths = tool is null ? "" : tool.FluteLength > 0 && tool.StickOut > 0
             ? (LocalText)$" (flute length {tool.EffectiveFluteLength:0.#}, stick-out {tool.EffectiveStickOut:0.#} mm; set the real ones with the tool's pencil)"
@@ -1163,6 +860,13 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
     /// <summary>Stock shown: cut up to the tool while simulating, otherwise the finished part.</summary>
     private void UpdateStockView()
     {
+        if (_toolpath.IsTurning)
+        {
+            _renderer.SetStock(null);
+            UpdateTurnedView();
+            return;
+        }
+        _renderer.SetTurned(null, false);
         Heightmap? shown;
         if (StockCheck.IsChecked != true || _stock is null)
         {
@@ -1202,6 +906,24 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
 
     private void StockSetup_Opened(object sender, RoutedEventArgs e)
     {
+        // A lathe has a bar on its axis, and nothing else.
+        bool lathe = _toolpath.IsTurning;
+        foreach (var part in new FrameworkElement[] { StockManualRadio, StockBlockFields, StockStlRadio, StockStlFields, StockQualityRow,
+            StockRoundX, StockRoundY, StockRoundXText, StockRoundYText, StockRoundCentreText })
+            part.Visibility = lathe ? Visibility.Collapsed : Visibility.Visible;
+        StockRoundBore.Visibility = StockRoundBoreText.Visibility = lathe ? Visibility.Visible : Visibility.Collapsed;
+        FixtureSummary.Text = FixtureText() ?? T("none");
+        StockAutoText.Text = lathe ? T("Auto: a bar a little larger than what is cut, estimated from the program")
+            : T("Auto: the blank in the program (BLK FORM, G30 / G31, G99), otherwise around the cuts, top at Z0 or at the highest cut");
+        FixtureButton.Content = lathe ? T("Chuck and tailstock…") : T("Vise and clamps…");
+        if (lathe)
+        {
+            StockWholeCheck.Visibility = StockSetupError.Visibility = Visibility.Collapsed;
+            bool set = StockIsManual || (WritesInProgram && _toolpath.Settings?.Stock is not null);
+            (StockAutoRadio.IsChecked, StockRoundRadio.IsChecked) = (!set, set);
+            FillRoundFields(_stock ?? AutomaticStock());
+            return;
+        }
         StockAutoRadio.IsChecked = !_settings.StockManual;
         bool oversized = StockBox.Fitted(_toolpath) is not null && _path is not null;
         StockWholeCheck.Visibility = oversized ? Visibility.Visible : Visibility.Collapsed;
@@ -1214,7 +936,6 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
         if (WritesInProgram && _toolpath.Settings?.Stock is { } own)
             (own.Shape == StockShape.Cylinder ? StockRoundRadio : StockManualRadio).IsChecked = true;
         StockStlPath.Text = _settings.StockStl ?? "";
-        FixtureSummary.Text = FixtureText() ?? T("none");
         StockSetupError.Visibility = Visibility.Collapsed;
         FillStockQuality();
         var current = _toolpath.Settings?.Stock ?? ManualStock() ?? _stock;
@@ -1257,6 +978,7 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
         StockRoundD.Text = bar is null ? "" : F(bar.Diameter);
         StockRoundZMin.Text = bar is null ? "" : F(bar.Min.Z);
         StockRoundZMax.Text = bar is null ? "" : F(bar.Max.Z);
+        StockRoundBore.Text = F(bar?.Bore ?? 0);
     }
 
     private void StockPopup_Closed(object sender, EventArgs e) => StockSetupButton.IsChecked = false;
@@ -1278,7 +1000,7 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
         FillStockFields(auto);
         FillRoundFields(auto?.AsCylinder());
         if (StockAutoRadio.IsChecked == true)
-            StockManualRadio.IsChecked = true;
+            (_toolpath.IsTurning ? StockRoundRadio : StockManualRadio).IsChecked = true;
     }
 
     private static DateTime WrittenAt(string? path)
@@ -1341,8 +1063,40 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
         return null;
     }
 
+    private void ApplyBar()
+    {
+        StockBox? typed = null;
+        if (StockRoundRadio.IsChecked == true)
+        {
+            if (StockNumbers(StockRoundD, StockRoundBore, StockRoundZMin, StockRoundZMax) is not { } v)
+                return;
+            typed = StockBox.Cylinder(0, 0, v[0], v[2], v[3]) with { Bore = v[1] };
+            if (v[0] <= 0 || !typed.IsValid)
+            {
+                ShowStockError("The diameter must be above 0 and larger than the hole, and Z max above Z min.");
+                return;
+            }
+            if (!WritesInProgram)
+                _settings.StockLathe = v;
+        }
+        else if (!WritesInProgram)
+        {
+            _settings.StockLathe = null;
+        }
+        StockSetupButton.IsChecked = false;
+        StockCheck.IsChecked = true;
+        if (!WritesInProgram || !WriteSettings(typed is not null && SettingsComments.For(typed, _toolpath.InchUnits) is { } text ? [text] : [], SettingsComments.Stock))
+            RecomputeStock();
+        SaveSettings();
+    }
+
     private void StockApply_Click(object sender, RoutedEventArgs e)
     {
+        if (_toolpath.IsTurning)
+        {
+            ApplyBar();
+            return;
+        }
         bool write = WritesInProgram, stl = StockStlRadio.IsChecked == true;
         StockBox? typed = null;
         if (StockManualRadio.IsChecked == true)
@@ -1587,6 +1341,7 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
         UpdateClock();
         if (newFile)
             _fitPending = FitTarget.Toolpath;
+        UseViewOf(toolpath);
 
         FileTitle.Text = path is null ? T("Untitled") : Path.GetFileName(path);
         FileTitle.ToolTip = path;
@@ -1594,6 +1349,7 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
         UpdateOperations();
         UpdateWirePanel();
         UpdateEditCard();
+        RefreshShop();
         // Only now, with the operations and passes of this program: these also tell the editor which lines are the current operation.
         // A caret message can arrive while a new document is being interpreted.
         // Refresh both the highlighted path and the readout from this same result.
@@ -1604,6 +1360,19 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
         if (resume)
             ApplySimulation();
         View.InvalidateVisual();
+    }
+
+    /// <summary>
+    /// A lathe is seen as its operator sees it, straight on the plane of the moves. What only a mill or a wire machine has is off.
+    /// </summary>
+    private void UseViewOf(Toolpath toolpath)
+    {
+        CompareButton.IsEnabled = PieceButton.IsEnabled = !toolpath.IsTurning;
+        if (_camera.Lathe == toolpath.IsTurning)
+            return;
+        SectionButton.IsChecked = toolpath.IsTurning; // a part is seen best with a quarter cut away
+        _camera.Lathe = toolpath.IsTurning;
+        SetView(toolpath.IsTurning ? StandardView.Front : StandardView.Isometric);
     }
 
     private long? _editorRevision;
@@ -1664,7 +1433,7 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
             : StockIsManual ? "set" : StockBox.FromProgram(_toolpath) is null ? "auto" : StockIsFitted ? "around the cuts" : "from the program";
         return (stock.Shape == StockShape.Cylinder ? T($"Stock Ø{size.X:0.###} × {size.Z:0.###} mm ({from})")
                 : T($"Stock {size.X:0.###} × {size.Y:0.###} × {size.Z:0.###} mm ({from})"))
-            + " · " + (_finalStock is null ? T("cutting…") : T($"cell {_finalStock.Cell:0.###} mm"));
+            + (StockIsPending ? " · " + T("cutting…") : _finalStock is null ? "" : " · " + T($"cell {_finalStock.Cell:0.###} mm"));
     }
 
     private static string Describe(Toolpath t, IReadOnlyList<Diagnostic> messages)
@@ -1681,7 +1450,8 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
             T($"{t.LineCount:N0} {t.LineCount:line|lines} · {t.Moves.Count:N0} {t.Moves.Count:move|moves}") + (t.InchUnits ? " · " + T("inch (G20)") : ""),
             T($"Feed {s.FeedLength * k:0.#} {u} · rapid {s.RapidLength * k:0.#} {u}"),
             T($"Estimated time {ToolpathTimeline.FormatDuration(s.EstimatedTime)} (no acceleration)"),
-            t.Bounds.IsEmpty ? T("No motion") : T($"Size X {(size.X * k).ToString(f, c)} · Y {(size.Y * k).ToString(f, c)} · Z {(size.Z * k).ToString(f, c)} {u}"),
+            t.Bounds.IsEmpty ? T("No motion") : t.IsTurning ? T($"Size Ø {(2 * t.Bounds.Max.X * k).ToString(f, c)} · Z {(size.Z * k).ToString(f, c)} {u}")
+                : T($"Size X {(size.X * k).ToString(f, c)} · Y {(size.Y * k).ToString(f, c)} · Z {(size.Z * k).ToString(f, c)} {u}"),
             T($"{errors} {errors:error|errors} · {warnings} {warnings:warning|warnings}"))
             + (DescribeMachine(t) is { } machine ? Environment.NewLine + machine : "");
     }
@@ -1723,11 +1493,10 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
                 ? ""
                 : string.Format(CultureInfo.InvariantCulture, "  {0} R{1} {2}",
                     m.Compensation == CutterCompensation.Left ? "G41" : "G42", L(m.CompensationRadius),
-                    programmed ? T("(programmed contour; the tool runs beside it)") : T("(tool centre)"));
-            string P(Vec3 v) => $"({L(v.X)}, {L(v.Y)}, {L(v.Z)})";
-            double feed = _toolpath.InchUnits ? m.Feed / 25.4 : m.Feed;
+                    programmed ? T("(programmed contour; the tool runs beside it)") : _toolpath.IsTurning ? T("(tool tip)") : T("(tool centre)"));
+            string P(Vec3 v) => _toolpath.IsTurning ? $"(X{L(2 * v.X)}, Z{L(v.Z)})" : $"({L(v.X)}, {L(v.Y)}, {L(v.Z)})";
             string tool = _toolpath.IsWireEdm ? _toolpath.WireRegister(m.Tool) : $"T{m.Tool}";
-            string speed = m.IsRapid ? "" : FormattableString.Invariant($"  F{feed:0.###}");
+            string speed = m.IsRapid ? "" : "  " + (_toolpath.IsTurning ? FeedOf(m) : FormattableString.Invariant($"F{(_toolpath.InchUnits ? m.Feed / 25.4 : m.Feed):0.###}"));
             LocalText kind = m.Kind switch
             {
                 MoveKind.Rapid => "Rapid",
@@ -1743,7 +1512,7 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
                 var (radius, endRadius) = ArcMath.Radii(m);
                 var (u, v, _) = ArcMath.InPlane(m.Center, m);
                 string axes = m.Plane.ToString();
-                string centre = $"{axes[0]}{L(u)} {axes[1]}{L(v)}";
+                string centre = _toolpath.IsTurning ? $"X{L(2 * m.Center.X)} Z{L(m.Center.Z)}" : $"{axes[0]}{L(u)} {axes[1]}{L(v)}";
                 double angle = Math.Abs(ArcMath.Sweep(m)) * 180 / Math.PI;
                 string sweep = angle.ToString("0.###", CultureInfo.InvariantCulture);
                 string geometry = $"{direction} {axes}  R{L(radius)}  Ø{L(2 * radius)}  {sweep}°  {T("Length")} {L(m.Length)} {UnitName}";
@@ -2524,6 +2293,7 @@ internal sealed class OperationRow
             ? $"{wireRegister}  {T("offset")} {(tool.WireOffset is double offset ? (offset * k).ToString(inch ? "0.######" : "0.#####", CultureInfo.InvariantCulture) : "?")}{unit}"
             : tool is null
             ? (operation.Tool == 0 ? T("No tool set") : number)
+            : tool.Turning is { } insert ? $"{number}  {insert.Describe(inch).Local}"
             : string.Format(CultureInfo.InvariantCulture, "{0}  Ø{1}{2} {3}{4}", number, (tool.Diameter * k).ToString(sizeFormat, CultureInfo.InvariantCulture), unit,
                 tool.ShapeName.Local,
                 tool.Shape == ToolShape.Drill ? string.Format(CultureInfo.InvariantCulture, " {0:0.#}°", tool.EffectivePointAngle)

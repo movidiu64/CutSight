@@ -16,7 +16,7 @@ public partial class ViewerControl
     private IReadOnlyList<Contact> _fixtureContacts = [];
 
     /// <summary>The length that decides whether this part of the tool hits is not given for the tool, only assumed.</summary>
-    private static bool IsAssumed(ToolDefinition? tool, ToolPart part) => part switch
+    private static bool IsAssumed(ToolDefinition? tool, ToolPart part) => tool?.Turning is not null ? false : part switch
     {
         ToolPart.Shank => tool is null || tool.FluteLength <= 0,
         ToolPart.Holder => tool is null || tool.StickOut <= 0,

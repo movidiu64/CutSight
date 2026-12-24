@@ -22,7 +22,7 @@ public enum NumberedLines
 public sealed record RenumberOptions(NumberedLines Lines = NumberedLines.All, int Start = 10, int Step = 10, bool Space = true);
 
 /// <summary>
-/// Block numbers (N) written anew, or taken out. Jumps to a number (GOTO, Haas M97, Philips G14 / G29) follow it.
+/// Block numbers (N) written anew, or taken out. Jumps to a number (GOTO, Haas M97, Philips G14 / G29) and the figure of a turning cycle (G71 P Q) follow it.
 /// The numbering starts again at each program of the file. A Klartext program gets its own numbers: 0, 1, 2…
 /// </summary>
 public static class Renumber
@@ -47,6 +47,9 @@ public static class Renumber
     private static readonly Regex PhilipsRepeatTo = new(@"(?<word>N\s*[12]\s*=\s*)(?<to>\d+)", Options);
     private static readonly Regex PhilipsJump = new(@"(?<![A-Z\d])G\s*0*29(?!\d)", Options);
     private static readonly Regex PhilipsJumpTo = new(@"(?<word>(?<![A-Z])N\s*=?\s*)(?<to>\d+)", Options);
+
+    private static readonly Regex Figure = new(@"(?<![A-Z\d])G\s*7[0-3](?![\d.]).*(?<![A-Z])P\s*\d+.*(?<![A-Z])Q\s*\d", Options);
+    private static readonly Regex FigureEnds = new(@"(?<word>(?<![A-Z])[PQ]\s*)(?<to>\d+)", Options);
 
     /// <summary>A line of a header, not a block: Sodick's H001 = +0.150 and C001 = …; LinuxCNC's O-codes.</summary>
     private static readonly Regex HeaderLine = new(@"^\s*(?:[A-Z]\w*\s*=|O)", Options);
@@ -75,7 +78,7 @@ public static class Renumber
             // Where the jumps of this program go.
             var jumps = new List<(int Line, Group To)>();
             for (int i = first; i < last; i++)
-                jumps.AddRange(Jumps(code[i], philips).Select(to => (i, to)));
+                jumps.AddRange(Jumps(code[i], philips, path.IsTurning).Select(to => (i, to)));
             var targets = jumps.Select(j => Number(j.To)).ToHashSet();
 
             var renamed = new Dictionary<int, int>();
@@ -174,8 +177,15 @@ public static class Renumber
         return result;
     }
 
-    private static IEnumerable<Group> Jumps(string code, bool philips)
+    private static IEnumerable<Group> Jumps(string code, bool philips, bool turning)
     {
+        if (turning && Figure.IsMatch(code))
+        {
+            // The first and the last block of the figure that a roughing cycle cuts.
+            foreach (Match m in FigureEnds.Matches(code))
+                yield return m.Groups["to"];
+            yield break;
+        }
         foreach (Match m in Jump.Matches(code))
             yield return m.Groups["to"];
         if (LocalCall.IsMatch(code) || Return.IsMatch(code))

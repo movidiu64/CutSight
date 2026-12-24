@@ -64,16 +64,24 @@ public static class CodeReference
     public static IReadOnlyDictionary<string, LocalText> For(Dialect dialect, bool wire)
     {
         string name = wire ? (dialect.CharmillesWire ? "charmilles-wire" : dialect.FanucWire ? "fanuc-wire" : "sodick-wire") : dialect.HeidenhainCycles ? "heidenhain-iso" : dialect.PhilipsCycles ? "philips-432" : dialect.LinuxCnc ? "linuxcnc"
+            : dialect.Turning ? (dialect.HaasRules == true ? "haas-lathe" : "fanuc-lathe")
             : dialect.HaasRules == false ? "fanuc-mill" : "haas-mill";
         lock (TablesLock)
         {
             if (!Tables.TryGetValue(name, out var table))
             {
                 var built = new Dictionary<string, LocalText>(Common);
-                if (name is "haas-mill" or "fanuc-mill")
+                if (name is "haas-mill" or "fanuc-mill" or "haas-lathe" or "fanuc-lathe")
                 {
                     foreach (var (code, text) in Milling)
                         built[code] = text;
+                }
+                if (name == "haas-lathe")
+                {
+                    // Haas follows Fanuc, but has only G code system A, where G90 and G91 are not the kind of positions.
+                    foreach (var (code, text) in Read("fanuc-lathe").Where(c => c.Key is not ("G77" or "G78" or "G79")))
+                        built[code] = text;
+                    built.Remove("G91");
                 }
                 if (name == "fanuc-mill")
                 {

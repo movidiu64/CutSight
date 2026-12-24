@@ -52,7 +52,7 @@ public sealed record PathMeasureResult(LocalText Title, IReadOnlyList<MeasureVal
 /// <summary>
 /// Measures between picks on the programmed path, exact to the program's digits. Relations between
 /// elements (distances to a line, between circles, intersections) are taken seen from above (XY);
-/// arcs in G18 / G19 take part through their centre.
+/// arcs in G18 / G19 take part through their centre. On a lathe they are taken in its own plane (<see cref="LatheMeasure"/>).
 /// </summary>
 public static class PathMeasure
 {
@@ -61,6 +61,8 @@ public static class PathMeasure
     public static PathMeasureResult Of(PathPick pick)
     {
         var m = pick.Move;
+        if (LatheMeasure.Is(m))
+            return LatheMeasure.Of(pick);
         switch (pick.Kind)
         {
             case PickKind.Line:
@@ -113,6 +115,8 @@ public static class PathMeasure
         // Points first, then lines, then arcs: each pair is handled once.
         if (Rank(a) > Rank(b))
             (a, b) = (b, a);
+        if (LatheMeasure.Is(a.Move) && LatheMeasure.Is(b.Move))
+            return LatheMeasure.Between(a, b);
         return (a.Kind, b.Kind) switch
         {
             (PickKind.Point, PickKind.Point) => PointToPoint(a, b),
@@ -281,6 +285,8 @@ public static class PathMeasure
     /// <summary>The point of a move nearest to a point, seen from above (Z along the move).</summary>
     public static Vec3 ClosestOnElement(Move move, Vec3 p)
     {
+        if (LatheMeasure.Is(move))
+            return LatheMeasure.Back(ClosestOnElement(LatheMeasure.Flat(move), LatheMeasure.Flat(p)));
         if (!move.IsArc)
         {
             double dx = move.End.X - move.Start.X, dy = move.End.Y - move.Start.Y;
@@ -309,6 +315,8 @@ public static class PathMeasure
     /// <summary>Where two moves cross, seen from above (Z from the first). Arcs in G18, G19 or a tilted plane are left out.</summary>
     public static IReadOnlyList<Vec3> Intersections(Move a, Move b)
     {
+        if (LatheMeasure.Is(a) && LatheMeasure.Is(b))
+            return [.. Intersections(LatheMeasure.Flat(a), LatheMeasure.Flat(b)).Select(LatheMeasure.Back)];
         var found = new List<Vec3>();
         bool arcA = a.IsArc, arcB = b.IsArc;
         if ((arcA && !a.IsLevel) || (arcB && !b.IsLevel))

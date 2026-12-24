@@ -136,6 +136,71 @@ public class MachineTests
         Assert.Contains("takes the name", Assert.Single(Warnings(Interpreter.Run("(CUTSIGHT MACHINE)\n" + Plate, options))));
     }
 
+    private static readonly MachineProfile SmallLathe = new() { Name = "Small lathe", Lathe = true, X = new(60), Z = new(110), MaxDiameter = 90, Spindle = 2500, Rapid = 24_000, RapidZ = 30_000 };
+
+    private const string Shaft = "G50 S2000\nT0101 (CNMG120408)\nG97 S1500 M3\nG0 X84. Z2.\nG1 Z-60. F0.2\nG0 X100. Z50.\nM30";
+
+    private static Toolpath Turned(string program, MachineProfile? lathe) =>
+        Interpreter.Run(program, new InterpreterOptions { TurningMachine = lathe, MillingMachine = Small, Machines = MachineTemplates.All });
+
+    [Fact]
+    public void A_lathe_program_is_checked_against_the_lathe()
+    {
+        var path = Turned(Shaft, SmallLathe);
+        Assert.True(path.IsTurning);
+        Assert.Empty(Warnings(path));
+        Assert.Equal("Small lathe", path.Machine!.Name);
+        Assert.Equal((24_000, 30_000), (path.RapidSpeeds.X, path.RapidSpeeds.Z));
+        // X is the way of the slide: from Ø84 to Ø100 it goes 8 mm.
+        Assert.Equal([('X', 8.0), ('Z', 110.0)], MachineCheck.Find(path)!.Axes.Select(a => (a.Axis, a.Needs)));
+        Assert.Null(Turned(Shaft, null).Machine); // never the mill
+    }
+
+    [Fact]
+    public void A_lathe_warns_for_its_travel_its_diameter_and_its_speed()
+    {
+        var warnings = Warnings(Turned(Shaft.Replace("X84.", "X95.").Replace("Z-60.", "Z-80.").Replace("X100.", "X300.").Replace("S1500", "S2800"), SmallLathe));
+        Assert.Equal(4, warnings.Count);
+        Assert.Contains(warnings, w => w.StartsWith("The slide of X needs 102.5 mm (Ø205 ") && w.Contains("travels 60 mm"));
+        Assert.Contains(warnings, w => w.StartsWith("Z needs 130 mm"));
+        Assert.Contains(warnings, w => w == "The program turns at Ø95 mm, but Small lathe turns up to Ø90 mm.");
+        Assert.Contains(warnings, w => w.StartsWith("S2800 is more than the 2500 rpm of Small lathe"));
+    }
+
+    [Fact]
+    public void Each_tool_of_a_turret_is_measured_by_itself()
+    {
+        // The tips are at different places of the turret: one goes far out, the other far in.
+        const string two = "G97 S1000 M3\nT0101\nG0 X100. Z2.\nG1 Z-10. F0.2\nG0 X110.\nT0202\nG0 X0. Z2.\nG1 Z-10. F0.1\nG0 Z2.\nM30";
+        Assert.Equal(5, MachineCheck.Find(Turned(two, SmallLathe))!.Axes[0].Needs, 6);
+    }
+
+    [Fact]
+    public void The_spindle_of_a_lathe_goes_no_faster_than_the_machine()
+    {
+        const string face = "G50 S5000\nT0101\nG96 S200 M3\nG0 X40. Z0.\nG1 X0. F0.2\nM30";
+        double Speed(string program, MachineProfile? lathe) => Turned(program, lathe).Moves[^1] is { Turning: { } t } m ? Lathe.SpindleAt(t, m.SpindleSpeed, 0) : 0;
+        Assert.Equal(5000, Speed(face, null));
+        Assert.Equal(2500, Speed(face, SmallLathe));
+        Assert.Equal(1800, Speed(face.Replace("S5000", "S1800"), SmallLathe));
+        Assert.Equal(2500, Speed(face.Replace("G50 S5000\n", ""), SmallLathe));
+        Assert.Empty(Warnings(Turned(face, SmallLathe))); // the control holds G96 back by itself
+        Assert.Contains(Turned(face.Replace("G50 S5000\n", ""), SmallLathe).Diagnostics, d => d.Message.Contains("For Small lathe that is 2500 rpm."));
+        Assert.True(Turned(face, SmallLathe).Moves[^1].Feed < Turned(face, null).Moves[^1].Feed);
+    }
+
+    [Fact]
+    public void The_control_of_the_lathe_reads_a_program_that_does_not_say_its_own()
+    {
+        Assert.False(Turned(Shaft, SmallLathe).Dialect.HaasRules);
+        var haas = Turned(Shaft, SmallLathe with { Control = "haas-lathe" });
+        Assert.True(haas.Dialect.HaasRules);
+        Assert.Contains(haas.Diagnostics, d => d.Message == "Read as Haas lathe, the control of Small lathe.");
+        // A name in the program chooses it, also when nothing else says that this is for a lathe.
+        var named = Turned("(CUTSIGHT MACHINE HAAS ST-20)\nG0 X84. Z2.\nG1 Z-60. F0.2\nM30", null);
+        Assert.Equal(("Haas ST-20", true, RapidShape.EachAxis), (named.Machine!.Name, named.IsTurning, named.Rapids));
+    }
+
     [Fact]
     public void Every_template_says_where_it_is_from_and_stands_in_the_docs()
     {
@@ -145,7 +210,8 @@ public class MachineTests
         {
             Assert.False(string.IsNullOrWhiteSpace(machine.Source));
             Assert.True(machine.Control is null || ControlCatalog.All.ContainsKey(machine.Control));
-            string travels = $"| {machine.Name} | {machine.X} | {machine.Y} | {machine.Z} |";
+            string travels = machine.Lathe ? $"| {machine.Name} | {machine.X} | {machine.Z} | {machine.MaxDiameter} | {machine.Spindle} |"
+                : $"| {machine.Name} | {machine.X} | {machine.Y} | {machine.Z} |";
             Assert.True(docs.Contains(travels), travels);
         }
     }

@@ -21,7 +21,7 @@ public sealed class ProgramSettings
     internal static readonly Regex Comment = new(
         @"\(\s*CUTSIGHT\b[\s:]*(?<text>[^()]*)\)?|(?:;|\*\s*-)\s*CUTSIGHT\b[\s:]*(?<text>.*)$", Options);
 
-    internal static readonly Regex Entry = new(@"^(?<key>STOCK|VISE|CLAMP|CONTROL|MACHINE|WIRE|GUIDES|RATE|G\s*(?:5[4-9]|154|54\.1)\s*(?:P\s*(?<p>\d+))?|T\s*(?<t>\d+))(?![\w.])\s*[:=]?\s*(?<rest>.*)$", Options);
+    internal static readonly Regex Entry = new(@"^(?<key>STOCK|VISE|CLAMP|CHUCK|TAILSTOCK|CONTROL|MACHINE|WIRE|GUIDES|RATE|G\s*(?:5[4-9]|154|54\.1)\s*(?:P\s*(?<p>\d+))?|T\s*(?<t>\d+))(?![\w.])\s*[:=]?\s*(?<rest>.*)$", Options);
     private static readonly Regex Word = new(@"\G\s*(?<letter>[A-Z])\s*=?\s*(?<value>[+-]?(?:\d+(?:[.,]\d*)?|[.,]\d+))", Options);
 
     private readonly Dictionary<int, Vec3> _workOffsets = [];
@@ -65,9 +65,9 @@ public sealed class ProgramSettings
 
     /// <summary>
     /// Takes the settings out of a program's lines (their comments are emptied, so nothing else reads them), or
-    /// null when there are none. <paramref name="isInch"/> tells the units once the control is known.
+    /// null when there are none. <paramref name="about"/> tells, once the control is known, the units and whether it is a lathe.
     /// </summary>
-    internal static ProgramSettings? Take(string[] lines, Func<ProgramSettings, bool> isInch)
+    internal static ProgramSettings? Take(string[] lines, Func<ProgramSettings, (bool Inch, bool Lathe)> about)
     {
         var found = new List<(int Line, string Text)>();
         for (int i = 0; i < lines.Length; i++)
@@ -90,7 +90,7 @@ public sealed class ProgramSettings
         {
             var entry = Entry.Match(text);
             if (!entry.Success)
-                settings.Refuse(line, text, "it starts with none of STOCK, VISE, CLAMP, T1, G54 … G59, G54.1 P1, WIRE, GUIDES, RATE, MACHINE, CONTROL");
+                settings.Refuse(line, text, "it starts with none of STOCK, VISE, CLAMP, CHUCK, TAILSTOCK, T1, G54 … G59, G54.1 P1, WIRE, GUIDES, RATE, MACHINE, CONTROL");
             else if (entry.Groups["key"].Value.Equals("CONTROL", StringComparison.OrdinalIgnoreCase))
                 settings.ReadControl(line, text, entry.Groups["rest"].Value);
             else if (entry.Groups["key"].Value.Equals("MACHINE", StringComparison.OrdinalIgnoreCase))
@@ -98,7 +98,8 @@ public sealed class ProgramSettings
             else
                 entries.Add((line, text, entry));
         }
-        double scale = isInch(settings) ? 25.4 : 1;
+        (bool inch, settings._lathe) = about(settings);
+        double scale = inch ? 25.4 : 1;
         foreach (var (line, text, entry) in entries)
             settings.Read(line, text, entry, scale);
         return settings;
@@ -109,7 +110,12 @@ public sealed class ProgramSettings
     {
         var profile = MachineProfile.Find(options.Machines, Machine);
         if (profile is not null)
-            options = profile.Wire ? options with { WireEdmMachine = profile } : options with { MillingMachine = profile };
+            options = profile.Use switch
+            {
+                ToolUse.Wire => options with { WireEdmMachine = profile },
+                ToolUse.Turning => options with { TurningMachine = profile },
+                _ => options with { MillingMachine = profile },
+            };
         if ((Control ?? profile?.Control) is { } control && ControlCatalog.All.TryGetValue(control, out var read))
             options = options with { Dialect = read.Dialect, Machine = read.Machine };
         return options with
@@ -182,6 +188,9 @@ public sealed class ProgramSettings
 
     private int _machineLine;
 
+    /// <summary>The tools are those of a lathe.</summary>
+    private bool _lathe;
+
     /// <summary>What to say about the machine that the program names.</summary>
     internal Diagnostic? MachineMessage(InterpreterOptions options)
     {
@@ -189,7 +198,7 @@ public sealed class ProgramSettings
             return null;
         return MachineProfile.Find(options.Machines, Machine) is { } machine
             ? new Diagnostic(_machineLine, DiagnosticSeverity.Info, $"From the {Keyword} comment: the machine is {machine.Name}.", DiagnosticKind.Assumption)
-            : new Diagnostic(_machineLine, DiagnosticSeverity.Warning, $"{Keyword} comment: there is no machine \"{Machine}\". Save it by this name in the viewer (Machines in the menu of the control), or use the name of a template.");
+            : new Diagnostic(_machineLine, DiagnosticSeverity.Warning, $"{Keyword} comment: there is no machine \"{Machine}\". Save it by this name in the viewer (Machines in the bar), or use the name of a template.");
     }
 
     private void Read(int line, string text, Match entry, double scale)
@@ -198,9 +207,11 @@ public sealed class ProgramSettings
         if (entry.Groups["t"].Success)
         {
             if (!int.TryParse(entry.Groups["t"].Value, out int number)
-                || ToolDefinition.FromComment(number, rest.Replace(',', '.'), scale) is not { } tool)
+                || (_lathe ? ToolDefinition.FromTurningComment(number, rest.Replace(',', '.'), scale) : null)
+                    is var turning && (turning ?? ToolDefinition.FromComment(number, rest.Replace(',', '.'), scale)) is not { } tool)
             {
-                Refuse(line, text, "a tool needs at least its diameter, e.g. T1 D10 FL30 SO45 (R = corner radius; BALL, DRILL …)");
+                Refuse(line, text, _lathe ? "a lathe tool needs its insert, e.g. T1 CNMG120408, T2 GROOVE W3 R0.2, T3 THREAD 60DEG or T4 R0.8 TIP3; a drill its diameter, e.g. T5 D8.5 DRILL"
+                    : (LocalText)"a tool needs at least its diameter, e.g. T1 D10 FL30 SO45 (R = corner radius; BALL, DRILL …)");
                 return;
             }
             if (tool.Holder is null && rest.Contains("HOLDER", StringComparison.OrdinalIgnoreCase))
@@ -210,7 +221,7 @@ public sealed class ProgramSettings
             }
             Given(line, $"T{number}");
             _tools[number] = tool;
-            Used(line, tool.Holder is null
+            Used(line, tool.Turning is { } insert ? (LocalText)$"T{number} {insert.Describe(scale > 1)}" : tool.Holder is null
                 ? (LocalText)$"T{number} Ø{tool.Diameter:0.###} mm {tool.ShapeName}"
                 : $"T{number} Ø{tool.Diameter:0.###} mm {tool.ShapeName}, holder {tool.Holder}");
             return;
@@ -246,8 +257,20 @@ public sealed class ProgramSettings
         double? One(char letter) => All(letter) is [var value] ? value : null;
         bool Only(string letters) => words.All(w => letters.Contains(w.Letter));
 
+        if (_lathe ? key is "VISE" or "CLAMP" : key is "CHUCK" or "TAILSTOCK")
+        {
+            Refuse(line, text, _lathe ? "a lathe holds the part in a chuck, e.g. CHUCK D160 Z-70, and at the other end with a centre, e.g. TAILSTOCK D60 Z0 L35"
+                : "only a lathe has one: for a mill there are VISE and CLAMP");
+            return;
+        }
+
         if (key == "STOCK")
         {
+            if (_lathe && One('D') is null)
+            {
+                Refuse(line, text, "a lathe turns a round bar: its diameter and length (D50 L80, face at Z0; or D50 Z-80 Z1), and B for a hole along the axis (D50 B20 Z-80 Z1)");
+                return;
+            }
             if (StockFrom() is not { IsValid: true } stock)
             {
                 Refuse(line, text, "a block needs two corners (X0 Y0 Z-20 X100 Y80 Z0), a round bar its diameter and length (D60 L40, top at Z0; or D60 Z-40 Z0; X Y = centre)");
@@ -255,8 +278,9 @@ public sealed class ProgramSettings
             }
             Given(line, key);
             Stock = stock;
-            Used(line, stock.Shape == StockShape.Cylinder
-                ? (LocalText)$"stock Ø{stock.Diameter:0.###} × {stock.Size.Z:0.###} mm, Z{stock.Min.Z:0.###} to Z{stock.Max.Z:0.###}"
+            Used(line, stock.Bore > 0
+                ? (LocalText)$"stock Ø{stock.Diameter:0.###} × {stock.Size.Z:0.###} mm with a hole Ø{stock.Bore:0.###}, Z{stock.Min.Z:0.###} to Z{stock.Max.Z:0.###}"
+                : stock.Shape == StockShape.Cylinder ? (LocalText)$"stock Ø{stock.Diameter:0.###} × {stock.Size.Z:0.###} mm, Z{stock.Min.Z:0.###} to Z{stock.Max.Z:0.###}"
                 : $"stock {stock.Size.X:0.###} × {stock.Size.Y:0.###} × {stock.Size.Z:0.###} mm, from X{stock.Min.X:0.###} Y{stock.Min.Y:0.###} Z{stock.Min.Z:0.###}");
         }
         else if (key == "CLAMP")
@@ -283,6 +307,31 @@ public sealed class ProgramSettings
             Given(line, key);
             Fixture = Fixture with { Vise = vise };
             Used(line, along ? (LocalText)$"vise along X, top of the jaws Z{top:0.###} mm, {width:0.###} mm wide" : $"vise along Y, top of the jaws Z{top:0.###} mm, {width:0.###} mm wide");
+        }
+        else if (key == "CHUCK")
+        {
+            if (!Only("DZLJ") || words.DistinctBy(w => w.Letter).Count() != words.Count || One('D') is not { } outside || One('Z') is not { } face
+                || new Chuck(outside, face, One('L'), One('J')) is not { IsValid: true } chuck)
+            {
+                Refuse(line, text, "a chuck needs D (its diameter) and Z (the end of its jaws); L is how far the jaws stand out of it and J their diameter, e.g. CHUCK D160 Z-70 L30 J110");
+                return;
+            }
+            Given(line, key);
+            Fixture = Fixture with { Chuck = chuck };
+            Used(line, chuck.JawLength is { } jaws ? (LocalText)$"chuck Ø{outside:0.###} mm, its jaws Ø{chuck.JawDiameter ?? outside:0.###} mm from Z{face - jaws:0.###} to Z{face:0.###} mm"
+                : $"chuck Ø{outside:0.###} mm up to Z{face:0.###} mm");
+        }
+        else if (key == "TAILSTOCK")
+        {
+            if (!Only("DZL") || words.DistinctBy(w => w.Letter).Count() != words.Count || One('D') is not { } body || One('Z') is not { } at || One('L') is not { } length
+                || new Tailstock(at, body, length) is not { IsValid: true } tailstock)
+            {
+                Refuse(line, text, "a tailstock needs Z (the face its centre stands in), D (the diameter of the body behind the point) and L (from the face to that body), e.g. TAILSTOCK D60 Z0 L35");
+                return;
+            }
+            Given(line, key);
+            Fixture = Fixture with { Tailstock = tailstock };
+            Used(line, $"tailstock with its centre at Z{at:0.###} mm, Ø{body:0.###} mm from {length:0.###} mm behind it");
         }
         else if (key == "WIRE")
         {
@@ -343,7 +392,7 @@ public sealed class ProgramSettings
             double[] x = All('X'), y = All('Y'), z = All('Z');
             if (One('D') is double diameter)
             {
-                if (!Only("DLXYZ") || x.Length > 1 || y.Length > 1 || diameter <= 0)
+                if (!Only(_lathe && key == "STOCK" ? "DBLZ" : "DLXYZ") || x.Length > 1 || y.Length > 1 || diameter <= 0)
                     return null;
                 var (bottom, top) = (z, One('L')) switch
                 {
@@ -352,7 +401,7 @@ public sealed class ProgramSettings
                     ([var a], double length) => (a - length, a), // Z is the top
                     _ => (0.0, 0.0),
                 };
-                return StockBox.Cylinder(One('X') ?? 0, One('Y') ?? 0, diameter, bottom, top);
+                return StockBox.Cylinder(One('X') ?? 0, One('Y') ?? 0, diameter, bottom, top) with { Bore = One('B') ?? 0 };
             }
             if (!Only("XYZ") || x.Length != 2 || y.Length != 2 || z.Length != 2)
                 return null;

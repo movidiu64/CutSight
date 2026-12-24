@@ -42,6 +42,8 @@ public static class OriginShift
         // The start is moved too, away from any place of the program: a first move to X0 Y0 is then a move in both.
         var start = new Vec3(-1234.5, -2345.6, 987.6);
         var path = ProgramEdit.Read(before, (options ?? new InterpreterOptions()) with { InitialPosition = start });
+        if (path.IsTurning)
+            return ProgramEdit.Refuse(program, ProgramEdit.NotForLathes);
         string[] after = [.. before];
         var edited = new Dictionary<int, HashSet<char>>();
         var notes = new List<EditNote>();

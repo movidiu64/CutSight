@@ -55,6 +55,9 @@ public sealed record CheckInput
     /// <summary>The finished run of the stock; null when there is none (yet).</summary>
     public StockRun? Stock { get; init; }
 
+    /// <summary>The same for a lathe.</summary>
+    public TurnedRun? Turned { get; init; }
+
     /// <summary>The run is on its way.</summary>
     public bool StockRunning { get; init; }
 
@@ -98,6 +101,16 @@ public static class ProgramChecks
             // A wire cuts right through, so that the size of the stock does not matter.
             checks.Add(InStock("Rapid moves through the stock", toolpath, run, input, r => Rapids(r, input with { StockEstimated = false })));
         }
+        else if (toolpath.IsTurning)
+        {
+            checks.Add(Tools(toolpath));
+            var turned = ReferenceEquals(input.Turned?.Toolpath, toolpath) ? input.Turned : null;
+            checks.Add(InBar("Rapid moves through the stock", turned, input, r => Turned(r, CollisionKind.Rapid) ?? Estimated(input, "no contact, in a straight line or with each axis at its own speed")));
+            checks.Add(InBar("Back edge of the insert against the contour", turned, input, BackEdge));
+            checks.Add(InBar("Shanks, bars and holders against the stock", turned, input, r => TurnedReach(r, input)));
+            checks.Add(Fixture(toolpath, input));
+            checks.Add(InBar("Spindle turning (M03, S)", turned, input, r => Spindle(toolpath, TurningCheck.Spindle(r))));
+        }
         else
         {
             checks.Add(Tools(toolpath));
@@ -128,7 +141,8 @@ public static class ProgramChecks
     private static ProgramCheck Tools(Toolpath toolpath)
     {
         LocalText name = "Tool sizes";
-        var unknown = toolpath.Moves.Where(m => !m.IsRapid && !m.NotCutting && !toolpath.Tools.ContainsKey(m.Tool)).DistinctBy(m => m.Tool).ToList();
+        var unknown = toolpath.Moves.Where(m => !m.IsRapid && !m.NotCutting && (toolpath.Tools.GetValueOrDefault(m.Tool) is not { } known || (toolpath.IsTurning && known is { Description: "assumed" } or { Turning.ShapeUnknown: true })))
+            .DistinctBy(m => m.Tool).ToList();
         return unknown.Count == 0 ? new(name, CheckState.InOrder)
             : new(name, new Finding(CheckState.Limited, unknown is [{ Tool: 0 }] ? "not given in the program, assumed" : (LocalText)$"not given for {Numbers(unknown.Select(m => m.Tool))}, assumed", unknown.Select(m => m.Line)));
     }
@@ -139,6 +153,45 @@ public static class ProgramChecks
         if (run is null)
             return input.StockRunning ? new(name, CheckState.Running) : new(name, CheckState.NotChecked, "the stock is off or not set");
         return new(name, check(run));
+    }
+
+    /// <summary>The same for the bar of a lathe.</summary>
+    private static ProgramCheck InBar(LocalText name, TurnedRun? run, CheckInput input, Func<TurnedRun, Finding> check) =>
+        run is not null ? new(name, check(run)) : input.StockRunning ? new(name, CheckState.Running) : new(name, CheckState.NotChecked, "the stock is off or not set");
+
+    private static Finding? Turned(TurnedRun run, CollisionKind kind)
+    {
+        var hits = run.Collisions.Where(c => c.Kind == kind).ToList();
+        if (hits.Count > 0 && hits.TrueForAll(c => c.IfEachAxis))
+            return new Finding(CheckState.Warning, "contact if each axis rapids at its own speed", hits.Select(c => c.Line));
+        hits.RemoveAll(c => c.IfEachAxis);
+        return hits.Count == 0 ? null : Problem(hits.Exists(c => kind == CollisionKind.Rapid || SizeKnown(run.Toolpath, c.Tool)), hits.Select(c => c.Line));
+    }
+
+    /// <summary>The program says what holds the insert (SH), or how far a drill stands out (SO).</summary>
+    private static bool SizeKnown(Toolpath toolpath, int tool) =>
+        toolpath.Tools.GetValueOrDefault(tool) is { } known && (known.Turning is { } insert ? insert.Shank is not null : known.StickOut > 0);
+
+    private static Finding TurnedReach(TurnedRun run, CheckInput input)
+    {
+        if ((Turned(run, CollisionKind.Shank) ?? Turned(run, CollisionKind.Holder)) is { } hits)
+            return hits;
+        var unknown = UnknownSizes(run.Toolpath);
+        return unknown.Count == 0 ? Estimated(input, "no contact")
+            : new(CheckState.Limited, $"no contact, but the size is not given for {Numbers(unknown.Select(m => m.Tool))} (SH for a shank or a bar, SO how far it stands out)", unknown.Select(m => m.Line));
+    }
+
+    private static List<Move> UnknownSizes(Toolpath toolpath) =>
+        [.. toolpath.Moves.Where(m => !m.IsRapid && !m.NotCutting && !SizeKnown(toolpath, m.Tool)).DistinctBy(m => m.Tool)];
+
+    private static Finding BackEdge(TurnedRun run)
+    {
+        if (Found([.. TurningCheck.BackEdge(run)]) is { } found)
+            return found;
+        var unknown = run.Toolpath.Moves.Where(m => !m.IsRapid && !m.NotCutting && run.Toolpath.ToolFor(m).Turning is { Kind: TurningToolKind.Insert, ShapeUnknown: true }).DistinctBy(m => m.Tool).ToList();
+        return unknown.Count > 0
+            ? new(CheckState.Limited, $"the insert is not known for {Numbers(unknown.Select(m => m.Tool))}", unknown.Select(m => m.Line))
+            : new(CheckState.InOrder, "with the usual position of the insert in its holder");
     }
 
     private static Finding Rapids(StockRun run, CheckInput input) =>
@@ -182,11 +235,12 @@ public static class ProgramChecks
     private static Finding Estimated(CheckInput input, LocalText? inOrder = null) =>
         input.StockEstimated ? new(CheckState.Limited, "nothing found, but with a stock estimated from the path") : new(CheckState.InOrder, inOrder);
 
-    private static Finding Spindle(StockRun run)
+    private static Finding Spindle(StockRun run) => Spindle(run.Toolpath, CutCheck.Spindle(run));
+
+    private static Finding Spindle(Toolpath toolpath, IReadOnlyList<Diagnostic> found)
     {
-        if (run.Toolpath.Modes.Count != run.Toolpath.ProgrammedMoves.Count)
+        if (toolpath.Modes.Count != toolpath.ProgrammedMoves.Count)
             return new(CheckState.NotChecked, "not known for this program");
-        var found = CutCheck.Spindle(run);
         return Found(found) ?? (found.Count > 0 ? new Finding(CheckState.NotChecked, "the program never starts it", [found[0].Line]) : new Finding(CheckState.InOrder));
     }
 
@@ -204,9 +258,9 @@ public static class ProgramChecks
 
     private static ProgramCheck Fixture(Toolpath toolpath, CheckInput input)
     {
-        LocalText name = "Tool and holder against the fixture";
+        LocalText name = toolpath.IsTurning ? "Tools against the chuck and the tailstock" : "Tool and holder against the fixture";
         if (!input.FixtureChosen)
-            return new(name, CheckState.NotChecked, "no fixture chosen (Stock setup)");
+            return new(name, CheckState.NotChecked, toolpath.IsTurning ? "no chuck given (Stock setup)" : "no fixture chosen (Stock setup)");
         if (input.FixtureRunning)
             return new(name, CheckState.Running);
         if (input.FixtureHits is not { } hits)
@@ -214,7 +268,14 @@ public static class ProgramChecks
         if (hits.Any(h => !h.IfEachAxis))
             return new(name, Problem(true, hits.Where(h => !h.IfEachAxis).Select(h => h.Line)));
         if (hits.Count > 0)
-            return new(name, IfEachAxis([.. hits.Select(h => h.Line)]));
+            return new(name, toolpath.IsTurning ? new Finding(CheckState.Warning, "contact if each axis rapids at its own speed", hits.Select(h => h.Line)) : IfEachAxis([.. hits.Select(h => h.Line)]));
+        if (toolpath.IsTurning)
+        {
+            LocalText clear = toolpath.Settings?.Fixture.Tailstock is null ? "no contact; no tailstock is given" : "no contact";
+            var unknown = UnknownSizes(toolpath);
+            return new(name, unknown.Count == 0 ? new Finding(CheckState.InOrder, clear)
+                : new Finding(CheckState.Limited, $"{clear}; only the insert of {Numbers(unknown.Select(m => m.Tool))}, its shank is not given (SH)", unknown.Select(m => m.Line)));
+        }
         var assumed = toolpath.Moves.Where(m => !m.IsRapid && !m.NotCutting && !(toolpath.Tools.GetValueOrDefault(m.Tool) is { StickOut: > 0 })).DistinctBy(m => m.Tool).ToList();
         LocalText no = "no contact";
         IEnumerable<int> lines = assumed.Select(m => m.Line);
@@ -270,7 +331,7 @@ public static class ProgramChecks
             yield break;
         }
         var machine = fit.Machine;
-        string unknown = string.Join(", ", new[] { ("X", machine.X), ("Y", machine.Y), ("Z", machine.Z) }.Where(a => a.Item2 is null).Select(a => a.Item1));
+        string unknown = string.Join(", ", new[] { ("X", machine.X), ("Y", machine.Y), ("Z", machine.Z) }.Where(a => a.Item2 is null && !(machine.Lathe && a.Item1 == "Y")).Select(a => a.Item1));
         if (Found(fit.Travel) is { } outside)
             yield return new(travel, outside);
         else if (fit.Tilted)

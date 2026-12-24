@@ -1,0 +1,110 @@
+<UserControl x:Class="CutSight.App.SetupCard"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:l="clr-namespace:CutSight.App.Languages"
+             Foreground="#F2F2F2" FontSize="13">
+    <DockPanel>
+        <DockPanel DockPanel.Dock="Bottom" Margin="0,12,0,0" LastChildFill="False">
+                <CheckBox x:Name="WriteCheck" Margin="0,0,0,0" VerticalAlignment="Center"
+                          ToolTip="{l:T 'Apply puts the values in a CUTSIGHT comment at the top of the program, or changes the one that is there. After that a number can be changed right in the text. Undo in Notepad++ takes it back; without Notepad++ the file itself is changed. Off: the values are kept in the viewer, for every program without such a comment.'}">
+                    <TextBlock Text="{l:T 'Write it in the program'}" TextWrapping="Wrap" />
+                </CheckBox>
+            <Button DockPanel.Dock="Right" Content="{l:T 'Apply'}" Style="{DynamicResource AccentButtonStyle}" Click="Apply_Click" Padding="14,3" IsDefault="True" />
+            <Button DockPanel.Dock="Right" Content="{l:T 'Clear all'}" Click="Clear_Click" Margin="0,0,6,0" Padding="8,3" />
+        </DockPanel>
+        <TextBlock x:Name="ErrorText" DockPanel.Dock="Bottom" Foreground="#FF6B6B" FontSize="12" TextWrapping="Wrap" Margin="0,8,0,0" Visibility="Collapsed" />
+        <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+        <Grid Margin="0,0,14,0">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="1.25*" />
+                <ColumnDefinition Width="28" />
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="28" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+            <StackPanel>
+                <TextBlock Text="{l:T 'Work offsets'}" FontWeight="SemiBold" />
+                <TextBlock FontSize="11" Opacity="0.7" TextWrapping="Wrap" Margin="0,2,0,8"
+                           Text="{l:T 'As on the machine (machine coordinates of each zero). Only the differences matter: the view is in G54. G10 L2 in the program wins.'}" />
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="40" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="6" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="6" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+                    <TextBlock Grid.Column="1" Text="X" FontSize="11" Opacity="0.7" />
+                    <TextBlock Grid.Column="3" Text="Y" FontSize="11" Opacity="0.7" />
+                    <TextBlock Grid.Column="5" Text="Z" FontSize="11" Opacity="0.7" />
+                    <TextBlock Grid.Row="1" Text="G54" VerticalAlignment="Center" />
+                    <TextBox x:Name="WorkX54" Grid.Row="1" Grid.Column="1" Margin="0,2" />
+                    <TextBox x:Name="WorkY54" Grid.Row="1" Grid.Column="3" Margin="0,2" />
+                    <TextBox x:Name="WorkZ54" Grid.Row="1" Grid.Column="5" Margin="0,2" />
+                    <TextBlock Grid.Row="2" Text="G55" VerticalAlignment="Center" />
+                    <TextBox x:Name="WorkX55" Grid.Row="2" Grid.Column="1" Margin="0,2" />
+                    <TextBox x:Name="WorkY55" Grid.Row="2" Grid.Column="3" Margin="0,2" />
+                    <TextBox x:Name="WorkZ55" Grid.Row="2" Grid.Column="5" Margin="0,2" />
+                    <TextBlock Grid.Row="3" Text="G56" VerticalAlignment="Center" />
+                    <TextBox x:Name="WorkX56" Grid.Row="3" Grid.Column="1" Margin="0,2" />
+                    <TextBox x:Name="WorkY56" Grid.Row="3" Grid.Column="3" Margin="0,2" />
+                    <TextBox x:Name="WorkZ56" Grid.Row="3" Grid.Column="5" Margin="0,2" />
+                    <TextBlock Grid.Row="4" Text="G57" VerticalAlignment="Center" />
+                    <TextBox x:Name="WorkX57" Grid.Row="4" Grid.Column="1" Margin="0,2" />
+                    <TextBox x:Name="WorkY57" Grid.Row="4" Grid.Column="3" Margin="0,2" />
+                    <TextBox x:Name="WorkZ57" Grid.Row="4" Grid.Column="5" Margin="0,2" />
+                    <TextBlock Grid.Row="5" Text="G58" VerticalAlignment="Center" />
+                    <TextBox x:Name="WorkX58" Grid.Row="5" Grid.Column="1" Margin="0,2" />
+                    <TextBox x:Name="WorkY58" Grid.Row="5" Grid.Column="3" Margin="0,2" />
+                    <TextBox x:Name="WorkZ58" Grid.Row="5" Grid.Column="5" Margin="0,2" />
+                    <TextBlock Grid.Row="6" Text="G59" VerticalAlignment="Center" />
+                    <TextBox x:Name="WorkX59" Grid.Row="6" Grid.Column="1" Margin="0,2" />
+                    <TextBox x:Name="WorkY59" Grid.Row="6" Grid.Column="3" Margin="0,2" />
+                    <TextBox x:Name="WorkZ59" Grid.Row="6" Grid.Column="5" Margin="0,2" />
+                </Grid>
+            </StackPanel>
+            <StackPanel Grid.Column="2">
+                <TextBlock Text="{l:T 'Cutter compensation (G41 / G42)'}" FontWeight="SemiBold" Margin="0,0,0,2" />
+                <TextBlock FontSize="11" Opacity="0.7" TextWrapping="Wrap" Margin="0,0,0,4"
+                           Text="{l:T 'How the tool goes round outside corners. The part is the same; straight moves take the tool further out (Fanuc\'s default).'}" />
+                <RadioButton x:Name="CornersArcRadio" GroupName="corners" Margin="0,2" Content="{l:T 'Arc around the corner'}" />
+                <RadioButton x:Name="CornersStraightRadio" GroupName="corners" Margin="0,2" Content="{l:T 'Straight moves (Fanuc)'}" />
+                <CheckBox x:Name="HaasDiameterCheck" Margin="0,6,0,2"
+                          ToolTip="{l:T 'R of G10 L12 / L13 in a Haas program is then a diameter; Fanuc offsets stay radii.'}">
+                    <TextBlock TextWrapping="Wrap" Text="{l:T 'Haas: offsets are diameters (Setting 40 DIAMETER)'}" />
+                </CheckBox>
+            </StackPanel>
+            <StackPanel Grid.Column="4">
+                <TextBlock Text="{l:T 'Wire EDM'}" FontWeight="SemiBold" Margin="0,0,0,2" />
+                <TextBlock Text="{l:T 'Leave diameter blank to estimate kerf from H. Feed applies where F is missing.'}"
+                           FontSize="11" Opacity="0.7" TextWrapping="Wrap" Margin="0,0,0,4" />
+                <UniformGrid Columns="3">
+                    <TextBlock Text="{l:T 'Wire Ø (mm)'}" FontSize="11" />
+                    <TextBlock Text="{l:T 'Gap/side (mm)'}" FontSize="11" />
+                    <TextBlock Text="{l:T 'Feed (mm/min)'}" FontSize="11" />
+                    <TextBox x:Name="WireDiameterBox" Margin="0,2,6,2" />
+                    <TextBox x:Name="WireGapBox" Margin="0,2,6,2" />
+                    <TextBox x:Name="WireFeedBox" Margin="0,2,0,2" />
+                </UniformGrid>
+                <CheckBox x:Name="WireAverageCheck" Margin="0,4,0,2"
+                          ToolTip="{l:T 'As in the technology data of the machine: 150 mm at 2 mm/min take 75 minutes with all the passes together. Off: every pass runs at this feed.'}">
+                    <TextBlock TextWrapping="Wrap" Text="{l:T 'Feed is the average of a contour with all its passes'}" />
+                </CheckBox>
+                <TextBlock Text="{l:T 'Known speeds, if any. P3 F2: average with 3 passes. C001 F2.5 (Fanuc S1 F2.5): one condition.'}" FontSize="11" TextWrapping="Wrap" Margin="0,4,0,0" />
+                <TextBox x:Name="WireRatesBox" Margin="0,2,0,2"
+                         ToolTip="{l:T 'Several can be given: P1 F4  P2 F2.5  P3 F2. Contours and conditions that are not here use the feed above.'}" />
+            </StackPanel>
+        </Grid>
+        </ScrollViewer>
+    </DockPanel>
+</UserControl>

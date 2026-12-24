@@ -1,0 +1,252 @@
+using CutSight.Core.Geometry;
+using CutSight.Core.Toolpaths;
+
+namespace CutSight.Core.Machining;
+
+/// <summary>A feed move that goes down into the part steeper than the back edge of the insert allows.</summary>
+/// <param name="Way">Degrees that the path goes down at, from the direction the tool cuts in.</param>
+/// <param name="Allowed">Degrees that the insert can go down at.</param>
+public readonly record struct TurningRub(int MoveIndex, int Line, int Tool, double Way, double Allowed);
+
+/// <summary>The cutting of a turned part along a program: to any point of its run, or the whole of it with what went wrong.</summary>
+public sealed class TurnedSimulation
+{
+    private const int Checkpoints = 64;
+
+    private readonly Toolpath _toolpath;
+    private readonly double[] _turns; // of the thread before each move, since its start
+    private readonly SortedList<int, TurnedStock> _saved = [];
+    private readonly int _every;
+    private int _done;
+    private double _partial;
+
+    public TurnedSimulation(Toolpath toolpath, StockBox bar)
+    {
+        _toolpath = toolpath;
+        Current = new TurnedStock(bar);
+        _saved[0] = Current.Clone();
+        _every = Math.Max(1, toolpath.Moves.Count / Checkpoints);
+        _turns = new double[toolpath.Moves.Count];
+        for (int i = 1; i < _turns.Length; i++)
+        {
+            var (before, move) = (toolpath.Moves[i - 1], toolpath.Moves[i]);
+            if (Lead(before) > 0 && Lead(before) == Lead(move) && Vec3.Distance(before.End, move.Start) < 1e-6)
+                _turns[i] = _turns[i - 1] + Turns(before);
+        }
+    }
+
+    public TurnedStock Current { get; }
+
+    private static double Lead(Move move) => move.Turning?.Lead ?? 0;
+
+    private static double Turns(Move move) => Math.Max(Math.Abs(move.End.Z - move.Start.Z), Math.Abs(move.End.X - move.Start.X)) / Lead(move);
+
+    /// <summary>Cuts everything up to a move and a fraction of it.</summary>
+    public void AdvanceTo(int moveIndex, double fraction)
+    {
+        int count = _toolpath.Moves.Count;
+        if (count == 0)
+            return;
+        if (moveIndex >= count)
+            (moveIndex, fraction) = (count, 0);
+        else if (fraction >= 1)
+            (moveIndex, fraction) = (moveIndex + 1, 0);
+        var (at, saved) = _saved.Last(s => s.Key <= moveIndex);
+        if (moveIndex < _done || (moveIndex == _done && fraction < _partial) || at > _done)
+        {
+            Current.CopyFrom(saved);
+            (_done, _partial) = (at, 0);
+        }
+        while (_done < moveIndex)
+        {
+            CutMove(_done, _partial, 1);
+            _done++;
+            _partial = 0;
+            if (_done % _every == 0 && !_saved.ContainsKey(_done))
+                _saved[_done] = Current.Clone();
+        }
+        if (fraction > _partial)
+        {
+            CutMove(_done, _partial, fraction);
+            _partial = fraction;
+        }
+    }
+
+    /// <summary>A drill that feeds beside the axis is driven: what it cuts is not round, and is not shown.</summary>
+    internal static bool IsBesideAxis(Move move, ToolDefinition tool) =>
+        tool.Turning is null && !move.IsRapid && (Math.Abs(move.Start.X) > 1e-3 || Math.Abs(move.End.X) > 1e-3);
+
+    private TurnedCut CutMove(int index, double from, double to)
+    {
+        var move = _toolpath.Moves[index];
+        var tool = _toolpath.ToolFor(move);
+        if (move.NotCutting || IsBesideAxis(move, tool))
+            return default;
+        var shape = TurnedStock.ShapeOf(tool);
+        double radial = 0, axial = 0;
+        foreach (var part in Lead(move) > 0 ? Stamps(index, shape, from, to) : Sweeps(move, shape, from, to))
+        {
+            var cut = Current.Cut(part, index, tool.Turning is null);
+            (radial, axial) = (Math.Max(radial, cut.Radial), axial + cut.Axial);
+        }
+        return new TurnedCut(radial, axial);
+    }
+
+    /// <summary>Where a thread's insert stands when the part has turned round to the drawn plane again.</summary>
+    private IEnumerable<IReadOnlyList<TurnPoint>> Stamps(int index, IReadOnlyList<TurnPoint> shape, double from, double to)
+    {
+        var move = _toolpath.Moves[index];
+        double turns = Turns(move), before = _turns[index];
+        if (turns <= 0)
+            yield break;
+        for (int k = (int)Math.Ceiling(before + from * turns - 1e-9); k <= before + to * turns + 1e-9; k++)
+        {
+            var at = move.Start + (move.End - move.Start) * Math.Clamp((k - before) / turns, 0, 1);
+            yield return TurnedStock.Sweep(shape, at, at);
+        }
+    }
+
+    internal static IEnumerable<IReadOnlyList<TurnPoint>> Sweeps(Move move, IReadOnlyList<TurnPoint> shape, double from, double to)
+    {
+        int parts = move.IsArc ? Math.Max(1, (int)Math.Ceiling((ArcMath.Tessellate(move).Count - 1) * (to - from))) : 1;
+        var last = ToolpathTimeline.PointAt(move, from);
+        for (int k = 1; k <= parts; k++)
+        {
+            var next = ToolpathTimeline.PointAt(move, from + (to - from) * k / parts);
+            yield return TurnedStock.Sweep(shape, last, next);
+            last = next;
+        }
+    }
+
+    /// <summary>The whole program: the finished part, and what ran into the material.</summary>
+    public static TurnedRun Run(Toolpath toolpath, StockBox bar, CancellationToken cancel = default)
+    {
+        var simulation = new TurnedSimulation(toolpath, bar);
+        var stock = simulation.Current;
+        var cuts = new bool[toolpath.Moves.Count];
+        var collisions = new List<Collision>();
+        var contacts = new List<Contact>();
+        var rubs = new List<TurningRub>();
+        var beside = new SortedSet<int>();
+
+        void Report(int index, Move move, CollisionKind kind, double depth, bool ifEachAxis = false)
+        {
+            int same = collisions.FindIndex(c => c.Line == move.Line && c.Kind == kind && c.IfEachAxis == ifEachAxis);
+            if (same < 0)
+                collisions.Add(new Collision(index, move.Line, kind, depth, move.Tool, ifEachAxis));
+            else if (depth > collisions[same].Depth)
+                collisions[same] = collisions[same] with { Depth = depth };
+        }
+
+        for (int i = 0; i < cuts.Length; i++)
+        {
+            if ((i & 63) == 0)
+                cancel.ThrowIfCancellationRequested();
+            var move = toolpath.Moves[i];
+            var tool = toolpath.ToolFor(move);
+            if (!move.NotCutting && IsBesideAxis(move, tool))
+                beside.Add(move.Line);
+            bool checks = !move.NotCutting && !IsBesideAxis(move, tool), turns = tool.Turning is null;
+            var parts = TurnedStock.PartsOf(tool);
+            if (checks && move.IsRapid)
+            {
+                double depth = Contacts(i, move, parts[0].Shape, ToolPart.Cutter, turns);
+                if (depth > 0)
+                    Report(i, move, CollisionKind.Rapid, depth);
+                else if (toolpath.OtherRapid(i) is { } other)
+                    OtherWay(i, move, other, parts[0].Shape, turns);
+            }
+            if (checks && turns)
+                Behind();
+            simulation.AdvanceTo(i, 1);
+            cuts[i] = stock.Version != simulation._version;
+            simulation._version = stock.Version;
+            // The insert goes ahead of its shank: against what it leaves.
+            if (checks && !turns)
+                Behind();
+            if (cuts[i] && !move.IsRapid && Rub(move, tool) is { } rub)
+                rubs.Add(new TurningRub(i, move.Line, move.Tool, rub.Way, rub.Allowed));
+
+            void Behind()
+            {
+                foreach (var (shape, part) in parts.Skip(1))
+                {
+                    double depth = Contacts(i, move, shape, part, both: true);
+                    if (depth > 0)
+                        Report(i, move, part == ToolPart.Shank ? CollisionKind.Shank : CollisionKind.Holder, depth);
+                }
+            }
+        }
+        return new TurnedRun(toolpath, bar, stock, simulation, cuts, collisions, contacts, rubs, [.. beside]);
+
+        // Where along a move a shape stands in the material as it is before the move; how deep.
+        double Contacts(int index, Move move, IReadOnlyList<TurnPoint> shape, ToolPart part, bool both)
+        {
+            const double slack = MaterialSimulation.CollisionTolerance;
+            double deepest = 0;
+            foreach (var swept in Sweeps(move, shape, 0, 1))
+                deepest = Math.Max(deepest, stock.Probe(swept, slack, both).Depth);
+            if (deepest < slack)
+                return 0;
+            int pieces = (int)Math.Clamp(Math.Ceiling(move.Length / 0.5), 1, 64);
+            var places = new List<(double At, ToolPart? Part)>(pieces);
+            for (int k = 0; k < pieces; k++)
+            {
+                bool hits = Sweeps(move, shape, (double)k / pieces, (k + 1.0) / pieces).Any(s => stock.Probe(s, slack, both) is { Radial: > 0 });
+                places.Add(((k + 0.5) / pieces, hits ? part : null));
+            }
+            contacts.AddRange(Contact.Along(index, places));
+            return deepest;
+        }
+
+        // The way a rapid may take instead of the straight line.
+        void OtherWay(int index, Move move, IReadOnlyList<Move> pieces, IReadOnlyList<TurnPoint> shape, bool both)
+        {
+            foreach (var piece in pieces)
+            {
+                double depth = stock.Probe(TurnedStock.Sweep(shape, piece.Start, piece.End), MaterialSimulation.CollisionTolerance, both).Depth;
+                if (depth < MaterialSimulation.CollisionTolerance)
+                    continue;
+                Report(index, move, CollisionKind.Rapid, depth, ifEachAxis: true);
+                contacts.Add(new Contact(index, 0, 1, ToolPart.Cutter, [piece.Start, piece.End]));
+            }
+        }
+    }
+
+    private int _version;
+
+    /// <summary>
+    /// The insert stands over the way it has just come when that way lies between its two edges: the back edge then cuts what the nose left.
+    /// Null when it is clear, or the insert is not known.
+    /// </summary>
+    internal static (double Way, double Allowed)? Rub(Move move, ToolDefinition tool)
+    {
+        if (tool.Turning is not { Kind: TurningToolKind.Insert } insert || TurningOutline.BackClearance(insert) is not double allowed || move.Turning is { IsThread: true })
+            return null;
+        // Seen as a tool for direction 3: outside, towards the chuck.
+        int tip = insert.Tip ?? TurningOutline.DefaultTip(insert);
+        if (tip is not (1 or 2 or 3 or 4))
+            return null;
+        double z = tip is 1 or 4 ? -1 : 1, r = tip is 1 or 2 ? -1 : 1;
+        double steepest = double.NegativeInfinity;
+        var points = ArcMath.Tessellate(move);
+        for (int i = 1; i < points.Count; i++)
+        {
+            double dz = -z * (points[i].Z - points[i - 1].Z), dr = -r * (points[i].X - points[i - 1].X); // towards the chuck, towards the axis
+            if (dz > 1e-9 && dr > -1e-9)
+                steepest = Math.Max(steepest, Math.Atan2(dr, dz) * 180 / Math.PI);
+        }
+        // Nearly square to the axis it is the main edge that is concerned, which leans back from there.
+        double square = 90 - (90 - (insert.Angle ?? 0) - allowed);
+        return steepest > allowed + 0.5 && steepest < square - 0.5 ? (steepest, allowed) : null;
+    }
+}
+
+/// <summary>The result of <see cref="TurnedSimulation.Run"/>.</summary>
+/// <param name="Cuts">Which moves took material away.</param>
+/// <param name="Collisions">One for each line and kind.</param>
+/// <param name="Contacts">Where along the moves they are.</param>
+/// <param name="Rubs">The moves where the back edge of the insert cuts too.</param>
+/// <param name="BesideAxis">Lines where a tool that turns itself works beside the axis, which is not shown in the stock.</param>
+public sealed record TurnedRun(Toolpath Toolpath, StockBox Bar, TurnedStock Result, TurnedSimulation Simulation, bool[] Cuts, IReadOnlyList<Collision> Collisions,
+    IReadOnlyList<Contact> Contacts, IReadOnlyList<TurningRub> Rubs, IReadOnlyList<int> BesideAxis);
