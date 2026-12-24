@@ -46,6 +46,12 @@ internal static class FkSolver
     private const int MaxContours = 32;
     private const double Fits = 5e-3; // mm: drawings round to a few thousandths
 
+    // Angles are measured by how far they lead aside, so an element of nearly no size would fit any of them: it has to have a size, and its angles.
+    private const double Least = 4e-4; // of the size of the contour, but no more than
+    private const double LeastMost = 0.02; // mm
+    private const double Farthest = 50; // times the size of the contour: lines that nearly run beside each other meet somewhere, but nobody draws that
+    private const double AngleFits = 0.1; // rad, what the rounding may do to the smallest elements
+
     /// <summary>One element worked out.</summary>
     private readonly record struct Solved(double EndX, double EndY, double CentreX, double CentreY);
 
@@ -61,7 +67,7 @@ internal static class FkSolver
         failed = -1;
         var contours = new List<Contour> { new([], 0) };
         var random = new Random(1); // the same contour every time
-        int budget = 4_000; // attempts: a second or so when the blocks contradict each other
+        int budget = 6_000; // attempts: a second or two when the blocks contradict each other
         // The whole run, or as much of it as can be worked out.
         var best = contours[0];
         var complete = new List<Contour>();
@@ -131,16 +137,17 @@ internal static class FkSolver
             // Can these equations fix anything at all? The last element's end may stay open.
             if (state.Residuals(state.Guess(random, midX, midY, scale)).Count < unknowns - 2)
                 continue;
-            var found = new List<Contour>();
+            var found = new List<(Contour Contour, double Error)>();
             int open = 0; // solutions with something left open even in the first element
+            int closed = 0; // and those without
             int quiet = 0; // attempts since the last new solution
-            for (int attempt = 0; attempt < 40 + 40 * count && budget > 0 && open < 6 && quiet < 30; attempt++)
+            for (int attempt = 0; attempt < 100 + 50 * count && budget > 0 && open < closed + 6 && quiet < 60; attempt++)
             {
                 budget--;
                 if (found.Count > 0)
                     quiet++;
                 var x = Minimise(state, state.Guess(random, midX, midY, scale * (1 + attempt % 4)));
-                if (x is null || !state.IsRight(x))
+                if (x is null || !state.IsRight(x) || x.Where((v, i) => Math.Abs(v - (i % 2 == 0 ? midX : midY)) > Farthest * scale).Any())
                     continue;
                 int fixedElements = Determined(state, x, count);
                 if (fixedElements == 0)
@@ -148,14 +155,20 @@ internal static class FkSolver
                     open++;
                     continue;
                 }
+                closed++;
                 var elements = contour.Elements.Concat(state.Read(x).Take(fixedElements)).ToArray();
-                if (found.Any(f => f.Elements.Length == elements.Length && !f.Elements.Where((s, i) => !Same(s, elements[i])).Any()))
+                if (found.Any(f => f.Contour.Elements.Length == elements.Length && !f.Contour.Elements.Where((s, i) => !Same(s, elements[i])).Any()))
                     continue;
-                found.Add(new Contour(elements, 0));
+                found.Add((new Contour(elements, 0), Square(state.Residuals(x))));
                 quiet = 0;
             }
-            if (found.Count > 0 || open == 0)
-                return found; // nothing fits at all: more blocks cannot mend that
+            // Far off, where lines nearly run beside each other, an open one can look as if it were not.
+            if (closed > open || open == 0)
+            {
+                // Nothing fits at all: more blocks cannot mend that. Beside a contour that fits exactly, one that only nearly does is none.
+                double best = found.Count == 0 ? 0 : found.Min(f => f.Error);
+                return [.. found.Where(f => f.Error <= 100 * best + 1e-8).Select(f => f.Contour)];
+            }
         }
         return [];
     }
@@ -422,6 +435,7 @@ internal static class FkSolver
     private sealed class State(List<FkElement> run, Solved[] done, double startX, double startY, (double X, double Y)? startDirection, double[] x, int count)
     {
         private double[] _x = x;
+        private double _least; // the least length and radius; set with the size
 
         public int Unknowns => Enumerable.Range(0, count).Sum(i => run[done.Length + i].IsArc ? 4 : 2);
 
@@ -497,7 +511,9 @@ internal static class FkSolver
                 }
             }
             (midX, midY) = ((xs.Min() + xs.Max()) / 2, (ys.Min() + ys.Max()) / 2);
-            return Math.Max(size, Math.Max(xs.Max() - xs.Min(), ys.Max() - ys.Min()));
+            size = Math.Max(size, Math.Max(xs.Max() - xs.Min(), ys.Max() - ys.Min()));
+            _least = Math.Min(Least * size, LeastMost);
+            return size;
         }
 
         public double[] Guess(Random random, double midX, double midY, double scale)
@@ -539,15 +555,17 @@ internal static class FkSolver
                 if (v.TryGetValue("IY", out given)) r.Add(p.EndY - given - (End("RY", i)?.Y ?? s.EndY));
                 Polar(p.EndX, p.EndY, "PR", "PA", s, i, e, r, signs);
                 if (v.TryGetValue("LEN", out given)) r.Add(chord - Math.Abs(given));
-                signs?.Add(chord - 1e-4);
+                signs?.Add(chord - _least);
 
                 // Its first direction.
                 var way = Direction(i, end: false) ?? (0, 0);
                 double weight = e.IsArc ? Math.Sqrt(Square(s.EndX - p.CentreX) + Square(s.EndY - p.CentreY)) : chord;
                 void Towards((double X, double Y) u)
                 {
-                    r.Add((way.X * u.Y - way.Y * u.X) * weight);
+                    double aside = way.X * u.Y - way.Y * u.X;
+                    r.Add(aside * weight);
                     signs?.Add(way.X * u.X + way.Y * u.Y);
+                    signs?.Add(AngleFits - Math.Abs(aside));
                 }
                 if (e.Tangent && Direction(i - 1, end: true) is (double, double) before)
                     Towards(before);
@@ -565,7 +583,7 @@ internal static class FkSolver
                 {
                     double atStart = weight, atEnd = Math.Sqrt(Square(p.EndX - p.CentreX) + Square(p.EndY - p.CentreY));
                     r.Add(atStart - atEnd);
-                    signs?.Add(atEnd - 1e-4);
+                    signs?.Add(atEnd - _least);
                     if (v.TryGetValue("R", out given)) r.Add(atEnd - Math.Abs(given));
                     if (v.TryGetValue("CCX", out given)) r.Add(p.CentreX - given);
                     if (v.TryGetValue("CCY", out given)) r.Add(p.CentreY - given);
@@ -575,7 +593,9 @@ internal static class FkSolver
                     if (v.TryGetValue("CCA", out given) && Math.Abs(given) > 1e-9)
                     {
                         double sweep = Sweep(s.EndX, s.EndY, p.EndX, p.EndY, p.CentreX, p.CentreY, e.Turn), wanted = Math.Abs(given) * Math.PI / 180;
-                        r.Add(Math.IEEERemainder(sweep - wanted, 2 * Math.PI) * atEnd);
+                        double aside = Math.IEEERemainder(sweep - wanted, 2 * Math.PI);
+                        r.Add(aside * atEnd);
+                        signs?.Add(AngleFits - Math.Abs(aside));
                     }
                     for (int k = 1; k <= 3; k++)
                     {

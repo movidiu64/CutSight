@@ -166,4 +166,14 @@ public class KlartextFkTests
         Assert.Equal((10.0, 15.0), Ends(Run("CT X+10 Y+10", "FLT LEN 5"))[^1]);
         Assert.Equal((5.0, 20.0), Ends(Run("L IX+5 IY+10", "FL IY+10 AN+90"))[^1]);
     }
+
+    [Theory]
+    [InlineData("FC DR+ R20 CCX-15 PR40", "FCT DR- CCA196", "FLT", "FL X-40 Y+10")] // the second arc of any size: not one of nearly none
+    [InlineData("FL IY-32", "FC DR- Y-64 PA-93 CCY-54", "FCT DR- X-11 IY-2.5")] // the first line may end anywhere: not where the arc is nearly straight
+    public void Data_that_leave_the_contour_open_are_told(params string[] blocks)
+    {
+        var tp = Run(["FPOL X+0 Y+0", .. blocks]);
+        Assert.Contains(tp.Diagnostics, d => d.Message.Contains("not enough"));
+        Assert.All(tp.Moves, m => Assert.True(m.Length is 0 or > 0.02 and < 1000, $"a move of {m.Length} mm"));
+    }
 }
