@@ -296,6 +296,7 @@ public partial class ViewerControl
         var dialog = new OpenFileDialog { Title = stock ? T("Stock (STEP, STL)") : T("Fixture (STEP, STL)"), Filter = ModelFilter };
         if (dialog.ShowDialog() != true)
             return;
+        string? program = _path;
         IReadOnlyList<LocalText>? problems;
         try
         {
@@ -306,7 +307,7 @@ public partial class ViewerControl
             _setup.Fail(T($"{Path.GetFileName(dialog.FileName)} could not be read: {ex.Reason()}"));
             return;
         }
-        if (problems is null || !SetupIsOpen)
+        if (problems is null || !SetupIsOpen || !SamePath(program, _path))
             return;
         var shape = stock ? StlStock(dialog.FileName) : null;
         if (stock && shape is null)

@@ -19,6 +19,7 @@ a new major version may need changes on your side, minor versions add features, 
   - `samples/guide-plate.step` is the finished part of `samples/guide-plate.nc`.
 
 ### Changed
+- **Compare** belongs to the program it was started for. In another tab of Notepad++ it is off, or shows what that program is compared with, and it is there again when you come back.
 - **The tool in the comment of a program wins over the tool table** of the viewer. The table is the same for every program, so a T1 kept from another job made a pocket too large or gave errors of cutter compensation. From the table comes only what the comment leaves out, such as the holder, when both have the same size; a message tells when they differ. A program that does not describe its tools takes them from the table as before.
 - With **Write it in the program** unticked, a tool set over one that the program describes is kept for this program alone.
 - In **Tools**, Enter in a field no longer puts the tool into the program: only **Use in the program** does.

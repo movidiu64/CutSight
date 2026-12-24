@@ -413,6 +413,27 @@ public partial class ViewerControl
             await Task.Delay(50);
         Check(_renderer.StockMap is { } map && _renderer.Comparison?.Compare(map, CompareToleranceMm()) is { Gouged: 0, Left: 0, InTolerance: > 0 }, "the program does not make its part: " + CompareGouge.Text + " " + CompareLeft.Text);
         await Save("compare-step");
+
+        // Another program has a comparison of its own; this one is there again when its program is.
+        string other = Path.Combine(folder, "other.nc");
+        File.Copy(file, other, overwrite: true);
+        OpenProgram(other);
+        await Read();
+        Check(CompareButton.IsChecked != true && _part is null && _side != SidePageKind.Compare && _renderer.Comparison is null, "the next program is compared with it too");
+        await Save("compare-other-program");
+        CompareWithProgram(file);
+        for (int i = 0; i < 200 && _otherPart is null; i++)
+            await Task.Delay(50);
+        OpenProgram(file);
+        await Read();
+        Check(CompareButton.IsChecked == true && _part is not null && _otherPath is null && _side == SidePageKind.Compare && _renderer.Comparison is not null && CompareTitle.Text.Contains(".step", StringComparison.Ordinal),
+            "it is not compared again when its program is shown again");
+        OpenProgram(other);
+        await Read();
+        Check(CompareButton.IsChecked == true && _part is null && SamePath(_otherPath, file), "the other program lost its comparison");
+        StopComparing();
+        OpenProgram(file);
+        await Read();
         StopComparing();
 
         // Not read yet, as after a start with it in the settings: it comes by itself.
