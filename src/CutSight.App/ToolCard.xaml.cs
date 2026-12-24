@@ -34,6 +34,20 @@ public partial class ToolCard : UserControl
 
         public Visibility ImageShown => IsTool ? Visibility.Visible : Visibility.Collapsed;
 
+        /// <summary>Of a title that opens and closes: which group, and whether it is open.</summary>
+        public string? Group { get; init; }
+
+        public bool Open { get; init; }
+
+        public string Chevron => Open ? "\uE70D" : "\uE76C";
+
+        public Visibility ChevronShown => Group is null ? Visibility.Collapsed : Visibility.Visible;
+
+        /// <summary>A tool can be chosen and a group can be opened; other lines only say something.</summary>
+        public bool Clickable => IsTool || Group is not null;
+
+        public double NameOpacity => IsTool ? 1 : 0.8;
+
         public ProgramTool? InProgram { get; init; }
 
         public SavedTool? Saved { get; init; }
@@ -64,6 +78,15 @@ public partial class ToolCard : UserControl
     private ToolDefinition _tool = ToolDefinition.Default(0, 10);
     private Control? _typing;
     private bool _loading, _inch, _open, _edited;
+
+    /// <summary>The line whose tool is in the fields: it stays the same when a search or a closed group hides it.</summary>
+    private Item? _item;
+
+    /// <summary>Every tool of the kind that is looked at, also those that the list does not show now.</summary>
+    private IReadOnlyList<Item> _all = [];
+
+    /// <summary>The groups that the user closed.</summary>
+    private readonly HashSet<string> _closed = [];
 
     public ToolCard() => InitializeComponent();
 
@@ -105,11 +128,23 @@ public partial class ToolCard : UserControl
         _loading = true;
         TargetList.ItemsSource = program.Select(t => new Choice(t.Number, $"T{t.Number}")).ToList();
         TargetList.SelectedIndex = program.Count > 0 ? 0 : -1;
+        SearchBox.Text = "";
         _loading = false;
         FillList();
-        var first = ToolList.Items.OfType<Item>().FirstOrDefault(i => i.InProgram is { } t && t.Number == (number ?? t.Number)) ?? ToolList.Items.OfType<Item>().First(i => i.IsTool);
-        ToolList.SelectedItem = first;
-        ToolList.ScrollIntoView(first);
+        ChooseFirst(_all.FirstOrDefault(i => i.InProgram is { } t && t.Number == (number ?? t.Number)) ?? _all[0]);
+    }
+
+    /// <summary>Chooses a tool, with its group open so that it is seen in the list.</summary>
+    private void ChooseFirst(Item item)
+    {
+        if (ToolList.Items.OfType<Item>().All(i => !ReferenceEquals(i, item)))
+        {
+            _closed.Remove(GroupOf(item));
+            FillList();
+            item = _all.First(i => i.InProgram?.Number == item.InProgram?.Number && i.Saved == item.Saved && i.InTable == item.InTable && i.Text == item.Text);
+        }
+        ToolList.SelectedItem = item;
+        ToolList.ScrollIntoView(item);
     }
 
     /// <summary>The same program was read again: its tools are those of now. What is being edited stays, and so does the kind that is looked at.</summary>
@@ -120,7 +155,7 @@ public partial class ToolCard : UserControl
             Show(program, _programUse, open, inch, _saved, _table);
             return;
         }
-        var chosen = ToolList.SelectedItem as Item;
+        var chosen = _item;
         int? target = Target;
         (_program, _open) = (program, open);
         _loading = true;
@@ -129,11 +164,14 @@ public partial class ToolCard : UserControl
         if (TargetList.SelectedItem is null && program.Count > 0)
             TargetList.SelectedIndex = 0;
         FillList();
-        var same = chosen is null ? null : ToolList.Items.OfType<Item>().FirstOrDefault(i => i.IsTool && i.InProgram?.Number == chosen.InProgram?.Number && i.Saved == chosen.Saved
+        var same = chosen is null ? null : _all.FirstOrDefault(i => i.InProgram?.Number == chosen.InProgram?.Number && i.Saved == chosen.Saved
             && i.InTable == chosen.InTable && (chosen.InProgram is not null || i.Text == chosen.Text));
-        _loading = _edited || same?.InProgram is null;
         ToolList.SelectedItem = same;
         _loading = false;
+        _item = same;
+        // What the program says now, unless something is being changed here.
+        if (!_edited && same?.InProgram is not null)
+            Choose(same);
         ShowUsable();
     }
 
@@ -142,8 +180,15 @@ public partial class ToolCard : UserControl
     {
         (_saved, _table) = (saved, table);
         _loading = true;
+        if (chosen is not null)
+        {
+            // The one just saved is to be seen.
+            SearchBox.Text = "";
+            _closed.Remove(T("Your tools"));
+        }
         FillList();
-        ToolList.SelectedItem = chosen is null ? null : ToolList.Items.OfType<Item>().FirstOrDefault(i => i.Saved == chosen);
+        _item = chosen is null ? null : _all.FirstOrDefault(i => i.Saved == chosen);
+        ToolList.SelectedItem = _item;
         _loading = false;
         DeleteButton.Visibility = Shown(chosen is not null);
         if (ToolList.SelectedItem is { } item)
@@ -160,18 +205,31 @@ public partial class ToolCard : UserControl
     internal void Use_Chosen(object sender, RoutedEventArgs e)
     {
         _use = TurnRadio.IsChecked == true ? ToolUse.Turning : WireRadio.IsChecked == true ? ToolUse.Wire : ToolUse.Milling;
+        _loading = true;
+        SearchBox.Text = "";
+        _loading = false;
         FillList();
-        ToolList.SelectedItem = ToolList.Items.OfType<Item>().First(i => i.IsTool);
+        ChooseFirst(_all[0]);
     }
 
     private void FillList()
     {
         var items = new List<Item>();
+        var all = new List<Item>();
+        string search = SearchBox.Text.Trim();
+        bool Found(Item i) => new[] { i.Name, i.Detail, i.Text }.Any(t => t?.Contains(search, StringComparison.CurrentCultureIgnoreCase) == true);
         void Group(string title, IEnumerable<Item> tools)
         {
             var list = tools.ToList();
-            if (list.Count > 0)
-                items.AddRange([new Item(title), .. list]);
+            all.AddRange(list);
+            var found = search.Length == 0 ? list : list.Where(Found).ToList();
+            if (found.Count == 0)
+                return;
+            // While searching every group is open.
+            bool open = search.Length > 0 || !_closed.Contains(title);
+            items.Add(new Item(title) { Group = title, Open = open });
+            if (open)
+                items.AddRange(found);
         }
 
         if (_use == _programUse)
@@ -179,13 +237,81 @@ public partial class ToolCard : UserControl
             Group(T("In this program"), _program.Select(t => new Item(_use == ToolUse.Wire ? T("Wire") : $"T{t.Number}",
                 t.Assumed ? T("not known") : DetailOf(t.Tool), t.Assumed ? t.Source : SavedTool.Write(t.Tool, _inch), t.Tool) { InProgram = t }));
         }
-        Group(T("Saved"), _saved.OrderBy(s => s.Name, StringComparer.CurrentCultureIgnoreCase).Select(s => (Tool: s, Read: s.Read())).Where(s => s.Read is not null && SavedTool.Fits(s.Read, s.Tool.Use, _use))
+        Group(T("Your tools"), _saved.OrderBy(s => s.Name, StringComparer.CurrentCultureIgnoreCase).Select(s => (Tool: s, Read: s.Read())).Where(s => s.Read is not null && SavedTool.Fits(s.Read, s.Tool.Use, _use))
             .Select(s => new Item(s.Tool.Name, DetailOf(s.Read!), s.Tool.Text, s.Read) { Saved = s.Tool }));
         if (_use == ToolUse.Milling)
             Group(T("Tool table, for every program"), _table.Values.OrderBy(t => t.Number).Select(t => new Item($"T{t.Number}", DetailOf(t), SavedTool.Write(t, _inch), t) { InTable = t.Number }));
         Group(T("To start from"), SavedTool.Common.Where(c => c.Use == _use).Select(c => (Tool: c, Read: c.Read()!))
             .Select(c => new Item(c.Read.Turning?.Code ?? DetailOf(c.Read), c.Read.Turning is null ? "" : DetailOf(c.Read), c.Tool.Text, c.Read)));
+        if (items.Count == 0)
+            items.Add(new Item(T("Nothing found")));
+        _all = all;
         ToolList.ItemsSource = items;
+    }
+
+    private string GroupOf(Item item) => item.InProgram is not null ? T("In this program") : item.Saved is not null ? T("Your tools")
+        : item.InTable is not null ? T("Tool table, for every program") : T("To start from");
+
+    private void Search_Changed(object sender, TextChangedEventArgs e)
+    {
+        // Before the card is shown there is nothing to search.
+        if (_loading || ToolList.ItemsSource is null)
+            return;
+        ShowList();
+    }
+
+    /// <summary>The list again, after a search or a group was opened: the fields stay as they are.</summary>
+    private void ShowList()
+    {
+        var chosen = _item;
+        _loading = true;
+        FillList();
+        ToolList.SelectedItem = chosen is null ? null : ToolList.Items.OfType<Item>().FirstOrDefault(i => i.IsTool && i.InProgram?.Number == chosen.InProgram?.Number
+            && i.Saved == chosen.Saved && i.InTable == chosen.InTable && i.Text == chosen.Text);
+        _loading = false;
+    }
+
+    private void Search_KeyDown(object sender, KeyEventArgs e)
+    {
+        // Enter in the search is not "Use in the program".
+        if (e.Key == Key.Enter)
+        {
+            e.Handled = true;
+            if (ToolList.Items.OfType<Item>().FirstOrDefault(i => i.IsTool) is { } first)
+                ToolList.SelectedItem = first;
+        }
+        else if (e.Key == Key.Escape && SearchBox.Text.Length > 0)
+        {
+            e.Handled = true;
+            SearchBox.Text = "";
+        }
+    }
+
+    private void Title_Click(object sender, MouseButtonEventArgs e)
+    {
+        if (sender is ListBoxItem { DataContext: Item { Group: not null } title })
+        {
+            e.Handled = true;
+            Toggle(title);
+        }
+    }
+
+    private void Title_Key(object sender, KeyEventArgs e)
+    {
+        if (e.Key is Key.Enter or Key.Space && sender is ListBoxItem { DataContext: Item { Group: not null } title })
+        {
+            e.Handled = true;
+            Toggle(title);
+        }
+    }
+
+    private void Toggle(Item title)
+    {
+        if (title.Group is null || SearchBox.Text.Trim().Length > 0)
+            return;
+        if (!_closed.Remove(title.Group))
+            _closed.Add(title.Group);
+        ShowList();
     }
 
     private string DetailOf(ToolDefinition tool)
@@ -199,8 +325,16 @@ public partial class ToolCard : UserControl
 
     private void Tool_Chosen(object sender, SelectionChangedEventArgs e)
     {
-        if (_loading || ToolList.SelectedItem is not Item { Tool: { } tool } item)
+        if (!_loading && ToolList.SelectedItem is Item { IsTool: true } item)
+            Choose(item);
+    }
+
+    /// <summary>Puts the tool of a line into the fields.</summary>
+    private void Choose(Item item)
+    {
+        if (item.Tool is not { } tool)
             return;
+        _item = item;
         _loading = true;
         NameBox.Text = item.Saved?.Name ?? "";
         if (item.InProgram is { } own)
@@ -289,6 +423,8 @@ public partial class ToolCard : UserControl
             (ThreadField, thread), (NoseField, turning is not null && turning.Insert is not { Shape: 'R' }), (WhereField, groove || thread), (StyleField, turning?.Insert is not null),
             (HandField, turning?.Holder is not null), (ShankField, !wire), (FluteField, mill), (StickOutField, mill || bar || groove), (ApproachField, insert),
             (HeadOffsetField, insert), (HeadLengthField, insert), (HolderField, mill), (TipPanel, insert || groove), (TypeList, !wire));
+        CuttingHead.Header = insert ? T("Insert") : wire ? T("Wire") : T("Tool");
+        HoldingHead.Visibility = Shown(!wire);
 
         if (insert)
         {
@@ -781,7 +917,7 @@ public partial class ToolCard : UserControl
 
     internal void Delete_Click(object sender, RoutedEventArgs e)
     {
-        if (ToolList.SelectedItem is not Item item)
+        if (_item is not { } item)
             return;
         if (item.Saved is { } saved)
             Forgotten?.Invoke(saved);

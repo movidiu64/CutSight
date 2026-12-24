@@ -23,6 +23,18 @@ public static class MachineTemplates
     private const string Mazak = "https://www.mazak.com/uk-en/detail/";
     private const string Aq = "Sodick AQ327L / AQ537L brochure, 2008";
 
+    /// <summary>The maker in the name of a template, to list the templates by maker: the first word, or two for the names of two words.</summary>
+    public static string MakerOf(string name)
+    {
+        foreach (string two in new[] { "DN Solutions", "DMG MORI" })
+        {
+            if (name.StartsWith(two, StringComparison.Ordinal))
+                return two;
+        }
+        int space = name.IndexOf(' ', StringComparison.Ordinal);
+        return space < 0 ? name : name[..space];
+    }
+
     public static IReadOnlyList<MachineProfile> All { get; } =
     [
         Mill("Haas VF-1", 508, 406, 508, Haas, "haas", 8100),

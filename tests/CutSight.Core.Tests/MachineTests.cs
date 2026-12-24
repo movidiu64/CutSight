@@ -217,6 +217,13 @@ public class MachineTests
     }
 
     [Fact]
+    public void Every_template_is_listed_under_its_maker()
+    {
+        string[] makers = ["Haas", "DN Solutions", "DMG MORI", "Fanuc", "Mazak", "Sodick", "AgieCharmilles", "Mitsubishi"];
+        Assert.All(MachineTemplates.All, m => Assert.Contains(MachineTemplates.MakerOf(m.Name), makers));
+    }
+
+    [Fact]
     public void Machines_are_the_same_after_saving_and_after_the_boxes_of_the_window()
     {
         var limits = Small with { X = AxisTravel.Parse("-762..0") };

@@ -2495,6 +2495,18 @@ msgstr "Strunjire"
 msgid "Wire EDM"
 msgstr "Electroeroziune cu fir"
 
+msgid "Delete"
+msgstr "Șterge"
+
+msgid "Save to your machines"
+msgstr "Salvează la „Mașinile tale”"
+
+msgid "Uses it and keeps it under Your machines"
+msgstr "O folosește și o păstrează la „Mașinile tale”"
+
+msgid "Search for a machine"
+msgstr "Caută o mașină"
+
 msgid "The machine that your programs run on. A program that needs more than it has gets a warning with its line. Empty boxes are not checked."
 msgstr "Mașina pe care rulezi programele. Un program care cere mai mult decât are ea primește o atenționare cu linia lui. Căsuțele goale nu se verifică."
 
@@ -2503,6 +2515,9 @@ msgstr "Nume"
 
 msgid "Under another name it is saved as another machine. A program can name it: (CUTSIGHT MACHINE name)"
 msgstr "Cu alt nume se salvează ca altă mașină. Un program o poate numi: (CUTSIGHT MACHINE nume)"
+
+msgid "Travels"
+msgstr "Curse"
 
 msgid "X travel (mm)"
 msgstr "Cursa X (mm)"
@@ -2519,6 +2534,9 @@ msgstr "Diametrul maxim (mm)"
 msgid "That the machine turns, with its usual turret"
 msgstr "Cel mai mare diametru strunjit, cu turela obișnuită"
 
+msgid "Spindle and feed"
+msgstr "Turație și avans"
+
 msgid "Spindle (rpm)"
 msgstr "Turație (rot/min)"
 
@@ -2530,6 +2548,9 @@ msgstr "Avans (mm/min)"
 
 msgid "The highest feed while cutting"
 msgstr "Avansul de lucru cel mai mare"
+
+msgid "Rapid moves (G0)"
+msgstr "Avans rapid (G0)"
 
 msgid "For the estimated time and the way of the rapids; 10 when empty"
 msgstr "Pentru timpul estimat și drumul mișcărilor rapide; 10 când este gol"
@@ -2545,6 +2566,9 @@ msgstr "Un rapid (G0) cu mai multe axe merge"
 
 msgid "Haas: Setting 335. Fanuc: parameter 1401, bit 1 (LRP): 1 is a straight line. With each axis at its own speed the path has corners and can meet a clamp that the straight line passes by."
 msgstr "Haas: Setting 335. Fanuc: parametrul 1401, bitul 1 (LRP): 1 înseamnă linie dreaptă. Cu fiecare axă la viteza ei drumul are colțuri și poate da într-o bridă pe care linia dreaptă o ocolește."
+
+msgid "Guides and taper"
+msgstr "Ghidaje și înclinare"
 
 msgid "Table to upper guide (mm)"
 msgstr "Masă – ghidaj sus (mm)"
@@ -2569,9 +2593,6 @@ msgstr "Cât permit ghidajele și duzele mașinii"
 
 msgid "A template: values published by the maker for this model. Check them against your machine."
 msgstr "Un șablon: valori publicate de producător pentru acest model. Verifică-le cu mașina ta."
-
-msgid "Delete"
-msgstr "Șterge"
 
 # ---- MachineCard.xaml.cs
 
@@ -2611,17 +2632,20 @@ msgstr "Nu se știe: ca Fanuc"
 msgid "Not known: as Fanuc / Haas"
 msgstr "Necunoscută: ca Fanuc / Haas"
 
-msgid "No machine"
-msgstr "Nicio mașină"
-
-msgid "in use"
-msgstr "folosită"
+msgid "New machine…"
+msgstr "Mașină nouă…"
 
 msgid "Your machines"
 msgstr "Mașinile tale"
 
 msgid "Templates, with the values of their makers"
 msgstr "Șabloane, cu valorile producătorilor"
+
+msgid "No machine"
+msgstr "Nicio mașină"
+
+msgid "in use"
+msgstr "folosită"
 
 msgid "Fanuc, in increments"
 msgstr "Fanuc, în incremente"
@@ -4224,8 +4248,26 @@ msgstr "Plan de lucru înclinat: nu se simulează cum se rotesc axele mașinii �
 
 # ---- ToolCard.xaml
 
+msgid "Use in the program"
+msgstr "Folosește în program"
+
+msgid "as"
+msgstr "ca"
+
+msgid "Save to your tools"
+msgstr "Salvează la „Sculele tale”"
+
+msgid "Kept in CutSight under this name, for other programs"
+msgstr "Rămâne în CutSight cu acest nume, pentru alte programe"
+
+msgid "Search for a tool"
+msgstr "Caută o sculă"
+
 msgid "As the control counts them, with X up and the chuck on the left"
 msgstr "Cum le numără comanda, cu X în sus și universalul la stânga"
+
+msgid "Works"
+msgstr "Lucrează"
 
 msgid "Shape of the insert"
 msgstr "Forma plăcuței"
@@ -4272,20 +4314,20 @@ msgstr "Unghiul filetului °"
 msgid "Nose radius"
 msgstr "Raza la vârf"
 
-msgid "Works"
-msgstr "Lucrează"
+msgid "Flute length"
+msgstr "Lungimea tăișului"
+
+msgid "0 = 2.5 × diameter; for a drill the usual length of its size (DIN 338 / 345)"
+msgstr "0 = 2.5 × diametrul; la burghiu, lungimea obișnuită pentru mărimea lui (DIN 338 / 345)"
+
+msgid "Tool holder"
+msgstr "Portsculă"
 
 msgid "The letter of the style in the code of the holder, and the angle that it gives the edge (ISO 5608). Only those in which this insert can cut"
 msgstr "Litera tipului din codul suportului și unghiul la care ține muchia (ISO 5608). Numai cele în care plăcuța aceasta poate tăia"
 
 msgid "Hand"
 msgstr "Partea"
-
-msgid "Flute length"
-msgstr "Lungimea tăișului"
-
-msgid "0 = 2.5 × diameter; for a drill the usual length of its size (DIN 338 / 345)"
-msgstr "0 = 2.5 × diametrul; la burghiu, lungimea obișnuită pentru mărimea lui (DIN 338 / 345)"
 
 msgid "Angle of the edge °"
 msgstr "Unghiul muchiei °"
@@ -4305,8 +4347,8 @@ msgstr "Lungimea capului (LH)"
 msgid "From the tip to where the full shank begins: LH or l3 in the catalogue. Empty: as usual"
 msgstr "De la vârf până unde începe coada plină: LH sau l3 în catalog. Gol: cea obișnuită"
 
-msgid "Tool holder"
-msgstr "Portsculă"
+msgid "Spindle taper"
+msgstr "Conul arborelui"
 
 msgid "The taper that goes into the spindle. Not given: a collet chuck sized after the tool. Own steps: a holder that you write with its diameters and lengths"
 msgstr "Conul care intră în axul mașinii. Nedată: o portsculă cu bucșă, pe măsura sculei. Din trepte: o portsculă pe care o scrii cu diametrele și lungimile ei"
@@ -4338,28 +4380,22 @@ msgstr "Într-un rând, ca în program"
 msgid "A code or words can be typed or pasted here too: DNMG150608 DDJNR2525M15, GROOVE W3, D10 R1"
 msgstr "Aici se poate scrie sau lipi și un cod ori cuvinte: DNMG150608 DDJNR2525M15, GROOVE W3, D10 R1"
 
-msgid "Save the tool"
-msgstr "Salvează scula"
+msgid "Name, to keep it under Your tools"
+msgstr "Numele, ca s-o păstrezi la „Sculele tale”"
 
-msgid "Kept in CutSight under this name, for other programs"
-msgstr "Rămâne în CutSight cu acest nume, pentru alte programe"
-
-msgid "Use in the program"
-msgstr "Folosește în program"
-
-msgid "as"
-msgstr "ca"
+msgid "Empty: the line above is its name"
+msgstr "Gol: numele ei este rândul de deasupra"
 
 # ---- ToolCard.xaml.cs
+
+msgid "Your tools"
+msgstr "Sculele tale"
 
 msgid "In this program"
 msgstr "În acest program"
 
 msgid "not known"
 msgstr "nu se știe"
-
-msgid "Saved"
-msgstr "Salvate"
 
 msgid "Tool table, for every program"
 msgstr "Tabelul de scule, pentru orice program"
@@ -4399,6 +4435,9 @@ msgstr "Rază la colț"
 
 msgid "Spot, chamfer"
 msgstr "Centruit, teșit"
+
+msgid "Insert"
+msgstr "Plăcuța"
 
 msgid "By its angle"
 msgstr "După unghi"
