@@ -108,7 +108,7 @@ public sealed class SetupReview
         }
 
         // On a rotary table every side has its turn on top: what is faced and how deep the cuts go says nothing about the stock.
-        if (cuts.Any(m => m.Rotary is { } table && (table.Turns || m.Frame is not null)))
+        if (_path.TurnedTable is not null)
             return notes;
         double left = stock.Max.Z - TopLeft(run.Result);
         if (left <= 1e-6 && stock.Max.Z > 1e-6)

@@ -94,7 +94,7 @@ public partial class ViewerControl
     private string StockSize(StockBox stock)
     {
         var size = stock.Size;
-        return (stock.Shape == StockShape.Cylinder ? $"Ø{Shown(size.X)} × {Shown(size.Z)} {UnitName}" : $"{Shown(size.X)} × {Shown(size.Y)} × {Shown(size.Z)} {UnitName}")
+        return (stock.IsRound ? $"Ø{Shown(stock.Diameter)} × {Shown(stock.Length)} {UnitName}" : $"{Shown(size.X)} × {Shown(size.Y)} × {Shown(size.Z)} {UnitName}")
             + (StockIsEstimated(_toolpath) ? ", " + T("estimated") : "");
     }
 

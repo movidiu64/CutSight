@@ -50,9 +50,10 @@ public partial class ViewerControl
             Core.Geometry.Plane.YZ => "G19",
             _ => "G17",
         };
-        if (m.Frame is not null && m.Driven is null)
+        if (m.Frame is not null && m.Driven is null && m.Rotary is null)
             plane += " " + T("tilted");
-        string position = m.Driven is { } driven ? OnMachine(driven, p, playing ? playback!.Value.Fraction : 1) : m.Turning is not null ? $"X{L(2 * p.X),9} Z{L(p.Z),9}"
+        string position = m.Driven is { } driven ? OnMachine(driven, p, playing ? playback!.Value.Fraction : 1)
+            : m.Rotary is { } table ? OnMachine(table, p, playing ? playback!.Value.Fraction : 1) : m.Turning is not null ? $"X{L(2 * p.X),9} Z{L(p.Z),9}"
             : $"X{L(p.X),9} Y{L(p.Y),9}" + (_toolpath.IsWireEdm ? "" : $" Z{L(p.Z),9}");
         string feed = m.IsRapid ? "F " + T("rapid") : FeedOf(m);
         if (_toolpath.Wire is { } heights && (heights.TableToProgram ?? heights.TableToNext) is not null)
@@ -117,7 +118,8 @@ public partial class ViewerControl
             + (_toolpath.IsWireEdm ? Environment.NewLine + T("U V: how far the wire is on the other face (TN) from X Y on the program plane (TP).") : "")
             + (m.Turning is null ? "" : Environment.NewLine + T("X is a diameter. The speed in turns per minute is that of this diameter.")
                 + (m.Driven is null ? "" : Environment.NewLine + T("A driven tool: X, Y and Z as the machine has them, C is how far the spindle is turned; the letter is the axis the tool stands along.")))
-            + (m.Frame is null || m.Driven is not null ? "" : Environment.NewLine + T("Tilted plane: the position is on the part, not in the coordinates of the plane."));
+            + (m.Rotary is null ? "" : Environment.NewLine + T("X, Y and Z are where the machine is, A is how far the rotary table is turned. In the view the part stands still and the tool goes round it."))
+            + (m.Frame is null || m.Driven is not null || m.Rotary is not null ? "" : Environment.NewLine + T("Tilted plane: the position is on the part, not in the coordinates of the plane."));
     }
 
     /// <summary>Where the slides and the C axis are. In the view the part stands still and the tool goes round it.</summary>
@@ -126,6 +128,13 @@ public partial class ViewerControl
         var (p, c) = driven.OnMachine(onPart, fraction);
         c -= 360 * Math.Floor(c / 360 + 1e-9);
         return $"X{L(2 * p.X),9}" + (Math.Abs(p.Y) < 5e-4 ? "" : $" Y{L(p.Y),9}") + $" Z{L(p.Z),9} C{c.ToString("0.###", CultureInfo.InvariantCulture),8}°";
+    }
+
+    /// <summary>Where the machine and its rotary table are.</summary>
+    private string OnMachine(RotaryMotion table, Core.Geometry.Vec3 onPart, double fraction)
+    {
+        var (p, a) = table.OnMachine(onPart, fraction);
+        return $"X{L(p.X),9} Y{L(p.Y),9} Z{L(p.Z),9} A{a.ToString("0.###", CultureInfo.InvariantCulture),8}°";
     }
 
     /// <summary>The feed as the program writes it: on a lathe usually per turn.</summary>

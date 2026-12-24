@@ -5,6 +5,16 @@ a new major version may need changes on your side, minor versions add features, 
 
 ## [Unreleased]
 
+### Added
+- **Milling in 4 axes**, for Haas and Fanuc programs with a rotary table on A. The part is indexed to an angle, or turns while the tool cuts; in the view it stands still and the tool goes round it. The readout has X, Y, Z and A as the machine shows them.
+  - Read are A with G0 and G1, with G90 and G91, in the drilling cycles (holes round a shaft, also with L repeats), in G28 and G53, and with G93. G41 / G42 and G2 / G3 work on every side.
+  - A block or a round bar is cut from all sides, also from below: flats, pockets, holes, grooves and cams round a shaft. A table that turns while the tool is still too low is a rapid through the material, with its line.
+  - `(CUTSIGHT STOCK D50 X-120 X0)` is a bar lying along X. In **Setup** a round stock can stand along Z or lie along X, with its length and diameter pulled in the view. Without a stock one is estimated round the axis: a bar, or a block when it is only cut from its four sides.
+  - `(CUTSIGHT ROTARY Y0 Z-25)` says where the axis of the table is. Without it Y0 Z0 is assumed, and A90 brings the front of the part up; a message says so. `REVERSED` is for a table that turns the other way.
+  - **Measure** takes each side as it was programmed, with X, Y and Z at that angle. The travel of the machine is checked with the table turned.
+  - Not simulated yet, with a message: G107 (a contour wrapped round a cylinder by the control), B and C.
+  - Two new samples: [a shaft](samples/mill-4axis-bar-haas.nc) with flats, a screw groove, a cam and holes, and [a block](samples/mill-4axis-block-haas.nc) cut from four sides and on its edges.
+
 ## [0.7.0] - 2026-12-24
 
 Turning: lathe programs for Fanuc and Haas, with driven tools, inserts and holders, chuck and tailstock. A new interface: a panel on the right

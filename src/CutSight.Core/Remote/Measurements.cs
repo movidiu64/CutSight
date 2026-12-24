@@ -115,7 +115,7 @@ public static class Measurements
         return new JsonObject
         {
             ["note"] = toolpath.Moves.Any(m => m.Driven is { Radial: true }) ? "Only holes along Z. The program also works from the side of the part, along X: what is drilled there is not in this list."
-                : toolpath.Moves.Any(m => m.Rotary is not null && m.Frame is not null) ? "Only holes along Z, at A0. The program also turns the part with a rotary table: what is drilled at other angles is not in this list." : null,
+                : toolpath.TurnedTable is not null ? "Only holes along Z, at A0. The program also turns the part with a rotary table: what is drilled at other angles is not in this list." : null,
             ["total"] = holes.Count,
             ["holes"] = new JsonArray([.. holes.Skip(skip).Take(HolesAtOnce).Select(hole => (JsonNode)new JsonObject
             {

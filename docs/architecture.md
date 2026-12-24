@@ -49,4 +49,6 @@ The folder that a CAM program wrote beside the program ([cam-folder.md](cam-fold
 
 `Heightmap` holds the stock of a 3-axis mill as one height per cell; a leaning wire adds one gap per column (its slanted kerf). `MaterialSimulation` cuts the moves into it and keeps states along the way, so that scrubbing back and an edit near the end do not start from the first move. `StockProbe` finds walls and floors exactly from the tool sweeps, for measuring. For drawing, `StockContour` finds the contour that the steps between cells stand for and `StockSurface` makes the triangles, in tiles, for the 3D view and for the setup sheet; `StockSection` does the same for a section.
 
-A column cut by a tilted tool (3+2) keeps its layers of material, so holes from the side and undercuts are there. Still planned: a tri-dexel model for 5-axis milling. See the [roadmap](roadmap.md).
+With a rotary table (A) the part stands still and the tool goes round it, as with driven tools on a lathe. The program is read in the coordinates of the machine and compensated there; then `RotaryPath` lays the moves on the part, those that turn the table in short pieces, and gives each the direction of its tool (`Move.Frame`) and the angles of the table (`Move.Rotary`). From there on it is a tilted tool.
+
+A column cut by a tilted tool (3+2, or a rotary table) keeps its layers of material, so holes from the side and undercuts are there. Still planned: a tri-dexel model for 5-axis milling. See the [roadmap](roadmap.md).

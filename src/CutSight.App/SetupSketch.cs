@@ -89,7 +89,7 @@ internal sealed class SetupSketch : Canvas
         double k = Math.Min(room / size.X, high / size.Y), w = size.X * k, d = size.Y * k, x = left + (room - w) / 2, y = 10 + (high - d) / 2;
         double X(double v) => x + (v - stock.Min.X) * k;
         double Y(double v) => y + d - (v - stock.Min.Y) * k;
-        bool round = stock.Shape == StockShape.Cylinder;
+        bool round = stock.Shape == StockShape.Cylinder, lying = stock.Shape == StockShape.Bar;
         if (round)
             dc.DrawEllipse(Material, Outline, new(x + w / 2, y + d / 2), w / 2, d / 2);
         else
@@ -108,11 +108,11 @@ internal sealed class SetupSketch : Canvas
             Arrow(dc, AxisY, new(X(0), Y(0)), new(X(0), Y(0) - 20));
             dc.DrawEllipse(Brushes.White, null, new(X(0), Y(0)), 2.5, 2.5);
         }
-        Across(dc, Of(fields.Hot is "x" or "d"), x, x + w, y + d + 11, y + d + 4);
+        Across(dc, Of(fields.Hot == "x" || (round && fields.Hot == "d")), x, x + w, y + d + 11, y + d + 4);
         s.Put(fields.A, x + w / 2, y + d + 25);
         if (!round)
         {
-            Down(dc, Of(fields.Hot == "y"), x - 11, y, y + d, x - 4);
+            Down(dc, Of(fields.Hot == (lying ? "d" : "y")), x - 11, y, y + d, x - 4);
             s.Put(fields.B, x - 46, y + d / 2);
         }
         for (int i = 0; i < points.Count; i++)

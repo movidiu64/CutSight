@@ -273,8 +273,8 @@ msgstr "Coordonate polare oprite"
 msgid "Polar coordinates on"
 msgstr "Coordonate polare pornite"
 
-msgid "Return to the reference point. CutSight: Z as a move home, X / Y left out"
-msgstr "Întoarcere la punctul de referință. CutSight: Z ca mers acasă, X / Y se ignoră"
+msgid "Return to the reference point. CutSight: Z as a move home, A of a rotary table to its zero, X / Y left out"
+msgstr "Întoarcere la punctul de referință. CutSight: Z ca mers acasă, A al mesei rotative la zero, X / Y se ignoră"
 
 msgid "Return to the 2nd reference point. CutSight: Z as a move home, X / Y left out"
 msgstr "Întoarcere la al 2-lea punct de referință. CutSight: Z ca mers acasă, X / Y se ignoră"
@@ -3202,6 +3202,9 @@ msgstr "În acest program nu sunt mișcări."
 msgid "The changed program would not run the same number of moves. {0}"
 msgstr "Programul schimbat nu ar face același număr de mișcări. {0}"
 
+msgid "Line {0} is cut with the rotary table turned: such programs are not changed."
+msgstr "Linia {0} se taie cu masa rotativă întoarsă: astfel de programe nu se modifică."
+
 msgid "Line {0} is in a tilted plane or has a shape of its own on the other face: such programs are not changed."
 msgstr "Linia {0} este într-un plan înclinat sau are altă formă pe cealaltă față: astfel de programe nu sunt schimbate."
 
@@ -3833,8 +3836,8 @@ msgstr "Aceasta nu se face pentru programe de strung: acolo X este diametru, iar
 
 # ---- ProgramSettings.cs
 
-msgid "it starts with none of STOCK, FIXTURE, VISE, CLAMP, CHUCK, TAILSTOCK, POLAR, T1, G54 … G59, G54.1 P1, WIRE, GUIDES, RATE, MACHINE, CONTROL"
-msgstr "nu începe cu niciunul dintre STOCK, FIXTURE, VISE, CLAMP, CHUCK, TAILSTOCK, POLAR, T1, G54 … G59, G54.1 P1, WIRE, GUIDES, RATE, MACHINE, CONTROL"
+msgid "it starts with none of STOCK, FIXTURE, VISE, CLAMP, CHUCK, TAILSTOCK, POLAR, ROTARY, T1, G54 … G59, G54.1 P1, WIRE, GUIDES, RATE, MACHINE, CONTROL"
+msgstr "nu începe cu niciunul dintre STOCK, FIXTURE, VISE, CLAMP, CHUCK, TAILSTOCK, POLAR, ROTARY, T1, G54 … G59, G54.1 P1, WIRE, GUIDES, RATE, MACHINE, CONTROL"
 
 msgid "CUTSIGHT comment: FIXTURE NONE does not count, for the program gives a fixture too."
 msgstr "Comentariul CUTSIGHT: FIXTURE NONE nu contează, fiindcă programul dă și un dispozitiv."
@@ -3893,6 +3896,18 @@ msgstr "X este o rază între G12.1 și G13.1"
 msgid "X is a diameter between G12.1 and G13.1"
 msgstr "X este un diametru între G12.1 și G13.1"
 
+msgid "a lathe has no rotary table"
+msgstr "un strung nu are masă rotativă"
+
+msgid "it says where the axis of the rotary table A is, with Y and Z in the coordinates of G54, and REVERSED when it turns the other way, e.g. ROTARY Y0 Z-25 or ROTARY Y0 Z0 REVERSED"
+msgstr "spune unde este axa mesei rotative A, cu Y și Z în coordonatele lui G54, și REVERSED când se rotește invers, de exemplu ROTARY Y0 Z-25 sau ROTARY Y0 Z0 REVERSED"
+
+msgid "rotary table A about Y{0:0.###} Z{1:0.###}, turning the other way"
+msgstr "masă rotativă A cu axa la Y{0:0.###} Z{1:0.###}, cu rotirea inversă"
+
+msgid "rotary table A about Y{0:0.###} Z{1:0.###}"
+msgstr "masă rotativă A cu axa la Y{0:0.###} Z{1:0.###}"
+
 msgid "it only says that there is none: FIXTURE NONE. What there is has CHUCK and TAILSTOCK"
 msgstr "spune doar că nu este niciunul: FIXTURE NONE. Pentru ce există sunt CHUCK și TAILSTOCK"
 
@@ -3914,8 +3929,11 @@ msgstr "doar strungul are așa ceva: la freză sunt VISE și CLAMP"
 msgid "a lathe turns a round bar: its diameter and length (D50 L80, face at Z0; or D50 Z-80 Z1), and B for a hole along the axis (D50 B20 Z-80 Z1)"
 msgstr "la strung semifabricatul este o bară rotundă: diametrul și lungimea ei (D50 L80, cu fața la Z0; sau D50 Z-80 Z1) și B pentru o gaură pe axă (D50 B20 Z-80 Z1)"
 
-msgid "a block needs two corners (X0 Y0 Z-20 X100 Y80 Z0), a round bar its diameter and length (D60 L40, top at Z0; or D60 Z-40 Z0; X Y = centre)"
-msgstr "un bloc are nevoie de două colțuri (X0 Y0 Z-20 X100 Y80 Z0), o bară rotundă de diametru și lungime (D60 L40, partea de sus la Z0; sau D60 Z-40 Z0; X Y = centrul)"
+msgid "a block needs two corners (X0 Y0 Z-20 X100 Y80 Z0), a round bar its diameter and length (D60 L40, top at Z0; or D60 Z-40 Z0; X Y = centre); one that lies along X its diameter and both ends (D60 X0 X120; Y Z = centre)"
+msgstr "un bloc are nevoie de două colțuri (X0 Y0 Z-20 X100 Y80 Z0), o bară rotundă de diametru și lungime (D60 L40, partea de sus la Z0; sau D60 Z-40 Z0; X Y = centrul), una culcată pe X de diametru și de cele două capete (D60 X0 X120; Y Z = centrul)"
+
+msgid "stock Ø{0:0.###} × {1:0.###} mm along X, X{2:0.###} to X{3:0.###}"
+msgstr "semifabricat Ø{0:0.###} × {1:0.###} mm pe X, de la X{2:0.###} la X{3:0.###}"
 
 msgid "stock Ø{0:0.###} × {1:0.###} mm with a hole Ø{2:0.###}, Z{3:0.###} to Z{4:0.###}"
 msgstr "semifabricat Ø{0:0.###} × {1:0.###} mm cu gaură Ø{2:0.###}, Z{3:0.###} până la Z{4:0.###}"
@@ -4118,6 +4136,22 @@ msgstr "Cu numere noi programul nu ar mai parcurge același traseu ({0}): numere
 msgid "The blocks of a Klartext program always have numbers."
 msgstr "Blocurile unui program Klartext au mereu numere."
 
+# ---- Rotary.cs
+
+msgid "A with G52 or G92 is not simulated: the zero of the table stays where it was."
+msgstr "A cu G52 sau G92 nu se simulează: zeroul mesei rămâne unde era."
+
+msgid "A is read as a rotary table that turns the part: its axis along X is assumed at Y0 Z0 of G54, and A90 brings the front of the part (-Y) up to the tool. If it is not so, write where the axis is, such as (CUTSIGHT ROTARY Y0 Z-25), with REVERSED when the table turns the other way."
+msgstr "A se citește ca o masă rotativă care rotește piesa: axa ei, de-a lungul lui X, se ia la Y0 Z0 din G54, iar A90 aduce fața din față a piesei (-Y) sus, la sculă. Dacă nu este așa, scrie unde este axa, de exemplu (CUTSIGHT ROTARY Y0 Z-25), cu REVERSED când masa se rotește invers."
+
+msgid "The feed of a move that turns A is taken as the speed of the tool on the part. The control reckons it with the diameter of its Setting 34, so its time may differ; with G93 the time is exact."
+msgstr "Avansul unei mișcări care rotește A se ia ca viteza sculei pe piesă. Comanda îl socotește cu diametrul din Setting 34, deci timpul ei poate fi altul; cu G93 timpul este exact."
+
+# ---- RotaryMeasure.cs
+
+msgid "At A"
+msgstr "La A"
+
 # ---- SectionPage.cs
 
 msgid "Section"
@@ -4259,8 +4293,8 @@ msgstr "Bloc"
 msgid "Round"
 msgstr "Rotund"
 
-msgid "A round bar with its axis along Z"
-msgstr "O bară rotundă cu axa pe Z"
+msgid "A round bar, standing along Z or lying along X as a rotary table holds it"
+msgstr "O bară rotundă, în picioare pe Z sau culcată pe X, cum o ține o masă rotativă"
 
 msgid "From an STL"
 msgstr "Din STL"
@@ -4285,6 +4319,12 @@ msgstr "Mărime și zero"
 
 msgid "Corners X Y Z"
 msgstr "Colțuri X Y Z"
+
+msgid "Along Z"
+msgstr "Pe Z"
+
+msgid "Along X"
+msgstr "Pe X"
 
 msgid "Height, Z"
 msgstr "Înălțimea, Z"
@@ -4322,6 +4362,21 @@ msgstr "Zero, Y"
 msgid "Material above Z0"
 msgstr "Material peste Z0"
 
+msgid "Length of the bar"
+msgstr "Lungimea barei"
+
+msgid "From X to X"
+msgstr "De la X la X"
+
+msgid "From X"
+msgstr "De la X"
+
+msgid "To X"
+msgstr "Până la X"
+
+msgid "Middle, Z"
+msgstr "Mijlocul, Z"
+
 msgid "The zero is at this point of the stock"
 msgstr "Zero este în acest punct al semifabricatului"
 
@@ -4339,9 +4394,6 @@ msgstr "Țeavă"
 
 msgid "With a hole along the axis that is there before the program starts"
 msgstr "Cu o gaură pe axă, care există dinainte de program"
-
-msgid "Length of the bar"
-msgstr "Lungimea barei"
 
 msgid "Material in front of Z0"
 msgstr "Material în fața lui Z0"
@@ -6224,6 +6276,9 @@ msgstr "X este diametru. Turația este cea de la acest diametru."
 msgid "A driven tool: X, Y and Z as the machine has them, C is how far the spindle is turned; the letter is the axis the tool stands along."
 msgstr "O sculă antrenată: X, Y și Z cum le are mașina, C este cât e rotit axul; litera este axa pe care stă scula."
 
+msgid "X, Y and Z are where the machine is, A is how far the rotary table is turned. In the view the part stands still and the tool goes round it."
+msgstr "X, Y și Z arată unde este mașina, iar A cât este rotită masa. În vedere piesa stă pe loc, iar scula merge în jurul ei."
+
 msgid "Tilted plane: the position is on the part, not in the coordinates of the plane."
 msgstr "Plan înclinat: poziția este pe piesă, nu în coordonatele planului."
 
@@ -7825,8 +7880,8 @@ msgstr "simulat; o schimbare după mișcări sau un bloc G20 / G21 cu mișcări 
 msgid "To the reference position (parameters No. 1240–1243) through the intermediate point given (common §6.1)"
 msgstr "La poziția de referință (parametrii nr. 1240–1243) prin punctul intermediar dat (comun §6.1)"
 
-msgid "Z as a move home, X / Y left out (the reference position is the machine's)"
-msgstr "Z ca mers acasă, X / Y se ignoră (poziția de referință este a mașinii)"
+msgid "Z as a move home, A of a rotary table to its zero, X / Y left out (the reference position is the machine's)"
+msgstr "Z ca mers acasă, A al mesei rotative la zero, X / Y se ignoră (poziția de referință este a mașinii)"
 
 msgid "Scaling: P (or I / J / K) without a point in 0.001 or 0.00001 steps (No. 5400 SCR), the centre the position when left out (§6.11); mirror: G02 / G03, G41 / G42 and rotation swap, before scaling and rotation and cancelled after them (common §15.1); under G51 the centre of G68 is scaled too (§6.12); rotation: R in G91 added (RIN), the centre the position when left out, no plane change under G68 (§6.12)"
 msgstr "Scalare: P (sau I / J / K) fără punct în pași de 0.001 sau 0.00001 (nr. 5400 SCR), centrul este poziția curentă dacă lipsește (§6.11); oglindire: G02 / G03, G41 / G42 și rotația se inversează, se dă înainte de scalare și rotație și se anulează după ele (comun §15.1); cu G51 activ se scalează și centrul lui G68 (§6.12); rotație: R în G91 se adaugă (RIN), centrul este poziția curentă dacă lipsește, fără schimbarea planului sub G68 (§6.12)"
@@ -8071,8 +8126,8 @@ msgstr "simulat; G41 / G42 în G18 / G19 primește o atenționare (comanda se op
 msgid "Return to machine zero"
 msgstr "Întoarcere la zero mașină"
 
-msgid "Z as a move home, X / Y left out"
-msgstr "Z ca mers acasă, X / Y se ignoră"
+msgid "Z as a move home, A back to its zero, X / Y left out"
+msgstr "Z ca mers acasă, A înapoi la zero, X / Y se ignoră"
 
 msgid "Return from the reference point"
 msgstr "Întoarcere de la punctul de referință"
@@ -8103,6 +8158,9 @@ msgstr "Deplasare adăugată la toate originile, cu Setarea 33 FANUC sau HAAS; G
 
 msgid "simulated; G92 sets it to zero"
 msgstr "simulat; G92 o pune la zero"
+
+msgid "Z as a move home, A counted from the zero of the table, X / Y left out"
+msgstr "Z ca mers acasă, A numărat de la zeroul mesei, X / Y se ignoră"
 
 msgid "Uni-directional positioning, this block: past the point by Setting 35 and back from the positive side"
 msgstr "Poziționare dintr-un singur sens, numai în acest bloc: dincolo de punct cu Setarea 35 și înapoi din partea pozitivă"
@@ -8196,6 +8254,9 @@ msgstr "Netezime"
 
 msgid "5-axis"
 msgstr "5 axe"
+
+msgid "Brake of the table on / off"
+msgstr "Frâna mesei, cuplată / eliberată"
 
 msgid "Stops and end"
 msgstr "Opriri și sfârșit"
@@ -8553,6 +8614,9 @@ msgstr "simulat ca apel modal de ciclu, până la M99"
 
 msgid "Coordinates from the machine datum / a machine point, this block only; incremental from the last M91 position"
 msgstr "Coordonate de la originea mașinii / de la un punct al mașinii, numai în acest bloc; incremental de la ultima poziție M91"
+
+msgid "Z as a move home, X / Y left out"
+msgstr "Z ca mers acasă, X / Y se ignoră"
 
 msgid "Small contour steps (this block)"
 msgstr "Trepte mici de contur (acest bloc)"
