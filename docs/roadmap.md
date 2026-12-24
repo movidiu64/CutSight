@@ -44,7 +44,7 @@ Order: 3-axis milling first, then wire EDM in 2 and 4 axes, then turning. Small 
 
 ## F4 – Compare with the part
 
-- ✅ Load the part (STL). Still to do: STEP through an Open CASCADE converter.
+- ✅ Load the part (STL). Still to do: STEP, read and turned into triangles by [solidcore](https://github.com/tangency-labs/solidcraft/tree/main/solidcore) (the open-source 3D kernel of SolidCraft, Apache 2.0, in Rust) in a small converter of its own. First its sizes and volumes are checked on real files.
 - ✅ Part, stock, fixtures, tools and zero from the [folder of the CAM program](cam-folder.md) (the sim job of CamCraft). Still to do: turned setups, drills by their shape.
 - ✅ Simulated stock against the part from above (Z-map): gouge / in tolerance / material left, with a user tolerance. Still to do: undercuts and side walls.
 - ✅ A turned part against a model or another program, square to its surface: outside, bores, grooves and undercuts.
@@ -171,7 +171,7 @@ wire leaning with taper in the stock, comparison with an STL part, error / warni
 - ✅ Click on a machined surface → the line and tool that made it.
 - · Time heatmap; geometry search (all Ø12
   holes, all R5 arcs).
-- · STEP import (needs Open CASCADE, see F4).
+- · STEP import, after 0.7 (with solidcore, see F4).
 
 ## Later
 
