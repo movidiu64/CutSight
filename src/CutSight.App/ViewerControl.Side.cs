@@ -16,8 +16,24 @@ public partial class ViewerControl
     private FrameworkElement? PageOf(SidePageKind kind) => kind switch
     {
         SidePageKind.Setup => _setup,
+        SidePageKind.Section => _sectionPage,
+        SidePageKind.Edit => _edit,
+        SidePageKind.Templates => _templates,
+        SidePageKind.Display => _display,
+        SidePageKind.Compare => _compare,
         _ => null,
     };
+
+    private void SetUpSidePages()
+    {
+        SetUpSectionPage();
+        SetUpEditPage();
+        SetUpComparePage();
+        _display.Changed += UseDisplay;
+        foreach (var page in new SidePage[] { _sectionPage, _edit, _templates, _display })
+            page.Closed += CloseSide;
+        _compare.Closed += StopComparing;
+    }
 
     private void OpenSide(SidePageKind kind)
     {
@@ -50,10 +66,13 @@ public partial class ViewerControl
         _side = SidePageKind.None;
         if (left == SidePageKind.Setup)
             CloseSetup();
+        else if (left == SidePageKind.Edit)
+            CloseEdit();
     }
 
     private void UpdateSideButtons()
     {
         StockSetupButton.IsChecked = _side == SidePageKind.Setup;
+        DisplayButton.IsChecked = _side == SidePageKind.Display;
     }
 }

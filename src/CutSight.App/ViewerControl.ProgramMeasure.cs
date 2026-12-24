@@ -52,7 +52,6 @@ public partial class ViewerControl
     {
         // The programmed path is what gets measured: show it while measuring, then put back the path shown before.
         bool program = MeasuringProgram;
-        PathCentreItem.IsEnabled = !program; // the profiles of a wire cut can still be chosen
         if (program)
             _pathBeforeMeasure ??= _renderer.Mode;
         var mode = program ? PathMode.Programmed : _pathBeforeMeasure ?? _renderer.Mode;
@@ -61,7 +60,6 @@ public partial class ViewerControl
         if (mode != _renderer.Mode)
         {
             _renderer.Mode = mode;
-            UpdatePathMenu();
             RebuildPath();
         }
 
@@ -87,9 +85,9 @@ public partial class ViewerControl
         }
         if (SetupIsOpen && _setup.StopAdding())
             return true;
-        if (EditCard.IsOpen)
+        if (_side is SidePageKind.Edit or SidePageKind.Templates)
         {
-            EditCard.Close();
+            CloseSide();
             return true;
         }
         if (MeasureButton.IsChecked == true)

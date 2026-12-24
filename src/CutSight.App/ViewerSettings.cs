@@ -51,6 +51,10 @@ internal sealed class ViewerSettings
 
     public bool SeeThroughTool { get; set; } = true;
 
+    public bool ShowGrid { get; set; } = true;
+
+    public bool ShowAxes { get; set; } = true;
+
     /// <summary>Simulation speed of milling programs, as a multiple of real time.</summary>
     public double MillSpeed { get; set; } = 10;
 

@@ -75,13 +75,23 @@ public partial class ViewerControl
     private void CompareButton_Click(object sender, RoutedEventArgs e)
     {
         bool on = CompareButton.IsChecked == true;
+        if (!on && _side != SidePageKind.Compare && ReferenceEquals(sender, CompareButton))
+        {
+            // Another page came in its place: first the page again, then the end of the comparison.
+            CompareButton.IsChecked = true;
+            OpenSide(SidePageKind.Compare);
+            return;
+        }
         if (on && _part is null && _otherPath is null)
         {
             CompareButton.IsChecked = false;
             OpenCompareMenu(CompareButton);
             return;
         }
-        CompareCard.Visibility = on ? Visibility.Visible : Visibility.Collapsed;
+        if (on)
+            OpenSide(SidePageKind.Compare);
+        else if (_side == SidePageKind.Compare)
+            CloseSide();
         if (on && StockCheck.IsChecked != true)
         {
             StockCheck.IsChecked = true; // the comparison is on the stock
@@ -92,8 +102,6 @@ public partial class ViewerControl
         ForgetOtherPart();
         UpdateStockView();
     }
-
-    private void CompareWith_Click(object sender, RoutedEventArgs e) => OpenCompareMenu((UIElement)sender);
 
     /// <summary>What to compare with: a part or a program from a file, or a program shown before (another tab of Notepad++).</summary>
     private void OpenCompareMenu(UIElement at)
@@ -214,26 +222,13 @@ public partial class ViewerControl
         CompareTitle.ToolTip = tip;
     }
 
-    private void CompareClose_Click(object sender, RoutedEventArgs e)
+    private void StopComparing()
     {
         CompareButton.IsChecked = false;
-        CompareButton_Click(this, e);
+        CompareButton_Click(this, new RoutedEventArgs());
     }
 
-    private double CompareToleranceMm()
-    {
-        if (!double.TryParse(CompareTolerance.Text.Replace(',', '.'), NumberStyles.Float, CultureInfo.InvariantCulture, out double t) || !double.IsFinite(t) || t < 0)
-            t = 0.05;
-        return _toolpath.InchUnits ? t * 25.4 : t;
-    }
-
-    private void CompareTolerance_Changed(object sender, RoutedEventArgs e) => UpdateStockView(); // coloured again with the new tolerance
-
-    private void CompareTolerance_KeyDown(object sender, KeyEventArgs e)
-    {
-        if (e.Key == Key.Enter)
-            CompareTolerance_Changed(sender, e);
-    }
+    private double CompareToleranceMm() => _compare.Tolerance;
 
     // ---------------------------------------------------------------- the other program
 
@@ -316,6 +311,7 @@ public partial class ViewerControl
         {
             if (_renderer.Comparison is not null)
                 _renderer.SetComparison(null, 0);
+            FollowPlaces();
             return;
         }
         double tolerance = CompareToleranceMm();
@@ -324,6 +320,7 @@ public partial class ViewerControl
         else if (_compareClock.ElapsedMilliseconds <= 300 && _playing)
             return;
         ShowComparison(shown, with, tolerance);
+        FollowPlaces();
         _compareClock.Restart();
     }
 
@@ -345,6 +342,7 @@ public partial class ViewerControl
         _turnedCompared = now;
         _turnedComparison = with.Compare(shown, tolerance, LeftOutOf(with));
         ShowComparison(_turnedComparison, with, tolerance);
+        FollowPlaces();
         _compareClock.Restart();
         return _turnedComparison;
     }
@@ -382,7 +380,6 @@ public partial class ViewerControl
         string name = _toolpath.InchUnits ? "in" : "mm";
         string Most(double off, TurnPoint? at) => at is not { } p ? ""
             : " " + T($"(max {off / unit:0.###} {name} at Ø{2 * p.R / unit:0.##} Z{p.Z / unit:0.##})");
-        CompareUnit.Text = name;
         CompareOk.Text = Share(s.Same, s.Surface, with.IsPart ? T("in tolerance") : T("the same"));
         CompareGouge.Text = Share(s.TooDeep, s.Surface, with.IsPart ? T("gouged") : T("cut deeper here")) + Most(s.Deepest, s.DeepestAt);
         CompareLeft.Text = Share(s.Left, s.Surface, with.IsPart ? T("left") : T("left higher here")) + Most(s.Most, s.MostAt);
@@ -441,7 +438,6 @@ public partial class ViewerControl
         string Most(double depth, (double X, double Y)? at) => at is not var (x, y) ? ""
             : " " + T($"(max {depth / unit:0.###} {name} at X{x / unit:0.##} Y{y / unit:0.##})");
 
-        CompareUnit.Text = name;
         CompareOk.Text = Share(s.InTolerance, s.Cells, program ? T("the same") : T("in tolerance"));
         CompareGouge.Text = Share(s.Gouged, s.Cells, program ? T("cut deeper here") : T("gouged")) + Most(s.DeepestGouge, s.GougeAt);
         CompareLeft.Text = Share(s.Left, s.Cells, program ? T("left higher here") : T("left")) + Most(s.MostLeft, s.LeftAt);
@@ -458,7 +454,7 @@ public partial class ViewerControl
     private async void UpdateChanges()
     {
         int version = ++_changesVersion;
-        ChangesPanel.Visibility = Visibility.Collapsed;
+        _compare.ShowChanges(null);
         if (_otherPath is null || _otherToolpath is not { } before || CompareButton.IsChecked != true || _parseCancel is not null)
             return;
         var (now, fixture, passes) = (_toolpath, _fixture, _fixturePasses);
@@ -475,14 +471,7 @@ public partial class ViewerControl
         }
         if (version != _changesVersion)
             return;
-        ChangesList.ItemsSource = ChangeRow.For(changes);
-        ChangesPanel.Visibility = Visibility.Visible;
-    }
-
-    private void Change_Click(object sender, MouseButtonEventArgs e)
-    {
-        if ((sender as FrameworkElement)?.DataContext is ChangeItem { Line: int line } && _parseCancel is null)
-            HighlightLine(line, fromEditor: false);
+        _compare.ShowChanges(ChangeRow.For(changes));
     }
 }
 

@@ -12,6 +12,9 @@ internal sealed class HandleLayer : FrameworkElement
     /// <summary>An arrow with two heads; the hot one is under the mouse or pulled.</summary>
     internal readonly record struct Arrow(Point At, Vector Way, Brush Colour, bool Hot);
 
+    /// <summary>A place that is marked; the hot one is looked at.</summary>
+    internal readonly record struct Dot(Point At, Brush Colour, bool Hot);
+
     internal enum LabelKind { Size, Hot, Name, Error }
 
     internal readonly record struct Label(string Text, Point At, LabelKind Kind);
@@ -23,6 +26,7 @@ internal sealed class HandleLayer : FrameworkElement
     private IReadOnlyList<Stroke> _strokes = [];
     private IReadOnlyList<Arrow> _arrows = [];
     private IReadOnlyList<Label> _labels = [];
+    private IReadOnlyList<Dot> _dots = [];
 
     /// <summary>Half the length of an arrow, in pixels.</summary>
     public const double Reach = 25;
@@ -34,11 +38,11 @@ internal sealed class HandleLayer : FrameworkElement
         return pen;
     }
 
-    public void Show(IReadOnlyList<Stroke> strokes, IReadOnlyList<Arrow> arrows, IReadOnlyList<Label> labels)
+    public void Show(IReadOnlyList<Stroke> strokes, IReadOnlyList<Arrow> arrows, IReadOnlyList<Label> labels, IReadOnlyList<Dot> dots)
     {
-        if (strokes.Count + arrows.Count + labels.Count + _strokes.Count + _arrows.Count + _labels.Count == 0)
+        if (strokes.Count + arrows.Count + labels.Count + _strokes.Count + _arrows.Count + _labels.Count + dots.Count + _dots.Count == 0)
             return;
-        (_strokes, _arrows, _labels) = (strokes, arrows, labels);
+        (_strokes, _arrows, _labels, _dots) = (strokes, arrows, labels, dots);
         InvalidateVisual();
     }
 
@@ -46,6 +50,8 @@ internal sealed class HandleLayer : FrameworkElement
     {
         foreach (var (from, to, pen) in _strokes)
             dc.DrawLine(pen, from, to);
+        foreach (var dot in _dots)
+            dc.DrawEllipse(dot.Colour, dot.Hot ? Glow : Rim, dot.At, dot.Hot ? 7 : 4.5, dot.Hot ? 7 : 4.5);
         foreach (var arrow in _arrows)
             Draw(dc, arrow);
         foreach (var label in _labels)

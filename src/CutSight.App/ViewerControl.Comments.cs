@@ -32,20 +32,21 @@ public partial class ViewerControl
             };
         }
 
-        TemplateCard.Saved += name =>
+        _templates.Saved += name =>
         {
             if (_text is not { } text || SettingsComments.Template(text, _toolpath.InchUnits) is not { } template)
                 return T("This program has no CUTSIGHT comments yet. \"Write them all\" in the Edit menu puts them in.");
             return SettingsTemplates.Save(name, template);
         };
-        TemplateCard.Inserted += template =>
+        _templates.Inserted += (template, kinds) =>
         {
-            TemplatePopup.IsOpen = false;
-            Write(SettingsComments.Insert(_text!, _toolpath.Dialect, _toolpath.InchUnits, template));
+            var edit = SettingsComments.Insert(_text!, _toolpath.Dialect, _toolpath.InchUnits, template, kinds);
+            CloseSide();
+            Write(edit);
         };
-        TemplateCard.Opened += path =>
+        _templates.Opened += path =>
         {
-            TemplatePopup.IsOpen = false;
+            CloseSide();
             OpenFile(path);
         };
     }
@@ -132,8 +133,13 @@ public partial class ViewerControl
             _stock, Clamping, machine, _toolpath.Settings?.Control ?? (control == ControlChoice.Auto ? null : control))));
     }
 
-    private void TemplatesItem_Click(object sender, RoutedEventArgs e) => OpenFromMenu(TemplatePopup);
+    private readonly TemplatePage _templates = new();
 
-    private void Templates_Opened(object? sender, EventArgs e) =>
-        TemplateCard.Show(CanWrite, _text is { } text ? SettingsComments.Of(text).Count : 0);
+    private void TemplatesItem_Click(object sender, RoutedEventArgs e)
+    {
+        ShowTemplates();
+        OpenSide(SidePageKind.Templates);
+    }
+
+    private void ShowTemplates() => _templates.Show(CanWrite, _text is { } text ? SettingsComments.Of(text) : []);
 }

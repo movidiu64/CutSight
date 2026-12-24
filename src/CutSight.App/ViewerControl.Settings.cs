@@ -70,9 +70,9 @@ public partial class ViewerControl
         scale.Freeze();
         FrameworkElement?[] parts =
         [
-            Status, SimBar, SectionBar, CommandBar, InfoPanel, OpsPanel, PieceCard, CompareCard, EditCard, _compareMenu, _shop,
+            Status, SimBar, CommandBar, InfoPanel, OpsPanel, PieceCard, _compareMenu, _shop,
             .. new[] { SettingsPopup, DxfPopup }.Select(p => p.Child as FrameworkElement),
-            .. new[] { FileMenuButton, EditMenuButton, DisplayMenuButton, ControlMenuButton }.Select(b => b.ContextMenu),
+            .. new[] { FileMenuButton, EditMenuButton, ControlMenuButton }.Select(b => b.ContextMenu),
         ];
         foreach (var part in parts)
             part?.SetCurrentValue(LayoutTransformProperty, scale);
@@ -103,11 +103,12 @@ public partial class ViewerControl
         KeptChanged();
         UpdatePieceCard();
         UpdateRefreshedMeasure();
-        if (EditCard.IsOpen)
-        {
-            EditCard.RefreshTexts(EditsInEditor, _toolpath.InchUnits);
-            UpdateEditCard();
-        }
+        _edit.Rebuild();
+        UpdateEdit();
+        _sectionPage.Rebuild();
+        _display.Rebuild();
+        _templates.Rebuild();
+        _compare.Rebuild();
         if (CompareButton.IsChecked == true)
         {
             CompareTitle.Text = T($"Compare with {(_part is null ? OtherName : _partName)}");

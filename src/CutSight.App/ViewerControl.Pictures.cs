@@ -64,7 +64,7 @@ public partial class ViewerControl
         await Save(this, "viewer");
 
         foreach (var (name, button) in new (string, ButtonBase)[]
-            { ("file", FileMenuButton), ("edit", EditMenuButton), ("display", DisplayMenuButton), ("control", ControlMenuButton) })
+            { ("file", FileMenuButton), ("edit", EditMenuButton), ("control", ControlMenuButton) })
         {
             var menu = button.ContextMenu;
             menu.PlacementTarget = button;
@@ -76,7 +76,7 @@ public partial class ViewerControl
         SettingsTemplates.Folder = Path.Combine(folder, "templates");
         SettingsTemplates.Save("Vise 150, HAAS VF-2", "G21\r\n(CUTSIGHT MACHINE HAAS VF-2)\r\n(CUTSIGHT VISE Y Z-10 W150 T40)\r\n(CUTSIGHT T1 D10 FL30 SO45)\r\n");
         SettingsTemplates.Save("Plate on clamps", "G21\r\n(CUTSIGHT CLAMP X-30 Y10 Z-20 X10 Y35 Z15)\r\n");
-        foreach (var (name, popup) in new[] { ("settings", SettingsPopup), ("dxf", DxfPopup), ("templates", TemplatePopup) })
+        foreach (var (name, popup) in new[] { ("settings", SettingsPopup), ("dxf", DxfPopup) })
         {
             popup.IsOpen = true;
             await Save((FrameworkElement)popup.Child, "card-" + name);
@@ -112,33 +112,34 @@ public partial class ViewerControl
         await Save(InfoPanel, "panel-measure");
         foreach (var tool in Enum.GetValues<EditTool>())
         {
-            EditCard.Open(tool);
-            EditCard.RotateAngle.Text = "30"; // so that there is something to see
-            EditCard.ScaleFactor.Text = "2";
-            UpdateEditCard();
+            OpenEdit(tool);
+            _edit.Set(angle: 30, factor: 2, shift: new(20, 0, 0)); // so that there is something to see
             await Task.Delay(1500);
-            await Save(EditCard, "edit-" + tool.ToString().ToLowerInvariant());
+            await DrawOver();
+            await Save(tool == EditTool.Shift ? this : InfoPanel, "edit-" + tool.ToString().ToLowerInvariant());
         }
-        EditCard.Close();
+        CloseSide();
+        await TrySide(folder, Save);
         if (_stock is not null && _path is { } own && _text is { } text)
         {
             // Against a version of itself that cut higher and slower; on a lathe, with another corner and speed.
             CompareWithProgram(own, _toolpath.IsTurning ? text.Replace("X28. ", "X29. ").Replace("S260", "S240")
                 : Regex.Replace(Regex.Replace(text, @"(?<=\bF)(\d+)", m => (int.Parse(m.Value) + 1).ToString()), @"(?<=Z-)[1-9]", "1"), "another version");
-            for (int i = 0; i < 200 && ChangesPanel.Visibility != Visibility.Visible; i++)
+            for (int i = 0; i < 200 && !_compare.ChangesShown; i++)
                 await Task.Delay(50);
-            if (ChangesPanel.Visibility != Visibility.Visible)
+            if (!_compare.ChangesShown)
                 throw new InvalidOperationException("what changed between two versions is not shown");
             if (_toolpath.IsTurning && _renderer.TurnedComparison is not { TooDeep: > 0, Same: > 0 })
                 throw new InvalidOperationException("a turned part is not compared with that of another program");
-            await Save(CompareCard, "card-compare");
-            if (CompareTolerance.Focus() && CompareTolerance.IsKeyboardFocusWithin)
-            {
-                await Save(CompareCard, "card-compare-typing");
-                if (CompareTolerance.Template.FindName("DeleteButton", CompareTolerance) is UIElement { IsVisible: true })
-                    throw new InvalidOperationException("the button that clears a field covers its number");
-            }
-            CompareClose_Click(this, new RoutedEventArgs());
+            for (int i = 0; i < 100 && (_places.Count == 0 || _placesTimer.IsEnabled); i++)
+                await Task.Delay(50);
+            if (_places.Count == 0 && !_toolpath.IsWireEdm)
+                throw new InvalidOperationException("the places out of tolerance are not listed");
+            ShowPlace(0);
+            await Task.Delay(1000);
+            await DrawOver();
+            await Save(this, "compare");
+            StopComparing();
             (_otherPath, _otherText, _otherRun) = (null, null, null);
         }
         await TryOrigin();
@@ -270,7 +271,7 @@ public partial class ViewerControl
             await File.WriteAllTextAsync(Path.Combine(folder, "compare.txt"), answer.Text);
         }
         await Picture(this, "viewer-cam");
-        await Picture(CompareCard, "card-compare-cam");
+        await Picture(InfoPanel, "compare-cam");
         foreach (var step in new[] { SetupStep.Stock, SetupStep.Fixture })
         {
             OpenSetup(step);
@@ -426,6 +427,46 @@ public partial class ViewerControl
         }
     }
 
+    /// <summary>The pages that change only what is seen: the section, the display, the templates.</summary>
+    private async Task TrySide(string folder, Func<FrameworkElement, string, Task> save)
+    {
+        static void Check(bool ok, string what)
+        {
+            if (!ok)
+                throw new InvalidOperationException("the pages on the right: " + what);
+        }
+
+        if (!_toolpath.IsTurning)
+        {
+            SectionButton.IsChecked = true;
+            Section_Click(this, new RoutedEventArgs());
+            Check(_side == SidePageKind.Section && SectionLevel is not null, "the section has no page");
+            StopSimulation();
+            MoveSection(1, null, false);
+            Fit(FitTarget.Stock);
+            await DrawOver();
+            await save(this, "section");
+            Check(_handles.Count == 1, "the section has no arrow in the view");
+            var arrow = _handles[0];
+            arrow.Pull(arrow.Start + 1);
+            Check(SectionLevel == arrow.Start + 1, "its arrow does not move the section");
+            CloseSide();
+            Check(SectionButton.IsChecked == true, "the section goes when its page is closed");
+            SectionButton.IsChecked = false;
+            Section_Click(this, new RoutedEventArgs());
+        }
+        Display_Click(this, new RoutedEventArgs());
+        await save(this, "display");
+        var all = DisplayNow();
+        UseDisplay(all with { Cuts = false, Rapids = false, Grid = !all.Grid });
+        Check(!_renderer.ShowCuts && !_renderer.ShowRapids && _renderer.ShowGrid != all.Grid, "the display does not follow its page");
+        UseDisplay(all);
+        CloseSide();
+        TemplatesItem_Click(this, new RoutedEventArgs());
+        await save(InfoPanel, "templates");
+        CloseSide();
+    }
+
     /// <summary>
     /// The card of the tools with every tool that it offers: each is read, drawn and written as the same text. One is saved by name, found again and
     /// taken out, and one of another kind cannot be used in this program.
@@ -572,8 +613,13 @@ public partial class ViewerControl
     {
         for (int i = 0; i < 200 && SetupIsOpen && (_review is null || _review.Draft != _setup.Draft); i++)
             await Task.Delay(50);
+        await DrawOver();
+    }
+
+    /// <summary>Nothing is drawn in the 3D view here, but the arrows, the sizes and the marks stand over it.</summary>
+    private async Task DrawOver()
+    {
         await Task.Delay(50);
-        // Nothing is drawn in the 3D view here, but the arrows and the sizes stand over it.
         FitPending((float)(ViewHost.ActualWidth / Math.Max(1, ViewHost.ActualHeight)));
         var (vp, w, h) = Screen();
         DrawHandles(vp, w, h);

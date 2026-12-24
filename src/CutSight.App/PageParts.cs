@@ -154,6 +154,15 @@ internal static class PageParts
         return box;
     }
 
+    /// <summary>A slider, and what it is about before it when there is a name.</summary>
+    public static Slider Slider(string name, double from, double to, double step, Action<double> moved)
+    {
+        var slider = new Slider { Minimum = from, Maximum = to, SmallChange = step, LargeChange = step * 10, IsMoveToPointEnabled = true, VerticalAlignment = VerticalAlignment.Center };
+        AutomationProperties.SetName(slider, name);
+        slider.ValueChanged += (_, e) => moved(e.NewValue);
+        return slider;
+    }
+
     /// <summary>A line of code, or a few, as they go into the program.</summary>
     public static Border Code(IReadOnlyList<string> lines, int most = 3)
     {

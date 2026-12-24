@@ -11,6 +11,9 @@ namespace CutSight.Core.Editing;
 /// <summary>What a CUTSIGHT comment sets (STOCK, T3, G55 …) and its text after that word: <c>STOCK X0 Y0 Z-20 X100 Y80 Z0</c>.</summary>
 public readonly record struct SettingText(string Key, string Text);
 
+/// <summary>What the settings of a program are about, in the order in which they are shown.</summary>
+public enum SettingsKind { Machine, Stock, Fixture, Zeros, Tools, Wire }
+
 /// <summary>
 /// Writes the settings of a program into its CUTSIGHT comments (<see cref="ProgramSettings"/> reads them): one that is
 /// there gets the new values in its place, a new one goes to the others at the top of the program, under its number.
@@ -331,14 +334,42 @@ public static class SettingsComments
     /// <summary>Puts the settings of a template into a program, in the units of the program; those of the same kind that it has are replaced.</summary>
     public static ProgramEdit Insert(string program, Dialect dialect, bool inch, string template)
     {
-        var settings = Of(template);
-        if (settings.Count == 0)
-            return ProgramEdit.Refuse(program, "There are no CUTSIGHT comments in this template.");
-        bool from = Regex.IsMatch(template, @"^\s*G20\b", Options | RegexOptions.Multiline);
-        if (from != inch && ProgramSettings.Take(ProgramEdit.Split(template), _ => (from, dialect.Turning)) is { } read)
-            settings = All(read, inch);
-        return Set(program, dialect, settings);
+        var settings = OfTemplate(template, dialect, inch);
+        return settings.Count == 0 ? ProgramEdit.Refuse(program, "There are no CUTSIGHT comments in this template.") : Set(program, dialect, settings);
     }
+
+    /// <summary>The same, but only these kinds of settings; of a fixture, everything that the program has for it makes room.</summary>
+    public static ProgramEdit Insert(string program, Dialect dialect, bool inch, string template, IReadOnlySet<SettingsKind> kinds)
+    {
+        var settings = OfTemplate(template, dialect, inch).Where(s => kinds.Contains(KindOf(s.Key))).ToList();
+        if (settings.Count == 0)
+            return ProgramEdit.Refuse(program, "Nothing of the template is chosen.");
+        var texts = settings.GroupBy(s => s.Key).ToDictionary(g => g.Key, g => (IReadOnlyList<string>)[.. g.Select(s => s.Text)]);
+        if (kinds.Contains(SettingsKind.Fixture) && settings.Exists(s => KindOf(s.Key) == SettingsKind.Fixture))
+        {
+            foreach (string key in new[] { Vise, Clamp, Chuck, Tailstock })
+                texts.TryAdd(key, []);
+        }
+        return Set(program, dialect, texts);
+    }
+
+    /// <summary>The settings of a template in the units of the program.</summary>
+    private static IReadOnlyList<SettingText> OfTemplate(string template, Dialect dialect, bool inch)
+    {
+        var settings = Of(template);
+        bool from = Regex.IsMatch(template, @"^\s*G20\b", Options | RegexOptions.Multiline);
+        return settings.Count > 0 && from != inch && ProgramSettings.Take(ProgramEdit.Split(template), _ => (from, dialect.Turning)) is { } read ? All(read, inch) : settings;
+    }
+
+    /// <summary>What a setting is about.</summary>
+    public static SettingsKind KindOf(string key) => key switch
+    {
+        Machine or Control or Polar or Guides => SettingsKind.Machine,
+        Stock => SettingsKind.Stock,
+        Vise or Clamp or Chuck or Tailstock => SettingsKind.Fixture,
+        Wire or Rate => SettingsKind.Wire,
+        _ => key.StartsWith('G') ? SettingsKind.Zeros : SettingsKind.Tools,
+    };
 
     /// <summary>
     /// What a program is shown with, wherever each value comes from: its stock, fixture, machine, tools, the work offsets it

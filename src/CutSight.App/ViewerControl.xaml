@@ -236,20 +236,6 @@
         </StatusBar>
 
         <DockPanel>
-            <Border x:Name="SectionBar" DockPanel.Dock="Bottom" Background="#262A33" Padding="8,4" Visibility="Collapsed">
-                <DockPanel>
-                    <ComboBox x:Name="SectionAxis" SelectedIndex="0" Width="62" SelectionChanged="SectionChanged"
-                              ToolTip="{l:T 'Section axis'}">
-                        <ComboBoxItem Content="X" />
-                        <ComboBoxItem Content="Y" />
-                        <ComboBoxItem Content="Z" />
-                    </ComboBox>
-                    <CheckBox x:Name="SectionReverse" Content="{l:T 'Flip'}" Margin="8,0" Click="SectionChanged" VerticalAlignment="Center" />
-                    <TextBlock x:Name="SectionValue" DockPanel.Dock="Right" MinWidth="84" FontFamily="Consolas" VerticalAlignment="Center" />
-                    <Slider x:Name="SectionPosition" Minimum="0" Maximum="1" Value="0.5" SmallChange="0.005" LargeChange="0.05"
-                            IsMoveToPointEnabled="True" ValueChanged="SectionChanged" Margin="6,0,12,0" VerticalAlignment="Center" />
-                </DockPanel>
-            </Border>
             <!-- Simulation: the tool runs along the path. -->
             <Border x:Name="SimBar" DockPanel.Dock="Bottom" Background="#262A33" Padding="6,4">
                 <DockPanel>
@@ -425,44 +411,13 @@
                                 <TextBlock Text="{l:T 'Fit'}" Style="{StaticResource BarCaption}" />
                             </StackPanel>
                         </Button>
-                        <Button x:Name="DisplayMenuButton" Style="{StaticResource BarButton}" Click="BarMenu_Click" ToolTip="{l:T 'What the lines show, their colours, the tool'}">
-                            <Button.ContextMenu>
-                                <ContextMenu Style="{StaticResource BarMenuStyle}">
-                                    <MenuItem Style="{StaticResource BarMenuHeader}" Header="{l:T 'Path'}" />
-                                    <MenuItem x:Name="PathProgrammedItem" Style="{StaticResource BarMenuItem}" Header="{l:T 'As programmed'}" local:BarMenu.Icon="{StaticResource IconContour}" local:BarMenu.Detail="{l:T 'The lines show the G-code'}" IsCheckable="True" StaysOpenOnClick="True" Tag="Programmed" Click="PathMenuItem_Click" />
-                                    <MenuItem x:Name="PathCentreItem" Style="{StaticResource BarMenuItem}" Header="{l:T 'Centre of the tool or wire'}" local:BarMenu.Icon="{StaticResource IconToolCentre}" local:BarMenu.Detail="{l:T 'The lines show where it goes'}" IsCheckable="True" StaysOpenOnClick="True" Tag="ToolCentre" Click="PathMenuItem_Click" />
-                                    <Separator Style="{StaticResource BarMenuSeparator}" x:Name="FacesSeparator" Visibility="Collapsed" />
-                                    <MenuItem x:Name="FacesBothItem" Style="{StaticResource BarMenuItem}" Header="{l:T 'Upper and lower profile'}" local:BarMenu.Icon="{StaticResource IconFacesBoth}" IsCheckable="True" StaysOpenOnClick="True" Tag="Both" Click="Faces_Click" Visibility="Collapsed" />
-                                    <MenuItem x:Name="FacesUpperItem" Style="{StaticResource BarMenuItem}" Header="{l:T 'Upper profile'}" local:BarMenu.Icon="{StaticResource IconFacesUpper}" IsCheckable="True" StaysOpenOnClick="True" Tag="Upper" Click="Faces_Click" Visibility="Collapsed" />
-                                    <MenuItem x:Name="FacesLowerItem" Style="{StaticResource BarMenuItem}" Header="{l:T 'Lower profile'}" local:BarMenu.Icon="{StaticResource IconFacesLower}" IsCheckable="True" StaysOpenOnClick="True" Tag="Lower" Click="Faces_Click" Visibility="Collapsed" />
-                                    <Separator Style="{StaticResource BarMenuSeparator}" />
-                                    <MenuItem Style="{StaticResource BarMenuHeader}" Header="{l:T 'Line colours'}" InputGestureText="C" />
-                                    <MenuItem x:Name="ColourMotionItem" Style="{StaticResource BarMenuItem}" Header="{l:T 'By motion'}" IsCheckable="True" StaysOpenOnClick="True" Tag="Motion" Click="ColourMenuItem_Click">
-                                        <MenuItem.Icon>
-                                            <Grid Width="16" Height="16"><Path Data="M1,3 L15,3" Stroke="#FFB266" StrokeThickness="1.8" StrokeDashArray="1.6,1.2" /><Path Data="M1,8 L15,8" Stroke="#80CCFF" StrokeThickness="1.8" /><Path Data="M1,14 C5,11 11,11 15,14" Stroke="#8CE6A6" StrokeThickness="1.8" /></Grid>
-                                        </MenuItem.Icon>
-                                    </MenuItem>
-                                    <MenuItem x:Name="ColourFeedItem" Style="{StaticResource BarMenuItem}" Header="{l:T 'By feed rate'}" local:BarMenu.Icon="{StaticResource IconFeed}" IsCheckable="True" StaysOpenOnClick="True" Tag="Feed" Click="ColourMenuItem_Click" />
-                                    <MenuItem x:Name="ColourToolItem" Style="{StaticResource BarMenuItem}" Header="{l:T 'By tool'}" IsCheckable="True" StaysOpenOnClick="True" Tag="Tool" Click="ColourMenuItem_Click">
-                                        <MenuItem.Icon>
-                                            <Grid Width="16" Height="16"><Path Data="M1,3 L15,3" Stroke="#80CCFF" StrokeThickness="1.8" /><Path Data="M1,8 L15,8" Stroke="#8CE6A6" StrokeThickness="1.8" /><Path Data="M1,13 L15,13" Stroke="#FFE680" StrokeThickness="1.8" /></Grid>
-                                        </MenuItem.Icon>
-                                    </MenuItem>
-                                    <Separator Style="{StaticResource BarMenuSeparator}" />
-                                    <MenuItem Style="{StaticResource BarMenuHeader}" Header="{l:T 'Tool'}" />
-                                    <MenuItem x:Name="HolderBox" Style="{StaticResource BarMenuItem}" Header="{l:T 'Show the holder'}" local:BarMenu.Icon="{StaticResource IconHolder}" IsCheckable="True" StaysOpenOnClick="True" Click="ToolDisplay_Changed" />
-                                    <MenuItem x:Name="SeeThroughBox" Style="{StaticResource BarMenuItem}" Header="{l:T 'See-through'}" local:BarMenu.Icon="{StaticResource IconSeeThrough}" IsCheckable="True" StaysOpenOnClick="True" Click="ToolDisplay_Changed" />
-                                </ContextMenu>
-                            </Button.ContextMenu>
+                        <ToggleButton x:Name="DisplayButton" Style="{StaticResource BarToggle}" Click="Display_Click" ToolTip="{l:T 'What is seen: the part, its fixture, the tool, the lines and their colours'}">
                             <StackPanel>
                                 <TextBlock Text="&#xE7B3;" Style="{StaticResource BarGlyph}" />
-                                <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
-                                    <TextBlock Text="{l:T 'Display'}" Style="{StaticResource BarCaption}" />
-                                    <TextBlock Style="{StaticResource BarArrow}" />
-                                </StackPanel>
+                                <TextBlock Text="{l:T 'Display'}" Style="{StaticResource BarCaption}" />
                             </StackPanel>
-                        </Button>
-                        <ToggleButton x:Name="SectionButton" Style="{StaticResource BarToggle}" Click="SectionChanged"
+                        </ToggleButton>
+                        <ToggleButton x:Name="SectionButton" Style="{StaticResource BarToggle}" Click="Section_Click"
                                       ToolTip="{l:T 'Slice the stock and paths along X, Y or Z'}">
                             <StackPanel>
                                 <TextBlock Text="&#xE8A7;" Style="{StaticResource BarGlyph}" />
@@ -586,12 +541,6 @@
                             <TextBlock x:Name="VersionText" FontSize="11" Opacity="0.6" Margin="0,12,0,0" />
                         </StackPanel>
                         </ScrollViewer>
-                    </Border>
-                </Popup>
-                <Popup x:Name="TemplatePopup" StaysOpen="False" Opened="Templates_Opened"
-                       PlacementTarget="{Binding ElementName=EditMenuButton}" Placement="Bottom" AllowsTransparency="True">
-                    <Border Style="{StaticResource BarCard}">
-                        <local:TemplateCard x:Name="TemplateCard" />
                     </Border>
                 </Popup>
                 <Popup x:Name="DxfPopup" StaysOpen="False"
@@ -1077,67 +1026,6 @@
                 </Border>
 
                 <!-- Comparing with the part: bottom centre over the view. -->
-                <Border x:Name="CompareCard" HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="10"
-                        CornerRadius="8" Background="#B3181C24" BorderBrush="#40FFFFFF" BorderThickness="1"
-                        Padding="12,8" Visibility="Collapsed">
-                    <StackPanel>
-                        <DockPanel>
-                            <Button DockPanel.Dock="Right" Content="&#xE711;" Click="CompareClose_Click"
-                                    FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="10" Padding="5,3" MinWidth="0"
-                                    Background="Transparent" BorderThickness="0" ToolTip="{l:T 'Stop comparing'}" />
-                            <Button DockPanel.Dock="Right" Content="&#xE8E5;" Click="CompareWith_Click"
-                                    FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="11" Padding="5,3" MinWidth="0"
-                                    Background="Transparent" BorderThickness="0" ToolTip="{l:T 'Compare with another part or program…'}" />
-                            <TextBlock x:Name="CompareTitle" Text="{l:T 'Compare'}" FontWeight="SemiBold" VerticalAlignment="Center" />
-                        </DockPanel>
-                        <StackPanel Orientation="Horizontal" Margin="0,6,0,0">
-                            <TextBlock Text="{l:T 'Tolerance ±'}" VerticalAlignment="Center" />
-                            <TextBox x:Name="CompareTolerance" Width="72" Margin="4,0" Text="0.05" VerticalAlignment="Center"
-                                     LostFocus="CompareTolerance_Changed" KeyDown="CompareTolerance_KeyDown" />
-                            <TextBlock x:Name="CompareUnit" Text="mm" VerticalAlignment="Center" />
-                        </StackPanel>
-                        <StackPanel x:Name="CompareFigures" Orientation="Horizontal" Margin="0,6,0,0">
-                            <Rectangle Width="10" Height="10" Fill="#5CC273" Margin="0,0,4,0" VerticalAlignment="Center" />
-                            <TextBlock x:Name="CompareOk" Margin="0,0,12,0" />
-                            <Rectangle Width="10" Height="10" Fill="#EB4D47" Margin="0,0,4,0" VerticalAlignment="Center" />
-                            <TextBlock x:Name="CompareGouge" Margin="0,0,12,0" />
-                            <Rectangle Width="10" Height="10" Fill="#5994F2" Margin="0,0,4,0" VerticalAlignment="Center" />
-                            <TextBlock x:Name="CompareLeft" />
-                        </StackPanel>
-                        <StackPanel x:Name="ChangesPanel" MaxWidth="480" HorizontalAlignment="Left" Margin="0,8,0,0" Visibility="Collapsed">
-                            <TextBlock Text="{l:T 'What changed, before → in this program'}" FontSize="12" FontWeight="SemiBold" />
-                            <ScrollViewer x:Name="ChangesScroll" VerticalScrollBarVisibility="Auto" MaxHeight="150" Margin="0,2,0,0">
-                                <ItemsControl x:Name="ChangesList" Margin="0,0,14,0">
-                                    <ItemsControl.ItemTemplate>
-                                        <DataTemplate>
-                                            <DockPanel Margin="0,2,0,1">
-                                                <TextBlock Text="{Binding Name}" FontSize="12" FontWeight="SemiBold" MinWidth="34" Margin="0,0,8,0" />
-                                                <ItemsControl ItemsSource="{Binding Changes}">
-                                                    <ItemsControl.ItemsPanel>
-                                                        <ItemsPanelTemplate>
-                                                            <WrapPanel />
-                                                        </ItemsPanelTemplate>
-                                                    </ItemsControl.ItemsPanel>
-                                                    <ItemsControl.ItemTemplate>
-                                                        <DataTemplate>
-                                                            <TextBlock Text="{Binding Text}" Foreground="{Binding Colour}" FontSize="12" TextWrapping="Wrap" Margin="0,0,14,0"
-                                                                       Background="Transparent" Cursor="{Binding Hand}" ToolTip="{Binding Tip}" MouseLeftButtonUp="Change_Click" />
-                                                        </DataTemplate>
-                                                    </ItemsControl.ItemTemplate>
-                                                </ItemsControl>
-                                            </DockPanel>
-                                        </DataTemplate>
-                                    </ItemsControl.ItemTemplate>
-                                </ItemsControl>
-                            </ScrollViewer>
-                        </StackPanel>
-                        <TextBlock x:Name="CompareNote" FontSize="11" Opacity="0.65" TextWrapping="Wrap" MaxWidth="480" Margin="0,6,0,0" />
-                    </StackPanel>
-                </Border>
-
-                <!-- An editing tool: what it would change, before anything is changed. Over the comparison, if that is open. -->
-                <local:EditCard x:Name="EditCard" HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="10" Visibility="Collapsed"
-                                LineChosen="EditCard_LineChosen" Applied="EditCard_Applied" Closed="EditCard_Closed" SettingsChanged="EditCard_SettingsChanged" />
 
                 <Canvas x:Name="ViewCube" Width="128" Height="128" Background="Transparent" Margin="6"
                         HorizontalAlignment="Right" VerticalAlignment="Bottom"

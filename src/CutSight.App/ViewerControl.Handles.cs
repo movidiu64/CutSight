@@ -28,6 +28,8 @@ public partial class ViewerControl
     private static readonly Brush[] HandleColours = [PageParts.Brush("#FF7F7F"), PageParts.Brush("#6FDC86"), PageParts.Brush("#7FA6FF")];
     private static readonly Pen SizeLine = Line("#B0E6EDF6", 1), HotLine = Line("#4FC3F7", 1.4), EdgeLine = Line("#804FC3F7", 1), GhostLine = Line("#90C9D2DE", 1);
 
+    private static readonly Brush DeepDot = PageParts.Brush("#EB4D47"), LeftDot = PageParts.Brush("#5994F2");
+
     private IReadOnlyList<Handle> _handles = [];
     private List<(Handle Handle, Point At, Vector Way, double PixelsPerMm)> _handlePlaces = [];
     private List<(string Id, Rect Place)> _sizeLabels = [];
@@ -57,13 +59,65 @@ public partial class ViewerControl
         var strokes = new List<HandleLayer.Stroke>();
         var arrows = new List<HandleLayer.Arrow>();
         var labels = new List<HandleLayer.Label>();
+        var dots = new List<HandleLayer.Dot>();
         (_handlePlaces, _sizeLabels, _handles) = ([], [], []);
         if (w >= 1 && h >= 1 && !_simActive)
         {
             if (SetupIsOpen && _setup.Draft is { } draft)
                 DrawSetup(draft);
+            else if (_side == SidePageKind.Section && !_toolpath.IsTurning && SectionLevel is double level)
+                DrawSection(level);
+            else if (_side == SidePageKind.Edit && _edit.Tool == EditTool.Shift && !_toolpath.Bounds.IsEmpty)
+                DrawShift(_edit.Shift);
         }
-        HandleOverlay.Show(strokes, arrows, labels);
+        if (_side == SidePageKind.Compare)
+            DrawPlaces();
+        HandleOverlay.Show(strokes, arrows, labels, dots);
+
+        // At the corner of the part that is best in sight, beside the panels.
+        void DrawSection(double level)
+        {
+            var bounds = _toolpath.Bounds;
+            if (StockCheck.IsChecked == true && _stock is { } stock)
+                bounds = bounds.Union(new Bounds3(stock.Min, stock.Max));
+            var free = new Point((w - InfoPanel.ActualWidth * InterfaceScale) / 2, h * 0.6);
+            var corner = new[] { (0, 0), (0, 1), (1, 0), (1, 1) }.Select(c =>
+            {
+                int a = _sectionAxis == 0 ? 1 : 0, b = _sectionAxis == 2 ? 1 : 2;
+                return StockEdit.With(StockEdit.With(StockEdit.With(default, _sectionAxis, level), a, StockEdit.On(c.Item1 == 0 ? bounds.Min : bounds.Max, a)), b, StockEdit.On(c.Item2 == 0 ? bounds.Min : bounds.Max, b));
+            }).MinBy(c => OnScreen(c, vp, w, h) is Point p ? (p - free).Length : double.MaxValue);
+            _handles = [new("cut", corner, _sectionAxis, level, v => MoveSection(_sectionAxis, v, _sectionOther))];
+            Arrow(_handles[0]);
+            if (OnScreen(corner, vp, w, h) is Point p)
+                labels.Add(new($"{"XYZ"[_sectionAxis]}{Shown(level)}", p + new Vector(0, 34), HandleLayer.LabelKind.Size));
+        }
+
+        void DrawShift(Vec3 shift)
+        {
+            var middle = _toolpath.Bounds.Center + shift;
+            _handles = [.. Enumerable.Range(0, 3).Select(axis => new Handle("shift", middle + Unit(axis) * (60 * _camera.ViewHeight / h), axis, StockEdit.On(shift, axis),
+                v => _edit.Shift = StockEdit.With(_edit.Shift, axis, v)))];
+            foreach (var handle in _handles)
+                Arrow(handle);
+            if (shift != default)
+                Segment(_toolpath.Bounds.Center, middle, HotLine);
+        }
+
+        void DrawPlaces()
+        {
+            for (int i = Math.Min(_places.Count, ComparePage.Listed) - 1; i >= 0; i--)
+            {
+                var place = _places[i];
+                if (i == _placeAt || OnScreen(place.At, vp, w, h) is not Point p)
+                    continue;
+                dots.Add(new(p, place.Off < 0 ? DeepDot : LeftDot, false));
+            }
+            if (_placeAt < 0 || _placeAt >= _places.Count || OnScreen(_places[_placeAt].At, vp, w, h) is not Point at)
+                return;
+            double off = _places[_placeAt].Off;
+            dots.Add(new(at, off < 0 ? DeepDot : LeftDot, true));
+            labels.Add(new($"{(off > 0 ? "+" : "−")}{Shown(Math.Round(Math.Abs(off), 3))} {UnitName}", at - new Vector(0, 24), off < 0 ? HandleLayer.LabelKind.Error : HandleLayer.LabelKind.Hot));
+        }
 
         void DrawSetup(SetupDraft setup)
         {

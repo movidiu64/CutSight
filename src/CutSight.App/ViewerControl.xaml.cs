@@ -76,7 +76,6 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
         CloseOnSecondClick(FileMenuButton, FileMenuButton.ContextMenu);
         CloseOnSecondClick(FileMenuButton, DxfPopup);
         CloseOnSecondClick(EditMenuButton, EditMenuButton.ContextMenu);
-        CloseOnSecondClick(DisplayMenuButton, DisplayMenuButton.ContextMenu);
         CloseOnSecondClick(ControlMenuButton, ControlMenuButton.ContextMenu);
         CloseOnSecondClick(CompareButton, _compareMenu);
         CloseOnSecondClick(SettingsButton, SettingsPopup);
@@ -86,6 +85,7 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
         SetUpProperties();
         SetUpShop();
         SetUpSetupPage();
+        SetUpSidePages();
         SetUpComments();
         if (!settings.Temporary)
         {
@@ -115,12 +115,9 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
         FollowEditor.IsChecked = _settings.FollowEditor;
         _renderer.Mode = _settings.PathMode;
         _renderer.Colouring = _settings.ColourMode;
-        UpdateColourMenu();
         _renderer.ShowHolder = _settings.ShowHolder;
         _renderer.SeeThroughTool = _settings.SeeThroughTool;
-        UpdatePathMenu();
-        HolderBox.IsChecked = _settings.ShowHolder;
-        SeeThroughBox.IsChecked = _settings.SeeThroughTool;
+        (_renderer.ShowGrid, _renderer.ShowAxes) = (_settings.ShowGrid, _settings.ShowAxes);
         double opacity = double.IsFinite(_settings.StockOpacity) ? Math.Clamp(_settings.StockOpacity, 0.1, 1) : 1;
         _renderer.StockOpacity = (float)opacity;
         _setup.Opacity.Value = Math.Round(opacity * 100);
@@ -190,7 +187,6 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
         // A page with something to set gets all the height, and the cube goes beside it.
         double beside = side && InfoPanel.Visibility == Visibility.Visible && InfoPanel.ActualHeight * scale > aboveCube ? InfoPanel.Width * scale + 12 : 0;
         ViewCube.Margin = new Thickness(6, 6, 6 + beside, 6);
-        EditCard.MaxHeight = Math.Max(160, Body.ActualHeight * 0.55 / scale);
     }
 
     // ---------------------------------------------------------------- operations
@@ -901,6 +897,7 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
         }
         RecomputeStock();
         SaveSettings();
+        UpdateDisplay();
     }
 
     private static DateTime WrittenAt(string? path)
@@ -1130,7 +1127,7 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
         TitleChanged?.Invoke(path is null ? "CutSight" : $"{Path.GetFileName(path)} – CutSight");
         UpdateOperations();
         UpdateWirePanel();
-        UpdateEditCard();
+        UpdateEdit();
         RefreshShop();
         // Only now, with the operations and passes of this program: these also tell the editor which lines are the current operation.
         // A caret message can arrive while a new document is being interpreted.
@@ -1138,7 +1135,11 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
         HighlightLine(_highlightLine, fromEditor: true);
         TakePartOfCam(newFile || tooLarge);
         if (newFile || tooLarge)
-            CloseSide();
+        {
+            if (_side is SidePageKind.Setup or SidePageKind.Templates || tooLarge)
+                CloseSide();
+            Array.Clear(_sectionAt);
+        }
         RecomputeStock(); // also shows the summary and messages
         CheckFixture(); // the vise stands at the new stock
         FollowSetup(newFile || tooLarge);
@@ -1829,42 +1830,11 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
         ControlCaption.Text = _path is null ? T("Control") : readAs;
     }
 
-    private void ColourMenuItem_Click(object sender, RoutedEventArgs e)
-    {
-        if (sender is MenuItem { Tag: string tag } && Enum.TryParse<ColourMode>(tag, out var mode))
-            SetColourMode(mode);
-    }
-
     private void SetColourMode(ColourMode mode)
     {
         _renderer.Colouring = mode;
-        UpdateColourMenu();
         if (!_initializing)
             RebuildPath();
-    }
-
-    private void UpdateColourMenu()
-    {
-        ColourMotionItem.IsChecked = _renderer.Colouring == ColourMode.Motion;
-        ColourFeedItem.IsChecked = _renderer.Colouring == ColourMode.Feed;
-        ColourToolItem.IsChecked = _renderer.Colouring == ColourMode.Tool;
-    }
-
-    private void PathMenuItem_Click(object sender, RoutedEventArgs e)
-    {
-        if (sender is not MenuItem { Tag: string tag } || !Enum.TryParse<PathMode>(tag, out var mode))
-            return;
-        _renderer.Mode = mode;
-        UpdatePathMenu();
-        if (!_initializing)
-            RebuildPath();
-    }
-
-    private void UpdatePathMenu()
-    {
-        PathProgrammedItem.IsChecked = _renderer.Mode == PathMode.Programmed;
-        PathCentreItem.IsChecked = _renderer.Mode == PathMode.ToolCentre;
-        UpdateFaces();
     }
 
     private void RebuildPath()
@@ -1878,6 +1848,7 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
             ApplySimulation();
         HighlightLine(_highlightLine, fromEditor: true);
         View.InvalidateVisual();
+        UpdateDisplay();
         SaveSettings();
     }
 
@@ -1890,18 +1861,6 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
         SaveSettings();
     }
 
-    private void ToolDisplay_Changed(object sender, RoutedEventArgs e)
-    {
-        if (_initializing)
-            return;
-        _renderer.ShowHolder = HolderBox.IsChecked == true;
-        _renderer.SeeThroughTool = SeeThroughBox.IsChecked == true;
-        if (_simActive)
-            ApplySimulation();
-        View.InvalidateVisual();
-        SaveSettings();
-    }
-
     private void SaveSettings()
     {
         if (_initializing)
@@ -1910,6 +1869,7 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
         _settings.ColourMode = _renderer.Colouring;
         _settings.ShowHolder = _renderer.ShowHolder;
         _settings.SeeThroughTool = _renderer.SeeThroughTool;
+        (_settings.ShowGrid, _settings.ShowAxes) = (_renderer.ShowGrid, _renderer.ShowAxes);
         _settings.FollowEditor = FollowEditor.IsChecked == true;
         _settings.InfoFolded = InfoPanel.Visibility != Visibility.Visible;
         _settings.OpsFolded = OpsPanel.Visibility != Visibility.Visible;
@@ -1975,7 +1935,7 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
             }
             else if (!_dragged && e.ChangedButton == MouseButton.Left)
             {
-                if (ClickSetup(e.GetPosition(ViewHost)))
+                if (ClickSetup(e.GetPosition(ViewHost)) || ClickSection(e.GetPosition(ViewHost)))
                     View.InvalidateVisual();
                 else if (MeasureButton.IsChecked == true)
                     MeasureAt(e.GetPosition(ViewHost));

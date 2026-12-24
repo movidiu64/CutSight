@@ -135,6 +135,11 @@ msgstr "{0}: T{1} este lăsată deoparte, nu i se dă diametrul."
 msgid "{0} is not in the folder"
 msgstr "{0} nu este în folder"
 
+# ---- ChangedLines.xaml
+
+msgid "Click to go to this line"
+msgstr "Clic: mergi la această linie"
+
 # ---- CharmillesPlanes.cs
 
 msgid "R0: the secondary plane cannot be on the reference plane; left out."
@@ -293,7 +298,7 @@ msgid "Mirror off"
 msgstr "Oglindire oprită"
 
 msgid "Mirror"
-msgstr "Oglindire"
+msgstr "Oglindește"
 
 msgid "Local coordinate system"
 msgstr "Sistem local de coordonate"
@@ -420,6 +425,41 @@ msgstr "CutSight: {0}{1}"
 
 msgid "{0}. CutSight: {1}{2}"
 msgstr "{0}. CutSight: {1}{2}"
+
+# ---- ComparePage.cs
+
+msgid "Compare"
+msgstr "Compară"
+
+msgid "Stop"
+msgstr "Oprește"
+
+msgid "Next place"
+msgstr "Locul următor"
+
+msgid "Stop comparing"
+msgstr "Oprește comparația"
+
+msgid "Another…"
+msgstr "Altul…"
+
+msgid "Compare with another part or program…"
+msgstr "Compară cu altă piesă sau alt program…"
+
+msgid "Tolerance ±"
+msgstr "Toleranță ±"
+
+msgid "Out of tolerance"
+msgstr "În afara toleranței"
+
+msgid "Nothing is out of tolerance."
+msgstr "Nimic nu este în afara toleranței."
+
+msgid "… and {0} {1:more place|more places}"
+msgstr "… și încă {0} {1:loc|locuri|de locuri}"
+
+msgid "What changed, before → in this program"
+msgstr "Ce s-a schimbat, înainte → în programul acesta"
 
 # ---- ControlChoice.cs
 
@@ -549,6 +589,86 @@ msgstr "Interferență la compensarea razei: {0}{1}; scula nu încape aici."
 msgid " (Fanuc alarm PS0041)"
 msgstr " (alarma Fanuc PS0041)"
 
+# ---- DisplayPage.cs
+
+msgid "Display"
+msgstr "Afișare"
+
+msgid "Done"
+msgstr "Gata"
+
+msgid "Everything"
+msgstr "Tot"
+
+msgid "Only the part"
+msgstr "Doar piesa"
+
+msgid "Only the path"
+msgstr "Doar traseul"
+
+msgid "Part"
+msgstr "Piesa"
+
+msgid "Opacity"
+msgstr "Opacitate"
+
+msgid "What holds the part"
+msgstr "Prinderea piesei"
+
+msgid "Show the holder"
+msgstr "Arată suportul sculei"
+
+msgid "See-through"
+msgstr "Transparent"
+
+msgid "Path"
+msgstr "Traseu"
+
+msgid "Cuts"
+msgstr "Avans"
+
+msgid "Rapid moves"
+msgstr "Rapid"
+
+msgid "As programmed"
+msgstr "Cum este programat"
+
+msgid "Centre of the wire"
+msgstr "Centrul firului"
+
+msgid "Centre of the tool"
+msgstr "Centrul sculei"
+
+msgid "Both profiles"
+msgstr "Ambele profile"
+
+msgid "Upper"
+msgstr "Sus"
+
+msgid "Lower"
+msgstr "Jos"
+
+msgid "Line colours"
+msgstr "Culoarea liniilor"
+
+msgid "By motion"
+msgstr "După mișcare"
+
+msgid "By feed rate"
+msgstr "După avans"
+
+msgid "By tool"
+msgstr "După sculă"
+
+msgid "Around the part"
+msgstr "În jurul piesei"
+
+msgid "Axes at the zero"
+msgstr "Axele punctului de zero"
+
+msgid "Grid"
+msgstr "Grila"
+
 # ---- DistanceForm.cs
 
 msgid "Klartext has no G90 and G91: there a distance is written IX, IY, IZ."
@@ -654,16 +774,37 @@ msgstr "{0} este o sculă antrenată și nimic nu spune cum stă: se presupune d
 msgid "{0} is a driven tool, and nothing says how it stands: along the spindle's axis (Z) is assumed, as it first goes into the part. Write RADIAL or AXIAL in its comment, such as (CUTSIGHT T{1} D10 AXIAL)."
 msgstr "{0} este o sculă antrenată și nimic nu spune cum stă: se presupune în lungul axului (pe Z), cum intră prima dată în piesă. Scrie RADIAL sau AXIAL în comentariul ei, de exemplu (CUTSIGHT T{1} D10 AXIAL)."
 
-# ---- EditCard.xaml
+# ---- EditPage.cs
 
-msgid "Close, change nothing (Esc)"
-msgstr "Închide fără nicio schimbare (Esc)"
+msgid "Move"
+msgstr "Mută"
 
-msgid "Every line"
+msgid "Rotate"
+msgstr "Rotește"
+
+msgid "Scale"
+msgstr "Scalează"
+
+msgid "Add to {0}"
+msgstr "Adaugă la {0}"
+
+msgid "Left ↔ right"
+msgstr "Stânga ↔ dreapta"
+
+msgid "Front ↔ back"
+msgstr "Față ↔ spate"
+
+msgid "Angle, plus is counter-clockwise"
+msgstr "Unghiul, plus spre stânga"
+
+msgid "Factor, in X and Y"
+msgstr "Factorul, în X și Y"
+
+msgid "All lines"
 msgstr "Toate liniile"
 
-msgid "Only lines that have a number"
-msgstr "Numai liniile care au număr"
+msgid "Only those with a number"
+msgstr "Doar cele cu număr"
 
 msgid "From"
 msgstr "De la"
@@ -674,43 +815,17 @@ msgstr "din"
 msgid "Space after the number"
 msgstr "Spațiu după număr"
 
-msgid "Add to   X"
-msgstr "Adaugă la   X"
-
 msgid "One space between words"
 msgstr "Un spațiu între cuvinte"
 
-msgid "No spaces: a shorter program"
-msgstr "Fără spații: program mai scurt"
+msgid "No spaces"
+msgstr "Fără spații"
 
-msgid "Places (G90) to distances (G91)"
-msgstr "Poziții (G90) în distanțe (G91)"
+msgid "G90 to G91"
+msgstr "G90 în G91"
 
-msgid "Distances (G91) to places (G90)"
-msgstr "Distanțe (G91) în poziții (G90)"
-
-msgid "X changes its sign: left and right"
-msgstr "X își schimbă semnul: stânga cu dreapta"
-
-msgid "Y changes its sign: front and back"
-msgstr "Y își schimbă semnul: față cu spate"
-
-msgid "° · plus is counter-clockwise"
-msgstr "° · plus este invers acelor de ceas"
-
-msgid "Factor"
-msgstr "Factor"
-
-msgid "2 is twice as large, 0.5 is half"
-msgstr "2 este de două ori mai mare, 0.5 este jumătate"
-
-msgid "Apply"
-msgstr "Aplică"
-
-msgid "Click to go to this line"
-msgstr "Clic: mergi la această linie"
-
-# ---- EditCard.xaml.cs
+msgid "G91 to G90"
+msgstr "G91 în G90"
 
 msgid "Number the lines"
 msgstr "Numerotează liniile"
@@ -778,6 +893,9 @@ msgstr "Față de zeroul programului, doar în X și Y. Adâncimile, sculele și
 msgid "Added to every absolute coordinate: with Z 5 the program runs 5 higher. Incremental moves and depths stay."
 msgstr "Se adaugă la fiecare coordonată absolută: cu Z 5 programul merge cu 5 mai sus. Mișcările incrementale și adâncimile rămân."
 
+msgid "Cancel"
+msgstr "Renunță"
+
 msgid "Apply in Notepad++"
 msgstr "Aplică în Notepad++"
 
@@ -793,9 +911,6 @@ msgstr "Scrie programul schimbat într-un fișier ales de tine"
 msgid "The first number and the step must be whole numbers."
 msgstr "Primul număr și pasul trebuie să fie numere întregi."
 
-msgid "The angle must be a number."
-msgstr "Unghiul trebuie să fie un număr."
-
 msgid "Write the angle, in degrees."
 msgstr "Scrie unghiul, în grade."
 
@@ -804,9 +919,6 @@ msgstr "Factorul trebuie să fie un număr mai mare ca 0."
 
 msgid "Write the factor: 1 changes nothing."
 msgstr "Scrie factorul: 1 nu schimbă nimic."
-
-msgid "X, Y and Z must be numbers."
-msgstr "X, Y și Z trebuie să fie numere."
 
 msgid "Write how far to shift, in X, Y or Z."
 msgstr "Scrie cu cât se deplasează, pe X, Y sau Z."
@@ -860,133 +972,6 @@ msgstr "U / V fără I în blocul G92 (distanța până la planul auxiliar): cea
 
 msgid "U / V in G91: read as the whole distance between the two planes' points, not as an increment."
 msgstr "U / V în G91: se citesc ca distanța întreagă dintre punctele celor două plane, nu ca increment."
-
-# ---- FixtureCard.xaml
-
-msgid "Drawn with the stock and checked against the tool, shank and holder along every move. Sizes in mm, places in program coordinates."
-msgstr "Se desenează cu semifabricatul și se verifică față de sculă, coadă și suport la fiecare mișcare. Mărimile sunt în mm, pozițiile în coordonatele programului."
-
-msgid "Chuck, holding the bar from outside"
-msgstr "Universal, care strânge bara din exterior"
-
-msgid "Chuck Ø"
-msgstr "Universal Ø"
-
-msgid "End of jaws, Z"
-msgstr "Capăt bacuri, Z"
-
-msgid "Jaws stand out"
-msgstr "Ieșire bacuri"
-
-msgid "Jaws Ø"
-msgstr "Bacuri Ø"
-
-msgid "The foremost point of the jaws, towards the tool"
-msgstr "Punctul cel mai din față al bacurilor, spre sculă"
-
-msgid "How far the jaws stand out of the body of the chuck; empty: all of it counts as one round piece"
-msgstr "Cât ies bacurile din corpul universalului; gol: tot universalul se ia ca o singură piesă rotundă"
-
-msgid "Over the jaws; empty: as large as the chuck"
-msgstr "Peste bacuri; gol: cât universalul"
-
-msgid "Tailstock with a centre"
-msgstr "Păpușă mobilă cu vârf"
-
-msgid "Face of the part, Z"
-msgstr "Fața piesei, Z"
-
-msgid "Body Ø"
-msgstr "Corp Ø"
-
-msgid "Face to body"
-msgstr "Față – corp"
-
-msgid "Where the centre stands in the part"
-msgstr "Unde intră vârful în piesă"
-
-msgid "The body of a live centre, or the quill"
-msgstr "Corpul vârfului rotativ sau pinola"
-
-msgid "From the face of the part to where the body begins; up to there it is a point of 60°"
-msgstr "De la fața piesei până unde începe corpul; până acolo este un vârf de 60°"
-
-msgid "Vise, holding the stock between its jaws"
-msgstr "Menghină, ține semifabricatul între bacuri"
-
-msgid "Presses along Y"
-msgstr "Strânge pe Y"
-
-msgid "along X"
-msgstr "pe X"
-
-msgid "Top of jaws, Z"
-msgstr "Sus bacuri, Z"
-
-msgid "Jaw width"
-msgstr "Lățime bac"
-
-msgid "Jaw thickness"
-msgstr "Grosime bac"
-
-msgid "Middle"
-msgstr "Mijloc"
-
-msgid "Along the side of the stock"
-msgstr "De-a lungul laturii semifabricatului"
-
-msgid "Away from the stock"
-msgstr "În afară, dinspre semifabricat"
-
-msgid "X of the middle of the jaws (Y when they press along X); empty: the middle of the stock"
-msgstr "X la mijlocul bacurilor (Y când strâng pe X); gol: mijlocul semifabricatului"
-
-msgid "Clamps, from one corner to the other:"
-msgstr "Bride, de la un colț la celălalt:"
-
-msgid "Remove this clamp"
-msgstr "Șterge brida aceasta"
-
-msgid "Add a clamp"
-msgstr "Adaugă o bridă"
-
-msgid "Puts one on the left edge of the stock; change its numbers to those of yours"
-msgstr "Pune una pe marginea din stânga a semifabricatului; schimbă-i numerele cu ale tale"
-
-msgid "Or an STL of the fixture, in program coordinates:"
-msgstr "Sau un STL al dispozitivului, în coordonatele programului:"
-
-msgid "Clear"
-msgstr "Șterge"
-
-msgid "Browse…"
-msgstr "Alege…"
-
-msgid "Apply puts the values in a CUTSIGHT comment at the top of the program, or changes the one that is there. After that a number can be changed right in the text. Undo in Notepad++ takes it back; without Notepad++ the file itself is changed. Off: the values are kept in the viewer, for every program without such a comment."
-msgstr "Aplică pune valorile într-un comentariu CUTSIGHT sus în program sau îl schimbă pe cel care există. După aceea ajunge să modifici un număr direct în text. Undo din Notepad++ anulează schimbarea; fără Notepad++ se schimbă chiar fișierul. Debifat: valorile rămân în CutSight, pentru toate programele fără un astfel de comentariu."
-
-msgid "Write it in the program"
-msgstr "Scrie în program"
-
-# ---- FixtureCard.xaml.cs
-
-msgid "Chuck and tailstock"
-msgstr "Universal și păpușă mobilă"
-
-msgid "Vise and clamps"
-msgstr "Menghină și bride"
-
-msgid "The chuck needs its diameter and the end of its jaws; jaws with a diameter of their own also how far they stand out."
-msgstr "Universalul are nevoie de diametrul lui și de capătul bacurilor; pentru bacuri cu alt diametru trebuie și cât ies din universal."
-
-msgid "The tailstock needs the face of the part, the diameter of its body and the way from that face to the body."
-msgstr "Păpușa mobilă are nevoie de fața piesei, de diametrul corpului și de distanța de la față până la corp."
-
-msgid "The vise needs the top of its jaws, their width and their thickness; the middle may be empty."
-msgstr "La menghină trebuie fața de sus a bacurilor, lățimea și grosimea lor; mijlocul poate rămâne gol."
-
-msgid "Clamp {0} needs six numbers, two different ones for each axis."
-msgstr "La brida {0} trebuie șase numere, câte două diferite pentru fiecare axă."
 
 # ---- HaasPocket.cs
 
@@ -2532,9 +2517,6 @@ msgstr "Strunjire"
 msgid "Wire EDM"
 msgstr "Electroeroziune cu fir"
 
-msgid "Delete"
-msgstr "Șterge"
-
 msgid "Save to your machines"
 msgstr "Salvează la „Mașinile tale”"
 
@@ -2945,6 +2927,11 @@ msgstr "Linia {0} nu s-ar deplasa împreună cu restul în {1}. {2}"
 
 msgid "Line {0} would not run the same arc. {1}"
 msgstr "Linia {0} nu ar mai face același arc. {1}"
+
+# ---- PageParts.cs
+
+msgid "… and {0} {1:line more|lines more}"
+msgstr "… și încă {0} {1:linie|linii|de linii}"
 
 # ---- PathCheck.cs
 
@@ -4012,10 +3999,51 @@ msgstr "Cu numere noi programul nu ar mai parcurge același traseu ({0}): numere
 msgid "The blocks of a Klartext program always have numbers."
 msgstr "Blocurile unui program Klartext au mereu numere."
 
+# ---- SectionPage.cs
+
+msgid "Section"
+msgstr "Secțiune"
+
+msgid "Place of the section"
+msgstr "Locul secțiunii"
+
+msgid "At {0}"
+msgstr "La {0}"
+
+msgid "There is nothing to cut open along this axis."
+msgstr "Pe această axă nu este nimic de tăiat."
+
+msgid "Cut through"
+msgstr "Taie prin"
+
+msgid "the middle"
+msgstr "mijloc"
+
+msgid "{0:a hole|holes}"
+msgstr "{0:gaură|găuri|găuri}"
+
+msgid "Click again for the next one"
+msgstr "Apasă din nou pentru următoarea"
+
+msgid "the deepest cut"
+msgstr "tăierea cea mai adâncă"
+
+msgid "The other part"
+msgstr "Cealaltă parte"
+
+msgid "What was cut away is seen, and the other part goes"
+msgstr "Se vede ce era tăiat, iar cealaltă parte dispare"
+
+msgid "Or click the part, and the section goes through there. The arrow in the view moves it too."
+msgstr "Sau apasă pe piesă: secțiunea trece pe acolo. O mută și săgeata din vedere."
+
 # ---- SettingsComments.cs
 
 msgid "There are no CUTSIGHT comments in this template."
 msgstr "Acest șablon nu are comentarii CUTSIGHT."
+
+msgid "Nothing of the template is chosen."
+msgstr "Nu este ales nimic din șablon."
 
 # ---- SettingsTemplates.cs
 
@@ -4079,6 +4107,490 @@ msgstr "Compensarea firului (G41 / G42)"
 
 msgid "Cutter compensation (G41 / G42)"
 msgstr "Compensarea razei (G41 / G42)"
+
+# ---- SetupPage.cs
+
+msgid "Write it in the program"
+msgstr "Scrie în program"
+
+msgid "Apply"
+msgstr "Aplică"
+
+msgid "Apply puts the values in a CUTSIGHT comment at the top of the program, or changes the one that is there. After that a number can be changed right in the text. Undo in Notepad++ takes it back; without Notepad++ the file itself is changed. Off: the values are kept in the viewer, for every program without such a comment."
+msgstr "Aplică pune valorile într-un comentariu CUTSIGHT sus în program sau îl schimbă pe cel care există. După aceea ajunge să modifici un număr direct în text. Undo din Notepad++ anulează schimbarea; fără Notepad++ se schimbă chiar fișierul. Debifat: valorile rămân în CutSight, pentru toate programele fără un astfel de comentariu."
+
+msgid "Where they are"
+msgstr "Unde sunt"
+
+msgid "Checked at once"
+msgstr "Verificat pe loc"
+
+msgid "Chuck"
+msgstr "Universal"
+
+msgid "Zero points"
+msgstr "Zero piesă"
+
+msgid "Automatic"
+msgstr "Automat"
+
+msgid "Block"
+msgstr "Bloc"
+
+msgid "Round"
+msgstr "Rotund"
+
+msgid "A round bar with its axis along Z"
+msgstr "O bară rotundă cu axa pe Z"
+
+msgid "From an STL"
+msgstr "Din STL"
+
+msgid "A casting, or the part from the operation before; in program coordinates. Its top, seen from above, is the material."
+msgstr "O piesă turnată, sau piesa de la operația dinainte, în coordonatele programului. Materialul este ce se vede de sus."
+
+msgid "The blank in this program is far larger than what it cuts, so the stock goes around the cuts. On: the blank as written, for this file."
+msgstr "Semifabricatul din acest program este mult mai mare decât ce taie, așa că se ia în jurul tăierilor. Bifat: semifabricatul cum este scris, pentru acest fișier."
+
+msgid "Another file…"
+msgstr "Alt fișier…"
+
+msgid "Size"
+msgstr "Mărime"
+
+msgid "Pull an arrow in the view and it becomes a block with that size."
+msgstr "Trage de o săgeată din vedere și devine un bloc cu mărimea aceea."
+
+msgid "Size and zero"
+msgstr "Mărime și zero"
+
+msgid "Corners X Y Z"
+msgstr "Colțuri X Y Z"
+
+msgid "Height, Z"
+msgstr "Înălțimea, Z"
+
+msgid "Diameter"
+msgstr "Diametru"
+
+msgid "Middle"
+msgstr "Mijloc"
+
+msgid "Middle, X"
+msgstr "Mijlocul, X"
+
+msgid "Middle, Y"
+msgstr "Mijlocul, Y"
+
+msgid "Length, X"
+msgstr "Lungimea, X"
+
+msgid "Width, Y"
+msgstr "Lățimea, Y"
+
+msgid "Click the point where you took the zero, or pull the arrows on the stock."
+msgstr "Apasă pe punctul unde ai luat zero, sau trage de săgețile de pe semifabricat."
+
+msgid "Zero, from that point"
+msgstr "Zero, față de punct"
+
+msgid "Zero, X"
+msgstr "Zero, X"
+
+msgid "Zero, Y"
+msgstr "Zero, Y"
+
+msgid "Material above Z0"
+msgstr "Material peste Z0"
+
+msgid "The zero is at this point of the stock"
+msgstr "Zero este în acest punct al semifabricatului"
+
+msgid "from"
+msgstr "de la"
+
+msgid "to"
+msgstr "până la"
+
+msgid "In program coordinates, as in the STOCK comment."
+msgstr "În coordonatele programului, ca în comentariul STOCK."
+
+msgid "Tube"
+msgstr "Țeavă"
+
+msgid "With a hole along the axis that is there before the program starts"
+msgstr "Cu o gaură pe axă, care există dinainte de program"
+
+msgid "Length of the bar"
+msgstr "Lungimea barei"
+
+msgid "Material in front of Z0"
+msgstr "Material în fața lui Z0"
+
+msgid "Usual diameters"
+msgstr "Diametre obișnuite"
+
+msgid "Hole Ø"
+msgstr "Gaură Ø"
+
+msgid "Pull the arrows on the bar, or write the number."
+msgstr "Trage de săgețile de pe bară, sau scrie numărul."
+
+msgid "Without"
+msgstr "Fără"
+
+msgid "Vise"
+msgstr "Menghină"
+
+msgid "Clamps"
+msgstr "Bride"
+
+msgid "The fixture as a whole, in program coordinates"
+msgstr "Tot dispozitivul, în coordonatele programului"
+
+msgid "An STL has no place in a comment: written in the program, the vise and the clamps hold instead of it."
+msgstr "Un STL nu încape într-un comentariu: scrise în program, menghina și bridele îi iau locul."
+
+msgid "The vise and the clamps are placed by the stock: choose it first."
+msgstr "Menghina și bridele se așază după semifabricat: alege-l întâi pe el."
+
+msgid "Presses along Y"
+msgstr "Strânge pe Y"
+
+msgid "Presses along X"
+msgstr "Strânge pe X"
+
+msgid "How much it holds"
+msgstr "Cât prinde"
+
+msgid "Width of the jaws"
+msgstr "Lățimea bacurilor"
+
+msgid "Other width, thickness and middle"
+msgstr "Altă lățime, grosimea și mijlocul"
+
+msgid "Width"
+msgstr "Lățime"
+
+msgid "Thickness of a jaw"
+msgstr "Grosimea unui bac"
+
+msgid "Middle of the jaws"
+msgstr "Mijlocul bacurilor"
+
+msgid "Clamps ({0})"
+msgstr "Bride ({0})"
+
+msgid "Click the edge…"
+msgstr "Apasă pe margine…"
+
+msgid "+ Add"
+msgstr "+ Adaugă"
+
+msgid "Then click the edge of the stock in the view, where the clamp stands"
+msgstr "Apoi apasă în vedere pe marginea semifabricatului, unde stă brida"
+
+msgid "Put them with one click, then pull them to their place:"
+msgstr "Pune-le dintr-o apăsare, apoi trage-le la locul lor:"
+
+msgid "Left and right"
+msgstr "Stânga și dreapta"
+
+msgid "Front and back"
+msgstr "Față și spate"
+
+msgid "Four"
+msgstr "Patru"
+
+msgid "Clamp {0}"
+msgstr "Brida {0}"
+
+msgid "in the way of T{0}"
+msgstr "în drumul lui T{0}"
+
+msgid "on the left"
+msgstr "în stânga"
+
+msgid "on the right"
+msgstr "în dreapta"
+
+msgid "in front"
+msgstr "în față"
+
+msgid "at the back"
+msgstr "în spate"
+
+msgid "a block of its own"
+msgstr "un bloc aparte"
+
+msgid "How far it reaches over the part"
+msgstr "Cât intră peste piesă"
+
+msgid "Thickness of the clamp"
+msgstr "Grosimea bridei"
+
+msgid "Place along the edge, Y"
+msgstr "Locul pe margine, Y"
+
+msgid "Place along the edge, X"
+msgstr "Locul pe margine, X"
+
+msgid "Place along the edge"
+msgstr "Locul pe margine"
+
+msgid "One more"
+msgstr "Încă una"
+
+msgid "Also on the other side"
+msgstr "Și pe partea cealaltă"
+
+msgid "Remove"
+msgstr "Șterge"
+
+msgid "Width and length"
+msgstr "Lățimea și lungimea"
+
+msgid "Bolt Ø"
+msgstr "Șurub Ø"
+
+msgid "Tailstock"
+msgstr "Păpușă"
+
+msgid "How far the bar stands out"
+msgstr "Cât iese bara"
+
+msgid "Chuck Ø"
+msgstr "Universal Ø"
+
+msgid "Jaws stand out"
+msgstr "Ieșire bacuri"
+
+msgid "Diameter over the jaws"
+msgstr "Diametrul peste bacuri"
+
+msgid "Face of the part, Z"
+msgstr "Fața piesei, Z"
+
+msgid "Body Ø"
+msgstr "Corp Ø"
+
+msgid "Face to body"
+msgstr "Față – corp"
+
+msgid "The program works in it"
+msgstr "Programul lucrează în el"
+
+msgid "Add"
+msgstr "Adaugă"
+
+msgid "As on the machine, in machine coordinates. In the view every zero stands at its place, with the stock on it."
+msgstr "Ca pe mașină, în coordonatele mașinii. În vedere fiecare zero stă la locul lui, cu semifabricatul pe el."
+
+msgid "Clear them"
+msgstr "Șterge-le"
+
+msgid "G{0} is used and not given"
+msgstr "G{0} este folosit și nu este dat"
+
+msgid "Without it, its cuts are drawn at the first one."
+msgstr "Fără el, tăierile lui se desenează la primul."
+
+msgid "G{0} is at X{1} Z{2} from G{3}"
+msgstr "G{0} este la X{1} Z{2} față de G{3}"
+
+msgid "G{0} is at X{1} Y{2} Z{3} from G{4}"
+msgstr "G{0} este la X{1} Y{2} Z{3} față de G{4}"
+
+msgid "The program does not use it."
+msgstr "Programul nu îl folosește."
+
+msgid "In the view"
+msgstr "În vedere"
+
+msgid "Lower it to see the path and the tool inside the stock. Applies at once."
+msgstr "Scade-o ca să vezi traseul și scula în semifabricat. Se aplică imediat."
+
+msgid "Quality"
+msgstr "Precizie"
+
+msgid "How fine the stock is cut: the size of its cells. Automatic takes it from the thinnest tool or the wire. Finer shows small details better but takes more memory and time."
+msgstr "Cât de fin se taie semifabricatul: mărimea celulelor lui. Automat o ia după cea mai subțire sculă sau după fir. Mai fin arată mai bine detaliile mici, dar cere mai multă memorie și timp."
+
+# ---- SetupReview.cs
+
+msgid "Estimated from what the program cuts"
+msgstr "Estimat din ce taie programul"
+
+msgid "Only you know its real size: choose Block or Round."
+msgstr "Mărimea adevărată o știi doar tu: alege Bloc sau Rotund."
+
+msgid "The program cuts nothing of this stock"
+msgstr "Programul nu taie nimic din acest semifabricat"
+
+msgid "It does not lie where the tools work."
+msgstr "Nu stă unde lucrează sculele."
+
+msgid "Take the automatic one"
+msgstr "Ia-l pe cel automat"
+
+msgid "T{0} goes {1} into the stock with a rapid"
+msgstr "T{0} intră {1} în semifabricat cu avans rapid"
+
+msgid "Lower the top"
+msgstr "Coboară fața"
+
+msgid "{0} stay on the top, above Z0"
+msgstr "{0} rămân deasupra, peste Z0"
+
+msgid "No tool faces it."
+msgstr "Nicio sculă nu îl planează."
+
+msgid "The top is faced, {0} deep"
+msgstr "Fața se planează, {0} adâncime"
+
+msgid "{0} stay under the deepest cut"
+msgstr "{0} rămân sub tăierea cea mai adâncă"
+
+msgid "T{0} goes down to Z{1}"
+msgstr "T{0} coboară până la Z{1}"
+
+msgid "The deepest cut goes through"
+msgstr "Tăierea cea mai adâncă trece prin piesă"
+
+msgid "{0} {1:hole is|holes are} beside the stock"
+msgstr "{0} {1:gaură este|găuri sunt|de găuri sunt} în afara semifabricatului"
+
+msgid "Make it larger, or move the zero point."
+msgstr "Mărește-l, sau mută punctul de zero."
+
+msgid "Only you know the real bar: choose Bar or Tube."
+msgstr "Bara adevărată o știi doar tu: alege Bară sau Țeavă."
+
+msgid "The program cuts nothing of this bar"
+msgstr "Programul nu taie nimic din această bară"
+
+msgid "T{0} goes {1} into the bar with a rapid"
+msgstr "T{0} intră {1} în bară cu avans rapid"
+
+msgid "The first pass takes {0} from the radius"
+msgstr "Prima trecere ia {0} pe rază"
+
+msgid "T{0}, line {1}"
+msgstr "T{0}, linia {1}"
+
+msgid "{0} stand in front of Z0"
+msgstr "{0} ies în fața lui Z0"
+
+msgid "The bar begins {0} behind Z0"
+msgstr "Bara începe cu {0} în spatele lui Z0"
+
+msgid "The face of the part is missing."
+msgstr "Lipsește fața piesei."
+
+msgid "Nothing is left for facing"
+msgstr "Nu rămâne nimic de strunjit în față"
+
+msgid "The bar begins right at Z0."
+msgstr "Bara începe chiar la Z0."
+
+msgid "Nothing holds the part"
+msgstr "Piesa nu este prinsă"
+
+msgid "The tools are not checked against a fixture."
+msgstr "Sculele nu se verifică față de o prindere."
+
+msgid "the fixture"
+msgstr "dispozitiv"
+
+msgid "the vise"
+msgstr "menghină"
+
+msgid "Lower the jaws"
+msgstr "Coboară bacurile"
+
+msgid "clamp {0}"
+msgstr "brida {0}"
+
+msgid "Move it to where it is free"
+msgstr "Mut-o unde e liber"
+
+msgid "Closest is T{0}, {1} away"
+msgstr "Cel mai aproape trece T{0}, la {1}"
+
+msgid "The jaws are below the stock"
+msgstr "Bacurile sunt sub semifabricat"
+
+msgid "Their top is at Z{0}, its bottom at Z{1}."
+msgstr "Sus sunt la Z{0}, iar fundul lui la Z{1}."
+
+msgid "The jaws stand beside the stock"
+msgstr "Bacurile stau pe lângă semifabricat"
+
+msgid "Is their middle right?"
+msgstr "Mijlocul lor este bun?"
+
+msgid "To the middle"
+msgstr "Pe mijloc"
+
+msgid "The vise holds {0}"
+msgstr "Menghina prinde {0}"
+
+msgid "The jaws go up to Z{0}."
+msgstr "Bacurile urcă până la Z{0}."
+
+msgid "Only one clamp"
+msgstr "O singură bridă"
+
+msgid "The part can turn under it."
+msgstr "Piesa se poate roti sub ea."
+
+msgid "T{0} runs into {1}"
+msgstr "T{0} intră în {1}"
+
+msgid "line {0}, with a rapid, at Z{1}"
+msgstr "linia {0}, cu avans rapid, la Z{1}"
+
+msgid "line {0}, cutting, at Z{1}"
+msgstr "linia {0}, în avans, la Z{1}"
+
+msgid "Nothing holds the bar"
+msgstr "Bara nu este prinsă"
+
+msgid "The tools are not checked against the chuck."
+msgstr "Sculele nu se verifică față de universal."
+
+msgid "{0} {1:runs|run} into the jaws, {2} deep"
+msgstr "{0} {1:intră|intră|intră} în bacuri, {2} adâncime"
+
+msgid "line {0}, at Z{1}"
+msgstr "linia {0}, la Z{1}"
+
+msgid "Pull the bar out"
+msgstr "Scoate bara mai mult"
+
+msgid "T{0} runs into the tailstock"
+msgstr "T{0} intră în păpușă"
+
+msgid "Without the tailstock"
+msgstr "Fără păpușă"
+
+msgid "The jaws do not reach the bar"
+msgstr "Bacurile nu ajung la bară"
+
+msgid "It ends at Z{0}, the jaws at Z{1}."
+msgstr "Ea se termină la Z{0}, bacurile la Z{1}."
+
+msgid "The jaws hold {0} of the bar"
+msgstr "Bacurile prind {0} din bară"
+
+msgid "The bar stands out {0:0.#} times its diameter"
+msgstr "Bara iese de {0:0.#} ori diametrul ei"
+
+msgid "Without a tailstock it can bend or chatter."
+msgstr "Fără păpușă se poate încovoia sau poate vibra."
+
+msgid "With a tailstock"
+msgstr "Cu păpușă"
 
 # ---- SetupSheet.Turning.cs
 
@@ -4217,7 +4729,7 @@ msgid "Highest Z"
 msgstr "Cel mai sus Z"
 
 msgid "Fixture"
-msgstr "Dispozitiv"
+msgstr "Prindere"
 
 msgid "at the face of the stock"
 msgstr "la fața semifabricatului"
@@ -4378,6 +4890,11 @@ msgstr "și încă {0} în CutSight"
 msgid "Notes"
 msgstr "Note"
 
+# ---- SidePage.cs
+
+msgid "Back"
+msgstr "Înapoi"
+
 # ---- SimpleFixture.cs
 
 msgid "The jaws of the vise do not touch the stock: they go from {0}{1:0.###} to {2}{3:0.###} mm, the stock from {4}{5:0.###} to {6}{7:0.###} mm. Is the middle of the jaws right (C in the VISE comment)?"
@@ -4429,16 +4946,40 @@ msgstr "Treaptă pe Z"
 msgid "Distance"
 msgstr "Distanță"
 
-# ---- TemplateCard.xaml
+# ---- TemplatePage.cs
 
 msgid "Templates of settings"
 msgstr "Șabloane de setări"
 
-msgid "All the CUTSIGHT comments of a program under one name: vise, clamps, tools, machine… Put into another program, they replace those of the same kind that it has."
-msgstr "Toate comentariile CUTSIGHT ale unui program sub un singur nume: menghină, bride, scule, mașină… Puse în alt program, le înlocuiesc pe cele de același fel de acolo."
+msgid "Put into the program"
+msgstr "Pune în program"
 
-msgid "No template is saved yet."
-msgstr "Încă nu este salvat niciun șablon."
+msgid "No template is saved yet. A template keeps the CUTSIGHT comments of a program under one name: vise, clamps, tools, machine… to be put into others."
+msgstr "Încă nu este salvat niciun șablon. Un șablon ține comentariile CUTSIGHT ale unui program sub un nume: menghină, bride, scule, mașină… ca să le pui în altele."
+
+msgid "Save those of this program"
+msgstr "Salvează ce are programul acesta"
+
+msgid "This program has no CUTSIGHT comments yet. \"Write them all\" in the Edit menu puts them in."
+msgstr "Acest program nu are încă niciun comentariu CUTSIGHT. „Scrie-le pe toate” din meniul Editare le pune."
+
+msgid "Save"
+msgstr "Salvează"
+
+msgid "Name of the template"
+msgstr "Numele șablonului"
+
+msgid "This program has {0} {1:setting|settings} in comments."
+msgstr "Acest program are {0} {1:setare|setări|de setări} în comentarii."
+
+msgid "What goes into the program"
+msgstr "Ce intră în program"
+
+msgid "the program has none"
+msgstr "programul nu are"
+
+msgid "replaces {0}"
+msgstr "înlocuiește {0}"
 
 msgid "Open…"
 msgstr "Deschide…"
@@ -4446,22 +4987,14 @@ msgstr "Deschide…"
 msgid "Opens the template as a program, to change its numbers"
 msgstr "Deschide șablonul ca pe un program, ca să îi modifici numerele"
 
-msgid "Put into the program"
-msgstr "Pune în program"
+msgid "Delete"
+msgstr "Șterge"
 
-msgid "Save those of this program as:"
-msgstr "Salvează-le pe cele din acest program ca:"
+msgid "{0} {1:zero point|zero points}"
+msgstr "{0} {1:punct de zero|puncte de zero|de puncte de zero}"
 
-msgid "Save"
-msgstr "Salvează"
-
-# ---- TemplateCard.xaml.cs
-
-msgid "This program has {0} {1:setting|settings} in comments."
-msgstr "Acest program are {0} {1:setare|setări|de setări} în comentarii."
-
-msgid "This program has no CUTSIGHT comments yet. \"Write them all\" in the Edit menu puts them in."
-msgstr "Acest program nu are încă niciun comentariu CUTSIGHT. „Scrie-le pe toate” din meniul Editare le pune."
+msgid "{0} {1:tool|tools}"
+msgstr "{0} {1:sculă|scule|de scule}"
 
 msgid "Delete the template \"{0}\"?"
 msgstr "Ștergi șablonul „{0}”?"
@@ -4533,12 +5066,6 @@ msgstr "Unghiul la vârf °"
 msgid "For an insert without a code: the angle between its two edges"
 msgstr "Pentru o plăcuță fără cod: unghiul dintre cele două muchii"
 
-msgid "Width"
-msgstr "Lățime"
-
-msgid "Diameter"
-msgstr "Diametru"
-
 msgid "Wire Ø"
 msgstr "Ø fir"
 
@@ -4601,9 +5128,6 @@ msgstr "Conul care intră în axul mașinii. Nedată: o portsculă cu bucșă, p
 
 msgid "It holds with"
 msgstr "Prinde cu"
-
-msgid "Size"
-msgstr "Mărime"
 
 msgid "Of the ER collet, of the shank that goes in, or of the spigot of an arbor"
 msgstr "A bucșei ER, a cozii care intră în ea sau a cepului unui dorn"
@@ -5266,17 +5790,8 @@ msgstr "Se verifică…"
 
 # ---- ViewerControl.Comments.cs
 
-msgid "CAM wrote the stock of this program in {0}, and it wins over the settings of the viewer. A block or a round bar applied here goes into the program, as a CUTSIGHT comment."
-msgstr "CAM a scris semifabricatul acestui program în {0}, iar el are prioritate față de setările vizualizatorului. Un bloc sau o bară rotundă aplicate aici se scriu în program, ca un comentariu CUTSIGHT."
-
-msgid "This program sets its stock in a CUTSIGHT comment, which wins over the choice here. Change or remove the comment to use another one."
-msgstr "Acest program își dă semifabricatul într-un comentariu CUTSIGHT, care are prioritate față de alegerea de aici. Schimbă sau șterge comentariul ca să folosești altul."
-
-msgid "CAM wrote the fixtures of this program in {0}, and they win over the settings of the viewer. A vise or clamps applied here go into the program, as CUTSIGHT comments, and hold instead of them."
-msgstr "CAM a scris dispozitivele acestui program în {0}, iar ele au prioritate față de setările vizualizatorului. O menghină sau bridele aplicate aici se scriu în program, în comentarii CUTSIGHT, și sunt valabile în locul lor."
-
-msgid "This program sets its fixture in CUTSIGHT comments, which win over what is chosen here."
-msgstr "Programul își dă dispozitivul în comentarii CUTSIGHT, care au întâietate față de ce alegi aici."
+msgid "This program has its own stock or fixture in CUTSIGHT comments, which win over what is kept in the viewer. Write it in the program to change them."
+msgstr "Programul are semifabricatul sau prinderea lui în comentarii CUTSIGHT, care contează înaintea celor ținute în vizualizator. Scrie în program ca să le schimbi."
 
 msgid "The program has these settings already."
 msgstr "Programul are deja aceste setări."
@@ -5421,6 +5936,14 @@ msgstr "Nimic: fiecare sculă face aceleași mișcări, cu aceleași avansuri ș
 msgid "The same as before: {0}"
 msgstr "La fel ca înainte: {0}"
 
+# ---- ViewerControl.ComparePage.cs
+
+msgid "cut too deep"
+msgstr "tăiat prea adânc"
+
+msgid "material left"
+msgstr "rămas material"
+
 # ---- ViewerControl.Dimensions.cs
 
 msgid "Kept in the view ({0})"
@@ -5486,9 +6009,6 @@ msgstr "Salvează programul schimbat"
 msgid "{0} {1:fixture|fixtures} from {2}"
 msgstr "{0} {1:dispozitiv|dispozitive|de dispozitive} din {2}"
 
-msgid "Fixture (STL)"
-msgstr "Dispozitiv (STL)"
-
 msgid "The vise is not checked: it is placed by the stock, and there is none."
 msgstr "Menghina nu se verifică: locul ei îl dă semifabricatul, iar acum nu este niciunul."
 
@@ -5524,6 +6044,14 @@ msgstr "T{0}: suportul sculei intră în dispozitiv, {1:0.##} mm adâncime."
 
 msgid "The fixture {0} could not be read: {1}"
 msgstr "Dispozitivul {0} nu a putut fi citit: {1}"
+
+# ---- ViewerControl.Handles.cs
+
+msgid "holds {0}"
+msgstr "prinde {0}"
+
+msgid "stands out {0}"
+msgstr "iese {0}"
 
 # ---- ViewerControl.Machine.cs
 
@@ -5666,6 +6194,12 @@ msgstr "Clic din nou pentru altă măsurătoare. Clic dreapta sau Esc șterge."
 msgid "not chosen"
 msgstr "nealeasă"
 
+msgid "Chuck and tailstock"
+msgstr "Universal și păpușă mobilă"
+
+msgid "Vise and clamps"
+msgstr "Menghină și bride"
+
 msgid "not given"
 msgstr "nu este dată"
 
@@ -5745,9 +6279,6 @@ msgstr "Un program AI a schimbat {0} {1:linie|linii|de linii}; Undo în Notepad+
 
 # ---- ViewerControl.Section.cs
 
-msgid "No span"
-msgstr "Fără întindere"
-
 msgid "FRONT"
 msgstr "FAȚĂ"
 
@@ -5815,6 +6346,59 @@ msgstr "Viteze cunoscute: scrie P și numărul de treceri, sau o condiție, fiec
 
 msgid "Applied."
 msgstr "Aplicat."
+
+# ---- ViewerControl.SetupDraft.cs
+
+msgid "Pull an arrow: in steps of 0.02 in; with Alt, 0.005."
+msgstr "Trage de o săgeată: din 0.02 în 0.02 in; cu Alt, 0.005."
+
+msgid "Pull an arrow: in steps of 0.5 mm; with Alt, 0.1."
+msgstr "Trage de o săgeată: din 0.5 în 0.5 mm; cu Alt, 0.1."
+
+msgid "The stock from {0}, which CAM wrote beside the program"
+msgstr "Semifabricatul din {0}, scris de CAM lângă program"
+
+msgid "A bar a little larger than what is cut, estimated from the program"
+msgstr "O bară puțin mai mare decât ce se taie, estimată din program"
+
+msgid "Around what the program cuts, with its top at Z0 or at the highest cut"
+msgstr "În jurul a ce taie programul, cu fața la Z0 sau la tăierea cea mai de sus"
+
+msgid "The blank written in the program"
+msgstr "Semifabricatul scris în program"
+
+msgid "The whole blank of the program ({0} × {1} × {2} {3})"
+msgstr "Tot semifabricatul din program ({0} × {1} × {2} {3})"
+
+msgid "CAM wrote the fixtures of this program in {0}. A vise or clamps applied here go into the program, and hold instead of them."
+msgstr "CAM a scris prinderile acestui program în {0}. O menghină sau bride aplicate aici intră în program și le iau locul."
+
+msgid "No way was found that keeps it clear. Move it by hand, or change the program."
+msgstr "Nu s-a găsit un loc liber. Mută-o cu mâna, sau schimbă programul."
+
+msgid "The stock of {0} is used, and an STL cannot be written into the program. Take the folder away to use another STL."
+msgstr "Se folosește semifabricatul din {0}, iar un STL nu se poate scrie în program. Mută folderul de lângă program ca să folosești alt STL."
+
+msgid "Stock (STL)"
+msgstr "Semifabricat (STL)"
+
+msgid "Fixture (STL)"
+msgstr "Dispozitiv (STL)"
+
+msgid "This STL could not be read as a stock."
+msgstr "Acest STL nu a putut fi citit ca semifabricat."
+
+msgid "Draft"
+msgstr "Schiță"
+
+msgid "Normal"
+msgstr "Normal"
+
+msgid "Fine"
+msgstr "Fin"
+
+msgid "Very fine"
+msgstr "Foarte fin"
 
 # ---- ViewerControl.SetupSheet.cs
 
@@ -6022,9 +6606,6 @@ msgstr "CutSight este acum la versiunea {0}. Repornește Notepad++ când poți, 
 msgid "CutSight is now version {0}."
 msgstr "CutSight este acum la versiunea {0}."
 
-msgid "Cancel"
-msgstr "Renunță"
-
 msgid "Update and restart"
 msgstr "Actualizează și repornește"
 
@@ -6039,17 +6620,11 @@ msgstr "Corecții ({0})"
 msgid "Total cut  {0} {1}"
 msgstr "Total tăiat  {0} {1}"
 
-msgid "Upper"
-msgstr "Sus"
-
 msgid "{0}  Z{1} (program plane) · cut {2}"
 msgstr "{0}  Z{1} (planul programului) · tăiat {2}"
 
 msgid "{0}  Z{1} (other face) · cut {2}"
 msgstr "{0}  Z{1} (cealaltă față) · tăiat {2}"
-
-msgid "Lower"
-msgstr "Jos"
 
 msgid "Largest angle {0:0.##}° (line {1})"
 msgstr "Unghiul cel mai mare {0:0.##}° (linia {1})"
@@ -6067,12 +6642,6 @@ msgid "No"
 msgstr "Nu"
 
 # ---- ViewerControl.xaml
-
-msgid "Section axis"
-msgstr "Axa secțiunii"
-
-msgid "Flip"
-msgstr "Întoarce"
 
 msgid "Back to the start (Home)"
 msgstr "Înapoi la început (Home)"
@@ -6251,53 +6820,11 @@ msgstr "Încadrează traseul și semifabricatul (F)\nÎncadrează semifabricatul
 msgid "Fit"
 msgstr "Încadrează"
 
-msgid "What the lines show, their colours, the tool"
-msgstr "Ce arată liniile, culorile lor, scula"
-
-msgid "Path"
-msgstr "Traseu"
-
-msgid "As programmed"
-msgstr "Cum este programat"
-
-msgid "The lines show the G-code"
-msgstr "Liniile arată codul G"
-
-msgid "Centre of the tool or wire"
-msgstr "Centrul sculei sau al firului"
-
-msgid "The lines show where it goes"
-msgstr "Liniile arată pe unde merge"
-
-msgid "Upper and lower profile"
-msgstr "Profilul de sus și de jos"
-
-msgid "Line colours"
-msgstr "Culoarea liniilor"
-
-msgid "By motion"
-msgstr "După mișcare"
-
-msgid "By feed rate"
-msgstr "După avans"
-
-msgid "By tool"
-msgstr "După sculă"
-
-msgid "Show the holder"
-msgstr "Arată suportul sculei"
-
-msgid "See-through"
-msgstr "Transparent"
-
-msgid "Display"
-msgstr "Afișare"
+msgid "What is seen: the part, its fixture, the tool, the lines and their colours"
+msgstr "Ce se vede: piesa, prinderea, scula, liniile și culorile lor"
 
 msgid "Slice the stock and paths along X, Y or Z"
 msgstr "Taie semifabricatul și traseele pe X, Y sau Z"
-
-msgid "Section"
-msgstr "Secțiune"
 
 msgid "Measure programmed geometry or stock (D)"
 msgstr "Măsoară geometria programată sau semifabricatul (D)"
@@ -6307,9 +6834,6 @@ msgstr "Măsoară"
 
 msgid "Compare the stock with the part (STL) or with the stock another program leaves"
 msgstr "Compară semifabricatul cu piesa (STL) sau cu cel lăsat de alt program"
-
-msgid "Compare"
-msgstr "Compară"
 
 msgid "Take out a piece cut free (a slug, a part off a profile): click it on the stock. It stays out until you put it back."
 msgstr "Scoate o bucată tăiată complet (un deșeu, o piesă de pe un profil): clic pe ea. Rămâne scoasă până o pui la loc."
@@ -6410,57 +6934,6 @@ msgstr "Cu traseul centrului sculei sau al firului"
 msgid "Include rapid moves"
 msgstr "Cu mișcările rapide"
 
-msgid "The blank in this program is far larger than what it cuts, so the stock goes around the cuts. On: the blank as written, for this file."
-msgstr "Semifabricatul din acest program este mult mai mare decât ce taie, așa că se ia în jurul tăierilor. Bifat: semifabricatul cum este scris, pentru acest fișier."
-
-msgid "Block (program coordinates, mm):"
-msgstr "Bloc (coordonatele programului, mm):"
-
-msgid "min"
-msgstr "min"
-
-msgid "max"
-msgstr "max"
-
-msgid "Round bar, axis along Z:"
-msgstr "Bară rotundă, cu axa pe Z:"
-
-msgid "Z min/max"
-msgstr "Z min/max"
-
-msgid "Hole Ø"
-msgstr "Gaură Ø"
-
-msgid "A hole along the axis that is there before the program starts; 0 for a full bar."
-msgstr "O gaură pe axă care există înainte de program; 0 pentru o bară plină."
-
-msgid "In program coordinates; its top, seen from above, is the material."
-msgstr "În coordonatele programului; materialul este partea ei de sus, văzută de sus."
-
-msgid "From an STL (casting, earlier operation):"
-msgstr "Din STL (piesă turnată, operație anterioară):"
-
-msgid "From a few sizes or an STL; the tool, its shank and its holder are checked against them"
-msgstr "Din câteva cote sau un STL; scula, coada și suportul ei se verifică față de ele"
-
-msgid "Quality"
-msgstr "Precizie"
-
-msgid "How fine the stock is cut: the size of its cells. Automatic takes it from the thinnest tool or the wire. Finer shows small details better but takes more memory and time."
-msgstr "Cât de fin se taie semifabricatul: mărimea celulelor lui. Automat o ia după cea mai subțire sculă sau după fir. Mai fin arată mai bine detaliile mici, dar cere mai multă memorie și timp."
-
-msgid "Lower it to see the path and the tool inside the stock. Applies at once."
-msgstr "Scade-o ca să vezi traseul și scula în semifabricat. Se aplică imediat."
-
-msgid "Opacity"
-msgstr "Opacitate"
-
-msgid "Auto size"
-msgstr "Mărime auto"
-
-msgid "Fill in the automatic size"
-msgstr "Completează mărimea automată"
-
 msgid "Hide the information (I)"
 msgstr "Ascunde informațiile (I)"
 
@@ -6509,9 +6982,6 @@ msgstr "Arată"
 msgid "Draw the kept dimensions in the view"
 msgstr "Desenează cotele păstrate pe ecran"
 
-msgid "Remove"
-msgstr "Șterge"
-
 msgid "Nominal"
 msgstr "Nominal"
 
@@ -6532,9 +7002,6 @@ msgstr "Registrele de corecție ale programului"
 
 msgid "Every stretch cut with the wire threaded: start hole and length"
 msgstr "Fiecare porțiune tăiată cu firul introdus: gaura de start și lungimea"
-
-msgid "Both profiles"
-msgstr "Ambele profile"
 
 msgid "Draw"
 msgstr "Desenează"
@@ -6592,18 +7059,6 @@ msgstr "Pune la loc"
 
 msgid "Put all the pieces back"
 msgstr "Pune la loc toate bucățile"
-
-msgid "Stop comparing"
-msgstr "Oprește comparația"
-
-msgid "Compare with another part or program…"
-msgstr "Compară cu altă piesă sau alt program…"
-
-msgid "Tolerance ±"
-msgstr "Toleranță ±"
-
-msgid "What changed, before → in this program"
-msgstr "Ce s-a schimbat, înainte → în programul acesta"
 
 # ---- ViewerControl.xaml.cs
 
@@ -6696,57 +7151,6 @@ msgstr "T{0}: materialul trece cu {1:0.##} mm peste tăiș, coada sculei freacă
 
 msgid "T{0}: the holder hits the material, {1:0.##} mm deep{2}."
 msgstr "T{0}: suportul lovește materialul, {1:0.##} mm adâncime{2}."
-
-msgid "Auto: the stock from {0}, which CAM wrote beside the program"
-msgstr "Automat: semifabricatul din {0}, scris de CAM lângă program"
-
-msgid "Auto: a bar a little larger than what is cut, estimated from the program"
-msgstr "Automat: o bară puțin mai mare decât ce se taie, estimată din program"
-
-msgid "Auto: the blank in the program (BLK FORM, G30 / G31, G99), otherwise around the cuts, top at Z0 or at the highest cut"
-msgstr "Automat: semifabricatul din program (BLK FORM, G30 / G31, G99), altfel în jurul tăierilor, cu partea de sus la Z0 sau la cea mai înaltă tăiere"
-
-msgid "Chuck and tailstock…"
-msgstr "Universal și păpușă…"
-
-msgid "The whole blank of the program ({0} × {1} × {2} {3})"
-msgstr "Tot semifabricatul din program ({0} × {1} × {2} {3})"
-
-msgid "Automatic"
-msgstr "Automat"
-
-msgid "Draft"
-msgstr "Schiță"
-
-msgid "Normal"
-msgstr "Normal"
-
-msgid "Fine"
-msgstr "Fin"
-
-msgid "Very fine"
-msgstr "Foarte fin"
-
-msgid "Stock (STL)"
-msgstr "Semifabricat (STL)"
-
-msgid "Every field needs a number."
-msgstr "Fiecare câmp are nevoie de un număr."
-
-msgid "Each max must be larger than its min."
-msgstr "Fiecare max trebuie să fie mai mare decât min."
-
-msgid "The diameter must be above 0 and Z max above Z min."
-msgstr "Diametrul trebuie să fie mai mare decât 0, iar Z max mai mare decât Z min."
-
-msgid "The diameter must be above 0 and larger than the hole, and Z max above Z min."
-msgstr "Diametrul trebuie să fie peste 0 și mai mare decât gaura, iar Z max mai mare decât Z min."
-
-msgid "The stock of {0} is used, and an STL cannot be written into the program. Take the folder away to use another STL."
-msgstr "Se folosește semifabricatul din {0}, iar un STL nu se poate scrie în program. Mută folderul de lângă program ca să folosești alt STL."
-
-msgid "Choose an STL file that can be read (Browse…)."
-msgstr "Alege un fișier STL care poate fi citit (Alege…)."
 
 msgid "All files"
 msgstr "Toate fișierele"

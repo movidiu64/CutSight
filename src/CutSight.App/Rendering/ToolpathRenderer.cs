@@ -66,6 +66,7 @@ internal sealed partial class ToolpathRenderer : IDisposable
     private static readonly Rgb ArcColor = new(0.45f, 0.90f, 0.55f);
     private static readonly Rgb ErrorColor = new(1.00f, 0.25f, 0.25f);
     private static readonly Rgb HighlightColor = new(1.00f, 0.92f, 0.20f);
+    private static readonly Rgb GhostColor = new(0.31f, 0.76f, 0.97f);
     private static readonly Rgb ContourColor = new(0.78f, 0.80f, 0.86f);
     private static readonly Rgb TaperColor = new(0.72f, 0.56f, 0.95f);
     private static readonly Rgb TaperWireColor = new(0.45f, 0.36f, 0.60f);
@@ -197,6 +198,7 @@ internal sealed partial class ToolpathRenderer : IDisposable
     private readonly LineBuffer _grid = new();
     private readonly LineBuffer _axes = new();
     private readonly LineBuffer _highlight = new();
+    private readonly LineBuffer _ghost = new();
     private readonly LineBuffer _highlightPoints = new();
     private readonly LineBuffer _measureLines = new();
     private readonly LineBuffer _measurePoints = new();
@@ -307,6 +309,13 @@ internal sealed partial class ToolpathRenderer : IDisposable
 
     /// <summary>Whether the fixture is drawn.</summary>
     public bool ShowFixture { get; set; } = true;
+
+    /// <summary>The lines of the cuts and of the rapids; they count from the next <see cref="SetToolpath"/>.</summary>
+    public bool ShowCuts { get; set; } = true;
+    public bool ShowRapids { get; set; } = true;
+
+    public bool ShowGrid { get; set; } = true;
+    public bool ShowAxes { get; set; } = true;
 
     /// <summary>The fixture (vise, clamps) to draw, in program coordinates; null for none.</summary>
     /// <param name="struck">Its triangles that the tool runs into, drawn red.</param>
@@ -429,7 +438,7 @@ internal sealed partial class ToolpathRenderer : IDisposable
         foreach (var move in _drawn)
         {
             _moveFirstVertex[move.Index] = _path.VertexCount;
-            if (hidden[move.Index])
+            if (hidden[move.Index] || !(move.IsRapid ? ShowRapids : ShowCuts))
                 continue;
             if (ShowsProgramFace || !Cuts(move))
                 AddMove(move, ColorFor(move), move.Index);
@@ -464,7 +473,7 @@ internal sealed partial class ToolpathRenderer : IDisposable
         // Where G41/G42 is active, the other path is drawn faintly: the tool centre next to the
         // programmed path, or the programmed contour next to the tool centre.
         _contour.Clear();
-        if (toolpath.HasCompensation)
+        if (toolpath.HasCompensation && ShowCuts)
         {
             var otherHidden = HiddenMask(toolpath, Mode != PathMode.Programmed);
             var other = Mode == PathMode.Programmed
@@ -497,7 +506,7 @@ internal sealed partial class ToolpathRenderer : IDisposable
         }
 
         // Wire taper: the wall's edge between the two faces every so often.
-        if (HasFaces && Faces == WireFaces.Both)
+        if (HasFaces && Faces == WireFaces.Both && ShowCuts)
         {
             int walls = 0, step = Math.Max(1, _other.Count / 300);
             foreach (var move in _other)
@@ -517,6 +526,7 @@ internal sealed partial class ToolpathRenderer : IDisposable
         BuildAxes(bounds);
         _highlight.Clear();
         _highlightPoints.Clear();
+        _ghost.Clear();
         BuildMeasure(); // the origin may have moved
     }
 
@@ -795,6 +805,24 @@ internal sealed partial class ToolpathRenderer : IDisposable
 
     public bool IsSimulating => _simMove >= 0;
 
+    /// <summary>Another path over the one shown: where the program would go after an edit; null clears it.</summary>
+    public void SetGhost(Toolpath? path, double chordTolerance = 0.02)
+    {
+        _ghost.Clear();
+        foreach (var move in path?.ProgrammedMoves ?? [])
+        {
+            var points = path!.RapidWay(move) ?? ArcMath.Tessellate(move, chordTolerance);
+            float distance = 0;
+            for (int i = 1; i < points.Count; i++)
+            {
+                var (a, b) = (ToLocal(points[i - 1]), ToLocal(points[i]));
+                float next = distance + (b - a).Length;
+                _ghost.AddLine(a, b, GhostColor, distance, next, move.IsRapid);
+                distance = next;
+            }
+        }
+    }
+
     /// <summary>Highlights the moves produced by one source line; -1 clears.</summary>
     public void SetHighlight(Toolpath toolpath, int line, double chordTolerance = 0.005, int last = -1)
     {
@@ -854,7 +882,8 @@ internal sealed partial class ToolpathRenderer : IDisposable
 
         GL.Disable(EnableCap.DepthTest);
         _shader.Set("uAlpha", 0.55f);
-        _grid.Draw(PrimitiveType.Lines);
+        if (ShowGrid)
+            _grid.Draw(PrimitiveType.Lines);
 
         GL.Enable(EnableCap.DepthTest);
         GL.DepthFunc(DepthFunction.Lequal);
@@ -875,7 +904,8 @@ internal sealed partial class ToolpathRenderer : IDisposable
         DrawFixture(viewProjection, towardsViewer, struck: false);
 
         _shader.Set("uAlpha", 1f);
-        _axes.Draw(PrimitiveType.Lines);
+        if (ShowAxes)
+            _axes.Draw(PrimitiveType.Lines);
         if (_simMove >= 0)
         {
             int done = _moveFirstVertex[_simMove];
@@ -922,6 +952,7 @@ internal sealed partial class ToolpathRenderer : IDisposable
         }
         DrawContacts(viewProjection);
         GL.Disable(EnableCap.DepthTest);
+        _ghost.Draw(PrimitiveType.Lines);
         _highlight.Draw(PrimitiveType.Lines);
         _shader.Set("uPointSize", 9f);
         _highlightPoints.Draw(PrimitiveType.Points);
@@ -1150,6 +1181,7 @@ internal sealed partial class ToolpathRenderer : IDisposable
         _grid.Dispose();
         _axes.Dispose();
         _highlight.Dispose();
+        _ghost.Dispose();
         _highlightPoints.Dispose();
         _measureLines.Dispose();
         _measurePoints.Dispose();

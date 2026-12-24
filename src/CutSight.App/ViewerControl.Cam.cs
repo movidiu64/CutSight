@@ -75,7 +75,8 @@ public partial class ViewerControl
             // It was the part of the program before.
             (_part, _partTop, _turnedReference) = (null, null, null);
             CompareButton.IsChecked = false;
-            CompareCard.Visibility = Visibility.Collapsed;
+            if (_side == SidePageKind.Compare)
+                CloseSide();
         }
     }
 }
