@@ -295,21 +295,30 @@ public static class Measurements
     public static JsonObject Comparison(TurnedComparison result, TurnedReference with, double tolerance, double step)
     {
         double Percent(double surface) => result.Surface <= 0 ? 0 : 100 * surface / result.Surface;
-        static JsonObject? Worst(double off, TurnPoint? at) => at is not { } p ? null
-            : new JsonObject { ["mm"] = Number(off, 3), ["diameter"] = Number(2 * p.R, 3), ["z"] = Number(p.Z, 3) };
+        static JsonObject? Worst(double off, TurnPoint? at, double? angle)
+        {
+            if (at is not { } p)
+                return null;
+            var worst = new JsonObject { ["mm"] = Number(off, 3), ["diameter"] = Number(2 * p.R, 3), ["z"] = Number(p.Z, 3) };
+            if (angle is double c)
+                worst["c"] = Number(c, 2);
+            return worst;
+        }
         var answer = new JsonObject
         {
             ["toleranceMm"] = Number(tolerance),
             ["inTolerancePercent"] = Number(Percent(result.Same), 2),
             ["cutTooDeepPercent"] = Number(Percent(result.TooDeep), 2),
             ["materialLeftPercent"] = Number(Percent(result.Left), 2),
-            ["deepestCut"] = Worst(result.Deepest, result.DeepestAt),
-            ["mostLeft"] = Worst(result.Most, result.MostAt),
+            ["deepestCut"] = Worst(result.Deepest, result.DeepestAt, result.DeepestC),
+            ["mostLeft"] = Worst(result.Most, result.MostAt, result.MostC),
             ["sliceMm"] = Number(step),
         };
         if (with.IsPart)
             answer["notCompared"] = "threads, and the bar behind the part";
-        if (!with.IsRound)
+        if (with.IsPart && result.Patches is not null)
+            answer["angle"] = "C0 of the program is the X axis of the model";
+        else if (!with.IsRound)
             answer["notRound"] = "the part is not the same all round: its largest circle is compared";
         return answer;
     }

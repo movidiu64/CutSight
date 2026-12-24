@@ -85,8 +85,10 @@ Bacurile se termină la Z-85, ies 30 mm din universal și au 110 mm peste ele. P
 
 **Compară** colorează piesa strunjită față de un model (STL) sau față de piesa altui program: verde este la fel, roșu este tăiat prea adânc, albastru a rămas. Modelul are axa pe Z și zero acolo unde îl are programul. Diferența se măsoară perpendicular pe suprafață, și în canale și alezaje, iar cea mai mare vine cu Ø și Z.
 
-Filetele rămân gri, fiindcă un model are de obicei un cilindru simplu acolo, la fel și bara din spatele piesei. Unde piesa are fețe plane, canale de pană sau găuri transversale, contează cercul ei cel mai mare: ce lasă strungul pentru frezare.
+Filetele rămân gri, fiindcă un model are de obicei un cilindru simplu acolo, la fel și bara din spatele piesei. Unde piesa are fețe plane, canale de pană sau găuri transversale, contează cercul ei cel mai mare, cât timp programul doar strunjește: ce lasă strungul pentru frezare.
+
+Cu **scule antrenate** în program, fiecare loc al piesei se compară acolo unde este: găuri, fețe plane, canale și forme pe față, cu adâncimea și poziția lor. Cea mai mare diferență are atunci și unghiul C. Contează și unghiul modelului: C0 din program este axa lui X, C90 axa lui Y. Un model așezat la alt unghi arată găurile și fețele plane ca greșite; rotește-l întâi în programul CAD.
 
 ## Încă nu
 
-Al doilea arbore și al doilea cap revolver sunt lăsate deoparte, cu un mesaj. Compararea vede doar ce s-a strunjit, nu și ce taie sculele antrenate. Tabelele [Fanuc](../../controls/fanuc-lathe/) și [Haas](../../controls/haas-lathe/) spun ce se face cu fiecare cod.
+Al doilea arbore și al doilea cap revolver sunt lăsate deoparte, cu un mesaj. Tabelele [Fanuc](../../controls/fanuc-lathe/) și [Haas](../../controls/haas-lathe/) spun ce se face cu fiecare cod.

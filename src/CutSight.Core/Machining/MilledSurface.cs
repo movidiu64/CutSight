@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using CutSight.Core.Geometry;
 using CutSight.Core.Toolpaths;
 
@@ -11,63 +12,215 @@ public readonly record struct PatchPoint(Vec3 At, Vec3 Normal);
 public readonly record struct SurfacePatch(PatchPoint A, PatchPoint B, PatchPoint C, PatchPoint D, int By, int Face);
 
 /// <summary>
+/// Some patches that lie together. It is never changed, so a picture made of it holds for as long as it is in the surface; only the numbers of
+/// the round faces are brought up to date.
+/// </summary>
+public sealed class SurfacePiece
+{
+    internal SurfacePiece(SurfacePatch[] patches, long cut, long rings) => (_patches, Cut, Rings) = (patches, cut, rings);
+
+    private readonly SurfacePatch[] _patches;
+
+    public IReadOnlyList<SurfacePatch> Patches => _patches;
+
+    /// <summary>The last change of the cells and of the rings it was made from.</summary>
+    internal long Cut { get; }
+    internal long Rings { get; }
+
+    /// <summary>The last update that found it in the part.</summary>
+    internal long Seen { get; set; }
+
+    internal void Number(int face)
+    {
+        if (_patches.Length == 0 || _patches[0].Face == face)
+            return;
+        for (int i = 0; i < _patches.Length; i++)
+            _patches[i] = _patches[i] with { Face = face };
+    }
+}
+
+/// <summary>
 /// The surface of a turned part where driven tools have cut: what they left of the round faces, and the floors and walls of what they took. The
-/// cells of <see cref="MilledVoid"/> are small steps; a wall is drawn where the side of its tool really was.
+/// cells of <see cref="MilledVoid"/> are small steps; a wall is drawn where the side of its tool really was. It can be kept while the part is
+/// cut: then only the pieces that a cut changed are made again.
 /// </summary>
 public sealed class MilledSurface
 {
     private readonly TurnedStock _stock;
-    private readonly MilledVoid _gone;
+    private MilledVoid _gone;
     private readonly bool _cutAway;
     private readonly Toolpath _path;
-    private readonly List<SurfacePatch> _patches = [];
+    private readonly List<SurfacePatch> _patches = []; // of a piece being made
     private readonly List<int> _whole = [];
     private readonly List<TurnedBand> _sectionX = [], _sectionY = [];
     private readonly double _joined;
     private readonly int _quarter;
 
+    private const int Slices = 24; // of a piece; round the axis it is as wide as a block of the cells
+
+    private readonly SurfacePiece?[] _milled = [];
+    private readonly Dictionary<(TurnedFace Face, int Block), SurfacePiece> _round = [];
+    private readonly List<SurfacePiece> _pieces = [];
+    private IReadOnlyList<SurfacePatch>? _all;
+    private readonly ConcurrentBag<MilledSurface> _makers = []; // each makes one piece at a time; their lists are used again
+
+    // The rings at each slice of the cells as they were last seen, and the update that found them changed.
+    private readonly IReadOnlyList<TurnedRing>?[] _rings = [];
+    private readonly long[] _ringsChanged = [];
+    private long _update;
+
     /// <param name="faces">The round faces of the part.</param>
     /// <param name="bands">What the section shows, from the same surface.</param>
     /// <param name="cutAway">With the quarter between X and Y cut away.</param>
     public MilledSurface(TurnedStock stock, Toolpath path, IReadOnlyList<TurnedFace> faces, IReadOnlyList<TurnedBand> bands, bool cutAway)
+        : this(stock, path, cutAway) => Update(faces, bands);
+
+    /// <summary>A surface to be kept while the part is cut; nothing is in it before the first <see cref="Update"/>.</summary>
+    public MilledSurface(TurnedStock stock, Toolpath path, bool cutAway)
     {
         (_stock, _gone, _path, _cutAway) = (stock, stock.Milled ?? throw new ArgumentException("Nothing is milled.", nameof(stock)), path, cutAway);
         _quarter = _gone.Sectors / 4;
         _joined = 4 * Math.Max(_gone.Step, 2 * Math.PI * _gone.Radius / _gone.Sectors);
-        // It is made again for each picture while the program plays, so all processors work on it: on some faces and on some slices each.
-        const int slices = 24;
-        var rows = Enumerable.Range(0, _gone.Slices).Where(_gone.HasCuts).ToArray();
-        var parts = new MilledSurface[1 + (rows.Length + slices - 1) / slices];
-        Parallel.For(0, parts.Length, i =>
+        _milled = new SurfacePiece?[(_gone.Slices + Slices - 1) / Slices * MilledVoid.Blocks];
+        (_rings, _ringsChanged) = (new IReadOnlyList<TurnedRing>?[_gone.Slices], new long[_gone.Slices]);
+    }
+
+    /// <summary>
+    /// Brings the surface to the part as it is now. While the program plays this is done for each picture, so only the pieces whose cells or
+    /// rings changed since the last time are made again, on all processors.
+    /// </summary>
+    /// <param name="faces">The round faces of the part.</param>
+    /// <param name="bands">What the section shows, from the same surface.</param>
+    public void Update(IReadOnlyList<TurnedFace> faces, IReadOnlyList<TurnedBand> bands)
+    {
+        _gone = _stock.Milled ?? throw new InvalidOperationException("Nothing is milled.");
+        _update++;
+        _all = null;
+        _pieces.Clear();
+        _whole.Clear();
+        for (int j = 0; j < _rings.Length; j++)
         {
-            var part = parts[i] = new MilledSurface(this);
-            if (i > 0)
-            {
-                part.Milled(rows.AsSpan((i - 1) * slices, Math.Min(slices, rows.Length - (i - 1) * slices)));
-                return;
-            }
-            for (int k = 0; k < faces.Count; k++)
-                part.Round(faces[k], k);
-        });
-        foreach (var part in parts)
-        {
-            _patches.AddRange(part._patches);
-            _whole.AddRange(part._whole);
+            var rings = RingsOf(j);
+            if (!ReferenceEquals(rings, _rings[j]))
+                (_rings[j], _ringsChanged[j]) = (rings, _update);
         }
-        if (cutAway)
+
+        var work = new List<(int Face, int Block, int First, int Last, long Cut, long Rings)>();
+        for (int k = 0; k < faces.Count; k++)
         {
-            foreach (var band in bands)
+            var (_, _, first, last) = RowsOf(faces[k]);
+            if (!Near(first, last))
             {
-                Section(band, 0, _sectionX);
-                Section(band, _quarter, _sectionY);
+                _whole.Add(k);
+                continue;
             }
+            for (int block = 0; block < MilledVoid.Blocks; block++)
+            {
+                if (Hidden(block))
+                    continue;
+                long cut = _gone.LastChange(block, first, last);
+                if (_round.TryGetValue((faces[k], block), out var piece) && piece.Cut == cut)
+                {
+                    piece.Number(k);
+                    piece.Seen = _update;
+                }
+                else
+                {
+                    work.Add((k, block, first, last, cut, 0));
+                }
+            }
+        }
+        for (int i = 0; i < _milled.Length; i++)
+        {
+            int block = i % MilledVoid.Blocks, first = i / MilledVoid.Blocks * Slices, last = Math.Min(first + Slices, _gone.Slices) - 1;
+            if (Hidden(block))
+                continue;
+            // The slices next to it count too: walls and slopes come from both sides.
+            long cut = _gone.LastChange(block, first - 1, last + 1), rings = 0;
+            if (cut == 0)
+            {
+                _milled[i] = null;
+                continue;
+            }
+            for (int j = Math.Max(first - 1, 0); j <= Math.Min(last + 1, _gone.Slices - 1); j++)
+                rings = Math.Max(rings, _ringsChanged[j]);
+            if (_milled[i] is not { } piece || piece.Cut != cut || piece.Rings != rings)
+                work.Add((-1, i, first, last, cut, rings));
+        }
+
+        var made = new SurfacePiece[work.Count];
+        Parallel.For(0, made.Length, n =>
+        {
+            var (face, block, first, last, cut, rings) = work[n];
+            var part = _makers.TryTake(out var used) ? used : new MilledSurface(this);
+            part._gone = _gone;
+            part._patches.Clear();
+            if (face >= 0)
+                part.Round(faces[face], face, block);
+            else
+                part.Milled(first, last, block % MilledVoid.Blocks);
+            made[n] = new SurfacePiece([.. part._patches], cut, rings) { Seen = _update };
+            _makers.Add(part);
+        });
+        for (int n = 0; n < made.Length; n++)
+        {
+            if (work[n].Face >= 0)
+                _round[(faces[work[n].Face], work[n].Block)] = made[n];
+            else
+                _milled[work[n].Block] = made[n];
+        }
+        foreach (var (key, piece) in _round)
+        {
+            if (piece.Seen != _update)
+                _round.Remove(key);
+            else if (piece.Patches.Count > 0)
+                _pieces.Add(piece);
+        }
+        _pieces.AddRange(_milled.OfType<SurfacePiece>().Where(p => p.Patches.Count > 0));
+
+        _sectionX.Clear();
+        _sectionY.Clear();
+        if (_cutAway)
+            Sections(bands);
+
+        bool Hidden(int block) => _cutAway && block > 0 && block < MilledVoid.Blocks / 4; // of the first block the ray at X is still seen
+
+        bool Near(int first, int last)
+        {
+            for (int j = first; j <= last; j++)
+            {
+                if (_gone.HasCuts(j))
+                    return true;
+            }
+            return false;
+        }
+    }
+
+    /// <summary>Only what the section shows.</summary>
+    public MilledSurface(TurnedStock stock, Toolpath path, IReadOnlyList<TurnedBand> bands)
+    {
+        (_stock, _gone, _path, _cutAway) = (stock, stock.Milled ?? throw new ArgumentException("Nothing is milled.", nameof(stock)), path, true);
+        _quarter = _gone.Sectors / 4;
+        Sections(bands);
+    }
+
+    private void Sections(IReadOnlyList<TurnedBand> bands)
+    {
+        foreach (var band in bands)
+        {
+            Section(band, 0, _sectionX);
+            Section(band, _quarter, _sectionY);
         }
     }
 
     private MilledSurface(MilledSurface whole) =>
-        (_stock, _gone, _path, _cutAway, _quarter, _joined) = (whole._stock, whole._gone, whole._path, whole._cutAway, whole._quarter, whole._joined);
+        (_stock, _gone, _path, _cutAway, _quarter, _joined, _tools) = (whole._stock, whole._gone, whole._path, whole._cutAway, whole._quarter, whole._joined, whole._tools);
 
-    public IReadOnlyList<SurfacePatch> Patches => _patches;
+    /// <summary>All of it that is not in <see cref="Whole"/>, in pieces that stay the same ones until a cut changes them.</summary>
+    public IReadOnlyList<SurfacePiece> Pieces => _pieces;
+
+    /// <summary>The patches of all pieces.</summary>
+    public IReadOnlyList<SurfacePatch> Patches => _all ??= [.. _pieces.SelectMany(p => p.Patches)];
 
     /// <summary>The round faces, by their number, that no driven tool came near: they are drawn all round.</summary>
     public IReadOnlyList<int> Whole => _whole;
@@ -97,20 +250,17 @@ public sealed class MilledSurface
 
     // ---------------------------------------------------------------- what is left of the round faces
 
-    private void Round(TurnedFace face, int index)
+    /// <summary>The slices a round face lies in, a little inside the material: what only comes up to a face leaves it.</summary>
+    private (double Z0, double Z1, int First, int Last) RowsOf(TurnedFace face)
     {
-        // A little inside the material: what only comes up to a face leaves it.
         double z0 = face.From.Z - 0.6 * _gone.Step * face.Out.Z, z1 = face.To.Z - 0.6 * _gone.Step * face.Out.Z;
-        int first = _gone.SliceAt(Math.Min(z0, z1)), last = _gone.SliceAt(Math.Max(z0, z1));
-        bool near = false;
-        for (int j = first; j <= last && !near; j++)
-            near = _gone.HasCuts(j);
-        if (!near)
-        {
-            _whole.Add(index);
-            return;
-        }
+        return (z0, z1, _gone.SliceAt(Math.Min(z0, z1)), _gone.SliceAt(Math.Max(z0, z1)));
+    }
 
+    private void Round(TurnedFace face, int index, int block)
+    {
+        var (z0, z1, first, last) = RowsOf(face);
+        int sectors = _gone.Sectors / MilledVoid.Blocks, from = block * sectors;
         // Pieces along the face: one for each slice, and each tenth across.
         var cuts = new List<double> { 0 };
         double dz = z1 - z0, dr = face.To.R - face.From.R;
@@ -132,44 +282,49 @@ public sealed class MilledSurface
         {
             double middle = (cuts[i - 1] + cuts[i]) / 2, r = face.From.R + dr * middle - 0.01 * face.Out.R;
             int slice = _gone.SliceAt(z0 + dz * middle);
-            var here = new bool[_gone.Sectors];
-            for (int k = 0; k < here.Length; k++)
-                here[k] = !Hidden(k) && !Gone(slice, k, r);
+            var here = new bool[sectors + 2]; // with the one on either side of the block
+            for (int n = 0; n < here.Length; n++)
+            {
+                int k = (from + n - 1 + _gone.Sectors) % _gone.Sectors;
+                here[n] = !Hidden(k) && !Gone(slice, k, r);
+            }
             if (before is null || !here.AsSpan().SequenceEqual(before))
             {
                 if (before is not null)
-                    Strip(face, index, since, cuts[i - 1], before);
+                    Strip(face, index, from, since, cuts[i - 1], before);
                 (before, since) = (here, cuts[i - 1]);
             }
         }
         if (before is not null)
-            Strip(face, index, since, 1, before);
+            Strip(face, index, from, since, 1, before);
     }
 
-    private void Strip(TurnedFace face, int index, double from, double to, bool[] here)
+    /// <param name="first">The first sector of the block.</param>
+    /// <param name="here">Where the face is there, from the sector before the block to the one after it.</param>
+    private void Strip(TurnedFace face, int index, int first, double from, double to, bool[] here)
     {
-        int side = _gone.Sectors / 96;
+        int side = _gone.Sectors / 96, sectors = here.Length - 2;
         TurnPoint At(double t) => new(face.From.Z + (face.To.Z - face.From.Z) * t, face.From.R + (face.To.R - face.From.R) * t);
         var (a, b) = (At(from), At(to));
-        for (int k = 0; k < here.Length;)
+        for (int n = 0; n < sectors;)
         {
-            if (!here[k])
+            if (!here[n + 1])
             {
-                k++;
+                n++;
                 continue;
             }
-            int end = k + 1;
-            while (end < here.Length && here[end] && end % side != 0 && !(_cutAway && end == _quarter))
+            int end = n + 1;
+            while (end < sectors && here[end + 1] && (first + end) % side != 0)
                 end++;
-            double a0 = Edges(k).From, a1 = Edges(end - 1).To;
-            bool open0 = !here[(k + here.Length - 1) % here.Length], open1 = !here[end % here.Length];
+            double a0 = Edges(first + n).From, a1 = Edges(first + end - 1).To;
+            bool open0 = !here[n], open1 = !here[end + 1];
             PatchPoint Point(TurnPoint p, double angle, bool atEdge)
             {
                 var (sin, cos) = Math.SinCos(atEdge ? RimOf(p.R, p.Z, angle, face) : angle);
                 return new PatchPoint(new Vec3(p.R * cos, p.R * sin, p.Z), new Vec3(face.Out.R * cos, face.Out.R * sin, face.Out.Z));
             }
             _patches.Add(new SurfacePatch(Point(a, a0, open0), Point(b, a0, open0), Point(b, a1, open1), Point(a, a1, open1), face.By, index));
-            k = end;
+            n = end;
         }
     }
 
@@ -231,14 +386,17 @@ public sealed class MilledSurface
     /// <summary>A piece that the next slice may make longer.</summary>
     private readonly record struct Open(int Patch, int First, int Last, double From, double To, double FromEnd, double ToEnd, int By, int Slice);
 
-    private void Milled(ReadOnlySpan<int> rows)
+    private void Milled(int firstSlice, int lastSlice, int block)
     {
+        int sectors = _gone.Sectors / MilledVoid.Blocks, from = block * sectors, to = from + sectors;
         var floors = new Dictionary<(int Sector, bool Low, int Number), Open>();
         var walls = new Dictionary<(int Sector, int Side, int Number), Open>();
-        foreach (int j in rows)
+        for (int j = firstSlice; j <= lastSlice; j++)
         {
+            if (!_gone.HasCuts(j))
+                continue;
             var rings = RingsOf(j);
-            for (int k = 0; k < _gone.Sectors; k++)
+            for (int k = from; k < to; k++)
             {
                 var spans = _gone.SpansAt(j, k);
                 if (spans.Length == 0 || Hidden(k))
@@ -252,17 +410,17 @@ public sealed class MilledSurface
                 }
             }
             for (int end = 0; end < 2; end++)
-                Floors(j, rings, end == 0, floors);
+                Floors(j, rings, from, to, end == 0, floors);
         }
     }
 
     /// <summary>The floors of a slice, joined round the axis as far as they are straight, and with those of the slice before.</summary>
-    private void Floors(int j, IReadOnlyList<TurnedRing> rings, bool low, Dictionary<(int, bool, int), Open> open)
+    private void Floors(int j, IReadOnlyList<TurnedRing> rings, int from, int to, bool low, Dictionary<(int, bool, int), Open> open)
     {
         for (int number = 0; ; number++)
         {
             bool any = false;
-            for (int k = 0; k < _gone.Sectors;)
+            for (int k = from; k < to;)
             {
                 if (CellOf(k, number) is not { } first)
                 {
@@ -273,7 +431,7 @@ public sealed class MilledSurface
                 int last = k;
                 var at = first;
                 _run.Clear();
-                while (last + 1 < _gone.Sectors && last - k < 15 && !(_cutAway && last == _quarter) && CellOf(last + 1, number) is { } next && next.By == first.By && next.Side == first.Side
+                while (last + 1 < to && last - k < 15 && !(_cutAway && last == _quarter) && CellOf(last + 1, number) is { } next && next.By == first.By && next.Side == first.Side
                     && Math.Abs(next.R00 - at.R01) < 1e-3 && Math.Abs(next.R10 - at.R11) < 1e-3 && Straight(k, first, last + 1, next, at))
                 {
                     (at, last) = (next, last + 1);
@@ -441,7 +599,7 @@ public sealed class MilledSurface
             {
                 var (s, c) = Math.SinCos(p.Angle);
                 var at = new Vec3(r * c, r * s, p.Z);
-                return OnTool(at, span.LowBy, span.HighBy) ?? new PatchPoint(at, plain);
+                return OnTool(at, span.LowBy, span.HighBy, dj != 0 ? plain : null) ?? new PatchPoint(at, plain);
             }
             // Beside a hole along the axis the same wall goes on from slice to slice.
             var key = (k, dk, number++);
@@ -459,20 +617,25 @@ public sealed class MilledSurface
 
     // ---------------------------------------------------------------- where the side of a tool was
 
-    private readonly Dictionary<int, (Vec3[] Path, Move Move, double Radius, double Corner)?> _tools = [];
+    private readonly ConcurrentDictionary<int, (Vec3[] Path, Move Move, ToolDefinition Tool, double Radius, double Corner)?> _tools = []; // one for all pieces
 
-    private (Vec3[] Path, Move Move, double Radius, double Corner)? ToolOf(int index)
+    private (Vec3[] Path, Move Move, ToolDefinition Tool, double Radius, double Corner)? ToolOf(int index)
     {
         if (_tools.TryGetValue(index, out var known))
             return known;
         if (index < 0 || index >= _path.Moves.Count || _path.Moves[index] is not { Driven: not null, IsRapid: false } move)
             return _tools[index] = null;
         var tool = _path.ToolFor(move);
-        return _tools[index] = ([.. ArcMath.Tessellate(move)], move, tool.CuttingRadius, Math.Max(tool.EffectiveCornerRadius, tool.PointLength));
+        return _tools[index] = ([.. ArcMath.Tessellate(move)], move, tool, tool.CuttingRadius, Math.Max(tool.EffectiveCornerRadius, tool.PointLength));
     }
 
+    /// <summary>A place of a patch where the tool really was, on its side or its tip; null when it was not that near.</summary>
+    internal PatchPoint? Exact(PatchPoint p, int by) => OnTool(p.At, by, by, p.Normal, 0.5);
+
     /// <summary>The place on the side of the tool that made a wall, next to a corner of its cells, with the direction into the room it cut.</summary>
-    private PatchPoint? OnTool(Vec3 p, int lowBy, int highBy)
+    /// <param name="facing">Where the wall looks: then the end of the tool counts too, when it looks there.</param>
+    /// <param name="alike">How much the side of the tool must look there (the cosine).</param>
+    private PatchPoint? OnTool(Vec3 p, int lowBy, int highBy, Vec3? facing = null, double alike = -2)
     {
         double most = 1.5 * Math.Max(_gone.Step, 2 * Math.PI * _gone.Radius / _gone.Sectors);
         PatchPoint? best = null;
@@ -493,7 +656,7 @@ public sealed class MilledSurface
 
         void Try(int index)
         {
-            if (ToolOf(index) is not var (path, move, radius, corner))
+            if (ToolOf(index) is not var (path, move, tool, radius, corner))
                 return;
             for (int i = 1; i < path.Length; i++)
             {
@@ -510,7 +673,9 @@ public sealed class MilledSurface
                     off = from - way * t;
                 }
                 double distance = Math.Sqrt(Dot(off, off));
-                if (distance < 1e-6 || Math.Abs(distance - radius) >= nearest)
+                if (facing is { } way0)
+                    OnEnd(tool, radius, a, b, axis, off, distance, way0);
+                if (distance < 1e-6 || Math.Abs(distance - radius) >= nearest || (facing is { } side && Dot(off, side) * -1 < alike * distance))
                     continue;
                 // Under the round or the point of the tool its side is somewhere else.
                 double height = Math.Max(Dot(p - a, axis), Dot(p - b, axis));
@@ -519,6 +684,42 @@ public sealed class MilledSurface
                 nearest = Math.Abs(distance - radius);
                 best = new PatchPoint(p + off * ((radius - distance) / distance), off * (-1 / distance));
             }
+        }
+
+        // The flat, the round or the point at the end of the tool, seen in the plane of its axis: how high and how far out.
+        void OnEnd(ToolDefinition tool, double radius, Vec3 a, Vec3 b, Vec3 axis, Vec3 off, double distance, Vec3 facing)
+        {
+            double climb = Dot(b - a, axis);
+            if (Math.Abs(climb) > 1e-6 && Dot(Across(b - a, axis), Across(b - a, axis)) > 1e-12)
+                return; // on a ramp the end leaves another shape
+            double height = Math.Max(Dot(p - a, axis), Dot(p - b, axis)), round = tool.EffectiveCornerRadius, flat = radius - round;
+            if (distance > radius + nearest)
+                return;
+            double toHeight, toOut, normalUp, normalOut;
+            if (tool.PointLength > 0)
+            {
+                double length = Math.Sqrt(tool.PointLength * tool.PointLength + radius * radius), up = tool.PointLength / length, outwards = radius / length;
+                double along = Math.Clamp(height * up + distance * outwards, 0, length);
+                (toHeight, toOut, normalUp, normalOut) = (along * up, along * outwards, outwards, -up);
+            }
+            else if (round > 0 && distance > flat && height < round)
+            {
+                double h = height - round, o = distance - flat, length = Math.Sqrt(h * h + o * o);
+                if (length < 1e-6)
+                    return;
+                (toHeight, toOut, normalUp, normalOut) = (round + h / length * round, flat + o / length * round, -h / length, -o / length);
+            }
+            else
+            {
+                (toHeight, toOut, normalUp, normalOut) = (0, Math.Min(distance, radius), 1, 0);
+            }
+            double away = Math.Sqrt((height - toHeight) * (height - toHeight) + (distance - toOut) * (distance - toOut));
+            var outer = distance > 1e-6 ? off / distance : default;
+            var normal = axis * normalUp + outer * normalOut;
+            if (away >= nearest || Dot(normal, facing) < Math.Max(alike, 0.2))
+                return;
+            nearest = away;
+            best = new PatchPoint(p + axis * (toHeight - height) + outer * (toOut - distance), normal);
         }
     }
 

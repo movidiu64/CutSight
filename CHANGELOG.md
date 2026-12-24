@@ -24,6 +24,7 @@ a new major version may need changes on your side, minor versions add features, 
   - Holes, flats, slots, keyways and shapes on the face are cut into the part, also during the simulation. Rapids through the material, holders that touch it, the chuck, the tailstock and the travel of Y are checked.
   - `(CUTSIGHT T7 D8 RADIAL)` is a tool across the spindle, `AXIAL` one along it; in **Tools** they are chosen from a list. Without it the plane, the cycle or the first cut tells. Mills can be put into a lathe program now.
   - **Measure** on the part gives the Ø, circle and angle of a hole, the width of a slot and the size across flats, exact as the program has them.
+  - **Compare** takes what they cut too, with a model or with another program: holes, slots and flats with their depth, size and place. The largest difference has its angle C. C0 of the program is the X axis of the model.
   - On a Fanuc, X may be a radius or a diameter between G12.1 and G13.1, as the machine is set. It is found from the arcs, or written as `(CUTSIGHT POLAR DIAMETER)`; when neither tells, a warning says what is taken.
   - A new sample: [samples/turn-driven-tools-fanuc.nc](samples/turn-driven-tools-fanuc.nc).
 - **Tools** (button in the bar, or the pencil of an operation): the tools for milling, turning and wire EDM in one place. The tools of the program, those you saved by name and common ones to start from are in a list; beside it the tool is drawn to scale while you change it.
@@ -49,6 +50,8 @@ a new major version may need changes on your side, minor versions add features, 
 - The bar is in the order of the work: the program, then what it runs on (control, machines, tools, stock), the view, measuring, the panels, the settings. **Machines** and **Tools** have buttons there, and the menu of the control has only the controls.
 
 ### Fixed
+- The simulation with driven tools on a lathe was slow, and the mouse with it: the whole surface of the part was made again for each picture. Now only the pieces that the tool changes are, which takes a few hundredths of the time.
+- While a program plays, a stock that takes long to cut (a large cutter on a small part, a fine grid) no longer holds up the mouse and the buttons: the stock may follow the tool a moment later. For mills the picture of the stock is also made faster.
 - The 3D view could stay black after Notepad++ had been minimised for long, until another program was shown. It is drawn again when the window is back.
 - In narrow fields, such as the tolerance of **Compare**, the button that clears the text covered the number while it was written.
 - **Compare** with a part: beside a round corner a few cells could be shown as cut too deep by the whole height of the wall, because the model has short straight lines there. At a wall the tolerance now counts to the side too.

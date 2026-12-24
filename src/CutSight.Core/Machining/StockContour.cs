@@ -1,3 +1,5 @@
+using System.Buffers;
+
 namespace CutSight.Core.Machining;
 
 /// <summary>Where a column of the stock is drawn, and which way the walls it stands at face.</summary>
@@ -49,14 +51,24 @@ public sealed class StockContour
 
     private readonly Heightmap _map;
     private readonly int _i0, _j0, _width;
-    private readonly ContourPoint?[] _found, _even;
+    private ContourPoint?[] _found, _even;
 
     /// <summary>The places of the columns i0…i1, j0…j1, each worked out when it is asked for.</summary>
     public StockContour(Heightmap map, int i0, int j0, int i1, int j1)
     {
         (_map, _i0, _j0, _width) = (map, i0 - Along, j0 - Along, i1 - i0 + 1 + 2 * Along);
-        _found = new ContourPoint?[_width * (j1 - j0 + 1 + 2 * Along)];
-        _even = new ContourPoint?[_found.Length];
+        int columns = _width * (j1 - j0 + 1 + 2 * Along);
+        (_found, _even) = (ArrayPool<ContourPoint?>.Shared.Rent(columns), ArrayPool<ContourPoint?>.Shared.Rent(columns));
+        Array.Clear(_found, 0, columns);
+        Array.Clear(_even, 0, columns);
+    }
+
+    /// <summary>Gives its memory to the next one, when nothing is asked of it any more: while a program plays, many are made for each picture.</summary>
+    internal void Release()
+    {
+        ArrayPool<ContourPoint?>.Shared.Return(_found);
+        ArrayPool<ContourPoint?>.Shared.Return(_even);
+        (_found, _even) = ([], []);
     }
 
     /// <summary>Where to draw a column.</summary>

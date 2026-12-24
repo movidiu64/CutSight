@@ -356,6 +356,16 @@ public partial class ViewerControl
         Check(MeasureText.Text.Contains(L(8), StringComparison.Ordinal), "the keyway is not 8 wide: " + MeasureText.Text);
         MeasureButton.IsChecked = false;
         MeasureButton_Click(this, new RoutedEventArgs());
+
+        // Against a version of itself with a keyway that is 1 mm higher.
+        CompareWithProgram(file, _text!.Replace("C150.\nG1 X62.", "C150.\nG1 X64.").Replace("C150.\r\nG1 X62.", "C150.\r\nG1 X64."), "another version");
+        for (int i = 0; i < 200 && _renderer.TurnedComparison is null; i++)
+            await Task.Delay(50);
+        Check(_renderer.TurnedComparison is { Patches: not null, Left: 0, Deepest: > 0.9 and < 1.2 }, "a keyway that is deeper is not found: " + CompareGouge.Text + " " + CompareLeft.Text);
+        await Task.Delay(300);
+        await File.WriteAllBytesAsync(Path.Combine(folder, "card-compare-driven.png"), Png(PictureOf(CompareCard)));
+        CompareClose_Click(this, new RoutedEventArgs());
+        (_otherPath, _otherText, _otherRun) = (null, null, null);
     }
 
     /// <summary>Apply in the cards on a copy of the program, without Notepad++: the values go into its file as comments and are read from there.</summary>

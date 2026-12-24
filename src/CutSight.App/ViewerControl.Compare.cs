@@ -269,7 +269,7 @@ public partial class ViewerControl
                 bool fromFile = seen is null || (File.Exists(path) && File.GetLastWriteTimeUtc(path) > seenAt);
                 var read = Interpreter.Run(version ?? (fromFile ? File.ReadAllText(path) : seen!), options);
                 return read.IsTurning != lathe ? (read, null, null)
-                    : lathe ? (read, null, TurnedReference.Of(TurnedSimulation.Run(read, stock, cancel.Token).Result))
+                    : lathe ? (read, null, TurnedReference.Of(TurnedSimulation.Run(read, stock, cancel.Token).Result, read))
                     : (read, MaterialSimulation.Run(read, stock, cells, cancel.Token, previous), (TurnedReference?)null);
             }, cancel.Token);
             if (cancel.IsCancellationRequested)
@@ -331,6 +331,8 @@ public partial class ViewerControl
     private TurnedComparison? _turnedComparison;
     private (TurnedStock Stock, int Version, TurnedReference With, double Tolerance) _turnedCompared;
 
+    private long _turnedCompareTook; // ms: all round, with driven tools, it is more work
+
     /// <summary>The comparison of the turned part shown; while it plays, made again only a few times a second.</summary>
     private TurnedComparison? CompareTurned(TurnedStock? shown)
     {
@@ -340,10 +342,12 @@ public partial class ViewerControl
         double tolerance = CompareToleranceMm();
         var now = (shown, shown.Version, with, tolerance);
         if (_turnedComparison is not null && (_turnedCompared == now
-            || (_playing && ReferenceEquals(_turnedCompared.Stock, shown) && ReferenceEquals(_turnedCompared.With, with) && _compareClock.ElapsedMilliseconds < 100)))
+            || (_playing && ReferenceEquals(_turnedCompared.Stock, shown) && ReferenceEquals(_turnedCompared.With, with) && _compareClock.ElapsedMilliseconds < Math.Max(100, 4 * _turnedCompareTook))))
             return _turnedComparison;
         _turnedCompared = now;
-        _turnedComparison = with.Compare(shown, tolerance, LeftOutOf(with));
+        long started = Environment.TickCount64;
+        _turnedComparison = with.Compare(shown, _toolpath, tolerance, LeftOutOf(with));
+        _turnedCompareTook = Environment.TickCount64 - started;
         ShowComparison(_turnedComparison, with, tolerance);
         _compareClock.Restart();
         return _turnedComparison;
@@ -380,20 +384,19 @@ public partial class ViewerControl
     {
         double unit = _toolpath.InchUnits ? 25.4 : 1;
         string name = _toolpath.InchUnits ? "in" : "mm";
-        string Most(double off, TurnPoint? at) => at is not { } p ? ""
+        string Most(double off, TurnPoint? at, double? angle) => at is not { } p ? ""
+            : angle is double c ? " " + T($"(max {off / unit:0.###} {name} at Ø{2 * p.R / unit:0.##} Z{p.Z / unit:0.##} C{c:0.#}°)")
             : " " + T($"(max {off / unit:0.###} {name} at Ø{2 * p.R / unit:0.##} Z{p.Z / unit:0.##})");
         CompareUnit.Text = name;
         CompareOk.Text = Share(s.Same, s.Surface, with.IsPart ? T("in tolerance") : T("the same"));
-        CompareGouge.Text = Share(s.TooDeep, s.Surface, with.IsPart ? T("gouged") : T("cut deeper here")) + Most(s.Deepest, s.DeepestAt);
-        CompareLeft.Text = Share(s.Left, s.Surface, with.IsPart ? T("left") : T("left higher here")) + Most(s.Most, s.MostAt);
+        CompareGouge.Text = Share(s.TooDeep, s.Surface, with.IsPart ? T("gouged") : T("cut deeper here")) + Most(s.Deepest, s.DeepestAt, s.DeepestC);
+        CompareLeft.Text = Share(s.Left, s.Surface, with.IsPart ? T("left") : T("left higher here")) + Most(s.Most, s.MostAt, s.MostC);
         CompareFigures.Visibility = Visibility.Visible;
         CompareNote.Text = with.IsPart
             ? T("Measured square to the surface, outside and inside: the part in program coordinates, turned about Z. Threads and the bar behind the part are not compared.")
-                + (with.IsRound ? "" : " " + T("The part is not the same all round: its largest circle is compared, as a lathe leaves it."))
+                + (s.Patches is not null ? " " + T("With driven tools the angle counts too: C0 of the program is the X axis of the model.") : with.IsRound ? "" : " " + T("The part is not the same all round: its largest circle is compared, as a lathe leaves it."))
             : T($"The part of this program against the one {OtherName} leaves, both cut from this program's bar with the same zero, measured square to the surface.")
                 + (_otherProblem is null ? "" : $" {OtherName}: {_otherProblem.Local}");
-        if (_toolpath.Moves.Any(m => m.Driven is not null))
-            CompareNote.Text += " " + T("What driven tools cut is not compared: it stays in the colour of the stock.");
     }
 
     private static string Share(double part, double whole, string what)
