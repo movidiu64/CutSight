@@ -85,7 +85,7 @@ public static class ViewerTools
             """),
         Create(Compare, "Compare the stock", readOnly: false,
             "The stock against a part (STL, in the coordinates of the program) or against the stock that another program leaves: how much is in tolerance, cut too deep "
-            + "or left, and the worst places. A milled part is seen from above, cell by cell; a turned one is measured square to its surface, outside and inside. With another program also what changed for each tool (\"changes\", other -> shown): lowest Z, diameters, feeds, speeds, registers, "
+            + "or left, and the worst places. A milled part is seen from above, cell by cell; a turned one is measured square to its surface, outside and inside, and with driven tools all round (C0 of the program is the X axis of the model). With another program also what changed for each tool (\"changes\", other -> shown): lowest Z, diameters, feeds, speeds, registers, "
             + "distance to the fixture, path. Without a path, against what is being compared in the window.", """
             {"type":"object","properties":{"path":{"type":"string","description":"Full path of an .stl file or of an NC program on this computer"},"tolerance":{"type":"number","minimum":0,"description":"mm; the one in the window when left out"}},"additionalProperties":false}
             """),

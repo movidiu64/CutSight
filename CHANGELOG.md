@@ -24,6 +24,7 @@ a new major version may need changes on your side, minor versions add features, 
   - Holes, flats, slots, keyways and shapes on the face are cut into the part, also during the simulation. Rapids through the material, holders that touch it, the chuck, the tailstock and the travel of Y are checked.
   - `(CUTSIGHT T7 D8 RADIAL)` is a tool across the spindle, `AXIAL` one along it; in **Tools** they are chosen from a list. Without it the plane, the cycle or the first cut tells. Mills can be put into a lathe program now.
   - **Measure** on the part gives the Ø, circle and angle of a hole, the width of a slot and the size across flats, exact as the program has them.
+  - **Compare** takes what they cut too, with a model or with another program: holes, slots and flats with their depth, size and place. The largest difference has its angle C. C0 of the program is the X axis of the model.
   - On a Fanuc, X may be a radius or a diameter between G12.1 and G13.1, as the machine is set. It is found from the arcs, or written as `(CUTSIGHT POLAR DIAMETER)`; when neither tells, a warning says what is taken.
   - A new sample: [samples/turn-driven-tools-fanuc.nc](samples/turn-driven-tools-fanuc.nc).
 - **Tools** (button in the bar, or the pencil of an operation): the tools for milling, turning and wire EDM in one place. The tools of the program, those you saved by name and common ones to start from are in a list; beside it the tool is drawn to scale while you change it.

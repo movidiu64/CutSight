@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using CutSight.Core.Geometry;
 using CutSight.Core.Toolpaths;
 
@@ -55,12 +56,23 @@ public sealed class MilledSurface
             _whole.AddRange(part._whole);
         }
         if (cutAway)
+            Sections(bands);
+    }
+
+    /// <summary>Only what the section shows.</summary>
+    public MilledSurface(TurnedStock stock, Toolpath path, IReadOnlyList<TurnedBand> bands)
+    {
+        (_stock, _gone, _path, _cutAway) = (stock, stock.Milled ?? throw new ArgumentException("Nothing is milled.", nameof(stock)), path, true);
+        _quarter = _gone.Sectors / 4;
+        Sections(bands);
+    }
+
+    private void Sections(IReadOnlyList<TurnedBand> bands)
+    {
+        foreach (var band in bands)
         {
-            foreach (var band in bands)
-            {
-                Section(band, 0, _sectionX);
-                Section(band, _quarter, _sectionY);
-            }
+            Section(band, 0, _sectionX);
+            Section(band, _quarter, _sectionY);
         }
     }
 
@@ -441,7 +453,7 @@ public sealed class MilledSurface
             {
                 var (s, c) = Math.SinCos(p.Angle);
                 var at = new Vec3(r * c, r * s, p.Z);
-                return OnTool(at, span.LowBy, span.HighBy) ?? new PatchPoint(at, plain);
+                return OnTool(at, span.LowBy, span.HighBy, dj != 0 ? plain : null) ?? new PatchPoint(at, plain);
             }
             // Beside a hole along the axis the same wall goes on from slice to slice.
             var key = (k, dk, number++);
@@ -459,20 +471,25 @@ public sealed class MilledSurface
 
     // ---------------------------------------------------------------- where the side of a tool was
 
-    private readonly Dictionary<int, (Vec3[] Path, Move Move, double Radius, double Corner)?> _tools = [];
+    private readonly ConcurrentDictionary<int, (Vec3[] Path, Move Move, ToolDefinition Tool, double Radius, double Corner)?> _tools = [];
 
-    private (Vec3[] Path, Move Move, double Radius, double Corner)? ToolOf(int index)
+    private (Vec3[] Path, Move Move, ToolDefinition Tool, double Radius, double Corner)? ToolOf(int index)
     {
         if (_tools.TryGetValue(index, out var known))
             return known;
         if (index < 0 || index >= _path.Moves.Count || _path.Moves[index] is not { Driven: not null, IsRapid: false } move)
             return _tools[index] = null;
         var tool = _path.ToolFor(move);
-        return _tools[index] = ([.. ArcMath.Tessellate(move)], move, tool.CuttingRadius, Math.Max(tool.EffectiveCornerRadius, tool.PointLength));
+        return _tools[index] = ([.. ArcMath.Tessellate(move)], move, tool, tool.CuttingRadius, Math.Max(tool.EffectiveCornerRadius, tool.PointLength));
     }
 
+    /// <summary>A place of a patch where the tool really was, on its side or its tip; null when it was not that near.</summary>
+    internal PatchPoint? Exact(PatchPoint p, int by) => OnTool(p.At, by, by, p.Normal, 0.5);
+
     /// <summary>The place on the side of the tool that made a wall, next to a corner of its cells, with the direction into the room it cut.</summary>
-    private PatchPoint? OnTool(Vec3 p, int lowBy, int highBy)
+    /// <param name="facing">Where the wall looks: then the end of the tool counts too, when it looks there.</param>
+    /// <param name="alike">How much the side of the tool must look there (the cosine).</param>
+    private PatchPoint? OnTool(Vec3 p, int lowBy, int highBy, Vec3? facing = null, double alike = -2)
     {
         double most = 1.5 * Math.Max(_gone.Step, 2 * Math.PI * _gone.Radius / _gone.Sectors);
         PatchPoint? best = null;
@@ -493,7 +510,7 @@ public sealed class MilledSurface
 
         void Try(int index)
         {
-            if (ToolOf(index) is not var (path, move, radius, corner))
+            if (ToolOf(index) is not var (path, move, tool, radius, corner))
                 return;
             for (int i = 1; i < path.Length; i++)
             {
@@ -510,7 +527,9 @@ public sealed class MilledSurface
                     off = from - way * t;
                 }
                 double distance = Math.Sqrt(Dot(off, off));
-                if (distance < 1e-6 || Math.Abs(distance - radius) >= nearest)
+                if (facing is { } way0)
+                    OnEnd(tool, radius, a, b, axis, off, distance, way0);
+                if (distance < 1e-6 || Math.Abs(distance - radius) >= nearest || (facing is { } side && Dot(off, side) * -1 < alike * distance))
                     continue;
                 // Under the round or the point of the tool its side is somewhere else.
                 double height = Math.Max(Dot(p - a, axis), Dot(p - b, axis));
@@ -519,6 +538,42 @@ public sealed class MilledSurface
                 nearest = Math.Abs(distance - radius);
                 best = new PatchPoint(p + off * ((radius - distance) / distance), off * (-1 / distance));
             }
+        }
+
+        // The flat, the round or the point at the end of the tool, seen in the plane of its axis: how high and how far out.
+        void OnEnd(ToolDefinition tool, double radius, Vec3 a, Vec3 b, Vec3 axis, Vec3 off, double distance, Vec3 facing)
+        {
+            double climb = Dot(b - a, axis);
+            if (Math.Abs(climb) > 1e-6 && Dot(Across(b - a, axis), Across(b - a, axis)) > 1e-12)
+                return; // on a ramp the end leaves another shape
+            double height = Math.Max(Dot(p - a, axis), Dot(p - b, axis)), round = tool.EffectiveCornerRadius, flat = radius - round;
+            if (distance > radius + nearest)
+                return;
+            double toHeight, toOut, normalUp, normalOut;
+            if (tool.PointLength > 0)
+            {
+                double length = Math.Sqrt(tool.PointLength * tool.PointLength + radius * radius), up = tool.PointLength / length, outwards = radius / length;
+                double along = Math.Clamp(height * up + distance * outwards, 0, length);
+                (toHeight, toOut, normalUp, normalOut) = (along * up, along * outwards, outwards, -up);
+            }
+            else if (round > 0 && distance > flat && height < round)
+            {
+                double h = height - round, o = distance - flat, length = Math.Sqrt(h * h + o * o);
+                if (length < 1e-6)
+                    return;
+                (toHeight, toOut, normalUp, normalOut) = (round + h / length * round, flat + o / length * round, -h / length, -o / length);
+            }
+            else
+            {
+                (toHeight, toOut, normalUp, normalOut) = (0, Math.Min(distance, radius), 1, 0);
+            }
+            double away = Math.Sqrt((height - toHeight) * (height - toHeight) + (distance - toOut) * (distance - toOut));
+            var outer = distance > 1e-6 ? off / distance : default;
+            var normal = axis * normalUp + outer * normalOut;
+            if (away >= nearest || Dot(normal, facing) < Math.Max(alike, 0.2))
+                return;
+            nearest = away;
+            best = new PatchPoint(p + axis * (toHeight - height) + outer * (toOut - distance), normal);
         }
     }
 

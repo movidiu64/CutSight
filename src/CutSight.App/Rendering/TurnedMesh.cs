@@ -13,7 +13,9 @@ namespace CutSight.App.Rendering;
 /// <param name="origin">Program coordinates of the renderer's local zero.</param>
 /// <param name="colourOf">The colour of a face by the move that cut it, −1 for the blank.</param>
 /// <param name="compared">The outline in the pieces of a comparison, each with its colour, as it was when that was made; null without one.</param>
-internal sealed class TurnedMesh(TurnedStock stock, Toolpath path, Vec3 origin, bool cutAway, Func<int, Rgb> colourOf, IReadOnlyList<(TurnedFace Face, Rgb Colour)>? compared = null) : IDisposable
+/// <param name="pieces">With a comparison made all round: the pieces of the surface that are not in <paramref name="compared"/>, each with its colour.</param>
+internal sealed class TurnedMesh(TurnedStock stock, Toolpath path, Vec3 origin, bool cutAway, Func<int, Rgb> colourOf, IReadOnlyList<(TurnedFace Face, Rgb Colour)>? compared = null,
+    IReadOnlyList<(SurfacePatch Patch, Rgb Colour)>? pieces = null) : IDisposable
 {
     private const int Sides = 96, FloatsPerVertex = 9; // a quarter must be a whole number of sides
     private static readonly Rgb SectionColour = new(0.95f, 0.62f, 0.30f);
@@ -46,8 +48,9 @@ internal sealed class TurnedMesh(TurnedStock stock, Toolpath path, Vec3 origin, 
         var faces = compared ?? [.. surface.Faces.Select(f => (f, colourOf(f.By)))];
         var vertices = new List<float>((faces.Count * 2 * (count + 1) + surface.Bands.Count * 8) * FloatsPerVertex);
         var indices = new List<int>(faces.Count * count * 6 + surface.Bands.Count * 12);
-        var milled = stock.Milled is null ? null : new MilledSurface(stock, path, [.. faces.Select(f => f.Item1)], surface.Bands, cutAway);
-        foreach (var (face, colour) in milled is null ? faces : milled.Whole.Select(i => faces[i]))
+        var milled = stock.Milled is null || (pieces is not null && !cutAway) ? null
+            : pieces is null ? new MilledSurface(stock, path, [.. faces.Select(f => f.Item1)], surface.Bands, cutAway) : new MilledSurface(stock, path, surface.Bands);
+        foreach (var (face, colour) in milled is null || pieces is not null ? faces : milled.Whole.Select(i => faces[i]))
         {
             int start = vertices.Count / FloatsPerVertex;
             for (int s = 0; s <= count; s++)
@@ -60,13 +63,17 @@ internal sealed class TurnedMesh(TurnedStock stock, Toolpath path, Vec3 origin, 
                 indices.AddRange([a, a + 1, a + 3, a, a + 3, a + 2]);
             }
         }
-        foreach (var patch in milled?.Patches ?? [])
+        foreach (var (patch, colour) in pieces ?? milled?.Patches.Select(p => (p, p.Face >= 0 ? faces[p.Face].Item2 : colourOf(p.By))) ?? [])
         {
-            var colour = patch.Face >= 0 ? faces[patch.Face].Item2 : colourOf(compared is null ? patch.By : -1);
-            int start = vertices.Count / FloatsPerVertex;
-            foreach (var p in new[] { patch.A, patch.B, patch.C, patch.D })
-                Add(p.At.X, p.At.Y, p.At.Z, p.Normal.X, p.Normal.Y, p.Normal.Z, colour);
-            indices.AddRange([start, start + 1, start + 2, start, start + 2, start + 3]);
+            PatchPoint[] corners = [patch.A, patch.B, patch.C, patch.D];
+            if (pieces is null || !cutAway || !corners.Any(c => c.At.X > 0 && c.At.Y > 0))
+            {
+                Fan(corners, colour);
+                continue;
+            }
+            // The quarter between X and Y goes: what is left is on one side of X, or on the other one and beyond Y.
+            Fan(Beside(corners, p => -p.X), colour);
+            Fan(Beside(Beside(corners, p => p.X), p => -p.Y), colour);
         }
         if (cutAway)
         {
@@ -77,6 +84,31 @@ internal sealed class TurnedMesh(TurnedStock stock, Toolpath path, Vec3 origin, 
                 Quad(band, (z, r) => (0, r, z), (1, 0, 0));
         }
         return ([.. vertices], [.. indices]);
+
+        void Fan(IReadOnlyList<PatchPoint> corners, Rgb colour)
+        {
+            int start = vertices.Count / FloatsPerVertex;
+            foreach (var p in corners)
+                Add(p.At.X, p.At.Y, p.At.Z, p.Normal.X, p.Normal.Y, p.Normal.Z, colour);
+            for (int k = 2; k < corners.Count; k++)
+                indices.AddRange([start, start + k - 1, start + k]);
+        }
+
+        // The part of a piece on one side of a plane.
+        static List<PatchPoint> Beside(IReadOnlyList<PatchPoint> corners, Func<Vec3, double> side)
+        {
+            var kept = new List<PatchPoint>();
+            for (int k = 0; k < corners.Count; k++)
+            {
+                var (p, q) = (corners[k], corners[(k + 1) % corners.Count]);
+                double a = side(p.At), b = side(q.At);
+                if (a >= 0)
+                    kept.Add(p);
+                if (a * b < 0)
+                    kept.Add(new PatchPoint(Vec3.Lerp(p.At, q.At, a / (a - b)), Vec3.Lerp(p.Normal, q.Normal, a / (a - b))));
+            }
+            return kept.Count > 2 ? kept : [];
+        }
 
         void Quad(TurnedBand band, Func<double, double, (double X, double Y, double Z)> at, (double X, double Y, double Z) normal)
         {

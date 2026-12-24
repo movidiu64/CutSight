@@ -23,13 +23,20 @@ public sealed record TurnedComparison(IReadOnlyList<ComparedFace> Faces, double 
     double Deepest, TurnPoint? DeepestAt, double Most, TurnPoint? MostAt)
 {
     public double Surface => Same + TooDeep + Left;
+
+    /// <summary>The pieces of the surface that are not the same all round, when the comparison was made all round; otherwise null.</summary>
+    public IReadOnlyList<ComparedPatch>? Patches { get; init; }
+
+    /// <summary>The angle C of the worst places, degrees; null when they are all round.</summary>
+    public double? DeepestC { get; init; }
+    public double? MostC { get; init; }
 }
 
 /// <summary>
 /// What a turned part is compared with: a model, or the part that another program leaves. Both are laid in the slices of the bar and their
 /// outlines measured against each other, square to the surface, so that undercuts, grooves and bores count like the outside.
 /// </summary>
-public sealed class TurnedReference
+public sealed partial class TurnedReference
 {
     /// <summary>A wall that goes through a slice belongs to neither side of it, as after a cut.</summary>
     private const double Beside = 1e-4;
@@ -40,16 +47,16 @@ public sealed class TurnedReference
     private readonly TurnedStock _stock;
     private readonly Outline _outline;
 
-    private TurnedReference(TurnedStock stock, bool isPart, bool isRound, double from)
+    private TurnedReference(TurnedStock stock, bool isRound, double from, StlMesh? mesh, Toolpath? path)
     {
-        (_stock, IsPart, IsRound, From) = (stock, isPart, isRound, from);
+        (_stock, IsPart, IsRound, From, _mesh, _path) = (stock, mesh is not null, isRound, from, mesh, path);
         _outline = new Outline(new TurnedSurface(stock).Faces);
     }
 
     /// <summary>A model, not the part of another program.</summary>
     public bool IsPart { get; }
 
-    /// <summary>The model is the same all round. Where it is not, its largest circle is compared: what a lathe can make of it.</summary>
+    /// <summary>The model is the same all round. Where it is not and no driven tool cuts, its largest circle is compared: what a lathe can make of it.</summary>
     public bool IsRound { get; }
 
     /// <summary>Where the model ends towards the chuck: the bar behind it is not compared.</summary>
@@ -61,7 +68,8 @@ public sealed class TurnedReference
     public bool Fits(TurnedStock stock) => stock.Bar == _stock.Bar && stock.Slices == _stock.Slices;
 
     /// <summary>The part another program leaves of the same bar.</summary>
-    public static TurnedReference Of(TurnedStock other) => new(other, isPart: false, isRound: true, double.NegativeInfinity);
+    /// <param name="path">That program, for the driven tools that cut it.</param>
+    public static TurnedReference Of(TurnedStock other, Toolpath path) => new(other, isRound: true, double.NegativeInfinity, null, path);
 
     /// <summary>A model in program coordinates, turned about Z, laid in the slices of <paramref name="bar"/>.</summary>
     public static TurnedReference Of(StlMesh part, TurnedStock bar)
@@ -95,7 +103,7 @@ public sealed class TurnedReference
         var rings = new TurnedRing[bar.Slices][];
         for (int i = 0; i < rings.Length; i++)
             rings[i] = Both(Rings(cut[2 * i], ref round), Rings(cut[2 * i + 1], ref round));
-        return new(new TurnedStock(bar, rings), isPart: true, round, part.Bounds.Min.Z);
+        return new(new TurnedStock(bar, rings), round, part.Bounds.Min.Z, part, null);
     }
 
     /// <summary>A stretch of the model's section: how far out it is, and how much of a turn it takes (less than zero on the inside).</summary>
@@ -158,11 +166,14 @@ public sealed class TurnedReference
         return [.. both];
     }
 
+    /// <param name="path">The program that cuts the part. With driven tools in it, or in the other one, the comparison is made all round.</param>
     /// <param name="leaveOut">Moves whose surfaces are not compared: threads, which a model has as a plain cylinder.</param>
-    public TurnedComparison Compare(TurnedStock cut, double tolerance, Func<int, bool>? leaveOut = null)
+    public TurnedComparison Compare(TurnedStock cut, Toolpath path, double tolerance, Func<int, bool>? leaveOut = null)
     {
         if (!Fits(cut))
             throw new ArgumentException("Laid in other slices.", nameof(cut));
+        if (IsMilled || cut.Milled is not null || path.Moves.Any(m => m.Driven is not null))
+            return CompareWhole(cut, path, tolerance, leaveOut);
         var faces = new TurnedSurface(cut).Faces;
         var outline = new Outline(faces);
         var pieces = new List<ComparedFace>(faces.Count);
