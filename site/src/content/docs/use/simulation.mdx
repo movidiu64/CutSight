@@ -54,7 +54,7 @@ Where something hits is **red**: the stretch of the path, also inside a clamp or
 
 ## Does it fit the machine?
 
-**Machines**, in the bar, keeps your machines by name: the travel of X, Y and Z, the highest spindle speed and feed, the rapid and the control. Pick one, or start from a [template](https://github.com/movidiu64/CutSight/blob/main/docs/machines.md); what you change is saved as a machine of your own. From then on every program is checked against it, and the Program page shows how much of each travel it takes. Milling, turning and wire EDM each have their machine.
+**Machines**, in the bar, keeps your machines by name: the travel of X, Y and Z, the highest spindle speed and feed, the rapid and the control. Pick one, or start from a [template](https://github.com/movidiu64/CutSight/blob/main/docs/machines.md): the templates are grouped by maker, and the box above the list searches them. **Use** takes one as it is, **Save to your machines** keeps it under **Your machines**, and what you change is saved as a machine of your own. From then on every program is checked against it, and the Program page shows how much of each travel it takes. Milling, turning and wire EDM each have their machine.
 
 A machine also says how it runs a **G0 with more than one axis**: in a straight line, or each axis at its own speed. In the second case the tool first goes at an angle and then along the axis that is left, so it can meet a clamp that the straight line passes by. On Haas this is Setting 335, on Fanuc parameter 1401 (LRP). As long as it is not set, CutSight draws a straight line, checks both ways and tells you when only the other one hits something. The rapid of X / Y and of Z gives the corners; acceleration is left out.
 

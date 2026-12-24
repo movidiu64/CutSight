@@ -21,14 +21,49 @@
         </ResourceDictionary>
     </UserControl.Resources>
     <DockPanel>
-        <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,0,0,10">
-            <RadioButton x:Name="MillRadio" GroupName="MachineKind" Content="{l:T 'Milling'}" Margin="0,0,14,0" Click="Kind_Click" />
-            <RadioButton x:Name="TurnRadio" GroupName="MachineKind" Content="{l:T 'Turning'}" Margin="0,0,14,0" Click="Kind_Click" />
-            <RadioButton x:Name="WireRadio" GroupName="MachineKind" Content="{l:T 'Wire EDM'}" Click="Kind_Click" />
-        </StackPanel>
+        <Border DockPanel.Dock="Top" Style="{StaticResource SegmentFrame}" Margin="0,0,0,10">
+            <StackPanel Orientation="Horizontal">
+                <RadioButton x:Name="MillRadio" Style="{StaticResource Segment}" GroupName="MachineKind" Content="{l:T 'Milling'}" Click="Kind_Click" />
+                <RadioButton x:Name="TurnRadio" Style="{StaticResource Segment}" GroupName="MachineKind" Content="{l:T 'Turning'}" Click="Kind_Click" />
+                <RadioButton x:Name="WireRadio" Style="{StaticResource Segment}" GroupName="MachineKind" Content="{l:T 'Wire EDM'}" Click="Kind_Click" />
+            </StackPanel>
+        </Border>
+
+        <!-- What to do with the machine that is shown: always at the same place. -->
+        <Border DockPanel.Dock="Bottom" BorderBrush="#26FFFFFF" BorderThickness="0,1,0,0" Margin="0,10,0,0" Padding="0,10,0,0">
+            <StackPanel>
+                <TextBlock x:Name="ErrorText" Foreground="#FF6B6B" FontSize="12" TextWrapping="Wrap" Margin="0,0,0,8" Visibility="Collapsed" />
+                <DockPanel LastChildFill="False">
+                    <Button x:Name="DeleteButton" DockPanel.Dock="Left" Content="{l:T 'Delete'}" Click="Delete_Click" Padding="10,3" Margin="0,0,14,0" />
+                    <CheckBox x:Name="WriteCheck" DockPanel.Dock="Left" VerticalAlignment="Center"
+                              ToolTip="{l:T 'Apply puts the values in a CUTSIGHT comment at the top of the program, or changes the one that is there. After that a number can be changed right in the text. Undo in Notepad++ takes it back; without Notepad++ the file itself is changed. Off: the values are kept in the viewer, for every program without such a comment.'}">
+                        <TextBlock Text="{l:T 'Write it in the program'}" TextWrapping="Wrap" />
+                    </CheckBox>
+                    <Button x:Name="UseButton" DockPanel.Dock="Right" Content="{l:T 'Save and use'}" Style="{DynamicResource AccentButtonStyle}" Click="Use_Click" Padding="18,3" IsDefault="True" />
+                    <Button x:Name="SaveButton" DockPanel.Dock="Right" Content="{l:T 'Save to your machines'}" Click="Use_Click" Padding="10,3" Margin="0,0,8,0"
+                            ToolTip="{l:T 'Uses it and keeps it under Your machines'}" />
+                </DockPanel>
+            </StackPanel>
+        </Border>
 
         <!-- The machines of the shop, then the templates. -->
         <Border DockPanel.Dock="Left" Width="264" Margin="0,0,18,0" BorderBrush="#26FFFFFF" BorderThickness="1" CornerRadius="6">
+            <DockPanel>
+            <Grid DockPanel.Dock="Top" Margin="6,6,6,4">
+                <TextBox x:Name="SearchBox" TextChanged="Search_Changed" KeyDown="Search_KeyDown" />
+                <TextBlock Text="{l:T 'Search for a machine'}" Opacity="0.55" Margin="11,0,0,0" VerticalAlignment="Center" IsHitTestVisible="False">
+                    <TextBlock.Style>
+                        <Style TargetType="TextBlock">
+                            <Setter Property="Visibility" Value="Collapsed" />
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding Text, ElementName=SearchBox}" Value="">
+                                    <Setter Property="Visibility" Value="Visible" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </TextBlock.Style>
+                </TextBlock>
+            </Grid>
             <ListBox x:Name="MachineList" Background="Transparent" BorderThickness="0" SelectionChanged="Machine_Chosen" VirtualizingPanel.IsVirtualizing="False"
                      ScrollViewer.HorizontalScrollBarVisibility="Disabled">
                 <ListBox.ItemContainerStyle>
@@ -36,21 +71,28 @@
                         <Setter Property="Padding" Value="6,3" />
                         <Setter Property="MinHeight" Value="0" />
                         <Setter Property="HorizontalContentAlignment" Value="Stretch" />
-                        <Setter Property="IsEnabled" Value="{Binding IsMachine}" />
+                        <Setter Property="IsHitTestVisible" Value="{Binding Clickable}" />
+                        <Setter Property="Focusable" Value="{Binding Clickable}" />
+                        <!-- A title opens and closes its group; it is not chosen. -->
+                        <EventSetter Event="PreviewMouseLeftButtonDown" Handler="Title_Click" />
+                        <EventSetter Event="KeyDown" Handler="Title_Key" />
                     </Style>
                 </ListBox.ItemContainerStyle>
                 <ListBox.ItemTemplate>
                     <DataTemplate>
                         <DockPanel>
+                            <TextBlock DockPanel.Dock="Left" Text="{Binding Chevron}" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="8" Opacity="0.7"
+                                       Width="14" VerticalAlignment="Center" Visibility="{Binding ChevronShown}" />
                             <TextBlock DockPanel.Dock="Right" Text="{Binding Mark}" FontSize="11" Foreground="#8CE6A6" VerticalAlignment="Center" Margin="6,0,12,0" />
-                            <StackPanel>
-                                <TextBlock Text="{Binding Name}" FontSize="{Binding NameSize}" TextTrimming="CharacterEllipsis" />
+                            <StackPanel Margin="{Binding Indent}">
+                                <TextBlock Text="{Binding Name}" FontSize="{Binding NameSize}" Opacity="{Binding NameOpacity}" TextTrimming="CharacterEllipsis" />
                                 <TextBlock Text="{Binding Kind}" FontSize="11" Opacity="0.65" TextTrimming="CharacterEllipsis" Visibility="{Binding KindShown}" />
                             </StackPanel>
                         </DockPanel>
                     </DataTemplate>
                 </ListBox.ItemTemplate>
             </ListBox>
+            </DockPanel>
         </Border>
 
         <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
@@ -67,6 +109,7 @@
                     <ComboBox x:Name="ControlList" HorizontalAlignment="Stretch" />
                 </StackPanel>
             </UniformGrid>
+            <HeaderedContentControl Style="{StaticResource SectionHead}" Header="{l:T 'Travels'}" />
             <UniformGrid Columns="3" Margin="0,0,-8,0">
                 <StackPanel x:Name="XField" Style="{StaticResource Field}">
                     <TextBlock x:Name="XLabel" Style="{StaticResource FieldName}" Text="{l:T 'X travel (mm)'}" />
@@ -87,6 +130,7 @@
                 </StackPanel>
             </UniformGrid>
             <TextBlock x:Name="TravelText" FontSize="11" Opacity="0.7" TextWrapping="Wrap" Margin="0,-3,0,10" />
+            <HeaderedContentControl x:Name="SpeedHead" Style="{StaticResource SectionHead}" Header="{l:T 'Spindle and feed'}" />
             <UniformGrid x:Name="SpeedFields" Columns="3" Margin="0,0,-8,0">
                 <StackPanel x:Name="SpindleField" Style="{StaticResource Field}">
                     <TextBlock x:Name="SpindleLabel" Style="{StaticResource FieldName}" Text="{l:T 'Spindle (rpm)'}" />
@@ -98,7 +142,9 @@
                     <TextBox x:Name="FeedBox"
                              ToolTip="{l:T 'The highest feed while cutting'}" />
                 </StackPanel>
-                <StackPanel />
+            </UniformGrid>
+            <HeaderedContentControl x:Name="RapidHead" Style="{StaticResource SectionHead}" Header="{l:T 'Rapid moves (G0)'}" />
+            <UniformGrid x:Name="RapidFields" Columns="3" Margin="0,0,-8,0">
                 <StackPanel x:Name="RapidField" Style="{StaticResource Field}">
                     <TextBlock x:Name="RapidLabel" Style="{StaticResource FieldName}" />
                     <TextBox x:Name="RapidBox" ToolTip="{l:T 'For the estimated time and the way of the rapids; 10 when empty'}" />
@@ -114,6 +160,7 @@
                 <ComboBox x:Name="RapidList" HorizontalAlignment="Stretch"
                           ToolTip="{l:T 'Haas: Setting 335. Fanuc: parameter 1401, bit 1 (LRP): 1 is a straight line. With each axis at its own speed the path has corners and can meet a clamp that the straight line passes by.'}" />
             </StackPanel>
+            <HeaderedContentControl x:Name="WireHead" Style="{StaticResource SectionHead}" Header="{l:T 'Guides and taper'}" />
             <UniformGrid x:Name="WireFields" Columns="2" Margin="0,0,-8,0">
                 <StackPanel x:Name="UpperGuideField" Style="{StaticResource Field}">
                     <TextBlock x:Name="UpperGuideLabel" Style="{StaticResource FieldName}" Text="{l:T 'Table to upper guide (mm)'}" />
@@ -137,15 +184,6 @@
             </UniformGrid>
             <TextBlock x:Name="TemplateText" FontSize="11" Opacity="0.7" TextWrapping="Wrap" Margin="0,2,0,0"
                        Text="{l:T 'A template: values published by the maker for this model. Check them against your machine.'}" />
-            <CheckBox x:Name="WriteCheck" Margin="0,10,0,0"
-                      ToolTip="{l:T 'Apply puts the values in a CUTSIGHT comment at the top of the program, or changes the one that is there. After that a number can be changed right in the text. Undo in Notepad++ takes it back; without Notepad++ the file itself is changed. Off: the values are kept in the viewer, for every program without such a comment.'}">
-                <TextBlock Text="{l:T 'Write it in the program'}" TextWrapping="Wrap" />
-            </CheckBox>
-            <TextBlock x:Name="ErrorText" Foreground="#FF6B6B" FontSize="12" TextWrapping="Wrap" Margin="0,6,0,0" Visibility="Collapsed" />
-            <DockPanel Margin="0,12,0,0" LastChildFill="False">
-                <Button x:Name="DeleteButton" DockPanel.Dock="Left" Content="{l:T 'Delete'}" Click="Delete_Click" Padding="8,3" />
-                <Button x:Name="UseButton" DockPanel.Dock="Right" Content="{l:T 'Save and use'}" Style="{DynamicResource AccentButtonStyle}" Click="Use_Click" Padding="14,3" IsDefault="True" />
-            </DockPanel>
         </StackPanel>
         </ScrollViewer>
     </DockPanel>

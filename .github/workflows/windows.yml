@@ -81,6 +81,14 @@ jobs:
             Write-Host "${folder}: $((Get-ChildItem $folder/*.png).Count) pictures"
           }
 
+      # A run started by hand publishes no test build: its pictures are kept with the run.
+      - name: Pictures of a run started by hand
+        if: github.event_name == 'workflow_dispatch'
+        uses: actions/upload-artifact@v4
+        with:
+          name: interface-pictures
+          path: pictures/
+
       # The same viewer with the .NET runtime in its folder (no installation, no admin rights).
       - name: Viewer (self-contained)
         run: dotnet publish src/CutSight.App/CutSight.App.csproj -c Release -r win-x64 --self-contained true -p:SatelliteResourceLanguages=en -o out/viewer-sc

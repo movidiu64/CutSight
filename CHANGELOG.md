@@ -24,6 +24,7 @@ a new major version may need changes on your side, minor versions add features, 
   - For milling: flat, ball, corner radius, drill, spot and chamfer, with flute length, stick-out and holder. For wire EDM: the wire and its gap on each side.
   - The code or the comment can be typed or pasted in one line too, and the fields and the drawing follow.
   - **Use in the program** writes it as a CUTSIGHT comment. A tool goes only into a program of its kind: no wire on a lathe, no insert on a mill. Your tool table is kept as it was.
+  - A box above the list searches the tools, and a click on a title closes or opens its group. The fields are under **Insert** (or **Tool**) and **Tool holder**, and the buttons stay at the bottom of the window.
 - **Tool holders for milling** by their standards: a taper (BT, SK, CAT, HSK), what holds the tool (ER collet, Weldon, hydraulic, shrink fit, face mill arbor), its size and the length from the spindle, picked in **Tools** or written as `HOLDER BT40-ER32-70`. The holder is drawn whole beside the tool, checked against the stock and the clamps, and the card gives the length from the spindle to the tip.
   - A holder of your own may have cones: `HOLDER D32 L50 D50/63 L30`.
   - `SH8` gives a shank that is not as thick as the tool cuts. A thicker one is checked against the edges of a slot or pocket, and one that does not go into its holder gets a warning.
@@ -37,6 +38,7 @@ a new major version may need changes on your side, minor versions add features, 
 - A warning when the jaws of the vise stand beside the stock, or hold less than half of what they could: a wrong `C`.
 
 ### Changed
+- **Machines**: a box searches the list, the templates are grouped by maker, the values are under headings and the buttons stay at the bottom. **New machine…** starts an empty one, and **Save to your machines** keeps a template among your own.
 - **Machine setup** shows only what a program of that kind takes: the wire for wire EDM, X as a diameter and Z for a lathe, whose offsets are written in the program.
 - The bar is in the order of the work: the program, then what it runs on (control, machines, tools, stock), the view, measuring, the panels, the settings. **Machines** and **Tools** have buttons there, and the menu of the control has only the controls.
 
