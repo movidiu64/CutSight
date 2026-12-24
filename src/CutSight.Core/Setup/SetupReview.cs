@@ -74,8 +74,7 @@ public sealed class SetupReview
             review.StockNotes = path.IsTurning ? review.OfBar(estimated) : review.OfStock(estimated, cancel);
         }
         cancel.ThrowIfCancellationRequested();
-        if (!path.IsWireEdm)
-            review.FixtureNotes = path.IsTurning ? review.OfChuck(cancel) : review.OfFixture(stl, cancel);
+        review.FixtureNotes = path.IsTurning ? review.OfChuck(cancel) : review.OfFixture(stl, cancel);
         return review;
     }
 
@@ -93,7 +92,7 @@ public sealed class SetupReview
         if (cuts.Count == 0)
         {
             notes.Add(new(NoteState.Error, "The program cuts nothing of this stock", "It does not lie where the tools work.",
-                Repair: new("Take the automatic one", _ => Draft.WithStock(StockSource.Automatic, StockBox.Automatic(_path)))));
+                Repair: new("Take the automatic one", _ => Draft.WithStock(StockSource.Automatic, StockBox.WithoutComment(_path)))));
             return notes;
         }
 
@@ -175,7 +174,7 @@ public sealed class SetupReview
         if (!run.Cuts.Contains(true))
         {
             notes.Add(new(NoteState.Error, "The program cuts nothing of this bar", "It does not lie where the tools work.",
-                Repair: new("Take the automatic one", _ => Draft.WithStock(StockSource.Automatic, StockBox.Automatic(_path)))));
+                Repair: new("Take the automatic one", _ => Draft.WithStock(StockSource.Automatic, StockBox.WithoutComment(_path)))));
             return notes;
         }
         if (run.Collisions.Where(c => c.Kind == CollisionKind.Rapid && !c.IfEachAxis).OrderByDescending(c => c.Depth).ToList() is [var rapid, ..])

@@ -1,0 +1,59 @@
+using System.Windows;
+using System.Windows.Controls;
+
+namespace CutSight.App;
+
+/// <summary>
+/// The pages with something to set, in place of the properties: the setup, the section, an edit, the templates, the display, the comparison. One is
+/// open at a time, and it stays while other pages of the panel are looked at.
+/// </summary>
+public partial class ViewerControl
+{
+    private enum SidePageKind { None, Setup, Section, Edit, Templates, Display, Compare }
+
+    private SidePageKind _side;
+
+    private FrameworkElement? PageOf(SidePageKind kind) => kind switch
+    {
+        SidePageKind.Setup => _setup,
+        _ => null,
+    };
+
+    private void OpenSide(SidePageKind kind)
+    {
+        if (_side != kind)
+            LeaveSide();
+        _side = kind;
+        SideHost.Content = PageOf(kind);
+        ShowPage(PanelPage.Properties);
+        UpdateSideButtons();
+        UpdateViewCursor();
+        View.InvalidateVisual();
+    }
+
+    private void CloseSide()
+    {
+        if (_side == SidePageKind.None)
+            return;
+        LeaveSide();
+        SideHost.Content = null;
+        if (_page == PanelPage.Properties)
+            ShowPage(PanelPage.Properties);
+        UpdateSideButtons();
+        UpdateViewCursor();
+        View.InvalidateVisual();
+    }
+
+    private void LeaveSide()
+    {
+        var left = _side;
+        _side = SidePageKind.None;
+        if (left == SidePageKind.Setup)
+            CloseSetup();
+    }
+
+    private void UpdateSideButtons()
+    {
+        StockSetupButton.IsChecked = _side == SidePageKind.Setup;
+    }
+}

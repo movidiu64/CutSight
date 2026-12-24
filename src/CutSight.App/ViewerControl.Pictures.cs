@@ -7,6 +7,7 @@ using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using CutSight.Core.Geometry;
 using CutSight.Core.Machining;
+using CutSight.Core.Setup;
 using CutSight.Core.Measure;
 using CutSight.Core.Remote;
 using CutSight.Core.Toolpaths;
@@ -75,7 +76,7 @@ public partial class ViewerControl
         SettingsTemplates.Folder = Path.Combine(folder, "templates");
         SettingsTemplates.Save("Vise 150, HAAS VF-2", "G21\r\n(CUTSIGHT MACHINE HAAS VF-2)\r\n(CUTSIGHT VISE Y Z-10 W150 T40)\r\n(CUTSIGHT T1 D10 FL30 SO45)\r\n");
         SettingsTemplates.Save("Plate on clamps", "G21\r\n(CUTSIGHT CLAMP X-30 Y10 Z-20 X10 Y35 Z15)\r\n");
-        foreach (var (name, popup) in new[] { ("settings", SettingsPopup), ("stock", StockPopup), ("fixture", FixturePopup), ("dxf", DxfPopup), ("templates", TemplatePopup) })
+        foreach (var (name, popup) in new[] { ("settings", SettingsPopup), ("dxf", DxfPopup), ("templates", TemplatePopup) })
         {
             popup.IsOpen = true;
             await Save((FrameworkElement)popup.Child, "card-" + name);
@@ -86,6 +87,7 @@ public partial class ViewerControl
             }
             popup.IsOpen = false;
         }
+        await TrySetup(folder);
         await TryToolCard(Save);
         await TryMachines(Save);
         // The longest texts of an update, and a download half way.
@@ -269,12 +271,13 @@ public partial class ViewerControl
         }
         await Picture(this, "viewer-cam");
         await Picture(CompareCard, "card-compare-cam");
-        foreach (var (name, popup) in new[] { ("stock", StockPopup), ("fixture", FixturePopup) })
+        foreach (var step in new[] { SetupStep.Stock, SetupStep.Fixture })
         {
-            popup.IsOpen = true;
-            await Picture((FrameworkElement)popup.Child, $"card-{name}-cam");
-            popup.IsOpen = false;
+            OpenSetup(step);
+            await Reviewed();
+            await Picture(InfoPanel, $"setup-{step.ToString().ToLowerInvariant()}-cam");
         }
+        CloseSide();
         OpenCompareMenu(CompareButton);
         await Picture(_compareMenu, "menu-compare-cam");
         _compareMenu.IsOpen = false;
@@ -285,12 +288,10 @@ public partial class ViewerControl
         // Another stock typed in goes into the program, whose comment wins; the rest of the folder stays.
         bool writes = _settings.WriteInProgram;
         _settings.WriteInProgram = false;
-        StockPopup.IsOpen = true;
-        await Task.Delay(300);
-        Check(StockAutoRadio.IsChecked == true, "the stock is not shown as its own");
-        StockManualRadio.IsChecked = true;
-        FillStockFields(new StockBox(Cam.Stock!.Min, Cam.Stock.Max + new Vec3(0, 0, 1)));
-        StockApply_Click(this, new RoutedEventArgs());
+        OpenSetup(SetupStep.Stock);
+        Check(_setup.Draft is { Source: StockSource.Automatic }, "the stock is not shown as its own");
+        _setup.Use(_setup.Draft!.WithStock(StockSource.Block, new StockBox(Cam.Stock!.Min, Cam.Stock.Max + new Vec3(0, 0, 1))));
+        ApplySetupPage();
         await Read();
         Check(_toolpath.Settings?.Stock is not null && CamStock is null && _stock?.Max.Z == Cam.Stock.Max.Z + 1 && _settings.StockMax is [10, 10, 0], "a stock typed in did not go into the program");
         Check(CompareButton.IsChecked == true && ReferenceEquals(_part, Cam.Part) && CamFixture is not null, "the rest of it is gone after a change");
@@ -366,21 +367,11 @@ public partial class ViewerControl
         OpenProgram(copy);
         await Read();
         var (stock, wire) = (_stock ?? throw new InvalidOperationException("there is no stock to write"), _toolpath.IsWireEdm);
-        StockPopup.IsOpen = true;
+        OpenSetup(SetupStep.Stock);
         bool lathe = _toolpath.IsTurning;
-        if (lathe)
-        {
-            await Task.Delay(300);
-            StockRoundRadio.IsChecked = true;
-            StockRoundBore.Text = "4";
-            await File.WriteAllBytesAsync(Path.Combine(folder, "card-bar.png"), Png(PictureOf((FrameworkElement)StockPopup.Child)));
-        }
-        else
-        {
-            StockManualRadio.IsChecked = true;
-            FillStockFields(new StockBox(stock.Min, stock.Max + new Core.Geometry.Vec3(1, 2, 0.5)));
-        }
-        StockApply_Click(this, new RoutedEventArgs());
+        _setup.Use(lathe ? _setup.Draft!.WithStock(StockSource.Round, StockEdit.WithDiameter(stock, 50) with { Bore = 4 })
+            : _setup.Draft!.WithStock(StockSource.Block, new StockBox(stock.Min, stock.Max + new Core.Geometry.Vec3(1, 2, 0.5))));
+        ApplySetupPage();
         await Read();
         if (_toolpath.Settings?.Stock is null || StockIsManual)
             throw new InvalidOperationException("the stock is not in the program");
@@ -403,11 +394,9 @@ public partial class ViewerControl
         await Read();
         if (!wire)
         {
-            FixturePopup.IsOpen = true;
-            await Task.Delay(300);
-            (FixtureCard.ViseCheck.IsChecked, FixtureCard.TopBox.Text, FixtureCard.WidthBox.Text, FixtureCard.ThicknessBox.Text) =
-                (true, FormattableString.Invariant($"{stock.Min.Z + 5:0.###}"), "60", "25");
-            FixtureCard.Apply_Click(this, new RoutedEventArgs());
+            OpenSetup(SetupStep.Fixture);
+            _setup.Use(_setup.Draft! with { Vise = new Vise(false, stock.Min.Z + 5, 60, 25) });
+            ApplySetupPage();
             await Read();
             if (OperationsList.Items.Count > 0)
             {
@@ -578,14 +567,96 @@ public partial class ViewerControl
         }
     }
 
+    /// <summary>The checks of the setup page have come.</summary>
+    private async Task Reviewed()
+    {
+        for (int i = 0; i < 200 && SetupIsOpen && (_review is null || _review.Draft != _setup.Draft); i++)
+            await Task.Delay(50);
+        await Task.Delay(50);
+        // Nothing is drawn in the 3D view here, but the arrows and the sizes stand over it.
+        FitPending((float)(ViewHost.ActualWidth / Math.Max(1, ViewHost.ActualHeight)));
+        var (vp, w, h) = Screen();
+        DrawHandles(vp, w, h);
+    }
+
+    /// <summary>Every step of the setup page, with what can be chosen in it; and an arrow that is pulled.</summary>
+    private async Task TrySetup(string folder)
+    {
+        bool lathe = _toolpath.IsTurning, wire = _toolpath.IsWireEdm;
+        async Task Save(string name, bool whole = false)
+        {
+            await Reviewed();
+            await Task.Delay(50);
+            await File.WriteAllBytesAsync(Path.Combine(folder, $"setup-{name}.png"), Png(PictureOf(whole ? this : InfoPanel)));
+        }
+        static void Check(bool right, string wrong)
+        {
+            if (!right)
+                throw new InvalidOperationException("setup page: " + wrong);
+        }
+
+        var before = (_stock, _text);
+        OpenSetup(SetupStep.Stock);
+        Check(SetupIsOpen && SideHost.Visibility == Visibility.Visible && StockSetupButton.IsChecked == true, "it does not open");
+        if (_setup.Draft is not { Stock: { } stock })
+        {
+            CloseSide();
+            return;
+        }
+        await Save("stock-automatic");
+        _setup.Use(_setup.Draft.WithStock(lathe ? StockSource.Round : StockSource.Block, lathe ? stock : StockEdit.AsBlock(stock)));
+        await Save("stock", whole: true);
+
+        // An arrow pulled by 20 pixels: the face goes along, and the others stay.
+        var (handle, at, way, pixels) = _handlePlaces.First(p => p.Handle.Axis == 0);
+        Check(TakeHandle(at), "the arrow is not under the mouse");
+        PullHandle(at + way * 20);
+        _pull = null;
+        var pulled = _setup.Draft.Stock!;
+        Check(Math.Abs(pulled.Max.X - stock.Max.X - 20 / pixels) < 0.6 && pulled.Max.Z == stock.Max.Z, $"the arrow of {handle.Id} pulled the face to {pulled.Max.X} from {stock.Max.X}");
+
+        if (!lathe)
+        {
+            _setup.Use(_setup.Draft.WithStock(StockSource.Round, stock.AsCylinder()));
+            await Save("stock-round", whole: true);
+            _setup.Use(_setup.Draft.WithStock(StockSource.Block, StockEdit.AsBlock(stock)));
+        }
+        if (!wire)
+        {
+            _setup.Show(SetupStep.Fixture);
+            await Save("fixture-none");
+            _setup.Use(lathe ? _setup.Draft with { Chuck = SetupDraft.NewChuck(stock), Tailstock = SetupDraft.NewTailstock() } : _setup.Draft with { Vise = SetupDraft.NewVise(stock) });
+            await Save(lathe ? "chuck" : "vise", whole: true);
+            if (_review?.FixtureNotes.FirstOrDefault(n => n.Repair is not null)?.Repair is { } repair && repair.Find(default) is { } found)
+            {
+                _setup.Use(found);
+                await Save("repaired");
+            }
+        }
+        if (!lathe && !wire)
+        {
+            _setup.Use((_setup.Draft with { Vise = null }).WithClamps(ClampSide.Left, ClampSide.Right));
+            _setup.Choose(1);
+            await Save("clamps", whole: true);
+        }
+        _setup.Show(SetupStep.Zero);
+        _setup.Offsets[54] = new Core.Geometry.Vec3(-320, lathe ? 0 : -210, -415);
+        _setup.Offsets[55] = new Core.Geometry.Vec3(-120, lathe ? 0 : -210, -415);
+        _setup.Refresh();
+        await Save("zero", whole: true);
+        CloseSide();
+        Check(_stock == before._stock && _text == before._text && !SetupIsOpen && PropertiesPage.Visibility == Visibility.Visible, "Cancel leaves something behind");
+        await Save("closed", whole: true);
+    }
+
     /// <summary>The tool of an operation of a lathe, changed in its card and read again from the program.</summary>
     private async Task TryLatheTool(string folder, string copy, Func<Task> read)
     {
-        FixturePopup.IsOpen = true;
-        await Task.Delay(300);
-        (FixtureCard.ChuckCheck.IsChecked, FixtureCard.ChuckFaceBox.Text, FixtureCard.TailCheck.IsChecked) = (true, "-90", true);
-        await File.WriteAllBytesAsync(Path.Combine(folder, "card-chuck.png"), Png(PictureOf((FrameworkElement)FixturePopup.Child)));
-        FixtureCard.Apply_Click(this, new RoutedEventArgs());
+        OpenSetup(SetupStep.Fixture);
+        _setup.Use(_setup.Draft! with { Chuck = new Chuck(160, -90, 30, 110), Tailstock = SetupDraft.NewTailstock() });
+        await Reviewed();
+        await File.WriteAllBytesAsync(Path.Combine(folder, "setup-chuck-comments.png"), Png(PictureOf(InfoPanel)));
+        ApplySetupPage();
         await read();
         OperationEdit_Click(new Button { Tag = OperationsList.Items[0] }, new RoutedEventArgs());
         await Task.Delay(500);

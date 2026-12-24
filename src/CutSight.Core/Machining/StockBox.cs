@@ -114,6 +114,14 @@ public sealed record StockBox(Vec3 Min, Vec3 Max, StockShape Shape = StockShape.
         toolpath.IsTurning ? toolpath.Settings?.Stock is { Shape: StockShape.Cylinder } bar ? bar : TurnedStock.Automatic(toolpath)
         : (wholeBlank ? null : Fitted(toolpath)) ?? FromProgram(toolpath) ?? Auto(toolpath);
 
+    /// <summary>The automatic stock as if the program had no CUTSIGHT comment for it: what is there when the comment is taken away.</summary>
+    public static StockBox? WithoutComment(Toolpath toolpath, bool wholeBlank = false) =>
+        toolpath.IsTurning ? TurnedStock.Automatic(toolpath) : (wholeBlank ? null : FittedBlank(toolpath)) ?? WrittenBlank(toolpath) ?? Auto(toolpath);
+
+    /// <summary>That stock is a guess from what is cut.</summary>
+    public static bool IsEstimatedWithoutComment(Toolpath toolpath, bool wholeBlank = false) =>
+        toolpath.IsTurning || WrittenBlank(toolpath) is null || (!wholeBlank && FittedBlank(toolpath) is not null);
+
     /// <summary>How many times larger than the cuts, both ways, the blank of a program is taken for a size that every program gets.</summary>
     private const double OversizedRatio = 4;
 
@@ -125,9 +133,11 @@ public sealed record StockBox(Vec3 Min, Vec3 Max, StockShape Shape = StockShape.
     /// can only be a size that every program gets; null when the blank is taken as it is. The top stays
     /// the one written. A stock from a CUTSIGHT comment is never changed.
     /// </summary>
-    public static StockBox? Fitted(Toolpath toolpath)
+    public static StockBox? Fitted(Toolpath toolpath) => toolpath.Settings?.Stock is null ? FittedBlank(toolpath) : null;
+
+    private static StockBox? FittedBlank(Toolpath toolpath)
     {
-        if (toolpath.IsTurning || toolpath.Settings?.Stock is not null || FromProgram(toolpath) is not { } blank || Auto(toolpath) is not { } cuts)
+        if (toolpath.IsTurning || WrittenBlank(toolpath) is not { } blank || Auto(toolpath) is not { } cuts)
             return null;
         if (!Oversized(blank.Size.X, cuts.Size.X) || !Oversized(blank.Size.Y, cuts.Size.Y))
             return null;
@@ -143,10 +153,10 @@ public sealed record StockBox(Vec3 Min, Vec3 Max, StockShape Shape = StockShape.
     /// The stock of its CUTSIGHT comment, otherwise the blank written in the program. Null when there is none, or
     /// the program never cuts into the blank (it was written for another datum, or left over from another part).
     /// </summary>
-    public static StockBox? FromProgram(Toolpath toolpath)
+    public static StockBox? FromProgram(Toolpath toolpath) => toolpath.Settings?.Stock ?? WrittenBlank(toolpath);
+
+    private static StockBox? WrittenBlank(Toolpath toolpath)
     {
-        if (toolpath.Settings?.Stock is { } written)
-            return written;
         if (toolpath.Blank is not { } blank || toolpath.IsWireEdm)
             return null;
         foreach (var move in toolpath.Moves)

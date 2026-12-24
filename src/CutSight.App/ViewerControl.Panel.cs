@@ -18,7 +18,8 @@ public partial class ViewerControl
     private void ShowPage(PanelPage page)
     {
         _page = page;
-        PropertiesPage.Visibility = page == PanelPage.Properties ? Visibility.Visible : Visibility.Collapsed;
+        PropertiesPage.Visibility = page == PanelPage.Properties && _side == SidePageKind.None ? Visibility.Visible : Visibility.Collapsed;
+        SideHost.Visibility = page == PanelPage.Properties && _side != SidePageKind.None ? Visibility.Visible : Visibility.Collapsed;
         InfoPage.Visibility = page == PanelPage.Info ? Visibility.Visible : Visibility.Collapsed;
         MessagesPage.Visibility = page == PanelPage.Messages ? Visibility.Visible : Visibility.Collapsed;
         MeasurePage.Visibility = page == PanelPage.Measure ? Visibility.Visible : Visibility.Collapsed;

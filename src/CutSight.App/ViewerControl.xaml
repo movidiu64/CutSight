@@ -307,6 +307,8 @@
                         <gl:GLWpfControl x:Name="View" Render="View_Render" />
                         <!-- Measuring: the hovered element, snaps and dimensions, drawn over the 3D view. -->
                         <Canvas x:Name="MeasureOverlay" IsHitTestVisible="False" ClipToBounds="True" />
+                        <!-- Arrows to pull and sizes, while something is set on a page of the panel. -->
+                        <local:HandleLayer x:Name="HandleOverlay" IsHitTestVisible="False" ClipToBounds="True" />
                     </Grid>
                 </Border>
 
@@ -413,7 +415,7 @@
                                 <TextBlock Text="{l:T 'Stock'}" Style="{StaticResource BarCaption}" />
                             </StackPanel>
                         </ToggleButton>
-                        <ToggleButton x:Name="StockSetupButton" Style="{StaticResource BarSmallToggle}" Checked="StockSetup_Opened" ToolTip="{l:T 'Stock size, shape and resolution'}">
+                        <ToggleButton x:Name="StockSetupButton" Style="{StaticResource BarSmallToggle}" Click="StockSetup_Click" ToolTip="{l:T 'Stock size, shape and resolution'}">
                             <TextBlock Text="&#xE70D;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="9" VerticalAlignment="Top" Margin="0,4,0,0" />
                         </ToggleButton>
                         <Rectangle Style="{StaticResource BarDivider}" />
@@ -609,125 +611,6 @@
                         </StackPanel>
                     </Border>
                 </Popup>
-                            <Popup x:Name="StockPopup" IsOpen="{Binding IsChecked, ElementName=StockSetupButton}" StaysOpen="False"
-                                   PlacementTarget="{Binding ElementName=StockSetupButton}" Placement="Bottom" AllowsTransparency="True"
-                                   Closed="StockPopup_Closed">
-                                <Border Style="{StaticResource BarCard}">
-                                    <StackPanel Width="312">
-                                        <StackPanel Orientation="Horizontal" Margin="0,0,0,6">
-                                <Path Style="{StaticResource CardIcon}" Data="{StaticResource IconPart}" />
-                                <TextBlock Text="{l:T 'Stock'}" FontSize="14" FontWeight="SemiBold" />
-                            </StackPanel>
-                                        <TextBlock x:Name="StockFromComment" TextWrapping="Wrap" FontSize="11" Foreground="#FFC857" Margin="0,0,0,6" Visibility="Collapsed"
-                                                   Text="{l:T 'This program sets its stock in a CUTSIGHT comment, which wins over the choice here. Change or remove the comment to use another one.'}" />
-                                        <RadioButton x:Name="StockAutoRadio" GroupName="stock" Margin="0,2">
-                                            <TextBlock x:Name="StockAutoText" TextWrapping="Wrap"
-                                                       Text="{l:T 'Auto: the blank in the program (BLK FORM, G30 / G31, G99), otherwise around the cuts, top at Z0 or at the highest cut'}" />
-                                        </RadioButton>
-                                        <CheckBox x:Name="StockWholeCheck" Margin="22,2,0,4" Click="StockWhole_Click" Visibility="Collapsed"
-                                                  ToolTip="{l:T 'The blank in this program is far larger than what it cuts, so the stock goes around the cuts. On: the blank as written, for this file.'}">
-                                            <TextBlock x:Name="StockWholeText" TextWrapping="Wrap" />
-                                        </CheckBox>
-                                        <RadioButton x:Name="StockManualRadio" GroupName="stock" Margin="0,2" Content="{l:T 'Block (program coordinates, mm):'}" />
-                                        <Grid x:Name="StockBlockFields" Margin="20,6,0,0" IsEnabled="{Binding IsChecked, ElementName=StockManualRadio}">
-                                            <Grid.ColumnDefinitions>
-                                                <ColumnDefinition Width="24" />
-                                                <ColumnDefinition Width="*" />
-                                                <ColumnDefinition Width="8" />
-                                                <ColumnDefinition Width="*" />
-                                            </Grid.ColumnDefinitions>
-                                            <Grid.RowDefinitions>
-                                                <RowDefinition Height="Auto" />
-                                                <RowDefinition Height="Auto" />
-                                                <RowDefinition Height="Auto" />
-                                                <RowDefinition Height="Auto" />
-                                            </Grid.RowDefinitions>
-                                            <TextBlock Grid.Column="1" Text="{l:T 'min'}" FontSize="11" Opacity="0.7" />
-                                            <TextBlock Grid.Column="3" Text="{l:T 'max'}" FontSize="11" Opacity="0.7" />
-                                            <TextBlock Grid.Row="1" Text="X" VerticalAlignment="Center" />
-                                            <TextBox x:Name="StockXMin" Grid.Row="1" Grid.Column="1" Margin="0,2" />
-                                            <TextBox x:Name="StockXMax" Grid.Row="1" Grid.Column="3" Margin="0,2" />
-                                            <TextBlock Grid.Row="2" Text="Y" VerticalAlignment="Center" />
-                                            <TextBox x:Name="StockYMin" Grid.Row="2" Grid.Column="1" Margin="0,2" />
-                                            <TextBox x:Name="StockYMax" Grid.Row="2" Grid.Column="3" Margin="0,2" />
-                                            <TextBlock Grid.Row="3" Text="Z" VerticalAlignment="Center" />
-                                            <TextBox x:Name="StockZMin" Grid.Row="3" Grid.Column="1" Margin="0,2" />
-                                            <TextBox x:Name="StockZMax" Grid.Row="3" Grid.Column="3" Margin="0,2" />
-                                        </Grid>
-                                        <RadioButton x:Name="StockRoundRadio" GroupName="stock" Margin="0,8,0,2" Content="{l:T 'Round bar, axis along Z:'}" />
-                                        <Grid Margin="20,6,0,0" IsEnabled="{Binding IsChecked, ElementName=StockRoundRadio}">
-                                            <Grid.ColumnDefinitions>
-                                                <ColumnDefinition Width="74" />
-                                                <ColumnDefinition Width="*" />
-                                                <ColumnDefinition Width="8" />
-                                                <ColumnDefinition Width="*" />
-                                            </Grid.ColumnDefinitions>
-                                            <Grid.RowDefinitions>
-                                                <RowDefinition Height="Auto" />
-                                                <RowDefinition Height="Auto" />
-                                                <RowDefinition Height="Auto" />
-                                                <RowDefinition Height="Auto" />
-                                                <RowDefinition Height="Auto" />
-                                            </Grid.RowDefinitions>
-                                            <TextBlock x:Name="StockRoundXText" Grid.Column="1" Text="X" FontSize="11" Opacity="0.7" />
-                                            <TextBlock x:Name="StockRoundYText" Grid.Column="3" Text="Y" FontSize="11" Opacity="0.7" />
-                                            <TextBlock x:Name="StockRoundCentreText" Grid.Row="1" Text="{l:T 'Centre'}" VerticalAlignment="Center" />
-                                            <TextBox x:Name="StockRoundX" Grid.Row="1" Grid.Column="1" Margin="0,2" />
-                                            <TextBox x:Name="StockRoundY" Grid.Row="1" Grid.Column="3" Margin="0,2" />
-                                            <TextBlock Grid.Row="2" Text="{l:T 'Diameter'}" VerticalAlignment="Center" />
-                                            <TextBox x:Name="StockRoundD" Grid.Row="2" Grid.Column="1" Margin="0,2" />
-                                            <TextBlock Grid.Row="3" Text="{l:T 'Z min/max'}" VerticalAlignment="Center" />
-                                            <TextBox x:Name="StockRoundZMin" Grid.Row="3" Grid.Column="1" Margin="0,2" />
-                                            <TextBox x:Name="StockRoundZMax" Grid.Row="3" Grid.Column="3" Margin="0,2" />
-                                            <TextBlock x:Name="StockRoundBoreText" Grid.Row="4" Text="{l:T 'Hole Ø'}" VerticalAlignment="Center" />
-                                            <TextBox x:Name="StockRoundBore" Grid.Row="4" Grid.Column="1" Margin="0,2" ToolTip="{l:T 'A hole along the axis that is there before the program starts; 0 for a full bar.'}" />
-                                        </Grid>
-                                        <RadioButton x:Name="StockStlRadio" GroupName="stock" Margin="0,8,0,2"
-                                                     ToolTip="{l:T 'In program coordinates; its top, seen from above, is the material.'}">
-                                            <TextBlock TextWrapping="Wrap" Text="{l:T 'From an STL (casting, earlier operation):'}" />
-                                        </RadioButton>
-                                        <DockPanel x:Name="StockStlFields" Margin="20,6,0,0" IsEnabled="{Binding IsChecked, ElementName=StockStlRadio}">
-                                            <Button DockPanel.Dock="Right" Content="{l:T 'Browse…'}" Click="StockStlBrowse_Click" Margin="6,0,0,0" Padding="8,2" />
-                                            <TextBox x:Name="StockStlPath" IsReadOnly="True" />
-                                        </DockPanel>
-                                        <DockPanel x:Name="StockFixtureRow" Margin="0,12,0,0">
-                                            <TextBlock Text="{l:T 'Fixture'}" VerticalAlignment="Center" Width="82" />
-                                            <Button x:Name="FixtureButton" DockPanel.Dock="Right" Content="{l:T 'Vise and clamps…'}" Click="FixtureOpen_Click" Margin="6,0,0,0" Padding="8,2"
-                                                    ToolTip="{l:T 'From a few sizes or an STL; the tool, its shank and its holder are checked against them'}" />
-                                            <TextBlock x:Name="FixtureSummary" FontSize="11" Opacity="0.7" TextWrapping="Wrap" VerticalAlignment="Center" />
-                                        </DockPanel>
-                                        <DockPanel x:Name="StockQualityRow" Margin="0,10,0,0">
-                                            <TextBlock Text="{l:T 'Quality'}" VerticalAlignment="Center" Width="82" />
-                                            <ComboBox x:Name="StockResolution"
-                                                      ToolTip="{l:T 'How fine the stock is cut: the size of its cells. Automatic takes it from the thinnest tool or the wire. Finer shows small details better but takes more memory and time.'}" />
-                                        </DockPanel>
-                                        <DockPanel Margin="0,8,0,0" ToolTip="{l:T 'Lower it to see the path and the tool inside the stock. Applies at once.'}">
-                                            <TextBlock Text="{l:T 'Opacity'}" VerticalAlignment="Center" Width="82" />
-                                            <TextBlock x:Name="StockOpacityText" DockPanel.Dock="Right" Width="38" TextAlignment="Right"
-                                                       VerticalAlignment="Center" Text="100 %" />
-                                            <Slider x:Name="StockOpacitySlider" Minimum="10" Maximum="100" SmallChange="5" LargeChange="10"
-                                                    TickFrequency="5" IsSnapToTickEnabled="True" IsMoveToPointEnabled="True"
-                                                    VerticalAlignment="Center" Value="100" ValueChanged="StockOpacity_Changed" />
-                                        </DockPanel>
-                                        <CheckBox x:Name="StockWriteCheck" Margin="0,10,0,0"
-                                                  ToolTip="{l:T 'Apply puts the values in a CUTSIGHT comment at the top of the program, or changes the one that is there. After that a number can be changed right in the text. Undo in Notepad++ takes it back; without Notepad++ the file itself is changed. Off: the values are kept in the viewer, for every program without such a comment.'}">
-                                            <TextBlock Text="{l:T 'Write it in the program'}" TextWrapping="Wrap" />
-                                        </CheckBox>
-                                        <TextBlock x:Name="StockSetupError" Foreground="#FF6B6B" FontSize="11" TextWrapping="Wrap" Margin="0,6,0,0"
-                                                   Visibility="Collapsed" />
-                                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,10,0,0">
-                                            <Button Content="{l:T 'Auto size'}" Click="StockTakeAuto_Click" Margin="0,0,6,0" Padding="8,3" ToolTip="{l:T 'Fill in the automatic size'}" />
-                                            <Button Content="{l:T 'Apply'}" Style="{DynamicResource AccentButtonStyle}" Click="StockApply_Click" Padding="12,3" IsDefault="True" />
-                                        </StackPanel>
-                                    </StackPanel>
-                                </Border>
-                            </Popup>
-                            <Popup x:Name="FixturePopup" StaysOpen="False" Opened="Fixture_Opened"
-                                   PlacementTarget="{Binding ElementName=StockSetupButton}" Placement="Bottom" AllowsTransparency="True">
-                                <Border Style="{StaticResource BarCard}">
-                                    <local:FixtureCard x:Name="FixtureCard" />
-                                </Border>
-                            </Popup>
 
                 <!-- Hidden, the panel on the right leaves a small button with what is wrong or still to be filled in. -->
                 <Button x:Name="InfoPill" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="10" Visibility="Collapsed" Click="FoldInfo_Click" Cursor="Hand">
@@ -788,6 +671,8 @@
                             <ScrollViewer x:Name="PropertiesPage" VerticalScrollBarVisibility="Auto">
                                 <local:PropertiesCard x:Name="PropertiesCard" />
                             </ScrollViewer>
+                            <!-- What is being set, in place of the properties: see ViewerControl.Side.cs. -->
+                            <ContentControl x:Name="SideHost" Focusable="False" Visibility="Collapsed" />
                             <ScrollViewer x:Name="InfoPage" Visibility="Collapsed" VerticalScrollBarVisibility="Auto">
                                 <StackPanel Margin="0,0,0,4">
                                 <TextBlock x:Name="Summary" Margin="12,4,12,0" TextWrapping="Wrap" FontSize="12" Opacity="0.85" />

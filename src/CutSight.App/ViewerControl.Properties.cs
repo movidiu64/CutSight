@@ -1,8 +1,8 @@
 using System.IO;
 using System.Windows;
-using System.Windows.Threading;
 using CutSight.Core.Analysis;
 using CutSight.Core.Machining;
+using CutSight.Core.Setup;
 using CutSight.Core.Toolpaths;
 
 namespace CutSight.App;
@@ -94,7 +94,7 @@ public partial class ViewerControl
     private string StockSize(StockBox stock)
     {
         var size = stock.Size;
-        return (stock.Shape == StockShape.Cylinder ? $"Ø{L(size.X)} × {L(size.Z)} {UnitName}" : $"{L(size.X)} × {L(size.Y)} × {L(size.Z)} {UnitName}")
+        return (stock.Shape == StockShape.Cylinder ? $"Ø{Shown(size.X)} × {Shown(size.Z)} {UnitName}" : $"{Shown(size.X)} × {Shown(size.Y)} × {Shown(size.Z)} {UnitName}")
             + (StockIsEstimated(_toolpath) ? ", " + T("estimated") : "");
     }
 
@@ -125,8 +125,8 @@ public partial class ViewerControl
         int errors = _steps.Count(s => s.Kind == StepKind.Error), open = OpenSteps().Count(s => s.Kind is not (StepKind.Error or StepKind.Run));
         InfoPillText.Text = errors > 0 ? $"⛔ {errors}" : open > 0 ? $"◇ {open}" : "✓";
         InfoPill.ToolTip = (errors > 0 ? T($"{errors} {errors:error|errors}") : open > 0 ? T($"{open} {open:thing|things} to fill in") : T("Nothing to fill in")) + Environment.NewLine + T("Show the panel (I)");
-        // The messages have the errors in their list, with all the rest.
-        if (Shown() is not { } step || (step.Kind == StepKind.Error && _page == PanelPage.Messages))
+        // The messages have the errors in their list, with all the rest; a page where something is set has its own buttons.
+        if (Shown() is not { } step || (_side != SidePageKind.None && _page == PanelPage.Properties) || (step.Kind == StepKind.Error && _page == PanelPage.Messages))
         {
             NextBox.Visibility = Visibility.Collapsed;
             return;
@@ -215,11 +215,10 @@ public partial class ViewerControl
                 OpenShop(ShopPage.Machines);
                 break;
             case StepKind.Stock:
-                // After the click: otherwise the mouse button going up closes it again.
-                Dispatcher.BeginInvoke(() => StockSetupButton.IsChecked = true, DispatcherPriority.Input);
+                OpenSetup(SetupStep.Stock);
                 break;
             case StepKind.Fixture:
-                FixtureOpen_Click(this, new RoutedEventArgs());
+                OpenSetup(SetupStep.Fixture);
                 break;
             case StepKind.ToolSize when _toolpath.Operations.FirstOrDefault(o => o.Tool == step.Tool) is { } operation:
                 StopSimulation();

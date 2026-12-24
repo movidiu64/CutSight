@@ -79,6 +79,14 @@ public partial class ViewerControl
     /// <summary>Right click or Esc in a tool: first clear what was picked, then leave the tool. False if no tool is on.</summary>
     private bool CancelTool()
     {
+        if (_pull is { } pull)
+        {
+            _pull = null;
+            pull.Handle.Pull(pull.Handle.Start); // back to where it was
+            return true;
+        }
+        if (SetupIsOpen && _setup.StopAdding())
+            return true;
         if (EditCard.IsOpen)
         {
             EditCard.Close();

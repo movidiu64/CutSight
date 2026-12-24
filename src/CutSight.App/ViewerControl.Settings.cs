@@ -71,7 +71,7 @@ public partial class ViewerControl
         FrameworkElement?[] parts =
         [
             Status, SimBar, SectionBar, CommandBar, InfoPanel, OpsPanel, PieceCard, CompareCard, EditCard, _compareMenu, _shop,
-            .. new[] { SettingsPopup, DxfPopup, StockPopup, FixturePopup }.Select(p => p.Child as FrameworkElement),
+            .. new[] { SettingsPopup, DxfPopup }.Select(p => p.Child as FrameworkElement),
             .. new[] { FileMenuButton, EditMenuButton, DisplayMenuButton, ControlMenuButton }.Select(b => b.ContextMenu),
         ];
         foreach (var part in parts)
@@ -119,6 +119,7 @@ public partial class ViewerControl
         _lastOperation = null;
         _facts = default;
         UpdateProperties();
+        _setup.Rebuild();
         UpdateNextStep();
         ShowMessages(); // also in the editor
         View.InvalidateVisual();
