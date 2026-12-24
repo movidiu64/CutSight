@@ -33,6 +33,8 @@ Why a separate process:
 4. The renderer tessellates arcs within a chord tolerance (5 µm) and draws lines; each segment keeps its move index for picking.
 5. A click finds the nearest segment on screen, highlights the moves of that line and sends `goto` to the plugin.
 
+The folder that a CAM program wrote beside the program ([cam-folder.md](cam-folder.md)) is read in the same background step by `CamJob` (Core, `Parts`): its tools go into the options of the interpreter, and what it holds is moved to where the program draws its work offset.
+
 ## Conventions
 
 - Units inside CutSight are millimetres and mm/min; inch programs are converted while reading.

@@ -45,6 +45,7 @@ Order: 3-axis milling first, then wire EDM in 2 and 4 axes, then turning. Small 
 ## F4 – Compare with the part
 
 - ✅ Load the part (STL). Still to do: STEP through an Open CASCADE converter.
+- ✅ Part, stock, fixtures, tools and zero from the [folder of the CAM program](cam-folder.md) (the sim job of CamCraft). Still to do: turned setups, drills by their shape.
 - ✅ Simulated stock against the part from above (Z-map): gouge / in tolerance / material left, with a user tolerance. Still to do: undercuts and side walls.
 
 ## F5 – Wire EDM, 2 axes

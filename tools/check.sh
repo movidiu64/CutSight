@@ -68,7 +68,7 @@ tests() {
 }
 samples() {
   local s
-  for s in samples/*; do
+  for s in samples/*.nc; do
     echo "== $s"
     dotnet run --no-cache tools/inspect.cs -- "$s" --check || return 1
   done

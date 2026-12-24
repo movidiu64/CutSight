@@ -1,0 +1,53 @@
+{
+  "units": "mm",
+  "tools": [
+    {
+      "number": 1,
+      "name": "EM20",
+      "dia_mm": 20.0,
+      "corner_radius_mm": 0.0,
+      "flute_length_mm": 40.0,
+      "stickout_mm": 60.0,
+      "shank_dia_mm": 20.0,
+      "holder": {
+        "name": "Weldon 20",
+        "segments": [
+          {
+            "height_mm": 50.0,
+            "dia_lower_mm": 48.0,
+            "dia_upper_mm": 48.0
+          },
+          {
+            "height_mm": 20.0,
+            "dia_lower_mm": 63.0,
+            "dia_upper_mm": 63.0
+          }
+        ]
+      }
+    },
+    {
+      "number": 2,
+      "name": "EM10",
+      "dia_mm": 10.0,
+      "corner_radius_mm": 0.0,
+      "flute_length_mm": 22.0,
+      "stickout_mm": 35.0,
+      "shank_dia_mm": 10.0,
+      "holder": {
+        "name": "Shrink 10",
+        "segments": [
+          {
+            "height_mm": 40.0,
+            "dia_lower_mm": 24.0,
+            "dia_upper_mm": 32.0
+          },
+          {
+            "height_mm": 25.0,
+            "dia_lower_mm": 63.0,
+            "dia_upper_mm": 63.0
+          }
+        ]
+      }
+    }
+  ]
+}

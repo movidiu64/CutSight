@@ -47,7 +47,7 @@ Lines are counted from 1 and lengths are millimetres, also for inch programs.
 
 - It cannot write a file, nor save one. That stays with you, in Notepad++.
 - It cannot change a program unless you allow it. Then `edit_lines` changes lines in the Notepad++ tab that is in front, and one Undo takes back the whole change. It has to name the old text of the lines too. When that is not what they say, when you typed something meanwhile, when the file is read-only or when Notepad++ is not there, nothing changes and the AI is told why.
-- `open_program` takes only files that are NC programs by their name (`.nc`, `.iso`, `.h`, …, or a number such as `O1001`), on a drive of this computer. `compare` takes `.stl` files too.
+- `open_program` takes only files that are NC programs by their name (`.nc`, `.iso`, `.h`, …, or a number such as `O1001`), on a drive of this computer. `compare` takes `.stl` files too. With the [folder of the CAM program](cam-folder.md) beside the program, `compare` without a path takes its part.
 - Nothing listens on the network. The AI program starts `CutSight.exe --mcp` itself and talks to it directly; that process reaches the window through a named pipe that only programs of the same Windows user can open.
 
 **What it reads leaves the computer if the AI does.** CutSight sends nothing by itself, but an AI program passes messages, lines and pictures on to its service. Leave this off for programs that must not get there.

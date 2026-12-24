@@ -3,6 +3,7 @@
 
 // Reads an NC program the way the viewer does and prints what CutSight makes of it, without the viewer
 // (so also on Linux): the control found, tools, operations, sizes, time, messages and moves, or a picture of the path.
+// The folder NAME.sim that CAM wrote beside it gives its tools and is checked against it.
 //
 //   dotnet run tools/inspect.cs -- program.nc [options]
 //
@@ -24,6 +25,7 @@ using CutSight.Core.Editing;
 using CutSight.Core.Export;
 using CutSight.Core.GCode;
 using CutSight.Core.Geometry;
+using CutSight.Core.Parts;
 using CutSight.Core.Toolpaths;
 
 CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
@@ -84,7 +86,8 @@ if (control is not null)
 
 string text = ProgramFile.Read(File.ReadAllBytes(file)).Text;
 var (dialect, machine) = ControlCatalog.All[id];
-var path = Interpreter.Run(text, new InterpreterOptions
+var cam = CamJob.Beside(Path.GetFullPath(file)) is { } folder ? CamJob.Load(folder) : null;
+var options = new InterpreterOptions
 {
     Dialect = dialect,
     Machine = machine,
@@ -93,7 +96,8 @@ var path = Interpreter.Run(text, new InterpreterOptions
     WireFeedIsAverage = true, // the viewer's setting unless it is changed there
     SubprogramSource = number => Beside([$"O{number:0000}", $"O{number}", $"{number:0000}", $"{number}"]),
     NamedSubprogramSource = name => Beside([name]),
-});
+};
+var path = Interpreter.Run(text, cam?.Apply(options) ?? options);
 
 if (csv == "-" || json == "-")
 {
@@ -117,6 +121,8 @@ foreach (var op in path.Operations)
     Console.WriteLine($"operation    {op.Number}: T{op.Tool} from line {op.StartLine + 1}, feed {op.FeedLength:0.0} mm, rapid {op.RapidLength:0.0} mm");
 
 var messages = check ? ProgramAnalyzer.Analyze(path, text.ReplaceLineEndings("\n").Split('\n')).All : path.Diagnostics;
+if (cam is not null)
+    messages = [.. cam.At(path.WorkPlaces.GetValueOrDefault(cam.WorkCode)).Check(path), .. messages];
 foreach (var same in messages.GroupBy(d => (d.Severity, d.Kind, d.Message)))
     Console.WriteLine($"{same.Key.Severity.ToString().ToLowerInvariant(),-12} line {same.First().Line + 1}{(same.Count() > 1 ? $" and {same.Count() - 1} more" : "")} [{same.Key.Kind}]: {same.Key.Message}");
 

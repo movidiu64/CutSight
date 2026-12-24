@@ -62,8 +62,14 @@ public partial class ViewerControl
         }
         static Visibility Shown(bool shown) => shown ? Visibility.Visible : Visibility.Collapsed;
         // Kept in the viewer, the values of a card do not count while the program has its own.
-        StockFromComment.Visibility = Shown(!writes && _toolpath.Settings?.Stock is not null);
-        FixtureCard.FromProgramText.Visibility = Shown(!writes && FixtureFromProgram);
+        StockFromComment.Visibility = Shown(CamStock is not null || (!writes && _toolpath.Settings?.Stock is not null));
+        StockFromComment.Text = CamStock is not null
+            ? T($"CAM wrote the stock of this program in {Cam!.Name}, and it wins over the settings of the viewer. A block or a round bar applied here goes into the program, as a CUTSIGHT comment.")
+            : T("This program sets its stock in a CUTSIGHT comment, which wins over the choice here. Change or remove the comment to use another one.");
+        FixtureCard.FromProgramText.Visibility = Shown(CamFixture is not null || (!writes && FixtureFromProgram));
+        FixtureCard.FromProgramText.Text = CamFixture is not null
+            ? T($"CAM wrote the fixtures of this program in {Cam!.Name}, and they win over the settings of the viewer. A vise or clamps applied here go into the program, as CUTSIGHT comments, and hold instead of them.")
+            : T("This program sets its fixture in CUTSIGHT comments, which win over what is chosen here.");
         ToolCard.ShowWrites();
     }
 

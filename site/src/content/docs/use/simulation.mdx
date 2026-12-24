@@ -25,6 +25,16 @@ By itself, CutSight takes the blank written in the program (BLK FORM, G30 / G31,
 - **Quality**: how fine the stock is cut. *Automatic* takes it from the thinnest tool.
 - **Apply** writes it [in the program](../../reference/settings-in-comments/), as a comment on top: `(CUTSIGHT STOCK X0 Y0 Z-20 X100 Y80 Z0)`. From then on you only change a number there. The cards of the vise, the tools and the machine do the same, and **Edit → Templates…** keeps all these comments for other programs.
 
+## From CAM, without setting anything
+
+When CAM writes a folder `NAME.sim` beside `NAME.nc`, CutSight takes over what is in it as soon as the program is opened: the part, the stock, the fixtures, the tools with their holders, and the place of the zero on the model. [CamCraft](https://github.com/NeoTech/Camcraft), an open-source CAM program, writes one with `camcraft-cli sim-job NAME.camproj -o NAME.sim`.
+
+- The messages say what was taken over, and **Compare** then compares with the part.
+- `CUTSIGHT` comments of the program win over the folder, and the folder wins over what is set in CutSight for all programs.
+- When the program reaches farther or less far than the paths planned in CAM, a warning says that the two no longer belong together: write both again. A change within the same limits is not seen.
+
+The [samples](https://github.com/movidiu64/CutSight/tree/main/samples) of the project have one: `mill-cam-folder.nc` with its folder. [All that is read from the folder](https://github.com/movidiu64/CutSight/blob/main/docs/cam-folder.md)
+
 ## Tools and holders
 
 The tool is read from the comment at its call, such as `(D10 FLAT END MILL)`. Without one it is taken as Ø10 flat, with a message. The pencil next to an operation opens it in [Tools](../tools/), with its shape and sizes and a drawing.

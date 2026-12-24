@@ -49,6 +49,92 @@ msgstr "este aproape un semicerc, iar cu R centrul nu ar mai fi exact"
 msgid "it runs more than once, with another radius each time"
 msgstr "se execută de mai multe ori, de fiecare dată cu altă rază"
 
+# ---- CamJob.cs
+
+msgid "it has no sim_bundle"
+msgstr "nu are sim_bundle"
+
+msgid "its form is {0}, and CutSight knows {1}"
+msgstr "forma lui este {0}, iar CutSight cunoaște {1}"
+
+msgid "it is not in mm"
+msgstr "nu este în mm"
+
+msgid "it is not in the frame of the setup"
+msgstr "nu este în sistemul de coordonate al prinderii"
+
+msgid "the part"
+msgstr "piesa"
+
+msgid "the stock"
+msgstr "semifabricatul"
+
+msgid "the fixtures"
+msgstr "dispozitivele"
+
+msgid "the tools"
+msgstr "sculele"
+
+msgid "the planned paths"
+msgstr "traseele din CAM"
+
+msgid "{0}: nothing is taken over from this folder: {1}."
+msgstr "{0}: nu se preia nimic din acest folder: {1}."
+
+msgid "{0} is left out: only what is written for a mill is taken over from such a folder."
+msgstr "{0} este lăsat deoparte: dintr-un astfel de folder se preia numai ce este scris pentru freză."
+
+msgid "{0} {1:fixture|fixtures}"
+msgstr "{0} {1:dispozitiv|dispozitive|de dispozitive}"
+
+msgid "From {0}: {1}. The zero of G{2} is at X{3:0.###} Y{4:0.###} Z{5:0.###} mm of the model."
+msgstr "Din {0}: {1}. Originea G{2} este la X{3:0.###} Y{4:0.###} Z{5:0.###} mm pe model."
+
+msgid "{0}: the table of the machine is left out, so nothing is checked against it."
+msgstr "{0}: masa mașinii este lăsată deoparte, deci nu se verifică nimic față de ea."
+
+msgid "{0} is for G{1}, and this program cuts nothing there. Its part, stock and fixtures may stand in the wrong place."
+msgstr "{0} este pentru G{1}, iar programul acesta nu așchiază nimic acolo. Piesa, semifabricatul și dispozitivele din el pot sta în loc greșit."
+
+msgid "{0} does not belong to this program as it is now: it cuts to {1}{2:0.###} here and to {3}{4:0.###} in the folder (mm). One of the two was changed, so the part, the stock and the fixtures may stand in the wrong place. Write both again from CAM."
+msgstr "{0} nu se potrivește cu programul așa cum este acum: aici se așchiază până la {1}{2:0.###}, iar în folder până la {3}{4:0.###} (mm). Unul dintre ele a fost schimbat, deci piesa, semifabricatul și dispozitivele pot sta în loc greșit. Scoate-le din nou pe amândouă din CAM."
+
+msgid "{0}: {1} could not be read: {2}."
+msgstr "{0}: {1} – nu s-a putut citi: {2}."
+
+msgid "it has {0} work offsets instead of one"
+msgstr "are {0} origini de lucru în loc de una"
+
+msgid "its work offset {0} is not one of G54 to G59"
+msgstr "originea lui, {0}, nu este una dintre G54–G59"
+
+msgid "its work offset is not in mm"
+msgstr "originea lui nu este în mm"
+
+msgid "its work offset is turned, which is not taken over yet"
+msgstr "originea lui este rotită, ceea ce nu se preia încă"
+
+msgid "its work offset has no origin"
+msgstr "originea lui nu are coordonate"
+
+msgid "it has no size"
+msgstr "nu are dimensiuni"
+
+msgid "its shape {0} is not known"
+msgstr "forma {0} nu este cunoscută"
+
+msgid "its size cannot be right"
+msgstr "dimensiunile nu pot fi corecte"
+
+msgid "they are not in mm"
+msgstr "nu sunt în mm"
+
+msgid "{0}: T{1} is left out, its diameter is not given."
+msgstr "{0}: T{1} este lăsată deoparte, nu i se dă diametrul."
+
+msgid "{0} is not in the folder"
+msgstr "{0} nu este în folder"
+
 # ---- CharmillesPlanes.cs
 
 msgid "R0: the secondary plane cannot be on the reference plane; left out."
@@ -691,9 +777,6 @@ msgid "U / V in G91: read as the whole distance between the two planes' points, 
 msgstr "U / V în G91: se citesc ca distanța întreagă dintre punctele celor două plane, nu ca increment."
 
 # ---- FixtureCard.xaml
-
-msgid "This program sets its fixture in CUTSIGHT comments, which win over what is chosen here."
-msgstr "Programul își dă dispozitivul în comentarii CUTSIGHT, care au întâietate față de ce alegi aici."
 
 msgid "Drawn with the stock and checked against the tool, shank and holder along every move. Sizes in mm, places in program coordinates."
 msgstr "Se desenează cu semifabricatul și se verifică față de sculă, coadă și suport la fiecare mișcare. Mărimile sunt în mm, pozițiile în coordonatele programului."
@@ -1412,6 +1495,9 @@ msgstr "Semifabricatul automat îl preia."
 msgid "The program does not cut into it: the automatic stock goes around the cuts instead."
 msgstr "Programul nu taie în el: semifabricatul automat se ia în jurul tăierilor."
 
+msgid "T{0} is Ø{1:0.###} mm in the program and Ø{2:0.###} mm in the folder that CAM wrote beside it; the one of the folder is used."
+msgstr "T{0} are Ø{1:0.###} mm în program și Ø{2:0.###} mm în folderul scris de CAM lângă el; se folosește cea din folder."
+
 msgid "The rapids are drawn as {0} runs them, each axis at its own speed. The rapids of X and Z are not both set in Machines: {1}."
 msgstr "Rapidele sunt desenate cum le face {0}, fiecare axă cu viteza ei. Rapidele lui X și Z nu sunt date amândouă în Mașini: {1}."
 
@@ -1906,6 +1992,9 @@ msgstr "Raza {0:0.###} pentru T{1} este luată din {2}{3}."
 
 msgid "CUTSIGHT comment"
 msgstr "comentariul CUTSIGHT"
+
+msgid "folder of the CAM program"
+msgstr "folderul programului CAM"
 
 msgid "tool table"
 msgstr "tabelul de scule"
@@ -4795,6 +4884,18 @@ msgstr "Se verifică…"
 
 # ---- ViewerControl.Comments.cs
 
+msgid "CAM wrote the stock of this program in {0}, and it wins over the settings of the viewer. A block or a round bar applied here goes into the program, as a CUTSIGHT comment."
+msgstr "CAM a scris semifabricatul acestui program în {0}, iar el are prioritate față de setările vizualizatorului. Un bloc sau o bară rotundă aplicate aici se scriu în program, ca un comentariu CUTSIGHT."
+
+msgid "This program sets its stock in a CUTSIGHT comment, which wins over the choice here. Change or remove the comment to use another one."
+msgstr "Acest program își dă semifabricatul într-un comentariu CUTSIGHT, care are prioritate față de alegerea de aici. Schimbă sau șterge comentariul ca să folosești altul."
+
+msgid "CAM wrote the fixtures of this program in {0}, and they win over the settings of the viewer. A vise or clamps applied here go into the program, as CUTSIGHT comments, and hold instead of them."
+msgstr "CAM a scris dispozitivele acestui program în {0}, iar ele au prioritate față de setările vizualizatorului. O menghină sau bridele aplicate aici se scriu în program, în comentarii CUTSIGHT, și sunt valabile în locul lor."
+
+msgid "This program sets its fixture in CUTSIGHT comments, which win over what is chosen here."
+msgstr "Programul își dă dispozitivul în comentarii CUTSIGHT, care au întâietate față de ce alegi aici."
+
 msgid "The program has these settings already."
 msgstr "Programul are deja aceste setări."
 
@@ -4814,6 +4915,12 @@ msgid "Notepad++ is not connected any more. Nothing was changed."
 msgstr "Notepad++ nu mai este conectat. Nu s-a schimbat nimic."
 
 # ---- ViewerControl.Compare.cs
+
+msgid "The part of {0}"
+msgstr "Piesa din {0}"
+
+msgid "The model the program was made from, written by CAM"
+msgstr "Modelul după care s-a făcut programul, scris de CAM"
 
 msgid "Part (STL)…"
 msgstr "Piesă (STL)…"
@@ -4969,6 +5076,9 @@ msgid "Save the changed program"
 msgstr "Salvează programul schimbat"
 
 # ---- ViewerControl.Fixture.cs
+
+msgid "{0} {1:fixture|fixtures} from {2}"
+msgstr "{0} {1:dispozitiv|dispozitive|de dispozitive} din {2}"
 
 msgid "Fixture (STL)"
 msgstr "Dispozitiv (STL)"
@@ -5319,6 +5429,9 @@ msgstr "Scula 0 (nu există schimb de sculă înainte de aceste mișcări)"
 
 msgid "From the program's CUTSIGHT comment: {0}"
 msgstr "Din comentariul CUTSIGHT al programului: {0}"
+
+msgid "From {0}, written by CAM: {1}"
+msgstr "Din {0}, scris de CAM: {1}"
 
 msgid "From the tool table."
 msgstr "Din tabelul de scule."
@@ -5817,9 +5930,6 @@ msgstr "Cu traseul centrului sculei sau al firului"
 msgid "Include rapid moves"
 msgstr "Cu mișcările rapide"
 
-msgid "This program sets its stock in a CUTSIGHT comment, which wins over the choice here. Change or remove the comment to use another one."
-msgstr "Acest program își dă semifabricatul într-un comentariu CUTSIGHT, care are prioritate față de alegerea de aici. Schimbă sau șterge comentariul ca să folosești altul."
-
 msgid "The blank in this program is far larger than what it cuts, so the stock goes around the cuts. On: the blank as written, for this file."
 msgstr "Semifabricatul din acest program este mult mai mare decât ce taie, așa că se ia în jurul tăierilor. Bifat: semifabricatul cum este scris, pentru acest fișier."
 
@@ -6104,6 +6214,9 @@ msgstr "T{0}: materialul trece cu {1:0.##} mm peste tăiș, coada sculei freacă
 msgid "T{0}: the holder hits the material, {1:0.##} mm deep{2}."
 msgstr "T{0}: suportul lovește materialul, {1:0.##} mm adâncime{2}."
 
+msgid "Auto: the stock from {0}, which CAM wrote beside the program"
+msgstr "Automat: semifabricatul din {0}, scris de CAM lângă program"
+
 msgid "Auto: a bar a little larger than what is cut, estimated from the program"
 msgstr "Automat: o bară puțin mai mare decât ce se taie, estimată din program"
 
@@ -6149,6 +6262,9 @@ msgstr "Diametrul trebuie să fie mai mare decât 0, iar Z max mai mare decât Z
 msgid "The diameter must be above 0 and larger than the hole, and Z max above Z min."
 msgstr "Diametrul trebuie să fie peste 0 și mai mare decât gaura, iar Z max mai mare decât Z min."
 
+msgid "The stock of {0} is used, and an STL cannot be written into the program. Take the folder away to use another STL."
+msgstr "Se folosește semifabricatul din {0}, iar un STL nu se poate scrie în program. Mută folderul de lângă program ca să folosești alt STL."
+
 msgid "Choose an STL file that can be read (Browse…)."
 msgstr "Alege un fișier STL care poate fi citit (Alege…)."
 
@@ -6163,6 +6279,9 @@ msgstr "Fir · {0} {1:registru de corecție|registre de corecție|de registre de
 
 msgid "Path at or above stock top Z{0} {1}. No material removed."
 msgstr "Traseul este la nivelul de sus al semifabricatului, Z{0} {1}, sau peste el. Nu se îndepărtează material."
+
+msgid "from {0}"
+msgstr "din {0}"
 
 msgid "STL {0}"
 msgstr "STL {0}"

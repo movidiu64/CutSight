@@ -34,6 +34,8 @@ public partial class ViewerControl
                 await viewer.TrySwitching(Path.GetDirectoryName(Path.GetFullPath(file))!);
             if (file is not null)
                 await viewer.TryComments(file, folder);
+            if (Core.Parts.CamJob.Beside(file) is not null)
+                await viewer.TryCamFolder(file!, folder);
             window.Close();
             await viewer.DisposeAsync();
             result = 0;
@@ -217,6 +219,89 @@ public partial class ViewerControl
             if (_path != program || OperationsList.Items.Count != _toolpath.Operations.Count || _currentOperation >= _toolpath.Operations.Count
                 || Math.Abs(TimeSlider.Value - (_simActive ? _simTime : 0)) > 1e-3) // the bar as the clock says
                 throw new InvalidOperationException($"{Path.GetFileName(program)} is not shown after the program before it");
+        }
+    }
+
+    /// <summary>
+    /// A program with the folder of its CAM program beside it: what is taken over, over settings of the viewer that say something else, what a
+    /// comment does to it, and that nothing of it is left at the next program.
+    /// </summary>
+    private async Task TryCamFolder(string file, string folder)
+    {
+        void Check(bool good, string what)
+        {
+            if (!good)
+                throw new InvalidOperationException("the CAM folder: " + what + Environment.NewLine + string.Join(Environment.NewLine, AllMessages().Select(m => m.Message)));
+        }
+
+        string copy = Path.Combine(folder, Path.GetFileName(file)), beside = Core.Parts.CamJob.Beside(file)!, copied = Path.ChangeExtension(copy, ".sim");
+        foreach (string source in Directory.GetFiles(beside, "*", SearchOption.AllDirectories))
+        {
+            string target = Path.Combine(copied, Path.GetRelativePath(beside, source));
+            Directory.CreateDirectory(Path.GetDirectoryName(target)!);
+            File.Copy(source, target, overwrite: true);
+        }
+        File.Copy(file, copy, overwrite: true);
+        (_settings.StockManual, _settings.StockRound, _settings.StockFromStl, _settings.StockMin, _settings.StockMax) = (true, false, false, [0, 0, -5], [10, 10, 0]);
+        OpenProgram(copy);
+        await Read();
+        Check(Cam is { Part: not null, Stock: not null, Fixtures: > 0 } && _stock == Cam.Stock && ReferenceEquals(_fixture, Cam.Fixture) && ReferenceEquals(_part, Cam.Part), "it is not taken over");
+        Check(CompareButton.IsChecked != true && !AllMessages().Any(m => m.Severity != Core.GCode.DiagnosticSeverity.Info), "something is wrong with it");
+        Check(Cam!.Tools.All(t => _toolpath.Tools[t.Key].Holder == t.Value.Holder && InCam(t.Key)), "its tools are not used");
+        using (var json = System.Text.Json.JsonDocument.Parse("{}"))
+        {
+            var answer = await RunTool(new RemoteRequest(ViewerTools.Compare, json.RootElement.Clone()));
+            Check(!answer.Failed && CompareButton.IsChecked == true, "it is not compared with: " + answer.Text);
+            await File.WriteAllTextAsync(Path.Combine(folder, "compare.txt"), answer.Text);
+        }
+        await Picture(this, "viewer-cam");
+        await Picture(CompareCard, "card-compare-cam");
+        foreach (var (name, popup) in new[] { ("stock", StockPopup), ("fixture", FixturePopup) })
+        {
+            popup.IsOpen = true;
+            await Picture((FrameworkElement)popup.Child, $"card-{name}-cam");
+            popup.IsOpen = false;
+        }
+        OpenCompareMenu(CompareButton);
+        await Picture(_compareMenu, "menu-compare-cam");
+        _compareMenu.IsOpen = false;
+        OpenShop(ShopPage.Tools, Cam.Tools.Keys.Max());
+        await Picture(_shop, "card-tools-cam");
+        _shopWindow?.Close();
+
+        // Another stock typed in goes into the program, whose comment wins; the rest of the folder stays.
+        bool writes = _settings.WriteInProgram;
+        _settings.WriteInProgram = false;
+        StockPopup.IsOpen = true;
+        await Task.Delay(300);
+        Check(StockAutoRadio.IsChecked == true, "the stock is not shown as its own");
+        StockManualRadio.IsChecked = true;
+        FillStockFields(new StockBox(Cam.Stock!.Min, Cam.Stock.Max + new Vec3(0, 0, 1)));
+        StockApply_Click(this, new RoutedEventArgs());
+        await Read();
+        Check(_toolpath.Settings?.Stock is not null && CamStock is null && _stock?.Max.Z == Cam.Stock.Max.Z + 1 && _settings.StockMax is [10, 10, 0], "a stock typed in did not go into the program");
+        Check(CompareButton.IsChecked == true && ReferenceEquals(_part, Cam.Part) && CamFixture is not null, "the rest of it is gone after a change");
+        _settings.WriteInProgram = writes;
+
+        string alone = Path.Combine(folder, "alone.nc");
+        File.Copy(file, alone, overwrite: true);
+        OpenProgram(alone);
+        await Read();
+        Check(Cam is null && _part is null && CompareButton.IsChecked != true && StockIsManual && _fixture is null, "something of it is left at the next program");
+        _settings.StockManual = false;
+
+        async Task Read()
+        {
+            await Task.Delay(200);
+            for (int i = 0; i < 100 && (_parseCancel is not null || StockIsPending); i++)
+                await Task.Delay(100);
+        }
+
+        async Task Picture(FrameworkElement what, string name)
+        {
+            await Task.Delay(300);
+            what.UpdateLayout();
+            await File.WriteAllBytesAsync(Path.Combine(folder, name + ".png"), Png(PictureOf(what)));
         }
     }
 

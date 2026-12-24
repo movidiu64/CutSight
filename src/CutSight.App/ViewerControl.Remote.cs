@@ -347,9 +347,21 @@ public partial class ViewerControl
         {
             var box = Box(stock.Min, stock.Max);
             box["shape"] = stock.Shape.ToString().ToLowerInvariant();
-            box["from"] = StockIsManual ? "set by the person" : Core.Machining.StockBox.FromProgram(_toolpath) is null || StockIsFitted ? "estimated from the path" : "the program";
+            box["from"] = StockIsManual ? "set by the person" : CamStock is not null ? "the folder of the CAM program" : Core.Machining.StockBox.FromProgram(_toolpath) is null || StockIsFitted ? "estimated from the path" : "the program";
             box["shown"] = StockCheck.IsChecked == true;
             status["stockMm"] = box;
+        }
+        if (Cam is { } cam)
+        {
+            status["cam"] = new JsonObject
+            {
+                ["folder"] = cam.Folder,
+                ["part"] = cam.Part is null ? null : "compare without a path compares with it",
+                ["fixtures"] = cam.Fixtures,
+                ["tools"] = new JsonArray([.. cam.Tools.Keys.Order().Select(t => JsonValue.Create(t))]),
+                ["workOffset"] = $"G{cam.WorkCode}",
+                ["zeroInModelMm"] = Point(cam.Origin),
+            };
         }
         status["simulation"] = SimulationForTool();
         return status;
@@ -381,7 +393,7 @@ public partial class ViewerControl
         };
     }
 
-    private IEnumerable<Diagnostic> AllMessages() => _toolpath.Diagnostics.Concat(_stockMessages).Concat(_fixtureMessages);
+    private IEnumerable<Diagnostic> AllMessages() => _toolpath.Diagnostics.Concat(_camRead?.Messages ?? []).Concat(_stockMessages).Concat(_fixtureMessages);
 
     private RemoteAnswer MessagesForTool(RemoteRequest request)
     {
