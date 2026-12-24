@@ -38,7 +38,7 @@ public partial class RandomProgramTests
         private readonly double _groove, _grooveFloor;
         private readonly double _body, _bodyEnd, _bodySlope;
         private readonly double _drill, _drillEnd, _bore, _boreEnd, _boreSlope;
-        private readonly int _threadCuts;
+        private readonly int _threadCuts, _moreCuts; // for Haas the least cut is a setting (99): with it there are fewer
 
         public string Program => _text.ToString();
 
@@ -111,7 +111,7 @@ public partial class RandomProgramTests
             else if (haas)
             {
                 Line($"G76 {X(root, _body + 1.5)} {Z(-seatEnd, _threadStart)} K{N(_height)} D{N(first)} A{_angle:0}{cone} F{N(_lead)}");
-                _threadCuts = Cuts(_height, first, 0);
+                (_threadCuts, _moreCuts) = (Cuts(_height, first, 0.0254), Cuts(_height, first, 0) + 1);
             }
             else
             {
@@ -189,7 +189,7 @@ public partial class RandomProgramTests
 
             var cuts = path.Moves.Where(m => m.Turning is { IsThread: true } && Math.Abs(m.End.Z - m.Start.Z) > 5).ToList();
             // Haas has a finishing cut of its own in a setting; without its size it may be drawn once more at the full depth.
-            if (cuts.Count != _threadCuts && !(_haas && cuts.Count == _threadCuts + 1))
+            if (cuts.Count != _threadCuts && !(_haas && cuts.Count > _threadCuts && cuts.Count <= _moreCuts))
                 return $"{cuts.Count} cuts of the thread instead of {_threadCuts}";
             double lean = Math.Tan(_angle / 2 * Math.PI / 180);
             foreach (var cut in cuts)
