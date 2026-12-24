@@ -158,6 +158,37 @@
         <!-- Cube outline for the view buttons; each view fills one face. -->
         <Geometry x:Key="CubeOutline">M8,1 L15,4.5 L15,11.5 L8,15 L1,11.5 L1,4.5 Z M1,4.5 L8,8 L15,4.5 M8,8 L8,15</Geometry>
         <!-- The tabs of the panel on the right: small chips. -->
+        <!-- The box of the next step: blue, or red for an error. -->
+        <SolidColorBrush x:Key="NextFill" Color="#264FC3F7" />
+        <SolidColorBrush x:Key="NextEdge" Color="#664FC3F7" />
+        <SolidColorBrush x:Key="ErrorFill" Color="#26FF6B6B" />
+        <SolidColorBrush x:Key="ErrorEdge" Color="#99FF6B6B" />
+        <!-- The tabs of the panel on the right, underlined; PanelTab is a chip inside a page. -->
+        <Style x:Key="SideTab" TargetType="RadioButton">
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Foreground" Value="#F2F2F2" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="RadioButton">
+                        <Border x:Name="Frame" Background="Transparent" BorderBrush="Transparent" BorderThickness="0,0,0,2" Padding="7,4,7,5">
+                            <ContentPresenter x:Name="Text" TextElement.FontSize="12" Opacity="0.7" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Text" Property="Opacity" Value="1" />
+                            </Trigger>
+                            <Trigger Property="IsKeyboardFocused" Value="True">
+                                <Setter TargetName="Frame" Property="Background" Value="#26FFFFFF" />
+                            </Trigger>
+                            <Trigger Property="IsChecked" Value="True">
+                                <Setter TargetName="Text" Property="Opacity" Value="1" />
+                                <Setter TargetName="Frame" Property="BorderBrush" Value="#4FC3F7" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
         <Style x:Key="PanelTab" TargetType="RadioButton">
             <Setter Property="Margin" Value="0,0,4,2" />
             <Setter Property="Cursor" Value="Hand" />
@@ -698,9 +729,30 @@
                                 </Border>
                             </Popup>
 
-                <!-- Information floats over the view, top right, half transparent; it can be folded to a small pill. -->
-                <!-- The panel on the right shows what you are doing: the program, its messages, measuring, the wire.
-                     The tabs go back to the others. -->
+                <!-- Hidden, the panel on the right leaves a small button with what is wrong or still to be filled in. -->
+                <Button x:Name="InfoPill" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="10" Visibility="Collapsed" Click="FoldInfo_Click" Cursor="Hand">
+                    <Button.Template>
+                        <ControlTemplate TargetType="Button">
+                            <Border x:Name="Frame" CornerRadius="8" Background="#D9181C24" BorderBrush="#40FFFFFF" BorderThickness="1" Padding="10,7">
+                                <ContentPresenter />
+                            </Border>
+                            <ControlTemplate.Triggers>
+                                <Trigger Property="IsMouseOver" Value="True">
+                                    <Setter TargetName="Frame" Property="Background" Value="#F2303743" />
+                                </Trigger>
+                                <Trigger Property="IsKeyboardFocused" Value="True">
+                                    <Setter TargetName="Frame" Property="BorderBrush" Value="#4FC3F7" />
+                                </Trigger>
+                            </ControlTemplate.Triggers>
+                        </ControlTemplate>
+                    </Button.Template>
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Text="&#xE76B;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="10" VerticalAlignment="Center" Margin="0,0,7,0" />
+                        <TextBlock x:Name="InfoPillText" FontSize="12" />
+                    </StackPanel>
+                </Button>
+                <!-- The panel on the right floats over the view and follows what you do: the operation that is chosen, the program, its messages,
+                     measuring, the wire. Under every page stands the next step. -->
                 <Border x:Name="InfoPanel" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="10"
                         Width="320" CornerRadius="8" Background="#D9181C24" BorderBrush="#40FFFFFF" BorderThickness="1"
                         Padding="0,0,0,6">
@@ -709,6 +761,7 @@
                             <RowDefinition Height="Auto" />
                             <RowDefinition Height="Auto" />
                             <RowDefinition Height="*" />
+                            <RowDefinition Height="Auto" />
                         </Grid.RowDefinitions>
                         <DockPanel Margin="12,6,4,0">
                             <Button x:Name="FoldButton" DockPanel.Dock="Right" Content="&#xE76C;" Click="FoldInfo_Click"
@@ -717,18 +770,25 @@
                             <TextBlock x:Name="FileTitle" Text="{l:T 'No program'}" FontSize="14" FontWeight="SemiBold"
                                        VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
                         </DockPanel>
-                        <WrapPanel Grid.Row="1" Margin="10,6,8,4">
-                            <RadioButton x:Name="InfoTab" Style="{StaticResource PanelTab}" GroupName="PanelPage" Tag="Info"
-                                         Content="{l:T 'Program'}" IsChecked="True" Click="PanelTab_Click" />
-                            <RadioButton x:Name="MessagesTab" Style="{StaticResource PanelTab}" GroupName="PanelPage" Tag="Messages"
-                                         Content="{l:T 'Messages'}" Click="PanelTab_Click" />
-                            <RadioButton x:Name="MeasureTab" Style="{StaticResource PanelTab}" GroupName="PanelPage" Tag="Measure"
-                                         Content="{l:T 'Measure'}" Click="PanelTab_Click" Visibility="Collapsed" />
-                            <RadioButton x:Name="WireTab" Style="{StaticResource PanelTab}" GroupName="PanelPage" Tag="Wire"
-                                         Content="{l:T 'Wire'}" Click="PanelTab_Click" Visibility="Collapsed" />
-                        </WrapPanel>
+                        <Border Grid.Row="1" BorderBrush="#24FFFFFF" BorderThickness="0,0,0,1" Margin="0,2,0,6" Padding="5,0">
+                            <WrapPanel Margin="0,0,0,-1">
+                                <RadioButton x:Name="PropertiesTab" Style="{StaticResource SideTab}" GroupName="PanelPage" Tag="Properties"
+                                             Content="{l:T 'Properties'}" IsChecked="True" Click="PanelTab_Click" />
+                                <RadioButton x:Name="InfoTab" Style="{StaticResource SideTab}" GroupName="PanelPage" Tag="Info"
+                                             Content="{l:T 'Program'}" Click="PanelTab_Click" />
+                                <RadioButton x:Name="MessagesTab" Style="{StaticResource SideTab}" GroupName="PanelPage" Tag="Messages"
+                                             Content="{l:T 'Messages'}" Click="PanelTab_Click" />
+                                <RadioButton x:Name="MeasureTab" Style="{StaticResource SideTab}" GroupName="PanelPage" Tag="Measure"
+                                             Content="{l:T 'Measure'}" Click="PanelTab_Click" />
+                                <RadioButton x:Name="WireTab" Style="{StaticResource SideTab}" GroupName="PanelPage" Tag="Wire"
+                                             Content="{l:T 'Wire'}" Click="PanelTab_Click" Visibility="Collapsed" />
+                            </WrapPanel>
+                        </Border>
                         <Grid Grid.Row="2">
-                            <ScrollViewer x:Name="InfoPage" VerticalScrollBarVisibility="Auto">
+                            <ScrollViewer x:Name="PropertiesPage" VerticalScrollBarVisibility="Auto">
+                                <local:PropertiesCard x:Name="PropertiesCard" />
+                            </ScrollViewer>
+                            <ScrollViewer x:Name="InfoPage" Visibility="Collapsed" VerticalScrollBarVisibility="Auto">
                                 <StackPanel Margin="0,0,0,4">
                                 <TextBlock x:Name="Summary" Margin="12,4,12,0" TextWrapping="Wrap" FontSize="12" Opacity="0.85" />
                                 <ItemsControl x:Name="LegendList" Margin="12,8,8,0">
@@ -1034,6 +1094,19 @@
                                 </ListView>
                             </Grid>
                         </Grid>
+                        <!-- One thing at a time: what is wrong, or what is not known yet, and the button that goes there. -->
+                        <Border x:Name="NextBox" Grid.Row="3" Visibility="Collapsed" CornerRadius="6" BorderThickness="1" Margin="8,4,8,2" Padding="10,8">
+                            <StackPanel>
+                                <TextBlock x:Name="NextCaption" FontSize="10.5" FontWeight="SemiBold" Opacity="0.85" />
+                                <TextBlock x:Name="NextText" FontSize="12" TextWrapping="Wrap" MaxHeight="68" TextTrimming="CharacterEllipsis" Margin="0,2,0,0"
+                                           ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}" />
+                                <TextBlock x:Name="NextCode" FontFamily="Consolas" FontSize="12" Background="#66000000" Padding="7,3" Margin="0,5,0,0" TextTrimming="CharacterEllipsis" />
+                                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,7,0,0">
+                                    <Button x:Name="NextOther" Click="NextOther_Click" FontSize="12" Padding="10,3" Margin="0,0,6,0" />
+                                    <Button x:Name="NextButton" Style="{DynamicResource AccentButtonStyle}" Click="Next_Click" FontSize="12" Padding="12,3" />
+                                </StackPanel>
+                            </StackPanel>
+                        </Border>
                     </Grid>
                 </Border>
 

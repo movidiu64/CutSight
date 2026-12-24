@@ -2744,6 +2744,118 @@ msgstr "Expresia se termină prea devreme."
 msgid "Unexpected '{0}' in an expression."
 msgstr "'{0}' neașteptat într-o expresie."
 
+# ---- NextStep.cs
+
+msgid "The program does not say which tool it runs with: one is assumed."
+msgstr "Programul nu spune cu ce sculă lucrează: una este presupusă."
+
+msgid "T{0}: the program does not say what it is, so it is assumed."
+msgstr "T{0}: programul nu spune ce sculă este, așa că este presupusă."
+
+msgid "The stock is estimated from the program: give the real one."
+msgstr "Semifabricatul este estimat din program: dă-l pe cel real."
+
+msgid "Give the chuck, so that the tools are checked against its jaws."
+msgstr "Dă universalul, ca sculele să fie verificate față de bacurile lui."
+
+msgid "Show how the part is held, so that the tools are checked against it."
+msgstr "Arată cum e prinsă piesa, ca sculele să fie verificate față de prindere."
+
+msgid "Choose the machine, so that travel and speeds are checked."
+msgstr "Alege mașina, ca să fie verificate cursele și turațiile."
+
+msgid "T{0}: give what is missing of its size, so that its shank and its holder are checked."
+msgstr "T{0}: dă dimensiunile care lipsesc, ca să fie verificate coada și portscula."
+
+msgid "Ready: run the program."
+msgstr "Gata: rulează programul."
+
+# ---- OperationFacts.cs
+
+msgid "Wire"
+msgstr "Fir"
+
+msgid "Ø{0}"
+msgstr "Ø{0}"
+
+msgid "Offset"
+msgstr "Corecție"
+
+msgid "Insert"
+msgstr "Plăcuța"
+
+msgid "Cuts with"
+msgstr "Taie cu"
+
+msgid "Tool holder"
+msgstr "Portsculă"
+
+msgid "Bar"
+msgstr "Bară"
+
+msgid "Shank"
+msgstr "Coadă"
+
+msgid "Stands out"
+msgstr "Iese din portsculă"
+
+msgid "Tip direction"
+msgstr "Direcția vârfului"
+
+msgid "Ø{0} {1} R{2}"
+msgstr ""
+
+msgid "Ø{0} {1} {2:0.#}°"
+msgstr ""
+
+msgid "Ø{0} {1}"
+msgstr ""
+
+msgid "Tool"
+msgstr "Sculă"
+
+msgid "Flute length"
+msgstr "Lungimea tăișului"
+
+msgid "Feed"
+msgstr "Avans"
+
+msgid "F{0} {1}"
+msgstr "F{0} {1}"
+
+msgid "Speed"
+msgstr "Turație"
+
+msgid "G96 S{0} {1}"
+msgstr "G96 S{0} {1}"
+
+msgid "At most"
+msgstr "Cel mult"
+
+msgid "S{0:0} rpm"
+msgstr "S{0:0} rot/min"
+
+msgid "not limited (G50 S)"
+msgstr "nelimitată (G50 S)"
+
+msgid "not given (S)"
+msgstr "nu este dată (S)"
+
+msgid "S{0} rpm"
+msgstr "S{0} rot/min"
+
+msgid "Lead"
+msgstr "Pas"
+
+msgid "Furthest Z"
+msgstr "Z cel mai departe"
+
+msgid "Lowest Z"
+msgstr "Z cel mai jos"
+
+msgid "Z{0:0.####}"
+msgstr "Z{0:0.####}"
+
 # ---- OriginShift.cs
 
 msgid "The distances are all 0: there is nothing to shift."
@@ -3728,6 +3840,91 @@ msgstr "Din comentariul {0}: {1}."
 msgid "{0} comment \"{1}\" is not read: {2}."
 msgstr "Comentariul {0} „{1}” nu se citește: {2}."
 
+# ---- PropertiesCard.xaml
+
+msgid "Setup"
+msgstr "Pregătire"
+
+msgid "Click an operation, or a move or a surface in the view, to see its tool and how it cuts."
+msgstr "Clic pe o operație, sau pe o mișcare ori o suprafață din vedere, ca să vezi scula și cum taie."
+
+msgid "Whole program"
+msgstr "Tot programul"
+
+msgid "What the program runs on: machine, stock, clamping"
+msgstr "Pe ce rulează programul: mașină, semifabricat, prindere"
+
+msgid "Needed to check the shank and the holder:"
+msgstr "Pentru verificarea cozii și a portsculei:"
+
+msgid "Operation"
+msgstr "Operație"
+
+msgid "Run from here"
+msgstr "Rulează de aici"
+
+msgid "Leaves only the path of this operation in the view"
+msgstr "Lasă în vedere doar traseul acestei operații"
+
+msgid "Goes to its first line, also in Notepad++"
+msgstr "Merge la prima ei linie, și în Notepad++"
+
+# ---- PropertiesCard.xaml.cs
+
+msgid "Machine setup"
+msgstr "Setări mașină"
+
+msgid "Set the tool"
+msgstr "Dă scula"
+
+msgid "Change the tool"
+msgstr "Schimbă scula"
+
+msgid "Show all"
+msgstr "Arată tot"
+
+msgid "Only this one"
+msgstr "Doar aceasta"
+
+msgid "{0}: write a number above 0."
+msgstr "{0}: scrie un număr mai mare ca 0."
+
+msgid "Write at least one size."
+msgstr "Scrie cel puțin o dimensiune."
+
+msgid "{0} (assumed)"
+msgstr "{0} (presupus)"
+
+msgid "The program does not say it."
+msgstr "Programul nu spune."
+
+msgid "Bar (SH)"
+msgstr "Bară (SH)"
+
+msgid "Shank (SH)"
+msgstr "Coadă (SH)"
+
+msgid "Stands out (SO)"
+msgstr "Cât iese (SO)"
+
+msgid "Flute length (FL)"
+msgstr "Lungime tăiș (FL)"
+
+msgid "The side of the square shank, or the diameter of the boring bar"
+msgstr "Latura cozii pătrate sau diametrul barei de alezat"
+
+msgid "How far the tool stands out of its holder"
+msgstr "Cât iese scula din portsculă"
+
+msgid "How long the cutting edges are"
+msgstr "Cât de lungi sunt tăișurile"
+
+msgid "Click to change it"
+msgstr "Clic ca să schimbi"
+
+msgid "Click to give it"
+msgstr "Clic ca să completezi"
+
 # ---- Renumber.cs
 
 msgid "The first number cannot be negative, and the step must be at least 1."
@@ -3827,9 +4024,6 @@ msgstr "Compensarea razei (G41 / G42)"
 msgid "Tools"
 msgstr "Scule"
 
-msgid "Tool"
-msgstr "Sculă"
-
 msgid "Comment"
 msgstr "Comentariu"
 
@@ -3838,9 +4032,6 @@ msgstr "Rază"
 
 msgid "Tip"
 msgstr "Vârf"
-
-msgid "Shank"
-msgstr "Coadă"
 
 msgid "Stick-out"
 msgstr "Ieșire"
@@ -3927,9 +4118,6 @@ msgstr "Comandă"
 
 msgid "Units"
 msgstr "Unități"
-
-msgid "Wire"
-msgstr "Fir"
 
 msgid "Heights"
 msgstr "Înălțimi"
@@ -4050,9 +4238,6 @@ msgstr "Trecere"
 
 msgid "Register"
 msgstr "Registru"
-
-msgid "Offset"
-msgstr "Corecție"
 
 msgid "Condition"
 msgstr "Condiție"
@@ -4314,14 +4499,8 @@ msgstr "Unghiul filetului °"
 msgid "Nose radius"
 msgstr "Raza la vârf"
 
-msgid "Flute length"
-msgstr "Lungimea tăișului"
-
 msgid "0 = 2.5 × diameter; for a drill the usual length of its size (DIN 338 / 345)"
 msgstr "0 = 2.5 × diametrul; la burghiu, lungimea obișnuită pentru mărimea lui (DIN 338 / 345)"
-
-msgid "Tool holder"
-msgstr "Portsculă"
 
 msgid "The letter of the style in the code of the holder, and the angle that it gives the edge (ISO 5608). Only those in which this insert can cut"
 msgstr "Litera tipului din codul suportului și unghiul la care ține muchia (ISO 5608). Numai cele în care plăcuța aceasta poate tăia"
@@ -4435,9 +4614,6 @@ msgstr "Rază la colț"
 
 msgid "Spot, chamfer"
 msgstr "Centruit, teșit"
-
-msgid "Insert"
-msgstr "Plăcuța"
 
 msgid "By its angle"
 msgstr "După unghi"
@@ -5347,6 +5523,77 @@ msgstr "Alege al doilea punct, linie sau arc ca să măsori între ele (⊥ se p
 msgid "Click again to start a new measurement. Right click or Esc clears."
 msgstr "Clic din nou pentru altă măsurătoare. Clic dreapta sau Esc șterge."
 
+# ---- ViewerControl.Properties.cs
+
+msgid "not chosen"
+msgstr "nealeasă"
+
+msgid "not given"
+msgstr "nu este dată"
+
+msgid "{0}, all their sizes are given"
+msgstr "{0}, cu toate dimensiunile date"
+
+msgid "{0}, sizes missing for {1}"
+msgstr "{0}, lipsesc dimensiuni la {1}"
+
+msgid "estimated"
+msgstr "estimat"
+
+msgid "{0} {1:error|errors}"
+msgstr "{0} {1:eroare|erori|de erori}"
+
+msgid "{0} {1:thing|things} to fill in"
+msgstr "{0} {1:lucru|lucruri|de lucruri} de completat"
+
+msgid "Nothing to fill in"
+msgstr "Nimic de completat"
+
+msgid "Show the panel (I)"
+msgstr "Arată panoul (I)"
+
+msgid "NEXT STEP"
+msgstr "PASUL URMĂTOR"
+
+msgid "ERROR · line {0}"
+msgstr "EROARE · linia {0}"
+
+msgid "ERROR {0} OF {1} · line {2}"
+msgstr "EROAREA {0} DIN {1} · linia {2}"
+
+msgid "Go to the line"
+msgstr "Mergi la linie"
+
+msgid "Stock…"
+msgstr "Semifabricat…"
+
+msgid "Chuck…"
+msgstr "Universal…"
+
+msgid "Vise and clamps…"
+msgstr "Menghină și bride…"
+
+msgid "Choose…"
+msgstr "Alege…"
+
+msgid "Fill in"
+msgstr "Completează"
+
+msgid "Run"
+msgstr "Rulează"
+
+msgid "Next"
+msgstr "Următoarea"
+
+msgid "Later"
+msgstr "Mai târziu"
+
+msgid "The next error (F8)"
+msgstr "Eroarea următoare (F8)"
+
+msgid "Puts this step aside, for this program"
+msgstr "Lasă pasul deoparte, pentru acest program"
+
 # ---- ViewerControl.Remote.cs
 
 msgid "Copied. Paste it in the MCP settings of the AI program, then start that program again."
@@ -5449,9 +5696,6 @@ msgstr "Fișa de reglaj nu a putut fi salvată. {0}"
 
 msgid "Machines"
 msgstr "Mașini"
-
-msgid "Machine setup"
-msgstr "Setări mașină"
 
 # ---- ViewerControl.StockMeasure.cs
 
@@ -6082,6 +6326,9 @@ msgstr "Ascunde informațiile (I)"
 msgid "No program"
 msgstr "Niciun program"
 
+msgid "Properties"
+msgstr "Proprietăți"
+
 msgid "Check the current program and group messages by kind"
 msgstr "Verifică programul curent și grupează mesajele după fel"
 
@@ -6320,9 +6567,6 @@ msgstr "Automat: semifabricatul din program (BLK FORM, G30 / G31, G99), altfel �
 
 msgid "Chuck and tailstock…"
 msgstr "Universal și păpușă…"
-
-msgid "Vise and clamps…"
-msgstr "Menghină și bride…"
 
 msgid "The whole blank of the program ({0} × {1} × {2} {3})"
 msgstr "Tot semifabricatul din program ({0} × {1} × {2} {3})"

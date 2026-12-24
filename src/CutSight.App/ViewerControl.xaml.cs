@@ -84,6 +84,7 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
         SetUpSettings();
         SetUpMachines();
         SetUpTools();
+        SetUpProperties();
         SetUpShop();
         SetUpFixture();
         SetUpComments();
@@ -179,7 +180,7 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
         double leftTop = barBottom;
         double rightTop = barRight > Body.ActualWidth - InfoPanel.Width * scale - 20 ? barBottom : 10;
         OpsPanel.Margin = new Thickness(10, leftTop, 10, 10);
-        InfoPanel.Margin = new Thickness(10, rightTop, 10, 10);
+        InfoPanel.Margin = InfoPill.Margin = new Thickness(10, rightTop, 10, 10);
         double room = Body.ActualHeight - Math.Max(leftTop, rightTop) - 10;
         OpsPanel.MaxHeight = Math.Max(80, room / scale);
         // The cube stays free under the panel, unless too little is left to read.
@@ -236,10 +237,14 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
         }
         if (index == _currentOperation && !force)
             return;
+        // A line picked in the view or in the editor shows its operation; a program that is read again or that runs leaves the whole program where it is.
+        if (index >= 0 && !force && !_playing)
+            _wholeProgram = false;
         _currentOperation = index;
         OperationsList.SelectedIndex = index;
         if (index >= 0)
             OperationsList.ScrollIntoView(OperationsList.SelectedItem);
+        UpdateProperties();
         PublishOperation();
     }
 
@@ -278,6 +283,7 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
         if (row.Operation.FirstMove >= 0)
             JumpTo(_timeline.StartOf(row.Operation.FirstMove));
         HighlightLine(row.Operation.StartLine, fromEditor: false);
+        ShowOperation();
         ViewHost.Focus();
     }
 
@@ -335,7 +341,6 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
         bool on = MeasureButton.IsChecked == true; // the pieces taken out stay out: what is left gets measured
         if (on)
             PieceButton.IsChecked = false;
-        MeasureTab.Visibility = on ? Visibility.Visible : Visibility.Collapsed;
         if (on)
             OpenToolPage(PanelPage.Measure);
         else
@@ -668,6 +673,7 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
     private void SetInfoFolded(bool folded)
     {
         InfoPanel.Visibility = folded ? Visibility.Collapsed : Visibility.Visible;
+        InfoPill.Visibility = folded ? Visibility.Visible : Visibility.Collapsed;
         InfoToggle.IsChecked = !folded;
     }
 
@@ -1360,7 +1366,10 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
             _simTime = Math.Min(_simTime, _timeline.TotalSeconds);
         UpdateClock();
         if (newFile)
+        {
             _fitPending = FitTarget.Toolpath;
+            _wholeProgram = true;
+        }
         UseViewOf(toolpath);
 
         FileTitle.Text = path is null ? T("Untitled") : Path.GetFileName(path);
@@ -1439,7 +1448,7 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
                 summary += Environment.NewLine + T($"Path at or above stock top Z{L(stock.Max.Z)} {UnitName}. No material removed.");
         }
         Summary.Text = summary;
-        UpdateChecks();
+        UpdateChecks(messages);
         RefreshMessages(messages);
         int errors = messages.Count(d => d.Severity == DiagnosticSeverity.Error);
         int warnings = messages.Count(d => d.Severity == DiagnosticSeverity.Warning);
@@ -2248,6 +2257,7 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
             case Key.D3 or Key.NumPad3: SetView(StandardView.Front); break;
             case Key.D4 or Key.NumPad4: SetView(StandardView.Right); break;
             case Key.I: ToggleInfo(); break;
+            case Key.F8: NextError(); break;
             case Key.T when Keyboard.Modifiers == ModifierKeys.None: SetOnTop(!_settings.AlwaysOnTop); break;
             case Key.M:
                 StockCheck.IsChecked = StockCheck.IsChecked != true;

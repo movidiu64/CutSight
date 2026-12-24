@@ -4,24 +4,26 @@ using System.Windows.Controls;
 namespace CutSight.App;
 
 /// <summary>
-/// The panel on the right follows what you do: the program's summary, its messages, measuring, the wire.
+/// The panel on the right follows what you do: the operation that is chosen, the program's summary, its messages, measuring, the wire.
 /// Starting a tool (measuring, the wire panel) brings its page; leaving it goes back to the page before.
 /// The tabs on top go to any page that is there.
 /// </summary>
 public partial class ViewerControl
 {
-    private enum PanelPage { Info, Messages, Measure, Wire }
+    private enum PanelPage { Properties, Info, Messages, Measure, Wire }
 
-    private PanelPage _page = PanelPage.Info;
-    private PanelPage _pageBeforeTool = PanelPage.Info;
+    private PanelPage _page = PanelPage.Properties;
+    private PanelPage _pageBeforeTool = PanelPage.Properties;
 
     private void ShowPage(PanelPage page)
     {
         _page = page;
+        PropertiesPage.Visibility = page == PanelPage.Properties ? Visibility.Visible : Visibility.Collapsed;
         InfoPage.Visibility = page == PanelPage.Info ? Visibility.Visible : Visibility.Collapsed;
         MessagesPage.Visibility = page == PanelPage.Messages ? Visibility.Visible : Visibility.Collapsed;
         MeasurePage.Visibility = page == PanelPage.Measure ? Visibility.Visible : Visibility.Collapsed;
         WirePage.Visibility = page == PanelPage.Wire ? Visibility.Visible : Visibility.Collapsed;
+        PropertiesTab.IsChecked = page == PanelPage.Properties;
         InfoTab.IsChecked = page == PanelPage.Info;
         MessagesTab.IsChecked = page == PanelPage.Messages;
         MeasureTab.IsChecked = page == PanelPage.Measure;
@@ -29,6 +31,7 @@ public partial class ViewerControl
         WireToggle.IsChecked = page == PanelPage.Wire;
         if (InfoPanel.Visibility != Visibility.Visible)
             SetInfoFolded(false);
+        UpdateNextStep();
         UpdateInfoSize();
     }
 
@@ -66,13 +69,24 @@ public partial class ViewerControl
     private void PanelTab_Click(object sender, RoutedEventArgs e)
     {
         if (sender is FrameworkElement { Tag: string tag } && Enum.TryParse<PanelPage>(tag, out var page))
-            ShowPage(page);
+        {
+            // The page of measuring is there to measure: it turns the tool on.
+            if (page == PanelPage.Measure && MeasureButton.IsChecked != true)
+            {
+                MeasureButton.IsChecked = true;
+                MeasureButton_Click(this, e);
+            }
+            else
+            {
+                ShowPage(page);
+            }
+        }
         ViewHost.Focus();
     }
 
     /// <summary>The Messages tab tells how many errors and warnings there are.</summary>
     private void UpdateMessagesTab(int errors, int warnings)
     {
-        MessagesTab.Content = errors + warnings == 0 ? T("Messages") : T("Messages") + $"  ⛔ {errors}  ⚠ {warnings}";
+        MessagesTab.Content = T("Messages") + (errors > 0 ? $"  ⛔ {errors}" : "") + (warnings > 0 ? $"  ⚠ {warnings}" : "");
     }
 }

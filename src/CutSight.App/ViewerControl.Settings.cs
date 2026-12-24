@@ -117,6 +117,9 @@ public partial class ViewerControl
         }
         _lastSent = null;
         _lastOperation = null;
+        _facts = default;
+        UpdateProperties();
+        UpdateNextStep();
         ShowMessages(); // also in the editor
         View.InvalidateVisual();
     }
