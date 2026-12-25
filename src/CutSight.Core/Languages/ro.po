@@ -7443,11 +7443,23 @@ msgstr "Se descarcă {0:0} MB…"
 msgid "Putting the new version in place…"
 msgstr "Se pune versiunea nouă la locul ei…"
 
+msgid "Putting the new version in place. Windows asks for your permission first."
+msgstr "Se pune versiunea nouă la locul ei. Windows îți cere întâi acordul."
+
 msgid "Not updated."
 msgstr "Actualizarea a fost oprită."
 
+msgid "The folder of CutSight cannot be written without administrator rights. Download the installer from the page of the versions: it replaces this one, and later updates ask for the rights themselves."
+msgstr "În dosarul CutSight nu se poate scrie fără drepturi de administrator. Descarcă programul de instalare de pe pagina cu versiuni: o înlocuiește pe aceasta, iar actualizările următoare cer singure drepturile."
+
 msgid "Not updated; this version stays. {0}"
 msgstr "Actualizarea nu a reușit; rămâne versiunea de acum. {0}"
+
+msgid "The installer did not start."
+msgstr "Programul de instalare nu a pornit."
+
+msgid "The installer ended with code {0}."
+msgstr "Programul de instalare s-a oprit cu codul {0}."
 
 msgid "The new version is in place, but it did not start. {0}"
 msgstr "Versiunea nouă este la locul ei, dar nu a pornit. {0}"

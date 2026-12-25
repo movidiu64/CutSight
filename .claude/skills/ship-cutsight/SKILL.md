@@ -53,5 +53,5 @@ On `main`, in one commit named `Release x.y.z`:
 2. In `CHANGELOG.md`, a new `## [x.y.z] - yyyy-mm-dd` under `## [Unreleased]`, so that the unreleased entries fall under it and
    `[Unreleased]` stays empty above.
 
-Push. The run on `main` finds a version with a changelog section and no release, tags it `vx.y.z` and publishes the three ZIPs with
+Push. The run on `main` finds a version with a changelog section and no release, tags it `vx.y.z` and publishes the installer and the three ZIPs with
 that section as notes. Without the section nothing is released. Check the release page afterwards; a published version is never replaced, the next one fixes it.

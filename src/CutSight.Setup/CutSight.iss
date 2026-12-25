@@ -1,0 +1,150 @@
+; The installer of CutSight, made with Inno Setup 6.7 (https://jrsoftware.org/isinfo.php). See README.md in this folder.
+;
+;   ISCC CutSight.iss /DVersion=0.8.0 /DViewer=<published viewer> /DPlugin=<CutSight.dll> /O<folder>
+;
+; The files lie as in the ZIPs: CutSight.dll and the folder viewer, in plugins\CutSight of Notepad++; or without
+; the plugin in Program Files\CutSight. A folder copied there by hand becomes the installed one.
+
+#ifndef Version
+  #error Version is not given
+#endif
+
+[Setup]
+AppId=CutSight
+AppName=CutSight
+AppVersion={#Version}
+AppVerName=CutSight {#Version}
+AppPublisher=Ovidiu (movidiu64)
+AppPublisherURL=https://github.com/movidiu64/CutSight
+AppSupportURL=https://github.com/movidiu64/CutSight/issues
+AppUpdatesURL=https://github.com/movidiu64/CutSight/releases
+AppCopyright=© 2026 Ovidiu (movidiu64)
+VersionInfoVersion={#Version}
+OutputBaseFilename=CutSight-{#Version}-setup-win-x64
+SetupIconFile=..\CutSight.App\Assets\CutSight.ico
+UninstallDisplayIcon={app}\viewer\CutSight.exe
+WizardStyle=modern dynamic
+WizardSmallImageFile=logo.png
+WizardImageFile=side.png
+#ifdef Fast
+; To try a change: larger, made in seconds.
+Compression=zip/1
+#else
+Compression=lzma2/max
+SolidCompression=yes
+#endif
+LZMAUseSeparateProcess=yes
+; .NET 10 needs Windows 10 1607. The plugin and the viewer are for x64; Windows on ARM runs them too.
+MinVersion=10.0.14393
+ArchitecturesAllowed=x64compatible
+ArchitecturesInstallIn64BitMode=x64compatible
+PrivilegesRequired=admin
+DefaultDirName={autopf}\CutSight
+; The place follows from the page about Notepad++.
+DisableDirPage=yes
+DisableProgramGroupPage=yes
+ShowLanguageDialog=auto
+ChangesAssociations=yes
+; The older files step aside instead, see StepAside.
+CloseApplications=no
+RestartApplications=no
+
+[Languages]
+Name: "en"; MessagesFile: "compiler:Default.isl"
+Name: "ro"; MessagesFile: "Romanian.isl"
+
+[CustomMessages]
+en.PlaceTitle=Notepad++
+en.PlaceText=CutSight works inside Notepad++, or on its own.
+en.InNotepad=In &Notepad++ (recommended): the 3D view beside the program
+en.NotepadFolder=The folder of Notepad++:
+en.OnlyViewer=Only the &viewer, without Notepad++
+en.OnlyViewerNote=It opens programs by itself. The plugin can be added later: start this installer again.
+en.NotFound=Notepad++ (64-bit) was not found on this computer. You can get it from notepad-plus-plus.org and start this installer again, or show its folder if you have a portable one.
+en.Found=Notepad++ was found here.
+en.HandCopy=CutSight is there already. It is replaced by this version; your settings, machines and tools stay.
+en.BrowseNotepad=Choose the folder with notepad++.exe
+en.NoNotepad=There is no notepad++.exe in this folder:%n%n%1
+en.Not64=This Notepad++ is not the 64-bit (x64) one, and CutSight cannot work in it:%n%n%1%n%nInstall Notepad++ x64, or choose only the viewer.
+en.CloseFirst=Save your work, then close:
+en.Closed=&Closed, go on
+en.Open=Files
+en.OpenPrograms=Open .nc and .tap files with CutSight by a double click
+en.OpenHeidenhain=Open .h files with CutSight too (Heidenhain; C and C++ use .h as well)
+en.ProgramType=NC program
+en.StartNotepad=Start Notepad++ (then the CutSight button on its toolbar)
+en.StartViewer=Start CutSight
+en.ReadyNotepad=Notepad++ with the CutSight plugin:
+en.ReadyViewer=Only the viewer:
+en.OldNotRemoved=The CutSight installed before could not be removed from:%n%n%1
+en.SettingsTitle=Keep your settings?
+en.SettingsText=Your machines, tools, templates and options of CutSight. If you keep them, they are there again when you install CutSight later.
+en.SettingsKeep=&Keep them
+en.SettingsDelete=&Delete them
+ro.PlaceTitle=Notepad++
+ro.PlaceText=CutSight lucrează în Notepad++ sau de unul singur.
+ro.InNotepad=În &Notepad++ (recomandat): vederea 3D lângă program
+ro.NotepadFolder=Dosarul Notepad++:
+ro.OnlyViewer=Doar &vizualizatorul, fără Notepad++
+ro.OnlyViewerNote=Deschide singur programele. Pluginul poate fi adăugat mai târziu: pornești din nou această instalare.
+ro.NotFound=Notepad++ (64 de biți) nu a fost găsit pe calculator. Îl poți lua de pe notepad-plus-plus.org și pornești din nou această instalare, sau arăți dosarul lui dacă ai unul portabil.
+ro.Found=Notepad++ a fost găsit aici.
+ro.HandCopy=CutSight este deja acolo. Va fi înlocuit cu această versiune; setările, mașinile și sculele tale rămân.
+ro.BrowseNotepad=Alege dosarul în care este notepad++.exe
+ro.NoNotepad=În acest dosar nu este notepad++.exe:%n%n%1
+ro.Not64=Acest Notepad++ nu este cel pe 64 de biți (x64), iar CutSight nu poate lucra în el:%n%n%1%n%nInstalează Notepad++ x64 sau alege doar vizualizatorul.
+ro.CloseFirst=Salvează ce ai de salvat, apoi închide:
+ro.Closed=&Am închis, continuă
+ro.Open=Fișiere
+ro.OpenPrograms=Deschide fișierele .nc și .tap cu CutSight la dublu clic
+ro.OpenHeidenhain=Deschide și fișierele .h cu CutSight (Heidenhain; .h folosesc și C / C++)
+ro.ProgramType=Program NC
+ro.StartNotepad=Pornește Notepad++ (apoi butonul CutSight din bara lui)
+ro.StartViewer=Pornește CutSight
+ro.ReadyNotepad=Notepad++ cu pluginul CutSight:
+ro.ReadyViewer=Doar vizualizatorul:
+ro.OldNotRemoved=CutSight instalat înainte nu a putut fi scos din:%n%n%1
+ro.SettingsTitle=Păstrezi setările tale?
+ro.SettingsText=Mașinile, sculele, șabloanele și opțiunile CutSight. Dacă le păstrezi, le găsești la loc când instalezi CutSight din nou.
+ro.SettingsKeep=&Păstrează-le
+ro.SettingsDelete=Ș&terge-le
+
+[Tasks]
+Name: "programs"; Description: "{cm:OpenPrograms}"; GroupDescription: "{cm:Open}"; Flags: unchecked
+Name: "heidenhain"; Description: "{cm:OpenHeidenhain}"; GroupDescription: "{cm:Open}"; Flags: unchecked
+
+[Dirs]
+; Removed when empty, also when they were there before (copied by hand).
+Name: "{app}"; Flags: uninsalwaysuninstall
+Name: "{app}\viewer"; Flags: uninsalwaysuninstall
+
+[Files]
+Source: "{#Viewer}\*"; DestDir: "{app}\viewer"; Flags: ignoreversion recursesubdirs; AfterInstall: Remember
+Source: "{#Plugin}"; DestDir: "{app}"; DestName: "CutSight.dll"; Flags: ignoreversion; Check: ForNotepad
+Source: "..\..\LICENSE"; DestDir: "{app}"; Flags: ignoreversion
+
+[Icons]
+Name: "{autoprograms}\CutSight"; Filename: "{app}\viewer\CutSight.exe"
+
+[Registry]
+; CutSight is in "Open with" and in the default apps of Windows. What a double click does: see OpenWith.
+Root: HKLM; Subkey: "Software\Classes\CutSight.Program"; ValueType: string; ValueData: "{cm:ProgramType}"; Flags: uninsdeletekey
+Root: HKLM; Subkey: "Software\Classes\CutSight.Program\DefaultIcon"; ValueType: string; ValueData: "{app}\viewer\CutSight.exe,0"
+Root: HKLM; Subkey: "Software\Classes\CutSight.Program\shell\open\command"; ValueType: string; ValueData: """{app}\viewer\CutSight.exe"" ""%1"""
+Root: HKLM; Subkey: "Software\Classes\.nc\OpenWithProgids"; ValueType: string; ValueName: "CutSight.Program"; Flags: uninsdeletevalue uninsdeletekeyifempty
+Root: HKLM; Subkey: "Software\Classes\.tap\OpenWithProgids"; ValueType: string; ValueName: "CutSight.Program"; Flags: uninsdeletevalue uninsdeletekeyifempty
+Root: HKLM; Subkey: "Software\Classes\.h\OpenWithProgids"; ValueType: string; ValueName: "CutSight.Program"; Flags: uninsdeletevalue uninsdeletekeyifempty
+Root: HKLM; Subkey: "Software\CutSight"; Flags: uninsdeletekey
+Root: HKLM; Subkey: "Software\CutSight\Capabilities"; ValueType: string; ValueName: "ApplicationName"; ValueData: "CutSight"
+Root: HKLM; Subkey: "Software\CutSight\Capabilities"; ValueType: string; ValueName: "ApplicationDescription"; ValueData: "G-code simulator"
+Root: HKLM; Subkey: "Software\CutSight\Capabilities\FileAssociations"; ValueType: string; ValueName: ".nc"; ValueData: "CutSight.Program"
+Root: HKLM; Subkey: "Software\CutSight\Capabilities\FileAssociations"; ValueType: string; ValueName: ".tap"; ValueData: "CutSight.Program"
+Root: HKLM; Subkey: "Software\CutSight\Capabilities\FileAssociations"; ValueType: string; ValueName: ".h"; ValueData: "CutSight.Program"
+Root: HKLM; Subkey: "Software\RegisteredApplications"; ValueType: string; ValueName: "CutSight"; ValueData: "Software\CutSight\Capabilities"; Flags: uninsdeletevalue
+
+[Run]
+Filename: "{code:NotepadExe}"; Description: "{cm:StartNotepad}"; Flags: nowait postinstall skipifsilent; Check: ForNotepad
+Filename: "{app}\viewer\CutSight.exe"; Description: "{cm:StartViewer}"; Flags: nowait postinstall skipifsilent; Check: not ForNotepad
+
+[Code]
+#include "Setup.pas"

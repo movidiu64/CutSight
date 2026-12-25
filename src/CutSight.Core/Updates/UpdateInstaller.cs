@@ -25,8 +25,15 @@ public sealed class UpdateInstaller
         if (parent is not null && Path.GetFileName(_viewer).Equals("viewer", StringComparison.OrdinalIgnoreCase)
             && File.Exists(Path.Combine(parent, "CutSight.dll")))
             _plugin = parent;
+        BySetup = parent is not null && File.Exists(Path.Combine(parent, "unins000.exe"));
         SelfContained = File.Exists(Path.Combine(_viewer, "coreclr.dll"));
     }
+
+    /// <summary>
+    /// The installer (src/CutSight.Setup) has put it there. Then a newer installer updates it, not <see cref="Install"/>: it has the
+    /// rights for the folder, and Windows knows the version and all files for the day CutSight is removed.
+    /// </summary>
+    public bool BySetup { get; }
 
     /// <summary>The viewer carries its own .NET runtime.</summary>
     public bool SelfContained { get; }

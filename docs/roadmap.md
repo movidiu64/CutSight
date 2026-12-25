@@ -181,6 +181,6 @@ wire leaning with taper in the stock, comparison with an STL part, error / warni
 ## Later
 
 - Multi-axis milling (5-axis; 3+2 with the machine's own axes) with machine kinematics and a tri-dexel stock.
-- Self-contained installer, Notepad++ Plugins Admin listing.
+- ✅ An installer with everything in it. Still to do: the listing in the Plugins Admin of Notepad++.
 - After everything else: CL data files from a CAM system (.ncl): tool types, diameters and lengths read from them, and the
   CAM path compared with the G-code that came out of it.

@@ -29,7 +29,7 @@ branch() {
   [ -z "$bad" ] || fail "commit messages with Claude lines:"$'\n'"$bad"
   # Only the kinds of files the project is made of. New programs belong in samples/, tests/programs/ or tests/crashes/.
   bad=$({ git diff --name-only --diff-filter=AR "$base"; git ls-files --others --exclude-standard; } | sort -u \
-    | grep -vE '\.(cs|cpp|h|rc|xaml|csproj|sln|props|json|rs|toml|lock|po|md|txt|yml|sh|py|svg|ico|png)$|(^|/)(LICENSE|CMakeLists\.txt|\.git[a-z]+)$|^samples/|^tests/(programs|crashes)/|^site/.*\.(mdx|astro|css|ts|mjs|webp)$')
+    | grep -vE '\.(cs|cpp|h|rc|xaml|csproj|sln|props|json|rs|toml|lock|po|md|txt|yml|sh|py|svg|ico|png|iss|isl|pas)$|(^|/)(LICENSE|CMakeLists\.txt|\.git[a-z]+)$|^samples/|^tests/(programs|crashes)/|^site/.*\.(mdx|astro|css|ts|mjs|webp)$')
   [ -z "$bad" ] || fail "files that do not belong in the repository:"$'\n'"$bad"
   bad=$({ git diff --name-only --diff-filter=AR "$base"; git ls-files --others --exclude-standard; } | sort -u | grep -E '^(samples|tests/(programs|crashes))/' | grep -vE '\.(txt|md)$')
   [ -z "$bad" ] || say look "new programs: is their geometry invented?"$'\n'"$bad"

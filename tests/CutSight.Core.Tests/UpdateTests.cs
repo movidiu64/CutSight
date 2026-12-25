@@ -17,6 +17,7 @@ public sealed class UpdateTests : IDisposable
           { "name": "CutSight-1-plugin-portable-win-x64.zip", "url": "u/1", "size": 3, "state": "uploaded", "digest": "sha256:aa", "created_at": "{{made}}" },
           { "name": "CutSight-1-portable-win-x64.zip", "url": "u/2", "size": 4, "state": "uploaded", "created_at": "{{made}}" },
           { "name": "CutSight-1-win-x64.zip", "url": "u/3", "size": 5, "state": "uploaded", "digest": "sha256:bb", "created_at": "{{made}}" },
+          { "name": "CutSight-1-setup-win-x64.exe", "url": "u/5", "size": 7, "state": "uploaded", "digest": "sha256:cc", "created_at": "{{made}}" },
           { "name": "interface-pictures.zip", "url": "u/4", "size": 6, "state": "uploaded", "created_at": "{{made}}" } ] }
         """;
 
@@ -54,8 +55,9 @@ public sealed class UpdateTests : IDisposable
     public void The_file_is_the_one_of_the_installation()
     {
         var release = UpdateFeed.Read(Releases)[0];
-        Assert.Equal(("u/1", "aa"), (UpdateFeed.FileFor(release, selfContained: true)!.Url, UpdateFeed.FileFor(release, selfContained: true)!.Sha256));
-        Assert.Equal("u/3", UpdateFeed.FileFor(release, selfContained: false)!.Url);
+        Assert.Equal(("u/1", "aa"), (UpdateFeed.PackageFor(release, selfContained: true)!.Url, UpdateFeed.PackageFor(release, selfContained: true)!.Sha256));
+        Assert.Equal("u/3", UpdateFeed.PackageFor(release, selfContained: false)!.Url);
+        Assert.Equal("u/5", UpdateFeed.SetupOf(release)!.Url);
         Assert.Empty(UpdateFeed.Read("""{ "message": "Not Found" }"""));
     }
 
@@ -100,6 +102,7 @@ public sealed class UpdateTests : IDisposable
         var installer = new UpdateInstaller(Path.Combine(_folder, "CutSight", "viewer"));
         Assert.True(installer.HasPlugin);
         Assert.False(installer.SelfContained);
+        Assert.False(installer.BySetup);
 
         Assert.True(installer.Install(Package(("README.md", "x"), ("CutSight\\CutSight.dll", "new plugin"), ("CutSight/viewer/CutSight.exe", "new viewer"),
             ("CutSight/viewer/same.dll", "same"), ("CutSight/viewer/sub/added.dll", "added"))));
@@ -126,6 +129,17 @@ public sealed class UpdateTests : IDisposable
         Assert.False(installer.Install(Package(("CutSight/CutSight.dll", "plugin"), ("CutSight/viewer/CutSight.exe", "new"))));
         Assert.Equal("new", ReadBack("tools/CutSight.exe"));
         Assert.False(File.Exists(Path.Combine(_folder, "tools", "CutSight.dll")));
+    }
+
+    [Theory]
+    [InlineData("CutSight/CutSight.dll")] // in Notepad++
+    [InlineData("CutSight/LICENSE")] // only the viewer
+    public void What_the_installer_has_put_there_is_known(string other)
+    {
+        Write(other, "x");
+        Write("CutSight/unins000.exe", "x");
+        Write("CutSight/viewer/CutSight.exe", "x");
+        Assert.True(new UpdateInstaller(Path.Combine(_folder, "CutSight", "viewer")).BySetup);
     }
 
     [Theory]

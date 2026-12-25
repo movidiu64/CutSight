@@ -105,26 +105,36 @@ public partial class ViewerControl
     private async Task InstallUpdate(Release release)
     {
         var installer = new UpdateInstaller(AppContext.BaseDirectory);
-        if (UpdateFeed.FileFor(release, installer.SelfContained) is not { } file)
+        if ((installer.BySetup ? UpdateFeed.SetupOf(release) : UpdateFeed.PackageFor(release, installer.SelfContained)) is not { } file)
         {
             Fail("This version has no file for this installation.");
             ShowUpdate();
             return;
         }
         using var cancel = _updateCancel = new CancellationTokenSource();
-        string package = Path.Combine(Path.GetTempPath(), $"CutSight-{Guid.NewGuid():N}.zip");
+        string package = Path.Combine(Path.GetTempPath(), $"CutSight-{Guid.NewGuid():N}{(installer.BySetup ? ".exe" : ".zip")}");
         try
         {
             Say($"Downloading {file.Size / 1048576.0:0} MB…");
             UpdateProgress.Value = 0;
             bool plugin;
-            await using (var zip = new FileStream(package, FileMode.CreateNew, FileAccess.ReadWrite, FileShare.None, 1 << 16, FileOptions.DeleteOnClose | FileOptions.Asynchronous))
+            var keep = installer.BySetup ? FileOptions.Asynchronous : FileOptions.DeleteOnClose | FileOptions.Asynchronous;
+            await using (var download = new FileStream(package, FileMode.CreateNew, FileAccess.ReadWrite, FileShare.None, 1 << 16, keep))
             {
-                await _updates.DownloadAsync(file, zip, new Progress<double>(done => UpdateProgress.Value = done), cancel.Token);
-                _installing = Task.Run(() => installer.Install(zip), CancellationToken.None);
-                Say("Putting the new version in place…");
-                plugin = await _installing;
+                await _updates.DownloadAsync(file, download, new Progress<double>(done => UpdateProgress.Value = done), cancel.Token);
+                if (!installer.BySetup)
+                {
+                    _installing = Task.Run(() => installer.Install(download), CancellationToken.None);
+                    Say("Putting the new version in place…");
+                    await _installing;
+                }
             }
+            if (installer.BySetup)
+            {
+                _installing = RunSetup(package, file);
+                Say("Putting the new version in place. Windows asks for your permission first.");
+            }
+            plugin = await _installing!;
             await Restart(plugin);
             return;
         }
@@ -132,20 +142,61 @@ public partial class ViewerControl
         {
             _updateText = "Not updated.";
         }
+        catch (System.ComponentModel.Win32Exception ex) when (ex.NativeErrorCode == Declined)
+        {
+            _updateText = "Not updated.";
+        }
         catch (UnauthorizedAccessException)
         {
-            Fail("The folder of CutSight cannot be written without administrator rights. Download the version from its page and copy it there.");
+            Fail("The folder of CutSight cannot be written without administrator rights. Download the installer from the page of the versions: it replaces this one, and later updates ask for the rights themselves.");
         }
-        catch (Exception ex) when (ex is UpdateException or HttpRequestException or IOException or OperationCanceledException or InvalidDataException)
+        catch (Exception ex) when (ex is UpdateException or HttpRequestException or IOException or OperationCanceledException or InvalidDataException
+            or System.ComponentModel.Win32Exception)
         {
             Fail($"Not updated; this version stays. {ex.Reason()}");
         }
         finally
         {
+            if (installer.BySetup)
+                DeleteQuietly(package);
             _updateCancel = null;
             _installing = null;
         }
         ShowUpdate();
+    }
+
+    private const int Declined = 1223; // ERROR_CANCELLED: No to the question of Windows
+
+    /// <summary>Lets the installer of the new version replace the files of this one, which goes on meanwhile.</summary>
+    /// <returns>Whether the plugin changed too.</returns>
+    private static async Task<bool> RunSetup(string path, ReleaseFile file)
+    {
+        // Open until the end, so that no other program can put its own file there before it runs as administrator.
+        await using var setup = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
+        if (!await Task.Run(() => UpdateInstaller.IsIntact(setup, file)))
+            throw new UpdateException("The downloaded file is not the one of the release.");
+        var start = new ProcessStartInfo(path, "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /UPDATE=1") { UseShellExecute = true };
+        using var process = await Task.Run(() => Process.Start(start)) ?? throw new UpdateException("The installer did not start.");
+        await process.WaitForExitAsync();
+        return process.ExitCode switch
+        {
+            0 => false,
+            SetupChangedPlugin => true,
+            int code => throw new UpdateException($"The installer ended with code {code}."),
+        };
+    }
+
+    private const int SetupChangedPlugin = 100; // ExitPluginChanged in Setup.pas
+
+    private static void DeleteQuietly(string file)
+    {
+        try
+        {
+            File.Delete(file);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+        }
     }
 
     internal bool IsInstalling => _installing is { IsCompleted: false };

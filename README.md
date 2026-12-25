@@ -30,7 +30,9 @@ CutSight shows what a CNC program will do while you edit it. Keep writing G-code
 
 ## Quick start
 
-Choose one Windows x64 ZIP from [Releases](https://github.com/movidiu64/CutSight/releases).
+Take `CutSight-<version>-setup-win-x64.exe` from [Releases](https://github.com/movidiu64/CutSight/releases) and start it. It finds your Notepad++ (x64) and puts the plugin in it, or installs only the viewer, which also runs on its own. Everything needed is inside, .NET too. A CutSight folder that you copied there by hand is replaced; your settings stay. The installer is not signed with a paid certificate, so Windows may warn about an unknown publisher: **More info → Run anyway**.
+
+Without an installation, choose one of the ZIPs:
 
 | Package | What you need |
 |---|---|
@@ -48,7 +50,7 @@ Prefer a separate window (a second monitor, say)? Untick **CutSight → Dock vie
 
 CutSight speaks English and Romanian. It follows the language of Windows; **Settings** (the gear on the bar) has the choice, with the size of the texts and the direction of the mouse wheel.
 
-**Updates** are in the same card. Once a day at most, CutSight asks GitHub for the list of versions, and a dot on the gear says that there is a newer one; **Update and restart** downloads it, checks it and puts it in place of the old one, with the plugin of Notepad++ too (which is used after Notepad++ is started again). *Finished versions* or *Test builds* says which ones are offered. Nothing about you or your programs is sent, and the look at the start can be turned off.
+**Updates** are in the same card. Once a day at most, CutSight asks GitHub for the list of versions, and a dot on the gear says that there is a newer one; **Update and restart** downloads it, checks it and puts it in place of the old one, with the plugin of Notepad++ too (which is used after Notepad++ is started again). A CutSight that was installed is updated by the new installer, so Windows asks for permission. *Finished versions* or *Test builds* says which ones are offered. Nothing about you or your programs is sent, and the look at the start can be turned off.
 
 **Claude and other AI programs** on the same computer can use the open window, if you allow it in Settings: open a program, read its messages, measure the program and the stock, move the simulation and take pictures of it. With a second setting, off at first, they may also change its lines in Notepad++, where one Undo takes a change back and saving stays with you. See [docs/ai-tools.md](docs/ai-tools.md).
 
@@ -145,6 +147,8 @@ Issues and pull requests are welcome; please read [CONTRIBUTING.md](CONTRIBUTING
 CutSight is free software under the [GNU General Public License v3.0](LICENSE). You can use, study, modify and share it freely. If you distribute it, modified or not, you must make the source code available under the same license.
 
 Both portable packages include the .NET runtime (MIT). The full package also includes Notepad++ unchanged (GPL-3.0), with its license files and a source link in `PORTABLE.txt`.
+
+The installer is made with [Inno Setup](https://jrsoftware.org/isinfo.php); see `src/CutSight.Setup`.
 
 The connection for AI programs uses the [MCP C# SDK](https://github.com/modelcontextprotocol/csharp-sdk) (Apache-2.0).
 
