@@ -15,6 +15,7 @@ internal enum SetupStep
     Stock,
     Fixture,
     Zero,
+    Template,
 }
 
 /// <summary>What the setup page needs to know of the program and of the viewer.</summary>
@@ -29,7 +30,7 @@ internal sealed record SetupContext(Toolpath Path, Func<bool, StockBox?> Automat
     IReadOnlyDictionary<int, Vec3> Offsets, IReadOnlyCollection<int> Used);
 
 /// <summary>
-/// The stock, what holds it and the zero points, in the panel on the right: three steps of one page. What is changed here is seen at once
+/// The stock, what holds it and the zero points, in the panel on the right: three steps of one page, and the templates at its end. What is changed here is seen at once
 /// in the drawing, in the 3D view and in the checks, and goes into the program with Apply.
 /// </summary>
 internal sealed class SetupPage : UserControl
@@ -75,11 +76,12 @@ internal sealed class SetupPage : UserControl
         _steps.Margin = new Thickness(12, 2, 12, 0);
         DockPanel.SetDock(_steps, Dock.Top);
         Opacity.ValueChanged += (_, _) => OpacityText.Text = FormattableString.Invariant($"{Opacity.Value:0} %");
-        Content = new DockPanel
+        Templates.Closed += () => Cancelled?.Invoke();
+        _draft = new DockPanel
         {
             Children =
             {
-                _steps, foot,
+                foot,
                 new ScrollViewer
                 {
                     VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
@@ -87,8 +89,17 @@ internal sealed class SetupPage : UserControl
                 },
             },
         };
+        Content = new DockPanel { Children = { _steps, new Grid { Children = { _draft, Templates } } } };
         (Foreground, FontSize) = (PageParts.Brush("#F2F2F2"), 12);
     }
+
+    /// <summary>The last part, which has nothing to do with Apply: it has its own buttons.</summary>
+    public TemplatePage Templates { get; } = new();
+
+    /// <summary>The templates are to be shown with what holds for the program now.</summary>
+    public event Action? TemplatesShown;
+
+    private readonly DockPanel _draft;
 
     // The settings of the view and of Apply live as long as the page; the rest is made anew for each form of it.
     public ComboBox Quality { get; } = new() { FontSize = 12 };
@@ -149,12 +160,17 @@ internal sealed class SetupPage : UserControl
     {
         (_context, Draft, WholeBlank, StockStl, FixtureStl, Step, _review) = (context, draft, wholeBlank, stockStl, fixtureStl, step, null);
         Offsets = new(context.Offsets);
+        Templates.Home();
         (Clamp, Adding, _more, _strapsOpen, _corners, _hot) = (0, false, false, draft.Clamps.Count > 0, false, "");
         _path = SetupSketch.Path(context.Path);
         _anchor = draft.Stock is { } stock ? StockEdit.NearestAnchor(stock) : (0, 0);
         Fail(null);
         Rebuild();
     }
+
+    /// <summary>What holds now, instead of what is on the page.</summary>
+    public void Take(SetupDraft draft, string? fixtureStl, bool wholeBlank, IReadOnlyDictionary<int, Vec3> offsets) =>
+        (Draft, FixtureStl, WholeBlank, Offsets) = (draft, fixtureStl, wholeBlank, new(offsets));
 
     /// <summary>The program was read again while the page is open: what is changed here stays.</summary>
     public void Follow(SetupContext context)
@@ -171,6 +187,7 @@ internal sealed class SetupPage : UserControl
     public void Show(SetupStep step)
     {
         (Step, Adding, _hot) = (step, false, "");
+        Templates.Home();
         Fail(null);
         Rebuild();
         Changed?.Invoke(true);
@@ -265,6 +282,13 @@ internal sealed class SetupPage : UserControl
         _numbers.Clear();
         _body.Children.Clear();
         _steps.Content = Steps();
+        bool templates = Step == SetupStep.Template;
+        (_draft.Visibility, Templates.Visibility) = (templates ? Visibility.Collapsed : Visibility.Visible, templates ? Visibility.Visible : Visibility.Collapsed);
+        if (templates)
+        {
+            TemplatesShown?.Invoke();
+            return;
+        }
         CancelButton.Content = T("Cancel");
         ApplyButton.Content = T("Apply");
         ((TextBlock)WriteCheck.Content).Text = T("Write it in the program");
@@ -295,6 +319,8 @@ internal sealed class SetupPage : UserControl
             Rebuild();
             return;
         }
+        if (Step == SetupStep.Template)
+            return;
         foreach (var follow in _follow)
             follow();
         ShowNotes();
@@ -334,9 +360,9 @@ internal sealed class SetupPage : UserControl
     private Panel Steps()
     {
         string hold = Lathe ? T("Chuck") : T("Fixture");
-        (string, bool, Action) Part(SetupStep step, string name) => ($"{(int)step + 1}  {name}", Step == step, () => Show(step));
-        return _context!.HasFixture ? PageParts.Choice(Part(SetupStep.Stock, T("Stock")), Part(SetupStep.Fixture, hold), Part(SetupStep.Zero, T("Zero points")))
-            : PageParts.Choice(Part(SetupStep.Stock, T("Stock")), Part(SetupStep.Zero, T("Zero points")));
+        (string, bool, Action) Part(SetupStep step, string name) => (name, Step == step, () => Show(step));
+        return _context!.HasFixture ? PageParts.Choice(Part(SetupStep.Stock, T("Stock")), Part(SetupStep.Fixture, hold), Part(SetupStep.Zero, T("Zero points")), Part(SetupStep.Template, T("Template")))
+            : PageParts.Choice(Part(SetupStep.Stock, T("Stock")), Part(SetupStep.Zero, T("Zero points")), Part(SetupStep.Template, T("Template")));
     }
 
     // ---------------------------------------------------------------- parts that follow the draft

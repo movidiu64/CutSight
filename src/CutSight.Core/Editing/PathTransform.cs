@@ -371,6 +371,10 @@ public static class PathTransform
                     else if (x.Count > 0 || y.Count > 0)
                         Notes.Add(new EditNote(i, "The stock of this comment stays as it is: check it."));
                 }
+                else if (ProgramEdit.NamesTemplate(Lines[i]))
+                {
+                    Notes.Add(new EditNote(i, ProgramEdit.TemplateStays));
+                }
                 else if (ViseComment.IsMatch(Lines[i]))
                 {
                     Notes.Add(new EditNote(i, "The vise of this comment stays as it is: check it."));

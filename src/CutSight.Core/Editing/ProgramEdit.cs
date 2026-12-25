@@ -44,6 +44,11 @@ public sealed class ProgramEdit
     internal static ProgramEdit Refuse(string source, LocalText why) => new(source, [], [], why);
 
     /// <summary>The edit between two texts with the same lines; only those that differ are kept.</summary>
+    internal static readonly LocalText TemplateStays = "A template has its own places for the stock and the fixture, which do not go along: check them.";
+
+    internal static bool NamesTemplate(string line) => ProgramSettings.Comment.Match(line) is { Success: true } comment
+        && ProgramSettings.KeyOf(comment.Groups["text"].Value.Trim()) == SettingsComments.FromTemplate;
+
     internal static ProgramEdit Between(string source, string[] before, string[] after, IReadOnlyList<EditNote> notes)
     {
         var lines = new SortedDictionary<int, string>();

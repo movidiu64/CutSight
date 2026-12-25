@@ -1014,6 +1014,7 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
         SetTools = _toolTable.OfFile(path).Keys.ToHashSet(),
         SubprogramSource = SubprogramFiles(path),
         NamedSubprogramSource = NamedSubprogramFiles(path),
+        TemplateSource = SettingsTemplates.Named,
         OutsideCorners = _settings.StraightOutsideCorners ? OutsideCorners.Straight : OutsideCorners.Arc,
         HaasDiameterOffsets = _settings.HaasDiameterOffsets,
         WorkOffsets = (_settings.WorkOffsets ?? new())
@@ -1141,7 +1142,7 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
         HighlightLine(_highlightLine, fromEditor: true);
         if (newFile || tooLarge)
         {
-            if (_side is SidePageKind.Setup or SidePageKind.Templates || tooLarge)
+            if (_side == SidePageKind.Setup || tooLarge)
                 CloseSide();
             Array.Clear(_sectionAt);
         }

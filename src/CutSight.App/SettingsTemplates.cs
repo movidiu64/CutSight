@@ -1,5 +1,6 @@
 using System.IO;
 using System.Text;
+using CutSight.Core.Editing;
 
 namespace CutSight.App;
 
@@ -43,6 +44,10 @@ internal static class SettingsTemplates
         }
     }
 
+    /// <summary>The template that a program names in its CUTSIGHT TEMPLATE comment.</summary>
+    public static (string Text, string Name)? Named(string name) =>
+        TemplateName.Find(Names(), name) is { } saved && Read(saved) is { } text ? (text, saved) : null;
+
     /// <summary>Saves a template in the place of one with this name; the answer is why it did not work, or null.</summary>
     public static string? Save(string name, string text)
     {
@@ -60,14 +65,31 @@ internal static class SettingsTemplates
         }
     }
 
-    public static void Delete(string name)
+    /// <summary>Another text for a template, and another name when that is not the same; the answer is why it did not work, or null.</summary>
+    public static string? Change(string old, string name, string text)
+    {
+        if (Save(name, text) is { } wrong)
+            return wrong;
+        if (!string.Equals(old, name, StringComparison.OrdinalIgnoreCase))
+            Delete(old);
+        else if (old != name)
+            Try(() => File.Move(PathOf(old), PathOf(name))); // only its capitals: the same file for Windows
+        return null;
+    }
+
+    private static void Try(Action action)
     {
         try
         {
-            File.Delete(PathOf(name));
+            action();
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
         }
+    }
+
+    public static void Delete(string name)
+    {
+        Try(() => File.Delete(PathOf(name)));
     }
 }

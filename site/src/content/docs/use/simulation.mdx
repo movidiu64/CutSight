@@ -29,7 +29,7 @@ By itself, CutSight takes the blank written in the program (BLK FORM, G30 / G31,
 - Jaws that you did not set come from the [folder of the CAM program](#from-cam-without-setting-anything): **From CAM** is chosen then. **Without** takes them out of this program, **From CAM** brings them back.
 - **Checked at once** says what runs into what, with the line, and what stays on the top, below or beside. Where there is a sure way out, a button takes it, such as **Move it to where it is free**.
 - **Quality**: how fine the stock is cut. *Automatic* takes it from the thinnest tool.
-- **Apply** writes it [in the program](../../reference/settings-in-comments/), as a comment on top: `(CUTSIGHT STOCK X0 Y0 Z-20 X100 Y80 Z0)`. From then on you only change a number there. The tools and the machine do the same, and **Edit → Templates…** keeps all these comments for other programs; there you choose which of them go in.
+- **Apply** writes it [in the program](../../reference/settings-in-comments/), as a comment on top: `(CUTSIGHT STOCK X0 Y0 Z-20 X100 Y80 Z0)`. From then on you only change a number there. The tools and the machine do the same, and **Setup → Template** saves the setup on the screen for other programs, as comments or only by its name: `(CUTSIGHT TEMPLATE Vise 150)`. When your CAM writes that line, its programs open with the machine and the fixture already set.
 
 ## From CAM, without setting anything
 

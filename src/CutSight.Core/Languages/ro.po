@@ -1509,7 +1509,7 @@ msgid "Let CutSight write them"
 msgstr "Lasă CutSight să le scrie"
 
 msgid "From its pages, all at once, or from a template"
-msgstr "Din paginile lui, toate odată sau dintr-un șablon"
+msgstr "Din paginile lui, toate odată sau dintr-un template"
 
 msgid "Mouse and keys"
 msgstr "Mouse și taste"
@@ -1681,11 +1681,17 @@ msgstr "Programul nu taie în el: semifabricatul automat se ia în jurul tăieri
 msgid "T{0} is Ø{1:0.###} mm in the program and Ø{2:0.###} mm in the folder that CAM wrote beside it; the one of the folder is used."
 msgstr "T{0} are Ø{1:0.###} mm în program și Ø{2:0.###} mm în folderul scris de CAM lângă el; se folosește cea din folder."
 
-msgid "T{0} is Ø{1:0.###} mm in the program and Ø{2:0.###} mm in the tool table; the one of the program is used."
-msgstr "T{0} are Ø{1:0.###} mm în program și Ø{2:0.###} mm în tabelul de scule; se folosește cea din program."
+msgid "template \"{0}\""
+msgstr "template-ul „{0}”"
 
-msgid "T{0} is {1} Ø{2:0.###} mm in the program and {3} Ø{4:0.###} mm in the tool table; the one of the program is used."
-msgstr "T{0} este {1} Ø{2:0.###} mm în program și {3} Ø{4:0.###} mm în tabelul de scule; se folosește cea din program."
+msgid "tool table"
+msgstr "tabelul de scule"
+
+msgid "T{0} is Ø{1:0.###} mm in the program and Ø{2:0.###} mm in the {3}; the one of the program is used."
+msgstr "T{0} are Ø{1:0.###} mm în program și Ø{2:0.###} mm în {3}; se folosește cea din program."
+
+msgid "T{0} is {1} Ø{2:0.###} mm in the program and {3} Ø{4:0.###} mm in the {5}; the one of the program is used."
+msgstr "T{0} este {1} Ø{2:0.###} mm în program și {3} Ø{4:0.###} mm în {5}; se folosește cea din program."
 
 msgid "The rapids are drawn as {0} runs them, each axis at its own speed. The rapids of X and Z are not both set in Machines: {1}."
 msgstr "Rapidele sunt desenate cum le face {0}, fiecare axă cu viteza ei. Rapidele lui X și Z nu sunt date amândouă în Mașini: {1}."
@@ -2188,9 +2194,6 @@ msgstr "folderul programului CAM"
 msgid "tool set in the viewer"
 msgstr "scula pusă în CutSight"
 
-msgid "tool table"
-msgstr "tabelul de scule"
-
 msgid "tool comment"
 msgstr "comentariul sculei"
 
@@ -2633,6 +2636,9 @@ msgstr "Expresia are prea multe niveluri."
 msgid "Wire EDM"
 msgstr "Electroeroziune cu fir"
 
+msgid "Delete"
+msgstr "Șterge"
+
 msgid "Apply puts the values in a CUTSIGHT comment at the top of the program, or changes the one that is there. After that a number can be changed right in the text. Undo in Notepad++ takes it back; without Notepad++ the file itself is changed. Off: the values are kept in the viewer, for every program without such a comment."
 msgstr "Aplică pune valorile într-un comentariu CUTSIGHT sus în program sau îl schimbă pe cel care există. După aceea ajunge să modifici un număr direct în text. Undo din Notepad++ anulează schimbarea; fără Notepad++ se schimbă chiar fișierul. Debifat: valorile rămân în CutSight, pentru toate programele fără un astfel de comentariu."
 
@@ -2647,9 +2653,6 @@ msgstr "Caută o mașină"
 
 msgid "The machine that your programs run on. A program that needs more than it has gets a warning with its line. Empty boxes are not checked."
 msgstr "Mașina pe care rulezi programele. Un program care cere mai mult decât are ea primește o atenționare cu linia lui. Căsuțele goale nu se verifică."
-
-msgid "Name"
-msgstr "Nume"
 
 msgid "Under another name it is saved as another machine. A program can name it: (CUTSIGHT MACHINE name)"
 msgstr "Cu alt nume se salvează ca altă mașină. Un program o poate numi: (CUTSIGHT MACHINE nume)"
@@ -3849,13 +3852,31 @@ msgstr "{0} {1:linie|linii|de linii}, de la linia {2}"
 msgid "This is not done for lathe programs: X is a diameter there, and the cycles have other words."
 msgstr "Aceasta nu se face pentru programe de strung: acolo X este diametru, iar ciclurile au alte cuvinte."
 
+msgid "A template has its own places for the stock and the fixture, which do not go along: check them."
+msgstr "Un template are locurile lui pentru semifabricat și prindere, care nu se mută odată cu programul: verifică-le."
+
 # ---- ProgramSettings.cs
 
-msgid "it starts with none of STOCK, FIXTURE, VISE, CLAMP, CHUCK, TAILSTOCK, POLAR, ROTARY, T1, G54 … G59, G54.1 P1, WIRE, GUIDES, RATE, MACHINE, CONTROL"
-msgstr "nu începe cu niciunul dintre STOCK, FIXTURE, VISE, CLAMP, CHUCK, TAILSTOCK, POLAR, ROTARY, T1, G54 … G59, G54.1 P1, WIRE, GUIDES, RATE, MACHINE, CONTROL"
+msgid "it starts with none of STOCK, FIXTURE, VISE, CLAMP, CHUCK, TAILSTOCK, POLAR, ROTARY, T1, G54 … G59, G54.1 P1, WIRE, GUIDES, RATE, MACHINE, CONTROL, TEMPLATE"
+msgstr "nu începe cu niciunul dintre STOCK, FIXTURE, VISE, CLAMP, CHUCK, TAILSTOCK, POLAR, ROTARY, T1, G54 … G59, G54.1 P1, WIRE, GUIDES, RATE, MACHINE, CONTROL, TEMPLATE"
+
+msgid "{0} comment: there is no template \"{1}\". Save it by this name in the viewer (Setup → Template)."
+msgstr "Comentariul {0}: nu există niciun template „{1}”. Salvează-l cu acest nume în CutSight (Pregătire → Template)."
 
 msgid "CUTSIGHT comment: FIXTURE NONE does not count, for the program gives a fixture too."
 msgstr "Comentariul CUTSIGHT: FIXTURE NONE nu contează, fiindcă programul dă și un dispozitiv."
+
+msgid "{0} comment: the template \"{1}\" has no {2} comments."
+msgstr "Comentariul {0}: template-ul „{1}” nu are comentarii {2}."
+
+msgid "Template \"{0}\", line {1}: {2}"
+msgstr "Template-ul „{0}”, linia {1}: {2}"
+
+msgid "The tools of the template \"{0}\" are not used on a lathe: another program may have other inserts in the same places."
+msgstr "Sculele din template-ul „{0}” nu se folosesc la strung: alt program poate avea alte plăcuțe în aceleași locuri."
+
+msgid "what the program does not say itself is from the template \"{0}\""
+msgstr "ce nu spune programul este din template-ul „{0}”"
 
 msgid "the controls are {0}"
 msgstr "comenzile sunt {0}"
@@ -3865,6 +3886,9 @@ msgstr "programul se citește pentru {0}"
 
 msgid "it takes the name of a machine, as it is saved in the viewer or as a template, e.g. MACHINE Haas VF-2"
 msgstr "primește numele unei mașini, cum e salvată în CutSight sau ca șablon, de ex. MACHINE Haas VF-2"
+
+msgid "it takes the name of a template, as it is saved in the viewer (Setup → Template), e.g. TEMPLATE Vise 150"
+msgstr "primește numele unui template, cum e salvat în CutSight (Pregătire → Template), de ex. TEMPLATE Vise 150"
 
 msgid "From the {0} comment: the machine is {1}."
 msgstr "Din comentariul {0}: mașina este {1}."
@@ -4217,10 +4241,16 @@ msgstr "Sau apasă pe piesă: secțiunea trece pe acolo. O mută și săgeata di
 # ---- SettingsComments.cs
 
 msgid "There are no CUTSIGHT comments in this template."
-msgstr "Acest șablon nu are comentarii CUTSIGHT."
+msgstr "Acest template nu are comentarii CUTSIGHT."
 
 msgid "Nothing of the template is chosen."
-msgstr "Nu este ales nimic din șablon."
+msgstr "Nu este ales nimic din template."
+
+msgid "Brackets and semicolons cannot stand in a comment."
+msgstr "Într-un comentariu nu pot sta paranteze și punct și virgulă."
+
+msgid "A template cannot name another one."
+msgstr "Un template nu poate numi alt template."
 
 # ---- SettingsTemplates.cs
 
@@ -4228,7 +4258,7 @@ msgid "The name is that of a file: it cannot have \\ / : * ? \" < > | in it."
 msgstr "Numele este al unui fișier: nu poate avea \\ / : * ? \" < > | în el."
 
 msgid "The template could not be saved: {0}"
-msgstr "Șablonul nu a putut fi salvat: {0}"
+msgstr "Template-ul nu a putut fi salvat: {0}"
 
 # ---- SetupCard.xaml
 
@@ -4304,6 +4334,9 @@ msgstr "Unde sunt"
 
 msgid "Checked at once"
 msgstr "Verificat pe loc"
+
+msgid "Template"
+msgstr "Template"
 
 msgid "From CAM"
 msgstr "Din CAM"
@@ -5211,59 +5244,143 @@ msgstr "Distanță"
 
 # ---- TemplatePage.cs
 
-msgid "Templates of settings"
-msgstr "Șabloane de setări"
+msgid "Close"
+msgstr "Închide"
 
-msgid "No template is saved yet. A template keeps the CUTSIGHT comments of a program under one name: vise, clamps, tools, machine… to be put into others."
-msgstr "Încă nu este salvat niciun șablon. Un șablon ține comentariile CUTSIGHT ale unui program sub un nume: menghină, bride, scule, mașină… ca să le pui în altele."
+msgid "No template is saved yet"
+msgstr "Încă nu este salvat niciunul"
 
-msgid "Save those of this program"
-msgstr "Salvează ce are programul acesta"
+msgid "Import a template"
+msgstr "Importă un template"
 
-msgid "This program has no CUTSIGHT comments yet. \"Write them all\" in the Edit menu puts them in."
-msgstr "Acest program nu are încă niciun comentariu CUTSIGHT. „Scrie-le pe toate” din meniul Editare le pune."
+msgid "Puts a saved setup into this program"
+msgstr "Pune în acest program o pregătire salvată"
 
-msgid "Save"
-msgstr "Salvează"
+msgid "Edit a template"
+msgstr "Editează un template"
 
-msgid "Name of the template"
-msgstr "Numele șablonului"
+msgid "Its values, its name, or delete it"
+msgstr "Valorile, numele, sau îl ștergi"
 
-msgid "This program has {0} {1:setting|settings} in comments."
-msgstr "Acest program are {0} {1:setare|setări|de setări} în comentarii."
+msgid "Save a new template"
+msgstr "Salvează un template nou"
 
-msgid "What goes into the program"
-msgstr "Ce intră în program"
+msgid "Nothing is set for this program yet"
+msgstr "La acest program nu este setat încă nimic"
 
-msgid "the program has none"
-msgstr "programul nu are"
+msgid "From the setup of the program that is open"
+msgstr "Din pregătirea programului deschis"
+
+msgid "This program takes from the template \"{0}\" what it does not say itself."
+msgstr "Acest program ia din template-ul „{0}” ce nu spune singur."
+
+msgid "A template keeps a setup under one name: machine, stock, fixture, zero points and tools."
+msgstr "Un template ține o pregătire sub un nume: mașină, semifabricat, prindere, puncte de zero și scule."
+
+msgid "Which one"
+msgstr "Alege template-ul"
+
+msgid "How it goes in"
+msgstr "Cum intră în program"
+
+msgid "All its values"
+msgstr "Toate valorile"
+
+msgid "Only its name"
+msgstr "Doar numele"
+
+msgid "What you changed on the other parts of this page and did not apply is lost."
+msgstr "Ce ai modificat în celelalte taburi și nu ai aplicat se pierde."
+
+msgid "There is no program to write into."
+msgstr "Nu este niciun program în care să se scrie."
+
+msgid "One comment goes into the program. All that the program does not say itself is taken from the template, and follows it when you edit the template. Your CAM can write this line too: then its programs open with everything set."
+msgstr "În program intră un singur comentariu. Tot ce nu spune programul singur se ia din template și se schimbă odată cu el, când îl editezi. Linia o poate scrie și CAM-ul tău: atunci programele se deschid cu totul pregătit."
+
+msgid "The program has values of its own, which win over the template:"
+msgstr "Programul are valori ale lui, care câștigă în fața template-ului:"
+
+msgid "Each value goes in as a comment of its own, to be changed in the program afterwards. Untick what you do not want."
+msgstr "Fiecare valoare intră ca un comentariu separat, pe care îl poți modifica apoi în program. Debifează ce nu vrei."
 
 msgid "replaces {0}"
 msgstr "înlocuiește {0}"
 
-msgid "Open…"
-msgstr "Deschide…"
+msgid "Take out the line TEMPLATE {0}"
+msgstr "Scoate linia TEMPLATE {0}"
 
-msgid "Opens the template as a program, to change its numbers"
-msgstr "Deschide șablonul ca pe un program, ca să îi modifici numerele"
+msgid "Left in, the program still takes from that template what neither it nor these values say."
+msgstr "Dacă rămâne, programul ia în continuare din acel template ce nu spun nici el, nici aceste valori."
 
-msgid "Delete"
-msgstr "Șterge"
+msgid "Save the changes"
+msgstr "Salvează modificările"
+
+msgid "Name"
+msgstr "Nume"
+
+msgid "Name of the template"
+msgstr "Numele template-ului"
+
+msgid "Programs that name the template by its old name will not find it any more."
+msgstr "Programele care îl numesc cu numele vechi nu îl vor mai găsi."
+
+msgid "Its values"
+msgstr "Valorile lui"
+
+msgid "in inches"
+msgstr "în inch"
+
+msgid "in mm"
+msgstr "în mm"
+
+msgid "Add a value"
+msgstr "Adaugă o valoare"
+
+msgid "Another comment, as it stands in a program after the word CUTSIGHT, e.g. STOCK D60 L40"
+msgstr "Încă un comentariu, cum stă în program după cuvântul CUTSIGHT, de ex. STOCK D60 L40"
+
+msgid "Delete the template"
+msgstr "Șterge template-ul"
+
+msgid "Take this value out"
+msgstr "Scoate această valoare"
+
+msgid "The template \"{0}\" is changed."
+msgstr "Template-ul „{0}” este modificat."
+
+msgid "Delete the template \"{0}\"?"
+msgstr "Ștergi template-ul „{0}”?"
+
+msgid "The template \"{0}\" is deleted."
+msgstr "Template-ul „{0}” este șters."
+
+msgid "Save"
+msgstr "Salvează"
+
+msgid "What goes into it"
+msgstr "Ce intră în el"
+
+msgid "This is the setup on the screen, also what is not written in the program."
+msgstr "Este pregătirea de pe ecran, și ce nu e scris în program."
+
+msgid "A model (STEP, STL) cannot be part of a template."
+msgstr "Un model (STEP, STL) nu poate intra într-un template."
+
+msgid "The template \"{0}\" is saved."
+msgstr "Template-ul „{0}” este salvat."
+
+msgid "There is a template \"{0}\" already. Replace it?"
+msgstr "Există deja un template „{0}”. Îl înlocuiești?"
+
+msgid "The clipboard is in use by another program. Try again."
+msgstr "Clipboardul este folosit de alt program. Mai încearcă o dată."
 
 msgid "{0} {1:zero point|zero points}"
 msgstr "{0} {1:punct de zero|puncte de zero|de puncte de zero}"
 
 msgid "{0} {1:tool|tools}"
 msgstr "{0} {1:sculă|scule|de scule}"
-
-msgid "Delete the template \"{0}\"?"
-msgstr "Ștergi șablonul „{0}”?"
-
-msgid "Give the template a name."
-msgstr "Dă un nume șablonului."
-
-msgid "There is a template \"{0}\" already. Replace it?"
-msgstr "Există deja un șablon „{0}”. Îl înlocuiești?"
 
 # ---- TiltedPlanes.cs
 
@@ -6053,11 +6170,17 @@ msgstr "Se verifică…"
 
 # ---- ViewerControl.Comments.cs
 
+msgid "Nothing is chosen for the template."
+msgstr "Nu este ales nimic pentru template."
+
 msgid "This program has its own stock in a CUTSIGHT comment, which wins over what is kept in the viewer. Write it in the program to change it."
 msgstr "Programul are semifabricatul lui într-un comentariu CUTSIGHT, care contează înaintea celui ținut în vizualizator. Scrie în program ca să îl schimbi."
 
 msgid "This program has its own fixture in CUTSIGHT comments, which win over what is kept in the viewer. Write it in the program to change it."
 msgstr "Programul are prinderea lui în comentarii CUTSIGHT, care contează înaintea celei ținute în vizualizator. Scrie în program ca să o schimbi."
+
+msgid "the template \"{0}\""
+msgstr "template-ul „{0}”"
 
 msgid "The program has these settings already."
 msgstr "Programul are deja aceste setări."
@@ -6078,6 +6201,9 @@ msgid "Notepad++ is not connected any more. Nothing was changed."
 msgstr "Notepad++ nu mai este conectat. Nu s-a schimbat nimic."
 
 # ---- ViewerControl.Compare.cs
+
+msgid "Compare with {0}"
+msgstr "Compară cu {0}"
 
 msgid "The part of {0}"
 msgstr "Piesa din {0}"
@@ -6120,9 +6246,6 @@ msgstr "Înainte de ce s-a schimbat sau încărcat de atunci"
 
 msgid "{0}, as first shown"
 msgstr "{0}, cum a fost prima dată"
-
-msgid "Compare with {0}"
-msgstr "Compară cu {0}"
 
 msgid "Part to compare with"
 msgstr "Piesă cu care se compară"
@@ -6336,11 +6459,6 @@ msgstr "prinde {0}"
 
 msgid "stands out {0}"
 msgstr "iese {0}"
-
-# ---- ViewerControl.Help.cs
-
-msgid "The clipboard is in use by another program. Try again."
-msgstr "Clipboardul este folosit de alt program. Mai încearcă o dată."
 
 # ---- ViewerControl.Machine.cs
 
@@ -6682,6 +6800,9 @@ msgstr "Tot semifabricatul din program ({0} × {1} × {2} {3})"
 msgid "No way was found that keeps it clear. Move it by hand, or change the program."
 msgstr "Nu s-a găsit un loc liber. Mută-o cu mâna, sau schimbă programul."
 
+msgid "The template \"{0}\" gives one, and a model cannot be written into the program. Take the TEMPLATE comment out of the program to use a model."
+msgstr "Template-ul „{0}” dă deja unul, iar un model nu poate fi scris în program. Scoate comentariul TEMPLATE din program ca să folosești un model."
+
 msgid "The stock of {0} is used, and a model cannot be written into the program. Take the folder away to use another one."
 msgstr "Se folosește semifabricatul din {0}, iar un model nu poate fi scris în program. Ia folderul de acolo ca să folosești altul."
 
@@ -6699,6 +6820,9 @@ msgstr "Acest model nu a putut fi citit ca semifabricat."
 
 msgid "What differs from {0} can only stand in the program, and it cannot be written into now."
 msgstr "Ce este altfel decât în {0} poate sta doar în program, iar acum nu se poate scrie în el."
+
+msgid "The stock is that of the template \"{0}\". Give this program another one, or take the TEMPLATE comment out of it."
+msgstr "Semifabricatul este cel din template-ul „{0}”. Dă-i programului altul sau scoate comentariul TEMPLATE din el."
 
 msgid "Draft"
 msgstr "Schiță"
@@ -6994,6 +7118,9 @@ msgstr "Mută cursorul din Notepad++ odată cu scula"
 msgid "Open a program (Ctrl+O), export its contour, make its setup sheet"
 msgstr "Deschide un program (Ctrl+O), exportă conturul, fă fișa de reglaj"
 
+msgid "Open…"
+msgstr "Deschide…"
+
 msgid "A program, also opened in Notepad++"
 msgstr "Un program, deschis și în Notepad++"
 
@@ -7090,12 +7217,6 @@ msgstr "Mai mare sau mai mic în X și Y"
 msgid "Settings in the program"
 msgstr "Setările în program"
 
-msgid "Templates…"
-msgstr "Șabloane…"
-
-msgid "Saved by name, for other programs"
-msgstr "Salvate după nume, pentru alte programe"
-
 msgid "Edit"
 msgstr "Editare"
 
@@ -7123,8 +7244,8 @@ msgstr "Sculele: freze, plăcuțe cu suporturi, fire; salvate cu nume"
 msgid "Material removal: the block is cut as the tool runs; stopped, it shows the finished part (M)"
 msgstr "Îndepărtarea materialului: blocul se taie pe măsură ce merge scula; oprit, arată piesa finită (M)"
 
-msgid "Edit the stock, what holds it and the zero points"
-msgstr "Editează semifabricatul, prinderea și punctele de zero"
+msgid "The stock, what holds it, the zero points, and templates of them"
+msgstr "Semifabricatul, prinderea, punctele de zero și template-uri cu ele"
 
 msgid "Fit toolpath and visible stock (F)\nFit stock (Shift+F or Shift+click)"
 msgstr "Încadrează traseul și semifabricatul (F)\nÎncadrează semifabricatul (Shift+F sau Shift+clic)"

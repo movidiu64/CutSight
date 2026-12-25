@@ -84,6 +84,11 @@ public sealed record InterpreterOptions
     /// <summary>The machines a program can name in a CUTSIGHT MACHINE comment.</summary>
     public IReadOnlyList<Machines.MachineProfile> Machines { get; init; } = [];
 
+    /// <summary>
+    /// The text of a template of settings, by the name in a CUTSIGHT TEMPLATE comment, and the name it is saved under; null when there is none.
+    /// </summary>
+    public Func<string, (string Text, string Name)?>? TemplateSource { get; init; }
+
     /// <summary>Tool table: overrides what is read from the program's comments.</summary>
     public IReadOnlyDictionary<int, ToolDefinition> Tools { get; init; } = new Dictionary<int, ToolDefinition>();
 
@@ -197,7 +202,7 @@ public sealed partial class Interpreter
             var options = s.Apply(_given);
             var dialect = ReferenceEquals(options.Dialect, Dialect.Generic) ? Dialect.Detect(lines) : options.Dialect;
             return (FirstUnitsAreInch(lines, dialect.UnitsG70G71 ? UnitsCodeG7 : UnitsCode), dialect.Turning || options.Machine == MachineKind.Lathe);
-        });
+        }, _given.TemplateSource);
         _options = settings?.Apply(_given) ?? _given;
         var state = new State(_options) { Settings = settings };
         if (settings is not null)
@@ -932,9 +937,10 @@ public sealed partial class Interpreter
     {
         if (!said.IsLike(table) && state.Moves.FirstOrDefault(m => m.Tool == said.Number) is { } first)
         {
+            LocalText where = state.Settings?.TemplateTools.ContainsKey(said.Number) == true ? $"template \"{state.Settings.Template}\"" : (LocalText)"tool table";
             state.InfoOnce($"table-tool-{said.Number}", first.Line, said.Shape == table.Shape
-                ? (LocalText)$"T{said.Number} is Ø{said.Diameter:0.###} mm in the program and Ø{table.Diameter:0.###} mm in the tool table; the one of the program is used."
-                : $"T{said.Number} is {said.ShapeName} Ø{said.Diameter:0.###} mm in the program and {table.ShapeName} Ø{table.Diameter:0.###} mm in the tool table; the one of the program is used.");
+                ? (LocalText)$"T{said.Number} is Ø{said.Diameter:0.###} mm in the program and Ø{table.Diameter:0.###} mm in the {where}; the one of the program is used."
+                : $"T{said.Number} is {said.ShapeName} Ø{said.Diameter:0.###} mm in the program and {table.ShapeName} Ø{table.Diameter:0.###} mm in the {where}; the one of the program is used.");
         }
         return said.With(table);
     }

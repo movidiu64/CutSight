@@ -43,6 +43,7 @@ public partial class ViewerControl
             View.InvalidateVisual();
         };
         _setup.Cancelled += () => CloseSide();
+        _setup.TemplatesShown += ShowTemplates;
         _setup.Applied += ApplySetupPage;
         _setup.LineChosen += line => HighlightLine(line, fromEditor: false);
         _setup.StlWanted += ChooseSetupStl;
@@ -81,15 +82,13 @@ public partial class ViewerControl
             return;
         }
         StopSimulation();
-        var draft = SetupDraft.Of(StockSourceNow(), _stock, Clamping) with { FromCam = CamFixture is not null };
-        string? stl = FixtureStlPath;
+        BeginSetup();
         var context = SetupContextNow();
-        _setupBefore = (draft, stl, context.Offsets);
         _review = null;
         UpdateWriteChecks();
         FillStockQuality();
         _setup.UsualChuck = _settings.TableChuck;
-        _setup.Open(context, draft, WholeBlank, KeptStock?.Model, stl, step);
+        _setup.Open(context, _setupBefore.Draft, WholeBlank, KeptStock?.Model, _setupBefore.Stl, step);
         OpenSide(SidePageKind.Setup);
         SelectionStatus.Text = _toolpath.InchUnits ? T("Pull an arrow: in steps of 0.02 in; with Alt, 0.005.") : T("Pull an arrow: in steps of 0.5 mm; with Alt, 0.1.");
         ReviewSetup();
@@ -155,8 +154,30 @@ public partial class ViewerControl
             CloseSide();
             return;
         }
+        if (_setup.Step == SetupStep.Template && SetupChanges() is (false, false, { Count: 0 }))
+        {
+            // The program was read again because of a template: nothing was begun here, so the other parts show what holds now.
+            BeginSetup();
+            _setup.Take(_setupBefore.Draft, _setupBefore.Stl, WholeBlank, _setupBefore.Offsets);
+        }
         _setup.Follow(SetupContextNow());
         ReviewSetup();
+    }
+
+    /// <summary>What holds for the program now, to know later what was changed.</summary>
+    private void BeginSetup() =>
+        _setupBefore = (SetupDraft.Of(StockSourceNow(), _stock, Clamping) with { FromCam = CamFixture is not null }, FixtureStlPath, WorkOffsetsNow());
+
+    /// <summary>What was changed on the page since it was opened.</summary>
+    private (bool Stock, bool Fixture, List<int> Offsets) SetupChanges()
+    {
+        if (_setup.Draft is not { } draft)
+            return (false, false, []);
+        var before = _setupBefore;
+        bool inch = _toolpath.InchUnits;
+        return (draft.Source != before.Draft.Source || draft.Stock != before.Draft.Stock || _setup.WholeBlank != WholeBlank,
+            _setup.FixtureStl != before.Stl || draft.FromCam != before.Draft.FromCam || !SettingsComments.For(draft.Fixture, inch).SequenceEqual(SettingsComments.For(before.Draft.Fixture, inch)),
+            [.. Enumerable.Range(54, 6).Where(c => _setup.Offsets.TryGetValue(c, out var now) != before.Offsets.TryGetValue(c, out var then) || now != then)]);
     }
 
     private void CloseSetup()
@@ -290,6 +311,11 @@ public partial class ViewerControl
 
     private async void ChooseSetupStl(bool stock)
     {
+        if (HoldsInProgram(stock ? SetupStep.Stock : SetupStep.Fixture) && _toolpath.Settings is { } own && (stock ? own.StockFromTemplate : own.FixtureFromTemplate))
+        {
+            _setup.Fail(T($"The template \"{own.Template}\" gives one, and a model cannot be written into the program. Take the TEMPLATE comment out of the program to use a model."));
+            return;
+        }
         if (stock && Cam?.Stock is not null)
         {
             _setup.Fail(T($"The stock of {Cam!.Name} is used, and a model cannot be written into the program. Take the folder away to use another one."));
@@ -344,10 +370,7 @@ public partial class ViewerControl
         if (_setup.Draft is not { } draft)
             return;
         bool inch = _toolpath.InchUnits, lathe = _toolpath.IsTurning, writes = WritesInProgram;
-        var before = _setupBefore;
-        bool stockChanged = draft.Source != before.Draft.Source || draft.Stock != before.Draft.Stock || _setup.WholeBlank != WholeBlank;
-        bool fixtureChanged = _setup.FixtureStl != before.Stl || draft.FromCam != before.Draft.FromCam || !SettingsComments.For(draft.Fixture, inch).SequenceEqual(SettingsComments.For(before.Draft.Fixture, inch));
-        var offsets = Enumerable.Range(54, 6).Where(c => _setup.Offsets.TryGetValue(c, out var now) != before.Offsets.TryGetValue(c, out var then) || now != then).ToList();
+        var (stockChanged, fixtureChanged, offsets) = SetupChanges();
         if (!stockChanged && !fixtureChanged && offsets.Count == 0)
             (stockChanged, fixtureChanged) = (true, _setup.Step == SetupStep.Fixture); // what is shown is what is wanted
         if (draft.Source == StockSource.Mesh && stockChanged && StlStock(_setup.StockStl) is null)
@@ -357,7 +380,12 @@ public partial class ViewerControl
         }
         if (!CanWrite && ((stockChanged && HoldsInProgram(SetupStep.Stock)) || (fixtureChanged && HoldsInProgram(SetupStep.Fixture))))
         {
-            _setup.Fail(T($"What differs from {Cam!.Name} can only stand in the program, and it cannot be written into now."));
+            _setup.Fail(T($"What differs from {HolderOf(stockChanged && HoldsInProgram(SetupStep.Stock) ? SetupStep.Stock : SetupStep.Fixture)} can only stand in the program, and it cannot be written into now."));
+            return;
+        }
+        if (stockChanged && draft.Source == StockSource.Automatic && _toolpath.Settings is { StockFromTemplate: true, Template: { } template })
+        {
+            _setup.Fail(T($"The stock is that of the template \"{template}\". Give this program another one, or take the TEMPLATE comment out of it."));
             return;
         }
 

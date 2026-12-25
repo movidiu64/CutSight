@@ -22,7 +22,7 @@ public static class SettingsComments
 {
     private const RegexOptions Options = RegexOptions.IgnoreCase | RegexOptions.CultureInvariant;
 
-    public const string Stock = "STOCK", Fixture = "FIXTURE", Vise = "VISE", Clamp = "CLAMP", Chuck = "CHUCK", Tailstock = "TAILSTOCK", Polar = "POLAR", Rotary = "ROTARY", Machine = "MACHINE", Control = "CONTROL", Wire = "WIRE", Guides = "GUIDES", Rate = "RATE";
+    public const string Stock = "STOCK", Fixture = "FIXTURE", Vise = "VISE", Clamp = "CLAMP", Chuck = "CHUCK", Tailstock = "TAILSTOCK", Polar = "POLAR", Rotary = "ROTARY", Machine = "MACHINE", Control = "CONTROL", Wire = "WIRE", Guides = "GUIDES", Rate = "RATE", FromTemplate = "TEMPLATE";
 
     /// <summary>All that says what holds the part: one of them given makes the others old.</summary>
     public static IReadOnlyList<string> OfFixture { get; } = [Fixture, Vise, Clamp, Chuck, Tailstock];
@@ -31,7 +31,7 @@ public static class SettingsComments
     public static SettingText NoFixture { get; } = new(Fixture, $"{Fixture} NONE");
 
     /// <summary>The order in which they stand in a program.</summary>
-    private static readonly string[] Order = [Machine, Control, Stock, Fixture, Vise, Clamp, Chuck, Polar, Rotary, "G", "T", Wire, Guides, Rate];
+    private static readonly string[] Order = [FromTemplate, Machine, Control, Stock, Fixture, Vise, Clamp, Chuck, Polar, Rotary, "G", "T", Wire, Guides, Rate];
 
     private static readonly Regex ProgramNumber = new(@"^\s*(?:O\s*\d+(?!\d)|:\s*\d+(?!\d)|O?<[^>]+>)(?!\s*(?:SUB|CALL|IF|WHILE|DO|REPEAT|ENDSUB)\b)", Options);
     private static readonly Regex PhilipsNumber = new(@"^\s*N9\d{3,}\b", Options);
@@ -344,7 +344,13 @@ public static class SettingsComments
     /// </summary>
     public static string? Template(string program, bool inch)
     {
-        var settings = Of(program).OrderBy(s => Rank(s.Key)).ToList();
+        return AsTemplate(Of(program), inch);
+    }
+
+    /// <summary>These settings as the text of a template. The name of another template is left out: a template stands for itself.</summary>
+    public static string? AsTemplate(IEnumerable<SettingText> all, bool inch)
+    {
+        var settings = all.Where(s => s.Key != FromTemplate).OrderBy(s => Rank(s.Key)).ToList();
         return settings.Count == 0 ? null
             : string.Concat(new[] { inch ? "G20" : "G21" }.Concat(settings.Select(s => $"(CUTSIGHT {s.Text})")).Select(l => l + "\r\n"));
     }
@@ -357,7 +363,8 @@ public static class SettingsComments
     }
 
     /// <summary>The same, but only these kinds of settings; of a fixture, everything that the program has for it makes room.</summary>
-    public static ProgramEdit Insert(string program, Dialect dialect, bool inch, string template, IReadOnlySet<SettingsKind> kinds)
+    /// <param name="insteadOfNamed">The template that the program names is taken out of it: this one comes in its place.</param>
+    public static ProgramEdit Insert(string program, Dialect dialect, bool inch, string template, IReadOnlySet<SettingsKind> kinds, bool insteadOfNamed = false)
     {
         var settings = OfTemplate(template, dialect, inch).Where(s => kinds.Contains(KindOf(s.Key))).ToList();
         if (settings.Count == 0)
@@ -368,7 +375,28 @@ public static class SettingsComments
             foreach (string key in OfFixture)
                 texts.TryAdd(key, []);
         }
+        if (insteadOfNamed)
+            texts[FromTemplate] = [];
         return Set(program, dialect, texts);
+    }
+
+    /// <summary>Why this cannot stand in a template, as it is typed after the word CUTSIGHT; null when it can.</summary>
+    public static LocalText? Wrong(string text)
+    {
+        text = text.Trim();
+        if (text.IndexOfAny(['(', ')', ';', '\n']) >= 0)
+            return "Brackets and semicolons cannot stand in a comment.";
+        if (KeyOf(text) == FromTemplate)
+            return "A template cannot name another one.";
+        // It does not say whether it is for a mill or a lathe: it is right when one of them can read it.
+        LocalText? why = null;
+        foreach (bool lathe in new[] { false, true })
+        {
+            if (ProgramSettings.Take([$"(CUTSIGHT {text})"], _ => (false, lathe))?.Messages.Find(m => m.Severity != DiagnosticSeverity.Info) is not { } wrong)
+                return null;
+            why ??= wrong.Text;
+        }
+        return why;
     }
 
     /// <summary>What a setting sets (STOCK, T3, G55 …); null when it is none.</summary>
@@ -385,14 +413,21 @@ public static class SettingsComments
     private static IReadOnlyList<SettingText> OfTemplate(string template, Dialect dialect, bool inch)
     {
         var settings = Of(template);
-        bool from = Regex.IsMatch(template, @"^\s*G20\b", Options | RegexOptions.Multiline);
+        bool from = IsInch(template);
         return settings.Count > 0 && from != inch && ProgramSettings.Take(ProgramEdit.Split(template), _ => (from, dialect.Turning)) is { } read ? All(read, inch) : settings;
     }
+
+    /// <summary>A template is in inches when it says so; its lines are those of a program.</summary>
+    public static bool IsInch(string template) => Regex.IsMatch(template, @"^\s*G20\b", Options | RegexOptions.Multiline);
+
+    /// <summary>The comment that names a template; null for a name that nothing would be left of in a program.</summary>
+    public static SettingText? ForTemplate(string name) =>
+        TemplateName.InProgram(name) is { Length: > 0 } text ? new(FromTemplate, $"{FromTemplate} {text}") : null;
 
     /// <summary>What a setting is about.</summary>
     public static SettingsKind KindOf(string key) => key switch
     {
-        Machine or Control or Polar or Rotary or Guides => SettingsKind.Machine,
+        FromTemplate or Machine or Control or Polar or Rotary or Guides => SettingsKind.Machine,
         Stock => SettingsKind.Stock,
         Fixture or Vise or Clamp or Chuck or Tailstock => SettingsKind.Fixture,
         Wire or Rate => SettingsKind.Wire,
@@ -432,6 +467,13 @@ public static class SettingsComments
         }
         return [.. settings.OfType<SettingText>()];
     }
+
+    /// <summary>
+    /// What a template saved from the screen can hold: what the program is shown with, and what else stands in its comments, such as a tool
+    /// that it does not use.
+    /// </summary>
+    public static IReadOnlyList<SettingText> OnScreen(IReadOnlyList<SettingText> inUse, IReadOnlyList<SettingText> written) =>
+        [.. inUse, .. written.Where(w => w.Key != FromTemplate && KindOf(w.Key) != SettingsKind.Fixture && !inUse.Any(s => s.Key == w.Key))];
 
     /// <summary>All that comments have set, written again in these units.</summary>
     public static IReadOnlyList<SettingText> All(ProgramSettings settings, bool inch) =>
