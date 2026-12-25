@@ -26,7 +26,6 @@ a new major version may need changes on your side, minor versions add features, 
 - **The tool in the comment of a program wins over the tool table** of the viewer. The table is the same for every program, so a T1 kept from another job made a pocket too large or gave errors of cutter compensation. From the table comes only what the comment leaves out, such as the holder, when both have the same size; a message tells when they differ. A program that does not describe its tools takes them from the table as before.
 - With **Write it in the program** unticked, a tool set over one that the program describes is kept for this program alone.
 - In **Tools**, Enter in a field no longer puts the tool into the program: only **Use in the program** does.
-
 - The diameter of a **chuck** can be typed as it was measured, on a lathe and on a rotary table, beside the usual sizes. The thickness of its body too: `W55` in the comment, 60 mm without it.
 - In **Setup**, the note that the program has its own stock or fixture shows only on the step that it is about.
 

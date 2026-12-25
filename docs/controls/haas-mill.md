@@ -59,7 +59,7 @@ see [fanuc-mill.md](fanuc-mill.md). Rows marked 🔸 are known only from how pro
 | Item | On the control | CutSight | Status |
 |---|---|---|---|
 | A | Turns the table to an angle, at rapid or together with X, Y and Z at feed; the angle is not limited to one turn (±99999.999°, Haas service notes on rotary axes), so A720. is two turns from A0. | Simulated, indexed and turning: the part stands still and the tool goes round it. The axis is along X at Y0 Z0 of G54, or where `(CUTSIGHT ROTARY Y0 Z-25)` says, with a message when it is assumed | ⚠️ |
-| Direction of A | ISO 841: A90. brings the front of the part (−Y) up. A table can be mounted or set the other way | As ISO 841; `REVERSED` in the comment turns it round | 🔸 |
+| Direction of A | The right hand with its thumb along X+: the fingers show where the tool goes for a positive A, and the table turns the other way (Rotary Tables Operator's Manual, 2.6, p. 9–10). So A90. brings the front of the part (−Y) up. The same page says that the movement of the table can be another one, depending on the equipment | As the manual; `REVERSED` in the comment turns it round | ✅ |
 | F with A | The feed is that of the tool on the part, reckoned with the diameter of Setting 34; with G93 the time of the move | The real distance from the axis is taken, not Setting 34, with a message; G93 exactly | ⚠️ |
 | G10 L2 / L20 with A | Zero of A in a work offset | Simulated: the difference to the A of G54 counts | 🔸 |
 | G52 / G92 with A | Shift of the zero of A | Not simulated, with a message | ❌ |

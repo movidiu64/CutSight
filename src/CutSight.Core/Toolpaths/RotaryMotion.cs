@@ -4,7 +4,7 @@ namespace CutSight.Core.Toolpaths;
 
 /// <summary>
 /// The rotary table of a mill, the A axis: it turns the part about a line along X. The part stands still here and the tool goes round it,
-/// so a direction of A is that of the tool: positive as the fingers of the right hand go round +X (ISO 841), which turns the tool from
+/// so a direction of A is that of the tool: positive as the fingers of the right hand go round +X (ISO 841, and the manual of the Haas rotary tables, 2.6), which turns the tool from
 /// above the part to its front (−Y) at A90.
 /// </summary>
 /// <param name="Y">Where the axis is, in the coordinates of G54, mm.</param>
