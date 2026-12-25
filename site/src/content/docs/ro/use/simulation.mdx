@@ -81,7 +81,7 @@ Programele Haas și Fanuc cu **A** sunt simulate, fie că masa rotește piesa la
 
 Prima linie este o bară de 50 mm culcată pe X. Un bloc se scrie ca la orice alt program, așa cum stă la A0. A doua spune unde este axa mesei, în coordonatele lui G54: `Z-20` când Z0 este pe fața de sus a unei piese care are mijlocul cu 20 mm mai jos.
 
-- Fără `ROTARY`, axa se ia la Y0 Z0, iar A90 aduce fața din față a piesei (−Y) sus, la sculă. Un mesaj spune asta. Verifică la mașina ta: dacă masa se rotește invers, scrie `(CUTSIGHT ROTARY Y0 Z0 REVERSED)`.
+- Fără `ROTARY`, axa se ia la Y0 Z0, iar A90 aduce fața din față a piesei (−Y) sus, la sculă, cum scrie în manualul meselor rotative Haas (capitolul 2.6). Un mesaj spune asta. Verifică la mașina ta: dacă masa se rotește invers, scrie `(CUTSIGHT ROTARY Y0 Z0 REVERSED)`.
 - O masă care se rotește cu scula încă prea jos este o mișcare rapidă prin material. La punctul de referință al lui Z, scula este socotită liberă de piesă.
 - Universalul mesei este în al doilea pas din **Pregătire**, **Universal**: trage săgeata până unde se termină bacurile și alege capătul de bară pe care îl prinde. Sau în program, `(CUTSIGHT CHUCK D125 X-125 L30 J110)`: Ø125, bacurile se termină la X-125, ies 30 mm din el și au 110 mm peste exterior; `RIGHT` la sfârșitul comentariului îl pune la celălalt capăt al barei. Scrie-i diametrul și grosimea corpului așa cum le-ai măsurat; următorul program pe care îl pui în universal pornește cu ele. Se rotește odată cu piesa, iar frezele, cozile și portsculele sunt verificate față de el la orice unghi. Este socotit rotund de jur împrejur, pentru că nu se știe la ce unghi stau bacurile.
 - Masa însăși și păpușa mobilă nu sunt desenate. Dă-le ca STL dacă scula trece pe lângă ele; se rotește odată cu piesa.
