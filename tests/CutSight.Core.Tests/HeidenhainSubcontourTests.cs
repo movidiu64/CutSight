@@ -136,7 +136,7 @@ public class HeidenhainSubcontourTests
         var unknown = Run(Program("1", Data, "D9 DRILL", cycles, Rectangle(1, 10, 10, 90, 70, true)), clean: false);
         Assert.Contains(unknown.Diagnostics, d => d.Message.Contains("rough-out tool"));
         var tp = Interpreter.Run(Program("1", Data, "D9 DRILL", cycles, Rectangle(1, 10, 10, 90, 70, true)),
-            new InterpreterOptions { Tools = new Dictionary<int, ToolDefinition> { [1000] = new(1000, ToolShape.Flat, 8, FluteLength: 40), [1001] = new(1001, ToolShape.Drill, 9) } });
+            new InterpreterOptions { Tools = new Dictionary<int, ToolDefinition> { [1000] = new(1000, ToolShape.Drill, 9), [1001] = new(1001, ToolShape.Flat, 8, FluteLength: 40) } });
         int drill = tp.Moves[0].Tool;
         var down = tp.Moves.Where(m => m.Tool == drill && !m.IsRapid && m.End.Z < 0).ToList();
         Assert.Equal([-4, -8, -10], down.Select(m => m.End.Z));

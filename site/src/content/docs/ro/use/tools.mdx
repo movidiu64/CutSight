@@ -33,8 +33,11 @@ Rândul de sub valori este scula așa cum o are programul. Acolo se poate scrie 
 
 O sculă merge numai într-un program de felul ei. Fără fir la strung și fără plăcuță la freză; un burghiu merge și la strung, și la freză.
 
-La frezare, cu **Scrie în program** debifat, scula se ține minte după număr, pentru toate programele. Acestea apar în listă la **Tabelul de scule**.
+La frezare, cu **Scrie în program** debifat, scula rămâne în CutSight:
+
+- Dacă un comentariu din program spune ce sculă este la acel T, de exemplu `(T1 D10 END MILL)`, scula ta se folosește în locul ei doar la acest program. **Ca în program** o ia înapoi.
+- Dacă programul nu spune nimic despre ea, scula intră în **Tabelul de scule** după număr, pentru orice program care nu spune ce scule are. O sculă din program cu aceeași mărime ia din tabel doar ce nu spune comentariul ei, de exemplu portscula. Când mărimile diferă, se folosește cea din program și un mesaj îți spune.
 
 ## Păstreaz-o
 
-Dă-i un nume și apasă **Salvează la „Sculele tale”**. De atunci este în listă, la **Sculele tale**, la orice program de felul ei. Sculele salvate sunt în `%APPDATA%\CutSight\tool-library.json`, care se poate copia pe alt calculator.
+Dă-i un nume și apasă **Salvează la „Sculele tale”**. De atunci este în listă, la **Sculele tale**, la orice program de felul ei. Salvarea nu schimbă niciun program: scula lucrează într-un program numai după **Folosește în program**. Sculele salvate sunt în `%APPDATA%\CutSight\tool-library.json`, care se poate copia pe alt calculator.

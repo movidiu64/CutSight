@@ -12,12 +12,15 @@ public enum StockShape
     /// <summary>Round bar standing on its axis (parallel to Z), inscribed in the box in XY.</summary>
     Cylinder,
 
+    /// <summary>Round bar lying along X, inscribed in the box in YZ, as a rotary table A holds it.</summary>
+    Bar,
+
     /// <summary>A part already shaped (casting, earlier operation) from an STL: its top seen from above.</summary>
     Mesh,
 }
 
 /// <summary>
-/// The raw material in program coordinates (mm): a block, or a vertical cylinder whose
+/// The raw material in program coordinates (mm): a block, or a round bar, standing or lying along X, whose
 /// bounding box is <see cref="Min"/>–<see cref="Max"/>.
 /// </summary>
 public sealed record StockBox(Vec3 Min, Vec3 Max, StockShape Shape = StockShape.Box)
@@ -29,6 +32,7 @@ public sealed record StockBox(Vec3 Min, Vec3 Max, StockShape Shape = StockShape.
 
     public bool IsValid => Max.X - Min.X > 1e-6 && Max.Y - Min.Y > 1e-6 && Max.Z - Min.Z > 1e-6
         && (Shape != StockShape.Cylinder || Math.Abs((Max.X - Min.X) - (Max.Y - Min.Y)) < 1e-6)
+        && (Shape != StockShape.Bar || Math.Abs((Max.Y - Min.Y) - (Max.Z - Min.Z)) < 1e-6)
         && (Shape != StockShape.Mesh || Mesh is not null) && Bore >= 0 && (Bore == 0 || Bore < Diameter);
 
     /// <summary>For <see cref="StockShape.Mesh"/>: the shape, in program coordinates.</summary>
@@ -43,22 +47,35 @@ public sealed record StockBox(Vec3 Min, Vec3 Max, StockShape Shape = StockShape.
         new(new Vec3(centreX - diameter / 2, centreY - diameter / 2, zMin),
             new Vec3(centreX + diameter / 2, centreY + diameter / 2, zMax), StockShape.Cylinder);
 
-    /// <summary>Diameter of the hole along the axis of a <see cref="StockShape.Cylinder"/>, for a lathe; 0 for a full bar.</summary>
+    /// <summary>A round bar lying along X: the middle in YZ, diameter, and its X range.</summary>
+    public static StockBox Lying(double centreY, double centreZ, double diameter, double xMin, double xMax) =>
+        new(new Vec3(xMin, centreY - diameter / 2, centreZ - diameter / 2),
+            new Vec3(xMax, centreY + diameter / 2, centreZ + diameter / 2), StockShape.Bar);
+
+    /// <summary>Diameter of the hole along the axis of a round bar; 0 for a full one.</summary>
     public double Bore { get; init; }
 
     public double CentreX => (Min.X + Max.X) / 2;
 
     public double CentreY => (Min.Y + Max.Y) / 2;
 
-    /// <summary>Diameter of a cylinder (its box is square).</summary>
-    public double Diameter => Max.X - Min.X;
+    public double CentreZ => (Min.Z + Max.Z) / 2;
+
+    /// <summary>A round bar, standing or lying.</summary>
+    public bool IsRound => Shape is StockShape.Cylinder or StockShape.Bar;
+
+    /// <summary>Diameter of a round bar (its box is square across it).</summary>
+    public double Diameter => Shape == StockShape.Bar ? Max.Z - Min.Z : Max.X - Min.X;
+
+    /// <summary>Length of a round bar along its axis.</summary>
+    public double Length => Shape == StockShape.Bar ? Max.X - Min.X : Max.Z - Min.Z;
 
     /// <summary>Whether a point in XY lies inside the material's outline.</summary>
     public bool ContainsXY(double x, double y)
     {
         if (x < Min.X || x > Max.X || y < Min.Y || y > Max.Y)
             return false;
-        if (Shape is StockShape.Box or StockShape.Mesh)
+        if (Shape != StockShape.Cylinder)
             return true; // a mesh's footprint is worked out on the grid
         double dx = x - CentreX, dy = y - CentreY, r = Diameter / 2;
         return dx * dx + dy * dy <= r * r;
@@ -71,6 +88,16 @@ public sealed record StockBox(Vec3 Min, Vec3 Max, StockShape Shape = StockShape.
             return this;
         double diameter = Math.Ceiling(Math.Sqrt(Size.X * Size.X + Size.Y * Size.Y));
         return Cylinder(CentreX, CentreY, diameter, Min.Z, Max.Z);
+    }
+
+    /// <summary>The same for a bar that lies along X, round the axis of the rotary table that holds it when there is one.</summary>
+    public StockBox AsLyingBar(RotaryTable? table = null)
+    {
+        if (Shape == StockShape.Bar)
+            return this;
+        double y = table?.Y ?? CentreY, z = table?.Z ?? CentreZ;
+        double farY = Math.Max(Max.Y - y, y - Min.Y), farZ = Math.Max(Max.Z - z, z - Min.Z);
+        return Lying(y, z, Math.Ceiling(2 * Math.Sqrt(farY * farY + farZ * farZ)), Min.X, Max.X);
     }
 
     /// <summary>
@@ -180,6 +207,9 @@ public sealed record StockBox(Vec3 Min, Vec3 Max, StockShape Shape = StockShape.
     /// </summary>
     public static StockBox? Auto(Toolpath toolpath)
     {
+        // With the table never turned from A0 it is a program as any other.
+        if (toolpath.TurnedTable is not null)
+            return OnTable(toolpath);
         var reach = Bounds3.Empty;
         double radius = 0;
         double levelTop = double.NegativeInfinity, sideTop = double.NegativeInfinity;
@@ -239,5 +269,52 @@ public sealed record StockBox(Vec3 Min, Vec3 Max, StockShape Shape = StockShape.
         return new StockBox(
             new Vec3(reach.Min.X - grow, reach.Min.Y - grow, bottom),
             new Vec3(reach.Max.X + grow, reach.Max.Y + grow, top));
+    }
+
+    /// <summary>
+    /// The stock on a rotary table: a bar round the axis when the table turns while it is cut, or when it is cut at odd angles, otherwise
+    /// a block that is cut from its sides. Where the axis lies under Z0, the zero is on top of each side, as it is usual; otherwise a side
+    /// is as high as the highest level that is cut sideways there. A side that is not cut lets in all the cuts.
+    /// </summary>
+    private static StockBox? OnTable(Toolpath toolpath)
+    {
+        var table = toolpath.TurnedTable!;
+        var reach = Bounds3.Empty;
+        double radius = 0, linkingFeed = LinkingFeed(toolpath), deepest = double.PositiveInfinity;
+        bool turning = false;
+        // Heights over the axis at A0, A90, A180, A270 and at all other angles: the highest level cut sideways, and the highest at all.
+        double[] sideways = [.. Enumerable.Repeat(double.NegativeInfinity, 5)], highest = [.. sideways];
+        foreach (var move in toolpath.Moves)
+        {
+            if (move.NotCutting || move.IsRapid || move.Feed >= linkingFeed)
+                continue;
+            reach = reach.Union(ArcMath.Bounds(move));
+            radius = Math.Max(radius, toolpath.ToolFor(move).CuttingRadius);
+            var rotary = move.Rotary;
+            bool turns = rotary is { Turns: true };
+            turning |= turns;
+            double quarter = (rotary?.EndA ?? 0) / 90;
+            int side = turns || Math.Abs(quarter - Math.Round(quarter)) > 1e-6 ? 4 : (int)(((long)Math.Round(quarter) % 4 + 4) % 4);
+            var (a, b) = rotary is null ? (move.Start, move.End) : (rotary.OnMachine(move.Start, 0).Point, rotary.OnMachine(move.End, 1).Point);
+            double low = Math.Min(a.Z, b.Z) - table.Z;
+            deepest = Math.Min(deepest, low);
+            highest[side] = Math.Max(highest[side], Math.Max(a.Z, b.Z) - table.Z);
+            if (move.IsArc || turns || Math.Abs(b.X - a.X) + Math.Abs(b.Y - a.Y) > 1e-6)
+                sideways[side] = Math.Max(sideways[side], low);
+        }
+        if (reach.IsEmpty)
+            return null;
+        double[] level = [.. sideways.Zip(highest, (s, h) => !double.IsFinite(h) ? h : table.Z < -1e-6 ? -table.Z : double.IsFinite(s) ? s : h)];
+        double grow = radius + AutoMargin, from = reach.Min.X - grow, to = reach.Max.X + grow, most = Math.Round(level.Max(), 6);
+        bool round = turning || (double.IsFinite(level[4]) && level.Take(4).Count(double.IsFinite) < 3);
+        if (round && most > 1e-6)
+            return Lying(table.Y, table.Z, 2 * most, from, to);
+        // The sides as they stand at A0: above, in front, below, behind.
+        double Side(int side, double otherwise) => double.IsFinite(level[side]) && level[side] > 0 ? level[side] : otherwise;
+        double under = double.IsFinite(level[0]) ? Math.Max(2, (level[0] - deepest) * 0.1) : 2;
+        double top = Side(0, reach.Max.Z - table.Z + grow), bottom = Side(2, Math.Max(table.Z - reach.Min.Z + under, 0));
+        double front = Side(table.Reversed ? 3 : 1, table.Y - reach.Min.Y + grow), back = Side(table.Reversed ? 1 : 3, reach.Max.Y - table.Y + grow);
+        var block = new StockBox(new Vec3(from, table.Y - front, table.Z - bottom), new Vec3(to, table.Y + back, table.Z + top));
+        return block.IsValid ? block : null;
     }
 }

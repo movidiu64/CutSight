@@ -2,6 +2,7 @@ using System.Globalization;
 using CutSight.Core.GCode;
 using CutSight.Core.Geometry;
 using CutSight.Core.Parts;
+using CutSight.Core.Toolpaths;
 
 namespace CutSight.Core.Machining;
 
@@ -69,7 +70,7 @@ public sealed record SimpleFixture(Vise? Vise, IReadOnlyList<StockBox> Clamps)
 
     public static SimpleFixture None { get; } = new(null, []);
 
-    /// <summary>What holds the part on a lathe.</summary>
+    /// <summary>What holds the part on a lathe, or the chuck of a rotary table (<see cref="Chuck.AlongX"/>).</summary>
     public Chuck? Chuck { get; init; }
     public Tailstock? Tailstock { get; init; }
 
@@ -77,8 +78,11 @@ public sealed record SimpleFixture(Vise? Vise, IReadOnlyList<StockBox> Clamps)
 
     /// <summary>Everything as one shape, with that of an STL when there is one. Null when there is nothing to show.</summary>
     /// <param name="stock">What the vise holds; without one the vise is left out.</param>
-    public StlMesh? Mesh(StockBox? stock, StlMesh? more = null)
+    /// <param name="table">The rotary table that a chuck along X stands on; null: such a chuck is about the bar.</param>
+    public StlMesh? Mesh(StockBox? stock, StlMesh? more = null, RotaryTable? table = null)
     {
+        if (Chuck is { AlongX: true })
+            return Join(OnTable.Mesh(stock, more), TableChuck.Mesh(Chuck, stock, table));
         if (Chuck is not null || Tailstock is not null)
             return LatheFixture.Mesh(LatheFixture.Pieces(this, stock));
         IEnumerable<StockBox> pieces = Vise is not null && stock is not null ? Vise.Jaws(stock).Concat(Clamps) : Clamps;
@@ -88,6 +92,17 @@ public sealed record SimpleFixture(Vise? Vise, IReadOnlyList<StockBox> Clamps)
         if (triangles.Count == 0)
             return more;
         return new StlMesh([.. more?.Triangles ?? [], .. triangles.Select(t => t.Triangle)], [.. more?.Pieces ?? [], .. triangles.Select(t => t.Piece)]);
+    }
+
+    /// <summary>What of it stands on the table by itself: all but the chuck.</summary>
+    internal SimpleFixture OnTable => this with { Chuck = null };
+
+    private static StlMesh? Join(StlMesh? first, StlMesh? second)
+    {
+        if (first is null || second is null)
+            return first ?? second;
+        int own = first.Pieces.Max() + 1;
+        return new StlMesh([.. first.Triangles, .. second.Triangles], [.. first.Pieces, .. second.Pieces.Select(p => p + own)]);
     }
 
     /// <summary>In a few words, for the setup sheet.</summary>
@@ -101,7 +116,7 @@ public sealed record SimpleFixture(Vise? Vise, IReadOnlyList<StockBox> Clamps)
         }
         double unit = inch ? 25.4 : 1;
         if (Chuck is { } c)
-            parts.Add($"chuck Ø{c.Diameter / unit:0.###}, jaws to Z{c.Face / unit:0.###}");
+            parts.Add(c.AlongX ? (LocalText)$"chuck Ø{c.Diameter / unit:0.###}, jaws to X{c.Face / unit:0.###}" : $"chuck Ø{c.Diameter / unit:0.###}, jaws to Z{c.Face / unit:0.###}");
         if (Tailstock is { } t)
             parts.Add($"tailstock at Z{t.Rest / unit:0.###}");
         if (Clamps.Count > 0)

@@ -90,6 +90,9 @@ public sealed record InterpreterOptions
     /// <summary>Those of <see cref="Tools"/> that are from the folder of the CAM program (<see cref="Parts.CamJob"/>), for messages.</summary>
     public IReadOnlySet<int> CamTools { get; init; } = new HashSet<int>();
 
+    /// <summary>Those of <see cref="Tools"/> that were set by hand for this program: they win over what its comments say.</summary>
+    public IReadOnlySet<int> SetTools { get; init; } = new HashSet<int>();
+
     /// <summary>A lathe, G12.1: X is a radius there (true) or a diameter (false); null to go by the arcs and the manual.</summary>
     public bool? PolarRadius { get; init; }
 
@@ -812,6 +815,7 @@ public sealed partial class Interpreter
         bool compensated = !ReferenceEquals(toolCentre, state.Moves);
         if (_dialect.Turning)
             toolCentre = PlaceDriven(toolCentre, state, stands);
+        toolCentre = PlaceRotary(toolCentre, state);
         var machine = state.IsWire ? _options.WireEdmMachine : _dialect.Turning ? _options.TurningMachine : _options.MillingMachine;
         double rapid = machine?.Rapid ?? _options.RapidFeedRate;
         var rapidSpeeds = new Vec3(rapid, rapid, machine?.RapidZ ?? rapid);
@@ -824,8 +828,8 @@ public sealed partial class Interpreter
         if (state.Wire is null)
         {
             foreach (var (number, tool) in _options.Tools.Where(t => !_dialect.Turning || !_options.CamTools.Contains(t.Key)))
-                tools[number] = _options.CamTools.Contains(number) && settings?.Tools.ContainsKey(number) != true && state.Tools.TryGetValue(number, out var said)
-                    ? FromCam(tool, said, state) : tool;
+                tools[number] = settings?.Tools.ContainsKey(number) == true || !state.Tools.TryGetValue(number, out var said) ? tool
+                    : _options.CamTools.Contains(number) ? FromCam(tool, said, state) : _options.SetTools.Contains(number) ? tool : FromTable(tool, said, state);
         }
         if (_dialect.Turning)
             TurningPath.Complete(tools, state.Moves, tips, state.Diagnostics);
@@ -890,6 +894,7 @@ public sealed partial class Interpreter
             InchUnits = inch,
             Blank = state.Blank,
             Settings = settings,
+            SaidTools = state.Wire is null && !_dialect.Turning ? state.Tools : new Dictionary<int, ToolDefinition>(),
             WireMachine = _options.WireMachine.Or(state.IsWire ? _options.WireEdmMachine?.Guides ?? new() : new()),
             Machine = machine,
             RapidFeedRate = rapid,
@@ -922,6 +927,18 @@ public sealed partial class Interpreter
         return said.Shape == ToolShape.Drill && tool.CornerRadius == 0 ? tool with { Shape = said.Shape, PointAngle = said.PointAngle } : tool;
     }
 
+    /// <summary>A tool that both the program and the tool table have: the one of the program, completed from the table.</summary>
+    private static ToolDefinition FromTable(ToolDefinition table, ToolDefinition said, State state)
+    {
+        if (!said.IsLike(table) && state.Moves.FirstOrDefault(m => m.Tool == said.Number) is { } first)
+        {
+            state.InfoOnce($"table-tool-{said.Number}", first.Line, said.Shape == table.Shape
+                ? (LocalText)$"T{said.Number} is Ø{said.Diameter:0.###} mm in the program and Ø{table.Diameter:0.###} mm in the tool table; the one of the program is used."
+                : $"T{said.Number} is {said.ShapeName} Ø{said.Diameter:0.###} mm in the program and {table.ShapeName} Ø{table.Diameter:0.###} mm in the tool table; the one of the program is used.");
+        }
+        return said.With(table);
+    }
+
     /// <summary>The rapids as the axes of the machine run them, each at its own speed, and what is assumed for that.</summary>
     private static IReadOnlyList<Move> BendRapids(IReadOnlyList<Move> moves, State state, Machines.MachineProfile machine, Vec3 speeds)
     {
@@ -939,7 +956,7 @@ public sealed partial class Interpreter
                     : (LocalText)$"The rapids are drawn as {machine.Name} runs them, each axis at its own speed. The rapid of Z is not set in Machines: it is assumed to be that of X and Y.");
             }
         }
-        if (moves.FirstOrDefault(m => m.IsRapid && m.Frame is not null) is { } tilted)
+        if (moves.FirstOrDefault(m => m.IsRapid && m.Frame is not null && m.Rotary is null) is { } tilted)
             state.Info(tilted.Line, $"In a tilted working plane straight rapids are assumed: how the axes of {machine.Name} run there is not known.");
         return bent;
     }
@@ -1362,6 +1379,7 @@ public sealed partial class Interpreter
                 s.ToolCommentWindow = (ct, line + 2);
         }
 
+        bool turnsTable = false;
         foreach (char axis in "ABCUVW")
         {
             if (!words.TryGetValue(axis, out var aw))
@@ -1376,6 +1394,11 @@ public sealed partial class Interpreter
             }
             if (axis is 'A' or 'B' or 'C' && s.HasTilted)
                 continue; // the rotary axes go where the tilted plane needs them
+            if (axis == 'A' && HasRotary(s))
+            {
+                turnsTable = RotaryWord(aw, gCodes, line, s);
+                continue;
+            }
             s.WarnOnce($"axis{axis}", line, $"Axis {axis} is not simulated yet.");
         }
 
@@ -1430,7 +1453,7 @@ public sealed partial class Interpreter
                 Plane.ZX => words.ContainsKey('K') || words.ContainsKey('I'),
                 _ => words.ContainsKey('J') || words.ContainsKey('K'),
             });
-        bool hasAxes = !skipMotion && (centreOnly || otherFaceMoves || words.ContainsKey('X') || words.ContainsKey('Y') || words.ContainsKey('Z'));
+        bool hasAxes = !skipMotion && (centreOnly || otherFaceMoves || turnsTable || words.ContainsKey('X') || words.ContainsKey('Y') || words.ContainsKey('Z'));
         bool cycleBlock = s.Cycle != 0 && (hasAxes || words.ContainsKey('R'));
 
         // Non-modal codes that use X/Y/Z for something other than a move.
@@ -1527,6 +1550,7 @@ public sealed partial class Interpreter
             // everything the program does. X / Y are left out.
             if (words.ContainsKey('Z'))
                 GoHomeZ(line, s);
+            RotaryHome(words, toPlace: true, line, s);
             if (words.ContainsKey('X') || words.ContainsKey('Y'))
                 s.InfoOnce("g53-xy", line, "G53 X / Y (machine coordinates): the machine's zero is not known, so the move is left out.");
             hasAxes = cycleBlock = false;
@@ -1539,6 +1563,7 @@ public sealed partial class Interpreter
                 AddLinear(MoveKind.Rapid, Target(words, s), line, s);
             if (words.ContainsKey('Z'))
                 GoHomeZ(line, s);
+            RotaryHome(words, toPlace: false, line, s);
             if (words.ContainsKey('X') || words.ContainsKey('Y'))
                 s.InfoOnce("g28", line, "Reference point return (G28/G30) in X / Y: the move to the intermediate point is shown; the machine's home position is not known.");
             hasAxes = cycleBlock = false;
@@ -2806,6 +2831,8 @@ public sealed partial class Interpreter
         {
             if (n > 0 && s.LinuxCncPolarStep is { } step)
                 PutPolar(words, step.Radius, step.Angle, s); // each repeat goes on by the angle, round the circle
+            if (n > 0 && s.Rotary is { } rotary && words.ContainsKey('A'))
+                rotary.Target += rotary.Step;
             var hole = Target(words, s); // X / Y only (Z is the depth); polar coordinates too
             DrillHole(hole.X, hole.Y, rLevel, bottom, line, s);
         }
@@ -3079,6 +3106,12 @@ public sealed partial class Interpreter
             int code = (int)Math.Round(lw.Value) == 20 ? 1000 + n : n == 0 ? 0 : 53 + n;
             if (code is < 0 or (> 59 and < 1000))
                 return;
+            if (words.TryGetValue('A', out var aw) && HasRotary(s) && (s.Rotary ?? s.StartRotary(_dialect.HaasRules == true)) is { } rotary)
+            {
+                rotary.Work[code] = Angle(aw) + (s.Absolute ? 0 : rotary.Work.GetValueOrDefault(code));
+                if (!"XYZ".Any(words.ContainsKey))
+                    return;
+            }
             var old = s.WorkTable.GetValueOrDefault(code);
             double Axis(char a, double current) => words.TryGetValue(a, out var w)
                 ? (s.Absolute ? Length(w, s) : current + Length(w, s))
@@ -3357,7 +3390,7 @@ public sealed partial class Interpreter
 
     private static void AddLinear(MoveKind kind, Vec3 target, int line, State s)
     {
-        if (target.ApproximatelyEquals(s.Position) && !s.OtherFaceGoes(target))
+        if (target.ApproximatelyEquals(s.Position) && !s.OtherFaceGoes(target) && !s.TurnsTable)
         {
             s.Position = target;
             return;
@@ -3552,8 +3585,18 @@ public sealed partial class Interpreter
         public double? KnownToolRadius(int tool) =>
             DGeometry.TryGetValue(tool, out double radius) ? radius
                 : _options.CutterRadii.TryGetValue(tool, out double set) ? set
-                : _options.Tools.TryGetValue(tool, out var configured) ? configured.Diameter / 2
-                : Tools.TryGetValue(tool, out var own) ? own.Diameter / 2 : null;
+                : ToolDiameter(tool) / 2;
+
+        /// <summary>
+        /// The diameter of a tool: of its CUTSIGHT comment, of the folder of the CAM program, as set by hand for this program, of what the program
+        /// says, or else of the tool table, which is the same for every program.
+        /// </summary>
+        public double? ToolDiameter(int tool) =>
+            _options.Tools.TryGetValue(tool, out var configured) && (!Tools.ContainsKey(tool) || !FromToolTable(tool)) ? configured.Diameter
+                : Tools.TryGetValue(tool, out var own) ? own.Diameter : null;
+
+        /// <summary>A tool of the options that is not for this program alone.</summary>
+        private bool FromToolTable(int tool) => Settings?.Tools.ContainsKey(tool) != true && !_options.CamTools.Contains(tool) && !_options.SetTools.Contains(tool);
 
         private readonly HashSet<string> _warned = new();
 
@@ -4331,6 +4374,7 @@ public sealed partial class Interpreter
 
         private Move Append(Move move)
         {
+            move = Turned(move);
             Moves.Add(Tilt is null ? move : move with { Tilt = Tilt });
             MoveShifts.Add(Shift);
             NoteStates();
@@ -4381,14 +4425,12 @@ public sealed partial class Interpreter
                 if (_options.CutterRadii.TryGetValue(d, out double configured))
                     return configured + wear;
             }
-            double diameter = _options.Tools.TryGetValue(Tool, out var configuredTool) ? configuredTool.Diameter
-                : Tools.TryGetValue(Tool, out var tool) ? tool.Diameter
-                : 0;
+            double diameter = ToolDiameter(Tool) ?? 0;
             if (diameter > 0)
             {
                 // Asked on every compensated move: the message is only written the first time.
                 if (_radiusNoted.Add((Tool, ActiveD)))
-                    InfoOnce($"radius-comment-{Tool}-{ActiveD}", line, $"Cutter radius {diameter / 2:0.###} for T{Tool} taken from the {(Settings?.Tools.ContainsKey(Tool) == true ? (LocalText)"CUTSIGHT comment" : _options.CamTools.Contains(Tool) ? "folder of the CAM program" : _options.Tools.ContainsKey(Tool) ? "tool table" : "tool comment")}{(ActiveD is int dn ? (LocalText)$" (D{dn} has no value in the program)" : "")}.");
+                    InfoOnce($"radius-comment-{Tool}-{ActiveD}", line, $"Cutter radius {diameter / 2:0.###} for T{Tool} taken from the {(Settings?.Tools.ContainsKey(Tool) == true ? (LocalText)"CUTSIGHT comment" : _options.CamTools.Contains(Tool) ? "folder of the CAM program" : _options.SetTools.Contains(Tool) ? "tool set in the viewer" : !Tools.ContainsKey(Tool) ? "tool table" : "tool comment")}{(ActiveD is int dn ? (LocalText)$" (D{dn} has no value in the program)" : "")}.");
                 return diameter / 2 + wear;
             }
 

@@ -21,12 +21,15 @@ In Heidenhain programs, where a comment starts with a semicolon:
 | `STOCK X0 Y0 Z-20 X100 Y80 Z0` | A block, from two opposite corners |
 | `STOCK D60 L40` | A round bar along Z, its top at Z0; with one Z, that is the top (`D60 L40 Z2`) |
 | `STOCK D60 Z-40 Z0 X10 Y5` | The same from bottom to top, with its centre |
+| `STOCK D50 X-120 X0` | A round bar lying along X, as a rotary table holds it, from one end to the other; `Y` and `Z` are its middle when it is not at Y0 Z0, `B20` a hole along it |
 | `STOCK D50 B20 Z-80 Z1` | On a lathe: a bar with a hole along its axis. `B` is the diameter of the hole; without it the bar is solid |
 | `VISE Y Z-12 W150 T40` | A vise that holds the stock between its jaws: the axis it presses along (`X` or `Y`), top of the jaws, width and thickness of a jaw; `C50` puts the middle of the jaws at X50 (at Y50 when they press along X), a position in the program and not a distance; without it, they stand at the middle of the stock |
 | `CLAMP X-20 Y10 Z-20 X15 Y40 Z12` | A clamp, from two opposite corners; a line for each. Round, as a bolt: `CLAMP D20 X-10 Y25 Z0 Z30` |
-| `CHUCK D160 Z-70 L30 J110` | On a lathe: the chuck, its diameter and the Z where its jaws end. `L` is how far the jaws stand out of its body and `J` the diameter over them; without both it counts as one round piece |
+| `CHUCK D160 X-110 L30 J110` | The chuck of a rotary table, which holds the end of the bar: its diameter and the X where its jaws end. `L` is how far the jaws stand out of its body and `J` the diameter over them; `W55` is how thick its body is, 60 mm without it. It holds the end at the left and the part goes towards X+; with `RIGHT` at the end it is the other way round. It stands on the axis of the table (`ROTARY`) and turns with the part |
+| `CHUCK D160 Z-70 L30 J110` | On a lathe: the chuck, its diameter and the Z where its jaws end. `L` is how far the jaws stand out of its body and `J` the diameter over them; without both it counts as one round piece. `W55` is how thick its body is, 60 mm without it |
 | `TAILSTOCK D60 Z0 L35` | On a lathe: a centre in the face at `Z0`, with a point of 60° and, `L` behind the face, a body of diameter `D`. It is there all the time; in a Haas program from `M21` on, and not after `M22` |
-| `FIXTURE NONE` | Nothing holds the part: for a program whose CAM folder has fixtures that are not to be used, or to leave out those kept in the viewer. What does hold it is given with the words above |
+| `FIXTURE NONE` | Nothing holds the part: for a program whose CAM folder has fixtures that are not to be used, or to leave out those kept in the viewer for it. What does hold it is given with the words above |
+| `ROTARY Y0 Z-25` | A rotary table that turns the part about X, with `A`: where its axis is, in the coordinates of G54; without it at Y0 Z0. A90 brings the front of the part (−Y) up to the tool; `ROTARY Y0 Z-25 REVERSED` is for a table that turns the other way |
 | `POLAR RADIUS` | On a lathe: X between `G12.1` and `G13.1` is a radius, `POLAR DIAMETER` a diameter. Fanuc machines are set up either way; without it the arcs of the program tell, or the manual (a radius), with a message |
 | `T1 D10 R1 FL30 SO45` | A tool: diameter, corner radius, flute length, stick-out; `BALL`, `DRILL`, `SPOT`, `CHAMFER` as in CAM tool comments |
 | `T1 D10 FL22 SO35 HOLDER BT40-ER32-70` | A tool with its holder, by name: the taper (`BT40`, `SK40`, `CAT40`, `HSK-A63` …), what holds the tool with its size (`ER32`, `WELDON16`, `HYDRO12`, `SHRINK12`, or `ARBOR22` for a face mill) and the length from the nose of the spindle. The [sizes](holders.md) are those of the standards |
@@ -61,7 +64,7 @@ a number in the text and the picture follows.
 - With Notepad++, one Undo takes it back, and the file is not saved until you save it. Without Notepad++, the file that is open is changed.
 - Only what you change in **Machine setup** is written. *Auto* for the stock, or an empty field, takes the comment away.
 - What has no comment stays in the viewer: a model (STEP, STL), the speed of each pass of the wire, how corners are rounded, the quality of the stock.
-- Untick **Write it in the program** in a card to keep its values in the viewer, for every program without such a comment.
+- Untick **Write it in the program** in a card to keep its values in the viewer, for every program without such a comment. The stock, a vise, clamps and the model of a fixture are kept for this program alone, and so is a tool that the program describes itself. The chuck of a lathe stays for every program.
 - **Edit → Write them all** puts in all that the program is shown with: machine, stock, vise and clamps, work offsets it uses, tools, wire. A size that is only assumed is left out, but for the stock.
 - **Edit → Templates…** saves all these comments of a program under a name and puts them into another one. Those of the same kind that it has are replaced, the others stay. Millimetres and inches are converted. The templates are text files in `%APPDATA%\CutSight\Templates`.
 - The editing tools take the stock and the clamps along when the program is shifted, mirrored, rotated or scaled; a vise only when it is shifted.

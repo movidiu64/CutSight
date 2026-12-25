@@ -703,7 +703,7 @@ public sealed partial class Interpreter
     private void PilotDrill(ContourArea area, ContourData data, ContourLayer layer, ContourPath path, int line, State s)
     {
         int number = (int)Math.Round(CycleValue(s, 13, 0));
-        double radius = (_options.Tools.TryGetValue(number, out var configured) ? configured : s.Tools.GetValueOrDefault(number))?.Diameter / 2 ?? 0;
+        double radius = s.ToolDiameter(number) / 2 ?? 0;
         if (radius <= 0)
         {
             radius = data.Tool;

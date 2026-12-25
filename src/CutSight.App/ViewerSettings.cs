@@ -4,10 +4,51 @@ using System.Text.Json.Serialization;
 using CutSight.App.Rendering;
 using CutSight.Core.Machines;
 using CutSight.Core.Machining;
+using CutSight.Core.Setup;
 using CutSight.Core.Updates;
 using CutSight.Core.Wire;
 
 namespace CutSight.App;
+
+/// <summary>The stock set for one program, in its coordinates, mm.</summary>
+internal sealed record StockOfFile
+{
+    public StockSource Source { get; init; }
+
+    /// <summary>
+    /// A block: X, Y, Z of two corners. A round bar: centre X, centre Y, diameter, Z min, Z max; lying along X: centre Y, centre Z, diameter,
+    /// X from and to. Of a lathe: diameter, hole, Z min and max.
+    /// </summary>
+    public double[]? Size { get; init; }
+
+    public bool Lying { get; init; }
+
+    /// <summary>The file, with <see cref="StockSource.Mesh"/>.</summary>
+    public string? Model { get; init; }
+
+    /// <summary>Set while the program was read for a lathe: read for a mill, it has another stock.</summary>
+    [JsonIgnore]
+    public bool OfLathe => Size is { Length: 4 };
+}
+
+/// <summary>What holds the part of one milling program.</summary>
+internal sealed record FixtureOfFile
+{
+    /// <summary>A vise that holds the stock.</summary>
+    public Vise? Vise { get; init; }
+
+    /// <summary>Clamps, each from X, Y, Z to X, Y, Z in program coordinates, mm.</summary>
+    public List<double[]>? Clamps { get; init; }
+
+    /// <summary>The fixture as an STL in program coordinates; checked against the tool and holder.</summary>
+    public string? Stl { get; init; }
+
+    [JsonIgnore]
+    /// <summary>The chuck of the rotary table; that of a lathe is kept for all its programs.</summary>
+    public Chuck? Chuck { get; init; }
+
+    public bool IsEmpty => Vise is null && Chuck is null && Clamps is not { Count: > 0 } && string.IsNullOrEmpty(Stl);
+}
 
 /// <summary>View options kept between runs, in %APPDATA%\CutSight\viewer.json.</summary>
 internal sealed class ViewerSettings
@@ -122,36 +163,14 @@ internal sealed class ViewerSettings
     /// <summary>Stock grid: cells along the longer side (see <see cref="CutSight.Core.Machining.StockGrid"/>), or 0 for what the program needs.</summary>
     public int StockCells { get; set; }
 
-    /// <summary>Use <see cref="StockMin"/> / <see cref="StockMax"/> instead of the automatic block.</summary>
-    public bool StockManual { get; set; }
+    /// <summary>The stock of a program (its full path, upper case) that is not written in it; none for the automatic one. It is one part, so no other program has it.</summary>
+    public Dictionary<string, StockOfFile>? StockByFile { get; set; }
 
-    /// <summary>Stock corner X, Y, Z in program coordinates, mm.</summary>
-    public double[]? StockMin { get; set; }
+    /// <summary>The fixture of a milling program (its full path, upper case) that is not written in it. It holds one part, so no other program has it.</summary>
+    public Dictionary<string, FixtureOfFile>? FixtureByFile { get; set; }
 
-    public double[]? StockMax { get; set; }
-
-    /// <summary>The bar of a lathe when it is set by hand: diameter, hole, Z min and max, mm; null for the automatic one.</summary>
-    public double[]? StockLathe { get; set; }
-
-    /// <summary>With <see cref="StockManual"/>: a round bar instead of the block.</summary>
-    public bool StockRound { get; set; }
-
-    /// <summary>Round bar: centre X, centre Y, diameter, Z min, Z max.</summary>
-    public double[]? StockCylinder { get; set; }
-
-    /// <summary>Stock from an STL file (with <see cref="StockManual"/>).</summary>
-    public bool StockFromStl { get; set; }
-
-    public string? StockStl { get; set; }
-
-    /// <summary>Fixture (vise, clamps) as an STL in program coordinates; checked against the tool and holder.</summary>
-    public string? FixtureStl { get; set; }
-
-    /// <summary>A vise that holds the stock.</summary>
-    public Vise? Vise { get; set; }
-
-    /// <summary>Clamps, each from X, Y, Z to X, Y, Z in program coordinates, mm.</summary>
-    public List<double[]>? Clamps { get; set; }
+    /// <summary>The chuck of a rotary table that was set last. It holds on no program by itself: a new one begins with its sizes.</summary>
+    public Chuck? TableChuck { get; set; }
 
     /// <summary>The chuck and the tailstock of the lathe.</summary>
     public Chuck? Chuck { get; set; }

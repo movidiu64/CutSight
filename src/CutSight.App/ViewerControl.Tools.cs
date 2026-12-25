@@ -17,7 +17,13 @@ public partial class ViewerControl
         ToolCard.Reset += number =>
         {
             (_editedTool, _) = (number, _shopStale.Add(ShopPage.Tools));
-            if (_toolpath.IsWireEdm || !InToolTable(number))
+            if (InFileTools(number))
+            {
+                _toolTable.RemoveForFile(_path, number);
+                Reload();
+                return;
+            }
+            if (!InToolTable(number))
             {
                 WriteSettings([], _toolpath.IsWireEdm ? SettingsComments.Wire : $"T{number}");
                 return;
@@ -57,8 +63,12 @@ public partial class ViewerControl
             OpenShop(ShopPage.Tools, row.Operation.Tool);
     }
 
-    /// <summary>Whether a tool is the one of the tool table: a CUTSIGHT comment of the program and the folder of its CAM program win over it.</summary>
-    private bool InToolTable(int number) => _toolTable.Contains(number) && !InCam(number) && _toolpath.Settings?.Tools.ContainsKey(number) != true;
+    /// <summary>Whether a tool is the one of the tool table: the comments of the program and the folder of its CAM program win over it.</summary>
+    private bool InToolTable(int number) => !_toolpath.IsWireEdm && !InFileTools(number) && _toolTable.Contains(number) && !InCam(number) && _toolpath.Settings?.Tools.ContainsKey(number) != true && !_toolpath.SaidTools.ContainsKey(number);
+
+    /// <summary>Whether a tool was set by hand for this program alone, whose comment says something else.</summary>
+    private bool InFileTools(int number) => !_toolpath.IsWireEdm && !_toolpath.IsTurning && !InCam(number) && _toolpath.Settings?.Tools.ContainsKey(number) != true
+        && _toolTable.OfFile(_path).ContainsKey(number);
 
     private void ShowTools(int? number) =>
         ToolCard.Show(ToolsOfProgram(), SavedTool.UseOf(_toolpath), !string.IsNullOrWhiteSpace(_text), _toolpath.InchUnits, ToolLibrary.Load(), _toolTable.Tools, number);
@@ -83,19 +93,23 @@ public partial class ViewerControl
             .. _toolpath.Operations.DistinctBy(o => o.Tool).OrderBy(o => o.Tool).Select(operation =>
             {
                 int number = operation.Tool;
-                bool inTable = InToolTable(number) && !_toolpath.IsTurning, inComment = settings?.Tools.ContainsKey(number) == true;
+                bool inTable = InToolTable(number) && !_toolpath.IsTurning, set = InFileTools(number), inComment = settings?.Tools.ContainsKey(number) == true;
                 var tool = _toolpath.Tools.GetValueOrDefault(number)
                     ?? (operation.FirstMove >= 0 ? _toolpath.ToolFor(_toolpath.Moves[operation.FirstMove]) : ToolDefinition.Default(number, 10));
                 string source = number == 0 && !inComment && !inTable ? T("Tool 0 (no tool change before these moves)")
                     : inComment ? T($"From the program's CUTSIGHT comment: {tool.Description}")
                     : InCam(number) ? T($"From {Cam!.Name}, written by CAM: {tool.Description}")
+                    : set ? T("Set in the viewer, for this program alone.")
                     : inTable ? T("From the tool table.")
                     : tool.Description is not "assumed" ? T($"From the program comment: {tool.Description}")
                     : _toolpath.IsTurning ? T("Nothing in the program says what this tool is.")
                     : T($"Assumed Ø{tool.Diameter:0.###} mm flat end mill. Set the actual tool here.");
                 return new ProgramTool(number, tool, source,
-                    inTable ? T("Use the program's") : inComment && (WritesInProgram || _toolpath.IsTurning) ? T("Remove the comment") : null,
-                    inTable ? T("Remove this tool from the tool table") : T("Take the CUTSIGHT comment of this tool out of the program"));
+                    inTable || set ? T("Use the program's") : inComment && (WritesInProgram || _toolpath.IsTurning) ? T("Remove the comment") : null,
+                    set ? T("Take the tool as the comment of the program says it") : inTable ? T("Remove this tool from the tool table") : T("Take the CUTSIGHT comment of this tool out of the program"))
+                {
+                    IsSaid = _toolpath.SaidTools.ContainsKey(number),
+                };
             }),
         ];
     }
@@ -128,11 +142,16 @@ public partial class ViewerControl
         // Over a tool that CAM wrote only a comment wins, so another one goes into the program too.
         if (_toolpath.IsTurning || WritesInProgram || (InCam(number) && CanWrite))
         {
+            _toolTable.RemoveForFile(_path, number); // or it would come back when the comment is taken out
             var text = SettingsComments.For(tool, inch);
             WriteSettings([text], text.Key);
             return;
         }
-        _toolTable.Set(tool);
+        // The table is for programs that do not say what their tools are; one that does keeps its own.
+        if (_toolpath.SaidTools.ContainsKey(number) && _path is { } path)
+            _toolTable.SetForFile(path, tool);
+        else
+            _toolTable.Set(tool);
         Reload();
     }
 

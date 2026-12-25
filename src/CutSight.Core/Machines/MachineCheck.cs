@@ -138,14 +138,18 @@ public static class MachineCheck
             move.ProgramIndex < toolpath.ProgrammedMoves.Count ? toolpath.ModeOf(toolpath.ProgrammedMoves[move.ProgramIndex])?.WorkCode ?? 0 : 0;
     }
 
-    /// <summary>The head or the table is turned. A driven tool of a lathe that stands across the axis is not that.</summary>
-    private static bool IsTilted(Move move) => move.Frame is not null && move.Driven is null;
+    /// <summary>The head or the table is turned. A driven tool of a lathe that stands across the axis and a part on a rotary table are not that.</summary>
+    private static bool IsTilted(Move move) => move.Frame is not null && move.Driven is null && move.Rotary is null;
 
-    /// <summary>The places a driven tool goes through as the machine has them, with C where it is by then.</summary>
+    /// <summary>The places a tool goes through as the machine has them when the part turns: with C or A where it is by then.</summary>
     private static IEnumerable<Vec3> OnMachine(Move move)
     {
         int parts = move.IsArc ? 32 : 1;
-        return Enumerable.Range(0, parts + 1).Select(i => move.Driven!.OnMachine(ToolpathTimeline.PointAt(move, (double)i / parts), (double)i / parts).Point);
+        return Enumerable.Range(0, parts + 1).Select(i =>
+        {
+            var (at, part) = (ToolpathTimeline.PointAt(move, (double)i / parts), (double)i / parts);
+            return move.Rotary is { } rotary ? rotary.OnMachine(at, part).Point : move.Driven!.OnMachine(at, part).Point;
+        });
     }
 
     private static double Outermost(Move move) => OnMachine(move).Max(p => Math.Abs(p.Y));
@@ -161,7 +165,7 @@ public static class MachineCheck
         foreach (var move in moves.Append(null))
         {
             // A rapid that turns the part is cut in pieces: the slides go straight to its end.
-            if (before is { IsRapid: true, Driven: not null } && move is { IsRapid: true } && move.ProgramIndex == before.ProgramIndex)
+            if (before is { IsRapid: true } && (before.Driven is not null || before.Rotary is { Turns: true }) && move is { IsRapid: true } && move.ProgramIndex == before.ProgramIndex)
             {
                 before = move;
                 continue;
@@ -174,7 +178,7 @@ public static class MachineCheck
 
         void Take(Move move)
         {
-            if (move.Driven is not null)
+            if (move.Driven is not null || move.Rotary is not null)
             {
                 foreach (var at in OnMachine(move).Skip(move.IsRapid ? 1 : 0))
                     Add(at, move.Line);

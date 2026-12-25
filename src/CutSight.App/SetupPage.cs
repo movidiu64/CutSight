@@ -133,6 +133,12 @@ internal sealed class SetupPage : UserControl
     /// <summary>Apply writes what is on this step into the program, and the person can choose that.</summary>
     public Func<SetupStep, (bool On, bool Choice)>? Writes { get; set; }
 
+    /// <summary>The chuck of the table that was set last, on any program: a new one begins with its sizes.</summary>
+    public Chuck? UsualChuck { get; set; }
+
+    /// <summary>What holds instead of what is set on a step, to be said there.</summary>
+    public Func<SetupStep, string?>? HoldsInstead { get; set; }
+
     private Toolpath Path => _context!.Path;
     private bool Lathe => Path.IsTurning;
     private double Unit => Path.InchUnits ? 25.4 : 1;
@@ -249,13 +255,6 @@ internal sealed class SetupPage : UserControl
         _error.Visibility = text is null ? Visibility.Collapsed : Visibility.Visible;
     }
 
-    /// <summary>Something that holds instead of what is set here.</summary>
-    public void Warn(string? text)
-    {
-        _why.Text = text ?? "";
-        _why.Visibility = text is null ? Visibility.Collapsed : Visibility.Visible;
-    }
-
     /// <summary>The page again: another form, or another language.</summary>
     public void Rebuild()
     {
@@ -269,7 +268,7 @@ internal sealed class SetupPage : UserControl
         CancelButton.Content = T("Cancel");
         ApplyButton.Content = T("Apply");
         ((TextBlock)WriteCheck.Content).Text = T("Write it in the program");
-        WriteTip = T("Apply puts the values in a CUTSIGHT comment at the top of the program, or changes the one that is there. After that a number can be changed right in the text. Undo in Notepad++ takes it back; without Notepad++ the file itself is changed. Off: the values are kept in the viewer, for every program without such a comment.");
+        WriteTip = T("Apply puts the values in a CUTSIGHT comment at the top of the program, or changes the one that is there. After that a number can be changed right in the text. Undo in Notepad++ takes it back; without Notepad++ the file itself is changed. Off: the stock and what holds it are kept in the viewer for this program alone; work offsets and a chuck for every program without such a comment.");
         switch (Step)
         {
             case SetupStep.Stock when Lathe: BuildBar(); break;
@@ -285,7 +284,7 @@ internal sealed class SetupPage : UserControl
     /// <summary>What the page is made of: another form of it is built anew, the same one only gets its numbers.</summary>
     private string Form() => string.Join('|', Step, Draft!.Source, Draft.Stock is null, _corners, _more, Draft.Vise is not null, Draft.FromCam, _context!.CamFixtures, Draft.Clamps.Count, Clamp,
         string.Concat(Draft.Clamps.Select(c => c.Strap is null ? 'b' : 's')), _strapsOpen, Adding, Draft.Chuck is not null, Draft.Tailstock is not null, FixtureStl, StockStl,
-        Draft.Stock?.Bore > 0, string.Join(',', Offsets.Keys.Order()));
+        Draft.Stock?.Bore > 0, Draft.Stock?.Shape == StockShape.Bar, string.Join(',', Offsets.Keys.Order()));
 
     public void Refresh()
     {
@@ -305,6 +304,8 @@ internal sealed class SetupPage : UserControl
     public void ShowLines()
     {
         var keep = WriteCheck;
+        string? instead = HoldsInstead?.Invoke(Step);
+        (_why.Text, _why.Visibility) = (instead ?? "", instead is null ? Visibility.Collapsed : Visibility.Visible);
         if (Writes?.Invoke(Step) is { } writes)
         {
             (WriteCheck.IsChecked, WriteCheck.IsEnabled) = writes;
@@ -404,7 +405,7 @@ internal sealed class SetupPage : UserControl
                 StlWanted?.Invoke(true);
                 break;
             case StockSource.Round:
-                Use(draft.WithStock(source, Whole(now.AsCylinder())));
+                Use(draft.WithStock(source, now.Shape == StockShape.Bar || TurnedTable is not null ? now.AsLyingBar(TurnedTable) : now.AsCylinder()));
                 break;
             default:
                 Use(draft.WithStock(source, Whole(StockEdit.AsBlock(now))));
@@ -436,7 +437,7 @@ internal sealed class SetupPage : UserControl
             _context!.CamStock ? PageParts.Tile("PartCam", T("From CAM"), source == StockSource.Automatic, () => Source(StockSource.Automatic), _context.AutomaticText)
                 : PageParts.Tile("PartAuto", T("Automatic"), source == StockSource.Automatic, () => Source(StockSource.Automatic), _context.AutomaticText),
             PageParts.Tile("PartBlock", T("Block"), source == StockSource.Block, () => Source(StockSource.Block)),
-            PageParts.Tile("PartRound", T("Round"), source == StockSource.Round, () => Source(StockSource.Round), T("A round bar with its axis along Z")),
+            PageParts.Tile("PartRound", T("Round"), source == StockSource.Round, () => Source(StockSource.Round), T("A round bar, standing along Z or lying along X as a rotary table holds it")),
         };
         if (_context.HasStl || source == StockSource.Mesh)
             tiles.Add(PageParts.Tile("PartMesh", T("From a model"), source == StockSource.Mesh, () => Source(StockSource.Mesh), T("A casting, or the part from the operation before; in program coordinates. Its top, seen from above, is the material.")));
@@ -461,7 +462,7 @@ internal sealed class SetupPage : UserControl
         if (source is StockSource.Automatic or StockSource.Mesh)
         {
             var size = PageParts.Text("");
-            _follow.Add(() => size.Text = Stock.Shape == StockShape.Cylinder ? $"Ø{N(Stock.Diameter)} × {N(Stock.Size.Z)}" : $"{N(Stock.Size.X)} × {N(Stock.Size.Y)} × {N(Stock.Size.Z)}");
+            _follow.Add(() => size.Text = Stock.IsRound ? $"Ø{N(Stock.Diameter)} × {N(Stock.Length)}" : $"{N(Stock.Size.X)} × {N(Stock.Size.Y)} × {N(Stock.Size.Z)}");
             Add(PageParts.Row(T("Size"), size));
             AddSketch(222, (s, dc) => SetupSketch.DrawStock(s, dc, Stock, _path, new(null, null, null), []));
             if (source == StockSource.Automatic)
@@ -472,12 +473,19 @@ internal sealed class SetupPage : UserControl
         bool round = source == StockSource.Round;
         if (!round)
             Add(PageParts.Choice((T("Size and zero"), !_corners, () => Corners(false)), (T("Corners X Y Z"), _corners, () => Corners(true))));
+        else
+            Add(PageParts.Choice((T("Along Z"), Stock.Shape != StockShape.Bar, () => Lay(false)), (T("Along X"), Stock.Shape == StockShape.Bar, () => Lay(true))));
         if (_corners && !round)
         {
             BuildCorners();
             return;
         }
         SetupDraft Size(int axis, double v, double anchor) => Draft!.WithStock(source, StockEdit.Resize(Stock, axis, v, anchor));
+        if (Stock.Shape == StockShape.Bar)
+        {
+            BuildLyingBar();
+            return;
+        }
         double low() => Stock.Max.Z; // the top stays: it is what the zero was taken from
         var height = Number(T("Height, Z"), "z", () => Stock.Size.Z, v => Draft!.WithStock(source, StockEdit.MoveFace(Stock, 2, false, low() - v)));
         if (round)
@@ -501,6 +509,30 @@ internal sealed class SetupPage : UserControl
 
         SetupDraft Middle(double x, double y) => Draft!.WithStock(source, StockBox.Cylinder(x, y, Stock.Diameter, Stock.Min.Z, Stock.Max.Z));
         SetupDraft Zero(double x, double y) => Draft!.WithStock(source, StockEdit.ZeroAt(Stock, _anchor.X, _anchor.Y, x, y));
+    }
+
+    /// <summary>The rotary table, when the program turns it.</summary>
+    private RotaryTable? TurnedTable => Path.TurnedTable;
+
+    private void Lay(bool along)
+    {
+        if (along == (Stock.Shape == StockShape.Bar))
+            return;
+        Use(Draft!.WithStock(StockSource.Round, along ? StockEdit.AsBlock(Stock).AsLyingBar(TurnedTable) : StockEdit.AsBlock(Stock).AsCylinder()));
+        Refresh();
+    }
+
+    private void BuildLyingBar()
+    {
+        SetupDraft Round(StockBox bar) => Draft!.WithStock(StockSource.Round, bar);
+        var length = Number(T("Length of the bar"), "x", () => Stock.Length, v => Round(StockEdit.Resize(Stock, 0, v, _anchor.X)));
+        var diameter = Number(T("Diameter"), "d", () => Stock.Diameter, v => Round(StockEdit.WithDiameter(Stock, v)));
+        AddSketch(222, (s, dc) => SetupSketch.DrawStock(s, dc, Stock, _path, new(length, diameter, null, _hot), []), length, diameter);
+        AddRow(T("From X to X"), Number(T("From X"), "from", () => Stock.Min.X, v => Round(StockEdit.MoveFace(Stock, 0, false, v))), Number(T("To X"), "to", () => Stock.Max.X, v => Round(StockEdit.MoveFace(Stock, 0, true, v))));
+        AddRow(T("Middle"), PageParts.Text("Y"), Number(T("Middle, Y"), "cy", () => Stock.CentreY, v => Middle(v, Stock.CentreZ)),
+            PageParts.Text("Z"), Number(T("Middle, Z"), "cz", () => Stock.CentreZ, v => Middle(Stock.CentreY, v)));
+
+        SetupDraft Middle(double y, double z) => Round(StockBox.Lying(y, z, Stock.Diameter, Stock.Min.X, Stock.Max.X) with { Bore = Stock.Bore });
     }
 
     private void Corners(bool on)
@@ -627,7 +659,7 @@ internal sealed class SetupPage : UserControl
         var cam = _context!.CamFixtures;
         var tiles = new List<ToggleButton>
         {
-            PageParts.Tile("PartNone", T("Without"), draft.Vise is null && !_strapsOpen && !stl && !draft.FromCam, () => Clear(Draft!.Held(null))),
+            PageParts.Tile("PartNone", T("Without"), draft.Vise is null && draft.Chuck is null && !_strapsOpen && !stl && !draft.FromCam, () => Clear(Draft!.Held(null))),
             PageParts.Tile("PartVise", T("Vise"), draft.Vise is not null, () => Use(Draft!.Held(Draft!.Vise is null && Draft.Stock is { } s ? SetupDraft.NewVise(s) : null, Draft.Clamps))),
             PageParts.Tile("PartClamp", T("Clamps"), _strapsOpen, () =>
             {
@@ -636,6 +668,17 @@ internal sealed class SetupPage : UserControl
                 Refresh();
             }),
         };
+        // What turns with a table is held by its chuck; so is a bar that lies.
+        if (draft.Chuck is not null || TurnedTable is not null || draft.Stock?.Shape == StockShape.Bar)
+        {
+            tiles.Insert(1, PageParts.Tile("PartChuck", T("Chuck"), draft.Chuck is not null, () =>
+            {
+                if (Draft!.Chuck is null && Draft.Stock is { } s)
+                    Clear(Draft.HeldBy(SetupDraft.NewTableChuck(s, Path, UsualChuck)));
+                else
+                    Clear(Draft.Held(null));
+            }, T("The chuck of the rotary table, which turns with the part")));
+        }
         if (cam is not null) // a model has no place in the program, and what CAM wrote would win over it
             tiles.Insert(0, PageParts.Tile("PartCam", T("From CAM"), draft.FromCam, () => Clear(Draft!.HeldByCam()), T($"The fixtures from {cam}, which CAM wrote beside the program")));
         else
@@ -668,6 +711,8 @@ internal sealed class SetupPage : UserControl
         }
         if (draft.Vise is not null)
             BuildVise();
+        if (draft.Chuck is not null)
+            BuildTableChuck();
         if (_strapsOpen)
             BuildClamps();
 
@@ -815,6 +860,41 @@ internal sealed class SetupPage : UserControl
 
     private void Remove() => Use(Draft! with { Clamps = [.. Draft!.Clamps.Where((_, i) => i != Clamp)] });
 
+    /// <summary>The chuck of a rotary table: how much of the bar it holds, at which end, and its sizes.</summary>
+    private void BuildTableChuck()
+    {
+        Chuck C() => Draft!.Chuck!;
+        double End() => C().AtRight ? Stock.Max.X : Stock.Min.X;
+        int In() => C().AtRight ? -1 : 1; // from the end of the bar into it
+        var stands = Number(T("How far the bar stands out"), "out", () => TableChuck.StandsOut(C(), Stock), v => Draft! with { Chuck = C() with { Face = C().AtRight ? Stock.Min.X + v : Stock.Max.X - v } });
+        AddSketch(150, (s, dc) => SetupSketch.DrawTableChuck(s, dc, Stock, C(), _review?.FixtureNotes.Any(n => n.State == NoteState.Error && n.Repair?.Name.English == "Pull the bar out") == true, _path, new(stands, null, null, _hot)), stands);
+        AddRow(T("How much it holds"), Number(T("How much it holds"), "ch", () => (C().Face - End()) * In(), v => Draft! with { Chuck = C() with { Face = End() + In() * Math.Max(v, StockEdit.Least) } }));
+        Add(PageParts.Choice(
+            (T("At the left"), !C().AtRight, () => Turn(false)),
+            (T("At the right"), C().AtRight, () => Turn(true))));
+        BuildChuckSizes();
+
+        void Turn(bool right)
+        {
+            if (C().AtRight != right)
+                Use(Draft! with { Chuck = C() with { AtRight = right, Face = Stock.Min.X + Stock.Max.X - C().Face } });
+            Rebuild();
+        }
+    }
+
+    /// <summary>The sizes that the chucks of a lathe and of a table have.</summary>
+    private void BuildChuckSizes()
+    {
+        Chuck C() => Draft!.Chuck!;
+        Add(PageParts.Head(T("Chuck")));
+        if (!Path.InchUnits)
+            AddChips(new double[] { 125, 160, 200, 250 }.Select(d => ($"Ø{d:0}", (Func<bool>)(() => Same(C().Diameter, d)), (Action)(() => Use(Draft! with { Chuck = C() with { Diameter = d } })))));
+        AddRow(T("Chuck Ø"), Number(T("Chuck Ø"), "cd", () => C().Diameter, v => Draft! with { Chuck = C() with { Diameter = Math.Max(v, 1) } }));
+        AddRow(T("Thickness of its body"), Number(T("Thickness of its body"), "cw", () => C().Body ?? Chuck.UsualBody, v => Draft! with { Chuck = C() with { Body = Math.Max(v, 1) } }));
+        AddRow(T("Jaws stand out"), Number(T("Jaws stand out"), "cl", () => C().JawLength, v => Draft! with { Chuck = C() with { JawLength = Math.Max(v, 1), JawDiameter = C().JawDiameter ?? C().Diameter } }));
+        AddRow(T("Diameter over the jaws"), Number(T("Diameter over the jaws"), "cj", () => C().JawDiameter, v => Draft! with { Chuck = C() with { JawDiameter = Math.Max(v, 1), JawLength = C().JawLength ?? 30 } }));
+    }
+
     private void BuildChuck()
     {
         Add(PageParts.Tiles(
@@ -832,15 +912,7 @@ internal sealed class SetupPage : UserControl
                 stands is null ? [] : [stands]);
         }
         if (Draft.Chuck is not null)
-        {
-            Add(PageParts.Head(T("Chuck")));
-            if (!Path.InchUnits)
-                AddChips(new double[] { 125, 160, 200, 250 }.Select(d => ($"Ø{d:0}", (Func<bool>)(() => Same(C().Diameter, d)), (Action)(() => Use(Draft! with { Chuck = C() with { Diameter = d } })))));
-            else
-                AddRow(T("Chuck Ø"), Number(T("Chuck Ø"), "cd", () => C().Diameter, v => Draft! with { Chuck = C() with { Diameter = Math.Max(v, 1) } }));
-            AddRow(T("Jaws stand out"), Number(T("Jaws stand out"), "cl", () => C().JawLength, v => Draft! with { Chuck = C() with { JawLength = Math.Max(v, 1), JawDiameter = C().JawDiameter ?? C().Diameter } }));
-            AddRow(T("Diameter over the jaws"), Number(T("Diameter over the jaws"), "cj", () => C().JawDiameter, v => Draft! with { Chuck = C() with { JawDiameter = Math.Max(v, 1), JawLength = C().JawLength ?? 30 } }));
-        }
+            BuildChuckSizes();
         if (Draft.Tailstock is not null)
         {
             Add(PageParts.Head(T("Tailstock")));

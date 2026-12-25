@@ -92,6 +92,8 @@ internal readonly struct TiltedSweep
     {
         var (sin, cos) = Math.SinCos(angle);
         double lean = Math.Sqrt(_flatness);
+        if (lean < 1e-9)
+            return (double.NegativeInfinity, 0, 0); // from right below there is nothing under it
         var axis = _frame.Z;
         var up = new Vec3(-axis.X * _dz / lean, -axis.Y * _dz / lean, lean); // out of the lower side, square to the axis
         var normal = axis * cos + up * sin;
@@ -191,6 +193,13 @@ internal readonly struct TiltedSweep
     private void Round(double px, double py, ref double low, ref double high)
     {
         double b = px * _dx + py * _dy, c = px * px + py * py - _radius * _radius;
+        if (_flatness < 1e-18)
+        {
+            // It stands along the line, from right below: all of it is inside, or nothing.
+            if (c <= 0)
+                (low, high) = (double.NegativeInfinity, double.PositiveInfinity);
+            return;
+        }
         double d = b * b - _flatness * c;
         if (d <= 0)
             return;

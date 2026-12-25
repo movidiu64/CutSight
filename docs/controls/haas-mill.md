@@ -18,7 +18,7 @@ see [fanuc-mill.md](fanuc-mill.md). Rows marked 🔸 are known only from how pro
 | G12 / G13 | Circular pocket CW / CCW from its centre: I first (or only) radius, K finished radius, Q step, L passes with G91 Z, D tool radius (p. 320) | Simulated, with the tool radius taken off as the control does and the circles joined with tangent half circles that start at 3 o'clock (figure F7.7 of the 2025 manual) | ✅ |
 | G17–G19 | Plane (p. 323); cutter compensation in G17 only (p. 200) | Simulated; G41 / G42 in G18 / G19 gets a warning (the control stops) | ✅ |
 | G20 / G21 | Inch / mm (p. 323) | Simulated | ✅ |
-| G28 | Return to machine zero (p. 323) | Z as a move home, X / Y left out | ⚠️ |
+| G28 | Return to machine zero (p. 323) | Z as a move home, A back to its zero, X / Y left out | ⚠️ |
 | G29 | Return from the reference point (p. 324) | Not simulated | ❌ |
 | G31, G35–G37, G136 | Skip, probing (p. 324–329, 374) | Not simulated | ❌ |
 | G40–G42 | Cutter compensation (p. 331); a negative offset works as the other side; no program stop or end with it on (p. 200) | Simulated; M00 / M01 / M02 / M30 with compensation on get a warning | ✅ |
@@ -26,7 +26,7 @@ see [fanuc-mill.md](fanuc-mill.md). Rows marked 🔸 are known only from how pro
 | G47 | Text engraving (p. 332) | Left out with a message | ❌ |
 | G50 / G51 | Scaling (p. 337–338) | Simulated | ✅ |
 | G52 | Shift added to all work offsets, with Setting 33 FANUC or HAAS; G52 X0 / Y0 / Z0 cancels that axis; a G92 sets it to zero (p. 343, 453) | Simulated; G92 sets it to zero | ✅ |
-| G53 | Machine coordinates, this block (p. 343) | Z as a move home, X / Y left out | ⚠️ |
+| G53 | Machine coordinates, this block (p. 343) | Z as a move home, A counted from the zero of the table, X / Y left out | ⚠️ |
 | G54–G59 | Work offsets (p. 343) | Simulated | ✅ |
 | G60 | Uni-directional positioning, this block: past the point by Setting 35 and back from the positive side (p. 344, 454) | Ends at the point; going past and back is not drawn (a note) | ⚠️ |
 | G61 / G64 | Exact stop mode / off (p. 344) | Accepted | ✅ |
@@ -53,6 +53,18 @@ see [fanuc-mill.md](fanuc-mill.md). Rows marked 🔸 are known only from how pro
 | G156, G174, G184 | Broaching, non-vertical tapping (p. 390, 394) | Not simulated | ❌ |
 | G187 | Smoothness (p. 395) | Accepted | ✅ |
 | G234, G253–G269 | 5-axis (p. 395–) | Not simulated | ❌ |
+
+## Rotary table (A)
+
+| Item | On the control | CutSight | Status |
+|---|---|---|---|
+| A | Turns the table to an angle, at rapid or together with X, Y and Z at feed; the angle is not limited to one turn (±99999.999°, Haas service notes on rotary axes), so A720. is two turns from A0. | Simulated, indexed and turning: the part stands still and the tool goes round it. The axis is along X at Y0 Z0 of G54, or where `(CUTSIGHT ROTARY Y0 Z-25)` says, with a message when it is assumed | ⚠️ |
+| Direction of A | The right hand with its thumb along X+: the fingers show where the tool goes for a positive A, and the table turns the other way (Rotary Tables Operator's Manual, 2.6, p. 9–10). So A90. brings the front of the part (−Y) up. The same page says that the movement of the table can be another one, depending on the equipment | As the manual; `REVERSED` in the comment turns it round | ✅ |
+| F with A | The feed is that of the tool on the part, reckoned with the diameter of Setting 34; with G93 the time of the move | The real distance from the axis is taken, not Setting 34, with a message; G93 exactly | ⚠️ |
+| G10 L2 / L20 with A | Zero of A in a work offset | Simulated: the difference to the A of G54 counts | 🔸 |
+| G52 / G92 with A | Shift of the zero of A | Not simulated, with a message | ❌ |
+| M10 / M11 | Brake of the table on / off | Accepted | 🔸 |
+| B, C | A second or another rotary axis | Not simulated, with a message | ❌ |
 
 ## Cutter compensation (p. 199–200)
 

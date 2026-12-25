@@ -22,7 +22,7 @@ public static class SettingsComments
 {
     private const RegexOptions Options = RegexOptions.IgnoreCase | RegexOptions.CultureInvariant;
 
-    public const string Stock = "STOCK", Fixture = "FIXTURE", Vise = "VISE", Clamp = "CLAMP", Chuck = "CHUCK", Tailstock = "TAILSTOCK", Polar = "POLAR", Machine = "MACHINE", Control = "CONTROL", Wire = "WIRE", Guides = "GUIDES", Rate = "RATE";
+    public const string Stock = "STOCK", Fixture = "FIXTURE", Vise = "VISE", Clamp = "CLAMP", Chuck = "CHUCK", Tailstock = "TAILSTOCK", Polar = "POLAR", Rotary = "ROTARY", Machine = "MACHINE", Control = "CONTROL", Wire = "WIRE", Guides = "GUIDES", Rate = "RATE";
 
     /// <summary>All that says what holds the part: one of them given makes the others old.</summary>
     public static IReadOnlyList<string> OfFixture { get; } = [Fixture, Vise, Clamp, Chuck, Tailstock];
@@ -31,7 +31,7 @@ public static class SettingsComments
     public static SettingText NoFixture { get; } = new(Fixture, $"{Fixture} NONE");
 
     /// <summary>The order in which they stand in a program.</summary>
-    private static readonly string[] Order = [Machine, Control, Stock, Fixture, Vise, Clamp, Polar, "G", "T", Wire, Guides, Rate];
+    private static readonly string[] Order = [Machine, Control, Stock, Fixture, Vise, Clamp, Chuck, Polar, Rotary, "G", "T", Wire, Guides, Rate];
 
     private static readonly Regex ProgramNumber = new(@"^\s*(?:O\s*\d+(?!\d)|:\s*\d+(?!\d)|O?<[^>]+>)(?!\s*(?:SUB|CALL|IF|WHILE|DO|REPEAT|ENDSUB)\b)", Options);
     private static readonly Regex PhilipsNumber = new(@"^\s*N9\d{3,}\b", Options);
@@ -242,6 +242,7 @@ public static class SettingsComments
     {
         StockShape.Box => $"{key} X{N(piece.Min.X, inch)} Y{N(piece.Min.Y, inch)} Z{N(piece.Min.Z, inch)} X{N(piece.Max.X, inch)} Y{N(piece.Max.Y, inch)} Z{N(piece.Max.Z, inch)}",
         StockShape.Cylinder => $"{key} D{N(piece.Diameter, inch)}{(piece.Bore > 0 ? $" B{N(piece.Bore, inch)}" : piece.CentreX == 0 && piece.CentreY == 0 ? "" : $" X{N(piece.CentreX, inch)} Y{N(piece.CentreY, inch)}")} Z{N(piece.Min.Z, inch)} Z{N(piece.Max.Z, inch)}",
+        StockShape.Bar => $"{key} D{N(piece.Diameter, inch)}{(piece.Bore > 0 ? $" B{N(piece.Bore, inch)}" : "")} X{N(piece.Min.X, inch)} X{N(piece.Max.X, inch)}{(piece.CentreY == 0 && piece.CentreZ == 0 ? "" : $" Y{N(piece.CentreY, inch)} Z{N(piece.CentreZ, inch)}")}",
         _ => null,
     };
 
@@ -257,8 +258,8 @@ public static class SettingsComments
         }
         if (fixture.Chuck is { } h)
         {
-            texts.Add(new(Chuck, $"{Chuck} D{N(h.Diameter, inch)} Z{N(h.Face, inch)}" + (h.JawLength is double l ? $" L{N(l, inch)}" : "")
-                + (h.JawDiameter is double j ? $" J{N(j, inch)}" : "")));
+            texts.Add(new(Chuck, $"{Chuck} D{N(h.Diameter, inch)} {(h.AlongX ? "X" : "Z")}{N(h.Face, inch)}" + (h.JawLength is double l ? $" L{N(l, inch)}" : "")
+                + (h.JawDiameter is double j ? $" J{N(j, inch)}" : "") + (h.Body is double w ? $" W{N(w, inch)}" : "") + (h is { AlongX: true, AtRight: true } ? " RIGHT" : "")));
         }
         if (fixture.Tailstock is { } t)
             texts.Add(new(Tailstock, $"{Tailstock} D{N(t.Diameter, inch)} Z{N(t.Rest, inch)} L{N(t.Length, inch)}"));
@@ -329,6 +330,10 @@ public static class SettingsComments
     /// <summary>How X is written between G12.1 and G13.1.</summary>
     public static SettingText? ForPolar(bool? radius) => radius is bool r ? new(Polar, $"{Polar} {(r ? "RADIUS" : "DIAMETER")}") : null;
 
+    /// <summary>Where the axis of a rotary table is, and which way it turns; null without one.</summary>
+    public static SettingText? For(RotaryTable? table, bool inch) => table is null ? null
+        : new(Rotary, $"{Rotary} Y{N(table.Y, inch)} Z{N(table.Z, inch)}{(table.Reversed ? " REVERSED" : "")}");
+
     public static SettingText ForControl(string id) => new(Control, $"{Control} {id.ToUpperInvariant()}");
 
     // ---------------------------------------------------------------- templates
@@ -387,7 +392,7 @@ public static class SettingsComments
     /// <summary>What a setting is about.</summary>
     public static SettingsKind KindOf(string key) => key switch
     {
-        Machine or Control or Polar or Guides => SettingsKind.Machine,
+        Machine or Control or Polar or Rotary or Guides => SettingsKind.Machine,
         Stock => SettingsKind.Stock,
         Fixture or Vise or Clamp or Chuck or Tailstock => SettingsKind.Fixture,
         Wire or Rate => SettingsKind.Wire,
@@ -410,6 +415,7 @@ public static class SettingsComments
         if (path.Settings?.NoFixture == true)
             settings.Add(NoFixture);
         settings.Add(ForPolar(path.IsTurning ? options.PolarRadius : null));
+        settings.Add(For(path.TurnedTable, inch));
         if (path.IsWireEdm)
         {
             bool estimated = path.ProgrammedMoves.Any(m => m.EstimatedFeed);
@@ -441,7 +447,7 @@ public static class SettingsComments
         }.OfType<SettingText>(),
         .. For(settings.Fixture, inch),
         .. settings.NoFixture ? new[] { NoFixture } : [],
-        .. new[] { ForPolar(settings.PolarRadius) }.OfType<SettingText>(),
+        .. new[] { ForPolar(settings.PolarRadius), For(settings.Rotary, inch) }.OfType<SettingText>(),
         .. settings.WorkOffsets.Select(o => For(o.Key, o.Value, inch, settings.IsLathe)),
         .. settings.Tools.Values.Select(t => For(t, inch)),
     ];

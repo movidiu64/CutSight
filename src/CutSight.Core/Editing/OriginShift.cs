@@ -28,7 +28,7 @@ public static class OriginShift
     private static readonly Regex KlartextPlaces = new(@"^\s*/?\s*\d*\s*/?\s*(?:L|C|CC|CR|CT|APPR|DEP|BLK\s+FORM|PATTERN\s+DEF)(?![A-Z])", Options);
     private static readonly Regex KlartextCycle = new(@"^\s*\d*\s*(?:CYCL\s+DEF\s+(?<number>\d+)|PLANE(?<plane>))", Options);
 
-    private static readonly Regex StockComment = new(@"(?<=CUTSIGHT[\s:]+(?:STOCK|CLAMP)\b)[^();]*", Options);
+    private static readonly Regex StockComment = new(@"(?<=CUTSIGHT[\s:]+(?:STOCK|CLAMP|CHUCK|ROTARY)\b)[^();]*", Options);
     private static readonly Regex ViseComment = new(@"(?<=CUTSIGHT[\s:]+VISE\s+(?<along>[XY])\s)[^();]*", Options);
     private static readonly Regex ViseWord = new(@"(?<![A-Z])(?<letter>[ZC])\s*" + Value, Options);
 

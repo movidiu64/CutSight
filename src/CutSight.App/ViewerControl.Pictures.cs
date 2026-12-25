@@ -276,7 +276,8 @@ public partial class ViewerControl
             File.Copy(source, target, overwrite: true);
         }
         File.Copy(file, copy, overwrite: true);
-        (_settings.StockManual, _settings.StockRound, _settings.StockFromStl, _settings.StockMin, _settings.StockMax) = (true, false, false, [0, 0, -5], [10, 10, 0]);
+        string alone = Path.Combine(folder, "alone.nc");
+        _settings.StockByFile = new() { [ControlChoice.Key(copy)] = new() { Source = StockSource.Block, Size = [0, 0, -5, 10, 10, 0] }, [ControlChoice.Key(alone)] = new() { Source = StockSource.Block, Size = [0, 0, -5, 10, 10, 0] } };
         OpenProgram(copy);
         await Read();
         Check(Cam is { Part: not null, Stock: not null, Fixtures: > 0 } && _stock == Cam.Stock && ReferenceEquals(_fixture, Cam.Fixture) && ReferenceEquals(_part, Cam.Part), "it is not taken over");
@@ -323,10 +324,10 @@ public partial class ViewerControl
         _setup.Use(_setup.Draft!.WithStock(StockSource.Block, new StockBox(Cam.Stock!.Min, Cam.Stock.Max + new Vec3(0, 0, 1))));
         ApplySetupPage();
         await Read();
-        Check(_toolpath.Settings?.Stock is not null && CamStock is null && _stock?.Max.Z == Cam.Stock.Max.Z + 1 && _settings.StockMax is [10, 10, 0], "a stock typed in did not go into the program");
+        Check(_toolpath.Settings?.Stock is not null && CamStock is null && _stock?.Max.Z == Cam.Stock.Max.Z + 1, "a stock typed in did not go into the program");
         Check(CompareButton.IsChecked == true && ReferenceEquals(_part, Cam.Part) && CamFixture is not null, "the rest of it is gone after a change");
         // Its fixtures are left out, and brought back, without a word in the settings.
-        var (vise, clamps) = (_settings.Vise, _settings.Clamps);
+        var kept = KeptFixture;
         OpenSetup(SetupStep.Fixture);
         _setup.Use(_setup.Draft!.Held(null));
         await Reviewed();
@@ -341,15 +342,36 @@ public partial class ViewerControl
         ApplySetupPage();
         await Read();
         Check(_toolpath.Settings?.NoFixture != true && CamFixture is not null && _fixture is not null, "the fixtures did not come back");
-        Check(_settings.Vise == vise && _settings.Clamps == clamps, "the vise of the viewer was changed");
+        Check(KeptFixture == kept, "the vise of the viewer was changed");
         _settings.WriteInProgram = writes;
 
-        string alone = Path.Combine(folder, "alone.nc");
         File.Copy(file, alone, overwrite: true);
         OpenProgram(alone);
         await Read();
         Check(Cam is null && _part is null && CompareButton.IsChecked != true && StockIsManual && _fixture is null, "something of it is left at the next program");
-        _settings.StockManual = false;
+
+        // What is set without writing it in the program: the vise and a tool that the program describes itself are for this one alone.
+        _settings.WriteInProgram = false;
+        OpenSetup(SetupStep.Stock);
+        _setup.Use(_setup.Draft!.WithStock(StockSource.Block, new StockBox(_toolpath.Bounds.Min, _toolpath.Bounds.Max)));
+        ApplySetupPage();
+        OpenSetup(SetupStep.Fixture);
+        _setup.Use(_setup.Draft! with { Vise = SetupDraft.NewVise(_setup.Draft!.Stock!) });
+        ApplySetupPage();
+        var (number, said) = _toolpath.SaidTools.First();
+        UseTool(new ToolDefinition(number, ToolShape.Ball, said.Diameter + 2), number);
+        await Read();
+        Check(StockIsManual && Clamping.Vise is not null && _toolpath.Tools[number].Diameter == said.Diameter + 2 && InFileTools(number) && _toolTable.Tools.Count == 0, "the stock, the vise or the tool of this program was not taken");
+        string next = Path.Combine(folder, "next.nc");
+        File.Copy(alone, next, overwrite: true);
+        OpenProgram(next);
+        await Read();
+        Check(!StockIsManual && !HasFixture && _toolpath.Tools[number].Diameter == said.Diameter, "the next program has the stock, the vise or the tool of the one before");
+        OpenProgram(alone);
+        await Read();
+        Check(StockIsManual && HasFixture && _toolpath.Tools[number].Diameter == said.Diameter + 2, "the program has lost its stock, its vise or its tool");
+        _toolTable.RemoveForFile(alone, number);
+        _settings.WriteInProgram = writes;
 
         async Task Read()
         {
@@ -418,14 +440,14 @@ public partial class ViewerControl
         Core.Parts.StepFile.Folder = Path.Combine(folder, "step-again");
         string alone = Path.Combine(folder, "step.nc");
         await File.WriteAllTextAsync(alone, string.Join('\n', (await File.ReadAllLinesAsync(file)).Where(l => !l.Contains("CUTSIGHT STOCK", StringComparison.Ordinal))));
-        var before = (_settings.StockManual, _settings.StockFromStl, _settings.StockStl);
-        (_settings.StockManual, _settings.StockFromStl, _settings.StockStl) = (true, true, step);
         OpenProgram(alone);
         await Read();
+        KeepStockOfFile(new() { Source = StockSource.Mesh, Model = step });
+        RecomputeStock();
         for (int i = 0; i < 200 && (_modelsRead.Count > 0 || StockIsPending || _stock is not { Shape: StockShape.Mesh }); i++)
             await Task.Delay(50);
         Check(_stock is { Shape: StockShape.Mesh }, "it is not taken as the stock");
-        (_settings.StockManual, _settings.StockFromStl, _settings.StockStl) = before;
+        KeepStockOfFile(null);
 
         async Task Read()
         {
@@ -826,6 +848,11 @@ public partial class ViewerControl
         {
             _setup.Use(_setup.Draft.WithStock(StockSource.Round, stock.AsCylinder()));
             await Save("stock-round", whole: true);
+            if (_toolpath.TurnedTable is { } table)
+            {
+                _setup.Use(_setup.Draft.WithStock(StockSource.Round, stock.AsLyingBar(table)));
+                await Save("stock-bar", whole: true);
+            }
             _setup.Use(_setup.Draft.WithStock(StockSource.Block, StockEdit.AsBlock(stock)));
         }
         if (!wire)
@@ -839,6 +866,21 @@ public partial class ViewerControl
                 _setup.Use(found);
                 await Save("repaired");
             }
+        }
+        if (_toolpath.TurnedTable is not null)
+        {
+            // The bar in the chuck of the table, kept for this program alone.
+            _setup.Use(_setup.Draft.WithStock(StockSource.Round, stock.AsLyingBar(_toolpath.TurnedTable)));
+            _setup.Use(_setup.Draft.HeldBy(SetupDraft.NewTableChuck(_setup.Draft.Stock!, _toolpath)));
+            await Save("table-chuck", whole: true);
+            Check(_review is { Mesh: not null } && _review.Draft.Chuck is { AlongX: true }, "the chuck of the table is not checked");
+            if (_review?.FixtureNotes.FirstOrDefault(n => n.Repair is not null)?.Repair is { } pull && pull.Find(default) is { } free)
+            {
+                _setup.Use(free);
+                await Save("table-chuck-repaired", whole: true);
+                Check(_review.FixtureNotes.All(n => n.State != NoteState.Error), "the chuck is still in the way");
+            }
+            _setup.Use(_setup.Draft.Held(null).WithStock(StockSource.Block, StockEdit.AsBlock(stock)));
         }
         if (!lathe && !wire)
         {

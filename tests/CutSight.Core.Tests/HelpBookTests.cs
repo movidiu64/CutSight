@@ -34,7 +34,7 @@ public class HelpBookTests
     }
 
     [Theory]
-    [InlineData(ToolUse.Milling, "STOCK VISE CLAMP T1 G55 MACHINE CONTROL")]
+    [InlineData(ToolUse.Milling, "STOCK VISE CLAMP CHUCK ROTARY T1 G55 MACHINE CONTROL")]
     [InlineData(ToolUse.Turning, "STOCK CHUCK TAILSTOCK POLAR T1 G55 MACHINE CONTROL")]
     [InlineData(ToolUse.Wire, "STOCK G55 WIRE GUIDES RATE MACHINE CONTROL")]
     public void The_first_page_has_one_line_for_each_thing(ToolUse use, string keys)

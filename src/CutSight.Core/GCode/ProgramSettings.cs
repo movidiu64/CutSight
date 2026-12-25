@@ -21,7 +21,7 @@ public sealed class ProgramSettings
     internal static readonly Regex Comment = new(
         @"\(\s*CUTSIGHT\b[\s:]*(?<text>[^()]*)\)?|(?:;|\*\s*-)\s*CUTSIGHT\b[\s:]*(?<text>.*)$", Options);
 
-    internal static readonly Regex Entry = new(@"^(?<key>STOCK|FIXTURE|VISE|CLAMP|CHUCK|TAILSTOCK|POLAR|CONTROL|MACHINE|WIRE|GUIDES|RATE|G\s*(?:5[4-9]|154|54\.1)\s*(?:P\s*(?<p>\d+))?|T\s*(?<t>\d+))(?![\w.])\s*[:=]?\s*(?<rest>.*)$", Options);
+    internal static readonly Regex Entry = new(@"^(?<key>STOCK|FIXTURE|VISE|CLAMP|CHUCK|TAILSTOCK|POLAR|ROTARY|CONTROL|MACHINE|WIRE|GUIDES|RATE|G\s*(?:5[4-9]|154|54\.1)\s*(?:P\s*(?<p>\d+))?|T\s*(?<t>\d+))(?![\w.])\s*[:=]?\s*(?<rest>.*)$", Options);
     private static readonly Regex Word = new(@"\G\s*(?<letter>[A-Z])\s*=?\s*(?<value>[+-]?(?:\d+(?:[.,]\d*)?|[.,]\d+))", Options);
 
     private readonly Dictionary<int, Vec3> _workOffsets = [];
@@ -52,6 +52,9 @@ public sealed class ProgramSettings
 
     /// <summary>A lathe: X is a radius between G12.1 and G13.1 (true) or a diameter (false); null when it is not said.</summary>
     public bool? PolarRadius { get; private set; }
+
+    /// <summary>A mill: the rotary table that A turns; null when it is not said.</summary>
+    public RotaryTable? Rotary { get; private set; }
 
     /// <summary>Wire diameter, radial gap and part height, mm.</summary>
     public double? WireDiameter { get; private set; }
@@ -102,7 +105,7 @@ public sealed class ProgramSettings
         {
             var entry = Entry.Match(text);
             if (!entry.Success)
-                settings.Refuse(line, text, "it starts with none of STOCK, FIXTURE, VISE, CLAMP, CHUCK, TAILSTOCK, POLAR, T1, G54 … G59, G54.1 P1, WIRE, GUIDES, RATE, MACHINE, CONTROL");
+                settings.Refuse(line, text, "it starts with none of STOCK, FIXTURE, VISE, CLAMP, CHUCK, TAILSTOCK, POLAR, ROTARY, T1, G54 … G59, G54.1 P1, WIRE, GUIDES, RATE, MACHINE, CONTROL");
             else if (entry.Groups["key"].Value.Equals("CONTROL", StringComparison.OrdinalIgnoreCase))
                 settings.ReadControl(line, text, entry.Groups["rest"].Value);
             else if (entry.Groups["key"].Value.Equals("MACHINE", StringComparison.OrdinalIgnoreCase))
@@ -280,11 +283,27 @@ public sealed class ProgramSettings
             return;
         }
 
+        if (key == "ROTARY")
+        {
+            var m = Regex.Match(rest, @"^(?:A\b(?!\s*[-+.\d]))?\s*(?<places>.*?)\s*(?<reversed>REVERSED?)?$", Options);
+            var places = Words(m.Groups["places"].Value);
+            if (_lathe || rest.Length == 0 || places is null || places.Any(w => w.Letter is not ('Y' or 'Z')) || places.DistinctBy(w => w.Letter).Count() != places.Count)
+            {
+                Refuse(line, text, _lathe ? "a lathe has no rotary table" : (LocalText)"it says where the axis of the rotary table A is, with Y and Z in the coordinates of G54, and REVERSED when it turns the other way, e.g. ROTARY Y0 Z-25 or ROTARY Y0 Z0 REVERSED");
+                return;
+            }
+            Given(line, key);
+            double Place(char letter) => places.FirstOrDefault(w => w.Letter == letter).Value * scale;
+            Rotary = new RotaryTable(Place('Y'), Place('Z'), m.Groups["reversed"].Success);
+            Used(line, Rotary.Reversed ? (LocalText)$"rotary table A about Y{Rotary.Y:0.###} Z{Rotary.Z:0.###}, turning the other way" : $"rotary table A about Y{Rotary.Y:0.###} Z{Rotary.Z:0.###}");
+            return;
+        }
+
         if (key == "FIXTURE")
         {
             if (!rest.Trim().Equals("NONE", StringComparison.OrdinalIgnoreCase))
             {
-                Refuse(line, text, _lathe ? "it only says that there is none: FIXTURE NONE. What there is has CHUCK and TAILSTOCK" : "it only says that there is none: FIXTURE NONE. What there is has VISE and CLAMP");
+                Refuse(line, text, _lathe ? "it only says that there is none: FIXTURE NONE. What there is has CHUCK and TAILSTOCK" : "it only says that there is none: FIXTURE NONE. What there is has VISE, CLAMP and CHUCK");
                 return;
             }
             NoFixture = true;
@@ -296,6 +315,10 @@ public sealed class ProgramSettings
         if (key == "VISE" && Regex.Match(rest, @"^(?<axis>[XY])(?=\s+[A-Z]|\s*$)\s*", Options) is { Success: true } axis)
             (alongX, rest) = (axis.Groups["axis"].Value.Equals("X", StringComparison.OrdinalIgnoreCase), rest[axis.Length..]);
 
+        bool atRight = false;
+        if (key == "CHUCK" && !_lathe && Regex.Match(rest, @"\s*\bRIGHT$", Options) is { Success: true } right)
+            (atRight, rest) = (true, rest[..right.Index]);
+
         if (Words(rest) is not { } words)
         {
             Refuse(line, text, "after the first word only letters with numbers are read, e.g. X10 Y-5");
@@ -305,10 +328,10 @@ public sealed class ProgramSettings
         double? One(char letter) => All(letter) is [var value] ? value : null;
         bool Only(string letters) => words.All(w => letters.Contains(w.Letter));
 
-        if (_lathe ? key is "VISE" or "CLAMP" : key is "CHUCK" or "TAILSTOCK")
+        if (_lathe ? key is "VISE" or "CLAMP" : key is "TAILSTOCK")
         {
             Refuse(line, text, _lathe ? "a lathe holds the part in a chuck, e.g. CHUCK D160 Z-70, and at the other end with a centre, e.g. TAILSTOCK D60 Z0 L35"
-                : "only a lathe has one: for a mill there are VISE and CLAMP");
+                : "only a lathe has one: for a mill there are VISE, CLAMP and CHUCK");
             return;
         }
 
@@ -321,12 +344,13 @@ public sealed class ProgramSettings
             }
             if (StockFrom() is not { IsValid: true } stock)
             {
-                Refuse(line, text, "a block needs two corners (X0 Y0 Z-20 X100 Y80 Z0), a round bar its diameter and length (D60 L40, top at Z0; or D60 Z-40 Z0; X Y = centre)");
+                Refuse(line, text, "a block needs two corners (X0 Y0 Z-20 X100 Y80 Z0), a round bar its diameter and length (D60 L40, top at Z0; or D60 Z-40 Z0; X Y = centre); one that lies along X its diameter and both ends (D60 X0 X120; Y Z = centre)");
                 return;
             }
             Given(line, key);
             Stock = stock;
-            Used(line, stock.Bore > 0
+            Used(line, stock.Shape == StockShape.Bar ? (LocalText)$"stock Ø{stock.Diameter:0.###} × {stock.Length:0.###} mm along X, X{stock.Min.X:0.###} to X{stock.Max.X:0.###}"
+                : stock.Bore > 0
                 ? (LocalText)$"stock Ø{stock.Diameter:0.###} × {stock.Size.Z:0.###} mm with a hole Ø{stock.Bore:0.###}, Z{stock.Min.Z:0.###} to Z{stock.Max.Z:0.###}"
                 : stock.Shape == StockShape.Cylinder ? (LocalText)$"stock Ø{stock.Diameter:0.###} × {stock.Size.Z:0.###} mm, Z{stock.Min.Z:0.###} to Z{stock.Max.Z:0.###}"
                 : $"stock {stock.Size.X:0.###} × {stock.Size.Y:0.###} × {stock.Size.Z:0.###} mm, from X{stock.Min.X:0.###} Y{stock.Min.Y:0.###} Z{stock.Min.Z:0.###}");
@@ -358,14 +382,20 @@ public sealed class ProgramSettings
         }
         else if (key == "CHUCK")
         {
-            if (!Only("DZLJ") || words.DistinctBy(w => w.Letter).Count() != words.Count || One('D') is not { } outside || One('Z') is not { } face
-                || new Chuck(outside, face, One('L'), One('J')) is not { IsValid: true } chuck)
+            if (!Only(_lathe ? "DZLJW" : "DXLJW") || words.DistinctBy(w => w.Letter).Count() != words.Count || One('D') is not { } outside || One(_lathe ? 'Z' : 'X') is not { } face
+                || new Chuck(outside, face, One('L'), One('J')) { AlongX = !_lathe, AtRight = atRight, Body = One('W') } is not { IsValid: true } chuck)
             {
-                Refuse(line, text, "a chuck needs D (its diameter) and Z (the end of its jaws); L is how far the jaws stand out of it and J their diameter, e.g. CHUCK D160 Z-70 L30 J110");
+                Refuse(line, text, !_lathe ? "the chuck of a rotary table needs D (its diameter) and X (the end of its jaws); L is how far the jaws stand out of it, J their diameter, W the thickness of its body, and RIGHT when it holds the end towards +X, e.g. CHUCK D160 X-110 L30 J110"
+                    : (LocalText)"a chuck needs D (its diameter) and Z (the end of its jaws); L is how far the jaws stand out of it, J their diameter and W the thickness of its body, e.g. CHUCK D160 Z-70 L30 J110");
                 return;
             }
             Given(line, key);
             Fixture = Fixture with { Chuck = chuck };
+            if (!_lathe)
+            {
+                Used(line, atRight ? (LocalText)$"chuck Ø{outside:0.###} mm on the rotary table, at the right, its jaws end at X{face:0.###} mm" : $"chuck Ø{outside:0.###} mm on the rotary table, at the left, its jaws end at X{face:0.###} mm");
+                return;
+            }
             Used(line, chuck.JawLength is { } jaws ? (LocalText)$"chuck Ø{outside:0.###} mm, its jaws Ø{chuck.JawDiameter ?? outside:0.###} mm from Z{face - jaws:0.###} to Z{face:0.###} mm"
                 : $"chuck Ø{outside:0.###} mm up to Z{face:0.###} mm");
         }
@@ -443,6 +473,12 @@ public sealed class ProgramSettings
         StockBox? StockFrom()
         {
             double[] x = All('X'), y = All('Y'), z = All('Z');
+            if (!_lathe && key == "STOCK" && x.Length == 2 && One('D') is double across)
+            {
+                // From one X to another: it lies along X, about Y Z.
+                return Only("DBXYZ") && y.Length < 2 && z.Length < 2 && across > 0
+                    ? StockBox.Lying(One('Y') ?? 0, One('Z') ?? 0, across, x.Min(), x.Max()) with { Bore = One('B') ?? 0 } : null;
+            }
             if (One('D') is double diameter)
             {
                 if (!Only(_lathe && key == "STOCK" ? "DBLZ" : "DLXYZ") || x.Length > 1 || y.Length > 1 || diameter <= 0)

@@ -71,14 +71,44 @@ public class ToolDefinitionTests
     }
 
     [Fact]
-    public void Tool_table_overrides_the_comments()
+    public void The_program_says_its_tools_and_the_tool_table_completes_them()
     {
-        var options = new InterpreterOptions
-        {
-            Tools = new Dictionary<int, ToolDefinition> { [1] = new(1, ToolShape.Ball, 12) },
-        };
-        var tp = Interpreter.Run("T1 M6 (D10 FLAT END MILL)\nG1 X10 F100", options);
-        Assert.Equal(ToolShape.Ball, tp.Tools[1].Shape);
+        static InterpreterOptions Table(ToolDefinition tool) => new() { Tools = new Dictionary<int, ToolDefinition> { [1] = tool } };
+        static Toolpath Cut(string comment, ToolDefinition table) => Interpreter.Run($"T1 M6 {comment}\nG1 X10 F100", Table(table));
+
+        // Another tool of the table, from another job: only a message.
+        var other = Cut("(D10 FLAT END MILL)", new(1, ToolShape.Ball, 12, FluteLength: 26));
+        Assert.Equal((ToolShape.Flat, 10.0, 0.0), (other.Tools[1].Shape, other.Tools[1].Diameter, other.Tools[1].FluteLength));
+        Assert.Single(other.Diagnostics, d => d.Message.Contains("in the tool table; the one of the program is used"));
+
+        // The same tool: what the comment leaves out comes from the table, what it says stays.
+        var same = Cut("(D10 END MILL FL20)", new(1, ToolShape.Bull, 10, 1, FluteLength: 26, StickOut: 45) { ShankDiameter = 12 });
+        Assert.Equal(new ToolDefinition(1, ToolShape.Bull, 10, 1, 20, 45, "D10 END MILL FL20") { ShankDiameter = 12 }, same.Tools[1]);
+        Assert.DoesNotContain(same.Diagnostics, d => d.Message.Contains("tool table"));
+        Assert.Equal(ToolShape.Drill, Cut("(D10)", new(1, ToolShape.Drill, 10)).Tools[1].Shape);
+        Assert.Equal(ToolShape.Flat, Cut("(D10 END MILL)", new(1, ToolShape.Drill, 10)).Tools[1].Shape);
+
+        // A program that says nothing takes the tool of the table.
+        var silent = Cut("", new(1, ToolShape.Ball, 12));
+        Assert.Equal((ToolShape.Ball, 12.0), (silent.Tools[1].Shape, silent.Tools[1].Diameter));
+        Assert.Empty(silent.SaidTools);
+    }
+
+    [Fact]
+    public void The_cutter_radius_is_that_of_the_tool_in_the_program()
+    {
+        var table = new InterpreterOptions { Tools = new Dictionary<int, ToolDefinition> { [1] = new(1, ToolShape.Flat, 12) } };
+        const string pocket = "G0 X0 Y0\nG41 D1 G1 X10 F200\nG1 Y10\nG3 X4 Y16 R6\nG1 X-10\nG40 G1 X-10 Y0";
+        var said = Interpreter.Run("(T1 D10 END MILL)\nT1 M6\n" + pocket, table);
+        Assert.DoesNotContain(said.Diagnostics, d => d.Severity == DiagnosticSeverity.Error);
+        Assert.Contains(said.Diagnostics, d => d.Message.StartsWith("Cutter radius 5 for T1 taken from the tool comment"));
+        Assert.Contains(Interpreter.Run("T1 M6\n" + pocket, table).Diagnostics, d => d.Message.StartsWith("Cutter radius 6 for T1 taken from the tool table"));
+        // One set by hand for this program wins over what it says.
+        var set = Interpreter.Run("(T1 D10 END MILL)\nT1 M6\n" + pocket, table with { SetTools = new HashSet<int> { 1 } });
+        Assert.Equal(12, set.Tools[1].Diameter);
+        Assert.Contains(set.Diagnostics, d => d.Message.StartsWith("Cutter radius 6 for T1 taken from the tool set in the viewer"));
+        // A CUTSIGHT comment wins over all.
+        Assert.Equal(8, Interpreter.Run("(CUTSIGHT T1 D8)\n(T1 D10 END MILL)\nT1 M6\n" + pocket, table).Tools[1].Diameter);
     }
 
     [Fact]

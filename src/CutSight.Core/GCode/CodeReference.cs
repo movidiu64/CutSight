@@ -41,7 +41,7 @@ public static class CodeReference
     {
         ["G4"] = "Dwell: P in ms (no point), X in s", ["G5.1"] = "AI contour control (Q1 on, Q0 off)",
         ["G10"] = "Set offsets (L2 / L20 work, L12 / L13 radius)", ["G15"] = "Polar coordinates off", ["G16"] = "Polar coordinates on",
-        ["G28"] = "Return to the reference point. CutSight: Z as a move home, X / Y left out",
+        ["G28"] = "Return to the reference point. CutSight: Z as a move home, A of a rotary table to its zero, X / Y left out",
         ["G30"] = "Return to the 2nd reference point. CutSight: Z as a move home, X / Y left out",
         ["G43"] = "Tool length compensation +. CutSight: the path shows the tool tip",
         ["G44"] = "Tool length compensation −. CutSight: the path shows the tool tip", ["G49"] = "Tool length compensation off",

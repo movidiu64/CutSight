@@ -91,6 +91,11 @@ public sealed class Toolpath
     /// <summary>A lathe program: the part turns, the moves are in the ZX plane with X as a radius (see <see cref="Lathe"/>).</summary>
     public bool IsTurning => Dialect.Turning;
 
+    private Lazy<RotaryTable?>? _turnedTable;
+
+    /// <summary>The rotary table of a mill, when the program turns it away from A0; null when it stands still there all the time, or there is none.</summary>
+    public RotaryTable? TurnedTable => (_turnedTable ??= new(() => Moves.FirstOrDefault(m => m.Rotary is { } table && (table.Turns || m.Frame is not null))?.Rotary!.Table)).Value;
+
     /// <summary>A wire offset register as the control names it: H001 on Sodick, D1 on Fanuc.</summary>
     public string WireRegister(int number) => Dialect.FanucWire || Dialect.CharmillesWire ? FormattableString.Invariant($"D{number}") : FormattableString.Invariant($"H{number:000}");
 
@@ -184,8 +189,11 @@ public sealed class Toolpath
     /// </summary>
     public IReadOnlyList<Move> Moves { get; }
 
-    /// <summary>Tools by number, as read from the program's comments or the tool table.</summary>
+    /// <summary>Tools by number, as read from the program's comments, completed from the tool table or taken from it.</summary>
     public IReadOnlyDictionary<int, ToolDefinition> Tools { get; }
+
+    /// <summary>What the program itself says of its tools, without CUTSIGHT comments, on a mill: they win over the tool table.</summary>
+    public IReadOnlyDictionary<int, ToolDefinition> SaidTools { get; init; } = new Dictionary<int, ToolDefinition>();
 
     /// <summary>The tool to draw for a move: the known one, or a flat end mill guessed from the compensation radius.</summary>
     public ToolDefinition ToolFor(Move move)

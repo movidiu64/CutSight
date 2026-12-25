@@ -1,6 +1,7 @@
 using CutSight.Core.Editing;
 using CutSight.Core.Geometry;
 using CutSight.Core.Machining;
+using CutSight.Core.Toolpaths;
 
 namespace CutSight.Core.Setup;
 
@@ -47,6 +48,8 @@ public sealed record SetupDraft(StockSource Source, StockBox? Stock)
         {
             Vise = Vise is null ? null : FollowedBy(Vise, from, stock),
             Clamps = [.. Clamps.Select(c => c.On(stock, from))],
+            // On a table the jaws go with the end that they hold; on a lathe the chuck stays, and the bar is pulled out of it.
+            Chuck = Chuck is { AlongX: true } chuck ? chuck with { Face = chuck.Face + (chuck.AtRight ? stock.Max.X - from.Max.X : stock.Min.X - from.Min.X) } : Chuck,
         };
     }
 
@@ -58,7 +61,10 @@ public sealed record SetupDraft(StockSource Source, StockBox? Stock)
     }
 
     /// <summary>Something else holds the part now, in the place of what CAM wrote; nothing when all of it is empty.</summary>
-    public SetupDraft Held(Vise? vise, params IReadOnlyList<ClampItem> clamps) => this with { FromCam = false, Vise = vise, Clamps = clamps };
+    public SetupDraft Held(Vise? vise, params IReadOnlyList<ClampItem> clamps) => this with { FromCam = false, Vise = vise, Clamps = clamps, Chuck = null };
+
+    /// <summary>The chuck of a rotary table holds the part, and nothing else.</summary>
+    public SetupDraft HeldBy(Chuck chuck) => Held(null) with { Chuck = chuck };
 
     /// <summary>What CAM wrote holds the part again.</summary>
     public SetupDraft HeldByCam() => Held(null) with { FromCam = true };
@@ -86,9 +92,41 @@ public sealed record SetupDraft(StockSource Source, StockBox? Stock)
     /// <summary>A chuck to begin with: it holds 30 mm of the bar, or a third of a short one.</summary>
     public static Chuck NewChuck(StockBox bar)
     {
-        double diameter = new double[] { 125, 160, 200, 250, 315 }.FirstOrDefault(d => d >= bar.Diameter * 2.5, 400), hold = Math.Min(30, Math.Round(bar.Size.Z / 3));
+        double diameter = SizeFor(bar.Diameter), hold = Math.Min(30, Math.Round(bar.Size.Z / 3));
         return new Chuck(diameter, Math.Ceiling(bar.Min.Z + hold), 30, Math.Round(Math.Min(diameter, bar.Diameter + 60)));
     }
+
+    /// <summary>
+    /// The chuck of a rotary table to begin with: at the end of the stock where the cuts leave more room, 30 mm of it in the jaws, or as much as is free there.
+    /// </summary>
+    /// <param name="usual">The chuck that was set last: its body and its jaws are taken, for it is the same on every program. How far the jaws are open is by the bar.</param>
+    public static Chuck NewTableChuck(StockBox stock, Toolpath path, Chuck? usual = null)
+    {
+        const double least = 8, gap = 2;
+        var cuts = Bounds3.Empty;
+        foreach (var move in path.Moves.Where(m => !m.IsRapid && !m.NotCutting))
+        {
+            double r = path.ToolFor(move).Diameter / 2;
+            var bounds = ArcMath.Bounds(move);
+            cuts = cuts.Include(bounds.Min - new Vec3(r, 0, 0)).Include(bounds.Max + new Vec3(r, 0, 0));
+        }
+        double across = Across(stock), length = stock.Size.X, left = cuts.IsEmpty ? length : cuts.Min.X - stock.Min.X, right = cuts.IsEmpty ? length : stock.Max.X - cuts.Max.X;
+        bool atRight = right > left + 1e-6;
+        double free = Math.Max(left, right) - gap, hold = Math.Min(30, Math.Round(length / 3));
+        if (free >= least)
+            hold = Math.Min(hold, Math.Floor(free));
+        double diameter = usual?.Diameter ?? SizeFor(across);
+        return new Chuck(diameter, atRight ? Math.Floor(stock.Max.X - hold) : Math.Ceiling(stock.Min.X + hold), usual?.JawLength ?? 30, Math.Round(Math.Min(diameter, across + 60)))
+        {
+            AlongX = true, AtRight = atRight, Body = usual?.Body,
+        };
+    }
+
+    /// <summary>What the jaws of a rotary table are opened to.</summary>
+    private static double Across(StockBox stock) => stock.Shape == StockShape.Bar ? stock.Diameter : Math.Max(stock.Size.Y, stock.Size.Z);
+
+    /// <summary>A usual size of chuck for a bar.</summary>
+    private static double SizeFor(double bar) => new double[] { 125, 160, 200, 250, 315 }.FirstOrDefault(d => d >= bar * 2.5, 400);
 
     public static Tailstock NewTailstock() => new(0, 60, 35);
 

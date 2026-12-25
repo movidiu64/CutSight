@@ -34,6 +34,7 @@ public static class PathTransform
     private static readonly Regex BlankLine = new(@"BLK\s+FORM\s+0\.(?<corner>[12])", Options);
     private static readonly Regex StockComment = new(@"(?<=CUTSIGHT[\s:]+(?:STOCK|CLAMP)\b)[^();]*", Options);
     private static readonly Regex ViseComment = new(@"CUTSIGHT[\s:]+VISE\b", Options);
+    private static readonly Regex ChuckComment = new(@"CUTSIGHT[\s:]+CHUCK\b", Options);
 
     /// <summary>x' = A x + B y, y' = C x + D y.</summary>
     private readonly record struct Map(double A, double B, double C, double D)
@@ -105,6 +106,8 @@ public static class PathTransform
         for (int i = 0; i < before.ProgrammedMoves.Count; i++)
         {
             var (a, b) = (before.ProgrammedMoves[i], after.ProgrammedMoves[i]);
+            if (a.Rotary is { } table && (table.Turns || a.Frame is not null))
+                return $"Line {a.Line + 1} is cut with the rotary table turned: such programs are not changed.";
             if (a.Frame is not null || a.Other is not null)
                 return $"Line {a.Line + 1} is in a tilted plane or has a shape of its own on the other face: such programs are not changed.";
             var side = !map.Mirrors ? a.Compensation : a.Compensation switch
@@ -371,6 +374,10 @@ public static class PathTransform
                 else if (ViseComment.IsMatch(Lines[i]))
                 {
                     Notes.Add(new EditNote(i, "The vise of this comment stays as it is: check it."));
+                }
+                else if (ChuckComment.IsMatch(Lines[i]))
+                {
+                    Notes.Add(new EditNote(i, "The chuck of this comment stays as it is: check it."));
                 }
                 else if (klartext ? BlankLine.IsMatch(code) : _dialect.HeidenhainCycles && Regex.IsMatch(code, @"(?<![A-Z])G\s*3[01](?!\d)", Options))
                 {

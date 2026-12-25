@@ -89,7 +89,7 @@ internal sealed class SetupSketch : Canvas
         double k = Math.Min(room / size.X, high / size.Y), w = size.X * k, d = size.Y * k, x = left + (room - w) / 2, y = 10 + (high - d) / 2;
         double X(double v) => x + (v - stock.Min.X) * k;
         double Y(double v) => y + d - (v - stock.Min.Y) * k;
-        bool round = stock.Shape == StockShape.Cylinder;
+        bool round = stock.Shape == StockShape.Cylinder, lying = stock.Shape == StockShape.Bar;
         if (round)
             dc.DrawEllipse(Material, Outline, new(x + w / 2, y + d / 2), w / 2, d / 2);
         else
@@ -108,11 +108,11 @@ internal sealed class SetupSketch : Canvas
             Arrow(dc, AxisY, new(X(0), Y(0)), new(X(0), Y(0) - 20));
             dc.DrawEllipse(Brushes.White, null, new(X(0), Y(0)), 2.5, 2.5);
         }
-        Across(dc, Of(fields.Hot is "x" or "d"), x, x + w, y + d + 11, y + d + 4);
+        Across(dc, Of(fields.Hot == "x" || (round && fields.Hot == "d")), x, x + w, y + d + 11, y + d + 4);
         s.Put(fields.A, x + w / 2, y + d + 25);
         if (!round)
         {
-            Down(dc, Of(fields.Hot == "y"), x - 11, y, y + d, x - 4);
+            Down(dc, Of(fields.Hot == (lying ? "d" : "y")), x - 11, y, y + d, x - 4);
             s.Put(fields.B, x - 46, y + d / 2);
         }
         for (int i = 0; i < points.Count; i++)
@@ -253,6 +253,43 @@ internal sealed class SetupSketch : Canvas
             return;
         Across(dc, Of(fields.Hot == "out"), x, right, mid + 56, mid + r + 5);
         s.Put(fields.A, (x + right) / 2, mid + 73);
+    }
+
+    /// <summary>The chuck of a rotary table from above, at the end of the bar that it holds.</summary>
+    /// <param name="path">The feed moves from above.</param>
+    public static void DrawTableChuck(SetupSketch s, DrawingContext dc, StockBox bar, Chuck chuck, bool hit, Geometry? path, Fields fields)
+    {
+        double mid = 62, jaws = Math.Min(chuck.JawLength ?? 30, 40) * 1.5, body = 34, wide = s.ActualWidth, stands = Math.Max(TableChuck.StandsOut(chuck, bar), 1);
+        double k = Math.Min((wide - body - jaws - 24) / stands, 60 / bar.Size.Y), r = bar.Size.Y / 2 * k, length = stands * k;
+        // Drawn with the chuck at the left, and turned over for the other side.
+        bool over = chuck.AtRight;
+        double X(double x) => over ? wide - x : x;
+        Rect Box(double x0, double x1, double y0, double y1) => new(new Point(X(x0), y0), new Point(X(x1), y1));
+        double x = body + jaws;
+        var (pen, fill) = hit ? (JawHit, JawHitFill) : (Jaw, JawFill);
+        dc.DrawRectangle(fill, pen, Box(6, body, mid - 56, mid + 56));
+        foreach (int way in new[] { -1, 1 })
+        {
+            double a = mid + way * r, b = mid + way * Math.Min(r + 12, 44), c = mid + way * Math.Min(r + 26, 52);
+            var jaw = new StreamGeometry();
+            using (var g = jaw.Open())
+            {
+                g.BeginFigure(new(X(body), a), true, true);
+                g.PolyLineTo([new(X(x), a), new(X(x), b), new(X(x - jaws * 0.45), b), new(X(x - jaws * 0.45), c), new(X(body), c)], true, true);
+            }
+            dc.DrawGeometry(fill, pen, jaw);
+        }
+        dc.DrawRectangle(Material, Outline, Box(body, x + length, mid - r, mid + r));
+        if (path is not null)
+        {
+            dc.PushClip(new RectangleGeometry(Box(x - 20, x + length + 4, mid - r - 6, mid + r + 6)));
+            var drawn = path.Clone();
+            drawn.Transform = new MatrixTransform(k, 0, 0, -k, X(x) - chuck.Face * k, mid + (bar.Min.Y + bar.Max.Y) / 2 * k);
+            dc.DrawGeometry(null, Cuts, drawn);
+            dc.Pop();
+        }
+        Across(dc, Of(fields.Hot == "out"), Math.Min(X(x), X(x + length)), Math.Max(X(x), X(x + length)), mid + 56, mid + r + 5);
+        s.Put(fields.A, X(x + length / 2), mid + 73);
     }
 
     // ---------------------------------------------------------------- the program, for the drawings

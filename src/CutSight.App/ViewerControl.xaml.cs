@@ -14,6 +14,7 @@ using CutSight.Core.GCode;
 using CutSight.Core.Geometry;
 using CutSight.Core.Machining;
 using CutSight.Core.Parts;
+using CutSight.Core.Setup;
 using CutSight.Core.Toolpaths;
 using CutSight.Core.Wire;
 using Microsoft.Win32;
@@ -202,7 +203,7 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
             if (tool is null && op.FirstMove >= 0)
                 tool = _toolpath.ToolFor(_toolpath.Moves[op.FirstMove]);
             rows.Add(new OperationRow(op, tool, _renderer.ToolColour(op.Tool), end - start, _renderer.HiddenOperations.Contains(op.Number),
-                !_toolpath.IsWireEdm && InToolTable(op.Tool), _toolpath.InchUnits, _toolpath.WireRegister(op.Tool)));
+                InToolTable(op.Tool) ? T("tool table") : InFileTools(op.Tool) ? T("set in the viewer") : null, _toolpath.InchUnits, _toolpath.WireRegister(op.Tool)));
         }
         OperationsList.ItemsSource = rows;
         MarkOperations([.. AllMessages()]);
@@ -715,20 +716,20 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
 
     private StockBox? ManualStock()
     {
-        if (_settings.StockFromStl)
-            return StlStock(_settings.StockStl);
-        if (_settings.StockRound)
+        if (KeptStock is not { } kept)
+            return null;
+        if (kept.Source == StockSource.Mesh)
+            return StlStock(kept.Model);
+        if (kept.Source == StockSource.Round)
         {
-            if (_settings.StockCylinder is not { Length: 5 } c)
+            if (kept.Size is not { Length: 5 } c)
                 return null;
-            var bar = StockBox.Cylinder(c[0], c[1], c[2], c[3], c[4]);
+            var bar = kept.Lying ? StockBox.Lying(c[0], c[1], c[2], c[3], c[4]) : StockBox.Cylinder(c[0], c[1], c[2], c[3], c[4]);
             return bar.IsValid ? bar : null;
         }
-        var a = _settings.StockMin;
-        var b = _settings.StockMax;
-        if (a is not { Length: 3 } || b is not { Length: 3 })
+        if (kept.Size is not { Length: 6 } b)
             return null;
-        var box = new StockBox(new Vec3(a[0], a[1], a[2]), new Vec3(b[0], b[1], b[2]));
+        var box = new StockBox(new Vec3(b[0], b[1], b[2]), new Vec3(b[3], b[4], b[5]));
         return box.IsValid ? box : null;
     }
 
@@ -766,7 +767,7 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
     }
 
     /// <summary>The stock set in the viewer holds, unless the program gives its own in a CUTSIGHT comment or CAM wrote one beside it.</summary>
-    private bool StockIsManual => (_toolpath.IsTurning ? _settings.StockLathe is not null : _settings.StockManual) && _toolpath.Settings?.Stock is null && CamStock is null;
+    private bool StockIsManual => KeptStock is not null && _toolpath.Settings?.Stock is null && CamStock is null;
 
     /// <summary>The stock when none is set here; the whole blank of the program when that was asked for this file.</summary>
     private StockBox? AutomaticStock() => CamStock ?? StockBox.Automatic(_toolpath, WholeBlank);
@@ -1009,7 +1010,8 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
         WireFeedRate = _settings.WireFeedRate,
         WireFeedIsAverage = !_settings.WireFeedPerPass,
         WireRates = _settings.WireRates ?? [],
-        Tools = new Dictionary<int, ToolDefinition>(_toolTable.Tools),
+        Tools = _toolTable.Tools.Values.Concat(_toolTable.OfFile(path).Values).GroupBy(t => t.Number).ToDictionary(g => g.Key, g => g.Last()),
+        SetTools = _toolTable.OfFile(path).Keys.ToHashSet(),
         SubprogramSource = SubprogramFiles(path),
         NamedSubprogramSource = NamedSubprogramFiles(path),
         OutsideCorners = _settings.StraightOutsideCorners ? OutsideCorners.Straight : OutsideCorners.Arc,
@@ -1222,9 +1224,9 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
     private string StockSummary(StockBox stock)
     {
         var size = stock.Size;
-        LocalText from = CamStock is not null ? (LocalText)$"from {Cam!.Name}" : stock.Shape == StockShape.Mesh ? (LocalText)$"model {Path.GetFileName(_settings.StockStl)}"
+        LocalText from = CamStock is not null ? (LocalText)$"from {Cam!.Name}" : stock.Shape == StockShape.Mesh ? (LocalText)$"model {Path.GetFileName(KeptStock?.Model)}"
             : StockIsManual ? "set" : StockBox.FromProgram(_toolpath) is null ? "auto" : StockIsFitted ? "around the cuts" : "from the program";
-        return (stock.Shape == StockShape.Cylinder ? T($"Stock Ø{size.X:0.###} × {size.Z:0.###} mm ({from})")
+        return (stock.IsRound ? T($"Stock Ø{stock.Diameter:0.###} × {stock.Length:0.###} mm ({from})")
                 : T($"Stock {size.X:0.###} × {size.Y:0.###} × {size.Z:0.###} mm ({from})"))
             + (StockIsPending ? " · " + T("cutting…") : _finalStock is null ? "" : " · " + T($"cell {_finalStock.Cell:0.###} mm"));
     }
@@ -1287,7 +1289,7 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
                 : string.Format(CultureInfo.InvariantCulture, "  {0} R{1} {2}",
                     m.Compensation == CutterCompensation.Left ? "G41" : "G42", L(m.CompensationRadius),
                     programmed ? T("(programmed contour; the tool runs beside it)") : _toolpath.IsTurning ? T("(tool tip)") : T("(tool centre)"));
-            string P(Vec3 v) => m.Driven is not null ? $"(Ø{L(2 * Math.Sqrt(v.X * v.X + v.Y * v.Y))}, C{Lathe.AngleOf(v).ToString("0.###", CultureInfo.InvariantCulture)}°, Z{L(v.Z)})" : _toolpath.IsTurning ? $"(X{L(2 * v.X)}, Z{L(v.Z)})" : $"({L(v.X)}, {L(v.Y)}, {L(v.Z)})";
+            string P(Vec3 v, double part = 1) => m.Rotary?.OnMachine(v, part) is var (at, a) ? $"({L(at.X)}, {L(at.Y)}, {L(at.Z)}, A{a.ToString("0.###", CultureInfo.InvariantCulture)}°)" : m.Driven is not null ? $"(Ø{L(2 * Math.Sqrt(v.X * v.X + v.Y * v.Y))}, C{Lathe.AngleOf(v).ToString("0.###", CultureInfo.InvariantCulture)}°, Z{L(v.Z)})" : _toolpath.IsTurning ? $"(X{L(2 * v.X)}, Z{L(v.Z)})" : $"({L(v.X)}, {L(v.Y)}, {L(v.Z)})";
             string tool = _toolpath.IsWireEdm ? _toolpath.WireRegister(m.Tool) : $"T{m.Tool}";
             string speed = m.IsRapid ? "" : "  " + (_toolpath.IsTurning ? FeedOf(m) : FormattableString.Invariant($"F{(_toolpath.InchUnits ? m.Feed / 25.4 : m.Feed):0.###}"));
             LocalText kind = m.Kind switch
@@ -1297,7 +1299,7 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
                 MoveKind.ArcClockwise => "Arc, clockwise",
                 _ => "Arc, counter-clockwise",
             };
-            string details = $"{T($"Line {line + 1}")}: {kind.Local} {P(m.Start)} → {P(m.End)}{speed}  {tool}{compensation}";
+            string details = $"{T($"Line {line + 1}")}: {kind.Local} {P(m.Start, 0)} → {P(m.End)}{speed}  {tool}{compensation}";
             string count = moves.Count > 1 ? " " + T($"(1 of {moves.Count})") : "";
             if (m.IsArc)
             {
@@ -1305,7 +1307,7 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
                 var (radius, endRadius) = ArcMath.Radii(m);
                 var (u, v, _) = ArcMath.InPlane(m.Center, m);
                 string axes = m.Plane.ToString();
-                string centre = m.Driven is not null ? P(m.Center) : _toolpath.IsTurning ? $"X{L(2 * m.Center.X)} Z{L(m.Center.Z)}" : $"{axes[0]}{L(u)} {axes[1]}{L(v)}";
+                string centre = m.Driven is not null || m.Rotary is not null ? P(m.Center) : _toolpath.IsTurning ? $"X{L(2 * m.Center.X)} Z{L(m.Center.Z)}" : $"{axes[0]}{L(u)} {axes[1]}{L(v)}";
                 double angle = Math.Abs(ArcMath.Sweep(m)) * 180 / Math.PI;
                 string sweep = angle.ToString("0.###", CultureInfo.InvariantCulture);
                 string geometry = $"{direction} {axes}  R{L(radius)}  Ø{L(2 * radius)}  {sweep}°  {T("Length")} {L(m.Length)} {UnitName}";
@@ -2068,7 +2070,7 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
 /// <summary>A row of the operations list.</summary>
 internal sealed class OperationRow : INotifyPropertyChanged
 {
-    public OperationRow(Operation operation, ToolDefinition? tool, Rgb colour, double seconds, bool hidden, bool fromTable, bool inch, string wireRegister)
+    public OperationRow(Operation operation, ToolDefinition? tool, Rgb colour, double seconds, bool hidden, string? source, bool inch, string wireRegister)
     {
         // Sizes in the program's units: an inch program shows its tools in inches.
         double k = inch ? 1 / 25.4 : 1;
@@ -2092,11 +2094,11 @@ internal sealed class OperationRow : INotifyPropertyChanged
                 : tool.Shape == ToolShape.Bull ? " R" + (tool.CornerRadius * k).ToString(sizeFormat, CultureInfo.InvariantCulture) + unit
                 : "");
         string? comment = tool?.Description is { Length: > 0 } d && d != "assumed" ? d : null;
-        if (tool?.Description == "assumed" && !fromTable)
+        if (tool?.Description == "assumed" && source is null)
             comment = T("Assumed");
         if (tool is { Shape: ToolShape.Wire })
             comment = comment is not null && comment.StartsWith('H') && comment.Length > 5 ? T($"pass {comment[5..].Trim()}") : null;
-        Detail = (comment is null ? "" : comment + " · ") + (fromTable ? T("tool table") + " · " : "") + T($"line {operation.StartLine + 1}");
+        Detail = (comment is null ? "" : comment + " · ") + (source is null ? "" : source + " · ") + T($"line {operation.StartLine + 1}");
         var time = seconds >= TimeSpan.MaxValue.TotalSeconds ? TimeSpan.MaxValue : TimeSpan.FromSeconds(seconds);
         Time = time.TotalHours >= 1 ? ToolpathTimeline.FormatDuration(time) : time.ToString(@"m\:ss", CultureInfo.InvariantCulture);
         ToolTip = T($"Operation {operation.Number}: {Title}\nStarts at line {operation.StartLine + 1}\nFeed {operation.FeedLength:0.#} mm · rapid {operation.RapidLength:0.#} mm · {Time}\n"

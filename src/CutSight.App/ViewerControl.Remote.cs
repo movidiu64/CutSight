@@ -318,6 +318,8 @@ public partial class ViewerControl
         if (_toolpath.IsTurning)
             status["coordinates"] = "In mm; x is a radius, though the program writes X as a diameter. Z is the axis of the spindle."
                 + (_toolpath.Moves.Any(m => m.Driven is not null) ? " What driven tools cut is given on the part, which stands still while the tool goes round it: x along C0, y along C90." : "");
+        else if (_toolpath.TurnedTable is not null)
+            status["coordinates"] = "In mm, on the part, which stands still while the tool goes round it: at A0 as the program has them, at other angles of the rotary table turned about its axis along X.";
         status["programUnits"] = _toolpath.InchUnits ? "inch" : "mm";
         status["lines"] = _toolpath.LineCount;
         status["moves"] = _toolpath.Moves.Count;
@@ -554,9 +556,9 @@ public partial class ViewerControl
             answer["note"] = string.Join(" ", _partProblems.Select(p => p.English));
         if (_part is null && _otherToolpath is { } before)
         {
-            var (now, fixture) = (_toolpath, _fixture);
-            answer["changes"] = Measurements.Changes(await Task.Run(() => fixture is null || now.IsTurning ? ProgramChanges.Find(before, now)
-                : ProgramChanges.Find(before, now, FixtureClearance.Find(before, fixture), FixtureClearance.Find(now, fixture))));
+            var (now, fixture, more, stock, held) = (_toolpath, Clamping, FixtureShape, _stock, _fixture is not null);
+            answer["changes"] = Measurements.Changes(await Task.Run(() => !held || now.IsTurning ? ProgramChanges.Find(before, now)
+                : ProgramChanges.Find(before, now, FixtureClearance.Find(before, fixture, stock, more), FixtureClearance.Find(now, fixture, stock, more))));
         }
         return Json(answer);
     }

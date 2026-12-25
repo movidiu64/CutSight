@@ -159,20 +159,26 @@ public partial class ViewerControl
 
         void Outline(StockBox stock, Vec3 by, Pen pen)
         {
-            if (stock.Shape != StockShape.Cylinder)
+            if (!stock.IsRound)
             {
                 Box(stock.Min + by, stock.Max + by, pen);
                 return;
             }
             const int Sides = 48;
             double r = stock.Diameter / 2;
-            Vec3 Rim(int k, double z) => new Vec3(stock.CentreX + r * Math.Cos(Math.Tau * k / Sides), stock.CentreY + r * Math.Sin(Math.Tau * k / Sides), z) + by;
+            bool lying = stock.Shape == StockShape.Bar;
+            var (low, high) = lying ? (stock.Min.X, stock.Max.X) : (stock.Min.Z, stock.Max.Z);
+            Vec3 Rim(int k, double end)
+            {
+                var (sin, cos) = Math.SinCos(Math.Tau * k / Sides);
+                return (lying ? new Vec3(end, stock.CentreY + r * cos, stock.CentreZ + r * sin) : new Vec3(stock.CentreX + r * cos, stock.CentreY + r * sin, end)) + by;
+            }
             for (int k = 0; k < Sides; k++)
             {
-                Segment(Rim(k, stock.Min.Z), Rim(k + 1, stock.Min.Z), pen);
-                Segment(Rim(k, stock.Max.Z), Rim(k + 1, stock.Max.Z), pen);
+                Segment(Rim(k, low), Rim(k + 1, low), pen);
+                Segment(Rim(k, high), Rim(k + 1, high), pen);
                 if (k % 12 == 0)
-                    Segment(Rim(k, stock.Min.Z), Rim(k, stock.Max.Z), pen);
+                    Segment(Rim(k, low), Rim(k, high), pen);
             }
         }
 
@@ -258,7 +264,7 @@ public partial class ViewerControl
     {
         if (_setup.Draft is not { Stock: { } stock } draft)
             return;
-        _setup.Use(draft.WithStock(stock.Shape == StockShape.Cylinder ? StockSource.Round : StockSource.Block, StockEdit.MoveFace(stock, axis, upper, to)));
+        _setup.Use(draft.WithStock(stock.IsRound ? StockSource.Round : StockSource.Block, StockEdit.MoveFace(stock, axis, upper, to)));
     }
 
     private List<Handle> StockHandles(StockBox stock)
@@ -270,6 +276,13 @@ public partial class ViewerControl
             handles.Add(new("d", middle with { X = max.X }, 0, max.X, v => PullFace(0, true, v)));
             handles.Add(new("top", middle with { Z = max.Z }, 2, max.Z, v => PullFace(2, true, v)));
             handles.Add(new("z", middle with { Z = min.Z }, 2, min.Z, v => PullFace(2, false, v)));
+            return handles;
+        }
+        if (stock.Shape == StockShape.Bar)
+        {
+            handles.Add(new("x", middle with { X = max.X }, 0, max.X, v => PullFace(0, true, v)));
+            handles.Add(new("x", middle with { X = min.X }, 0, min.X, v => PullFace(0, false, v)));
+            handles.Add(new("d", middle with { Z = max.Z }, 2, max.Z, v => PullFace(2, true, v)));
             return handles;
         }
         bool round = stock.Shape == StockShape.Cylinder;
@@ -296,6 +309,12 @@ public partial class ViewerControl
             off = size.X * 0.12;
             yield return new("z", new Vec3(min.X, 0, min.Z), new Vec3(min.X, 0, max.Z), new Vec3(-off, 0, 0), Shown(size.Z));
             yield return new("d", new Vec3(min.X, 0, min.Z), new Vec3(max.X, 0, min.Z), new Vec3(0, 0, -off), "Ø" + Shown(size.X));
+            yield break;
+        }
+        if (stock.Shape == StockShape.Bar)
+        {
+            yield return new("x", new Vec3(min.X, min.Y, min.Z), new Vec3(max.X, min.Y, min.Z), new Vec3(0, -off, 0), Shown(size.X));
+            yield return new("d", new Vec3(max.X, max.Y, min.Z), new Vec3(max.X, max.Y, max.Z), new Vec3(off, 0, 0), "Ø" + Shown(size.Z));
             yield break;
         }
         bool round = stock.Shape == StockShape.Cylinder;
@@ -355,7 +374,14 @@ public partial class ViewerControl
             }
         }
         double r = stock.Diameter / 2;
-        if (draft.Chuck is { } chuck)
+        if (draft.Chuck is { AlongX: true } lying)
+        {
+            var (y, z) = TableChuck.Axis(stock, _toolpath.TurnedTable);
+            double top = z + (lying.JawDiameter ?? lying.Diameter) / 2, end = lying.AtRight ? stock.Min.X : stock.Max.X, high = stock.Size.Z / 2;
+            handles.Add(new("out", new Vec3(lying.Face, y, top), 0, lying.Face, v => _setup.Use(_setup.Draft! with { Chuck = _setup.Draft!.Chuck! with { Face = v } })));
+            sizes.Add(new("out", new Vec3(lying.Face, y, z + high), new Vec3(end, y, z + high), new Vec3(0, 0, high * 0.4), T($"stands out {Shown(TableChuck.StandsOut(lying, stock))}")));
+        }
+        else if (draft.Chuck is { } chuck)
         {
             handles.Add(new("out", new Vec3((chuck.JawDiameter ?? chuck.Diameter) / 2, 0, chuck.Face), 2, chuck.Face, v => _setup.Use(_setup.Draft! with { Chuck = _setup.Draft!.Chuck! with { Face = v } })));
             sizes.Add(new("out", new Vec3(-r, 0, chuck.Face), new Vec3(-r, 0, stock.Max.Z), new Vec3(-r * 0.2, 0, 0), T($"stands out {Shown(stock.Max.Z - chuck.Face)}")));

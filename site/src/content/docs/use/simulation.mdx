@@ -21,7 +21,7 @@ By itself, CutSight takes the blank written in the program (BLK FORM, G30 / G31,
 
 <Image src={stock} alt="The first step of the setup: the kind of stock, a drawing with its sizes, and what was checked" />
 
-1. **Stock**: a block, a round bar along Z, or a model, STEP or STL (a casting, or the part after an earlier operation; its shape from above is used). In the drawing, click the point where you took the zero and write the sizes, or pull the arrows in the view.
+1. **Stock**: a block, a round bar (standing along Z, or lying along X for a [rotary table](#a-rotary-table-4-axes)), or a model, STEP or STL (a casting, or the part after an earlier operation; its shape from above is used). In the drawing, click the point where you took the zero and write the sizes, or pull the arrows in the view.
 2. **Fixture**: a **vise** by how much it holds and the width of its jaws, **clamps** that you put on an edge with one click and pull to their place, or a model (STEP or STL). The tool, the shank and the holder are checked against them.
 3. **Zero points**: G54 to G59 as on the machine. Each stands at its place in the view, with its stock.
 
@@ -36,7 +36,7 @@ By itself, CutSight takes the blank written in the program (BLK FORM, G30 / G31,
 When CAM writes a folder `NAME.sim` beside `NAME.nc`, CutSight takes over what is in it as soon as the program is opened: the part, the stock, the fixtures, the tools with their holders, and the place of the zero on the model. [CamCraft](https://github.com/NeoTech/Camcraft), an open-source CAM program, writes one with `camcraft-cli sim-job NAME.camproj -o NAME.sim`.
 
 - The messages say what was taken over, and **Compare** then compares with the part.
-- `CUTSIGHT` comments of the program win over the folder, and the folder wins over what is set in CutSight for all programs.
+- `CUTSIGHT` comments of the program win over the folder, and the folder wins over what is set in CutSight.
 - When the program reaches farther or less far than the paths planned in CAM, a warning says that the two no longer belong together: write both again. A change within the same limits is not seen.
 
 The [samples](https://github.com/movidiu64/CutSight/tree/main/samples) of the project have one: `mill-cam-folder.nc` with its folder. [All that is read from the folder](https://github.com/movidiu64/CutSight/blob/main/docs/cam-folder.md)
@@ -45,7 +45,7 @@ The [samples](https://github.com/movidiu64/CutSight/tree/main/samples) of the pr
 
 The tool is read from the comment at its call, such as `(D10 FLAT END MILL)`. Without one it is taken as Ø10 flat, with a message. The pencil next to an operation opens it in [Tools](../tools/), with its shape and sizes and a drawing.
 
-A holder is written as a diameter and a length for each step, from the tool up: `D32 L50 D50 L30`. **Use in the program** writes the tool in the program; with **Write it in the program** unticked it is kept by its number, for every program.
+A holder is written as a diameter and a length for each step, from the tool up: `D32 L50 D50 L30`. **Use in the program** writes the tool in the program; with **Write it in the program** unticked it is [kept in CutSight](../tools/#put-it-into-the-program).
 
 ## What is checked
 
@@ -69,6 +69,26 @@ A travel can be a length, such as `762`, or the two limits on the machine, such 
 Of a lathe X is the way of its slide, half of what the diameter changes, and each tool of the turret is measured by itself. The largest diameter is checked too, and with G96 the spindle is taken no faster than the machine turns.
 
 The templates have the values that the makers publish, and empty boxes where they publish none. Options and model years differ: check them against your machine. A program can name its machine: `(CUTSIGHT MACHINE Haas VF-2)`.
+
+## A rotary table (4 axes)
+
+Haas and Fanuc programs with **A** are simulated, whether the table turns the part to an angle or turns it while the tool cuts. In the view the part stands still and the tool goes round it; the line at the bottom shows X, Y, Z and A as the machine has them.
+
+```
+(CUTSIGHT STOCK D50 X-150 X0)
+(CUTSIGHT ROTARY Y0 Z0)
+```
+
+The first line is a bar of 50 mm lying along X. A block is written as for any other program, as it stands at A0. The second says where the axis of the table is, in the coordinates of G54: `Z-20` when Z0 is on top of a part whose middle is 20 mm lower.
+
+- Without `ROTARY`, the axis is taken at Y0 Z0, and A90 brings the front of the part (−Y) up to the tool, as the manual of the Haas rotary tables has it (section 2.6). A message says so. Check it at your machine: when the table turns the other way, write `(CUTSIGHT ROTARY Y0 Z0 REVERSED)`.
+- A table that turns with the tool still too low is a rapid through the material. At the home position of Z the tool is taken as clear of the part.
+- The chuck of the table is in the second step of **Setup**, **Chuck**: pull its arrow to where the jaws end, and choose the end of the bar that it holds. Or in the program, `(CUTSIGHT CHUCK D125 X-125 L30 J110)`: Ø125, its jaws end at X-125, stand 30 mm out of it and are 110 mm over their outside; `RIGHT` at the end of the comment puts it at the other end of the bar. Type its diameter and the thickness of its body as you measured them; the next program that you put in a chuck begins with them. It turns with the part, and cutters, shanks and holders are checked against it at every angle. It counts as round all the way, because nobody says at which angle the jaws stand.
+- The table itself and a tailstock are not drawn. Give them as an STL if the tool goes near them; it turns with the part.
+- With `A` in a feed move, the feed is that of the tool on the part. The control works it out from the diameter in Setting 34 (Haas), so its time can be a little different.
+- `G107`, where the control itself wraps a contour round a cylinder, is not simulated yet, nor are B and C.
+
+The samples `mill-4axis-bar-haas.nc` and `mill-4axis-block-haas.nc` show both ways of working.
 
 ## Tilted planes
 

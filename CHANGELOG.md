@@ -6,12 +6,29 @@ a new major version may need changes on your side, minor versions add features, 
 ## [Unreleased]
 
 ### Added
+- **Milling in 4 axes**, for Haas and Fanuc programs with a rotary table on A. The part is indexed to an angle, or turns while the tool cuts; in the view it stands still and the tool goes round it. The readout has X, Y, Z and A as the machine shows them.
+  - Read are A with G0 and G1, with G90 and G91, in the drilling cycles (holes round a shaft, also with L repeats), in G28 and G53, and with G93. G41 / G42 and G2 / G3 work on every side.
+  - A block or a round bar is cut from all sides, also from below: flats, pockets, holes, grooves and cams round a shaft. A table that turns while the tool is still too low is a rapid through the material, with its line.
+  - `(CUTSIGHT STOCK D50 X-120 X0)` is a bar lying along X. In **Setup** a round stock can stand along Z or lie along X, with its length and diameter pulled in the view. Without a stock one is estimated round the axis: a bar, or a block when it is only cut from its four sides.
+  - `(CUTSIGHT ROTARY Y0 Z-25)` says where the axis of the table is. Without it Y0 Z0 is assumed, and A90 brings the front of the part up; a message says so. `REVERSED` is for a table that turns the other way.
+  - **The chuck of the table** holds the bar: **Setup** → **Fixture** → **Chuck**, or `(CUTSIGHT CHUCK D160 X-110 L30 J110)`. It is drawn at the end of the bar, at the left or with `RIGHT` at the right, and turns with it. A cutter, shank or holder that runs into it is told at any angle of the table, and **Pull the bar out** finds where it is free. A chuck that was set once gives its sizes to the next program that is held in one.
+  - **Measure** takes each side as it was programmed, with X, Y and Z at that angle. The travel of the machine is checked with the table turned.
+  - Not simulated yet, with a message: G107 (a contour wrapped round a cylinder by the control), B and C.
+  - Two new samples: [a shaft](samples/mill-4axis-bar-haas.nc) with flats, a screw groove, a cam and holes, and [a block](samples/mill-4axis-block-haas.nc) cut from four sides and on its edges.
 - **STEP models** (`.step`, `.stp`) wherever an STL is taken: the part in **Compare**, the stock and the fixture in **Setup**, a file dropped on the view, and `compare` for AI programs. Every body of an assembly is placed where the assembly has it, inches become millimetres, and round surfaces are divided within a few thousandths of a millimetre. Most parts take a moment, large assemblies longer: a bar shows it and can stop it. A file that did not change is there at once the next time. What of the file could not be read is told beside the result.
   - The models are read by [solidcore](https://github.com/tangency-labs/solidcraft), the open-source 3D kernel of SolidCraft (Apache License 2.0), in a small program of its own, `cutsight-step.exe`, beside the viewer. Its licences are in `cutsight-step-licences.txt`. It makes the ZIPs about 17 MB larger.
   - `samples/guide-plate.step` is the finished part of `samples/guide-plate.nc`.
 
 ### Changed
 - **Compare** belongs to the program it was started for. In another tab of Notepad++ it is off, or shows what that program is compared with, and it is there again when you come back.
+- **The tool in the comment of a program wins over the tool table** of the viewer. The table is the same for every program, so a T1 kept from another job made a pocket too large or gave errors of cutter compensation. From the table comes only what the comment leaves out, such as the holder, when both have the same size; a message tells when they differ. A program that does not describe its tools takes them from the table as before.
+- With **Write it in the program** unticked, a tool set over one that the program describes is kept for this program alone.
+- In **Tools**, Enter in a field no longer puts the tool into the program: only **Use in the program** does.
+- The diameter of a **chuck** can be typed as it was measured, on a lathe and on a rotary table, beside the usual sizes. The thickness of its body too: `W55` in the comment, 60 mm without it.
+- In **Setup**, the note that the program has its own stock or fixture shows only on the step that it is about.
+
+### Fixed
+- A stock, a vise, clamps or an STL of a fixture that were set without writing them in the program were put on every other program too. They are now kept for the program they were set for. Those kept until now are not taken over: set them again where they are needed.
 
 ## [0.7.0] - 2026-12-24
 

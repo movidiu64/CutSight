@@ -97,6 +97,12 @@ public sealed record Move(
     /// <summary>While a program is read: where the part of a lathe stands, until <see cref="DrivenPath.Place"/>.</summary>
     internal LatheAngle? Angle { get; init; }
 
+    /// <summary>A mill with a rotary table: where the table is; null without one.</summary>
+    public RotaryMotion? Rotary { get; init; }
+
+    /// <summary>While a program is read: where the rotary table stands, until <see cref="RotaryPath.Place"/>.</summary>
+    internal RotaryAngle? Turn { get; init; }
+
     /// <summary>While corners are cut: the plane the move was in before it was laid into X/Y.</summary>
     internal Plane? OwnPlane { get; init; }
 

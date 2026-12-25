@@ -29,9 +29,31 @@ public partial class ViewerControl
     /// <summary>The triangles of it that a tool runs into.</summary>
     private IReadOnlySet<int>? _fixtureStruck;
 
-    /// <summary>The vise and the clamps set in the viewer.</summary>
-    private SimpleFixture OwnFixture => _toolpath.IsTurning ? SimpleFixture.None with { Chuck = _settings.Chuck, Tailstock = _settings.Tailstock } : new(_settings.Vise,
-        [.. (_settings.Clamps ?? []).Where(c => c is { Length: 6 }).Select(c => new StockBox(new Vec3(c[0], c[1], c[2]), new Vec3(c[3], c[4], c[5]))).Where(c => c.IsValid)]);
+    /// <summary>What the viewer keeps for the program shown: a vise set for another part has no place on this one.</summary>
+    private FixtureOfFile? KeptFixture => _settings.FixtureByFile?.GetValueOrDefault(ControlChoice.Key(_path ?? ""));
+
+    private void KeepFixtureOfFile(FixtureOfFile fixture) => KeepOfFile(_settings.FixtureByFile ??= [], fixture.IsEmpty ? null : fixture);
+
+    /// <summary>The stock that the viewer keeps for the program shown; null for the automatic one.</summary>
+    private StockOfFile? KeptStock => _settings.StockByFile?.GetValueOrDefault(ControlChoice.Key(_path ?? "")) is { } kept && kept.OfLathe == _toolpath.IsTurning ? kept : null;
+
+    private void KeepStockOfFile(StockOfFile? stock) => KeepOfFile(_settings.StockByFile ??= [], stock);
+
+    /// <summary>Keeps something for the program shown, or nothing more of it.</summary>
+    private void KeepOfFile<T>(Dictionary<string, T> files, T? value) where T : class
+    {
+        string key = ControlChoice.Key(_path ?? "");
+        files.Remove(key);
+        if (value is null)
+            return;
+        if (files.Count >= 300)
+            files.Remove(files.Keys.First());
+        files[key] = value;
+    }
+
+    /// <summary>The vise and the clamps set in the viewer: for this program on a mill, for every program on a lathe, whose chuck stays.</summary>
+    private SimpleFixture OwnFixture => _toolpath.IsTurning ? SimpleFixture.None with { Chuck = _settings.Chuck, Tailstock = _settings.Tailstock } : new(KeptFixture?.Vise,
+        [.. (KeptFixture?.Clamps ?? []).Where(c => c is { Length: 6 }).Select(c => new StockBox(new Vec3(c[0], c[1], c[2]), new Vec3(c[3], c[4], c[5]))).Where(c => c.IsValid)]) { Chuck = KeptFixture?.Chuck };
 
     private bool FixtureFromProgram => _toolpath.Settings?.SetsFixture == true;
 
@@ -39,7 +61,7 @@ public partial class ViewerControl
     private SimpleFixture Clamping => FixtureFromProgram ? _toolpath.Settings!.Fixture : _toolpath.IsWireEdm || CamFixture is not null ? SimpleFixture.None : OwnFixture;
 
     /// <summary>The STL that holds for this program: one with a fixture of its own needs no other.</summary>
-    private string? FixtureStlPath => FixtureFromProgram || CamFixture is not null || _toolpath.IsTurning ? null : _settings.FixtureStl;
+    private string? FixtureStlPath => FixtureFromProgram || CamFixture is not null || _toolpath.IsTurning ? null : KeptFixture?.Stl;
 
     private bool HasFixture => CamFixture is not null || !Clamping.IsEmpty || !string.IsNullOrEmpty(FixtureStlPath);
 
@@ -53,6 +75,9 @@ public partial class ViewerControl
             parts.Add(Path.GetFileName(FixtureStlPath));
         return parts.Count > 0 ? string.Join(", ", parts) : null;
     }
+
+    /// <summary>What of the fixture has a shape of its own: that of CAM, or of an STL.</summary>
+    private StlMesh? FixtureShape => CamFixture ?? _fixtureStl;
 
     private void ShowFixture(IReadOnlySet<int>? struck)
     {
@@ -73,7 +98,7 @@ public partial class ViewerControl
         _fixtureStock = _stock;
         LoadFixtureStl(FixtureStlPath);
         var clamping = Clamping;
-        _fixture = CamFixture ?? clamping.Mesh(_stock, _fixtureStl);
+        _fixture = CamFixture ?? clamping.Mesh(_stock, _fixtureStl, _toolpath.TurnedTable);
         ShowFixture(null);
         View.InvalidateVisual();
 
@@ -89,8 +114,17 @@ public partial class ViewerControl
         }
         if (CamFixture is { } placed && !ReferenceEquals(placed, Cam!.Fixture))
             notes.Add(new Diagnostic(0, DiagnosticSeverity.Info, $"The fixtures from {Cam.Name} were moved with the sides of the stock, which is not the one of that folder.", DiagnosticKind.Assumption));
-        if (_fixture is not null && _stock is not null && !_toolpath.IsTurning && !_toolpath.IsWireEdm && !StockIsEstimated(_toolpath)
-            && FixtureFit.Overlap(_fixture, _stock) is > SetupReview.Touching and var deep)
+        if (clamping.Chuck is { AlongX: true } chuck)
+        {
+            if (_stock is not null && TableChuck.Hold(chuck, _stock) <= 1e-6)
+                notes.Add(new Diagnostic(0, DiagnosticSeverity.Warning, $"The jaws of the chuck do not reach the stock: they end at X{chuck.Face:0.###} mm. Is it at the right end of the bar?"));
+            if (TableChuck.LeavesOut(_toolpath))
+                notes.Add(new Diagnostic(0, DiagnosticSeverity.Warning, "The tools are not checked against the chuck where they are tilted towards X."));
+        }
+        // The jaws of a chuck are opened to what they hold.
+        var beside = clamping.Chuck is null ? _fixture : (clamping with { Chuck = null }).Mesh(_stock, _fixtureStl);
+        if (beside is not null && _stock is not null && !_toolpath.IsTurning && !_toolpath.IsWireEdm && !StockIsEstimated(_toolpath)
+            && FixtureFit.Overlap(beside, _stock) is > SetupReview.Touching and var deep)
         {
             notes.Add(new Diagnostic(0, DiagnosticSeverity.Warning, $"The stock stands {deep:0.##} mm in the fixture: one of them has a wrong size or place."));
         }
@@ -103,13 +137,13 @@ public partial class ViewerControl
         }
 
         var toolpath = _toolpath;
-        var (fixture, bar) = (_fixture, _stock);
+        var (more, bar) = (FixtureShape, _stock);
         var cancel = new CancellationTokenSource();
         _fixtureCancel = cancel;
         try
         {
             var (run, passes) = await Task.Run(() => toolpath.IsTurning ? (LatheFixtureCheck.Run(toolpath, clamping, bar, cancel.Token), [])
-                : (FixtureCheck.Run(toolpath, fixture, cancel.Token), FixtureClearance.Find(toolpath, fixture, cancel.Token)));
+                : (FixtureCheck.Run(toolpath, clamping, bar, more, cancel.Token), FixtureClearance.Find(toolpath, clamping, bar, more, cancel.Token)));
             if (cancel.IsCancellationRequested || !ReferenceEquals(toolpath, _toolpath))
                 return;
             _fixtureHits = run.Hits;
@@ -145,7 +179,7 @@ public partial class ViewerControl
 
         Diagnostic Describe(FixtureHit h)
         {
-            if (_toolpath.IsTurning)
+            if (_toolpath.IsTurning || h.Chuck)
                 return DescribeInChuck(h);
             LocalText message = h.Part switch
             {

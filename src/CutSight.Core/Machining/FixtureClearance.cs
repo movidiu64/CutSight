@@ -23,6 +23,14 @@ public static class FixtureClearance
     public static IReadOnlyList<FixturePass> TightPasses(IReadOnlyList<FixturePass> passes, IReadOnlyList<FixtureHit> hits) =>
         [.. passes.Where(p => p.Distance < Tight && hits.All(h => h.Tool != p.Tool))];
 
+    /// <summary>The closest pass of every tool to all that holds the part on a mill (<see cref="FixtureCheck.Run(Toolpath, SimpleFixture, StockBox?, StlMesh?, CancellationToken)"/>).</summary>
+    public static IReadOnlyList<FixturePass> Find(Toolpath toolpath, SimpleFixture fixture, StockBox? stock, StlMesh? more = null, CancellationToken cancel = default)
+    {
+        IReadOnlyList<FixturePass> flat = fixture.OnTable.Mesh(stock, more) is { } mesh ? Find(toolpath, mesh, cancel) : [];
+        return fixture.Chuck is not { AlongX: true } chuck ? flat
+            : [.. flat.Concat(TableChuck.Passes(toolpath, chuck, stock, cancel)).GroupBy(p => p.Tool).Select(g => g.MinBy(p => p.Distance)!).OrderBy(p => p.Tool)];
+    }
+
     /// <summary>The closest pass of every tool that moves, by tool number. Empty for wire EDM and with a tilted working plane.</summary>
     public static IReadOnlyList<FixturePass> Find(Toolpath toolpath, StlMesh fixture, CancellationToken cancel = default)
     {

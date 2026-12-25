@@ -24,8 +24,8 @@ public static class UnitForm
     private static readonly Regex Variable = new(@"[#\[]", Options);
     private static readonly Regex OrientSpindle = new(@"(?<![A-Z])M\s*19(?!\d)", Options);
     private static readonly Regex Comment = new(@"\((?<text>[^()]*)\)|;(?<text>.*)$", Options);
-    private static readonly Regex SettingLength = new(@"(?<![A-Z])(?:X|Y|Z|D|R|CR|FL|SO|L|W|T|C)\s*=?\s*" + Value, Options);
-    private static readonly Regex ToolSetting = new(@"^\s*CUTSIGHT[\s:]+(?:STOCK|VISE|CLAMP|T\d+|G5\d(?:\.1\s*P\d+)?)\b", Options);
+    private static readonly Regex SettingLength = new(@"(?<![A-Z])(?:X|Y|Z|D|R|CR|FL|SO|L|J|W|T|C)\s*=?\s*" + Value, Options);
+    private static readonly Regex ToolSetting = new(@"^\s*CUTSIGHT[\s:]+(?:STOCK|VISE|CLAMP|CHUCK|ROTARY|T\d+|G5\d(?:\.1\s*P\d+)?)\b", Options);
 
     public static ProgramEdit ToInch(string program, InterpreterOptions? options = null) => Run(program, true, options);
 

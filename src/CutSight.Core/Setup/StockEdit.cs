@@ -21,6 +21,11 @@ public static class StockEdit
             double centre = axis == 0 ? stock.CentreX : stock.CentreY;
             return WithDiameter(stock, 2 * (upper ? to - centre : centre - to));
         }
+        if (stock.Shape == StockShape.Bar && axis > 0)
+        {
+            double centre = axis == 1 ? stock.CentreY : stock.CentreZ;
+            return WithDiameter(stock, 2 * (upper ? to - centre : centre - to));
+        }
         return upper ? stock with { Max = With(stock.Max, axis, Math.Max(to, On(stock.Min, axis) + Least)) }
             : stock with { Min = With(stock.Min, axis, Math.Min(to, On(stock.Max, axis) - Least)) };
     }
@@ -28,13 +33,14 @@ public static class StockEdit
     public static StockBox WithDiameter(StockBox bar, double diameter)
     {
         diameter = Math.Max(diameter, Math.Max(Least, bar.Bore + Least));
-        return StockBox.Cylinder(bar.CentreX, bar.CentreY, diameter, bar.Min.Z, bar.Max.Z) with { Bore = bar.Bore };
+        return (bar.Shape == StockShape.Bar ? StockBox.Lying(bar.CentreY, bar.CentreZ, diameter, bar.Min.X, bar.Max.X)
+            : StockBox.Cylinder(bar.CentreX, bar.CentreY, diameter, bar.Min.Z, bar.Max.Z)) with { Bore = bar.Bore };
     }
 
     /// <summary>Another size along an axis; the point at <paramref name="anchor"/> (0 = lower face, 0.5 = middle, 1 = upper face) stays.</summary>
     public static StockBox Resize(StockBox stock, int axis, double size, double anchor)
     {
-        if (stock.Shape == StockShape.Cylinder && axis < 2)
+        if ((stock.Shape == StockShape.Cylinder && axis < 2) || (stock.Shape == StockShape.Bar && axis > 0))
             return WithDiameter(stock, size);
         double from = On(stock.Min, axis), to = On(stock.Max, axis), still = from + (to - from) * anchor;
         size = Math.Max(size, Least);
