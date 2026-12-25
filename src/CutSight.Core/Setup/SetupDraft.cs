@@ -28,15 +28,18 @@ public sealed record SetupDraft(StockSource Source, StockBox? Stock)
     public Chuck? Chuck { get; init; }
     public Tailstock? Tailstock { get; init; }
 
+    /// <summary>The chuck of the second spindle of a lathe.</summary>
+    public Chuck? SecondChuck { get; init; }
+
     /// <summary>The fixtures that CAM wrote beside the program hold the part, and nothing set here.</summary>
     public bool FromCam { get; init; }
 
     public static SetupDraft Of(StockSource source, StockBox? stock, SimpleFixture fixture) => new(source, stock)
     {
-        Vise = fixture.Vise, Clamps = ClampItem.Read(fixture.Clamps, stock), Chuck = fixture.Chuck, Tailstock = fixture.Tailstock,
+        Vise = fixture.Vise, Clamps = ClampItem.Read(fixture.Clamps, stock), Chuck = fixture.Chuck, Tailstock = fixture.Tailstock, SecondChuck = fixture.SecondChuck,
     };
 
-    public SimpleFixture Fixture => new(Vise, [.. Clamps.SelectMany(c => c.Pieces)]) { Chuck = Chuck, Tailstock = Tailstock };
+    public SimpleFixture Fixture => new(Vise, [.. Clamps.SelectMany(c => c.Pieces)]) { Chuck = Chuck, Tailstock = Tailstock, SecondChuck = SecondChuck };
 
     /// <summary>Another stock; what holds it goes with its sides, and with the bottom that it stands on.</summary>
     public SetupDraft WithStock(StockSource source, StockBox? stock)
@@ -124,6 +127,18 @@ public sealed record SetupDraft(StockSource Source, StockBox? Stock)
 
     /// <summary>What the jaws of a rotary table are opened to.</summary>
     private static double Across(StockBox stock) => stock.Shape == StockShape.Bar ? stock.Diameter : Math.Max(stock.Size.Y, stock.Size.Z);
+
+    /// <summary>
+    /// The chuck of the second spindle to begin with: over the free end of the part as far as the first side is turned to one diameter,
+    /// at most 25 mm, and half of a short part at most.
+    /// </summary>
+    /// <param name="main">The chuck of the main spindle: that of the second one is mostly of its size or smaller.</param>
+    public static Chuck NewSecondChuck(StockBox bar, Toolpath path, Chuck? main = null)
+    {
+        double end = path.Stages.Select(s => s.CutAt).FirstOrDefault(c => c is not null) ?? bar.Min.Z, length = Math.Max(bar.Max.Z - end, 1);
+        double diameter = Math.Min(main?.Diameter ?? 400, SizeFor(bar.Diameter));
+        return new Chuck(diameter, Math.Floor(Math.Min(bar.Max.Z, 0) - Math.Min(25, Math.Round(length / 2.5))), 25, Math.Round(Math.Min(diameter, bar.Diameter + 50))) { AtRight = true };
+    }
 
     /// <summary>A usual size of chuck for a bar.</summary>
     private static double SizeFor(double bar) => new double[] { 125, 160, 200, 250, 315 }.FirstOrDefault(d => d >= bar * 2.5, 400);

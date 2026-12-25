@@ -52,4 +52,6 @@ The folder that a CAM program wrote beside the program ([cam-folder.md](cam-fold
 
 With a rotary table (A) the part stands still and the tool goes round it, as with driven tools on a lathe. The program is read in the coordinates of the machine and compensated there; then `RotaryPath` lays the moves on the part, those that turn the table in short pieces, and gives each the direction of its tool (`Move.Frame`) and the angles of the table (`Move.Rotary`). From there on it is a tilted tool.
 
+The second spindle of a lathe is the same idea. The second side is read and compensated in its own coordinates, with the zero that the program has there. Where that zero is on the part is known only at the end (from a comment, the cut-off or the stock); then `SecondSidePath` lays the moves on the part, in a mirror where the control has one, and marks them (`Move.Second`). `Toolpath.ToolFor` gives the tool turned over, and `Toolpath.Stages` tells which chuck holds the part from which move on.
+
 A column cut by a tilted tool (3+2, or a rotary table) keeps its layers of material, so holes from the side and undercuts are there. Still planned: a tri-dexel model for 5-axis milling. See the [roadmap](roadmap.md).

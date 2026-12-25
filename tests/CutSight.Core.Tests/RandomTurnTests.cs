@@ -50,6 +50,51 @@ public partial class RandomProgramTests
         }
     }
 
+    [Theory]
+    [InlineData("fanuc-lathe", TurnPart.Cycle.G71, false)]
+    [InlineData("fanuc-lathe", TurnPart.Cycle.G72, true)]
+    [InlineData("fanuc-lathe", TurnPart.Cycle.G73, false, TurnPart.Form.Inch)]
+    [InlineData("haas-lathe", TurnPart.Cycle.G71, true)]
+    [InlineData("haas-lathe", TurnPart.Cycle.G72, false)]
+    [InlineData("haas-lathe", TurnPart.Cycle.G73, true)]
+    internal void Turned_part_is_its_mirror_image_at_the_second_spindle(string control, TurnPart.Cycle cycle, bool inside, TurnPart.Form form = TurnPart.Form.Plain)
+    {
+        const double zero = -120;
+        for (int number = 0; number < TurnedParts; number++)
+        {
+            var part = new TurnPart(number, cycle, inside);
+            bool haas = control == "haas-lathe";
+            string program = part.Program(haas, true, haas && number % 2 == 0, form);
+            string there = $"(CUTSIGHT G55 Z{(form == TurnPart.Form.Inch ? "-4.724409" : "-120")})\n(CUTSIGHT SPINDLE 2)\n{(haas ? "G55 G14\n" : "G55\n")}{program}";
+            var (dialect, machine) = ControlCatalog.All[control];
+            var options = new InterpreterOptions { Dialect = dialect, Machine = machine };
+            var (first, second) = (Interpreter.Run(program, options), Interpreter.Run(there, options));
+            string? wrong = WrongMessage(second) ?? Mirrored(first, second);
+            Assert.True(wrong is null, $"Part {number}, {control}: {wrong}\n\n{there}");
+
+            string? Mirrored(Toolpath one, Toolpath other)
+            {
+                var (a, b) = (one.Moves.Where(m => !m.IsRapid).ToList(), other.Moves.Where(m => !m.IsRapid).ToList());
+                if (a.Count != b.Count)
+                    return $"{b.Count} moves instead of {a.Count}";
+                for (int i = 0; i < a.Count; i++)
+                {
+                    if (!Turned(a[i].Start).ApproximatelyEquals(b[i].Start, 1e-3) || !Turned(a[i].End).ApproximatelyEquals(b[i].End, 1e-3) || a[i].IsArc != b[i].IsArc
+                        || a[i].IsArc && (a[i].Kind == b[i].Kind || !Turned(a[i].Center).ApproximatelyEquals(b[i].Center, 1e-3)))
+                        return $"move {i + 1} is {b[i]} for {a[i]}";
+                }
+                StockBox Bar(double from, double to) => StockBox.Cylinder(0, 0, 2 * (part.Inside ? part.Near + 5 : part.Bar), from, to) with { Bore = part.Inside ? 2 * part.Bar : 0 };
+                var run = TurnedSimulation.Run(one, Bar(-part.Length - 5, 0));
+                var turned = TurnedSimulation.Run(other, Bar(zero, zero + part.Length + 5));
+                if (run.Collisions.Count != turned.Collisions.Count || run.Rubs.Count != turned.Rubs.Count)
+                    return $"{turned.Collisions.Count} collisions and {turned.Rubs.Count} rubs instead of {run.Collisions.Count} and {run.Rubs.Count}";
+                return Math.Abs(run.Result.Volume - turned.Result.Volume) > 2e-3 * run.Result.Volume ? $"{turned.Result.Volume} mm3 are left instead of {run.Result.Volume}" : null;
+            }
+
+            static Vec3 Turned(Vec3 p) => p with { Z = zero - p.Z };
+        }
+    }
+
     private static string? WrongTurning(string program, string control, TurnPart part, bool finish, bool noseInFigure)
     {
         var (dialect, machine) = ControlCatalog.All[control];

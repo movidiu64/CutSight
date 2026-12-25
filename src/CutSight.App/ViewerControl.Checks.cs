@@ -28,6 +28,7 @@ public partial class ViewerControl
         StockRunning = StockIsPending && StockCheck.IsChecked == true,
         StockEstimated = StockIsEstimated(_toolpath),
         FixtureChosen = HasFixture,
+        SecondChuckGiven = Clamping.SecondChuck is not null,
         FixtureHits = _fixtureHits,
         FixturePasses = _fixturePasses,
         FixtureRunning = _fixture is not null && _fixtureHits is null,

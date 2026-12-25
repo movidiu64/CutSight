@@ -52,6 +52,12 @@ public sealed record ToolDefinition(
     /// <summary>Signed H register and radial spark gap in mm. H can include stock for a later pass.</summary>
     public double? WireOffset { get; init; }
     public double WireGap { get; init; }
+
+    /// <summary>A lathe: it works on the part from the left, on the side that the second spindle leaves free. Only for the drawing and the cut.</summary>
+    public bool Backward { get; private init; }
+
+    /// <summary>The same tool turned over, as it works at the second spindle.</summary>
+    internal ToolDefinition TurnedOver() => this with { Backward = !Backward, Turning = Turning is { } t ? t with { Backward = !t.Backward } : null };
     public double CuttingRadius => Diameter / 2 + (Shape == ToolShape.Wire ? WireGap : 0);
 
     /// <summary>Point angle of a drill when none is given, degrees.</summary>

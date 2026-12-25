@@ -66,12 +66,32 @@ Al doilea pas din **Pregătire**, **Universal**: tragi de săgeată până iese 
 
 Bacurile se termină la Z-85, ies 30 mm din universal și au 110 mm peste ele. Păpușa mobilă ține fața de la Z0, iar corpul ei începe la 35 mm în spatele feței. Într-un program Haas vine cu `M21` și pleacă cu `M22`; în rest este acolo tot timpul.
 
+## Al doilea arbore
+
+Un program care dă piesa mai departe unui al doilea arbore se vede întreg: prima parte, debitarea și partea a doua, la celălalt capăt al aceleiași piese. În vedere piesa stă pe loc, iar sculele lucrează de la celălalt capăt. Ce rămâne din bară în spatele debitării dispare, iar Z este afișat ca în program, pe fiecare parte.
+
+- **Haas**: `G14` și `G15`, `G198` și `G199`, universalul cu `M110` și `M111`, și axa `B`.
+- **Fanuc** nu are coduri proprii pentru el; sunt cele ale producătorului mașinii. Sunt cunoscute codurile de universal de la DN Solutions / Doosan (`M168`, `M169`) și Mori Seiki (`M210`, `M211`). Partea a doua începe cu originea ei, de exemplu `G55`, după ce al doilea arbore are piesa. Pentru alte mașini scrie `(CUTSIGHT SPINDLE 2)` unde începe ea și `(CUTSIGHT SPINDLE 1)` unde programul se întoarce.
+
+Ce nu are un program este locul pe piesă al zeroului de pe partea a doua. Dacă nu este dat, se presupune acolo unde cuțitul debitează piesa, iar un mesaj o spune. Când acolo rămâne adaos de planat, scrie asta, și dă și universalul:
+
+```
+(CUTSIGHT G55 Z-70)
+(CUTSIGHT CHUCK2 D165 Z-24 L30 J90)
+```
+
+Amândouă sunt locuri pe piesă, în coordonatele primei părți. Universalul este și în **Pregătire** → **Universal**, ca **Al doilea arbore**. Cât timp rulează programul, vezi universalul care ține piesa în acel moment, iar fiecare sculă este verificată față de el.
+
+Ți se spune și când piesa este debitată înainte să o țină al doilea universal, când amândouă universalele o țin și se rotește un singur arbore, și când al doilea arbore pleacă cu o piesă pe care nimic nu a debitat-o. Piesa următoare, pe care arborele principal o așchiază cât se lucrează partea a doua, nu se vede.
+
+Exemplele `turn-two-spindles-haas.nc` și `turn-two-spindles-fanuc.nc` arată fiecare câte o piesă întreagă.
+
 ## Ce se verifică
 
 - un rapid care trece prin material, și pe drumul pe care îl face când X și Z merg fiecare cu viteza ei, ca la cele mai multe strunguri;
 - spatele plăcuței, unde traseul coboară mai abrupt decât permite ea;
 - coada, bara de alezat sau suportul față de piesă, când mărimea lor este dată (`SH`, `SO`);
-- fiecare sculă față de universal și de păpușa mobilă;
+- fiecare sculă față de universal, de păpușa mobilă și de universalul celui de-al doilea arbore;
 - cursa saniilor, diametrul maxim și turația strungului tău, odată ales la **Mașini**;
 - o așchiere cu arborele oprit.
 
@@ -91,4 +111,4 @@ Cu **scule antrenate** în program, fiecare loc al piesei se compară acolo unde
 
 ## Încă nu
 
-Al doilea arbore și al doilea cap revolver sunt lăsate deoparte, cu un mesaj. Tabelele [Fanuc](../../controls/fanuc-lathe/) și [Haas](../../controls/haas-lathe/) spun ce se face cu fiecare cod.
+Al doilea cap revolver este lăsat deoparte, cu un mesaj, la fel și doi arbori care așchiază în același timp. Tabelele [Fanuc](../../controls/fanuc-lathe/) și [Haas](../../controls/haas-lathe/) spun ce se face cu fiecare cod.

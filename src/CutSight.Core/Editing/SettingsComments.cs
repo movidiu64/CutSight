@@ -22,16 +22,19 @@ public static class SettingsComments
 {
     private const RegexOptions Options = RegexOptions.IgnoreCase | RegexOptions.CultureInvariant;
 
-    public const string Stock = "STOCK", Fixture = "FIXTURE", Vise = "VISE", Clamp = "CLAMP", Chuck = "CHUCK", Tailstock = "TAILSTOCK", Polar = "POLAR", Rotary = "ROTARY", Machine = "MACHINE", Control = "CONTROL", Wire = "WIRE", Guides = "GUIDES", Rate = "RATE", FromTemplate = "TEMPLATE";
+    public const string Stock = "STOCK", Fixture = "FIXTURE", Vise = "VISE", Clamp = "CLAMP", Chuck = "CHUCK", SecondChuck = "CHUCK2", Tailstock = "TAILSTOCK", Polar = "POLAR", Rotary = "ROTARY", Machine = "MACHINE", Control = "CONTROL", Wire = "WIRE", Guides = "GUIDES", Rate = "RATE", FromTemplate = "TEMPLATE";
+
+    /// <summary>Not a setting but a place in the program, from which on it works at the other spindle: it stays where it is, and is in no template.</summary>
+    public const string Spindle = "SPINDLE";
 
     /// <summary>All that says what holds the part: one of them given makes the others old.</summary>
-    public static IReadOnlyList<string> OfFixture { get; } = [Fixture, Vise, Clamp, Chuck, Tailstock];
+    public static IReadOnlyList<string> OfFixture { get; } = [Fixture, Vise, Clamp, Chuck, SecondChuck, Tailstock];
 
     /// <summary>Nothing holds the part, whatever the CAM folder or the viewer have.</summary>
     public static SettingText NoFixture { get; } = new(Fixture, $"{Fixture} NONE");
 
     /// <summary>The order in which they stand in a program.</summary>
-    private static readonly string[] Order = [FromTemplate, Machine, Control, Stock, Fixture, Vise, Clamp, Chuck, Polar, Rotary, "G", "T", Wire, Guides, Rate];
+    private static readonly string[] Order = [FromTemplate, Machine, Control, Stock, Fixture, Vise, Clamp, Chuck, SecondChuck, Tailstock, Polar, Rotary, "G", "T", Wire, Guides, Rate];
 
     private static readonly Regex ProgramNumber = new(@"^\s*(?:O\s*\d+(?!\d)|:\s*\d+(?!\d)|O?<[^>]+>)(?!\s*(?:SUB|CALL|IF|WHILE|DO|REPEAT|ENDSUB)\b)", Options);
     private static readonly Regex PhilipsNumber = new(@"^\s*N9\d{3,}\b", Options);
@@ -41,7 +44,7 @@ public static class SettingsComments
     /// <summary>The settings in the comments of a program, one for each comment.</summary>
     public static IReadOnlyList<SettingText> Of(string program) =>
         [.. ProgramEdit.Split(program).SelectMany(l => ProgramSettings.Comment.Matches(l)).Select(m => m.Groups["text"].Value.Trim())
-            .Select(t => (Key: ProgramSettings.KeyOf(t), Text: t)).Where(t => t.Key is not null).Select(t => new SettingText(t.Key!, t.Text))];
+            .Select(t => (Key: ProgramSettings.KeyOf(t), Text: t)).Where(t => t.Key is not null and not Spindle).Select(t => new SettingText(t.Key!, t.Text))];
 
     /// <summary>
     /// Gives each of the keys these texts, in the place of all it has now: none takes its comments away, several are for
@@ -100,7 +103,7 @@ public static class SettingsComments
                 start--; // put there for a key before this one
             for (int i = start; i < lines.Count && (lines[i].Gone || string.IsNullOrWhiteSpace(lines[i].Text) || IsComment(lines[i].Text)); i++)
             {
-                if (lines[i].Gone || ProgramSettings.Comment.Match(lines[i].Text) is not { Success: true } m || ProgramSettings.KeyOf(m.Groups["text"].Value.Trim()) is not { } other)
+                if (lines[i].Gone || ProgramSettings.Comment.Match(lines[i].Text) is not { Success: true } m || ProgramSettings.KeyOf(m.Groups["text"].Value.Trim()) is not { } other || other == Spindle)
                     continue;
                 if (first < 0)
                     first = i;
@@ -126,8 +129,8 @@ public static class SettingsComments
         return Set(program, dialect, texts);
     }
 
-    private static (int, int) Rank(string key) => (Array.IndexOf(Order, char.IsDigit(key[^1]) ? key[..1] : key),
-        !char.IsDigit(key[^1]) ? 0 : key.Contains('P') ? 1000 + int.Parse(key[(key.IndexOf('P') + 1)..], CultureInfo.InvariantCulture)
+    private static (int, int) Rank(string key) => (Array.IndexOf(Order, char.IsDigit(key[^1]) && key != SecondChuck ? key[..1] : key),
+        !char.IsDigit(key[^1]) || key == SecondChuck ? 0 : key.Contains('P') ? 1000 + int.Parse(key[(key.IndexOf('P') + 1)..], CultureInfo.InvariantCulture)
             : int.TryParse(key[1..], out int number) ? number : int.MaxValue);
 
     private sealed class Line(int source, string text)
@@ -261,6 +264,11 @@ public static class SettingsComments
             texts.Add(new(Chuck, $"{Chuck} D{N(h.Diameter, inch)} {(h.AlongX ? "X" : "Z")}{N(h.Face, inch)}" + (h.JawLength is double l ? $" L{N(l, inch)}" : "")
                 + (h.JawDiameter is double j ? $" J{N(j, inch)}" : "") + (h.Body is double w ? $" W{N(w, inch)}" : "") + (h is { AlongX: true, AtRight: true } ? " RIGHT" : "")));
         }
+        if (fixture.SecondChuck is { } s)
+        {
+            texts.Add(new(SecondChuck, $"{SecondChuck} D{N(s.Diameter, inch)} Z{N(s.Face, inch)}" + (s.JawLength is double l ? $" L{N(l, inch)}" : "")
+                + (s.JawDiameter is double j ? $" J{N(j, inch)}" : "") + (s.Body is double w ? $" W{N(w, inch)}" : "")));
+        }
         if (fixture.Tailstock is { } t)
             texts.Add(new(Tailstock, $"{Tailstock} D{N(t.Diameter, inch)} Z{N(t.Rest, inch)} L{N(t.Length, inch)}"));
         texts.AddRange(fixture.Clamps.Select(c => Piece(Clamp, c, inch)).OfType<string>().Select(t => new SettingText(Clamp, t)));
@@ -388,6 +396,8 @@ public static class SettingsComments
             return "Brackets and semicolons cannot stand in a comment.";
         if (KeyOf(text) == FromTemplate)
             return "A template cannot name another one.";
+        if (KeyOf(text) == Spindle)
+            return "SPINDLE stands in the program itself, on the line where it goes to the other spindle.";
         // It does not say whether it is for a mill or a lathe: it is right when one of them can read it.
         LocalText? why = null;
         foreach (bool lathe in new[] { false, true })
@@ -427,9 +437,9 @@ public static class SettingsComments
     /// <summary>What a setting is about.</summary>
     public static SettingsKind KindOf(string key) => key switch
     {
-        FromTemplate or Machine or Control or Polar or Rotary or Guides => SettingsKind.Machine,
+        FromTemplate or Machine or Control or Polar or Spindle or Rotary or Guides => SettingsKind.Machine,
         Stock => SettingsKind.Stock,
-        Fixture or Vise or Clamp or Chuck or Tailstock => SettingsKind.Fixture,
+        Fixture or Vise or Clamp or Chuck or SecondChuck or Tailstock => SettingsKind.Fixture,
         Wire or Rate => SettingsKind.Wire,
         _ => key.StartsWith('G') ? SettingsKind.Zeros : SettingsKind.Tools,
     };

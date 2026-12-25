@@ -50,8 +50,8 @@ inline const char* Romanian(std::string_view english) {
          "Program liber, sub licența GNU GPL v3."},
 
         // Tips of the CUTSIGHT comments (CodeTip.h)
-        {"CUTSIGHT - A setting for the viewer: STOCK, FIXTURE, VISE, CLAMP, CHUCK, TAILSTOCK, POLAR, ROTARY, T1, G54, WIRE, GUIDES, RATE, MACHINE, CONTROL or TEMPLATE",
-         "CUTSIGHT - O setare pentru CutSight: STOCK, FIXTURE, VISE, CLAMP, CHUCK, TAILSTOCK, POLAR, ROTARY, T1, G54, WIRE, GUIDES, RATE, MACHINE, CONTROL sau TEMPLATE"},
+        {"CUTSIGHT - A setting for the viewer: STOCK, FIXTURE, VISE, CLAMP, CHUCK, CHUCK2, TAILSTOCK, SPINDLE, POLAR, ROTARY, T1, G54, WIRE, GUIDES, RATE, MACHINE, CONTROL or TEMPLATE",
+         "CUTSIGHT - O setare pentru CutSight: STOCK, FIXTURE, VISE, CLAMP, CHUCK, CHUCK2, TAILSTOCK, SPINDLE, POLAR, ROTARY, T1, G54, WIRE, GUIDES, RATE, MACHINE, CONTROL sau TEMPLATE"},
         {"MACHINE - The machine the program is for, as it is saved in CutSight or as a template: MACHINE Haas VF-2",
          "MACHINE - Mașina pentru care este programul, cum e salvată în CutSight sau ca șablon: MACHINE Haas VF-2"},
         {"STOCK - Two corners: X0 Y0 Z-20 X100 Y80 Z0. A round bar: D60 L40 (top at Z0) or D60 Z-40 Z0, lying along X: D50 X-120 X0. On a lathe B is a hole: D50 B20 Z-80 Z1",
@@ -59,6 +59,10 @@ inline const char* Romanian(std::string_view english) {
          "sau D60 Z-40 Z0, culcată pe X: D50 X-120 X0. La strung, B este o gaură: D50 B20 Z-80 Z1"},
         {"CHUCK - The chuck of a lathe: D diameter, Z end of the jaws, L how far they stand out of it, J diameter over the jaws, W thickness of its body: CHUCK D160 Z-70 L30 J110. Of a rotary table: X in the place of Z, RIGHT when it is at the right",
          "CHUCK - Universalul strungului: D diametrul, Z capătul bacurilor, L cât ies ele din universal, J diametrul peste bacuri, W grosimea corpului: CHUCK D160 Z-70 L30 J110. Al unei mese rotative: X în loc de Z, RIGHT când este la dreapta"},
+        {"CHUCK2 - The chuck of the second spindle of a lathe: D diameter, Z how far its jaws reach over the part, from the zero of the first side, L how far they stand out of it, J diameter over the jaws, W thickness of its body: CHUCK2 D160 Z-25 L30 J90",
+         "CHUCK2 - Universalul celui de-al doilea arbore al strungului: D diametrul, Z până unde ajung bacurile lui peste piesă, față de zeroul primei părți, L cât ies ele din universal, J diametrul peste bacuri, W grosimea corpului: CHUCK2 D160 Z-25 L30 J90"},
+        {"SPINDLE - A lathe with two spindles: from SPINDLE 2 on the program works on the part in the second one, from SPINDLE 1 on at the main one again. Only needed where no code of the machine tells it",
+         "SPINDLE - Strung cu doi arbori: de la SPINDLE 2 programul lucrează pe piesa din al doilea, de la SPINDLE 1 din nou la cel principal. Este nevoie de el numai unde niciun cod al mașinii nu o spune"},
         {"TAILSTOCK - The centre at the free end of a turned part: Z face it stands in, D diameter of its body, L from the face to that body: TAILSTOCK D60 Z0 L35",
          "TAILSTOCK - Vârful de la capătul liber al piesei strunjite: Z fața în care intră, D diametrul corpului, L de la față până la corp: TAILSTOCK D60 Z0 L35"},
         {"POLAR - How a lathe has X between G12.1 and G13.1: POLAR RADIUS or POLAR DIAMETER",

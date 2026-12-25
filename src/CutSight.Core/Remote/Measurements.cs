@@ -97,19 +97,22 @@ public static class Measurements
     public static JsonObject Holes(Toolpath toolpath, int skip = 0)
     {
         var holes = GeometryMeasure.Holes(toolpath);
-        var tools = new Dictionary<(long, long), List<(int Tool, double Bottom, int Line)>>();
-        static (long, long) Place(Vec3 p) => ((long)Math.Round(p.X * 1e4), (long)Math.Round(p.Y * 1e4));
+        var tools = new Dictionary<(long, long, bool), List<(int Tool, double Bottom, int Line)>>();
+        static (long, long, bool) Place(Vec3 p, bool second) => ((long)Math.Round(p.X * 1e4), (long)Math.Round(p.Y * 1e4), second);
+        // At the second spindle of a lathe the tool goes in from the other end, towards Z+.
+        bool IsSecond(SnapPoint hole) => toolpath.ProgrammedMoves[hole.MoveIndex].Second is not null;
         foreach (var hole in holes)
-            tools.TryAdd(Place(hole.Position), []);
+            tools.TryAdd(Place(hole.Position, IsSecond(hole)), []);
         foreach (var move in toolpath.ProgrammedMoves)
         {
-            if (move.IsRapid || move.IsArc || move.Driven is { Radial: true } || move.End.Z >= move.Start.Z || Vec3.Distance(move.Start with { Z = 0 }, move.End with { Z = 0 }) > 1e-9
-                || !tools.TryGetValue(Place(move.End), out var here))
+            bool second = move.Second is not null;
+            if (move.IsRapid || move.IsArc || move.Driven is { Radial: true } || (second ? move.End.Z <= move.Start.Z : move.End.Z >= move.Start.Z) || Vec3.Distance(move.Start with { Z = 0 }, move.End with { Z = 0 }) > 1e-9
+                || !tools.TryGetValue(Place(move.End, second), out var here))
                 continue;
             int same = here.FindIndex(t => t.Tool == move.Tool);
             if (same < 0)
                 here.Add((move.Tool, move.End.Z, move.Line));
-            else if (move.End.Z < here[same].Bottom)
+            else if (second ? move.End.Z > here[same].Bottom : move.End.Z < here[same].Bottom)
                 here[same] = here[same] with { Bottom = move.End.Z };
         }
         return new JsonObject
@@ -123,7 +126,8 @@ public static class Measurements
                 ["y"] = Number(hole.Position.Y),
                 ["bottomZ"] = Number(hole.Position.Z),
                 ["line"] = hole.Line + 1,
-                ["tools"] = new JsonArray([.. tools[Place(hole.Position)].Select(t => (JsonNode)new JsonObject
+                ["side"] = IsSecond(hole) ? "second spindle, towards Z+" : null,
+                ["tools"] = new JsonArray([.. tools[Place(hole.Position, IsSecond(hole))].Select(t => (JsonNode)new JsonObject
                 {
                     ["tool"] = t.Tool,
                     ["shape"] = toolpath.Tools.GetValueOrDefault(t.Tool)?.ShapeName.English,

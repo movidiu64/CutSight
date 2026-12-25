@@ -21,12 +21,13 @@ public sealed class ProgramSettings
     internal static readonly Regex Comment = new(
         @"\(\s*CUTSIGHT\b[\s:]*(?<text>[^()]*)\)?|(?:;|\*\s*-)\s*CUTSIGHT\b[\s:]*(?<text>.*)$", Options);
 
-    internal static readonly Regex Entry = new(@"^(?<key>STOCK|FIXTURE|VISE|CLAMP|CHUCK|TAILSTOCK|POLAR|ROTARY|CONTROL|MACHINE|TEMPLATE|WIRE|GUIDES|RATE|G\s*(?:5[4-9]|154|54\.1)\s*(?:P\s*(?<p>\d+))?|T\s*(?<t>\d+))(?![\w.])\s*[:=]?\s*(?<rest>.*)$", Options);
+    internal static readonly Regex Entry = new(@"^(?<key>STOCK|FIXTURE|VISE|CLAMP|CHUCK2|CHUCK|TAILSTOCK|SPINDLE|POLAR|ROTARY|CONTROL|MACHINE|TEMPLATE|WIRE|GUIDES|RATE|G\s*(?:5[4-9]|154|54\.1)\s*(?:P\s*(?<p>\d+))?|T\s*(?<t>\d+))(?![\w.])\s*[:=]?\s*(?<rest>.*)$", Options);
     private static readonly Regex Word = new(@"\G\s*(?<letter>[A-Z])\s*=?\s*(?<value>[+-]?(?:\d+(?:[.,]\d*)?|[.,]\d+))", Options);
 
     private readonly Dictionary<int, Vec3> _workOffsets = [];
     private readonly Dictionary<int, ToolDefinition> _tools = [];
     private readonly Dictionary<string, double> _wireRates = [];
+    private readonly Dictionary<int, int> _spindles = [];
     private readonly HashSet<string> _given = [];
 
     /// <summary>What was taken over, and what could not be read, for the message list.</summary>
@@ -62,6 +63,9 @@ public sealed class ProgramSettings
 
     /// <summary>A lathe: X is a radius between G12.1 and G13.1 (true) or a diameter (false); null when it is not said.</summary>
     public bool? PolarRadius { get; private set; }
+
+    /// <summary>A lathe: the lines from which on the program works at the main spindle (1) or at the second one (2).</summary>
+    public IReadOnlyDictionary<int, int> Spindles => _spindles;
 
     /// <summary>A mill: the rotary table that A turns; null when it is not said.</summary>
     public RotaryTable? Rotary { get; private set; }
@@ -117,7 +121,7 @@ public sealed class ProgramSettings
         {
             var entry = Entry.Match(text);
             if (!entry.Success)
-                settings.Refuse(line, text, "it starts with none of STOCK, FIXTURE, VISE, CLAMP, CHUCK, TAILSTOCK, POLAR, ROTARY, T1, G54 … G59, G54.1 P1, WIRE, GUIDES, RATE, MACHINE, CONTROL, TEMPLATE");
+                settings.Refuse(line, text, "it starts with none of STOCK, FIXTURE, VISE, CLAMP, CHUCK, CHUCK2, TAILSTOCK, SPINDLE, POLAR, ROTARY, T1, G54 … G59, G54.1 P1, WIRE, GUIDES, RATE, MACHINE, CONTROL, TEMPLATE");
             else if (entry.Groups["key"].Value.Equals("CONTROL", StringComparison.OrdinalIgnoreCase))
                 settings.ReadControl(line, text, entry.Groups["rest"].Value);
             else if (entry.Groups["key"].Value.Equals("MACHINE", StringComparison.OrdinalIgnoreCase))
@@ -367,6 +371,18 @@ public sealed class ProgramSettings
             return;
         }
 
+        if (key == "SPINDLE")
+        {
+            if (!_lathe || rest is not ("1" or "2"))
+            {
+                Refuse(line, text, _lathe ? "it says at which spindle the program works from this line on: SPINDLE 2, where the second one has the part, and SPINDLE 1 to go back" : (LocalText)"only a lathe has a second spindle");
+                return;
+            }
+            _spindles[line] = rest[0] - '0';
+            Used(line, rest == "2" ? "from here on the program works on the side of the second spindle" : (LocalText)"from here on the program works at the main spindle again");
+            return;
+        }
+
         if (key == "ROTARY")
         {
             var m = Regex.Match(rest, @"^(?:A\b(?!\s*[-+.\d]))?\s*(?<places>.*?)\s*(?<reversed>REVERSED?)?$", Options);
@@ -412,7 +428,7 @@ public sealed class ProgramSettings
         double? One(char letter) => All(letter) is [var value] ? value : null;
         bool Only(string letters) => words.All(w => letters.Contains(w.Letter));
 
-        if (_lathe ? key is "VISE" or "CLAMP" : key is "TAILSTOCK")
+        if (_lathe ? key is "VISE" or "CLAMP" : key is "TAILSTOCK" or "CHUCK2")
         {
             Refuse(line, text, _lathe ? "a lathe holds the part in a chuck, e.g. CHUCK D160 Z-70, and at the other end with a centre, e.g. TAILSTOCK D60 Z0 L35"
                 : "only a lathe has one: for a mill there are VISE, CLAMP and CHUCK");
@@ -482,6 +498,18 @@ public sealed class ProgramSettings
             }
             Used(line, chuck.JawLength is { } jaws ? (LocalText)$"chuck Ø{outside:0.###} mm, its jaws Ø{chuck.JawDiameter ?? outside:0.###} mm from Z{face - jaws:0.###} to Z{face:0.###} mm"
                 : $"chuck Ø{outside:0.###} mm up to Z{face:0.###} mm");
+        }
+        else if (key == "CHUCK2")
+        {
+            if (!Only("DZLJW") || words.DistinctBy(w => w.Letter).Count() != words.Count || One('D') is not { } wide || One('Z') is not { } ends
+                || new Chuck(wide, ends, One('L'), One('J')) { AtRight = true, Body = One('W') } is not { IsValid: true } second)
+            {
+                Refuse(line, text, "the chuck of the second spindle needs D (its diameter) and Z (how far its jaws reach over the part, in the coordinates of the first side); L is how far the jaws stand out of it, J their diameter and W the thickness of its body, e.g. CHUCK2 D160 Z-25 L30 J90");
+                return;
+            }
+            Given(line, key);
+            Fixture = Fixture with { SecondChuck = second };
+            Used(line, $"chuck of the second spindle Ø{wide:0.###} mm, its jaws reach to Z{ends:0.###} mm of the part");
         }
         else if (key == "TAILSTOCK")
         {

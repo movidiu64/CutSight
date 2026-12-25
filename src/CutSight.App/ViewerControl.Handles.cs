@@ -386,6 +386,11 @@ public partial class ViewerControl
             handles.Add(new("out", new Vec3((chuck.JawDiameter ?? chuck.Diameter) / 2, 0, chuck.Face), 2, chuck.Face, v => _setup.Use(_setup.Draft! with { Chuck = _setup.Draft!.Chuck! with { Face = v } })));
             sizes.Add(new("out", new Vec3(-r, 0, chuck.Face), new Vec3(-r, 0, stock.Max.Z), new Vec3(-r * 0.2, 0, 0), T($"stands out {Shown(stock.Max.Z - chuck.Face)}")));
         }
+        if (draft.SecondChuck is { } second)
+        {
+            handles.Add(new("hz", new Vec3((second.JawDiameter ?? second.Diameter) / 2, 0, second.Face), 2, second.Face, v => _setup.Use(_setup.Draft! with { SecondChuck = _setup.Draft!.SecondChuck! with { Face = v } })));
+            sizes.Add(new("hz", new Vec3(-r, 0, second.Face), new Vec3(-r, 0, stock.Max.Z), new Vec3(-r * 0.5, 0, 0), T($"holds {Shown(stock.Max.Z - second.Face)}")));
+        }
         if (draft.Tailstock is { } tail)
             handles.Add(new("tz", new Vec3(0, 0, tail.Rest), 2, tail.Rest, v => _setup.Use(_setup.Draft! with { Tailstock = _setup.Draft!.Tailstock! with { Rest = v } })));
         return handles;

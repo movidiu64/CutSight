@@ -97,7 +97,7 @@ public static class TurningOutline
         }
         else
         {
-            var insert = Insert(tool with { Tip = neutral ? 8 : 3, Inside = false });
+            var insert = Insert(tool with { Tip = neutral ? 8 : 3, Inside = false, Backward = false });
             double top = insert.Max(p => p.R), side = insert.Max(p => p.Z), left = neutral ? -shank / 2 : 0;
             double length = along ? Math.Max((tool.StickOut ?? ShankLength) - side, 1) : ShankLength;
             shape = along && !neutral ? Box(side, side + length, (BarOffset - 0.5) * bar, (BarOffset + 0.5) * bar)
@@ -136,7 +136,7 @@ public static class TurningOutline
     /// </summary>
     private static (TurnPoint Seat, double Low, double High, double Far) HeadSpace(TurningTool tool, bool neutral)
     {
-        var insert = Insert(tool with { Tip = neutral ? 8 : 3, Inside = false });
+        var insert = Insert(tool with { Tip = neutral ? 8 : 3, Inside = false, Backward = false });
         double nose = Math.Max(tool.NoseRadius ?? 0, 0), angle = tool.Angle is > 0 and < 180 and var a ? a : 180;
         double main = neutral && !HasApproach(tool) ? -angle / 2 : Lean(tool), inside = Math.Min(1, (tool.Edge ?? DefaultEdge) / 8);
         var seat = angle >= 180 ? new TurnPoint(neutral ? 0 : 0.6 * nose, 0.6 * nose)
@@ -185,6 +185,12 @@ public static class TurningOutline
 
     /// <summary>A point of the outline for direction 3 (or 8), turned over for the direction of the tool.</summary>
     private static TurnPoint Place(TurningTool tool, int tip, TurnPoint p)
+    {
+        p = PlaceForward(tool, tip, p);
+        return tool.Backward ? p with { Z = -p.Z } : p;
+    }
+
+    private static TurnPoint PlaceForward(TurningTool tool, int tip, TurnPoint p)
     {
         double nose = Math.Max(tool.NoseRadius ?? 0, 0);
         if (tool.Kind == TurningToolKind.Thread)

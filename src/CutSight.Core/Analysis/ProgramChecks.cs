@@ -67,6 +67,9 @@ public sealed record CheckInput
     /// <summary>A fixture was chosen, whether it could be read or not.</summary>
     public bool FixtureChosen { get; init; }
 
+    /// <summary>The chuck of the second spindle of a lathe is part of it.</summary>
+    public bool SecondChuckGiven { get; init; }
+
     /// <summary>What the check of the fixture found; null when it is on its way or the fixture could not be read.</summary>
     public IReadOnlyList<FixtureHit>? FixtureHits { get; init; }
 
@@ -271,7 +274,8 @@ public static class ProgramChecks
             return new(name, toolpath.IsTurning ? new Finding(CheckState.Warning, "contact if each axis rapids at its own speed", hits.Select(h => h.Line)) : IfEachAxis([.. hits.Select(h => h.Line)]));
         if (toolpath.IsTurning)
         {
-            LocalText clear = toolpath.Settings?.Fixture.Tailstock is null ? "no contact; no tailstock is given" : "no contact";
+            LocalText clear = toolpath.Stages.Count > 0 && !input.SecondChuckGiven ? "no contact; the chuck of the second spindle is not given (Setup)"
+                : toolpath.Settings?.Fixture.Tailstock is null && toolpath.Stages.Count == 0 ? "no contact; no tailstock is given" : "no contact";
             var unknown = UnknownSizes(toolpath);
             return new(name, unknown.Count == 0 ? new Finding(CheckState.InOrder, clear)
                 : new Finding(CheckState.Limited, $"{clear}; only the insert of {Numbers(unknown.Select(m => m.Tool))}, its shank is not given (SH)", unknown.Select(m => m.Line)));

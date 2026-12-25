@@ -97,6 +97,12 @@ public sealed record Move(
     /// <summary>While a program is read: where the part of a lathe stands, until <see cref="DrivenPath.Place"/>.</summary>
     internal LatheAngle? Angle { get; init; }
 
+    /// <summary>A lathe: the part is in the second spindle, and its other side is worked on; null in the main one.</summary>
+    public SecondSide? Second { get; init; }
+
+    /// <summary>A lathe: the slides stand still and the second spindle moves the part, so in the view the tool goes along it. No block of the program.</summary>
+    public bool Carried { get; init; }
+
     /// <summary>A mill with a rotary table: where the table is; null without one.</summary>
     public RotaryMotion? Rotary { get; init; }
 

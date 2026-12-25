@@ -31,17 +31,19 @@ public partial class ViewerControl
         var p = playing ? playback!.Value.Position : m.End;
         var tool = _toolpath.ToolFor(m);
         var mode = m.ProgramIndex < _toolpath.ProgrammedMoves.Count ? _toolpath.ModeOf(_toolpath.ProgrammedMoves[m.ProgramIndex]) : null;
+        // In the view the mirror of the second side is laid on the part: here everything is as the program has it.
+        bool turned = m.Second is { Mirrored: true } && (m.Frame is not null || m.Plane != Core.Geometry.Plane.XY);
         string motion = m.Kind switch
         {
             MoveKind.Rapid => "G00",
             MoveKind.Linear => "G01",
-            MoveKind.ArcClockwise => "G02",
-            _ => "G03",
+            MoveKind.ArcClockwise => turned ? "G03" : "G02",
+            _ => turned ? "G02" : "G03",
         };
         string comp = m.Compensation switch
         {
-            CutterCompensation.Left => "G41",
-            CutterCompensation.Right => "G42",
+            CutterCompensation.Left => turned ? "G42" : "G41",
+            CutterCompensation.Right => turned ? "G41" : "G42",
             _ => "G40",
         };
         string plane = m.Plane switch
@@ -52,8 +54,8 @@ public partial class ViewerControl
         };
         if (m.Frame is not null && m.Driven is null && m.Rotary is null)
             plane += " " + T("tilted");
-        string position = m.Driven is { } driven ? OnMachine(driven, p, playing ? playback!.Value.Fraction : 1)
-            : m.Rotary is { } table ? OnMachine(table, p, playing ? playback!.Value.Fraction : 1) : m.Turning is not null ? $"X{L(2 * p.X),9} Z{L(p.Z),9}"
+        string position = m.Driven is { } driven ? OnMachine(driven, p with { Z = OnSide(m, p.Z) }, playing ? playback!.Value.Fraction : 1)
+            : m.Rotary is { } table ? OnMachine(table, p, playing ? playback!.Value.Fraction : 1) : m.Turning is not null ? $"X{L(2 * p.X),9} Z{L(OnSide(m, p.Z)),9}"
             : $"X{L(p.X),9} Y{L(p.Y),9}" + (_toolpath.IsWireEdm ? "" : $" Z{L(p.Z),9}");
         string feed = m.IsRapid ? "F " + T("rapid") : FeedOf(m);
         if (_toolpath.Wire is { } heights && (heights.TableToProgram ?? heights.TableToNext) is not null)
@@ -105,6 +107,8 @@ public partial class ViewerControl
             if (m.Turning is null)
                 parts.Add(("  ", mode.Incremental ? "G91" : "G90", set.Distance));
             parts.Add((m.Turning is null ? " " : "  ", mode.WorkName, set.Work));
+            if (m.Second is not null)
+                parts.Add((" ", T("second spindle"), -1));
         }
         if (m.Turning is null)
             parts.Add((mode is null ? "  " : " ", plane, _toolpath.IsWireEdm ? -1 : set.Plane));
@@ -118,9 +122,13 @@ public partial class ViewerControl
             + (_toolpath.IsWireEdm ? Environment.NewLine + T("U V: how far the wire is on the other face (TN) from X Y on the program plane (TP).") : "")
             + (m.Turning is null ? "" : Environment.NewLine + T("X is a diameter. The speed in turns per minute is that of this diameter.")
                 + (m.Driven is null ? "" : Environment.NewLine + T("A driven tool: X, Y and Z as the machine has them, C is how far the spindle is turned; the letter is the axis the tool stands along.")))
+            + (m.Second is null ? "" : Environment.NewLine + T("The part is in the second spindle: Z is from the zero of that side, as the program has it. In the view the part stands still and the tool works from its other end."))
             + (m.Rotary is null ? "" : Environment.NewLine + T("X, Y and Z are where the machine is, A is how far the rotary table is turned. In the view the part stands still and the tool goes round it."))
             + (m.Frame is null || m.Driven is not null || m.Rotary is not null ? "" : Environment.NewLine + T("Tilted plane: the position is on the part, not in the coordinates of the plane."));
     }
+
+    /// <summary>A place along the part as the program of its side has it.</summary>
+    private static double OnSide(Move move, double z) => move.Second?.InProgram(z) ?? z;
 
     /// <summary>Where the slides and the C axis are. In the view the part stands still and the tool goes round it.</summary>
     private string OnMachine(DrivenMotion driven, Core.Geometry.Vec3 onPart, double fraction)

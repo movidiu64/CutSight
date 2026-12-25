@@ -215,9 +215,9 @@ internal sealed class SetupSketch : Canvas
     }
 
     /// <param name="path">As for <see cref="DrawBar"/>.</param>
-    public static void DrawChuck(SetupSketch s, DrawingContext dc, StockBox bar, Chuck? chuck, Tailstock? tail, bool chuckHit, bool tailHit, Geometry? path, Fields fields)
+    public static void DrawChuck(SetupSketch s, DrawingContext dc, StockBox bar, Chuck? chuck, Tailstock? tail, Chuck? second, bool chuckHit, bool tailHit, bool secondHit, Geometry? path, Fields fields)
     {
-        double mid = 62, end = chuck?.Face ?? bar.Min.Z, jaws = Math.Min(chuck?.JawLength ?? 30, 40) * 1.5, x0 = 34, x = chuck is null ? 40 : x0 + jaws, room = s.ActualWidth - x - (tail is null ? 24 : 78);
+        double mid = 62, end = chuck?.Face ?? bar.Min.Z, jaws = Math.Min(chuck?.JawLength ?? 30, 40) * 1.5, x0 = 34, x = chuck is null ? 40 : x0 + jaws, room = s.ActualWidth - x - (tail is not null ? 78 : second is not null ? 62 : 24);
         double k = Math.Min(room / Math.Max(bar.Max.Z - end, 1), 60 / bar.Diameter), r = bar.Diameter / 2 * k, right = x + (bar.Max.Z - end) * k;
         if (chuck is not null)
         {
@@ -248,6 +248,17 @@ internal sealed class SetupSketch : Canvas
                 g.PolyLineTo([new(at + 14, mid - 7), new(at + 32, mid - 7), new(at + 32, mid - 21), new(at + 60, mid - 21), new(at + 60, mid + 21), new(at + 32, mid + 21), new(at + 32, mid + 7), new(at + 14, mid + 7)], true, true);
             }
             dc.DrawGeometry(fill, pen, centre);
+        }
+        if (second is not null)
+        {
+            // Its jaws come over the part from the right; what stands out behind the part is cut short.
+            var (pen, fill) = secondHit ? (JawHit, JawHitFill) : (Jaw, JawFill);
+            double from = Math.Clamp(x + (second.Face - end) * k, x + 6, right + 20), to = Math.Max(right + 10, Math.Min(from + (second.JawLength ?? 0) * k, right + 34));
+            foreach (int way in new[] { -1, 1 })
+                dc.DrawRectangle(fill, pen, new Rect(new Point(from, mid + way * (r + 2)), new Point(to, mid + way * Math.Min(r + 16, 50))));
+            dc.DrawRectangle(fill, pen, new Rect(to, mid - 56, 22, 112));
+            if (fields.Hot == "hz")
+                Across(dc, Hot, from, right, mid - 60, mid - r - 5);
         }
         if (chuck is null)
             return;

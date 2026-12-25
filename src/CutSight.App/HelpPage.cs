@@ -282,6 +282,8 @@ internal sealed partial class HelpPage : SidePage
         SettingsComments.Vise => T("Vise"),
         SettingsComments.Clamp => T("Clamp"),
         SettingsComments.Chuck => T("Chuck"),
+        SettingsComments.SecondChuck => T("Chuck of the second spindle"),
+        SettingsComments.Spindle => T("Second spindle"),
         SettingsComments.Tailstock => T("Tailstock"),
         SettingsComments.Polar => T("X with G12.1"),
         SettingsComments.Machine => T("Machine"),

@@ -16,7 +16,7 @@ public class SettingsHelpTests
     public void Every_comment_that_is_read_is_explained()
     {
         // The words as the reader has them: STOCK|VISE|…|RATE|G…
-        string words = Regex.Match(ProgramSettings.Entry.ToString(), @"\(\?<key>(?<words>[A-Z|]+)\|G").Groups["words"].Value;
+        string words = Regex.Match(ProgramSettings.Entry.ToString(), @"\(\?<key>(?<words>[A-Z0-9|]+)\|G").Groups["words"].Value;
         var all = words.Split('|').Append("T3").Append("G55").Append("G54.1 P2").ToList();
         Assert.True(all.Count > 9);
         Assert.All(all, word =>

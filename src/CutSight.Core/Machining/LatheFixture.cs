@@ -46,8 +46,19 @@ internal static class LatheFixture
 
     private const int Sides = 72;
 
+    /// <summary>What a piece belongs to.</summary>
+    public enum Part { Chuck, Tailstock, SecondChuck }
+
     /// <summary>One round piece: its outline over the axis, and whether it is there only at the jaws.</summary>
-    public sealed record Piece(IReadOnlyList<TurnPoint> Outline, bool Jaws, bool Tail);
+    public sealed record Piece(IReadOnlyList<TurnPoint> Outline, bool Jaws, Part Of);
+
+    /// <summary>Whether a piece is at the part, with a second spindle; without one all of them are.</summary>
+    public static bool IsThere(Part part, SpindleStage? stage) => part switch
+    {
+        Part.Chuck => stage is null or { Main: true },
+        Part.SecondChuck => stage is { Second: true },
+        _ => stage is null or { Second: false, Main: true },
+    };
 
     public static IReadOnlyList<Piece> Pieces(SimpleFixture fixture, StockBox? bar)
     {
@@ -57,16 +68,26 @@ internal static class LatheFixture
             // The hole through it is not known: as wide as the bar, so that a drill through the part is not in the chuck.
             double hole = (bar?.Diameter ?? 0) / 2, body = chuck.Diameter / 2, jaws = (chuck.JawDiameter ?? chuck.Diameter) / 2, from = chuck.Face - (chuck.JawLength ?? 0);
             if (chuck.JawLength is not null && jaws > hole)
-                pieces.Add(new(Ring(from, chuck.Face, hole, jaws), true, false));
+                pieces.Add(new(Ring(from, chuck.Face, hole, jaws), true, Part.Chuck));
             if (body > hole)
-                pieces.Add(new(Ring(from - (chuck.Body ?? Chuck.UsualBody), from, hole, body), false, false));
+                pieces.Add(new(Ring(from - (chuck.Body ?? Chuck.UsualBody), from, hole, body), false, Part.Chuck));
         }
         if (fixture.Tailstock is { IsValid: true } tail)
         {
             double tip = tail.Rest - InCentreHole, end = tail.Rest + tail.Length, wide = Math.Min(tail.Diameter / 2, (end - tip) * Math.Tan(Math.PI / 6));
             double full = tip + wide / Math.Tan(Math.PI / 6);
-            pieces.Add(new(full < end - 1e-6 ? [new(tip, 0), new(end, 0), new(end, wide), new(full, wide)] : [new(tip, 0), new(end, 0), new(end, wide)], false, true));
-            pieces.Add(new(Ring(end, end + Behind, 0, tail.Diameter / 2), false, true));
+            pieces.Add(new(full < end - 1e-6 ? [new(tip, 0), new(end, 0), new(end, wide), new(full, wide)] : [new(tip, 0), new(end, 0), new(end, wide)], false, Part.Tailstock));
+            pieces.Add(new(Ring(end, end + Behind, 0, tail.Diameter / 2), false, Part.Tailstock));
+        }
+        if (fixture.SecondChuck is { IsValid: true } second)
+        {
+            double body = second.Diameter / 2, jaws = (second.JawDiameter ?? second.Diameter) / 2, from = second.Face + (second.JawLength ?? 0);
+            // What it holds is turned already, so its jaws can reach under the diameter of the bar: how far is not known.
+            double hole = Math.Min((bar?.Diameter ?? 0) / 2, 0.6 * Math.Min(jaws, body));
+            if (second.JawLength is not null && jaws > hole)
+                pieces.Add(new(Ring(second.Face, from, hole, jaws), true, Part.SecondChuck));
+            if (body > hole)
+                pieces.Add(new(Ring(from, from + (second.Body ?? Chuck.UsualBody), hole, body), false, Part.SecondChuck));
         }
         return pieces;
     }
@@ -94,6 +115,27 @@ internal static class LatheFixture
         if (place is not null)
             triangles = [.. triangles.Select(t => (place(t.Item1), place(t.Item2), place(t.Item3)))];
         return triangles.Count == 0 ? null : new StlMesh(triangles, [.. owner]);
+    }
+
+    /// <summary>Of the pieces only those that are at the part, with what a tool runs into in them.</summary>
+    /// <param name="struck">The triangles that it runs into in the shape of all pieces.</param>
+    public static (StlMesh? Mesh, IReadOnlySet<int> Struck) MeshAt(IReadOnlyList<Piece> pieces, SpindleStage stage, IReadOnlySet<int>? struck)
+    {
+        var triangles = new List<(Vec3, Vec3, Vec3)>();
+        var (owner, hit) = (new List<int>(), new HashSet<int>());
+        int before = 0;
+        for (int k = 0; k < pieces.Count; k++)
+        {
+            var own = Mesh([pieces[k]], pieces[k].Of == Part.Chuck ? p => p with { Z = p.Z + stage.MainMoved } : null)?.Triangles ?? [];
+            if (IsThere(pieces[k].Of, stage))
+            {
+                hit.UnionWith(Enumerable.Range(0, own.Count).Where(i => struck?.Contains(before + i) == true).Select(i => triangles.Count + i));
+                triangles.AddRange(own);
+                owner.AddRange(Enumerable.Repeat(k, own.Count));
+            }
+            before += own.Count;
+        }
+        return (triangles.Count == 0 ? null : new StlMesh(triangles, [.. owner]), hit);
     }
 
     private static void Turn(IReadOnlyList<TurnPoint> outline, double from, double to, List<(Vec3, Vec3, Vec3)> triangles)
@@ -143,22 +185,32 @@ public static class LatheFixtureCheck
         var contacts = new List<Contact>();
         var met = new HashSet<int>();
         // Below the axis too: a drill and the bar of a boring tool reach over it.
-        var solids = pieces.SelectMany((p, k) => new[] { (Outline: p.Outline, k, p.Tail), (p.Outline.Select(q => q with { R = -q.R }).Reverse().ToList(), k, p.Tail) }).ToList();
+        var solids = pieces.SelectMany((p, k) => new[] { (Outline: p.Outline, k, p.Of), (p.Outline.Select(q => q with { R = -q.R }).Reverse().ToList(), k, p.Of) }).ToList();
+        SpindleStage? stage = null;
+        double moved = 0;
         for (int i = 0; i < toolpath.Moves.Count && hits.Count < 200; i++)
         {
             cancel.ThrowIfCancellationRequested();
             var move = toolpath.Moves[i];
-            if (move.NotCutting)
+            if (move.NotCutting || move.Carried)
                 continue;
+            stage = toolpath.StageAt(i);
+            if (stage is not null && stage.MainMoved != moved)
+            {
+                // The bar was pulled out of the main chuck: seen from the part that is further back now.
+                double way = stage.MainMoved - moved;
+                solids = [.. solids.Select(s => s.Of == LatheFixture.Part.Chuck ? s with { Outline = [.. s.Outline.Select(q => q with { Z = q.Z + way })] } : s)];
+                moved = stage.MainMoved;
+            }
             bool noTail = toolpath.ModeOf(move) is { TailstockBack: true };
             var parts = TurnedStock.PartsOf(toolpath.ToolFor(move));
             // A driven tool across the axis reaches outwards, not along Z.
             if (move.Driven is { Radial: true })
                 parts = [.. parts.Select(p => ((IReadOnlyList<TurnPoint>)[.. p.Shape.Select(q => new TurnPoint(q.R, q.Z)).Reverse()], p.Part))];
-            var (depth, part, isTail) = Deepest(move, parts, 0, 1, noTail, met);
+            var (depth, part, struck) = Deepest(move, parts, 0, 1, noTail, met);
             if (depth > 0)
             {
-                Report(new FixtureHit(i, move.Line, move.Tool, depth, part, Tailstock: isTail));
+                Report(new FixtureHit(i, move.Line, move.Tool, depth, part, Tailstock: struck == LatheFixture.Part.Tailstock, SecondChuck: struck == LatheFixture.Part.SecondChuck));
                 int stretches = (int)Math.Clamp(Math.Ceiling(move.Length / 0.5), 1, 64);
                 contacts.AddRange(Contact.Along(i, [.. Enumerable.Range(0, stretches).Select(k =>
                     ((k + 0.5) / stretches, Deepest(move, parts, (double)k / stretches, (k + 1.0) / stretches, noTail, null) is { Depth: > 0 } at ? (ToolPart?)at.Part : null))]));
@@ -169,7 +221,7 @@ public static class LatheFixtureCheck
                 {
                     if (Deepest(piece, parts, 0, 1, noTail, null) is not { Depth: > 0 } at)
                         continue;
-                    Report(new FixtureHit(i, move.Line, move.Tool, at.Depth, at.Part, IfEachAxis: true, at.Tail));
+                    Report(new FixtureHit(i, move.Line, move.Tool, at.Depth, at.Part, IfEachAxis: true, at.Of == LatheFixture.Part.Tailstock, SecondChuck: at.Of == LatheFixture.Part.SecondChuck));
                     contacts.Add(new Contact(i, 0, 1, at.Part, [piece.Start, piece.End]));
                 }
             }
@@ -180,30 +232,30 @@ public static class LatheFixtureCheck
         // A cycle has many moves on its line: the deepest one stands for them.
         void Report(FixtureHit hit)
         {
-            int same = hits.FindIndex(h => h.Line == hit.Line && h.Tailstock == hit.Tailstock && h.IfEachAxis == hit.IfEachAxis);
+            int same = hits.FindIndex(h => h.Line == hit.Line && h.Tailstock == hit.Tailstock && h.SecondChuck == hit.SecondChuck && h.IfEachAxis == hit.IfEachAxis);
             if (same < 0)
                 hits.Add(hit);
             else if (hit.Depth > hits[same].Depth)
                 hits[same] = hit;
         }
 
-        (double Depth, ToolPart Part, bool Tail) Deepest(Move move, IReadOnlyList<(IReadOnlyList<TurnPoint> Shape, ToolPart Part)> parts, double from, double to, bool noTail, HashSet<int>? met)
+        (double Depth, ToolPart Part, LatheFixture.Part Of) Deepest(Move move, IReadOnlyList<(IReadOnlyList<TurnPoint> Shape, ToolPart Part)> parts, double from, double to, bool noTail, HashSet<int>? met)
         {
-            (double Depth, ToolPart Part, bool Tail) deepest = default;
+            (double Depth, ToolPart Part, LatheFixture.Part Of) deepest = default;
             foreach (var (shape, part) in parts)
             {
                 foreach (var swept in move.Driven is null ? TurnedSimulation.Sweeps(move, shape, from, to) : Round(move, shape, from, to))
                 {
-                    foreach (var (outline, k, tail) in solids)
+                    foreach (var (outline, k, of) in solids)
                     {
-                        if (tail && noTail)
+                        if (of == LatheFixture.Part.Tailstock && noTail || !LatheFixture.IsThere(of, stage))
                             continue;
                         double depth = Overlap(swept, outline);
                         if (depth <= MaterialSimulation.CollisionTolerance)
                             continue;
                         met?.Add(k);
                         if (depth > deepest.Depth)
-                            deepest = (depth, part, tail);
+                            deepest = (depth, part, of);
                     }
                 }
             }

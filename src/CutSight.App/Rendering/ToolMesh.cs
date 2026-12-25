@@ -39,6 +39,14 @@ internal sealed class ToolMesh : IDisposable
             profile.Add(new ProfilePoint(0, top.Z, ToolPart.Shank));
         }
         _data = Build(profile, hit, hitColour);
+        if (!tool.Backward)
+            return;
+        // At the second spindle of a lathe it stands the other way round: half a turn about X.
+        for (int i = 0; i < _data.Length; i += FloatsPerVertex)
+        {
+            foreach (int k in new[] { 1, 2, 4, 5 })
+                _data[i + k] = -_data[i + k];
+        }
     }
 
     public ToolDefinition Tool { get; }

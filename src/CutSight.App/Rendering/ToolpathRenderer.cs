@@ -307,6 +307,9 @@ internal sealed partial class ToolpathRenderer : IDisposable
     private FixtureMesh? _fixture;
     private readonly List<FixtureMesh> _retiredFixtures = [];
 
+    /// <summary>The fixture that is drawn; null for none.</summary>
+    public StlMesh? Fixture => _fixture?.Mesh;
+
     /// <summary>Whether the fixture is drawn.</summary>
     public bool ShowFixture { get; set; } = true;
 

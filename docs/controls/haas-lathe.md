@@ -43,7 +43,11 @@ or was checked in its manual, is listed.
 | G241 | Drilling of the side along X; R is a diameter (p. 416) | Simulated | ✅ |
 | G242 / G243 | Drilling of the side with dwell / in pecks with Q, or I, J, K (p. 417) | Simulated | ✅ |
 | G245 / G246 / G249 | Boring of the side: out at feed / with a stop / with a dwell (p. 420) | Simulated | ✅ |
-| G14 / G15, G198–G200, G105 | Second spindle, index on the fly, bar feeder | Left out with a message | ❌ |
+| G14 / G15 | The second spindle takes the place of the main one, with Z in a mirror (Z− into the part), and M03, M04, M05 and M19 for it; back with G15, M30 or a reset (p. 336) | Simulated: the part stands still in the view and the tools work from its other end. Where its zero is on the part is assumed at the cut-off, with a message; a `CUTSIGHT G55` comment says it | ✅ |
+| G198 / G199 | The two spindles no longer turn together / turn together, before the part is cut off (p. 409) | Read; a cut-off in both chucks without it gets a warning | ✅ |
+| G200 | Index on the fly: the turret turns while the slides move, X Z and U W (p. 411) | Shown as a tool change where the tool stands, then the rapid to X and Z, with a message | ⚠️ |
+| G105 | Bar feeder (p. 391) | Left out with a message | ❌ |
+| B | The axis of the second spindle; B+ goes to the right (p. 257) | Read: it tells when the second spindle goes away with the part, or pulls the bar out of the open main chuck. The way itself is not drawn | ⚠️ |
 
 ## M codes and T
 
@@ -58,3 +62,7 @@ or was checked in its manual, is listed.
 | M19 | Orients the spindle: to 0, or with P or R to an angle (p. 437) | Simulated | ✅ |
 | M23 / M24 | Run-out at the end of a thread on / off | Simulated | ✅ |
 | M98 / M99 | Subprogram call and return | Simulated | ✅ |
+| M110 / M111 | The second spindle's chuck closes / opens (p. 436) | Simulated: it is there for the check of the tools while it holds the part | ✅ |
+| M10 / M11 | The main chuck closes / opens (p. 436) | Simulated with a second spindle | ✅ |
+| M143 / M144 / M145 | Second spindle forward / reverse with P rpm / stop (p. 452) | Read; while G14 is on they are an alarm on the control (p. 336), and an error here | ✅ |
+| M119 | Orients the second spindle (p. 449) | Nothing to show; an alarm while G14 is on (p. 336), and an error here | ✅ |

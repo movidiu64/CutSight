@@ -276,7 +276,7 @@ public partial class ViewerControl
         if (_draftShown)
         {
             _draftShown = false;
-            _renderer.SetFixture(_fixture, _fixtureStruck);
+            DrawFixture();
         }
         return false;
     }
@@ -416,7 +416,7 @@ public partial class ViewerControl
             if (write)
             {
                 texts.AddRange(draft.FixtureTexts(inch, cam));
-                keys.AddRange(lathe ? [SettingsComments.Fixture, SettingsComments.Chuck, SettingsComments.Tailstock] : [SettingsComments.Fixture, SettingsComments.Vise, SettingsComments.Clamp, SettingsComments.Chuck]);
+                keys.AddRange(lathe ? [SettingsComments.Fixture, SettingsComments.Chuck, SettingsComments.SecondChuck, SettingsComments.Tailstock] : [SettingsComments.Fixture, SettingsComments.Vise, SettingsComments.Clamp, SettingsComments.Chuck]);
             }
             // Beside a CAM folder the vise and the STL of the viewer do not count, and stay for the other programs.
             // On a mill they are those of this program alone: once written in it, none are left here to come back when the comment is taken out.
@@ -478,7 +478,11 @@ public partial class ViewerControl
     private void KeepFixture(SimpleFixture fixture)
     {
         if (_toolpath.IsTurning)
+        {
             (_settings.Chuck, _settings.Tailstock) = (fixture.Chuck, fixture.Tailstock);
+            if (_toolpath.Stages.Count > 0)
+                _settings.SecondChuck = fixture.SecondChuck;
+        }
         else
             KeepFixtureOfFile((KeptFixture ?? new()) with { Vise = fixture.Vise, Chuck = fixture.Chuck, Clamps = [.. fixture.Clamps.Select(c => new[] { c.Min.X, c.Min.Y, c.Min.Z, c.Max.X, c.Max.Y, c.Max.Z })] });
     }

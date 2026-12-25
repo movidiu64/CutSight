@@ -205,6 +205,19 @@ public sealed class TurnedStock
         return taken;
     }
 
+    /// <summary>Takes away what is left of a place: it stays in the main spindle when the second one takes the part.</summary>
+    internal void DropLeftOf(double z)
+    {
+        bool any = false;
+        for (int i = 0; i < _rings.Length && ZOf(i) < z - 1e-6; i++)
+        {
+            any |= _rings[i].Length > 0;
+            _rings[i] = [];
+        }
+        if (any)
+            Version++;
+    }
+
     // ---------------------------------------------------------------- the shapes of the tools
 
     /// <summary>
@@ -216,8 +229,9 @@ public sealed class TurnedStock
         var parts = new List<(IReadOnlyList<TurnPoint> Shape, ToolPart Part)> { (ShapeOf(tool), ToolPart.Cutter) };
         if (tool.Turning is not { } insert)
         {
+            double way = tool.Backward ? -1 : 1;
             parts.AddRange(tool.HolderCylinders.Select(h =>
-                ((IReadOnlyList<TurnPoint>)[new(h.Bottom, -h.Radius), new(h.Bottom + 30, -h.Radius), new(h.Bottom + 30, h.Radius), new(h.Bottom, h.Radius)], ToolPart.Holder)));
+                ((IReadOnlyList<TurnPoint>)[new(way * h.Bottom, -h.Radius), new(way * (h.Bottom + 30), -h.Radius), new(way * (h.Bottom + 30), h.Radius), new(way * h.Bottom, h.Radius)], ToolPart.Holder)));
             return parts;
         }
         if (insert.Shank is not null)
@@ -253,6 +267,8 @@ public sealed class TurnedStock
                 break;
         }
         half.Add(new(length, r));
+        if (tool.Backward)
+            half = [.. half.Select(p => p with { Z = -p.Z })];
         return [.. half, .. half.AsEnumerable().Reverse().Where(p => p.R > 0).Select(p => p with { R = -p.R })];
     }
 
@@ -290,10 +306,11 @@ public sealed class TurnedStock
         double outside = 0, inside = double.PositiveInfinity;
         bool cuts = false, hole = false;
         double milled = 0; // how far out driven tools begin to cut
+        double? behind = null; // the other end of a part that a second spindle takes over
         for (int i = 0; i < toolpath.Moves.Count; i++)
         {
             var move = toolpath.Moves[i];
-            if (move.NotCutting || move.IsRapid)
+            if (move.NotCutting || move.IsRapid || (move.Second is not null && move.Driven is not null))
                 continue;
             // A way back with feed, out and off the face before the next rapid, is not where the bar is.
             if (Math.Abs(move.End.X) > Math.Abs(move.Start.X) && move.End.Z > move.Start.Z && (i + 1 == toolpath.Moves.Count || toolpath.Moves[i + 1].IsRapid))
@@ -305,6 +322,16 @@ public sealed class TurnedStock
                 low = Math.Min(low, Math.Min(move.Start.Z, move.End.Z) - (driven.Radial ? half : 0));
                 high = Math.Max(high, Math.Max(move.Start.Z, move.End.Z) + (driven.Radial ? half : 0));
                 cuts = true;
+                continue;
+            }
+            if (move.Second is { } side)
+            {
+                // The other side: how thick the bar is it tells too, where it ends the first side or the zero of this one.
+                double r = Math.Max(Math.Abs(move.Start.X), Math.Abs(move.End.X));
+                if (Math.Abs(move.End.X - move.Start.X) < 1e-6 && toolpath.ToolFor(move).Turning is { Inside: false })
+                    outside = Math.Max(outside, r);
+                bool faces = Math.Abs(move.End.Z - move.Start.Z) < 1e-6 && Math.Abs(move.End.X) < Math.Abs(move.Start.X) && move.End.Z > side.Zero - 5;
+                behind = Math.Min(behind ?? side.Zero, faces ? move.End.Z : side.Zero);
                 continue;
             }
             cuts = true;
@@ -351,6 +378,9 @@ public sealed class TurnedStock
         double top = double.IsFinite(face) ? face + Math.Min(double.IsFinite(near) ? (near - face) / 2 : 1, 1) : Math.Min(high, Math.Max(0, low + 1));
         double bore = !hole && double.IsFinite(inside) ? Math.Max(0, 2 * inside - 2) : 0;
         double bottom = Math.Min(low, top - 1) - Math.Max(5, (top - low) * 0.1);
+        // A part that goes over as a whole is as long as the two sides are; one that is cut off comes from a longer bar.
+        if (behind is double end && !toolpath.Stages.Any(s => s.CutAt is not null))
+            bottom = Math.Min(end, low);
         return StockBox.Cylinder(0, 0, 2 * radius, bottom, top) with { Bore = bore };
     }
 }

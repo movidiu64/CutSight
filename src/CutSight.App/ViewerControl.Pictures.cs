@@ -41,6 +41,8 @@ public partial class ViewerControl
                 await viewer.TryComments(file, folder);
             if (file is not null && viewer._toolpath.IsTurning)
                 await viewer.TryDriven(Path.Combine(Path.GetDirectoryName(file)!, "turn-driven-tools-fanuc.nc"), folder);
+            if (file is not null && viewer._toolpath.IsTurning)
+                await viewer.TrySecondSpindle(Path.Combine(Path.GetDirectoryName(file)!, "turn-two-spindles-haas.nc"), folder);
             if (Core.Parts.CamJob.Beside(file) is not null)
                 await viewer.TryCamFolder(file!, folder);
             if (file is not null && File.Exists(Path.ChangeExtension(file, ".step")) && File.Exists(Core.Parts.StepFile.Converter))
@@ -515,6 +517,54 @@ public partial class ViewerControl
             UpdateLayout();
             await File.WriteAllBytesAsync(Path.Combine(folder, name + ".png"), Png(PictureOf(this)));
         }
+    }
+
+    /// <summary>
+    /// Two spindles of a lathe: while it plays the chucks that hold the part are drawn, the readout is that of the program on both sides, and the
+    /// chuck of the second spindle is in the setup.
+    /// </summary>
+    private async Task TrySecondSpindle(string file, string folder)
+    {
+        MeasureButton.IsChecked = false;
+        MeasureButton_Click(this, new RoutedEventArgs());
+        OpenProgram(file);
+        await Task.Delay(300);
+        for (int i = 0; i < 200 && (_parseCancel is not null || StockIsPending || (_fixture is not null && _fixtureHits is null)); i++)
+            await Task.Delay(100);
+        void Check(bool good, string what)
+        {
+            if (!good)
+                throw new InvalidOperationException("two spindles: " + what + Environment.NewLine + string.Join(Environment.NewLine, AllMessages().Select(m => m.Message)));
+        }
+
+        Check(_turnedRun is { Collisions.Count: 0 } && _fixtureHits is { Count: 0 }, "something is hit");
+        Check(!AllMessages().Any(m => m.Severity != Core.GCode.DiagnosticSeverity.Info), "there are warnings");
+        var all = _renderer.Fixture!.Bounds;
+        int first = _toolpath.Moves.ToList().FindIndex(m => !m.IsRapid), second = _toolpath.Moves.ToList().FindIndex(m => m.Second is not null && !m.IsRapid && m.End.Z != m.Start.Z);
+        JumpTo(_timeline.StartOf(first));
+        Check(_renderer.Fixture!.Bounds is var main && main.Max.Z < -50 && main.Min.Z == all.Min.Z, "the second chuck is there from the start");
+        JumpTo(_timeline.StartOf(second + 1) - 1e-6);
+        Check(_renderer.Fixture!.Bounds is var there && there.Min.Z > -50 && there.Max.Z == all.Max.Z, "the main chuck still holds the part");
+        Check(_readoutText.Contains("G01", StringComparison.Ordinal) && _readoutText.Contains("-14.8", StringComparison.Ordinal) && _readoutText.Contains(T("second spindle"), StringComparison.Ordinal), "the readout is " + _readoutText);
+        await Task.Delay(300); // the texts are laid out first
+        await File.WriteAllBytesAsync(Path.Combine(folder, "viewer-second-spindle.png"), Png(PictureOf(this)));
+        StopSimulation();
+        Check(_renderer.Fixture!.Bounds is var back && back.Min.Z == all.Min.Z && back.Max.Z == all.Max.Z, "not both chucks are shown at the end");
+
+        OpenSetup(SetupStep.Fixture);
+        _setup.Use(_setup.Draft! with { SecondChuck = _setup.Draft!.SecondChuck! with { Face = -62 } });
+        await Reviewed();
+        var note = _review!.FixtureNotes.FirstOrDefault(n => n.State == NoteState.Error);
+        await Task.Delay(300);
+        await File.WriteAllBytesAsync(Path.Combine(folder, "setup-second-spindle-hit.png"), Png(PictureOf(this)));
+        Check(note?.Repair is not null, "nothing runs into the second chuck");
+        Check(note!.Repair!.Find(default) is { } found, "no place is found for the second chuck");
+        _setup.Use(note.Repair.Find(default)!);
+        await Reviewed();
+        await Task.Delay(300);
+        await File.WriteAllBytesAsync(Path.Combine(folder, "setup-second-spindle.png"), Png(PictureOf(this)));
+        Check(_review!.FixtureNotes.All(n => n.State != NoteState.Error), "the chuck is still in the way");
+        CloseSide();
     }
 
     /// <summary>Driven tools of a lathe: the readout has C while one works, and a hole and the width of a slot are measured on the part.</summary>
