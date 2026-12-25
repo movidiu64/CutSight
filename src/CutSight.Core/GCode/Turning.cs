@@ -328,7 +328,7 @@ public sealed partial class Interpreter
             TurningOffset(words, line, s);
             return;
         }
-        s.StartSpindle(mCodes);
+        StartSpindles(mCodes, s);
         SecondAxis(words, gCodes.Contains(280) || gCodes.Contains(300) || gCodes.Contains(530), line, s);
         TurningTool(block, words, line, s);
 
@@ -595,8 +595,8 @@ public sealed partial class Interpreter
                 case 2 or 30:
                     s.Ended = true;
                     break;
-                case 5 or 19:
-                    s.Turn = SpindleTurn.Stopped;
+                case 5 or 19 or 105 or 119 or 205 or 206:
+                    StopSpindles(m, s);
                     if (m == 19 && lathe.Haas && (words.TryGetValue('P', out var turned) || words.TryGetValue('R', out turned)))
                         (lathe.TargetC, lathe.C) = (turned.Value, turned.Value); // M19: the spindle stops at an angle (Haas p. 440)
                     break;

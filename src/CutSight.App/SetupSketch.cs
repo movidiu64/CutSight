@@ -254,8 +254,9 @@ internal sealed class SetupSketch : Canvas
             // Its jaws come over the part from the right; what stands out behind the part is cut short.
             var (pen, fill) = secondHit ? (JawHit, JawHitFill) : (Jaw, JawFill);
             double from = Math.Clamp(x + (second.Face - end) * k, x + 6, right + 20), to = Math.Max(right + 10, Math.Min(from + (second.JawLength ?? 0) * k, right + 34));
+            double on = (second.Holds ?? bar.Diameter) / 2 * k;
             foreach (int way in new[] { -1, 1 })
-                dc.DrawRectangle(fill, pen, new Rect(new Point(from, mid + way * (r + 2)), new Point(to, mid + way * Math.Min(r + 16, 50))));
+                dc.DrawRectangle(fill, pen, new Rect(new Point(from, mid + way * (on + 1)), new Point(to, mid + way * Math.Min(r + 16, 50))));
             dc.DrawRectangle(fill, pen, new Rect(to, mid - 56, 22, 112));
             if (fields.Hot == "hz")
                 Across(dc, Hot, from, right, mid - 60, mid - r - 5);

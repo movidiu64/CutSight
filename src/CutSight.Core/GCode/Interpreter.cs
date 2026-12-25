@@ -4417,7 +4417,8 @@ public sealed partial class Interpreter
             MoveShifts.Add(Shift);
             NoteStates();
             var mode = new ModalState(!Absolute, WorkCode, Cycle, ActiveD, Condition, Turn,
-                LengthOn && LengthRegister != 0 && !IsWire ? LengthRegister : null) { SetAt = SetAtOf(move), TailstockBack = TailstockBack };
+                LengthOn && LengthRegister != 0 && !IsWire ? LengthRegister : null) { SetAt = SetAtOf(move), TailstockBack = TailstockBack,
+                SpindleCode = Lathe?.Second is { Active: true, Codes: var codes } ? codes.Turn ?? (Turn == SpindleTurn.Stopped ? null : 3) : 3 };
             Modes.Add(Modes.Count > 0 && Modes[^1] == mode ? Modes[^1] : mode); // the same instance while nothing changes
             return move;
         }

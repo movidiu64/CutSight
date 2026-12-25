@@ -96,8 +96,8 @@ public partial class ViewerControl
                 parts.Add(("  ", $"S{m.SpindleSpeed:0}", set.Speed));
             if (m.Driven is { } stands)
                 parts.Add((" ", T("driven") + " " + (stands.Radial ? "X" : "Z"), set.Tool));
-            else if (mode is not null)
-                parts.Add((" ", mode.Spindle switch { SpindleTurn.Clockwise => "M03", SpindleTurn.CounterClockwise => "M04", _ => "M05" }, set.Spindle));
+            else if (mode is { SpindleCode: not null })
+                parts.Add((" ", mode.SpindleName, set.Spindle));
         }
         string Height(double? z) => z is double at ? L(at) : "—";
         string compText = comp == "G40" ? comp : $"{comp} R{L(m.CompensationRadius)}";

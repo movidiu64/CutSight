@@ -79,6 +79,10 @@ public sealed record SimpleFixture(Vise? Vise, IReadOnlyList<StockBox> Clamps)
 
     public bool IsEmpty => Vise is null && Clamps.Count == 0 && Chuck is null && Tailstock is null && SecondChuck is null;
 
+    /// <summary>With the jaws of the second spindle closed on the part as the program has turned it by then.</summary>
+    public SimpleFixture On(Toolpath path, StockBox? stock) =>
+        SecondChuck is { IsValid: true } second ? this with { SecondChuck = second with { Holds = SecondHold.Diameter(path, stock, second) } } : this;
+
     /// <summary>A lathe with a second spindle: what holds the part at a stage of the program, and which triangles of it a tool runs into.</summary>
     /// <param name="struck">The same in the shape of the whole fixture.</param>
     public (StlMesh? Mesh, IReadOnlySet<int> Struck) MeshAt(SpindleStage stage, StockBox? stock, IReadOnlySet<int>? struck = null) => LatheFixture.MeshAt(LatheFixture.Pieces(this, stock), stage, struck);

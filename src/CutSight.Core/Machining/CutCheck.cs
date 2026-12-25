@@ -97,6 +97,7 @@ public static class CutCheck
             return;
         // A program that never speaks of the spindle: part of another one, or it is started by hand.
         bool never = toolpath.Modes.All(m => m.Spindle == SpindleTurn.Stopped) && toolpath.ProgrammedMoves.All(m => m.SpindleSpeed <= 0);
+        bool unknown = false;
         foreach (var operation in toolpath.Operations)
         {
             bool stopped = false, wrongWay = false, noSpeed = false;
@@ -113,10 +114,21 @@ public static class CutCheck
                     Add(DiagnosticSeverity.Info, "The program cuts without ever starting the spindle: there is no M03 / M04 and no S in it.");
                     return;
                 }
+                if (mode.SpindleCode is null)
+                {
+                    if (!unknown)
+                        Add(DiagnosticSeverity.Info, "Whether the second spindle turns is not checked: the codes that start it are those of the builder of the machine, and are not known here.");
+                    unknown = true;
+                    continue;
+                }
                 if (mode.Spindle == SpindleTurn.Stopped)
                 {
                     if (!stopped)
-                        Add(DiagnosticSeverity.Warning, $"T{move.Tool} cuts with the spindle stopped: there is no M03 / M04 after the tool change, the start of the program or M05.");
+                    {
+                        Add(DiagnosticSeverity.Warning, mode.SpindleCode is int first and not 3
+                            ? $"T{move.Tool} cuts with the second spindle stopped: there is no M{first} / M{first + 1} before it, or M{first + 2} came after that."
+                            : (LocalText)$"T{move.Tool} cuts with the spindle stopped: there is no M03 / M04 after the tool change, the start of the program or M05.");
+                    }
                     stopped = true;
                     continue;
                 }

@@ -1,3 +1,4 @@
+using System.Text.Json.Serialization;
 using CutSight.Core.Geometry;
 using CutSight.Core.Parts;
 using CutSight.Core.Toolpaths;
@@ -19,6 +20,10 @@ public sealed record Chuck(double Diameter, double Face, double? JawLength = nul
 
     /// <summary>How thick the body behind the jaws is; null: it is drawn and checked as <see cref="UsualBody"/>.</summary>
     public double? Body { get; init; }
+
+    /// <summary>The second spindle of a lathe: the diameter between its jaws, found from the program; null while that is not known.</summary>
+    [JsonIgnore]
+    public double? Holds { get; init; }
 
     /// <summary>A body that nobody measured, mm.</summary>
     public const double UsualBody = 60;
@@ -82,10 +87,9 @@ internal static class LatheFixture
         if (fixture.SecondChuck is { IsValid: true } second)
         {
             double body = second.Diameter / 2, jaws = (second.JawDiameter ?? second.Diameter) / 2, from = second.Face + (second.JawLength ?? 0);
-            // What it holds is turned already, so its jaws can reach under the diameter of the bar: how far is not known.
-            double hole = Math.Min((bar?.Diameter ?? 0) / 2, 0.6 * Math.Min(jaws, body));
-            if (second.JawLength is not null && jaws > hole)
-                pieces.Add(new(Ring(second.Face, from, hole, jaws), true, Part.SecondChuck));
+            double hole = Math.Min((bar?.Diameter ?? 0) / 2, 0.6 * Math.Min(jaws, body)), between = second.Holds / 2 ?? hole;
+            if (second.JawLength is not null && jaws > between)
+                pieces.Add(new(Ring(second.Face, from, between, jaws), true, Part.SecondChuck));
             if (body > hole)
                 pieces.Add(new(Ring(from, from + (second.Body ?? Chuck.UsualBody), hole, body), false, Part.SecondChuck));
         }
@@ -180,7 +184,7 @@ public static class LatheFixtureCheck
     /// <param name="bar">What the chuck holds.</param>
     public static FixtureRun Run(Toolpath toolpath, SimpleFixture fixture, StockBox? bar, CancellationToken cancel = default)
     {
-        var pieces = LatheFixture.Pieces(fixture, bar);
+        var pieces = LatheFixture.Pieces(fixture.On(toolpath, bar), bar);
         var hits = new List<FixtureHit>();
         var contacts = new List<Contact>();
         var met = new HashSet<int>();

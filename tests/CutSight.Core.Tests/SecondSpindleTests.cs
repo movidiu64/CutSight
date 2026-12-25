@@ -159,7 +159,7 @@ public class SecondSpindleTests
     public void Fanuc_second_side_begins_with_its_work_offset_and_goes_into_the_part_with_plus_Z()
     {
         const string first = Blanks + "(CUTSIGHT T5 CNMG120408 TIP4)\nG54 G99\nT0101\nG97 S800 M03\nG00 X46. Z2.\nG01 Z-60. F0.25\nX52.\nG28 U0 W0\nM05\nM169\nG00 A-400.\n" +
-            "G98 G31 P99 A-420. F500.\nM168\nG04 U1.\nT0303\nG99 S800 M03\nG00 X54. Z-83.\nG01 X-0.4 F0.08\nG00 X54.\nG00 A-380.\nG28 A0\nG28 U0 W0\n";
+            "G98 G31 P99 A-420. F500.\nM168\nG04 U1.\nT0303\nG99 S800 M203\nG00 X54. Z-83.\nG01 X-0.4 F0.08\nG00 X54.\nG00 A-380.\nG28 A0\nG28 U0 W0\nM205\nM206\n";
         const string second = "G55\nT0505\nS900 M103\nG00 X54. Z-2.\nG00 Z0.\nG01 X-1.6 F0.15\nG00 X44. Z-2.\nG01 Z20. F0.2\nG03 X50. Z23. R3.\nG28 U0 W0\nM169\nG54\nM30\n";
         var path = Fanuc(first + second);
         NoErrors(path);
@@ -320,6 +320,7 @@ public class SecondSpindleTests
         Assert.Empty(run.Collisions);
         Assert.Empty(run.Rubs);
         Assert.Empty(LatheFixtureCheck.Run(path, path.Settings.Fixture, bar).Hits);
+        Assert.Empty(TurningCheck.Spindle(run));
         // The bar behind the cut-off is gone, the second side is faced to its zero, stepped and bored.
         Assert.False(run.Result.SolidAt(zero - 0.1, radius));
         Assert.True(run.Result.SolidAt(stepTo, step - 0.1) && !run.Result.SolidAt(stepTo, step + 0.1));
@@ -391,5 +392,60 @@ public class SecondSpindleTests
             .Cut.Single(f => f.Name.English == "Furthest Z").Value.English;
         Assert.Equal("Z-60", Furthest(false));
         Assert.Equal("Z-23", Furthest(true));
+    }
+
+    /// <summary>Two sides on a Fanuc with the codes of Doosan; the chuck closes on a part that stands.</summary>
+    private static string Doosan(string cutOff = "M203", string second = "M103", string close = "M168", string open = "M169") =>
+        Blanks + $"(CUTSIGHT T5 CNMG120408 TIP4)\nG54 G99\nT0101\nG97 S800 M03\nG00 X46. Z2.\nG01 Z-60. F0.25\nX52.\nG28 U0 W0\nM05\n{open}\nG00 A-400.\nG98 G31 P99 A-420. F500.\n{close}\n" +
+        $"T0303\nG99 {cutOff}\nG00 X54. Z-83.\nG01 X-0.4 F0.08\nG00 X54.\nG28 A0\nG28 U0 W0\nM205\nM206\nG55\nT0505\nS900 {second}\nG00 X44. Z-2.\nG01 Z20. F0.2\nX52.\nG28 U0 W0\nM105\n{open}\nM30\n";
+
+    [Fact]
+    public void The_second_spindle_is_started_with_the_codes_of_the_builder()
+    {
+        List<string> Said(string program)
+        {
+            var path = Fanuc(program);
+            return [.. path.Diagnostics.Where(d => d.Severity != DiagnosticSeverity.Info).Select(d => d.Message),
+                .. TurningCheck.Spindle(TurnedSimulation.Run(path, path.Settings!.Stock!)).Select(d => d.Message)];
+        }
+        Assert.Empty(Said(Doosan()));
+        Assert.Equal("M103", Turns(Doosan()));
+        Assert.Empty(Said(Doosan(second: "M104")));
+        // M03 is always the other spindle, and M05 stops only that one.
+        Assert.Equal(["T5 cuts with the second spindle stopped: there is no M103 / M104 before it, or M105 came after that."], Said(Doosan(second: "M03")));
+        Assert.Empty(Said(Doosan(second: "M103\nM05")));
+        Assert.Contains("second spindle stopped", Assert.Single(Said(Doosan(second: "M103\nM105"))));
+        Assert.Contains("M203 couples the two", Assert.Single(Said(Doosan(cutOff: "M03"))));
+        Assert.Empty(Said(Doosan(cutOff: "M03 M103")));
+
+        // Those of another builder are not known: that is said, and nothing is made of it.
+        var other = Fanuc(Doosan(cutOff: "M03", second: "M399", close: "M210", open: "M211"));
+        Assert.Contains("is not checked", Assert.Single(TurningCheck.Spindle(TurnedSimulation.Run(other, other.Settings!.Stock!))).Message);
+        Assert.Equal("", other.Modes[other.ProgrammedMoves.Count - 1].SpindleName);
+
+        static string Turns(string program)
+        {
+            var path = Fanuc(program);
+            return path.Modes[path.Moves.Last(m => m.Second is not null && !m.IsRapid).ProgramIndex].SpindleName;
+        }
+    }
+
+    [Fact]
+    public void The_jaws_of_the_second_spindle_close_on_the_turned_part()
+    {
+        // The end is turned to 46, with a step of 30 as far as Z-20: the bar was 50.
+        var path = Haas(Whole.Replace("G01 Z-60. F0.25\nX52.\n", "G01 Z-60. F0.25\nX52.\nG00 Z2.\nX30.\nG01 Z-20.\nX52.\n"));
+        var bar = path.Settings!.Stock!;
+        double? Holds(double face, double jaws) => (SimpleFixture.None with { SecondChuck = new Chuck(165, face, jaws, 95) }).On(path, bar).SecondChuck!.Holds;
+        Assert.Equal(30, Holds(-15, 30)!.Value, 3);
+        Assert.Equal(46, Holds(-25, 40)!.Value, 3); // on the larger one of the two
+        Assert.Equal(46, Holds(-25, 3)!.Value, 3);
+        Assert.Null(Holds(5, 30)); // on air
+        Assert.Null((SimpleFixture.None with { SecondChuck = new Chuck(165, -15, 30, 95) }).On(Haas(Blanks + FirstSide + "M30\n"), bar).SecondChuck!.Holds);
+
+        // They are drawn there.
+        var fixture = SimpleFixture.None with { SecondChuck = new Chuck(165, -15, 30, 95) };
+        var mesh = fixture.On(path, bar).Mesh(bar)!;
+        Assert.Equal(15, mesh.Triangles.SelectMany(t => new[] { t.Item1, t.Item2, t.Item3 }).Min(p => Math.Sqrt(p.X * p.X + p.Y * p.Y)), 2);
     }
 }

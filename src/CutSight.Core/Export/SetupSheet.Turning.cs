@@ -15,7 +15,7 @@ public sealed partial class SetupSheet
     {
         const double height = 205, side = 34, under = 22;
         var bar = part.Bar;
-        var held = LatheFixture.Pieces(_source.Clamping ?? SimpleFixture.None, bar);
+        var held = LatheFixture.Pieces((_source.Clamping ?? SimpleFixture.None).On(_toolpath, bar), bar);
         double radius = bar.Diameter / 2;
         // Of what holds the part only as much as says where it is.
         double around = Math.Min(held.Count == 0 ? 0 : held.Max(p => p.Outline.Max(q => q.R)), 1.6 * radius);

@@ -945,7 +945,7 @@ internal sealed class SetupPage : UserControl
         if (Draft.Chuck is not null || Draft.Tailstock is not null || Draft.SecondChuck is not null)
         {
             var stands = Draft.Chuck is null ? null : Number(T("How far the bar stands out"), "out", () => Stock.Max.Z - C().Face, v => Draft! with { Chuck = C() with { Face = Stock.Max.Z - v } });
-            AddSketch(150, (s, dc) => SetupSketch.DrawChuck(s, dc, Stock, Draft!.Chuck, Draft.Tailstock, Draft.SecondChuck, Hit("Pull the bar out"), Hit("Without the tailstock"), Hit("Hold less of the part"), _path, new(stands, null, null, _hot)),
+            AddSketch(150, (s, dc) => SetupSketch.DrawChuck(s, dc, Stock, Draft!.Chuck, Draft.Tailstock, Draft.Fixture.On(Path, Stock).SecondChuck, Hit("Pull the bar out"), Hit("Without the tailstock"), Hit("Hold less of the part"), _path, new(stands, null, null, _hot)),
                 stands is null ? [] : [stands]);
         }
         if (Draft.Chuck is not null)

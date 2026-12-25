@@ -15,12 +15,20 @@ public sealed partial class Interpreter
     /// <summary>What closes and opens the two chucks, in M codes.</summary>
     /// <param name="Name">Of the builder; null for a program where nothing tells it.</param>
     /// <param name="Axis">The letter the axis of the second spindle can have besides B.</param>
-    private sealed record ChuckCodes(string? Name, int Close, int Open, int MainClose, int MainOpen, char? Axis = null)
+    /// <param name="Turn">The first of the three M codes that turn the second spindle while its side is worked: forward, backward and stop; null when they are not known.</param>
+    private sealed record ChuckCodes(string? Name, int Close, int Open, int MainClose, int MainOpen, char? Axis = null, int? Turn = null)
     {
-        public static ChuckCodes Haas { get; } = new("Haas", 110, 111, 10, 11);
+        /// <summary>The second spindle has codes of its own at any time, and M03 / M04 / M05 are always of the main one.</summary>
+        public bool TurnsApart => Turn > 5;
 
-        /// <summary>PUMA MX Programming Examples, p. 21–24: M168 / M169 the right chuck, M68 / M69 the left one, axis A (or B).</summary>
-        public static ChuckCodes Doosan { get; } = new("DN Solutions / Doosan", 168, 169, 68, 69, 'A');
+        /// <summary>After G14 the second spindle has M03 / M04 / M05.</summary>
+        public static ChuckCodes Haas { get; } = new("Haas", 110, 111, 10, 11, Turn: 3);
+
+        /// <summary>
+        /// PUMA MX Programming Examples, p. 21–24: M168 / M169 the right chuck, M68 / M69 the left one, axis A (or B). M103 / M104 / M105 turn the right
+        /// spindle, M203 / M204 both alike (M213 / M214 also at the same angle) until M205 stops them or M206 lets them go.
+        /// </summary>
+        public static ChuckCodes Doosan { get; } = new("DN Solutions / Doosan", 168, 169, 68, 69, 'A', 103);
 
         /// <summary>NL series, programming manual: M210 / M211 the chuck of spindle 2, M10 / M11 that of spindle 1.</summary>
         public static ChuckCodes MoriSeiki { get; } = new("Mori Seiki", 210, 211, 10, 11);
@@ -189,10 +197,10 @@ public sealed partial class Interpreter
             if (m == codes.Close && !two.Holds)
             {
                 (two.Holds, two.HeldFrom, two.HeldLine, two.HeldWork, two.HeldAt, two.Pulled) = (true, s.Moves.Count, line, s.WorkCode, two.At, 0);
+                if (codes.Turn is not null && s.Turn != SpindleTurn.Stopped && !two.Together && two.OtherTurn != s.Turn && !two.Active)
+                    s.WarnOnce("second-stands", line, $"The second chuck closes on a bar that turns, but its own spindle stands: turn both alike first (M{(lathe.Haas ? 143 : codes.Turn)} / M{(lathe.Haas ? 144 : codes.Turn + 1)}), or stop them.");
                 if (!lathe.Haas)
                     s.InfoOnce("second-codes", line, $"M{codes.Close} / M{codes.Open} are read as the chuck of a second spindle, as on lathes of {codes.Name}: the codes for it are those of the builder of the machine.");
-                else if (s.Turn != SpindleTurn.Stopped && !two.Together && two.OtherTurn != s.Turn && !two.Active)
-                    s.WarnOnce("second-stands", line, "The second chuck closes on a bar that turns, but its own spindle stands: turn both alike first (M143 / M144), or stop them.");
                 Stage(two, s, two.MainHolds && !two.Taken, true);
             }
             else if (m == codes.Open && two.Holds)
@@ -231,6 +239,45 @@ public sealed partial class Interpreter
                 two.OtherTurn = m switch { 143 => SpindleTurn.Clockwise, 144 => SpindleTurn.CounterClockwise, _ => SpindleTurn.Stopped };
             }
         }
+    }
+
+    /// <summary>What starts the spindles, before the moves of the block.</summary>
+    private static void StartSpindles(List<int> mCodes, State s)
+    {
+        if (s.Lathe?.Second is not { Codes.TurnsApart: true } two)
+        {
+            s.StartSpindle(mCodes);
+            return;
+        }
+        foreach (int m in mCodes)
+        {
+            bool both = m is 203 or 204 or 213 or 214;
+            if (m is 3 or 13 or 4 or 14 or 103 or 104 || both)
+                TurnSpindles(two, s, m % 10 == 3 ? SpindleTurn.Clockwise : SpindleTurn.CounterClockwise, m < 100 || both, m > 100);
+            two.Together |= both;
+        }
+    }
+
+    /// <summary>What stops them, after its moves: M05, M19 and those of the builder.</summary>
+    private static void StopSpindles(int m, State s)
+    {
+        if (s.Lathe?.Second is not { Codes.TurnsApart: true } two)
+        {
+            if (m is 5 or 19)
+                s.Turn = SpindleTurn.Stopped;
+            return;
+        }
+        if (m is 5 or 19 or 105 or 119 or 205)
+            TurnSpindles(two, s, SpindleTurn.Stopped, m < 100 || m == 205 || two.Together, m > 100 || two.Together);
+        two.Together &= m is not (205 or 206);
+    }
+
+    private static void TurnSpindles(SecondSpindle two, State s, SpindleTurn turn, bool main, bool second)
+    {
+        if (two.Active ? second : main)
+            s.Turn = turn;
+        if (two.Active ? main : second)
+            two.OtherTurn = turn;
     }
 
     private static void Stage(SecondSpindle two, State s, bool main, bool second, double? cutAt = null)
@@ -473,8 +520,12 @@ public sealed partial class Interpreter
                 lathe.UnknownWork = null;
                 SayUnknownWork(code, at, this);
             }
-            if (lathe.Haas && two is { Holds: true, MainHolds: true, Together: false } && Turn != SpindleTurn.Stopped && two.OtherTurn != Turn)
-                WarnOnce("second-together", move.Line, "Both chucks hold the part, but only the main spindle is told to turn: G199 couples the two before the cut-off (Haas, p. 409).");
+            if (two is { Codes.Turn: not null, Holds: true, MainHolds: true, Together: false } && Turn != SpindleTurn.Stopped && two.OtherTurn != Turn)
+            {
+                WarnOnce("second-together", move.Line, lathe.Haas
+                    ? "Both chucks hold the part, but only the main spindle is told to turn: G199 couples the two before the cut-off (Haas, p. 409)."
+                    : (LocalText)"Both chucks hold the part, but only the main spindle is told to turn: M203 couples the two before the cut-off (DN Solutions / Doosan).");
+            }
             return move;
         }
     }

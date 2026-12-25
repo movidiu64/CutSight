@@ -379,7 +379,7 @@ public sealed class SetupReview
 
     private List<SetupNote> OfChuck(CancellationToken cancel)
     {
-        var (fixture, bar) = (Draft.Fixture, Draft.Stock);
+        var (fixture, bar) = (Draft.Fixture.On(_path, Draft.Stock), Draft.Stock);
         Mesh = fixture.Mesh(bar);
         if (Mesh is null)
             return [new(NoteState.Info, "Nothing holds the bar", "The tools are not checked against the chuck.")];

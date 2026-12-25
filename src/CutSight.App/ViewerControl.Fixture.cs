@@ -99,7 +99,7 @@ public partial class ViewerControl
             return;
         }
         if (!_fixtureAt.TryGetValue(stage, out var there))
-            _fixtureAt[stage] = there = Clamping.MeshAt(stage, _fixtureStock, _fixtureStruck);
+            _fixtureAt[stage] = there = Clamping.On(_toolpath, _fixtureStock).MeshAt(stage, _fixtureStock, _fixtureStruck);
         _renderer.SetFixture(there.Mesh, there.Struck);
     }
 
@@ -115,7 +115,7 @@ public partial class ViewerControl
         _fixtureStock = _stock;
         LoadFixtureStl(FixtureStlPath);
         var clamping = Clamping;
-        _fixture = CamFixture ?? clamping.Mesh(_stock, _fixtureStl, _toolpath.TurnedTable);
+        _fixture = CamFixture ?? clamping.On(_toolpath, _stock).Mesh(_stock, _fixtureStl, _toolpath.TurnedTable);
         ShowFixture(null);
         View.InvalidateVisual();
 

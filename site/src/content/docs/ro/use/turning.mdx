@@ -71,7 +71,7 @@ Bacurile se termină la Z-85, ies 30 mm din universal și au 110 mm peste ele. P
 Un program care dă piesa mai departe unui al doilea arbore se vede întreg: prima parte, debitarea și partea a doua, la celălalt capăt al aceleiași piese. În vedere piesa stă pe loc, iar sculele lucrează de la celălalt capăt. Ce rămâne din bară în spatele debitării dispare, iar Z este afișat ca în program, pe fiecare parte.
 
 - **Haas**: `G14` și `G15`, `G198` și `G199`, universalul cu `M110` și `M111`, și axa `B`.
-- **Fanuc** nu are coduri proprii pentru el; sunt cele ale producătorului mașinii. Sunt cunoscute codurile de universal de la DN Solutions / Doosan (`M168`, `M169`) și Mori Seiki (`M210`, `M211`). Partea a doua începe cu originea ei, de exemplu `G55`, după ce al doilea arbore are piesa. Pentru alte mașini scrie `(CUTSIGHT SPINDLE 2)` unde începe ea și `(CUTSIGHT SPINDLE 1)` unde programul se întoarce.
+- **Fanuc** nu are coduri proprii pentru el; sunt cele ale producătorului mașinii. Sunt cunoscute codurile de universal de la DN Solutions / Doosan (`M168`, `M169`) și Mori Seiki (`M210`, `M211`), iar la Doosan și cele care rotesc al doilea arbore (`M103`, `M203`). Partea a doua începe cu originea ei, de exemplu `G55`, după ce al doilea arbore are piesa. Pentru alte mașini scrie `(CUTSIGHT SPINDLE 2)` unde începe ea și `(CUTSIGHT SPINDLE 1)` unde programul se întoarce.
 
 Ce nu are un program este locul pe piesă al zeroului de pe partea a doua. Dacă nu este dat, se presupune acolo unde cuțitul debitează piesa, iar un mesaj o spune. Când acolo rămâne adaos de planat, scrie asta, și dă și universalul:
 
