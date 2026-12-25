@@ -64,6 +64,15 @@ public class SecondSpindleTests
     }
 
     [Fact]
+    public void The_finished_part_is_in_the_second_chuck()
+    {
+        // Though that opens at the end of the program.
+        var path = Haas(Whole);
+        Assert.True(path.LastStage is { Main: false, Second: true });
+        Assert.Null(Haas(Blanks + FirstSide + "M30\n").LastStage);
+    }
+
+    [Fact]
     public void The_chucks_hold_the_part_one_after_the_other()
     {
         var path = Haas(Whole);

@@ -220,6 +220,9 @@ public sealed class Toolpath
     /// <summary>What holds at a move; null without a second spindle.</summary>
     public SpindleStage? StageAt(int move) => Stages.LastOrDefault(s => s.FromMove <= Math.Max(move, 0));
 
+    /// <summary>What holds the finished part: at the last cut, for after it the chuck opens. Null without a second spindle.</summary>
+    public SpindleStage? LastStage => Stages.Count == 0 ? null : StageAt(Enumerable.Range(0, Moves.Count).LastOrDefault(i => Moves[i] is { IsRapid: false, NotCutting: false }));
+
     /// <summary>Where "home in Z" is drawn for the second side.</summary>
     internal double? SecondHome { get; init; }
 
