@@ -222,6 +222,9 @@ public sealed class ToolForm : IEquatable<ToolForm>
     public override int GetHashCode() => Steps.Aggregate(Steps.Count, HashCode.Combine);
 }
 
+/// <summary>Slabs of an outline that follow each other, <c>From</c> one up to before another, with their heights and their widest place.</summary>
+internal readonly record struct FormGroup(double Bottom, double Top, double Radius, int From, int To);
+
 /// <summary>
 /// The outline of a tool as the material meets it: what cuts, from the tip to the end of the flutes, and above it whatever passes where it has
 /// cut. Unlike a mill it may cut under material: a T-slot cutter, a dovetail, a lollipop.
@@ -232,6 +235,7 @@ internal sealed class FormProfile
     private const double Endless = 1e7;
 
     private readonly double[] _outward, _height; // the lower side: how high the first place is that reaches so far out
+    private readonly double[] _widest; // how far out each slab and those under it reach
 
     public FormProfile(ToolForm form, double flutes, double stickOut)
     {
@@ -264,11 +268,16 @@ internal sealed class FormProfile
         (_outward, _height) = ([.. outward], [.. height]);
 
         double widest = 0;
-        foreach (var s in Slabs)
+        _widest = new double[Slabs.Length];
+        for (int i = 0; i < Slabs.Length; i++)
         {
+            var s = Slabs[i];
             CutsUnder |= s.RadiusBottom < widest - 1e-3 || s.RadiusTop < s.RadiusBottom - 1e-3;
-            widest = Math.Max(widest, Math.Max(s.RadiusBottom, s.RadiusTop));
+            _widest[i] = widest = Math.Max(widest, Math.Max(s.RadiusBottom, s.RadiusTop));
         }
+
+        const int together = 8;
+        Groups = [.. Slabs.Chunk(together).Select((g, i) => new FormGroup(g[0].Bottom, g[^1].Top, g.Max(s => Math.Max(s.RadiusBottom, s.RadiusTop)), i * together, i * together + g.Length))];
 
         // The shank a hair thinner: a neck goes along the wall of the slot that was cut for it.
         Shank = flutes < stickOut - 1e-9 ? CylindersOf(form.Between(flutes, stickOut), 0.02) : [];
@@ -308,6 +317,9 @@ internal sealed class FormProfile
     /// <summary>The outline from the tip up without end, no wider than <see cref="Radius"/>.</summary>
     public FormSlab[] Slabs { get; }
 
+    /// <summary>The same slabs a few at a time, to leave out those that a line does not come near.</summary>
+    public FormGroup[] Groups { get; }
+
     /// <summary>Somewhere it is thinner than below: material can stay above it.</summary>
     public bool CutsUnder { get; }
 
@@ -333,18 +345,33 @@ internal sealed class FormProfile
         return span < 1e-12 ? _height[low] : _height[low] + (_height[high] - _height[low]) * (d - _outward[low]) / span;
     }
 
+    /// <summary>The first slab from the tip up that reaches as far out as a distance from the axis: a round side has hundreds of them. As many as there are when none does.</summary>
+    public int FirstAt(double d)
+    {
+        int low = 0, high = _widest.Length;
+        while (low < high)
+        {
+            int middle = (low + high) / 2;
+            if (_widest[middle] < d) low = middle + 1;
+            else high = middle;
+        }
+        return low;
+    }
+
+    /// <summary>The lowest height over the tip where a slab reaches so far out.</summary>
+    public static double LowestAt(in FormSlab s, double d) => s.RadiusBottom < d ? s.Bottom + (d - s.RadiusBottom) / (s.RadiusTop - s.RadiusBottom) * (s.Top - s.Bottom) : s.Bottom;
+
     /// <summary>The heights over the tip where it reaches as far out as a distance from its axis, from the lowest up; returns how many there are.</summary>
-    public int HeightsAt(double d, Span<(double Low, double High)> into)
+    /// <param name="first">From <see cref="FirstAt"/>.</param>
+    public int HeightsAt(double d, int first, Span<(double Low, double High)> into)
     {
         int count = 0;
-        foreach (var s in Slabs)
+        foreach (var s in Slabs.AsSpan(first))
         {
-            double low = s.Bottom, high = s.Top;
             if (Math.Max(s.RadiusBottom, s.RadiusTop) < d)
                 continue;
-            if (s.RadiusBottom < d)
-                low += (d - s.RadiusBottom) / (s.RadiusTop - s.RadiusBottom) * (s.Top - s.Bottom);
-            else if (s.RadiusTop < d)
+            double low = LowestAt(s, d), high = s.Top;
+            if (s.RadiusBottom >= d && s.RadiusTop < d)
                 high = s.Bottom + (s.RadiusBottom - d) / (s.RadiusBottom - s.RadiusTop) * (s.Top - s.Bottom);
             Join(low, high, into, ref count);
         }

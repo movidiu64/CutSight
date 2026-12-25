@@ -44,7 +44,12 @@ public sealed partial class Heightmap
                 double px = xs[i] - ax, t = Math.Clamp((px * ux + py * uy) * inverse, 0, 1), ex = px - t * ux, ey = py - t * uy, d2 = ex * ex + ey * ey;
                 if (d2 > r * r)
                     continue;
-                double taken = TakeOut(c, stretches[..form.HeightsAt(Math.Sqrt(d2), stretches)], z, z + rise, operation);
+                // Where it was a moment ago its lower side finds nothing any more: that is most of the cells.
+                double d = Math.Sqrt(d2);
+                int first = form.FirstAt(d);
+                if (first == form.Slabs.Length || (float)(z + FormProfile.LowestAt(form.Slabs[first], d)) >= _height[c])
+                    continue;
+                double taken = TakeOut(c, stretches[..form.HeightsAt(d, first, stretches)], z, z + rise, operation);
                 if (taken <= 0)
                     continue;
                 deepest = Math.Max(deepest, taken);
@@ -132,25 +137,45 @@ internal readonly struct FormSweep
     {
         var q = _frame.ToPlane(new Vec3(x, y, 0)) - _a;
         double dx = _dx, dy = _dy, dz = _dz;
+        // Along the way of the axis and beside it: at the point, and how they grow up the line.
+        double along = q.X * _ux + q.Y * _uy, forth = dx * _ux + dy * _uy, side = q.Y * _ux - q.X * _uy, slope = dy * _ux - dx * _uy, length = _length;
         int count = 0;
-        foreach (var slab in form.Slabs)
+        foreach (var group in form.Groups)
         {
-            double low = double.PositiveInfinity, high = double.NegativeInfinity;
-            Take(slab, q.X, q.Y, q.Z, bottom, top, ref low, ref high);
-            if (_length > 1e-9)
+            if (Misses(group.Bottom, group.Top, group.Radius))
+                continue;
+            foreach (var slab in form.Slabs.AsSpan(group.From, group.To - group.From))
             {
-                Take(slab, q.X - _bx, q.Y - _by, q.Z, bottom, top, ref low, ref high);
-                // Between the two places the side of the tool runs straight.
-                var (r, dr) = FormProfile.RadiusAlong(slab, q.Z, _dz);
-                double from = bottom, to = top, side = q.Y * _ux - q.X * _uy, slope = _dy * _ux - _dx * _uy;
-                if (FormProfile.Clip(q.Z, _dz, slab.Bottom, slab.Top, ref from, ref to) && FormProfile.Clip(q.X * _ux + q.Y * _uy, _dx * _ux + _dy * _uy, 0, _length, ref from, ref to)
-                    && FormProfile.Clip(side - r, slope - dr, double.NegativeInfinity, 0, ref from, ref to) && FormProfile.Clip(-side - r, -slope - dr, double.NegativeInfinity, 0, ref from, ref to))
-                    (low, high) = (Math.Min(low, from), Math.Max(high, to));
+                if (Misses(slab.Bottom, slab.Top, Math.Max(slab.RadiusBottom, slab.RadiusTop)))
+                    continue;
+                double low = double.PositiveInfinity, high = double.NegativeInfinity;
+                Take(slab, q.X, q.Y, q.Z, bottom, top, ref low, ref high);
+                if (length > 1e-9)
+                {
+                    Take(slab, q.X - _bx, q.Y - _by, q.Z, bottom, top, ref low, ref high);
+                    // Between the two places the side of the tool runs straight.
+                    var (r, dr) = FormProfile.RadiusAlong(slab, q.Z, dz);
+                    double from = bottom, to = top;
+                    if (FormProfile.Clip(q.Z, dz, slab.Bottom, slab.Top, ref from, ref to) && FormProfile.Clip(along, forth, 0, length, ref from, ref to)
+                        && FormProfile.Clip(side - r, slope - dr, double.NegativeInfinity, 0, ref from, ref to) && FormProfile.Clip(-side - r, -slope - dr, double.NegativeInfinity, 0, ref from, ref to))
+                        (low, high) = (Math.Min(low, from), Math.Max(high, to));
+                }
+                if (high > low)
+                    Insert(low, high, into, ref count);
             }
-            if (high > low)
-                Insert(low, high, into, ref count);
         }
         return count;
+
+        // Farther from the way all along these heights than the tool is wide there: so are most pieces of a round side.
+        bool Misses(double low, double high, double radius)
+        {
+            double from = bottom, to = top;
+            if (!FormProfile.Clip(q.Z, dz, low, high, ref from, ref to))
+                return true;
+            double a = side + slope * from, b = side + slope * to, beside = a > 0 == b > 0 ? Math.Min(Math.Abs(a), Math.Abs(b)) : 0;
+            double c = along + forth * from, d = along + forth * to, past = Math.Max(0, Math.Max(-Math.Max(c, d), Math.Min(c, d) - length));
+            return beside * beside + past * past > (radius + 1e-6) * (radius + 1e-6);
+        }
 
         void Take(in FormSlab slab, double x, double y, double z, double from, double to, ref double low, ref double high)
         {
