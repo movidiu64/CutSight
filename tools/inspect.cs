@@ -10,6 +10,7 @@
 //   --control ID       read it for this control (ids as in a CUTSIGHT CONTROL comment)
 //   --radius D=R       the cutter radius of offset D (or of tool D), mm, as set on the machine; again for each
 //   --check            also run Messages -> Analyze
+//   --stock            also cut the stock, as the viewer does, and say what is hit
 //   --moves [A-B]      the moves of the tool centre, of all lines or of lines A to B (as shown in the editor)
 //   --programmed       with --moves: the path as programmed, before compensation
 //   --csv FILE         all moves as a table, arcs as arcs (centre and plane): as programmed, of the tool centre, of the other face
@@ -25,6 +26,7 @@ using CutSight.Core.Editing;
 using CutSight.Core.Export;
 using CutSight.Core.GCode;
 using CutSight.Core.Geometry;
+using CutSight.Core.Machining;
 using CutSight.Core.Parts;
 using CutSight.Core.Toolpaths;
 
@@ -32,7 +34,7 @@ CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
 
 string? file = null, control = null, png = null, view = null, csv = null, json = null;
 var radii = new Dictionary<int, double>();
-bool check = false, moves = false, programmed = false;
+bool check = false, stock = false, moves = false, programmed = false;
 int from = 1, to = int.MaxValue;
 for (int i = 0; i < args.Length; i++)
 {
@@ -48,6 +50,7 @@ for (int i = 0; i < args.Length; i++)
             case "--view": view = Next(); break;
             case "--radius": var set = Next().Split('='); radii[int.Parse(set[0])] = double.Parse(set[1]); break;
             case "--check": check = true; break;
+            case "--stock": stock = true; break;
             case "--programmed": programmed = true; break;
             case "--moves":
                 moves = true;
@@ -71,7 +74,7 @@ for (int i = 0; i < args.Length; i++)
     }
 }
 if (file is null)
-    return Fail("usage: dotnet run tools/inspect.cs -- program.nc [--control ID] [--radius D=R] [--check] [--moves [A-B]] [--programmed] [--csv FILE] [--json FILE] [--png FILE] [--view top|front|right|iso|lathe]");
+    return Fail("usage: dotnet run tools/inspect.cs -- program.nc [--control ID] [--radius D=R] [--check] [--stock] [--moves [A-B]] [--programmed] [--csv FILE] [--json FILE] [--png FILE] [--view top|front|right|iso|lathe]");
 if (!File.Exists(file))
     return Fail($"{file}: no such file");
 if (view is not (null or "top" or "front" or "right" or "iso" or "lathe"))
@@ -121,6 +124,8 @@ foreach (var op in path.Operations)
     Console.WriteLine($"operation    {op.Number}: T{op.Tool} from line {op.StartLine + 1}, feed {op.FeedLength:0.0} mm, rapid {op.RapidLength:0.0} mm");
 
 var messages = check ? ProgramAnalyzer.Analyze(path, text.ReplaceLineEndings("\n").Split('\n')).All : path.Diagnostics;
+if (stock && StockBox.Automatic(path) is { } piece && !path.IsWireEdm)
+    messages = [.. messages, .. Cut(piece)];
 if (cam is not null)
     messages = [.. cam.At(path.WorkPlaces.GetValueOrDefault(cam.WorkCode)).Check(path), .. messages];
 foreach (var same in messages.GroupBy(d => (d.Severity, d.Kind, d.Message)))
@@ -155,6 +160,22 @@ if (png is not null)
     Console.WriteLine($"picture      {png} ({view}; feed blue, arcs green, rapids light, programmed contour orange, other face of a wire violet)");
 }
 return path.Diagnostics.Any(d => d.Severity == DiagnosticSeverity.Error) ? 1 : 0;
+
+// What the viewer finds once the stock is cut: rapids, shanks and holders in the material, and what CutCheck / TurningCheck say.
+IEnumerable<Diagnostic> Cut(StockBox piece)
+{
+    var (turned, milled) = path.IsTurning ? (TurnedSimulation.Run(path, piece), null as StockRun) : (null, MaterialSimulation.Run(path, piece, StockGrid.Automatic(path, piece)));
+    if (StockDoubt.BarBesideAxis(path, piece) is { } beside)
+        yield return beside;
+    var hits = turned?.Collisions ?? [.. milled!.Collisions, .. milled.RapidCollisions];
+    foreach (var hit in hits)
+    {
+        yield return new Diagnostic(hit.Line, hit.Kind == CollisionKind.Rapid && !hit.IfEachAxis ? DiagnosticSeverity.Error : DiagnosticSeverity.Warning,
+            StockDoubt.After(path, hit, $"T{hit.Tool}: {hit.Kind} {hit.Depth:0.##} mm in the stock{(hit.IfEachAxis ? ", if each axis rapids at its own speed" : "")}."), DiagnosticKind.Check);
+    }
+    foreach (var found in turned is not null ? TurningCheck.Find(turned) : CutCheck.Find(milled!, StockBox.FromProgram(path) is null))
+        yield return found;
+}
 
 static int Fail(string message)
 {

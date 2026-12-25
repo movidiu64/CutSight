@@ -22,7 +22,7 @@ Ce îi trebuie simulării și nu este în program se poate scrie chiar în progr
 | `STOCK X0 Y0 Z-20 X100 Y80 Z0` | Un bloc, din două colțuri opuse |
 | `STOCK D60 L40` | O bară rotundă pe Z, cu fața de sus la Z0; cu un singur Z, acela este fața de sus (`D60 L40 Z2`) |
 | `STOCK D60 Z-40 Z0 X10 Y5` | La fel, de jos până sus, cu centrul ei |
-| `STOCK D50 X-120 X0` | O bară rotundă culcată pe X, cum o ține o masă rotativă, de la un capăt la altul; `Y` și `Z` sunt mijlocul ei când nu este la Y0 Z0, iar `B20` o gaură de-a lungul ei |
+| `STOCK D50 X-120 X0` | O bară rotundă culcată pe X, cum o ține o masă rotativă, de la un capăt la altul; stă în jurul axei mesei (`ROTARY`, sau Y0 Z0 fără el), dacă nu spun `Y` și `Z` unde îi este mijlocul; `B20` este o gaură de-a lungul ei. Când mijlocul ei este dat, iar `ROTARY` nu, se ia că masa se rotește în jurul lui |
 | `STOCK D50 B20 Z-80 Z1` | La strung: o bară cu gaură pe axă. `B` este diametrul găurii; fără el, bara este plină |
 | `VISE Y Z-12 W150 T40` | O menghină care ține semifabricatul între bacuri: axa pe care strânge (`X` sau `Y`), fața de sus a bacurilor, lățimea și grosimea unui bac; `C50` pune mijlocul bacurilor la X50 (la Y50 când strâng pe X), o poziție din program, nu o distanță; fără el, bacurile stau la mijlocul semifabricatului |
 | `CLAMP X-20 Y10 Z-20 X15 Y40 Z12` | O bridă, din două colțuri opuse; câte o linie pentru fiecare. Rotundă, ca un șurub: `CLAMP D20 X-10 Y25 Z0 Z30` |

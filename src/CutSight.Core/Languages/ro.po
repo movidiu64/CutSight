@@ -4311,6 +4311,9 @@ msgstr "A în timp ce G107 înfășoară Y pe cilindru: axa se rotește deja cu 
 msgid "The feed of a move that turns A is taken as the speed of the tool on the part. The control reckons it with the diameter of its Setting 34, so its time may differ; with G93 the time is exact."
 msgstr "Avansul unei mișcări care rotește A se ia ca viteza sculei pe piesă. Comanda îl socotește cu diametrul din Setting 34, deci timpul ei poate fi altul; cu G93 timpul este exact."
 
+msgid "A is read as a rotary table that turns the part: its axis is assumed in the middle of the bar, at Y{0:0.###} Z{1:0.###} mm, and A90 brings the front of the part (-Y) up to the tool. If it is not so, write where the axis is, such as (CUTSIGHT ROTARY Y0 Z-25), with REVERSED when the table turns the other way."
+msgstr "A se citește ca o masă rotativă care întoarce piesa: axa ei se presupune în mijlocul barei, la Y{0:0.###} Z{1:0.###} mm, iar A90 aduce fața piesei (-Y) sus, la sculă. Dacă nu este așa, scrie unde este axa, de exemplu (CUTSIGHT ROTARY Y0 Z-25), cu REVERSED când masa se rotește invers."
+
 msgid "A is read as a rotary table that turns the part: its axis along X is assumed at Y0 Z0 of G54, and A90 brings the front of the part (-Y) up to the tool. If it is not so, write where the axis is, such as (CUTSIGHT ROTARY Y0 Z-25), with REVERSED when the table turns the other way."
 msgstr "A se citește ca o masă rotativă care rotește piesa: axa ei, de-a lungul lui X, se ia la Y0 Z0 din G54, iar A90 aduce fața din față a piesei (-Y) sus, la sculă. Dacă nu este așa, scrie unde este axa, de exemplu (CUTSIGHT ROTARY Y0 Z-25), cu REVERSED când masa se rotește invers."
 
@@ -5462,6 +5465,14 @@ msgstr "{0} {1:corp|corpuri|de corpuri} din fișierul STEP nu {2:este închis|su
 
 msgid "The STEP file does not say its unit clearly: its sizes were taken as millimetres."
 msgstr "Fișierul STEP nu spune clar unitatea: cotele au fost luate ca milimetri."
+
+# ---- StockDoubt.cs
+
+msgid "{0} But line {1} is not simulated: what it cuts on the machine still stands here, so this may only follow from that."
+msgstr "{0} Dar linia {1} nu se simulează: ce taie ea pe mașină a rămas aici netăiat, așa că mesajul poate veni doar din asta."
+
+msgid "The bar does not lie where the rotary table turns it: its middle is at Y{0:0.###} Z{1:0.###} mm, the axis of the table at Y{2:0.###} Z{3:0.###} mm. Correct this first: other messages about the stock may only follow from it. A bar without Y and Z in its STOCK comment lies round the axis."
+msgstr "Bara nu stă unde o rotește masa: mijlocul ei este la Y{0:0.###} Z{1:0.###} mm, iar axa mesei la Y{2:0.###} Z{3:0.###} mm. Corectează întâi asta: alte mesaje despre semifabricat pot veni doar de aici. O bară fără Y și Z în comentariul STOCK stă în jurul axei."
 
 # ---- StockMeasure.cs
 

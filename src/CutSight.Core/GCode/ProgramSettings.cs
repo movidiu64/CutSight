@@ -58,6 +58,10 @@ public sealed class ProgramSettings
 
     /// <summary>The stock, or what holds the part, is not the program's own but that of its <see cref="Template"/>.</summary>
     public bool StockFromTemplate { get; private set; }
+
+    /// <summary>A bar along X without Y and Z: it lies round the axis of the rotary table, wherever that is.</summary>
+    public bool StockOnAxis { get; private set; }
+
     public bool FixtureFromTemplate { get; private set; }
 
     /// <summary>The tools of the template. A tool that the program describes itself wins over them.</summary>
@@ -168,6 +172,8 @@ public sealed class ProgramSettings
         }
         if (settings.Template is not null)
             settings.FillFrom(template, named!.Value.Line);
+        if (settings is { StockOnAxis: true, Stock: { } bar })
+            settings.Stock = StockBox.Lying(settings.Rotary?.Y ?? 0, settings.Rotary?.Z ?? 0, bar.Diameter, bar.Min.X, bar.Max.X) with { Bore = bar.Bore };
         return settings;
     }
 
@@ -186,7 +192,7 @@ public sealed class ProgramSettings
             Messages.Add(message with { Line = line, Text = $"Template \"{Template}\", line {message.Line + 1}: {message.Text}" });
 
         if (Stock is null && template.Stock is not null)
-            (Stock, StockFromTemplate) = (template.Stock, true);
+            (Stock, StockFromTemplate, StockOnAxis) = (template.Stock, true, template.StockOnAxis);
         if (!SetsFixture && template.SetsFixture)
             (Fixture, NoFixture, FixtureFromTemplate) = (template.Fixture, template.NoFixture, true);
         PolarRadius ??= template.PolarRadius;
@@ -454,6 +460,7 @@ public sealed class ProgramSettings
             }
             Given(line, key);
             Stock = stock;
+            StockOnAxis = stock.Shape == StockShape.Bar && One('Y') is null && One('Z') is null;
             Used(line, stock.Shape == StockShape.Bar ? (LocalText)$"stock Ø{stock.Diameter:0.###} × {stock.Length:0.###} mm along X, X{stock.Min.X:0.###} to X{stock.Max.X:0.###}"
                 : stock.Bore > 0
                 ? (LocalText)$"stock Ø{stock.Diameter:0.###} × {stock.Size.Z:0.###} mm with a hole Ø{stock.Bore:0.###}, Z{stock.Min.Z:0.###} to Z{stock.Max.Z:0.###}"

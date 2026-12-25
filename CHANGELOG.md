@@ -38,6 +38,8 @@ a new major version may need changes on your side, minor versions add features, 
   - A new sample, [a T-slot and a dovetail](samples/mill-t-slot-dovetail.nc), with `samples/t-slot-cutter.step` to try it.
 
 ### Fixed
+- **A bar on a rotary table lies round the axis of the table.** `STOCK D50 X-60 X0` with `ROTARY Y0 Z-25` was put at Y0 Z0, so that the tool ran through it and many errors followed. When a middle is given that is not on the axis, one error at the top says so.
+- An error about material that is hit now says when a cycle or code before it is not simulated: the material may still stand only here.
 - When a program was changed between millimetres and inches, `SH` and the second diameter of a cone in a `HOLDER` of a CUTSIGHT comment kept their old numbers.
 
 ## [0.8.0] - 2026-12-25

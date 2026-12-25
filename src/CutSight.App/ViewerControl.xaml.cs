@@ -809,6 +809,8 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
                 messages.Insert(0, new Diagnostic(rapid.Line,
                     DiagnosticSeverity.Info, $"Rapid checks use estimated stock with top Z{L(stock.Max.Z)} {UnitName}. Verify the actual blank in Setup."));
             }
+            if (StockDoubt.BarBesideAxis(toolpath, stock) is { } beside)
+                messages.Insert(0, beside);
             _stockMessages = messages;
             ShowMessages();
             UpdateStockView();
@@ -836,8 +838,12 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
 
     private Diagnostic DescribeCollision(Collision c)
     {
-        if (_toolpath.IsTurning)
-            return DescribeInBar(c);
+        var hit = _toolpath.IsTurning ? DescribeInBar(c) : DescribeInStock(c);
+        return hit with { Text = StockDoubt.After(_toolpath, c, hit.Text) };
+    }
+
+    private Diagnostic DescribeInStock(Collision c)
+    {
         var tool = _toolpath.Tools.GetValueOrDefault(c.Tool);
         LocalText lengths = tool is null ? "" : tool.FluteLength > 0 && tool.StickOut > 0
             ? (LocalText)$" (flute length {tool.EffectiveFluteLength:0.#}, stick-out {tool.EffectiveStickOut:0.#} mm; set the real ones with the tool's pencil)"
