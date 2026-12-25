@@ -41,6 +41,9 @@ public sealed record HeidenhainSetup(
     /// <summary>What else the lines of a Klartext program say; null in ISO.</summary>
     internal KlartextNotes? Klartext { get; init; }
 
+    internal HeidenhainSetup With(IReadOnlyDictionary<int, LocalText> notes) =>
+        this with { NotSimulated = NotSimulated.Where(n => !notes.ContainsKey(n.Key)).Concat(notes).ToDictionary() };
+
     internal HeidenhainSetup With(KlartextNotes notes)
     {
         var left = new Dictionary<int, LocalText>(notes.NotSimulated);
@@ -335,7 +338,7 @@ public static class HeidenhainIsoReader
         comment.Length == 0 ? "" : comment.StartsWith(';') ? " (" + comment[1..].Replace("(", "").Replace(")", "") + ")" : " " + comment;
 
     /// <summary>The line's code and its comment (from ';': parentheses belong to Q formulas here).</summary>
-    private static (string Code, string Comment) Split(string line)
+    internal static (string Code, string Comment) Split(string line)
     {
         int cut = line.IndexOf(';');
         return cut < 0 ? (line, "") : (line[..cut], line[cut..]);

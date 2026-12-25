@@ -56,6 +56,11 @@ public sealed partial class Interpreter
                 s.InfoOnce("g22", line, "G22 (limits of the travel): the box is not checked here.");
             return true;
         }
+        if (gCodes.Contains(1070) && _dialect.HaasRules != false)
+        {
+            CylindricalMapping(words, line, s);
+            return true;
+        }
         if (gCodes.Contains(50) || gCodes.Contains(51))
             return true; // X0 Y0 Z0 only name the axes
         if (gCodes.Contains(270))

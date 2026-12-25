@@ -217,6 +217,11 @@ public sealed partial class Interpreter
             s.Error(line, "CYCL CALL PAT works with the tool axis Z only; nothing is machined.");
             return;
         }
+        if (cycle == ProgramCycle)
+        {
+            s.Warning(line, "A program as a cycle at the points of a pattern is not simulated: the call is left out.");
+            return;
+        }
         if (IsContourCycle(cycle))
         {
             s.PatternRun = new PatternRun { Points = points, Cycle = cycle, Line = line, Shift = s.LocalShift };

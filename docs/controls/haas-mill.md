@@ -25,7 +25,7 @@ row does not exist on the control: it is an error in the program, and its block 
 | G35–G37, G136 | Tool or part measured with a probe (p. 325–329, 374) | Not simulated | ❌ |
 | G40–G42 | Cutter compensation (p. 331); a negative offset works as the other side; no program stop or end with it on (p. 200) | Simulated; M00 / M01 / M02 / M30 with compensation on get a warning | ✅ |
 | G43 / G44 / G49 | Tool length (p. 331; 2025 edition p. 346, 353): H0 and M30 cancel it too; H should be the number of the tool, with Setting 15 on alarm 332 otherwise (p. 209, 475); from NGC 100.21.000.1100 the length changes with the tool by itself | Path shown at the programmed tip; a warning for a tool that comes down without a length or with another H than its number; the lengths of the control are not known | ⚠️ |
-| G47 | Text engraving (p. 332) | Left out with a message | ❌ |
+| G47 | Text engraving: P0 with the text in brackets, P1 serial number (#599), P2 date and time, P32–P126 one character; X Y start, I angle, J height, Z depth, R return plane, E plunge feed (p. 347–353 of the 2025 manual) | Simulated with plain letters of the same height: those of the control are not in the manual, so the width of the text is not exact, with a note; the date is drawn as zeros | ⚠️ |
 | G50 / G51 | Scaling off / on (p. 337–338) | Simulated | ✅ |
 | G52 | Shift added to all work offsets, with Setting 33 FANUC or HAAS; G52 X0 / Y0 / Z0 cancels that axis; a G92 sets it to zero (p. 343, 453) | Simulated; G92 sets it to zero | ✅ |
 | G53 | Machine coordinates, this block (p. 343) | Z as a move home, A counted from the zero of the table, X / Y left out | ⚠️ |
@@ -49,7 +49,7 @@ row does not exist on the control: it is an error in the program, and its block 
 | G98 / G99 | Cycle return level (p. 369–370) | Simulated | ✅ |
 | G100 / G101 | Mirror off / on (p. 371) | Simulated; together with G68 the whole figure is mirrored, so it turns the other way, as on Fanuc (an assumption, with a note) | ✅ |
 | G103 | Limit block buffering (p. 372) | Accepted | ✅ |
-| G107 | Cylindrical mapping (p. 373) | Not simulated | ❌ |
+| G107 | Cylindrical mapping: Y runs round a cylinder about A, of radius R or diameter Q; G107 alone ends it (p. 391–392 of the 2025 manual) | Simulated for Y about A. The direction is an assumption, with a warning: the drawing is not mirrored on the part. With X or Z, or about B or C: an error, the moves are shown flat | ✅ |
 | G110–G129 | Work offsets #7–#26 (p. 374) | Simulated (= G154 P1–P20) | ✅ |
 | G141 | 3D+ cutter compensation, with I J K the direction to the part (p. 376) | Not simulated: drawn on the programmed path | ❌ |
 | G143 | Tool length for 5 axes (p. 379) | Not simulated: X, Y, Z are drawn as programmed | ❌ |

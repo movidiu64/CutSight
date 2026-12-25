@@ -66,7 +66,23 @@ public sealed record RotaryMotion(double StartA, double EndA, RotaryTable Table)
 /// <summary>Where the table stands during a move, until <see cref="RotaryPath.Place"/> puts the move on the part.</summary>
 /// <param name="Minutes">How long the move takes, with inverse time feed (G93); 0 when F is a speed.</param>
 /// <param name="Degree">What a degree counts for in the feed beside the millimetres of the other axes, mm; 0 when F is the speed on the part.</param>
-internal sealed record RotaryAngle(double From, double To, RotaryTable Table, double Minutes, double Degree);
+/// <param name="Wrap">The Y of the move runs round a cylinder (Haas G107): the table turns by it, whatever From and To say.</param>
+internal sealed record RotaryAngle(double From, double To, RotaryTable Table, double Minutes, double Degree, RotaryWrap? Wrap = null);
+
+/// <summary>
+/// Haas G107: a drawing in X and Y laid round a cylinder about the rotary axis. The tool stays at one Y of the machine and the table turns under it,
+/// so that what is at +Y on the drawing comes to the +Y side of the part: the drawing is not mirrored.
+/// </summary>
+/// <param name="Radius">The cylinder whose circumference the Y of the drawing is measured on, mm.</param>
+/// <param name="Y">The Y where the mapping begins, on the machine and on the drawing, mm.</param>
+/// <param name="A">Where the table is there, degrees.</param>
+internal sealed record RotaryWrap(double Radius, double Y, double A, RotaryTable Table)
+{
+    public double Angle(double y) => A - (Table.Reversed ? -1 : 1) * (y - Y) / Radius * 180 / Math.PI;
+
+    /// <summary>A point of the drawing on the part.</summary>
+    public Vec3 OnPart(Vec3 p) => Table.OnPart(p with { Y = Y }, Angle(p.Y));
+}
 
 /// <summary>Puts the moves of a mill with a rotary table on the part.</summary>
 internal static class RotaryPath
@@ -81,10 +97,10 @@ internal static class RotaryPath
         foreach (var move in path)
         {
             // A corner that compensation adds comes after the move it is a copy of: the table is there already.
-            var own = move is { IsCorner: true, Turn: { } turn } ? move with { Turn = turn with { From = at, To = at } } : move;
+            var own = move is { IsCorner: true, Turn: { Wrap: null } turn } ? move with { Turn = turn with { From = at, To = at } } : move;
             foreach (var piece in OnPart(own))
                 placed.Add(piece with { Index = placed.Count, SourceIndex = move.ProgramIndex });
-            at = own.Turn?.To ?? at;
+            at = own.Turn is { Wrap: { } wrap } ? wrap.Angle(own.End.Y) : own.Turn?.To ?? at;
         }
         return placed;
     }
@@ -97,7 +113,7 @@ internal static class RotaryPath
             return pieces[0] with { Index = move.Index, SourceIndex = move.SourceIndex };
         var whole = pieces[0] with { Index = move.Index, SourceIndex = move.SourceIndex, End = pieces[^1].End, Frame = pieces[^1].Frame, Rotary = pieces[0].Rotary! with { EndA = pieces[^1].Rotary!.EndA } };
         var (table, turn) = (whole.Rotary.Table, whole.Rotary.EndA - whole.Rotary.StartA);
-        bool level = move.Kind == MoveKind.Linear && Math.Abs(move.End.Y - move.Start.Y) < 1e-9 && Math.Abs(move.End.Z - move.Start.Z) < 1e-9;
+        bool level = move.Kind == MoveKind.Linear && (move.Turn!.Wrap is not null || Math.Abs(move.End.Y - move.Start.Y) < 1e-9) && Math.Abs(move.End.Z - move.Start.Z) < 1e-9;
         return !level || Math.Abs(turn) > 360 - 1e-6 || table.Out(whole.Start) < 1e-3 ? whole : whole with
         {
             Kind = turn > 0 != table.Reversed ? MoveKind.ArcCounterClockwise : MoveKind.ArcClockwise,
@@ -115,6 +131,12 @@ internal static class RotaryPath
             yield break;
         }
         var table = turn.Table;
+        if (turn.Wrap is { } wrap)
+        {
+            foreach (var piece in OnCylinder(move, wrap))
+                yield return piece;
+            yield break;
+        }
         if (Math.Abs(turn.To - turn.From) < 1e-9)
         {
             yield return move with
@@ -137,7 +159,7 @@ internal static class RotaryPath
             var (a, b) = (points[i - 1], points[i]);
             double p0 = (i - 1.0) / (points.Count - 1), p1 = (double)i / (points.Count - 1);
             double degrees = Math.Abs(turn.To - turn.From) * (p1 - p0), most = Math.Max(Math.Max(table.Out(a), table.Out(b)), 0.1);
-            double step = Math.Clamp(2 * Math.Acos(Math.Clamp(1 - Chord / most, -1, 1)) * 180 / Math.PI, 0.25, 5);
+            double step = Step(most);
             int count = Math.Max(1, (int)Math.Ceiling(degrees / step - 1e-9));
             for (int k = 1; k <= count; k++)
                 stops.Add((Vec3.Lerp(a, b, (double)k / count), p0 + (p1 - p0) * k / count));
@@ -166,6 +188,40 @@ internal static class RotaryPath
                 Plane = Plane.XY,
                 Frame = table.Frame(a1),
             };
+        }
+    }
+
+    /// <summary>The turn whose chord stays close enough to a circle, degrees.</summary>
+    private static double Step(double radius) => Math.Clamp(2 * Math.Acos(Math.Clamp(1 - Chord / radius, -1, 1)) * 180 / Math.PI, 0.25, 5);
+
+    /// <summary>A move of a drawing that is laid round a cylinder; its feed is the speed on the drawing.</summary>
+    private static IEnumerable<Move> OnCylinder(Move move, RotaryWrap wrap)
+    {
+        var points = ArcMath.Tessellate(move, Chord / 2);
+        for (int i = 1; i < points.Count; i++)
+        {
+            var (a, b) = (points[i - 1], points[i]);
+            double degrees = Math.Abs(wrap.Angle(b.Y) - wrap.Angle(a.Y));
+            double most = Math.Max(Math.Max(wrap.Table.Out(a with { Y = wrap.Y }), wrap.Table.Out(b with { Y = wrap.Y })), 0.1);
+            int count = Math.Max(1, (int)Math.Ceiling(degrees / Step(most) - 1e-9));
+            for (int k = 0; k < count; k++)
+            {
+                Vec3 from = k == 0 ? a : Vec3.Lerp(a, b, (double)k / count), to = k == count - 1 ? b : Vec3.Lerp(a, b, (k + 1.0) / count);
+                double flat = Vec3.Distance(from, to), a1 = wrap.Angle(to.Y);
+                var (start, end) = (wrap.OnPart(from), wrap.OnPart(to));
+                yield return move with
+                {
+                    Turn = null,
+                    Rotary = new RotaryMotion(wrap.Angle(from.Y), a1, wrap.Table),
+                    Kind = move.IsRapid ? MoveKind.Rapid : MoveKind.Linear,
+                    Start = start,
+                    End = end,
+                    Center = Vec3.Zero,
+                    Feed = move.IsRapid || flat <= 0 ? move.Feed : move.Feed * Vec3.Distance(start, end) / flat,
+                    Plane = Plane.XY,
+                    Frame = wrap.Table.Frame(a1),
+                };
+            }
         }
     }
 }

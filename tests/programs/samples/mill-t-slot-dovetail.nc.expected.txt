@@ -5,6 +5,7 @@ info         line 4 [Assumption]: From the CUTSIGHT comment: T1 Ø12 mm flat.
 info         line 5 [Assumption]: From the CUTSIGHT comment: T5 Ø25 mm custom shape.
 info         line 6 [Assumption]: From the CUTSIGHT comment: T6 Ø20 mm custom shape.
 info         line 13 [Assumption]: G43 / G44: the path shows the tool tip. The right length is assumed in the H register: the values in the control are not known here.
+info         line 24 [General]: M06 without going home in Z first (G28 Z or G53 Z): the head is shown going up by itself, as the tool change program of most machines does it. That program is the builder's; without it the arm changes the tool where the head stands.
 programmed:
    12 G0 (0, 0, 75) -> (-10, 20, 75) S3000 T1
    13 G0 (-10, 20, 75) -> (-10, 20, 25) S3000 T1

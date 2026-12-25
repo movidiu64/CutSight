@@ -838,6 +838,47 @@ msgstr "traseul a fost comparat mișcare cu mișcare: același, doar scalat"
 msgid "the path was compared move by move: the same"
 msgstr "traseul a fost comparat mișcare cu mișcare: este același"
 
+# ---- Engraving.cs
+
+msgid "G47 (engraving) works in the G17 (XY) plane only; the text is left out."
+msgstr "G47 (gravare) lucrează doar în planul G17 (XY); textul se ignoră."
+
+msgid "G47 P1 without # only sets the next serial number (#599): nothing is engraved."
+msgstr "G47 P1 fără # doar setează următorul număr de serie (#599): nu se gravează nimic."
+
+msgid "G47 P1: the serial number is in the control (#599); {0:0} is drawn."
+msgstr "G47 P1: numărul de serie este în comandă (#599); se desenează {0:0}."
+
+msgid "G47 P2 (date and time of the engraving): zeros are drawn in its place."
+msgstr "G47 P2 (data și ora gravării): în locul lor se desenează zerouri."
+
+msgid "G47 P{0}: P is 0 (text), 1 (serial number), 2 (date and time) or 32 to 126 (a character); the text is left out."
+msgstr "G47 P{0}: P este 0 (text), 1 (număr de serie), 2 (data și ora) sau 32 până la 126 (un caracter); textul se ignoră."
+
+msgid "G47 P0 without a text in brackets in its block: nothing is engraved."
+msgstr "G47 P0 fără un text în paranteze în blocul lui: nu se gravează nimic."
+
+msgid "G47 without Z, the depth: the text is left out."
+msgstr "G47 fără Z, adâncimea: textul se ignoră."
+
+msgid "G47 with G91: what is incremental then depends on the settings of the control; its X, Y, Z and R are read as absolute here."
+msgstr "G47 cu G91: ce este incremental depinde atunci de setările comenzii; aici X, Y, Z și R se citesc absolut."
+
+msgid "G47 with G41 / G42 on: the text is cut along the middle of its lines; cancel the compensation with G40 before it."
+msgstr "G47 cu G41 / G42 activ: textul se taie pe mijlocul liniilor; anulați compensarea cu G40 înainte."
+
+msgid "G47: J, the height of the letters, has to be more than 0; the text is left out."
+msgstr "G47: J, înălțimea literelor, trebuie să fie mai mare ca 0; textul se ignoră."
+
+msgid "G47: the return plane R is not above the depth Z; the text is left out."
+msgstr "G47: planul de retragere R nu este deasupra adâncimii Z; textul se ignoră."
+
+msgid "G47 (engraving): the letters of the control are not known here. Plain ones of the same height stand for them; the depth, the place, the angle and the way between the strokes are the programmed ones, the width of the text is not exact."
+msgstr "G47 (gravare): literele comenzii nu sunt cunoscute aici. În locul lor se desenează litere simple de aceeași înălțime; adâncimea, locul, unghiul și retragerile dintre linii sunt cele programate, lățimea textului nu este exactă."
+
+msgid "G47 does not have the character \"{0}\": it is left out of the text."
+msgstr "G47 nu are caracterul \"{0}\": se ignoră din text."
+
 # ---- FanucWire.cs
 
 msgid "Taper (G51 / G52 with T): the size is held on the program plane (J of G92); the contour on the auxiliary plane, I from it, is drawn beside it. G51 is read as leaning left of the travel, G52 as right."
@@ -1101,7 +1142,7 @@ msgstr "M140 fără MB: nu se spune cât se retrage scula; rămâne unde este."
 msgid "A number in this line is out of range; the line is left out."
 msgstr "Un număr din această linie este în afara domeniului; linia se ignoră."
 
-# ---- HeidenhainKlartext.cs
+# ---- HeidenhainIsoPrograms.cs
 
 msgid "{0} is in {1}, the program that uses it is not: it is read in the units of that one."
 msgstr "{0} este în {1}, iar programul care îl folosește nu: se citește în unitățile acestuia."
@@ -1111,6 +1152,17 @@ msgstr "inch"
 
 msgid "mm"
 msgstr "mm"
+
+msgid "The program to call is not named: the call is left out."
+msgstr "Programul de apelat nu are nume: apelul se ignoră."
+
+msgid "{0} is a Klartext program: it is not read from an ISO program yet and is left out."
+msgstr "{0} este un program Klartext: deocamdată nu se citește dintr-un program ISO și se ignoră."
+
+msgid "Program {0} is left out."
+msgstr "Programul {0} se ignoră."
+
+# ---- HeidenhainKlartext.cs
 
 msgid "The tool axis {0} is not simulated: the program is drawn with the tool along Z."
 msgstr "Axa sculei {0} nu se simulează: programul este desenat cu scula pe Z."
@@ -1252,6 +1304,9 @@ msgstr "CYCL CALL PAT fără un ciclu definit înainte; nu se prelucrează nimic
 
 msgid "CYCL CALL PAT works with the tool axis Z only; nothing is machined."
 msgstr "CYCL CALL PAT lucrează numai cu axa sculei Z; nu se prelucrează nimic."
+
+msgid "A program as a cycle at the points of a pattern is not simulated: the call is left out."
+msgstr "Un program ca ciclu în punctele unui model nu se simulează: apelul se ignoră."
 
 msgid "CYCL CALL PAT: more than {0:N0} moves; the rest of the points are left out."
 msgstr "CYCL CALL PAT: mai mult de {0:N0} mișcări; restul punctelor se ignoră."
@@ -1524,6 +1579,9 @@ msgstr "Subprogramul de contur LBL {0} nu este în acest program; nu se prelucre
 msgid "More than {0:N0} blocks executed: the simulation stops here (endless loop?)."
 msgstr "Peste {0:N0} blocuri executate: simularea se oprește aici (buclă fără sfârșit?)."
 
+msgid "The selected program is called, but none is selected before it (or it is not there): the call is left out."
+msgstr "Se apelează programul selectat, dar niciunul nu este selectat înainte (sau nu există): apelul se ignoră."
+
 msgid "M2 / M30 in a called program: the control does not allow it; the program that called it goes on here."
 msgstr "M2 / M30 într-un program apelat: comanda nu permite; aici continuă programul care l-a apelat."
 
@@ -1752,9 +1810,6 @@ msgstr "G04 fără F: durata pauzei nu este cunoscută."
 msgid "G20 / G21 have no units meaning here (G70 / G71 set the units); left out."
 msgstr "G20 / G21 nu schimbă aici unitățile (le dau G70 / G71); se ignoră."
 
-msgid "program as a cycle"
-msgstr "program ca ciclu"
-
 msgid "touch probe cycle"
 msgstr "ciclu de palpare"
 
@@ -1802,6 +1857,12 @@ msgstr "G247 (originea din tabelul de presetări): tabelul este în mașină; pr
 
 msgid "Cycle call without a cycle defined (G200…)."
 msgstr "Apel de ciclu fără un ciclu definit (G200…)."
+
+msgid "M89 with a program as a cycle (G39 / cycle 12): only this call is simulated, not one after each block that follows."
+msgstr "M89 cu un program ca ciclu (G39 / ciclul 12): se simulează doar acest apel, nu și câte unul după fiecare bloc care urmează."
+
+msgid "This cycle call runs a program that is not read here: it is left out."
+msgstr "Acest apel de ciclu rulează un program care nu este citit aici: se ignoră."
 
 msgid "Cycle G{0} is not simulated yet."
 msgstr "Ciclul G{0} nu se simulează încă."
@@ -4169,11 +4230,38 @@ msgstr "Blocurile unui program Klartext au mereu numere."
 msgid "A with G52 or G92 is not simulated: the zero of the table stays where it was."
 msgstr "A cu G52 sau G92 nu se simulează: zeroul mesei rămâne unde era."
 
-msgid "A is read as a rotary table that turns the part: its axis along X is assumed at Y0 Z0 of G54, and A90 brings the front of the part (-Y) up to the tool. If it is not so, write where the axis is, such as (CUTSIGHT ROTARY Y0 Z-25), with REVERSED when the table turns the other way."
-msgstr "A se citește ca o masă rotativă care rotește piesa: axa ei, de-a lungul lui X, se ia la Y0 Z0 din G54, iar A90 aduce fața din față a piesei (-Y) sus, la sculă. Dacă nu este așa, scrie unde este axa, de exemplu (CUTSIGHT ROTARY Y0 Z-25), cu REVERSED când masa se rotește invers."
+msgid "A while G107 lays Y round the cylinder: the axis turns with Y already; this A is left out."
+msgstr "A în timp ce G107 înfășoară Y pe cilindru: axa se rotește deja cu Y; acest A se ignoră."
 
 msgid "The feed of a move that turns A is taken as the speed of the tool on the part. The control reckons it with the diameter of its Setting 34, so its time may differ; with G93 the time is exact."
 msgstr "Avansul unei mișcări care rotește A se ia ca viteza sculei pe piesă. Comanda îl socotește cu diametrul din Setting 34, deci timpul ei poate fi altul; cu G93 timpul este exact."
+
+msgid "A is read as a rotary table that turns the part: its axis along X is assumed at Y0 Z0 of G54, and A90 brings the front of the part (-Y) up to the tool. If it is not so, write where the axis is, such as (CUTSIGHT ROTARY Y0 Z-25), with REVERSED when the table turns the other way."
+msgstr "A se citește ca o masă rotativă care rotește piesa: axa ei, de-a lungul lui X, se ia la Y0 Z0 din G54, iar A90 aduce fața din față a piesei (-Y) sus, la sculă. Dacă nu este așa, scrie unde este axa, de exemplu (CUTSIGHT ROTARY Y0 Z-25), cu REVERSED când masa se rotește invers."
+
+msgid "G107 without R, the radius of the cylinder, or Q, its diameter: what the control takes from its settings is not known here; the moves are shown flat."
+msgstr "G107 fără R, raza cilindrului, sau Q, diametrul lui: ce ia comanda din setările ei nu se știe aici; mișcările se arată în plan."
+
+msgid "G107 is simulated with Y laid round the A axis only: the moves are shown flat, not on the cylinder."
+msgstr "G107 se simulează doar cu Y înfășurat în jurul axei A: mișcările se arată în plan, nu pe cilindru."
+
+msgid "G107: the radius of the cylinder has to be more than 0; the moves are shown flat."
+msgstr "G107: raza cilindrului trebuie să fie mai mare ca 0; mișcările se arată în plan."
+
+msgid "G107 while G41 / G42 is on: cancel the compensation with G40 first."
+msgstr "G107 cu G41 / G42 activ: anulați întâi compensarea cu G40."
+
+msgid "G107 with a Y or an A other than where the machine is: the manual does not say what the control does with it. Here the mapping begins where the tool is."
+msgstr "G107 cu un Y sau un A diferit de locul în care este mașina: manualul nu spune ce face comanda cu el. Aici înfășurarea începe unde este scula."
+
+msgid "G107: Y is laid round a cylinder of radius {0:0.###} about the A axis from here on, so that the drawing is not mirrored on the part (the manual shows no example of the direction). Try it on the machine above the part first."
+msgstr "G107: de aici Y se înfășoară pe un cilindru cu raza {0:0.###} în jurul axei A, astfel încât desenul nu iese în oglindă pe piesă (manualul nu arată un exemplu al sensului). Încercați întâi pe mașină, deasupra piesei."
+
+msgid "G107: this cut is at Z{0:0.###}, far inside the cylinder of radius {1:0.###}. The zero in Z is probably on top of the part, not on the rotary axis: write (CUTSIGHT ROTARY Y0 Z{2:0.###}) into the program."
+msgstr "G107: această așchiere este la Z{0:0.###}, mult în interiorul cilindrului cu raza {1:0.###}. Zeroul în Z este probabil pe partea de sus a piesei, nu pe axa de rotație: scrieți în program (CUTSIGHT ROTARY Y0 Z{2:0.###})."
+
+msgid "A goes to a place of the machine while G107 is on: the mapping ends here."
+msgstr "A merge la un loc al mașinii cu G107 activ: înfășurarea se termină aici."
 
 # ---- RotaryMeasure.cs
 
@@ -9153,8 +9241,11 @@ msgstr "Lungimea sculei: și H0 sau M30 o anulează; H trebuie să fie numărul 
 msgid "path shown at the programmed tip; a warning for a tool that comes down without a length or with another H than its number; the lengths of the control are not known"
 msgstr "traseul arată vârful programat; atenționare pentru o sculă care coboară fără lungime sau cu alt H decât numărul ei; lungimile din comandă nu se știu"
 
-msgid "Text engraving"
-msgstr "Gravare de text"
+msgid "Text engraving: P0 with the text in brackets, P1 serial number (#599), P2 date and time, P32–P126 one character; X Y start, I angle, J height, Z depth, R return plane, E plunge feed"
+msgstr "Gravare de text: P0 cu textul în paranteze, P1 număr de serie (#599), P2 data și ora, P32–P126 un caracter; X Y începutul, I unghiul, J înălțimea, Z adâncimea, R planul de retragere, E avansul de pătrundere"
+
+msgid "simulated with plain letters of the same height: those of the control are not in the manual, so the width of the text is not exact, with a note; the date is drawn as zeros"
+msgstr "simulat cu litere simple de aceeași înălțime: cele ale comenzii nu sunt în manual, deci lățimea textului nu este exactă, cu o notă; data se desenează cu zerouri"
 
 msgid "Shift added to all work offsets, with Setting 33 FANUC or HAAS; G52 X0 / Y0 / Z0 cancels that axis; a G92 sets it to zero"
 msgstr "Deplasare adăugată la toate originile, cu Setarea 33 FANUC sau HAAS; G52 X0 / Y0 / Z0 anulează acea axă; un G92 o pune la zero"
@@ -9228,8 +9319,11 @@ msgstr "simulat; împreună cu G68 se oglindește toată figura, deci se roteșt
 msgid "Limit block buffering"
 msgstr "Limitează citirea blocurilor în avans"
 
-msgid "Cylindrical mapping"
-msgstr "Desfășurare pe cilindru"
+msgid "Cylindrical mapping: Y runs round a cylinder about A, of radius R or diameter Q; G107 alone ends it"
+msgstr "Înfășurare pe cilindru: Y merge în jurul unui cilindru pe axa A, cu raza R sau diametrul Q; G107 singur o încheie"
+
+msgid "simulated for Y about A. The direction is an assumption, with a warning: the drawing is not mirrored on the part. With X or Z, or about B or C: an error, the moves are shown flat"
+msgstr "simulat pentru Y în jurul lui A. Sensul este o presupunere, cu un avertisment: desenul nu iese în oglindă pe piesă. Cu X sau Z, sau în jurul lui B sau C: eroare, mișcările se arată în plan"
 
 msgid "Work offsets #7–#26"
 msgstr "Origini piesă nr. 7–26"
@@ -9423,8 +9517,11 @@ msgstr "Contur (ciclul 14): etichetele a cel mult 12 subcontururi, P01 … (Cycl
 msgid "simulated: pockets and islands from the direction and RL / RR; pockets are put together, islands taken out; where the first pocket starts inside the second only what they have in common is machined"
 msgstr "simulat: buzunare și insule din sens și RL / RR; buzunarele se adună, insulele se scad; unde primul buzunar începe în al doilea, se prelucrează numai ce au în comun"
 
-msgid "Program as a cycle (PGM CALL)"
-msgstr "Program ca ciclu (PGM CALL)"
+msgid "Program as a cycle (PGM CALL, cycle 12), run at each cycle call"
+msgstr "Program ca ciclu (PGM CALL, ciclul 12), rulat la fiecare apel de ciclu"
+
+msgid "simulated with G79 and M99 for ISO files next to the program; M89 runs it once, with a message; at the points of a pattern left out with a message"
+msgstr "simulat cu G79 și M99 pentru fișiere ISO de lângă program; M89 îl rulează o dată, cu un mesaj; în punctele unui model se ignoră, cu un mesaj"
 
 msgid "Radius compensation off / left / right"
 msgstr "Compensarea razei oprită / la stânga / la dreapta"

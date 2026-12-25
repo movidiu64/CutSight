@@ -29,10 +29,6 @@ internal sealed class KlartextNotes
 
     /// <summary>CYCL CALL PAT, and whether the tool goes from point to point at rapid (FMAX).</summary>
     public Dictionary<int, bool> PatternCalls { get; } = new();
-
-    /// <summary>The first and last lines of the programs called, which stand after the main program.</summary>
-    public HashSet<int> ProgramStarts { get; } = [];
-    public HashSet<int> ProgramEnds { get; } = [];
 }
 
 /// <summary>A part of CONTOUR DEF: the subprogram's label, pocket or island, and its own depth.</summary>
@@ -59,7 +55,7 @@ public static class HeidenhainKlartext
     private static readonly Regex Number = new(@"^\s*(/?)\s*\d+(?=\s|$)\s*(/?)", Options);
     private static readonly Regex QLine = new(@"^\s*Q\s*\d+\s*=", Options);
     private static readonly Regex QTool = new(@"\bQS\s*(\d+)\s*=\s*""([^""]*)""", Options);
-    private static readonly Regex Statement = new(@"^(BEGIN\s+PGM|END\s+PGM|BLK\s+FORM|TOOL\s+CALL|TOOL\s+DEF|CYCL\s+DEF|CYCL\s+CALL|CALL\s+LBL|CALL\s+PGM|SEL\s+CONTOUR|DECLARE\s+CONTOUR|CONTOUR\s+DEF|PATTERN\s+DEF|SEL\s+PATTERN|QC|LBL|FN|PLANE|APPR|DEP|RND|CHF|CC|CP|CR|CTP|CT|LP|LN|L|C|STOP|M|Q)(?![A-Z])\s*", Options);
+    private static readonly Regex Statement = new(@"^(BEGIN\s+PGM|END\s+PGM|BLK\s+FORM|TOOL\s+CALL|TOOL\s+DEF|CYCL\s+DEF|CYCL\s+CALL|CALL\s+LBL|CALL\s+PGM|SEL\s+PGM|CALL\s+SELECTED\s+PGM|SEL\s+CONTOUR|DECLARE\s+CONTOUR|CONTOUR\s+DEF|PATTERN\s+DEF|SEL\s+PATTERN|QC|LBL|FN|PLANE|APPR|DEP|RND|CHF|CC|CP|CR|CTP|CT|LP|LN|L|C|STOP|M|Q)(?![A-Z])\s*", Options);
 
     /// <summary>One word of a path block; what does not fit any of them is not read.</summary>
     private static readonly Regex PathWord = new(
@@ -105,7 +101,6 @@ public static class HeidenhainKlartext
 
         int program = -1; // which of the programs a line belongs to; -1 the main one
         string? unit = null;
-        const int ProgramLabels = 1_000_000; // labels of other programs, and the programs themselves: out of the range of the control's
 
         int Named(string name, int from) => names.TryGetValue(from + name, out int n) ? n : names[from + name] = from + names.Count;
 
@@ -115,9 +110,11 @@ public static class HeidenhainKlartext
             string id = number.Success ? number.Value : name.Value;
             if (number.Success && int.TryParse(id, NumberStyles.None, c, out int n) && (program < 0 || n == 0))
                 return n;
-            return program < 0 ? Named(id, 5000) : Named($"{program}:{(number.Success ? "" : "\"")}{id}", ProgramLabels);
+            int own = program < 0 ? Named(id, 5000) : Named($"{program}:{(number.Success ? "" : "\"")}{id}", KlartextPrograms.FirstOwnLabel);
+            programs.LabelNames[own] = id;
+            return own;
         }
-        int ProgramLabel(int index) => Named($"PGM {index}", ProgramLabels);
+        int ProgramLabel(int index) => programs.ProgramLabel(index);
 
         // The label of a contour's subprogram, in this program or in another one; null and the reason when it is not there.
         int? ContourSourceLabel(Match m, ref LocalText? why)
@@ -183,16 +180,13 @@ public static class HeidenhainKlartext
                 {
                     string here = Regex.IsMatch(rest, @"\bINCH\s*$", Options) ? "G70" : "G71";
                     if (program >= 0 && here != unit)
-                        why = $"{programs.Programs[program].FileName} is in {(here == "G70" ? (LocalText)"inches" : "mm")}, the program that uses it is not: it is read in the units of that one.";
+                        notSimulated[programs.Programs[program].UsedBy] = $"{programs.Programs[program].FileName} is in {(here == "G70" ? (LocalText)"inches" : "mm")}, the program that uses it is not: it is read in the units of that one.";
                     if (program < 0)
                         unit = here;
-                    else
-                        notes.ProgramStarts.Add(i);
                     iso = program < 0 ? $"%PGM {here} *" : $"G98 L{ProgramLabel(program).ToString(c)}";
                     break;
                 }
                 case "END PGM" when program >= 0:
-                    notes.ProgramEnds.Add(i);
                     iso = "";
                     break;
                 case "END PGM":
@@ -291,6 +285,14 @@ public static class HeidenhainKlartext
                 case "CALL PGM":
                     if (programs.Find(rest, out why) is int called)
                         iso = $"L{ProgramLabel(called).ToString(c)},0";
+                    break;
+                case "SEL PGM":
+                    programs.Selected[i] = programs.Find(rest, out why) is int chosen ? ProgramLabel(chosen) : null;
+                    iso = "";
+                    break;
+                case "CALL SELECTED PGM":
+                    programs.CallsSelected.Add(i);
+                    iso = "";
                     break;
                 case "SEL CONTOUR":
                 {
@@ -613,8 +615,11 @@ public static class HeidenhainKlartext
             var single = Regex.Match(rest, @"(I?)(?:ROT|SCL|DWELL|DW\.?\s*TIME|V\.?\s*ZEIT)\s*(" + Value + ")", Options);
             switch (cycle)
             {
-                case 7 or 8 or 9 or 10 or 11 or 19 when heading:
+                case 7 or 8 or 9 or 10 or 11 or 12 or 19 when heading:
                     return "";
+                case 12:
+                    // A program as a cycle: runs at the cycle calls (M99, CYCL CALL).
+                    return "G39" + (programs.Find(Regex.Replace(rest, @"^\s*PGM\s", "", Options), out why) is int asCycle ? $" L{ProgramLabel(asCycle).ToString(c)}" : "");
                 case 7:
                     if (axes.Count == 0)
                     {

@@ -28,7 +28,7 @@ Order: 3-axis milling first, then wire EDM in 2 and 4 axes, then turning. Small 
   ✅ LinuxCNC: O-codes, named parameters, splines.
   ✅ Heidenhain point patterns and point tables.
   ✅ Tilted planes (3+2): Heidenhain PLANE and cycle 19, Fanuc G68.2; the stock is cut from the tilted side.
-- ✅ 4 axes on Haas and Fanuc: a rotary table on A, indexed or turning while it cuts; a block or a bar is cut from all sides, and the tools are checked against the chuck of the table. Still to do: cylindrical mapping (Haas G107, Fanuc G07.1 on a mill), B and C, a tailstock beside the table.
+- ✅ 4 axes on Haas and Fanuc: a rotary table on A, indexed or turning while it cuts; a block or a bar is cut from all sides, and the tools are checked against the chuck of the table. Still to do: cylindrical interpolation on Fanuc mills (G07.1; Haas G107 is there), B and C, a tailstock beside the table.
 
 ## F2 – 3D view
 

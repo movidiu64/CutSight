@@ -152,7 +152,7 @@ public sealed partial class Interpreter
     // G-codes that are understood and need nothing else here (code × 10).
     private static readonly HashSet<int> AcceptedCodes =
     [
-        170, 180, 190, 200, 210, 400, 410, 420, 430, 440, 490, 540, 550, 560, 570, 580, 590, 541,
+        1070, 170, 180, 190, 200, 210, 400, 410, 420, 430, 440, 490, 540, 550, 560, 570, 580, 590, 541,
         610, 611, 640, 800, 900, 910, 901, 911, 940, 980, 990, 40, 100, 280, 300, 530, 920, 150, 160,
         500, 510, 520, 680, 690, 650, 660, 670, 950, 620, 630, 921,
         41, 50, 51, 54, 80, 90, 110, 220, 230, 250, 260, 270, 290, 310, 318, 1030, 1870, 930, 1540, 531, 544, 682, 2800, 2810,
@@ -254,7 +254,11 @@ public sealed partial class Interpreter
             state.Info(0, machineControl ? (LocalText)$"Read as {control}, the control of {controlOf!.Name}." : $"Read as {control}.");
         }
         state.ArcCenterAbsolute = _dialect.ArcCentersAbsolute;
+        if (_dialect.HeidenhainCycles && klartext is null)
+            programsUsed = HeidenhainIsoPrograms.Read(ref lines, _options.NamedSubprogramSource); // before the reader takes the names out
         _heidenhain = _dialect.HeidenhainCycles ? HeidenhainIsoReader.Read(lines) : null;
+        if (_heidenhain is not null && programsUsed is { Notes.Count: > 0 })
+            _heidenhain = _heidenhain.With(programsUsed.Notes);
         if (_heidenhain is not null && klartext is not null)
             _heidenhain = _heidenhain.With(klartext);
         bool verticalHead = _dialect.PhilipsCycles && PhilipsVerticalHead.Detect(lines);
@@ -430,7 +434,8 @@ public sealed partial class Interpreter
         if (philips is not null)
             pc = philips.Main.Start;
         // The lines of other Klartext programs are shown on the line that called them, or on the first that names them.
-        bool IsProgram(int at) => klartext?.ProgramStarts.Contains(at) == true;
+        bool IsProgram(int at) => programsUsed?.IsStart(at) == true;
+        int? selectedProgram = null; // %:PGM: / SEL PGM
         int foreignMoves = 0, foreignMessages = 0;
         void ShowOnOwnLines(int? callLine)
         {
@@ -516,7 +521,16 @@ public sealed partial class Interpreter
             Execute(blocks[pc], state);
             if (state.LabelEnd && calls.Count > 0 && !calls.Peek().IsProgram)
                 state.Return = true; // G98 L0 ends a label subprogram; in a program's own flow it is passed
-            if (klartext is not null && pc >= mainEnd)
+            if (programsUsed?.Selected.TryGetValue(line, out int? selected) == true)
+                selectedProgram = selected;
+            if (programsUsed?.CallsSelected.Contains(line) == true)
+            {
+                if (selectedProgram is int chosenProgram)
+                    state.LabelCall = (chosenProgram, 0);
+                else
+                    state.Error(line, "The selected program is called, but none is selected before it (or it is not there): the call is left out.");
+            }
+            if (programsUsed is not null && pc >= mainEnd)
             {
                 if (state.Ended && calls.Any(c => c.IsProgram))
                 {
@@ -529,7 +543,7 @@ public sealed partial class Interpreter
                     }
                     state.Return = true;
                 }
-                state.Return |= klartext.ProgramEnds.Contains(line) && calls.Count > 0;
+                state.Return |= programsUsed.IsEnd(line) && calls.Count > 0;
             }
 
             if (state.Lathe?.Figure is { } figure)
@@ -595,7 +609,8 @@ public sealed partial class Interpreter
                 // Heidenhain: a label above is a section to repeat; one further on, a subprogram.
                 if (_heidenhain?.Labels.TryGetValue(labelCall.Label, out int at) != true)
                 {
-                    state.Error(line, $"L{labelCall.Label}: there is no label G98 L{labelCall.Label} in this program; the call is skipped.");
+                    string label = programsUsed?.LabelNames.GetValueOrDefault(labelCall.Label) ?? labelCall.Label.ToString(CultureInfo.InvariantCulture);
+                    state.Error(line, $"L{label}: there is no label G98 L{label} in this program; the call is skipped.");
                     pc++;
                 }
                 else if (at < pc && labelCall.Repeats > 0)
@@ -794,6 +809,7 @@ public sealed partial class Interpreter
                 Start = m.Start + shift,
                 End = m.End + shift,
                 Center = m.IsArc ? m.Center + shift : m.Center,
+                Turn = m.Turn is { Wrap: { } wrap } ? m.Turn with { Wrap = wrap with { Y = wrap.Y + shift.Y } } : m.Turn,
                 Other = m.Other is { } o ? o with { Start = o.Start + shift, End = o.End + shift, Center = o.Center + shift } : null,
             };
         }
@@ -845,6 +861,7 @@ public sealed partial class Interpreter
                 state.Moves[i] = programmed[i];
             workPlaces = workPlaces.Where(w => !zeros.ContainsKey(w.Key)).Concat(zeros.Where(z => z.Key != 54).Select(z => KeyValuePair.Create(z.Key, new Vec3(0, 0, z.Value)))).ToDictionary();
         }
+        CheckMapping(state);
         toolCentre = PlaceRotary(toolCentre, state);
         var machine = state.IsWire ? _options.WireEdmMachine : _dialect.Turning ? _options.TurningMachine : _options.MillingMachine;
         double rapid = machine?.Rapid ?? _options.RapidFeedRate;
@@ -1242,6 +1259,7 @@ public sealed partial class Interpreter
         int boltPattern = 0;
         int longer = 0; // G45–G48
         int circularPocket = 0;
+        bool engraving = _dialect.HaasRules != false && FanucOrHaas(s) && gCodes.Contains(470); // its D is the smoothness, not an offset
         bool generalPocket = false;
 
         // Order of execution follows Fanuc: settings first, then motion, then program end.
@@ -1304,6 +1322,8 @@ public sealed partial class Interpreter
                     s.Motion = MotionLinear;
                     s.Threading = true; // F is the lead
                     s.EndCycle();
+                    break;
+                case 470 when engraving:
                     break;
                 case 450 or 460 or 470 or 480 when _dialect.HaasRules == false || (g != 470 && FanucOrHaas(s)):
                     longer = g;
@@ -1420,7 +1440,7 @@ public sealed partial class Interpreter
             s.Spindle = sw.Value;
         if (words.TryGetValue('T', out var t) && !s.IsWire) // on a wire machine T84, T91… are machine functions
             s.PendingTool = (int)Math.Round(t.Value);
-        if (words.TryGetValue('D', out var d) && !gCodes.Contains(100))
+        if (words.TryGetValue('D', out var d) && !gCodes.Contains(100) && !engraving)
             s.ActiveD = (int)Math.Round(d.Value);
         if (words.TryGetValue('H', out var lengthWord) && !gCodes.Contains(100))
             s.LengthRegister = (int)Math.Round(lengthWord.Value);
@@ -1565,6 +1585,11 @@ public sealed partial class Interpreter
         else if (boltPattern != 0)
         {
             BoltPattern(boltPattern, words, line, s);
+            hasAxes = cycleBlock = false;
+        }
+        else if (engraving)
+        {
+            Engrave(block.Comment, words, w => Length(w, s), line, s);
             hasAxes = cycleBlock = false;
         }
         else if (circularPocket != 0)
@@ -2055,7 +2080,14 @@ public sealed partial class Interpreter
             words.Remove('T'); // G51 T…: the next tool, prepared; no scaling here
         gCodes.Remove(360); // G36: spindle orientation
         gCodes.Remove(380); // G38: program stop
-        foreach (var (g, what) in new (int, LocalText)[] { (390, "program as a cycle"), (550, "touch probe cycle") })
+        if (gCodes.Remove(390))
+        {
+            // A program as a cycle: it runs at the cycle calls. Its label comes from HeidenhainIsoPrograms.
+            s.HeidenhainCycle = ProgramCycle;
+            s.CycleProgram = words.Remove('L', out var asCycle) ? (int)Math.Round(asCycle.Value) : null;
+            skip = true;
+        }
+        foreach (var (g, what) in new (int, LocalText)[] { (550, "touch probe cycle") })
         {
             if (gCodes.Remove(g))
             {
@@ -2242,6 +2274,9 @@ public sealed partial class Interpreter
         return skip;
     }
 
+    /// <summary>G39 / cycle 12: another program is run at each cycle call.</summary>
+    private const int ProgramCycle = 12;
+
     /// <summary>Runs the last defined Heidenhain cycle at the current X / Y.</summary>
     private void HeidenhainDrill(int line, State s)
     {
@@ -2256,6 +2291,19 @@ public sealed partial class Interpreter
         if (IsContourCycle(cycle))
         {
             StartContourCycle(cycle, line, s);
+            return;
+        }
+        if (cycle == ProgramCycle)
+        {
+            if (s.ModalCycleCall)
+            {
+                s.ModalCycleCall = false;
+                s.Warning(line, "M89 with a program as a cycle (G39 / cycle 12): only this call is simulated, not one after each block that follows.");
+            }
+            if (s.CycleProgram is int program)
+                s.LabelCall = (program, 0);
+            else
+                s.WarnOnce($"hh-no-program-{line}", line, "This cycle call runs a program that is not read here: it is left out.");
             return;
         }
         if (cycle is 1 or 17)
@@ -3970,6 +4018,9 @@ public sealed partial class Interpreter
         public HashSet<int> HhCycleGiven { get; } = [];
         public int? HeidenhainCycle { get; set; }
 
+        /// <summary>The label of the program that G39 / cycle 12 runs at a cycle call; null when it is not there.</summary>
+        public int? CycleProgram { get; set; }
+
         /// <summary>Heidenhain pole / circle centre (CC), program coordinates, mm.</summary>
         public (double X, double Y)? HhPole { get; set; }
 
@@ -4311,6 +4362,11 @@ public sealed partial class Interpreter
         }
 
         /// <summary>#n = value. False when the program stops (#3000 alarm).</summary>
+        /// <summary>One of the variables that stay in the control when the program ends (#500 – #999); null when the program has not set it.</summary>
+        public double? KeptVariable(int number) => _common.GetValueOrDefault(number);
+
+        public void SetKeptVariable(int number, double value) => _common[number] = value;
+
         public bool Assign(AssignStatement a, int line)
         {
             int n = (int)Math.Round(a.Target.Index.Eval(this) ?? 0);

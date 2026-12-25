@@ -26,8 +26,8 @@ public class ProgramCheckTests
         Assert.Equal(DiagnosticKind.Assumption, Diagnostic.KindOf("G68 without R: the machine takes the angle from a parameter; 0° is used."));
         Assert.Equal(DiagnosticKind.General, Diagnostic.KindOf("Unknown G-code G133."));
 
-        var tp = Interpreter.Run("G47 P0 X10 I45 J5 F100\nG133 X20");
-        Assert.Contains(tp.Diagnostics, d => d.Kind == DiagnosticKind.NotSimulated && d.Message.Contains("G47"));
+        var tp = Interpreter.Run("G141 X10 D1 F100\nG133 X20");
+        Assert.Contains(tp.Diagnostics, d => d.Kind == DiagnosticKind.NotSimulated && d.Message.Contains("G141"));
         Assert.Contains(tp.Diagnostics, d => d.Kind == DiagnosticKind.NotSimulated && d.Message.Contains("G133"));
     }
 
@@ -110,7 +110,7 @@ public class ProgramCheckTests
     [Fact]
     public void Report_counts_the_interpreters_messages_by_kind()
     {
-        var (tp, report) = Check("G47 P0 X10 I45 J5 F100", "G133 X20");
+        var (tp, report) = Check("G141 X10 D1 F100", "G133 X20");
         Assert.Equal(tp.Diagnostics.Count(d => d.Kind == DiagnosticKind.NotSimulated), report.MessagesByKind[DiagnosticKind.NotSimulated]);
         Assert.True(report.All.Count >= tp.Diagnostics.Count);
     }

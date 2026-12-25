@@ -44,7 +44,7 @@ Klartext: HEIDENHAIN TNC 640 User's Manual, HEIDENHAIN Conversational Programmin
 | G36 | Spindle orientation | Accepted | ✅ |
 | G37 | Contour (cycle 14): the labels of up to 12 subcontours, P01 … (Cycle Programming 3/2014, 7.2–7.3) | Simulated: pockets and islands from the direction and RL / RR; pockets are put together, islands taken out; where the first pocket starts inside the second only what they have in common is machined | ✅ |
 | G38 | Program stop | Accepted | ✅ |
-| G39 | Program as a cycle (PGM CALL) | Left out with a message | ❌ |
+| G39 | Program as a cycle (PGM CALL, cycle 12), run at each cycle call | Simulated with G79 and M99 for ISO files next to the program; M89 runs it once, with a message; at the points of a pattern left out with a message | ✅ |
 | G40 / G41 / G42 | Radius compensation off / left / right (p. 128–130) | Simulated (G17); outside corners as arcs | ✅ |
 | G43 / G44 | Paraxial compensation, longer / shorter path for G07 | Left out | ❌ |
 | G51 | Prepare the next tool (T) | Left out (no scaling, as on Fanuc) | ✅ |
@@ -122,7 +122,8 @@ Klartext: HEIDENHAIN TNC 640 User's Manual, HEIDENHAIN Conversational Programmin
 | CYCL DEF 19, PLANE | Tilted working plane (9/2016 manual, 12.2, p. 459–482): SPATIAL, EULER, VECTOR, POINTS, RELATIV, AXIAL, RESET, with MB | Simulated: moves, arcs, compensation, cycles, datum shifts and patterns in the tilted plane are drawn on the part, with the tool tilted. The stock is cut from the tilted side and collisions are checked; the tool is taken to stand no lower after the turn than before it. PROJECTED and incremental AXIAL angles are left out with a message; the turning of the axes themselves (TURN, MOVE) is not drawn. AXIAL with several axes supposes the C axis nearest to the workpiece (not checked against the manual) | ⚠️ |
 | PATTERN DEF, CYCL CALL PAT | Points for the cycle before (3/2014 cycles manual, 2.3, p. 60–66): POS, ROW, PAT, FRAME, CIRC, PITCHCIRC | Simulated, also for the SL cycles 21–24. Not checked against the manual: the order of the points of PAT (to and fro) and FRAME (round the edge), and PITCHCIRC with an end angle | ✅ |
 | SEL PATTERN | Point table .PNT next to the program (3/2014 cycles manual, 2.4, p. 67–69), points hidden with FADE | Simulated | ✅ |
-| CALL SELECTED PGM | A program selected before | Left out with a message | ❌ |
+| SEL PGM, CALL SELECTED PGM | A program selected before, called later (p. 318 of the 9/2016 ISO manual: %:PGM: and %<>%) | Simulated as CALL PGM; a call with nothing selected is an error | ✅ |
+| CYCL DEF 12 | PGM CALL: another program run at each cycle call | Simulated with CYCL CALL and M99; M89 runs it once, with a message | ✅ |
 | FN 0–13, Q = formula | As D00–D13 below; jumps also to label names | Simulated | ✅ |
 
 ## M functions
@@ -165,7 +166,7 @@ Klartext: HEIDENHAIN TNC 640 User's Manual, HEIDENHAIN Conversational Programmin
 | D05 | Square root | Simulated | ✅ |
 | D06 / D07 | Sine / cosine (degrees) | Simulated | ✅ |
 | D08 | √(P01² + P02²) | Simulated | ✅ |
-| D09–D12 | If =, ≠, >, < jump to label P03 | Simulated (label numbers; label names not yet) | ✅ |
+| D09–D12 | If =, ≠, >, < jump to label P03 | Simulated (label numbers and names) | ✅ |
 | D13 | Angle from P01 (opposite) and P02 (adjacent), 0–360° | Simulated | ✅ |
 | D14 | Error message, stops the run | Left out | ❌ |
 | D16, D18–D38 | Output, system data, PLC, tables | Left out | ❌ |
@@ -178,4 +179,4 @@ Klartext: HEIDENHAIN TNC 640 User's Manual, HEIDENHAIN Conversational Programmin
 |---|---|---|---|
 | Subprogram | After M2 / M30, `G98 L n` … `G98 L0`, called with `L n,0` (p. 237) | Simulated | ✅ |
 | Section repeat | `G98 L n` … `L n,m`: runs m + 1 times (p. 239) | Simulated | ✅ |
-| Program call | `%name` (.I), runs to its end and returns (p. 241–245) | Left out | ❌ |
+| Program call | `%name` (.I), or `%:PGM:` name and `%<>%`: runs from where the tool is and returns; Q parameters and coordinate changes stay in force (p. 317–318 of the 9/2016 manual) | Simulated for ISO files next to the program; its moves are shown on the line of the call. A Klartext file (.H) is left out with a message | ✅ |
