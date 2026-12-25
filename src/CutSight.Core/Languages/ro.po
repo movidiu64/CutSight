@@ -5954,6 +5954,9 @@ msgstr "Conturul sculei nu s-a putut citi din model."
 msgid "Which end is the tip does not follow from the model: turn it over if it is the other one."
 msgstr "Din model nu reiese care capăt este vârful: întoarce scula dacă este celălalt."
 
+msgid "The grooves of the model go on to {0:0.#} mm. It is taken to cut up to {1:0.#} mm, where its widest part ends. Type the flute length if it is another one."
+msgstr "Canalele din model merg până la {0:0.#} mm. Se consideră că taie până la {1:0.#} mm, unde se termină partea cea mai lată. Scrie lungimea tăișului dacă este alta."
+
 msgid "The flutes cannot be told in the model, so it is taken to cut up to the end of its widest part. Type the flute length if it is another one."
 msgstr "Tăișul nu se distinge în model, deci se consideră că taie până la capătul părții celei mai late. Scrie lungimea tăișului dacă este alta."
 

@@ -67,10 +67,10 @@ public sealed class ToolForm : IEquatable<ToolForm>
     {
         if (step.Radius == 0)
             yield break;
-        // The centre is beside the middle of the straight line from one end to the other.
-        double r0 = step.Diameter / 2, r1 = step.UpperDiameter / 2, round = Math.Abs(step.Radius), dr = r1 - r0, dz = step.Length, chord = Math.Sqrt(dr * dr + dz * dz);
-        double off = Math.Sqrt(Math.Max(0, round * round - chord * chord / 4)), side = Math.Sign(step.Radius);
-        double centreR = (r0 + r1) / 2 - side * off * dz / chord, centreZ = dz / 2 + side * off * dr / chord;
+        double r0 = step.Diameter / 2, r1 = step.UpperDiameter / 2, round = Math.Abs(step.Radius), dz = step.Length, side = Math.Sign(step.Radius);
+        var (centreR, centreZ) = CentreOf(step);
+        if (side > 0 && Math.Abs(centreR) < 0.005)
+            centreR = 0; // a ball: its ends are rounded numbers, its width is twice its radius
         double from = Math.Atan2(0 - centreZ, (r0 - centreR) * side), to = Math.Atan2(dz - centreZ, (r1 - centreR) * side);
         int pieces = (int)Math.Clamp(Math.Ceiling((to - from) / (2 * Math.Acos(Math.Max(0, 1 - Chord / round)))), 2, 90);
         var angles = Enumerable.Range(1, pieces - 1).Select(i => from + (to - from) * i / pieces);
@@ -80,6 +80,14 @@ public sealed class ToolForm : IEquatable<ToolForm>
             var (sin, cos) = Math.SinCos(angle);
             yield return (Math.Clamp(centreZ + round * sin, 0, dz), Math.Max(0, centreR + side * round * cos));
         }
+    }
+
+    /// <summary>The centre of a round side, beside the middle of the straight line from one end to the other: its distance from the axis, and its height over the lower end.</summary>
+    internal static (double R, double Z) CentreOf(FormStep step)
+    {
+        double r0 = step.Diameter / 2, r1 = step.UpperDiameter / 2, dr = r1 - r0, dz = step.Length, chord = Math.Sqrt(dr * dr + dz * dz);
+        double off = Math.Sqrt(Math.Max(0, step.Radius * step.Radius - chord * chord / 4)), side = Math.Sign(step.Radius);
+        return ((r0 + r1) / 2 - side * off * dz / chord, dz / 2 + side * off * dr / chord);
     }
 
     /// <summary>One of these steps, from the tip up; null when a size cannot be right.</summary>
@@ -152,10 +160,10 @@ public sealed class ToolForm : IEquatable<ToolForm>
 
     internal double WidestBetween(double from, double to) => Between(from, to).Select(s => Math.Max(s.RadiusBottom, s.RadiusTop)).DefaultIfEmpty(RadiusAt(from)).Max();
 
-    /// <summary>What cuts when nobody says it: from the tip up to the end of the widest part under the holder.</summary>
-    internal double UsualFlutes(double stickOut)
+    /// <summary>What cuts when nobody says it: from the tip up to the end of the widest part under a height.</summary>
+    internal double UsualFlutes(double below)
     {
-        var under = Between(0, stickOut);
+        var under = Between(0, below);
         double widest = under.Max(s => Math.Max(s.RadiusBottom, s.RadiusTop));
         int last = 0;
         while (Math.Max(under[last].RadiusBottom, under[last].RadiusTop) <= widest - 1e-3)
