@@ -3389,6 +3389,9 @@ msgstr "G83 (gaură adâncă): primul pas K, fiecare următor mai mic cu I, pân
 msgid "G98 (graphics window) is left out."
 msgstr "G98 (fereastra grafică) se ignoră."
 
+msgid "G74 (rapid to a position related to the reference point): the reference point of the machine is not known. The tool is drawn going up clear of the part; X and Y are left out."
+msgstr "G74 (rapid la o poziție față de punctul de referință): punctul de referință al mașinii nu este cunoscut. Scula este desenată urcând deasupra piesei; X și Y se ignoră."
+
 msgid "G74 (rapid to a position related to the reference point) is not simulated, the machine's reference point is not known: the block is left out."
 msgstr "G74 (rapid la o poziție față de punctul de referință) nu se simulează, punctul de referință al mașinii nu este cunoscut: blocul se ignoră."
 
@@ -4301,9 +4304,6 @@ msgid "The blocks of a Klartext program always have numbers."
 msgstr "Blocurile unui program Klartext au mereu numere."
 
 # ---- Rotary.cs
-
-msgid "A with G52 or G92 is not simulated: the zero of the table stays where it was."
-msgstr "A cu G52 sau G92 nu se simulează: zeroul mesei rămâne unde era."
 
 msgid "A while G107 lays Y round the cylinder: the axis turns with Y already; this A is left out."
 msgstr "A în timp ce G107 înfășoară Y pe cilindru: axa se rotește deja cu Y; acest A se ignoră."
@@ -10267,8 +10267,11 @@ msgstr "Oglindire (X-1 Y-1 Z-1) și scalare (A4=) față de originea programului
 msgid "simulated; A4= from 10 on is read as a percentage, the tool axis is not scaled"
 msgstr "simulat; A4= de la 10 în sus se citește ca procent, axa sculei nu se scalează"
 
-msgid "Rapid to a position related to the reference point R"
-msgstr "Rapid la o poziție față de punctul de referință R"
+msgid "Rapid to a position related to the reference point R, the datums left out for this block"
+msgstr "Rapid la o poziție față de punctul de referință R, fără originile piesei în acest bloc"
+
+msgid "Z as a move home, X / Y left out, with a message"
+msgstr "Z ca o deplasare acasă, X / Y se ignoră, cu un mesaj"
 
 msgid "Cycle on a circle: centre, R, I first angle, J how many, K last angle; counter-clockwise; pockets turned from the radius by B1="
 msgstr "Ciclu pe un cerc: centru, R, I primul unghi, J câte, K ultimul unghi; în sens antiorar; buzunare rotite față de rază cu B1="

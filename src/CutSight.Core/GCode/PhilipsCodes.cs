@@ -321,7 +321,13 @@ public sealed partial class Interpreter
         }
         if (gCodes.Remove(740))
         {
-            s.WarnOnce("ph-740", line, "G74 (rapid to a position related to the reference point) is not simulated, the machine's reference point is not known: the block is left out.");
+            // Like machine coordinates elsewhere: the head goes up and clear, where the table is then is not known.
+            bool head = s.Plane == Plane.XY && words.ContainsKey('Z');
+            if (head)
+                GoHomeZ(line, s);
+            s.WarnOnce(head ? "ph-740-z" : "ph-740", line, head
+                ? "G74 (rapid to a position related to the reference point): the reference point of the machine is not known. The tool is drawn going up clear of the part; X and Y are left out."
+                : (LocalText)"G74 (rapid to a position related to the reference point) is not simulated, the machine's reference point is not known: the block is left out.");
             skip = true;
         }
         if (gCodes.Remove(110))

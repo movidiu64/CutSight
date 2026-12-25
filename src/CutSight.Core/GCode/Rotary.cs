@@ -24,7 +24,11 @@ public sealed partial class Interpreter
         public Dictionary<int, double> Work { get; } = [];
 
         /// <summary>From the zero of G54 to that of another work offset; its own offset does not count, as everything is drawn from it.</summary>
-        public double ZeroOf(int code) => Work.TryGetValue(code, out double a) ? a - Work.GetValueOrDefault(54) : 0;
+        public double ZeroOf(int code) => (Work.TryGetValue(code, out double a) ? a - Work.GetValueOrDefault(54) : 0) + LocalShift + G92Shift;
+
+        /// <summary>G52 A, and what G92 A shifts, for all work offsets.</summary>
+        public double LocalShift { get; set; }
+        public double G92Shift { get; set; }
 
         public bool Turns => Math.Abs(Target - A) > 1e-9;
 
@@ -83,9 +87,17 @@ public sealed partial class Interpreter
         var rotary = s.Rotary ?? s.StartRotary(_dialect.HaasRules == true);
         if (gCodes.Contains(100) || gCodes.Contains(280) || gCodes.Contains(300) || gCodes.Contains(530) || gCodes.Contains(1070))
             return false;
-        if (gCodes.Contains(520) || gCodes.Contains(920))
+        if (gCodes.Contains(520) && rotary.Wrap is null)
         {
-            s.WarnOnce("rotary-shift", line, "A with G52 or G92 is not simulated: the zero of the table stays where it was.");
+            rotary.LocalShift = Angle(word);
+            return false;
+        }
+        if (gCodes.Contains(920) && rotary.Wrap is null)
+        {
+            // The table stays where it is and gets this angle; on Haas a G92 ends the G52 of its axes (2025 manual, p. 385).
+            if (_dialect.HaasRules == true)
+                rotary.LocalShift = 0;
+            rotary.G92Shift += rotary.A - Angle(word) - rotary.ZeroOf(s.WorkCode);
             return false;
         }
         if (rotary.Wrap is not null)

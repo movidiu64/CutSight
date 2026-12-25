@@ -1634,6 +1634,8 @@ public sealed partial class Interpreter
         else if (gCodes.Contains(921))
         {
             s.G92Shift = Vec3.Zero;
+            if (s.Rotary is { } table)
+                table.G92Shift = 0;
             s.UpdateShift();
             hasAxes = cycleBlock = false;
         }

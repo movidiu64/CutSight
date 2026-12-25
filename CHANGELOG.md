@@ -18,6 +18,8 @@ a new major version may need changes on your side, minor versions add features, 
 - **Heidenhain cycles**: face milling G232 and G233 (all strategies, side walls), single-lip deep-hole drilling G241, back boring G204 and the data G270 of the contour train. G203 and G205 now have their chip breaks, smaller pecks and deepened start; before, they were drawn as plain pecking.
 - **Heidenhain Q395 = 1** (the depth is that of the full diameter): G200, G203 and G205 go deeper by the point of the drill. Before, the hole was drawn less deep without a word.
 - Heidenhain M97, M98 and M120 LA in cutter compensation: small steps, open corners and places where the tool does not fit are drawn as on the control, no longer as an error.
+- G52 and G92 with A shift the zero of a rotary table (Haas, Fanuc). G92.1 takes the shift off.
+- Philips G74 with Z is drawn as the tool going up clear of the part; before, it stayed where it was.
 - Heidenhain Q parameters that the control sets: Q108 (tool radius), Q109, Q110 and Q113 have their values; they were read as 0 without a word, so a path made with the tool radius was too close to the part. A Q that nothing gives a value gets a warning.
 - **Philips G41 / G42 start and end as on the control**: at the point where the offsets of both moves meet, also when G40 stands in a block with a move; the first move may be an arc. Until now the tool started and ended at right angles to the contour, up to a tool radius beside the real place.
 - New messages: a tool change with the tool still down (Fanuc), blocks with `/`, I, J, K or R in a straight move (a G02 or G03 may be missing), G96 on a mill.
