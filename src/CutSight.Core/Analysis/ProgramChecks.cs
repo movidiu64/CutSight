@@ -1,4 +1,5 @@
 using CutSight.Core.GCode;
+using CutSight.Core.Geometry;
 using CutSight.Core.Machines;
 using CutSight.Core.Machining;
 using CutSight.Core.Toolpaths;
@@ -212,7 +213,12 @@ public static class ProgramChecks
 
     private static Finding Rapids(StockRun run, CheckInput input) =>
         Hits(run, CollisionKind.Rapid) ?? IfEachAxis(run, CollisionKind.Rapid)
+            ?? (Turning(run.Toolpath) is { Count: > 0 } turning ? new(CheckState.Limited, "no contact, but how the axes run while a rapid turns the table too is not known", turning) : null as Finding?)
             ?? Estimated(input, HasOtherRapids(run.Toolpath) ? "no contact, in a straight line or with each axis at its own speed" : "no contact");
+
+    /// <summary>The rapids that go somewhere and turn the table meanwhile, on a machine that does not say how its axes run.</summary>
+    private static List<int> Turning(Toolpath toolpath) => toolpath.Rapids != RapidShape.NotKnown ? [] :
+        [.. toolpath.Moves.Where(m => m is { IsRapid: true, NotCutting: false, Rotary: { Turns: true } table } && Vec3.Distance(table.OnMachine(m.Start, 0).Point, table.OnMachine(m.End, 1).Point) > 0.01).Select(m => m.Line).Distinct()];
 
     /// <summary>Contact only if the axes run each at its own speed, which is not known for this machine: a warning.</summary>
     private static Finding? IfEachAxis(StockRun run, CollisionKind kind) =>

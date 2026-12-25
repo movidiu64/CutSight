@@ -7,7 +7,9 @@ rs274 is LinuxCNC's interpreter without a machine. Build it in a clone of github
 repository: `cd src && ./autogen.sh && ./configure --with-realtime=uspace --disable-gui && make ../bin/rs274`.
 Its programs and their results are under its own license and stay out of this repository.
 
-Compared are the ends of all moves of the tool centre, centres, directions and turns of arcs, and feeds. Known to be
+Compared are the ends of all moves of the tool centre, centres, directions and turns of arcs, and feeds. With
+--control haas or fanuc CutSight reads the program as that control: for codes that mean the same there, also with a rotary table on
+A, whose moves are compared as the machine makes them. tools/linuxcnc_random.py makes programs for all of this. Known to be
 different and left out: the height before the first Z, the way up that CutSight draws at a tool change, and moves of no length.
 The exit code is 1 when a program differs.
 """
@@ -25,14 +27,15 @@ ROOT = Path(__file__).resolve().parent.parent
 PLANE = {"XY": (0, 1, 2), "YZ": (1, 2, 0), "XZ": (2, 0, 1), "ZX": (2, 0, 1)}  # first and second axis, and the one across
 
 # Its page on G-codes gives 0.254 mm for the pecks, that on the INI file 1 mm: CutSight has the first.
-SETTINGS = "[RS274NGC]\nG73_PECK_CLEARANCE = 0.254\nG83_PECK_CLEARANCE = 0.254\n"
+# It takes the number in the units of the program.
+SETTINGS = "[RS274NGC]\nG73_PECK_CLEARANCE = {0}\nG83_PECK_CLEARANCE = {0}\n"
 
 
 def linuxcnc(rs274, program):
     """[(motion, end, centre in the plane, turns begun, feed)] in mm, and the errors."""
     env = dict(os.environ, LD_LIBRARY_PATH=str(Path(rs274).resolve().parent.parent / "lib"))
     with tempfile.NamedTemporaryFile("w", suffix=".ini") as ini:
-        ini.write(SETTINGS)
+        ini.write(SETTINGS.format(0.01 if re.search(r"^[^(;]*G\s*20(?![\d.])", program.read_text(errors="replace"), re.I | re.M) else 0.254))
         ini.flush()
         table = program.with_name("test.tbl")
         tools = ["-t", table.name] if table.exists() else []
@@ -43,13 +46,13 @@ def linuxcnc(rs274, program):
     moves = []
 
     def place(p):
-        """Program units and coordinates to those of G54, mm."""
+        """Program units and coordinates to those of G54, mm, and the angle of A."""
         x, y, z = (p[i] * unit + g92[i] for i in range(3))
         c, s = math.cos(math.radians(turn)), math.sin(math.radians(turn))
-        return (x * c - y * s + g5x[0], x * s + y * c + g5x[1], z + g5x[2])
+        return (x * c - y * s + g5x[0], x * s + y * c + g5x[1], z + g5x[2], p[3] if len(p) > 3 else 0.0)
 
     for line in run.stdout.splitlines():
-        m = re.match(r"\s*\d+\s+N\S*\s+(\w+)\((.*)\)\s*$", line)
+        m = re.match(r"\s*\d+\s+N[\d.]*\s*(\w+)\((.*)\)\s*$", line)
         if not m:
             continue
         name, text = m.groups()
@@ -78,28 +81,37 @@ def linuxcnc(rs274, program):
                 moves.append(("G1", back, None, 0, None))
         elif name == "ARC_FEED":
             a, b, across = PLANE[plane]
-            end, centre = [0.0] * 3, [0.0] * 3
-            end[a], end[b], end[across] = v[0], v[1], v[5]
+            end, centre = [0.0] * 4, [0.0] * 3
+            end[a], end[b], end[across], end[3] = v[0], v[1], v[5], v[6] if len(v) > 6 else 0.0
             centre[a], centre[b] = v[2], v[3]
             c = place(centre)
             moves.append(("G3" if v[4] > 0 else "G2", place(end), (c[a], c[b]), abs(int(v[4])), feed if perminute else None))
     return moves, run.stderr.replace("executing\n", "").strip()
 
 
-def cutsight(program, inspect):
+def on_machine(m, end):
+    """A place on the part, which stands still in CutSight, as the machine has it with the table turned; and the angle."""
+    x, y, z = m[end]
+    angle = m.get("startA" if end == "start" else "endA", 0)
+    c, s = math.cos(math.radians(angle)), math.sin(math.radians(angle))
+    return (x, y * c + z * s, z * c - y * s, angle)
+
+
+def cutsight(program, inspect, control):
     # A tool table of LinuxCNC next to the program, or the tool that rs274 has without one; diameters are in inches.
     table = program.with_name("test.tbl")
     text = table.read_text() if table.exists() else "T1 D0.125"
     radii = [word for tool, diameter in re.findall(r"^T(\d+).*?\bD([-\d.]+)", text, re.M)
              for word in ("--radius", f"{tool}={float(diameter) * 25.4 / 2}")]
-    run = subprocess.run([*inspect, str(program), *radii, "--control", "linuxcnc", "--json", "-"], capture_output=True, text=True, timeout=120)
+    run = subprocess.run([*inspect, str(program), *radii, "--control", control, "--json", "-"], capture_output=True, text=True, timeout=120)
     start = run.stdout.find("{")
     if start < 0:
         sys.exit(f"{program}: {run.stdout}{run.stderr}")
     data = json.loads(run.stdout[start:])
     source = program.read_text(errors="replace").splitlines()
     moves = []
-    path = data.get("centre", data["programmed"])
+    table = any("endA" in m for m in data["programmed"])
+    path = data["programmed"] if table else data.get("centre", data["programmed"])
     # Until the program gives a Z, CutSight has the tool up at home, LinuxCNC at 0.
     home = path[0]["start"][2] if path else 0
     for m in path:
@@ -110,6 +122,9 @@ def cutsight(program, inspect):
                 home = None
         text = re.sub(r"\(.*?\)|;.*", "", source[m["line"] - 1]) if m["line"] <= len(source) else ""
         if m["motion"] == "G0" and re.search(r"M\s*0*6(?!\d)", text, re.I) and not re.search(r"[XYZ]", text, re.I):
+            continue
+        if table:  # an arc on a turned part lies in no plane of the machine: only its end is compared
+            moves.append(("G1" if m["motion"] != "G0" else "G0", on_machine(m, "end"), None, 0, None, m["line"]))
             continue
         arc = "centre" in m
         a, b, across = PLANE[m["plane"]] if arc else (0, 1, 2)
@@ -124,21 +139,23 @@ def cutsight(program, inspect):
     return moves, [f"line {d['line']}: {d['text']}" for d in data["messages"] if d["severity"] == "Error"]
 
 
-def moving(moves):
-    """Without moves of no length."""
+def moving(moves, turns=True):
+    """Without moves of no length; whole turns of an arc stay when their centres are compared."""
     at, result = None, []
     for m in moves:
-        if m[2] is not None or at is None or math.dist(at, m[1]) > 2e-3:
+        if m[2] is not None and turns or at is None or math.dist(at, tuple(m[1]) + (0,) * (len(at) - len(m[1]))) > 2e-3:
             result.append(m)
         at = m[1]
     return result
 
 
 def differs(theirs, ours, tolerance):
-    if theirs[0] != ours[0]:
+    if theirs[0] != ours[0] and not (ours[4] is None and theirs[0] != "G0" and ours[0] != "G0"):
         return "motion"
-    if math.dist(theirs[1], ours[1]) > tolerance:
+    if math.dist(theirs[1][:3], ours[1][:3]) > tolerance:
         return "end"
+    if len(ours[1]) > 3:
+        return "angle" if abs(theirs[1][3] - ours[1][3]) > 0.002 else None
     if theirs[2] and math.dist(theirs[2], ours[2]) > tolerance:
         return "centre"
     if theirs[3] != ours[3]:
@@ -157,6 +174,8 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--rs274", required=True)
     parser.add_argument("--inspect", help="inspect, already built (default: dotnet run tools/inspect.cs)")
+    parser.add_argument("--control", default="linuxcnc", help="how CutSight reads the programs")
+    parser.add_argument("--quiet", action="store_true", help="only what differs")
     parser.add_argument("--tolerance", type=float, default=0.002, help="mm; LinuxCNC prints 4 digits, in inch too")
     parser.add_argument("programs", nargs="+", type=Path)
     args = parser.parse_args()
@@ -165,15 +184,20 @@ def main():
     for program in args.programs:
         program = program.resolve()
         theirs, stopped = linuxcnc(args.rs274, program)
-        ours, errors = cutsight(program, inspect)
-        theirs, ours = moving(theirs), moving(ours)
+        ours, errors = cutsight(program, inspect, args.control)
+        table = any(len(o[1]) > 3 for o in ours)
+        theirs, ours = moving(theirs, not table), moving(ours)
         wrong = next(((i, why) for i, (t, o) in enumerate(zip(theirs, ours)) if (why := differs(t, o, args.tolerance))), None)
         if wrong is None and len(theirs) != len(ours):
             wrong = (min(len(theirs), len(ours)), "number of moves")
-        if stopped or errors:
+        if wrong and stopped and wrong[0] == len(theirs) < len(ours):
+            print(f"stops {program.name}: the same {len(theirs)} moves, where LinuxCNC stops: {' / '.join(stopped.splitlines())}")
+            continue
+        if (stopped or errors) and not args.quiet:
             print(f"      {program.name}: LinuxCNC: {' / '.join(stopped.splitlines()) or 'no error'}; CutSight: {errors[0] if errors else 'no error'}")
         if wrong is None:
-            print(f"same  {program.name}: {len(theirs)} moves" if theirs else f"none  {program.name}: no moves in either")
+            if not args.quiet:
+                print(f"same  {program.name}: {len(theirs)} moves" if theirs else f"none  {program.name}: no moves in either")
             continue
         failed = 1
         i, why = wrong
