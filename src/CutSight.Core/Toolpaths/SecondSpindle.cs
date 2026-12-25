@@ -17,18 +17,43 @@ public sealed record SecondSide(double Zero, bool Mirrored)
     public double InProgram(double z) => Mirrored ? Zero - z : z - Zero;
 }
 
-/// <summary>Which chucks hold the part, from a move on.</summary>
+/// <summary>Which chucks hold the part, from a move on, and where they stand in the view.</summary>
 /// <param name="FromMove">The first move it holds for, in <see cref="Toolpath.Moves"/>.</param>
 /// <param name="Main">The chuck of the main spindle.</param>
 /// <param name="Second">That of the second spindle.</param>
-/// <param name="MainMoved">How far the main chuck has moved along the part since the start, mm: below 0 once the second spindle has pulled the bar out of it.</param>
+/// <param name="MainMoved">
+/// How far the main chuck, with the bar in it, stands from its first place, mm: below 0 once the second spindle has pulled the bar out of it, or while the
+/// view stays with the part in the second spindle.
+/// </param>
 /// <param name="CutAt">The part is taken away here, and what is left of this Z stays in the main spindle; null when nothing was cut off.</param>
-public sealed record SpindleStage(int FromMove, bool Main, bool Second, double MainMoved = 0, double? CutAt = null);
+public sealed record SpindleStage(int FromMove, bool Main, bool Second, double MainMoved = 0, double? CutAt = null)
+{
+    /// <summary>How far the second chuck stands from where it took the part, mm; once the part is taken, the part is there with it.</summary>
+    public double SecondMoved { get; init; }
+
+    /// <summary>Where the two were before. They go from there to their places along the first move of the stage, when that is one of theirs.</summary>
+    public double MainBefore { get; init; }
+    public double SecondBefore { get; init; }
+
+    /// <summary>The part has left the main spindle.</summary>
+    public bool Taken { get; init; }
+
+    /// <summary>The second side comes first in the program: of the main spindle nothing is known yet.</summary>
+    public bool NoMain { get; init; }
+}
 
 /// <summary>Lays the moves of the second side on the part.</summary>
 internal static class SecondSidePath
 {
     public static Vec3 OnPart(Vec3 p, SecondSide side) => p with { Z = side.OnPart(p.Z) };
+
+    /// <summary>A move as something sees it that stands away from its first place, and may go on while the move runs.</summary>
+    public static Move SeenFrom(Move move, double before, double after) => before == 0 && after == 0 ? move : move with
+    {
+        Start = move.Start with { Z = move.Start.Z - before },
+        End = move.End with { Z = move.End.Z - after },
+        Center = move.IsArc ? move.Center with { Z = move.Center.Z - before } : move.Center,
+    };
 
     public static Move Place(Move move, SecondSide side)
     {

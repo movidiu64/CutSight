@@ -47,7 +47,7 @@ or was checked in its manual, is listed.
 | G198 / G199 | The two spindles no longer turn together / turn together, before the part is cut off (p. 409) | Read; a cut-off in both chucks without it gets a warning | ✅ |
 | G200 | Index on the fly: the turret turns while the slides move, X Z and U W (p. 411) | Shown as a tool change where the tool stands, then the rapid to X and Z, with a message | ⚠️ |
 | G105 | Bar feeder (p. 391) | Left out with a message | ❌ |
-| B | The axis of the second spindle; B+ goes to the right (p. 257) | Read: it tells when the second spindle goes away with the part, or pulls the bar out of the open main chuck. The way itself is not drawn | ⚠️ |
+| B | The axis of the second spindle; B+ goes to the right (p. 257) | Simulated: its chuck comes to the part and goes away with it, or pulls the bar out of the open main chuck. B0 is taken for its home, with a message | ⚠️ |
 
 ## M codes and T
 

@@ -7,16 +7,20 @@ info         line 4 [Assumption]: From the CUTSIGHT comment: T5 80° insert, R0.
 info         line 5 [Assumption]: From the CUTSIGHT comment: G55 at X0 Y0 Z-79.5 mm.
 info         line 17 [Assumption]: M168 / M169 are read as the chuck of a second spindle, as on lathes of DN Solutions / Doosan: the codes for it are those of the builder of the machine.
 info         line 26 [General]: G55: from here on the program works on the second side, for the second spindle has the part. Its Z is read with Z+ into the part.
+info         line 24 [General]: The home of the second spindle is taken to be 0 of its axis: it goes 420 mm away with the part, and the tools are checked against it there.
 programmed:
     9 G0 (127, 0, 73) -> (27, 0, 0) S800 T1
    10 G1 (27, 0, 0) -> (23, 0, 0) F120 S800 f0.15 T1
    11 G1 (23, 0, 0) -> (23, 0, -60) F200 S800 f0.25 T1
    12 G1 (23, 0, -60) -> (26, 0, -60) F200 S800 f0.25 T1
    13 G0 (26, 0, -60) -> (127, 0, 73) S800 T1
+   16 G0 (127, 0, 73) -> (127, 0, 73) S800 T1 not cutting second spindle goes 420
    19 G0 (127, 0, 73) -> (127, 0, -83) S800 T3
    20 G0 (127, 0, -83) -> (27, 0, -83) S800 T3
    21 G1 (27, 0, -83) -> (-0.2, 0, -83) F64 S800 f0.08 T3
    22 G0 (-0.2, 0, -83) -> (27, 0, -83) S800 T3
+   23 G0 (27, 0, -83) -> (27, 0, -83) S800 T3 not cutting second spindle goes 40
+   24 G0 (27, 0, -83) -> (27, 0, -83) S800 T3 not cutting second spindle goes 380
    25 G0 (27, 0, -83) -> (127, 0, 73) S800 T3 not cutting
    26 G0 (127, 0, 73) -> (127, 0, -212.5) S900 T5 second side from Z-79.5 part moves
    29 G0 (127, 0, -212.5) -> (27, 0, -81.5) S900 T5 second side from Z-79.5

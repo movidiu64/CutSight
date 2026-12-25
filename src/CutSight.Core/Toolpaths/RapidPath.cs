@@ -70,7 +70,7 @@ public static class RapidPath
     {
         // A rotary table that stands still only turns the axes; how the slides run while it turns is not known.
         var table = move.Rotary is { Turns: false } ? move.Rotary : null;
-        if (!move.IsRapid || move.NotCutting || (move.Frame is not null && table is null) || move.Driven is not null || move.Rotary is { Turns: true })
+        if (!move.IsRapid || move.Carried || (move.NotCutting && move.Turning is null) || (move.Frame is not null && table is null) || move.Driven is not null || move.Rotary is { Turns: true })
             return null;
         var (start, end) = table is null ? (move.Start, move.End) : (table.OnMachine(move.Start, 0).Point, table.OnMachine(move.End, 1).Point);
         if (Corners(start, end, speeds) is not { } corners)

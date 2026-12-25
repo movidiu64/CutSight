@@ -63,6 +63,15 @@ public sealed partial class Interpreter
         /// <summary>Where the axis of the second spindle is; null: at home, or not known.</summary>
         public double? At { get; set; }
 
+        /// <summary>The furthest place it was at since its chuck opened: it comes from there when it closes. Home at the start.</summary>
+        public double Furthest { get; set; } = double.PositiveInfinity;
+
+        /// <summary>How far it has gone away with the part; infinite for its home, whose place no program gives.</summary>
+        public double Away { get; set; }
+
+        /// <summary>The last block with its axis, and how many moves there were by then.</summary>
+        public (int Line, int Moves) Axis { get; set; } = (-1, -1);
+
         /// <summary>How far it has pulled the bar out of the open main chuck since that opened, mm.</summary>
         public double Pulled { get; set; }
 
@@ -152,21 +161,23 @@ public sealed partial class Interpreter
             return;
         double at = Length(words[axis], s);
         words.Remove(axis);
+        two.Axis = (line, s.Moves.Count);
         if (!two.Holds)
         {
             two.At = home ? null : at;
+            two.Furthest = home ? double.PositiveInfinity : Math.Max(two.Furthest, at);
             return;
         }
-        if (home || two.HeldAt is not double held)
-        {
-            // As far as it goes: home, or a way that nobody knows.
-            if (home || two.At is not null)
-                MovedAway(double.PositiveInfinity, line, s);
-            two.At = home ? null : at;
+        // As far as it goes: home, or a way that nobody knows.
+        double? way = home ? double.PositiveInfinity : two.HeldAt is double held ? at - held : two.At is not null ? double.PositiveInfinity : null;
+        two.At = home ? null : at;
+        if (way is not double gone)
             return;
-        }
-        two.At = at;
-        MovedAway(at - held, line, s);
+        MovedAway(gone, line, s);
+        if (!two.Taken || two.Away == gone)
+            return;
+        two.Away = gone;
+        Slide(two, line, s, false, true);
     }
 
     /// <summary>The second spindle goes with the part in its chuck.</summary>
@@ -179,7 +190,11 @@ public sealed partial class Interpreter
         if (two.CutOff is not null || FindCutOff(two.HeldFrom, s) is not null)
             TakePart(line, s);
         else if (!two.MainHolds && double.IsFinite(way))
+        {
             two.Pulled = way;
+            if (!MainCutsAgain(line, two, s))
+                TakePart(line, s, whole: true); // nothing of the part is left in the main chuck
+        }
         else if (!two.MainHolds)
             TakePart(line, s);
         else if (way > 1) // less than that only pulls on the bar before the cut-off
@@ -201,11 +216,19 @@ public sealed partial class Interpreter
                     s.WarnOnce("second-stands", line, $"The second chuck closes on a bar that turns, but its own spindle stands: turn both alike first (M{(lathe.Haas ? 143 : codes.Turn)} / M{(lathe.Haas ? 144 : codes.Turn + 1)}), or stop them.");
                 if (!lathe.Haas)
                     s.InfoOnce("second-codes", line, $"M{codes.Close} / M{codes.Open} are read as the chuck of a second spindle, as on lathes of {codes.Name}: the codes for it are those of the builder of the machine.");
-                Stage(two, s, two.MainHolds && !two.Taken, true);
+                if (two.Taken)
+                {
+                    Stage(two, s, false, true);
+                    continue;
+                }
+                // It comes from where it was before, on the block of its axis when nothing moved since.
+                Slide(two, two.Axis.Moves == s.Moves.Count ? two.Axis.Line : line, s, two.MainHolds, true, from: two.Furthest - (two.At ?? 0));
+                two.HeldFrom = s.Moves.Count;
             }
             else if (m == codes.Open && two.Holds)
             {
                 two.Holds = false;
+                two.Furthest = two.At ?? double.PositiveInfinity;
                 Stage(two, s, !two.Taken, false);
             }
             else if (m == codes.MainOpen && two.MainHolds)
@@ -219,11 +242,6 @@ public sealed partial class Interpreter
                 two.MainHolds = true;
                 if (!two.Holds || two.Taken || two.Active)
                     continue;
-                if (two.Pulled > 1e-6 && !MainCutsAgain(line, two, s))
-                {
-                    TakePart(line, s, whole: true); // nothing of the part is left there: it closes on air
-                    continue;
-                }
                 if (two.Pulled > 1e-6)
                     PullBar(two, line, s);
                 Stage(two, s, true, true);
@@ -280,14 +298,37 @@ public sealed partial class Interpreter
             two.OtherTurn = turn;
     }
 
+    /// <summary>From here on this holds the part. In the view the main spindle stands still until the second side begins, and from then on the part.</summary>
     private static void Stage(SecondSpindle two, State s, bool main, bool second, double? cutAt = null)
     {
         if (two.Stages.Count == 0 && s.Moves.Count > 0)
             two.Stages.Add(new SpindleStage(0, true, false));
         // What changes twice before the next move counts as it is by then.
-        cutAt ??= two.Stages.LastOrDefault(t => t.FromMove == s.Moves.Count)?.CutAt;
+        var same = two.Stages.LastOrDefault(t => t.FromMove == s.Moves.Count);
         two.Stages.RemoveAll(t => t.FromMove == s.Moves.Count);
-        two.Stages.Add(new SpindleStage(s.Moves.Count, main, second, two.MainMoved, cutAt));
+        var last = two.Stages.LastOrDefault();
+        two.Stages.Add(new SpindleStage(s.Moves.Count, main, second, two.Active ? two.MainMoved - two.Away : two.MainMoved, cutAt ?? same?.CutAt)
+        {
+            SecondMoved = two.Active ? 0 : two.Away,
+            MainBefore = same?.MainBefore ?? last?.MainMoved ?? 0,
+            SecondBefore = same?.SecondBefore ?? last?.SecondMoved ?? 0,
+            Taken = two.Taken,
+            NoMain = two.Early && !main,
+        });
+    }
+
+    /// <summary>The same, once the second spindle has gone to its place: the tool stands meanwhile, on a move of its own.</summary>
+    /// <param name="from">Where it comes from when it was not there before.</param>
+    private static void Slide(SecondSpindle two, int line, State s, bool main, bool second, double? from = null)
+    {
+        s.CarryPart();
+        Stage(two, s, main, second);
+        if (from is double before)
+            two.Stages[^1] = two.Stages[^1] with { SecondBefore = before };
+        // While G41 / G42 is on, a move that goes nowhere would be a corner of the path.
+        if (s.Moves.Count == 0 || s.Compensation != CutterCompensation.Off || two.Stages[^1] is var stage && stage.SecondBefore == stage.SecondMoved && stage.MainBefore == stage.MainMoved)
+            return;
+        s.StandWhileSecondSlides(line);
     }
 
     /// <summary>
@@ -340,6 +381,7 @@ public sealed partial class Interpreter
         if (!two.Holds && two.CutOff is null && !s.Moves.Exists(m => !m.IsRapid))
         {
             two.Early = true;
+            two.Away = 0;
             s.InfoOnce("second-early", line, "The second side comes first in the program: it is of the part of the run before. It is drawn on the part that the program makes after it.");
             Stage(two, s, false, true);
             return;
@@ -373,6 +415,13 @@ public sealed partial class Interpreter
             return;
         if (s.Compensation != CutterCompensation.Off)
             s.Error(line, "The second side begins while G41 / G42 is on: G40 has to come first.");
+        if (!two.Taken)
+        {
+            // Nothing in the program moves it away; its side could not be worked on beside the main chuck.
+            two.Away = double.PositiveInfinity;
+            if (two is { Holds: true, HeldAt: not null })
+                s.WarnOnce("second-stays", line, "The second spindle is not told to move away with the part before its side begins. It is assumed that it does.");
+        }
         TakePart(line, s);
         two.Active = true;
         two.Mirrored = mirrored;
@@ -384,6 +433,7 @@ public sealed partial class Interpreter
         s.MoveLatheZero();
         s.Position = Lathe.Point(HomeZ(lathe), x);
         (lathe.AtHomeZ, two.Carry) = (true, line);
+        Stage(two, s, false, true);
     }
 
     /// <summary>The program goes back to the main spindle.</summary>
@@ -399,8 +449,7 @@ public sealed partial class Interpreter
         s.MoveLatheZero();
         s.Position = Lathe.Point(lathe.HomeZ - s.Shift.Z, x - s.Shift.X);
         (lathe.AtHomeZ, two.Carry) = (true, line);
-        if (two.Early)
-            Stage(two, s, true, false);
+        Stage(two, s, two.Early, !two.Early && two.Holds);
     }
 
     /// <summary>Home of the Z slide in the coordinates of the side the program is on, without the shifts.</summary>
@@ -494,6 +543,10 @@ public sealed partial class Interpreter
             if (Moves.Count > 0)
                 Append(new Move(Moves.Count, line, MoveKind.Rapid, Position, Position, Vec3.Zero, Plane.ZX, 0, Tool, Spindle, CutterCompensation.Off) { Turning = TurningOf(lathe), Carried = true });
         }
+
+        /// <summary>The second spindle goes along Z, the tool stands. How far it goes is counted once the program is read.</summary>
+        public void StandWhileSecondSlides(int line) =>
+            Append(new Move(Moves.Count, line, MoveKind.Rapid, Position, Position, Vec3.Zero, Plane.ZX, 0, Tool, Spindle, CutterCompensation.Off, NotCutting: true) { Turning = TurningOf(Lathe!), Slides = 1 });
 
         /// <summary>A move of a lathe with a second spindle: which side of the part it is on.</summary>
         private Move OnItsSide(LatheState lathe, SecondSpindle two, Move move)
@@ -662,11 +715,9 @@ public sealed partial class Interpreter
         }
     }
 
-    /// <summary>The chucks by the moves of the tool path, of which there can be more than in the program.</summary>
-    private static IReadOnlyList<SpindleStage> StagesOf(State s, IReadOnlyList<Move> path)
+    /// <summary>The chucks by the moves of the tool path, of which there can be more than in the program, and with a place for the home of the second one.</summary>
+    private static IReadOnlyList<SpindleStage> StagesOf(SecondSpindle two, State s, IReadOnlyList<Move> path, IReadOnlyDictionary<int, ToolDefinition> tools)
     {
-        if (s.Lathe?.Second is not { Stages.Count: > 0 } two)
-            return [];
         var stages = new List<SpindleStage>();
         int at = 0;
         foreach (var stage in two.Stages)
@@ -675,7 +726,54 @@ public sealed partial class Interpreter
                 at++;
             stages.Add(stage with { FromMove = at });
         }
-        return stages;
+        // Home is where its axis has 0, and at least so far that nothing there is in the way of a tool.
+        double zero = two.HeldAt is < 0 and double held ? -held : 0, home = Math.Max(100, zero);
+        double partFrom = two.CutOff?.Right ?? s.Settings?.Stock?.Min.Z ?? -60;
+        double barTo = Math.Max(two.CutOff?.Z ?? double.NegativeInfinity, two.MainMoved + (s.Settings?.Fixture.Chuck?.Face ?? s.Settings?.Stock?.Min.Z ?? -60));
+        SpindleStage? first = null;
+        for (int k = 0; k < stages.Count; k++)
+        {
+            var stage = stages[k];
+            foreach (double way in new[] { stage.SecondMoved, stage.SecondBefore, two.MainMoved - stage.MainMoved })
+                home = double.IsFinite(way) ? Math.Max(home, way) : home;
+            if (!stage.Taken || double.IsFinite(stage.SecondMoved) && double.IsFinite(stage.MainMoved))
+                continue;
+            first ??= stage;
+            for (int i = stage.FromMove; i < path.Count && (k + 1 == stages.Count || i < stages[k + 1].FromMove); i++)
+            {
+                var move = path[i];
+                if (move.Carried || move.Slides > 0)
+                    continue;
+                double reach = tools.GetValueOrDefault(move.Tool) is { } tool ? Machining.TurnedStock.PartsOf(tool).SelectMany(p => p.Shape).Max(p => Math.Max(Math.Abs(p.Z), move.Driven is null ? 0 : Math.Abs(p.R))) : 0;
+                home = Math.Max(home, 10 + reach + (move.Second is null ? Math.Max(move.Start.Z, move.End.Z) - partFrom : barTo - Math.Min(move.Start.Z, move.End.Z)));
+            }
+        }
+        if (first is not null)
+        {
+            int line = path.Count == 0 ? 0 : path[Math.Min(first.FromMove, path.Count - 1)].Line;
+            s.InfoOnce("second-home", line, home == zero
+                ? $"The home of the second spindle is taken to be 0 of its axis: it goes {home:0.###} mm away with the part, and the tools are checked against it there."
+                : (LocalText)$"How far the second spindle goes away with the part is not known: it is drawn {home:0.###} mm away, clear of the tools.");
+        }
+        return [.. stages.Select(t => t with
+        {
+            MainMoved = Known(t.MainMoved), SecondMoved = Known(t.SecondMoved), MainBefore = Known(t.MainBefore), SecondBefore = Known(t.SecondBefore),
+        })];
+
+        double Known(double place) => double.IsPositiveInfinity(place) ? home : double.IsNegativeInfinity(place) ? two.MainMoved - home : place;
+    }
+
+    /// <summary>The moves with how far the second spindle goes on them, or the view with it.</summary>
+    /// <param name="stagesOf">The tool path that the stages count in, when these are the moves of the program.</param>
+    private static List<Move> Slid(IReadOnlyList<Move> moves, IReadOnlyList<SpindleStage> stages, IReadOnlyList<Move>? stagesOf = null)
+    {
+        var ways = new Dictionary<int, double>();
+        foreach (var t in stages)
+        {
+            int index = stagesOf is null || t.FromMove >= stagesOf.Count ? t.FromMove : stagesOf[t.FromMove].ProgramIndex;
+            ways[index] = Math.Max(Math.Abs(t.MainMoved - t.MainBefore), Math.Abs(t.SecondMoved - t.SecondBefore));
+        }
+        return [.. moves.Select((m, i) => m.Carried || m.Slides > 0 ? m with { Slides = ways.GetValueOrDefault(i) } : m)];
     }
 
     private static double? SecondHomeOf(IReadOnlyList<Move> path, State s) => path.FirstOrDefault(m => m.Second is not null)?.Second is { } side ? side.OnPart(side.Mirrored ? s.Lathe!.HomeZ : s.Lathe!.Second!.HomeLeft) : null;

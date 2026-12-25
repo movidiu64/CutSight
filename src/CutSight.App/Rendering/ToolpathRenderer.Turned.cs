@@ -1,6 +1,7 @@
 using CutSight.Core.Machining;
 using CutSight.Core.Parts;
 using CutSight.Core.Toolpaths;
+using OpenTK.Mathematics;
 
 namespace CutSight.App.Rendering;
 
@@ -8,7 +9,8 @@ namespace CutSight.App.Rendering;
 internal sealed partial class ToolpathRenderer
 {
     private TurnedMesh? _turnedMesh;
-    private TurnedStock? _turned;
+    private TurnedStock? _turned, _rest;
+    private TurnedMesh? _restMesh;
     private bool _cutAway;
     private byte[] _moveOperations = [];
     private Toolpath? _turnedPath;
@@ -32,8 +34,29 @@ internal sealed partial class ToolpathRenderer
         MakeTurned();
     }
 
+    /// <summary>The bar that stays in the main spindle of a lathe once the part is cut off; null for none.</summary>
+    public TurnedStock? Rest
+    {
+        get => _rest;
+        set
+        {
+            if (ReferenceEquals(value, _rest))
+                return;
+            _rest = value;
+            MakeRest();
+        }
+    }
+
+    private void MakeRest()
+    {
+        if (_restMesh is not null)
+            _retiredTurned.Add(_restMesh);
+        _restMesh = _rest is null || _turnedPath is null ? null : new TurnedMesh(_rest, _turnedPath, Origin, _cutAway, ColourOf);
+    }
+
     private void MakeTurned()
     {
+        MakeRest(); // its section and colours go along
         if (_turnedMesh is not null)
             _retiredTurned.Add(_turnedMesh); // freed in Render, where the GL context is current
         _turnedMesh = _turned is null || _turnedPath is null ? null : new TurnedMesh(_turned, _turnedPath, Origin, _cutAway, ColourOf,
@@ -48,6 +71,15 @@ internal sealed partial class ToolpathRenderer
     private void DrawPart()
     {
         _stockMesh?.Draw();
-        _turnedMesh?.Draw();
+        if (_turnedMesh is not null)
+        {
+            _meshShader!.Set("uOffset", new Vector3(0, 0, (float)Places.Part));
+            _turnedMesh.Draw();
+        }
+        if (_restMesh is not null)
+        {
+            _meshShader!.Set("uOffset", new Vector3(0, 0, (float)Places.Main));
+            _restMesh.Draw();
+        }
     }
 }
