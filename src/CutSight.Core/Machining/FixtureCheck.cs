@@ -9,7 +9,10 @@ namespace CutSight.Core.Machining;
 /// <param name="Tailstock">On a lathe: the tailstock, not the chuck.</param>
 /// <param name="SecondChuck">On a lathe: the chuck of the second spindle.</param>
 /// <param name="Chuck">On a mill: the chuck of the rotary table, not a vise or a clamp.</param>
-public sealed record FixtureHit(int MoveIndex, int Line, int Tool, double Depth, ToolPart Part, bool IfEachAxis = false, bool Tailstock = false, bool Chuck = false, bool SecondChuck = false);
+/// <param name="Assumed">
+/// Only with a size that is not given: on a lathe the shank (<see cref="TurnedStock.AssumedPartsOf"/>), on a mill the nose of the spindle (<see cref="ToolDefinition.Nose"/>).
+/// </param>
+public sealed record FixtureHit(int MoveIndex, int Line, int Tool, double Depth, ToolPart Part, bool IfEachAxis = false, bool Tailstock = false, bool Chuck = false, bool SecondChuck = false, bool Assumed = false);
 
 /// <summary>What <see cref="FixtureCheck.Run"/> found.</summary>
 /// <param name="Contacts">Where along the path the tool stands in the fixture.</param>
@@ -23,6 +26,9 @@ public sealed record FixtureRun(IReadOnlyList<FixtureHit> Hits, IReadOnlyList<Co
 /// </summary>
 public static class FixtureCheck
 {
+    /// <summary>Lines with a contact, past which nobody reads on.</summary>
+    private const int MostHits = 200;
+
     public static IReadOnlyList<FixtureHit> Check(Toolpath toolpath, StlMesh fixture, CancellationToken cancel = default) =>
         Run(toolpath, fixture, cancel).Hits;
 
@@ -46,14 +52,14 @@ public static class FixtureCheck
     {
         var hits = new List<FixtureHit>();
         var contacts = new List<Contact>();
-        if (toolpath.IsWireEdm || fixture.Triangles.Count == 0 || fixture.Bounds.IsEmpty)
+        if (fixture.Triangles.Count == 0 || fixture.Bounds.IsEmpty)
             return new FixtureRun(hits, contacts, new HashSet<int>());
 
         var bounds = fixture.Bounds;
         var (grid, top) = Lay(fixture);
         double cell = grid.Cell;
         double fixtureTop = bounds.Max.Z;
-        var profiles = new Dictionary<ToolDefinition, Reach>();
+        var profiles = new Dictionary<(ToolDefinition, bool), Reach>();
         var met = new bool[top.Heights.Length]; // the cells the tool stands in
         var places = new List<(double At, ToolPart? Part)>();
 
@@ -62,19 +68,26 @@ public static class FixtureCheck
             cancel.ThrowIfCancellationRequested();
             if (move.NotCutting)
                 continue;
-            var tool = toolpath.ToolFor(move);
-            if (!profiles.TryGetValue(tool, out var reach))
-                profiles[tool] = reach = new Reach(tool);
+            if (hits.Count >= MostHits)
+                break;
+            if (toolpath.IsWireEdm)
+            {
+                Wire(move);
+                continue;
+            }
+            var tool = toolpath.ToolFor(move).AtLeast(0.71 * cell);
+            // The wide nose of the spindle is only looked at where it comes down that far.
+            bool nose = tool.Nose is var (_, bottom) && ArcMath.Bounds(move).Min.Z + bottom < fixtureTop;
+            if (!profiles.TryGetValue((tool, nose), out var reach))
+                profiles[(tool, nose)] = reach = new Reach(tool, nose);
 
             if (move.Frame is { } frame)
             {
                 places.Clear();
                 if (Tilted(grid, top, move, frame, tool, met, places) is var (deep, part))
                 {
-                    hits.Add(new FixtureHit(move.Index, move.Line, tool.Number, deep, part));
+                    Report(new FixtureHit(move.Index, move.Line, tool.Number, deep, part, Assumed: part == ToolPart.Spindle));
                     contacts.AddRange(Contact.Along(move.Index, places));
-                    if (hits.Count >= 200)
-                        break;
                 }
                 continue;
             }
@@ -98,13 +111,60 @@ public static class FixtureCheck
                 }
             }
             if (worst is not null)
-            {
-                hits.Add(worst);
-                if (hits.Count >= 200)
-                    break;
-            }
+                Report(worst);
         }
         return new FixtureRun(hits, contacts, Struck(fixture, grid, top, met));
+
+        // A cycle has many moves on its line: the deepest one stands for them.
+        void Report(FixtureHit hit)
+        {
+            int same = hits.FindLastIndex(h => h.Line == hit.Line && h.Tool == hit.Tool && h.IfEachAxis == hit.IfEachAxis && h.Assumed == hit.Assumed);
+            if (same < 0)
+                hits.Add(hit);
+            else if (hit.Depth > hits[same].Depth)
+                hits[same] = hit;
+        }
+
+        // A wire stands in all that is over or under its way, at any height: seen from above the fixture must stay clear of it.
+        void Wire(Move move)
+        {
+            double radius = Math.Max(toolpath.ToolFor(move).Diameter / 2, 0.71 * cell);
+            double most = 0;
+            foreach (var way in toolpath.TaperPath is null ? [move] : toolpath.OtherMoves(move.Index).Where(m => m.Length > 1e-9).Prepend(move))
+            {
+                places.Clear();
+                int steps = Math.Max(1, (int)Math.Ceiling(way.Length / (cell / 2)));
+                for (int s = 0; s <= steps; s++)
+                {
+                    var p = ToolpathTimeline.PointAt(way, (double)s / steps);
+                    double height = Over(p, radius);
+                    places.Add(((double)s / steps, height > 0 ? ToolPart.Cutter : null));
+                    most = Math.Max(most, height);
+                }
+                if (ReferenceEquals(way, move) || places.Exists(p => p.Part is not null) && !contacts.Exists(c => c.MoveIndex == move.Index))
+                    contacts.AddRange(Contact.Along(move.Index, places));
+            }
+            if (most > 0)
+                Report(new FixtureHit(move.Index, move.Line, move.Tool, most, ToolPart.Cutter));
+        }
+
+        // How high the fixture stands where the wire goes through it.
+        double Over(Vec3 at, double radius)
+        {
+            double most = 0;
+            for (int j = Math.Max(0, (int)Math.Floor((at.Y - radius - grid.Stock.Min.Y) / cell)); j <= Math.Min(grid.Ny - 1, (int)((at.Y + radius - grid.Stock.Min.Y) / cell)); j++)
+            {
+                for (int i = Math.Max(0, (int)Math.Floor((at.X - radius - grid.Stock.Min.X) / cell)); i <= Math.Min(grid.Nx - 1, (int)((at.X + radius - grid.Stock.Min.X) / cell)); i++)
+                {
+                    double dx = grid.CellX(i) - at.X, dy = grid.CellY(j) - at.Y;
+                    if (float.IsNaN(top.Heights[j * grid.Nx + i]) || dx * dx + dy * dy > radius * radius)
+                        continue;
+                    met[j * grid.Nx + i] = true;
+                    most = Math.Max(most, Math.Max(top.Heights[j * grid.Nx + i] - bounds.Min.Z, 0.01));
+                }
+            }
+            return most;
+        }
 
         FixtureHit? Worst(Move move, Reach reach, bool[]? cells)
         {
@@ -129,7 +189,7 @@ public static class FixtureCheck
                     var deepest = p.Z >= fixtureTop ? null : Deepest(grid, top, reach, p, cells);
                     places.Add(((k - 1 + along) / (points.Count - 1), deepest?.Part));
                     if (deepest is (double depth, ToolPart part) && (worst is null || depth > worst.Depth))
-                        worst = new FixtureHit(move.Index, move.Line, move.Tool, depth, part);
+                        worst = new FixtureHit(move.Index, move.Line, move.Tool, depth, part, Assumed: part == ToolPart.Spindle);
                 }
             }
             return worst;
@@ -220,6 +280,8 @@ public static class FixtureCheck
                     Check(TiltedSweep.Cylinder(from, to, frame, radius, height), ToolPart.Shank);
                 foreach (var (radius, height) in profile.Holder)
                     Check(TiltedSweep.Cylinder(from, to, frame, radius, height), ToolPart.Holder);
+                if (here is null && tool.Nose is var (nose, above))
+                    Check(TiltedSweep.Cylinder(from, to, frame, nose, above), ToolPart.Spindle);
                 places.Add(((k + (s - 0.5) / steps) / points.Count, here?.Part));
                 if (here is { } now && (worst is null || now.Depth > worst.Value.Depth))
                     worst = now;
@@ -297,9 +359,11 @@ public static class FixtureCheck
     {
         private readonly List<ProfilePoint> _profile;
 
-        public Reach(ToolDefinition tool)
+        public Reach(ToolDefinition tool, bool nose)
         {
             _profile = tool.Profile().OrderBy(p => p.Z).ToList();
+            if (nose && tool.Nose is var (radius, bottom))
+                _profile.AddRange([new(0, bottom, ToolPart.Spindle), new(radius, bottom, ToolPart.Spindle), new(radius, bottom + 100, ToolPart.Spindle)]);
             MaxRadius = _profile.Count == 0 ? tool.Diameter / 2 : _profile.Max(p => p.Radius);
         }
 

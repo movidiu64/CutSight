@@ -31,8 +31,18 @@ a new major version may need changes on your side, minor versions add features, 
   - The tool cuts under material too, upright, in tilted planes, on a rotary table and driven on a lathe, and what it leaves can be measured. A shank thicker than its cutter does not cut: where it touches the material, a message tells it.
   - The shape is one line, in the program and under **Your tools**: `(CUTSIGHT T5 FORM D25 L8 D12 L20 D12/16 L2 D16 L50 FL8 SO60)`, a diameter and a length for each step from the tip up. The file is not needed any more.
   - A new sample, [a T-slot and a dovetail](samples/mill-t-slot-dovetail.nc), with `samples/t-slot-cutter.step` to try it.
+- **More crashes are told**, each with its line and in the list of checks:
+  - The spindle above a short holder, against a high wall or a high clamp. Its nose is taken as wide as is usual for the taper of the holder (Ø88.9 for a 40), so this is a warning.
+  - A tool that goes more than 10 mm below the bottom of the stock, as with a depth that has a figure too much: what is under the part is not known.
+  - On a lathe, a turret that turns to the next tool less than 10 mm from the bar.
+  - On a lathe, a shank whose size is not given (no `SH`), as it is drawn, against the part, the chuck and the tailstock: a warning, where before only a note said that it was not checked.
+  - A wire that runs through a clamp or a vise. That the two heads of the machine are not checked is said.
+- The list of checks says what is left out: a chuck with a tool tilted towards X, a drill beside the axis of a lathe, a rapid that turns the table as well.
 
 ### Fixed
+- Driven tools with C standing still, and the shank and the holder of lathe tools, were not checked for a rapid whose axes run each at its own speed, though the list said so.
+- A drill thinner than the cells of a large stock (Ø0.6 in a plate of 1.6 m) could go through it at rapid without a message.
+- After 200 contacts with the fixture the rest of the program was not checked any more: a cycle now counts once for its line.
 - When a program was changed between millimetres and inches, `SH` and the second diameter of a cone in a `HOLDER` of a CUTSIGHT comment kept their old numbers.
 
 ## [0.8.0] - 2026-12-25

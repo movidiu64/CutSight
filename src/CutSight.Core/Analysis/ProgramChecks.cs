@@ -1,4 +1,5 @@
 using CutSight.Core.GCode;
+using CutSight.Core.Geometry;
 using CutSight.Core.Machines;
 using CutSight.Core.Machining;
 using CutSight.Core.Toolpaths;
@@ -101,6 +102,7 @@ public static class ProgramChecks
             checks.Add(Passes(toolpath));
             if (toolpath.ProgrammedMoves.Any(m => m.Leans))
                 checks.Add(Lean(toolpath));
+            checks.Add(Fixture(toolpath, input));
             // A wire cuts right through, so that the size of the stock does not matter.
             checks.Add(InStock("Rapid moves through the stock", toolpath, run, input, r => Rapids(r, input with { StockEstimated = false })));
         }
@@ -112,6 +114,8 @@ public static class ProgramChecks
             checks.Add(InBar("Back edge of the insert against the contour", turned, input, BackEdge));
             checks.Add(InBar("Shanks, bars and holders against the stock", turned, input, r => TurnedReach(r, input)));
             checks.Add(Fixture(toolpath, input));
+            checks.Add(InBar("Tool changes beside the bar", turned, input, r => Found(TurningCheck.ToolChanges(r)) ?? (toolpath.Stages.Count > 0
+                ? new(CheckState.Limited, "none in the main spindle; those of the second one are not looked at") : new(CheckState.InOrder, $"none nearer than {TurningCheck.ChangeRoom:0} mm; how far the other tools of the turret stand out is not known"))));
             checks.Add(InBar("Spindle turning (M03, S)", turned, input, r => Spindle(toolpath, TurningCheck.Spindle(r))));
         }
         else
@@ -121,6 +125,7 @@ public static class ProgramChecks
             checks.Add(InStock("Shank against the stock", toolpath, run, input, r => Reach(r, CollisionKind.Shank, input)));
             checks.Add(InStock("Holder against the stock", toolpath, run, input, r => Reach(r, CollisionKind.Holder, input)));
             checks.Add(Fixture(toolpath, input));
+            checks.Add(InStock("Tools below the part", toolpath, run, input, r => Under(r, input)));
             checks.Add(InStock("Spindle turning (M03, S)", toolpath, run, input, Spindle));
             checks.Add(InStock("Tool length (G43, H)", toolpath, run, input, Length));
             checks.Add(InStock("Operations that cut nothing", toolpath, run, input, r => Found(CutCheck.Heights(r, input.StockEstimated)) ?? Estimated(input)));
@@ -168,8 +173,15 @@ public static class ProgramChecks
         if (hits.Count > 0 && hits.TrueForAll(c => c.IfEachAxis))
             return new Finding(CheckState.Warning, "contact if each axis rapids at its own speed", hits.Select(c => c.Line));
         hits.RemoveAll(c => c.IfEachAxis);
+        if (hits.Count > 0 && hits.TrueForAll(c => c.Assumed))
+            return Drawn(hits.Select(c => c.Tool), hits.Select(c => c.Line));
+        hits.RemoveAll(c => c.Assumed);
         return hits.Count == 0 ? null : Problem(hits.Exists(c => kind == CollisionKind.Rapid || SizeKnown(run.Toolpath, c.Tool)), hits.Select(c => c.Line));
     }
+
+    /// <summary>Only shanks run into something whose size is not given: they are checked as they are drawn.</summary>
+    private static Finding Drawn(IEnumerable<int> tools, IEnumerable<int> lines) =>
+        new(CheckState.Warning, $"contact with the shank of {Numbers(tools.Distinct())} as it is drawn: its size is not given (SH)", lines);
 
     /// <summary>The program says what holds the insert (SH), or how far a drill stands out (SO).</summary>
     private static bool SizeKnown(Toolpath toolpath, int tool) =>
@@ -180,6 +192,8 @@ public static class ProgramChecks
         if ((Turned(run, CollisionKind.Shank) ?? Turned(run, CollisionKind.Holder)) is { } hits)
             return hits;
         var unknown = UnknownSizes(run.Toolpath);
+        if (run.BesideAxis.Count > 0)
+            return new(CheckState.Limited, "no contact, but a drill beside the axis is not checked: it needs a driven tool", run.BesideAxis);
         return unknown.Count == 0 ? Estimated(input, "no contact")
             : new(CheckState.Limited, $"no contact, but the size is not given for {Numbers(unknown.Select(m => m.Tool))} (SH for a shank or a bar, SO how far it stands out)", unknown.Select(m => m.Line));
     }
@@ -199,7 +213,12 @@ public static class ProgramChecks
 
     private static Finding Rapids(StockRun run, CheckInput input) =>
         Hits(run, CollisionKind.Rapid) ?? IfEachAxis(run, CollisionKind.Rapid)
+            ?? (Turning(run.Toolpath) is { Count: > 0 } turning ? new(CheckState.Limited, "no contact, but how the axes run while a rapid turns the table too is not known", turning) : null as Finding?)
             ?? Estimated(input, HasOtherRapids(run.Toolpath) ? "no contact, in a straight line or with each axis at its own speed" : "no contact");
+
+    /// <summary>The rapids that go somewhere and turn the table meanwhile, on a machine that does not say how its axes run.</summary>
+    private static List<int> Turning(Toolpath toolpath) => toolpath.Rapids != RapidShape.NotKnown ? [] :
+        [.. toolpath.Moves.Where(m => m is { IsRapid: true, NotCutting: false, Rotary: { Turns: true } table } && Vec3.Distance(table.OnMachine(m.Start, 0).Point, table.OnMachine(m.End, 1).Point) > 0.01).Select(m => m.Line).Distinct()];
 
     /// <summary>Contact only if the axes run each at its own speed, which is not known for this machine: a warning.</summary>
     private static Finding? IfEachAxis(StockRun run, CollisionKind kind) =>
@@ -218,6 +237,8 @@ public static class ProgramChecks
             return hits;
         if (IfEachAxis(run, kind) is { } possible)
             return possible;
+        if (holder && run.Collisions.Where(c => c.Kind == CollisionKind.Spindle).Select(c => c.Line).ToList() is { Count: > 0 } nose)
+            return new(CheckState.Warning, "the holder is clear, but the spindle above it is not, with the usual size of its nose", nose);
         if (assumed.Count == 0)
             return Estimated(input, holder ? "no contact, stick-out given for all tools" : "no contact, flute length given for all tools");
         string tools = Numbers(assumed.Select(m => m.Tool));
@@ -225,6 +246,12 @@ public static class ProgramChecks
 
         bool LengthKnown(int tool) => run.Toolpath.Tools.GetValueOrDefault(tool) is { } known && (holder ? known.StickOut : known.FluteLength) > 0;
     }
+
+    private static Finding Under(StockRun run, CheckInput input) =>
+        input.StockEstimated ? new(CheckState.NotChecked, "the stock is estimated: where the part ends is not known")
+            : run.Toolpath.TurnedTable is not null ? new(CheckState.NotChecked, "the table turns the part")
+            : Found(CutCheck.Under(run, false)) ?? (run.Toolpath.Moves.Any(m => m.Frame is not null) ? new Finding(CheckState.Limited, "not where the working plane is tilted")
+                : new(CheckState.InOrder, $"none goes more than {CutCheck.Through:0} mm below the stock"));
 
     private static Finding? Hits(StockRun run, CollisionKind kind, Func<Collision, bool>? assumed = null)
     {
@@ -261,17 +288,23 @@ public static class ProgramChecks
 
     private static ProgramCheck Fixture(Toolpath toolpath, CheckInput input)
     {
-        LocalText name = toolpath.IsTurning ? "Tools against the chuck and the tailstock" : "Tool and holder against the fixture";
+        LocalText name = toolpath.IsWireEdm ? "Wire against the fixture" : toolpath.IsTurning ? "Tools against the chuck and the tailstock" : "Tool and holder against the fixture";
         if (!input.FixtureChosen)
             return new(name, CheckState.NotChecked, toolpath.IsTurning ? "no chuck given (Setup)" : "no fixture chosen (Setup)");
         if (input.FixtureRunning)
             return new(name, CheckState.Running);
         if (input.FixtureHits is not { } hits)
             return new(name, CheckState.NotChecked, "the fixture could not be used: see Messages");
-        if (hits.Any(h => !h.IfEachAxis))
-            return new(name, Problem(true, hits.Where(h => !h.IfEachAxis).Select(h => h.Line)));
+        if (hits.Any(h => h is { IfEachAxis: false, Assumed: false }))
+            return new(name, Problem(true, hits.Where(h => h is { IfEachAxis: false, Assumed: false }).Select(h => h.Line)));
+        if (!toolpath.IsTurning && hits.Any(h => h.Assumed))
+            return new(name, new Finding(CheckState.Warning, "the holder is clear, but the spindle above it is not, with the usual size of its nose", hits.Select(h => h.Line)));
+        if (hits.Any(h => h.Assumed))
+            return new(name, Drawn(hits.Where(h => h.Assumed).Select(h => h.Tool), hits.Select(h => h.Line)));
         if (hits.Count > 0)
             return new(name, toolpath.IsTurning ? new Finding(CheckState.Warning, "contact if each axis rapids at its own speed", hits.Select(h => h.Line)) : IfEachAxis([.. hits.Select(h => h.Line)]));
+        if (toolpath.IsWireEdm)
+            return new(name, CheckState.Limited, "no contact of the wire; its two heads are not checked, their size is not known");
         if (toolpath.IsTurning)
         {
             LocalText clear = toolpath.Stages.Count > 0 && !input.SecondChuckGiven ? "no contact; the chuck of the second spindle is not given (Setup)"
@@ -296,6 +329,8 @@ public static class ProgramChecks
                     $"no contact, but nearer than {limit}: T{closest.Tool} at {distance:0.0##} {(toolpath.InchUnits ? "in" : "mm")} on line {closest.Line + 1}", tight.Select(p => p.Line)));
             }
         }
+        if (toolpath.Settings?.Fixture.Chuck is not null && TableChuck.LeavesOut(toolpath))
+            return new(name, new Finding(CheckState.Limited, $"{no}, but the chuck is not checked where the tool is tilted towards X", toolpath.Moves.Where(TableChuck.LeavesOut).Select(m => m.Line)));
         return assumed.Count == 0 ? new(name, new Finding(CheckState.InOrder, $"{no}, stick-out given for all tools", lines))
             : new(name, new Finding(CheckState.Limited, $"{no}, but stick-out assumed for {Numbers(assumed.Select(m => m.Tool))}", lines));
     }

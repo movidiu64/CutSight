@@ -16,8 +16,9 @@ public partial class ViewerControl
     private IReadOnlyList<Contact> _fixtureContacts = [];
 
     /// <summary>The length that decides whether this part of the tool hits is not given for the tool, only assumed.</summary>
-    private static bool IsAssumed(ToolDefinition? tool, ToolPart part) => tool?.Turning is not null ? false : part switch
+    private static bool IsAssumed(ToolDefinition? tool, ToolPart part) => tool?.Turning is { } insert ? part == ToolPart.Shank && insert.Shank is null : part switch
     {
+        ToolPart.Spindle => true, // its size is that of a common one
         ToolPart.Shank => tool is null || tool.FluteLength <= 0,
         ToolPart.Holder => tool is null || tool.StickOut <= 0,
         _ => false,
@@ -27,7 +28,7 @@ public partial class ViewerControl
     {
         // As in the messages: red for an error, amber for a warning.
         var contacts = _stockContacts.Select(c => (Contact: c, Sure: !c.IfEachAxis && !IsAssumed(_toolpath.Tools.GetValueOrDefault(_toolpath.Moves[c.MoveIndex].Tool), c.Part)))
-            .Concat(_fixtureContacts.Select(c => (Contact: c, Sure: !c.IfEachAxis))).ToList();
+            .Concat(_fixtureContacts.Select(c => (Contact: c, Sure: !c.IfEachAxis && !((_toolpath.IsTurning || c.Part == ToolPart.Spindle) && IsAssumed(_toolpath.Tools.GetValueOrDefault(_toolpath.Moves[c.MoveIndex].Tool), c.Part))))).ToList();
         _renderer.SetContacts(_toolpath, contacts);
         LegendList.ItemsSource = _renderer.Legend;
 

@@ -72,6 +72,8 @@ public partial class ViewerControl
         };
         if (c.IfEachAxis)
             return new Diagnostic(c.Line, DiagnosticSeverity.Warning, OnlyIfXAndZ(message));
+        if (c.Assumed)
+            return new Diagnostic(c.Line, DiagnosticSeverity.Warning, $"T{c.Tool}: what holds the insert would run into the part, {c.Depth:0.##} mm deep, as it is drawn. Its size is not given: write it in the comment of the tool (SH25, or the code of the holder).");
         return new Diagnostic(c.Line, c.Kind == CollisionKind.Holder && IsAssumed(tool, ToolPart.Holder) ? DiagnosticSeverity.Warning : DiagnosticSeverity.Error, message);
     }
 
@@ -86,6 +88,10 @@ public partial class ViewerControl
             (true, ToolPart.Cutter) => (LocalText)$"T{h.Tool} runs into the tailstock, {h.Depth:0.##} mm deep.",
             _ => (LocalText)$"T{h.Tool}: what holds the tool runs into the tailstock, {h.Depth:0.##} mm deep.",
         };
+        if (h.Assumed)
+            message = $"{message} That is with a holder of a common size, as it is drawn: the tool does not say its own (SH25, or the code of the holder, in its comment).";
+        if (h is { Assumed: true, IfEachAxis: false })
+            return new Diagnostic(h.Line, DiagnosticSeverity.Warning, message);
         return h.IfEachAxis ? new Diagnostic(h.Line, DiagnosticSeverity.Warning, h.Chuck ? OnlyIfEachAxis(message) : OnlyIfXAndZ(message)) : new Diagnostic(h.Line, DiagnosticSeverity.Error, message);
     }
 

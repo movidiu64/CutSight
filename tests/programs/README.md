@@ -55,12 +55,22 @@ the others is seen.
 | `RandomTurnCycleTests` | The simple cycles of a lathe: G90, G92 and G94, G74, G75, G76, drilling |
 | `RandomLatheProgramTests` | Lathe programs without cycles: arcs, angles, corners, threads, loops, zeros, and the time that every move takes, also with G96 |
 | `RandomInsertTests` | What inserts of any shape and holder leave on a slope, and when their back edge cuts |
-| `RandomTurnCollisionTests` | Inserts, bars, blades and drills that run anywhere through the bar, the chuck and the tailstock: what is cut and what is hit |
+| `RandomTurnCollisionTests` | Inserts, bars, blades and drills that run anywhere through the bar, the chuck and the tailstock, in a straight line and with each axis at its own speed: what is cut and what is hit |
+| `RandomCrashTests` | Mills of every control, also with a rotary table: moves round a stock, clamps and a chuck, half of the programs with one that runs into something. That crash has to be told, and nothing else |
+| `RandomSameCrashTests` | The same crash with the setup from comments, a template or the viewer, in inches, under another zero, with models for the stock and the clamps, and at the second spindle of a lathe |
 
 When a part fails, the message has its number, what is wrong and the whole program: save it and look at it with
 `tools/inspect.cs`. After a change to the interpreter, raise the count at the top of a test (`Parts`,
 `Pockets`, `WireStocks`, `TurnedParts` …) for one run. What only one control has is in there where the table says so; the rest needs a program of
 its own above. Not made at random yet: driven tools of a lathe (`DrivenToolTests`, `MilledStockTests` and `DrivenMeasureTests` have them).
+
+## Against LinuxCNC
+
+`tools/linuxcnc_compare.py` sets the moves of a program against those of LinuxCNC's own interpreter, and `tools/linuxcnc_random.py` makes
+such programs at random, with codes that LinuxCNC, Fanuc and Haas read the same way, also with a rotary table on A. Both say at their top
+how they are used. It is not part of the CI: do it after a change to the interpreter.
+
+Programs that crash, each with a safe twin, are in [tests/crashes](../crashes/README.md).
 
 ## Is it Core or the viewer?
 
