@@ -92,7 +92,7 @@ public class ToolModelTests
     {
         var tool = ToolModel.Of(Model(Upright, 28, TSlot)).Tool(false, out var notes);
         Assert.Equal((25, 8), (Math.Round(tool.Diameter, 2), Math.Round(tool.FluteLength, 2)));
-        Assert.Contains("The grooves of the model go on to 28 mm", Assert.Single(notes).English, StringComparison.Ordinal);
+        Assert.Contains("goes on to 28 mm, over the neck", Assert.Single(notes).English, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -140,6 +140,41 @@ public class ToolModelTests
         var model = ToolModel.Of(mesh, ["CUT", "NOCUT"]);
         Assert.True(model is { KnowsTip: true, UpsideDown: true });
         Assert.Equal(18, model.Tool(false, out _).FluteLength, 2);
+    }
+
+    [Fact]
+    public void A_neck_in_the_body_that_cuts_does_not_cut()
+    {
+        // The body with the name of the cutter has the neck and the beginning of the shank too.
+        var mesh = Model(Upright, 0, [(0, 0), (12.5, 0), (12.5, 8), (6, 8), (6, 28), (8, 30), (8, 40), (0, 40)], [(0, 40), (8, 40), (8, 80), (0, 80)]);
+        var tool = ToolModel.Of(mesh, ["CUT", "NOCUT"]).Tool(false, out var notes);
+        Assert.Equal(8, tool.FluteLength, 2);
+        Assert.Contains("goes on to 40 mm, over the neck", Assert.Single(notes).English, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData(28)] // up to the neck
+    [InlineData(45)] // and on the shank, which is as wide as the cutter
+    public void Grooves_on_a_shank_as_wide_as_the_cutter_do_not_cut(double grooves)
+    {
+        var tool = ToolModel.Of(Model(Upright, grooves, [(0, 0), (8, 0), (8, 8), (5, 8), (5, 28), (8, 31), (8, 45), (8, 80), (0, 80)])).Tool(false, out _);
+        Assert.Equal((16, 8), (Math.Round(tool.Diameter, 2), Math.Round(tool.FluteLength, 2)));
+    }
+
+    [Fact]
+    public void Two_cutters_on_one_neck_both_cut()
+    {
+        var tool = ToolModel.Of(Model(Upright, 20, [(0, 0), (10, 0), (10, 6), (5, 6), (5, 14), (8, 14), (8, 20), (5, 20), (5, 40), (6, 41), (6, 80), (0, 80)])).Tool(false, out var notes);
+        Assert.Equal((20, 20), (Math.Round(tool.Diameter, 2), Math.Round(tool.FluteLength, 2)));
+        Assert.Empty(notes);
+    }
+
+    [Fact]
+    public void A_step_drill_cuts_with_all_its_steps()
+    {
+        var tool = ToolModel.Of(Model(Upright, 50, [(0, 0), (4, 2), (4, 20), (6, 22), (6, 50), (6, 80), (0, 80)])).Tool(false, out var notes);
+        Assert.Equal(50, tool.FluteLength, 0.5);
+        Assert.Empty(notes);
     }
 
     [Fact]

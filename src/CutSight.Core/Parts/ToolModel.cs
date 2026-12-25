@@ -358,7 +358,7 @@ public sealed class ToolModel
             {
                 flutes = Math.Min((last + 1) * length / Bands, stickOut);
                 // They mostly end where the outline has a step.
-                double end = 0, best = flutes, reach = 3 * length / Bands, near = reach;
+                double end = 0, best = flutes, near = 3 * length / Bands;
                 foreach (var step in form.Steps)
                 {
                     end += step.Length;
@@ -366,18 +366,17 @@ public sealed class ToolModel
                         (best, near) = (end, Math.Abs(end - flutes));
                 }
                 flutes = best;
-                // Where the grooves run out on the neck, or on the shank, nothing cuts any more: under them is the widest place.
-                double cut = Math.Round(form.UsualFlutes(flutes), 3);
-                if (cut < flutes - reach)
-                {
-                    told.Add($"The grooves of the model go on to {flutes:0.#} mm. It is taken to cut up to {cut:0.#} mm, where its widest part ends. Type the flute length if it is another one.");
-                    flutes = cut;
-                }
             }
+        }
+        // Grooves that run out on the neck or on the shank, or a body with the name of the cutter that has them too: nothing cuts there.
+        if (flutes > 0 && Math.Round(form.HeadUnder(Math.Min(flutes, stickOut)), 3) is var head && head < flutes - 0.5)
+        {
+            told.Add($"In the model the cutting part goes on to {flutes:0.#} mm, over the neck. It is taken to cut up to {head:0.#} mm, where the neck begins. Type the flute length if it is another one.");
+            flutes = head;
         }
         if (flutes < 1e-3 || flutes > stickOut)
         {
-            flutes = Math.Round(form.UsualFlutes(stickOut), 3);
+            flutes = Math.Round(Math.Min(form.UsualFlutes(stickOut), form.HeadUnder(stickOut)), 3);
             told.Add("The flutes cannot be told in the model, so it is taken to cut up to the end of its widest part. Type the flute length if it is another one.");
         }
         notes = told;
