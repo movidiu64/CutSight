@@ -14,6 +14,7 @@ internal class SidePage : UserControl
 {
     private readonly TextBlock _title = new() { FontWeight = FontWeights.SemiBold, FontSize = 13, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis };
     private readonly Button _back;
+    private readonly StackPanel _top;
 
     protected SidePage()
     {
@@ -24,8 +25,8 @@ internal class SidePage : UserControl
         Main.SetResourceReference(StyleProperty, "AccentButtonStyle");
         Main.Click += (_, _) => MainPressed?.Invoke();
         DockPanel.SetDock(Second, Dock.Left);
-        var top = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(6, 0, 12, 2), Children = { _back, _title } };
-        DockPanel.SetDock(top, Dock.Top);
+        _top = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(6, 0, 12, 2), Children = { _back, _title } };
+        DockPanel.SetDock(_top, Dock.Top);
         var foot = new Border
         {
             BorderBrush = PageParts.Brush("#24FFFFFF"), BorderThickness = new Thickness(0, 1, 0, 0), Padding = new Thickness(12, 8, 12, 3), Margin = new Thickness(0, 6, 0, 0),
@@ -34,7 +35,7 @@ internal class SidePage : UserControl
         DockPanel.SetDock(foot, Dock.Bottom);
         Fixed.Margin = new Thickness(12, 0, 12, 0);
         DockPanel.SetDock(Fixed, Dock.Top);
-        Layout.Children.Add(top);
+        Layout.Children.Add(_top);
         Layout.Children.Add(foot);
         Layout.Children.Add(Fixed);
         Content = Layout;
@@ -61,11 +62,13 @@ internal class SidePage : UserControl
     protected Button Main { get; }
     protected Button Second { get; }
 
-    protected string Title
+    /// <summary>Without a name there is no way back either: the first page of a few.</summary>
+    protected string? Title
     {
         set
         {
-            _title.Text = value;
+            _top.Visibility = value is null ? Visibility.Collapsed : Visibility.Visible;
+            _title.Text = value ?? "";
             _back.ToolTip = T("Back");
             AutomationProperties.SetName(_back, T("Back"));
         }
@@ -84,8 +87,9 @@ internal class SidePage : UserControl
         return body;
     }
 
-    protected void Buttons(string? second, string main)
+    protected void Buttons(string? second, string? main)
     {
+        Main.Visibility = main is null ? Visibility.Collapsed : Visibility.Visible;
         Second.Visibility = second is null ? Visibility.Collapsed : Visibility.Visible;
         (Second.Content, Main.Content) = (second, main);
     }

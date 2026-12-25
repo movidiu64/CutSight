@@ -363,7 +363,8 @@ public static class SettingsComments
     }
 
     /// <summary>The same, but only these kinds of settings; of a fixture, everything that the program has for it makes room.</summary>
-    public static ProgramEdit Insert(string program, Dialect dialect, bool inch, string template, IReadOnlySet<SettingsKind> kinds)
+    /// <param name="insteadOfNamed">The template that the program names is taken out of it: this one comes in its place.</param>
+    public static ProgramEdit Insert(string program, Dialect dialect, bool inch, string template, IReadOnlySet<SettingsKind> kinds, bool insteadOfNamed = false)
     {
         var settings = OfTemplate(template, dialect, inch).Where(s => kinds.Contains(KindOf(s.Key))).ToList();
         if (settings.Count == 0)
@@ -374,7 +375,28 @@ public static class SettingsComments
             foreach (string key in OfFixture)
                 texts.TryAdd(key, []);
         }
+        if (insteadOfNamed)
+            texts[FromTemplate] = [];
         return Set(program, dialect, texts);
+    }
+
+    /// <summary>Why this cannot stand in a template, as it is typed after the word CUTSIGHT; null when it can.</summary>
+    public static LocalText? Wrong(string text)
+    {
+        text = text.Trim();
+        if (text.IndexOfAny(['(', ')', ';', '\n']) >= 0)
+            return "Brackets and semicolons cannot stand in a comment.";
+        if (KeyOf(text) == FromTemplate)
+            return "A template cannot name another one.";
+        // It does not say whether it is for a mill or a lathe: it is right when one of them can read it.
+        LocalText? why = null;
+        foreach (bool lathe in new[] { false, true })
+        {
+            if (ProgramSettings.Take([$"(CUTSIGHT {text})"], _ => (false, lathe))?.Messages.Find(m => m.Severity != DiagnosticSeverity.Info) is not { } wrong)
+                return null;
+            why ??= wrong.Text;
+        }
+        return why;
     }
 
     /// <summary>What a setting sets (STOCK, T3, G55 …); null when it is none.</summary>
@@ -396,7 +418,7 @@ public static class SettingsComments
     }
 
     /// <summary>A template is in inches when it says so; its lines are those of a program.</summary>
-    internal static bool IsInch(string template) => Regex.IsMatch(template, @"^\s*G20\b", Options | RegexOptions.Multiline);
+    public static bool IsInch(string template) => Regex.IsMatch(template, @"^\s*G20\b", Options | RegexOptions.Multiline);
 
     /// <summary>The comment that names a template; null for a name that nothing would be left of in a program.</summary>
     public static SettingText? ForTemplate(string name) =>

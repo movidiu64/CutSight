@@ -84,14 +84,16 @@ internal static class PageParts
         return row;
     }
 
-    /// <summary>One choice of a few, side by side.</summary>
+    /// <summary>One choice of a few, side by side, each as wide as its name needs.</summary>
     public static Panel Choice(params (string Text, bool On, Action Chosen)[] parts)
     {
-        var row = new UniformGrid { Rows = 1, Margin = new Thickness(-1, 0, -1, 6) };
+        var row = new Grid { Margin = new Thickness(-1, 0, -1, 6) };
         foreach (var (text, on, chosen) in parts)
         {
             var part = Toggle("StepTab", new TextBlock { Text = text, TextTrimming = TextTrimming.CharacterEllipsis }, on, chosen, null, text);
             part.Margin = new Thickness(1, 0, 1, 0);
+            Grid.SetColumn(part, row.ColumnDefinitions.Count);
+            row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(text.Length + 3, GridUnitType.Star) });
             row.Children.Add(part);
         }
         return row;

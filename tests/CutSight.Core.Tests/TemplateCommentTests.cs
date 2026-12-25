@@ -144,6 +144,31 @@ public class TemplateCommentTests
         Assert.Null(SettingsComments.AsTemplate([new SettingText("TEMPLATE", "TEMPLATE X")], inch: false));
     }
 
+    [Theory]
+    [InlineData("STOCK X0 Y0 Z-20 X100 Y80 Z0", true)]
+    [InlineData("STOCK D60 L40", true)]
+    [InlineData("CHUCK D160 Z-70", true)]
+    [InlineData("T3 D10 FL30", true)]
+    [InlineData("G55 X100", true)]
+    [InlineData("FIXTURE NONE", true)]
+    [InlineData("MACHINE Haas VF-2", true)]
+    [InlineData("CHUCK D160", false)]
+    [InlineData("VISE what", false)]
+    [InlineData("SOMETHING X1", false)]
+    [InlineData("", false)]
+    [InlineData("TEMPLATE Vise 150", false)]
+    [InlineData("MACHINE Haas (VF-2)", false)]
+    public void A_value_typed_into_a_template_is_checked(string text, bool right) => Assert.Equal(right, SettingsComments.Wrong(text) is null);
+
+    [Fact]
+    public void The_values_come_in_the_place_of_the_name()
+    {
+        const string Named = "(CUTSIGHT TEMPLATE Vise 150)\n" + Cut;
+        var kinds = new HashSet<SettingsKind> { SettingsKind.Fixture };
+        Assert.Equal("(CUTSIGHT VISE Y Z-12 W150 T40)\n" + Cut, SettingsComments.Insert(Named, Dialect.Haas, false, Vise, kinds, insteadOfNamed: true).Apply());
+        Assert.Contains("TEMPLATE Vise 150", SettingsComments.Insert(Named, Dialect.Haas, false, Vise, kinds).Apply());
+    }
+
     [Fact]
     public void Shifting_the_program_tells_that_the_template_stays() =>
         Assert.Contains(OriginShift.Run("(CUTSIGHT TEMPLATE Vise 150)\n" + Cut, new Vec3(10, 0, 0)).Notes, n => n.Line == 0 && n.Text.English.Contains("template"));

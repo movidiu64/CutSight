@@ -90,7 +90,12 @@ public partial class ViewerControl
             _help.GoBack();
             return true;
         }
-        if (_side is SidePageKind.Edit or SidePageKind.Templates)
+        if (SetupIsOpen && _page == PanelPage.Properties && _setup.Step == SetupStep.Template)
+        {
+            _setup.Templates.GoBack();
+            return true;
+        }
+        if (_side == SidePageKind.Edit)
         {
             CloseSide();
             return true;

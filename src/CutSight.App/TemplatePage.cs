@@ -1,171 +1,444 @@
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
+using System.Windows.Media;
 using CutSight.Core.Editing;
 using CutSight.Core.GCode;
 
 namespace CutSight.App;
 
-/// <summary>The saved templates of settings: what is in each, what of it goes into the program, and a new one saved from the program.</summary>
+/// <summary>What the templates need to know of the program that is open.</summary>
+/// <param name="CanWrite">There is a program to put a template into.</param>
+/// <param name="Own">The settings that the program has in comments.</param>
+/// <param name="Screen">Those it is shown with, wherever they come from: what a new template can hold.</param>
+/// <param name="Chosen">What of them is ticked for a new template at first.</param>
+/// <param name="Unapplied">Something was changed on the other parts of the page and not applied.</param>
+/// <param name="HasModel">The stock or the fixture is a model, which no comment can hold.</param>
+internal sealed record TemplateContext(bool CanWrite, IReadOnlyList<SettingText> Own, IReadOnlyList<SettingText> Screen, IReadOnlySet<SettingsKind> Chosen, bool HasModel, bool Unapplied, Dialect Dialect);
+
+/// <summary>
+/// The last part of the setup page: the saved templates. Its first page has three ways, each with a page of its own:
+/// one is put into the program, one is changed, or a new one is saved from what is on the screen.
+/// </summary>
 internal sealed class TemplatePage : SidePage
 {
+    private enum Task { None, Import, Edit, Save }
+
+    /// <summary>A line of the template that is being changed.</summary>
+    private sealed class Line(string text)
+    {
+        public string Text { get; set; } = text;
+    }
+
     private readonly StackPanel _body;
     private readonly TextBox _name = new() { FontSize = 12 };
     private readonly TextBlock _error = PageParts.Text("", 11.5);
     private readonly HashSet<SettingsKind> _left = [];
-    private string? _chosen;
-    private bool _canWrite;
-    private IReadOnlyList<SettingText> _own = [], _screen = [];
+    private TemplateContext _context = new(false, [], [], new HashSet<SettingsKind>(), false, false, Dialect.Generic);
     private HashSet<SettingsKind> _saves = [];
-    private bool _hasModel;
+    private List<Line> _lines = [];
+    private bool _inch, _onlyName, _keepsNamed;
+    private Task _task;
+    private string? _chosen, _done;
 
     public TemplatePage()
     {
         _body = Scrolled();
-        _error.Foreground = PageParts.Brush("#FF6B6B");
-        MainPressed += Insert;
-        SecondPressed += Close;
+        _error.Foreground = PageParts.Brush(PageParts.Red);
+        MainPressed += Do;
+        SecondPressed += GoBack;
+        _name.TextChanged += (_, _) => Follow();
         _name.KeyDown += (_, e) =>
         {
-            if (e.Key != Key.Enter)
+            if (e.Key != Key.Enter || !Main.IsEnabled)
                 return;
             e.Handled = true;
-            Save();
+            Do();
         };
     }
 
-    /// <summary>These settings are to be saved under this name; the answer is why it did not work, or null.</summary>
+    /// <summary>What the main button waits for on the page that is shown.</summary>
+    private event Action? Followed;
+
+    /// <summary>These settings are to be saved under this name, in the units of the program; the answer is why it did not work, or null.</summary>
     public event Func<string, IReadOnlyList<SettingText>, string?>? Saved;
 
-    /// <summary>A template is gone.</summary>
-    public event Action? Deleted;
+    /// <summary>A template was changed or taken away.</summary>
+    public event Action? TemplatesChanged;
+
+    /// <summary>These kinds of settings of a template (its text) are to be put into the program, in the place of the template it names when that is true.</summary>
+    public event Action<string, IReadOnlySet<SettingsKind>, bool>? Inserted;
 
     /// <summary>Only the name of this template is to be written into the program.</summary>
     public event Action<string>? Named;
 
-    /// <summary>These kinds of settings of a template (its text) are to be put into the program.</summary>
-    public event Action<string, IReadOnlySet<SettingsKind>>? Inserted;
-
-    /// <summary>The file of a template is to be opened as a program.</summary>
-    public event Action<string>? Opened;
-
-    /// <param name="canWrite">There is a program to put a template into.</param>
-    /// <param name="own">The settings that the program has in comments.</param>
-    /// <param name="screen">Those it is shown with, wherever they come from: what a new template can hold.</param>
-    /// <param name="saves">What of them is chosen for a new template at first.</param>
-    /// <param name="hasModel">The stock or the fixture is a model, which no comment can hold.</param>
-    public void Show(bool canWrite, IReadOnlyList<SettingText> own, IReadOnlyList<SettingText> screen, HashSet<SettingsKind> saves, bool hasModel)
+    /// <summary>The program was read, or changed: what was begun here stays.</summary>
+    public void Fill(TemplateContext context)
     {
-        (_canWrite, _own, _screen, _saves, _hasModel) = (canWrite, own, screen, saves, hasModel);
+        _context = context;
+        Rebuild();
+    }
+
+    /// <summary>Back to the three ways.</summary>
+    public void Home()
+    {
+        (_task, _done) = (Task.None, null);
         Fail(null);
         Rebuild();
     }
 
+    /// <summary>One page back; false when it is the first one.</summary>
+    public bool Back()
+    {
+        if (_task == Task.None)
+            return false;
+        Home();
+        return true;
+    }
+
+    public override void GoBack()
+    {
+        if (!Back())
+            Close();
+    }
+
     public void Rebuild()
     {
-        Title = T("Templates of settings");
-        Buttons(T("Cancel"), T("Put into the program"));
+        Followed = null;
         _body.Children.Clear();
+        foreach (var part in new FrameworkElement[] { _name, _error })
+            (part.Parent as Panel)?.Children.Remove(part);
         var names = SettingsTemplates.Names();
-        _chosen = names.FirstOrDefault(n => string.Equals(n, _chosen, StringComparison.OrdinalIgnoreCase)) ?? names.FirstOrDefault();
-        if (names.Count == 0)
-            _body.Children.Add(PageParts.Tip(T("No template is saved yet. A template keeps a setup under one name: machine, stock, vise, clamps, tools… to be used for other programs.")));
+        if (names.Count == 0 && _task is Task.Import or Task.Edit)
+            _task = Task.None;
+        switch (_task)
+        {
+            case Task.Import: BuildImport(names); break;
+            case Task.Edit: BuildEdit(names); break;
+            case Task.Save: BuildSave(); break;
+            default: BuildHome(names); break;
+        }
+        _body.Children.Add(_error);
+        Follow();
+    }
+
+    private void Follow() => Followed?.Invoke();
+
+    private void Add(UIElement part) => _body.Children.Add(part);
+
+    private void Begin(Task task)
+    {
+        (_task, _done, _name.Text) = (task, null, "");
+        _left.Clear();
+        _saves = [.. _context.Chosen];
+        Fail(null);
+        if (task == Task.Edit)
+            Choose(_chosen);
+        else
+            Rebuild();
+    }
+
+    private void Do()
+    {
+        switch (_task)
+        {
+            case Task.Import: Import(); break;
+            case Task.Edit: SaveChanged(); break;
+            case Task.Save: SaveNew(); break;
+        }
+    }
+
+    // ---------------------------------------------------------------- the three ways
+
+    private void BuildHome(IReadOnlyList<string> names)
+    {
+        Title = null;
+        Buttons(T("Close"), null);
+        if (_done is { } done)
+            Add(PageParts.Note(Core.Setup.NoteState.Good, done));
+        bool none = names.Count == 0;
+        string missing = T("No template is saved yet");
+        Ask(Task.Import, "TemplateIn", T("Import a template"), none ? missing : T("Puts a saved setup into this program"), !none);
+        Ask(Task.Edit, "TemplateEdit", T("Edit a template"), none ? missing : T("Its values, its name, or delete it"), !none);
+        Ask(Task.Save, "TemplateNew", T("Save a new template"), _context.Screen.Count == 0 ? T("Nothing is set for this program yet") : T("From the setup of the program that is open"), _context.Screen.Count > 0);
+        if (NamedNow is { } named)
+            Add(PageParts.Tip(T($"This program takes from the template \"{named}\" what it does not say itself.")));
+        else
+            Add(PageParts.Tip(T("A template keeps a setup under one name: machine, stock, fixture, zero points and tools.")));
+
+        void Ask(Task task, string picture, string text, string detail, bool can)
+        {
+            var drawing = PageParts.Picture(picture, 34);
+            drawing.Margin = new Thickness(2, 0, 12, 0);
+            DockPanel.SetDock(drawing, Dock.Left);
+            var row = Row(new DockPanel { Margin = new Thickness(0, 4, 0, 5), Children = { drawing, Lines(text, detail) } }, text, false, () => Begin(task));
+            (row.IsEnabled, row.Opacity, row.Margin) = (can, can ? 1 : 0.45, new Thickness(0, 0, 0, 5));
+            Add(row);
+        }
+    }
+
+    /// <summary>The template that the program names already.</summary>
+    private string? NamedNow => _context.Own.Where(s => s.Key == SettingsComments.FromTemplate).Select(s => s.Text[SettingsComments.FromTemplate.Length..].Trim(' ', ':', '=')).LastOrDefault();
+
+    // ---------------------------------------------------------------- the list
+
+    private void AddList(IReadOnlyList<string> names, Action<string> chosen)
+    {
+        _chosen = names.FirstOrDefault(n => string.Equals(n, _chosen, StringComparison.OrdinalIgnoreCase)) ?? names[0];
         foreach (string name in names)
         {
-            var kinds = Of(name).Select(s => s.Key == SettingsComments.Clamp ? "PartClamp" : s.Key == SettingsComments.Vise ? "PartVise" : s.Key == SettingsComments.Chuck ? "PartChuck" : null).OfType<string>();
-            var picture = PageParts.Picture(kinds.FirstOrDefault() ?? "PartBlock", 26);
+            var kinds = Kinds(name).ToList();
+            string? key = Of(name).Select(s => s.Key).FirstOrDefault(k => k is SettingsComments.Clamp or SettingsComments.Vise or SettingsComments.Chuck);
+            var picture = PageParts.Picture(key switch { SettingsComments.Clamp => "PartClamp", SettingsComments.Vise => "PartVise", SettingsComments.Chuck => "PartChuck", _ => "PartBlock" }, 26);
             picture.Margin = new Thickness(0, 0, 9, 0);
             DockPanel.SetDock(picture, Dock.Left);
-            _body.Children.Add(Row(new DockPanel { Children = { picture, Lines(name, string.Join(", ", Kinds(name).Select(k => NameOf(k.Key, k.Count())))) } }, name, name == _chosen, () =>
-            {
-                (_chosen, _) = (name, _left.RemoveWhere(_ => true));
-                Rebuild();
-            }));
+            Add(Row(new DockPanel { Children = { picture, Lines(name, string.Join(", ", kinds.Select(k => NameOf(k.Key, k.Count())))) } }, name, name == _chosen, () => chosen(name)));
         }
-        if (_chosen is { } chosen)
-            ShowWhat(chosen);
-        else
-            Main.IsEnabled = false;
-
-        _body.Children.Add(PageParts.Head(T("Save the setup on the screen")));
-        if (_screen.Count == 0)
-        {
-            _body.Children.Add(PageParts.Tip(T("Nothing is set for this program yet.")));
-        }
-        else
-        {
-            var save = PageParts.Button(T("Save"), Save);
-            save.Margin = new Thickness(6, 0, 0, 0);
-            DockPanel.SetDock(save, Dock.Right);
-            if (_name.Parent is Panel old)
-                old.Children.Remove(_name);
-            _name.ToolTip = T("Name of the template");
-            foreach (var kind in _screen.GroupBy(s => SettingsComments.KindOf(s.Key)).OrderBy(g => g.Key))
-            {
-                var box = PageParts.Check("", _saves.Contains(kind.Key), on =>
-                {
-                    if (on)
-                        _saves.Add(kind.Key);
-                    else
-                        _saves.Remove(kind.Key);
-                    save.IsEnabled = _saves.Count > 0;
-                });
-                box.Content = Lines(NameOf(kind.Key, kind.Count()), Some(kind));
-                box.Margin = new Thickness(0, 2, 0, 4);
-                _body.Children.Add(box);
-            }
-            save.IsEnabled = _saves.Count > 0;
-            _body.Children.Add(new DockPanel { Margin = new Thickness(0, 4, 0, 0), Children = { save, _name } });
-            if (_hasModel)
-                _body.Children.Add(PageParts.Tip(T("A model (STEP, STL) cannot be part of a template.")));
-        }
-        if (_error.Parent is Panel before)
-            before.Children.Remove(_error);
-        _body.Children.Add(_error);
     }
 
     private static IReadOnlyList<SettingText> Of(string name) => SettingsTemplates.Read(name) is { } text ? SettingsComments.Of(text) : [];
 
     private static IEnumerable<IGrouping<SettingsKind, SettingText>> Kinds(string name) => Of(name).GroupBy(s => SettingsComments.KindOf(s.Key)).OrderBy(g => g.Key);
 
-    private void ShowWhat(string name)
+    // ---------------------------------------------------------------- one into the program
+
+    private void BuildImport(IReadOnlyList<string> names)
+    {
+        Title = T("Import a template");
+        Buttons(T("Cancel"), T("Put into the program"));
+        Add(PageParts.Head(T("Which one")));
+        AddList(names, name =>
+        {
+            _chosen = name;
+            _left.Clear();
+            Rebuild();
+        });
+        string chosen = _chosen!;
+        var line = SettingsComments.ForTemplate(chosen);
+        if (line is null)
+            _onlyName = false;
+        Add(PageParts.Head(T("How it goes in")));
+        if (line is not null)
+            Add(PageParts.Choice((T("All its values"), !_onlyName, () => How(false)), (T("Only its name"), _onlyName, () => How(true))));
+        if (_onlyName)
+            BuildName(line!.Value);
+        else
+            BuildValues(chosen);
+        if (_context.Unapplied)
+            Add(PageParts.Note(Core.Setup.NoteState.Warning, T("What you changed on the other parts of this page and did not apply is lost.")));
+        if (!_context.CanWrite)
+            Add(PageParts.Tip(T("There is no program to write into.")));
+
+        void How(bool onlyName)
+        {
+            _onlyName = onlyName;
+            Rebuild();
+        }
+    }
+
+    private void BuildName(SettingText line)
+    {
+        string comment = SettingsComments.Comment(line.Text, _context.Dialect);
+        Add(PageParts.Tip(T("One comment goes into the program. All that the program does not say itself is taken from the template, and follows it when you edit the template. Your CAM can write this line too: then its programs open with everything set.")));
+        Add(PageParts.Code([comment]));
+        Add(PageParts.Buttons(PageParts.Button(T("Copy"), () => Copy(comment))));
+        // What the program says itself stays, and nobody should wonder why the template does not show.
+        var kinds = Kinds(_chosen!).Select(k => k.Key).ToHashSet();
+        var stays = _context.Own.Where(s => s.Key != SettingsComments.FromTemplate && kinds.Contains(SettingsComments.KindOf(s.Key))).ToList();
+        if (stays.Count > 0)
+            Add(PageParts.Note(Core.Setup.NoteState.Warning, T("The program has values of its own, which win over the template:"), Some(stays)));
+        Followed += () => Main.IsEnabled = _context.CanWrite;
+    }
+
+    private void BuildValues(string name)
     {
         var kinds = Kinds(name).ToList();
-        _body.Children.Add(PageParts.Head(T("What goes into the program")));
+        Add(PageParts.Tip(T("Each value goes in as a comment of its own, to be changed in the program afterwards. Untick what you do not want.")));
         foreach (var kind in kinds)
         {
-            var had = _own.Where(s => SettingsComments.KindOf(s.Key) == kind.Key).ToList();
             // Tools and zeros are replaced one by one, a fixture as a whole.
-            int replaced = kind.Key == SettingsKind.Fixture ? had.Count : had.Count(h => kind.Any(s => s.Key == h.Key));
-            string instead = replaced == 0 ? T("the program has none") : T($"replaces {string.Join(", ", had.Where(h => kind.Key == SettingsKind.Fixture || kind.Any(s => s.Key == h.Key)).Select(h => h.Text))}");
-            var box = PageParts.Check("", !_left.Contains(kind.Key), on =>
+            var had = _context.Own.Where(s => s.Key != SettingsComments.FromTemplate && SettingsComments.KindOf(s.Key) == kind.Key && (kind.Key == SettingsKind.Fixture || kind.Any(k => k.Key == s.Key))).ToList();
+            string detail = Some(kind) + (had.Count == 0 ? "" : "\n" + T($"replaces {string.Join(", ", had.Select(h => h.Text))}"));
+            Tick(kind.Key, kind.Count(), detail, !_left.Contains(kind.Key), on =>
             {
                 if (on)
                     _left.Remove(kind.Key);
                 else
                     _left.Add(kind.Key);
-                Follow();
             });
-            box.Content = Lines(NameOf(kind.Key, kind.Count()), Some(kind) + "\n" + instead);
-            box.Margin = new Thickness(0, 2, 0, 4);
-            _body.Children.Add(box);
         }
-        _body.Children.Add(PageParts.Buttons(
-            PageParts.Button(T("Open…"), () => Opened?.Invoke(SettingsTemplates.PathOf(name)), T("Opens the template as a program, to change its numbers")),
-            PageParts.Button(T("Delete"), () => Delete(name))));
-        if (SettingsComments.ForTemplate(name) is { } line)
-        {
-            string comment = SettingsComments.Comment(line.Text, Dialect.Generic);
-            _body.Children.Add(PageParts.Head(T("Or only its name")));
-            _body.Children.Add(PageParts.Tip(T("With this comment a program takes from the template all that it does not say itself. When your CAM writes it into its programs, they open with everything set.")));
-            _body.Children.Add(PageParts.Code([comment]));
-            var put = PageParts.Button(T("Put this line in"), () => Named?.Invoke(name));
-            put.IsEnabled = _canWrite;
-            _body.Children.Add(PageParts.Buttons(PageParts.Button(T("Copy"), () => Copy(comment)), put));
-        }
-        Follow();
+        if (NamedNow is { } named)
+            Add(PageParts.Check(T($"Take out the line TEMPLATE {named}"), !_keepsNamed, on => _keepsNamed = !on, T("Left in, the program still takes from that template what neither it nor these values say.")));
+        Followed += () => Main.IsEnabled = _context.CanWrite && kinds.Exists(k => !_left.Contains(k.Key));
+    }
 
-        void Follow() => Main.IsEnabled = _canWrite && kinds.Exists(k => !_left.Contains(k.Key));
+    private void Import()
+    {
+        if (!_context.CanWrite || _chosen is not { } name)
+            return;
+        if (_onlyName)
+            Named?.Invoke(name);
+        else if (SettingsTemplates.Read(name) is { } text)
+            Inserted?.Invoke(text, Kinds(name).Select(k => k.Key).Where(k => !_left.Contains(k)).ToHashSet(), !_keepsNamed);
+    }
+
+    // ---------------------------------------------------------------- one changed
+
+    private void Choose(string? name)
+    {
+        var names = SettingsTemplates.Names();
+        _chosen = names.FirstOrDefault(n => string.Equals(n, name, StringComparison.OrdinalIgnoreCase)) ?? names.FirstOrDefault();
+        if (_chosen is not null)
+        {
+            string text = SettingsTemplates.Read(_chosen) ?? "";
+            (_name.Text, _inch, _lines) = (_chosen, SettingsComments.IsInch(text), [.. SettingsComments.Of(text).Select(s => new Line(s.Text))]);
+        }
+        Fail(null);
+        Rebuild();
+    }
+
+    private void BuildEdit(IReadOnlyList<string> names)
+    {
+        Title = T("Edit a template");
+        Buttons(T("Cancel"), T("Save the changes"));
+        Add(PageParts.Head(T("Which one")));
+        AddList(names, Choose);
+        Add(PageParts.Head(T("Name")));
+        _name.ToolTip = T("Name of the template");
+        Add(_name);
+        var renamed = PageParts.Tip(T("Programs that name the template by its old name will not find it any more."));
+        Add(renamed);
+        Add(PageParts.Head(T("Its values"), PageParts.Tip(_inch ? T("in inches") : T("in mm"))));
+        foreach (var line in _lines)
+            AddLine(line);
+        Add(PageParts.Buttons(
+            PageParts.Button(T("Add a value"), () =>
+            {
+                _lines.Add(new Line(""));
+                Rebuild();
+            }, T("Another comment, as it stands in a program after the word CUTSIGHT, e.g. STOCK D60 L40")),
+            PageParts.Button(T("Delete the template"), () => Delete(_chosen!))));
+        Followed += () =>
+        {
+            renamed.Visibility = TemplateName.Find([_chosen!], _name.Text) is null ? Visibility.Visible : Visibility.Collapsed;
+            var said = _lines.Where(l => l.Text.Trim().Length > 0).ToList();
+            Main.IsEnabled = _name.Text.Trim().Length > 0 && said.Count > 0 && said.TrueForAll(l => SettingsComments.Wrong(l.Text) is null);
+        };
+    }
+
+    private void AddLine(Line line)
+    {
+        var why = PageParts.Text("", 11);
+        why.Foreground = PageParts.Brush(PageParts.Red);
+        var field = new TextBox { Text = line.Text, FontFamily = new FontFamily("Consolas"), FontSize = 11.5, TextWrapping = TextWrapping.Wrap };
+        var gone = PageParts.Button("✕", () =>
+        {
+            _lines.Remove(line);
+            Rebuild();
+        }, T("Take this value out"));
+        gone.Margin = new Thickness(5, 0, 0, 0);
+        DockPanel.SetDock(gone, Dock.Right);
+        field.TextChanged += (_, _) =>
+        {
+            line.Text = field.Text;
+            Check();
+            Follow();
+        };
+        Add(new StackPanel { Margin = new Thickness(0, 0, 0, 5), Children = { new DockPanel { Children = { gone, field } }, why } });
+        Check();
+
+        void Check()
+        {
+            why.Text = line.Text.Trim().Length == 0 ? "" : SettingsComments.Wrong(line.Text)?.Local ?? "";
+            why.Visibility = why.Text.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
+        }
+    }
+
+    private void SaveChanged()
+    {
+        string name = _name.Text.Trim(), old = _chosen!;
+        if (!string.Equals(name, old, StringComparison.OrdinalIgnoreCase) && !MayReplace(name))
+            return;
+        var settings = _lines.Select(l => l.Text.Trim()).Where(t => t.Length > 0).Select(t => new SettingText(SettingsComments.KeyOf(t)!, t));
+        if (SettingsTemplates.Change(old, name, SettingsComments.AsTemplate(settings, _inch)!) is { } wrong)
+        {
+            Fail(wrong);
+            return;
+        }
+        Finish(name, T($"The template \"{name}\" is changed."));
+        TemplatesChanged?.Invoke();
+    }
+
+    private void Delete(string name)
+    {
+        if (MessageBox.Show(T($"Delete the template \"{name}\"?"), "CutSight", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes)
+            return;
+        SettingsTemplates.Delete(name);
+        Finish(null, T($"The template \"{name}\" is deleted."));
+        TemplatesChanged?.Invoke();
+    }
+
+    // ---------------------------------------------------------------- a new one
+
+    private void BuildSave()
+    {
+        Title = T("Save a new template");
+        Buttons(T("Cancel"), T("Save"));
+        Add(PageParts.Head(T("Name")));
+        _name.ToolTip = T("Name of the template");
+        Add(_name);
+        Add(PageParts.Head(T("What goes into it")));
+        Add(PageParts.Tip(T("This is the setup on the screen, also what is not written in the program.")));
+        foreach (var kind in _context.Screen.GroupBy(s => SettingsComments.KindOf(s.Key)).OrderBy(g => g.Key))
+        {
+            Tick(kind.Key, kind.Count(), Some(kind), _saves.Contains(kind.Key), on =>
+            {
+                if (on)
+                    _saves.Add(kind.Key);
+                else
+                    _saves.Remove(kind.Key);
+            });
+        }
+        if (_context.HasModel)
+            Add(PageParts.Tip(T("A model (STEP, STL) cannot be part of a template.")));
+        Followed += () => Main.IsEnabled = _name.Text.Trim().Length > 0 && Chosen().Count > 0;
+    }
+
+    private List<SettingText> Chosen() => [.. _context.Screen.Where(s => _saves.Contains(SettingsComments.KindOf(s.Key)))];
+
+    private void SaveNew()
+    {
+        string name = _name.Text.Trim();
+        if (!MayReplace(name))
+            return;
+        if (Saved?.Invoke(name, Chosen()) is { } wrong)
+            Fail(wrong);
+        else
+            Finish(name, T($"The template \"{name}\" is saved."));
+    }
+
+    // ---------------------------------------------------------------- parts
+
+    private void Finish(string? name, string done)
+    {
+        Home();
+        (_chosen, _done) = (name, done);
+        Rebuild();
+    }
+
+    private static bool MayReplace(string name) => !SettingsTemplates.Names().Contains(name, StringComparer.OrdinalIgnoreCase)
+        || MessageBox.Show(T($"There is a template \"{name}\" already. Replace it?"), "CutSight", MessageBoxButton.YesNo, MessageBoxImage.Question) == MessageBoxResult.Yes;
+
+    private void Tick(SettingsKind kind, int count, string detail, bool on, Action<bool> chosen)
+    {
+        var box = PageParts.Check("", on, now =>
+        {
+            chosen(now);
+            Follow();
+        });
+        box.Content = Lines(NameOf(kind, count), detail);
+        box.Margin = new Thickness(0, 2, 0, 4);
+        Add(box);
     }
 
     private static string Some(IEnumerable<SettingText> kind) => string.Join('\n', kind.Take(4).Select(s => s.Text)) + (kind.Skip(4).Any() ? "\n…" : "");
@@ -192,46 +465,45 @@ internal sealed class TemplatePage : SidePage
         _ => T("Wire"),
     };
 
-    private void Insert()
-    {
-        if (_canWrite && _chosen is { } name && SettingsTemplates.Read(name) is { } text)
-            Inserted?.Invoke(text, Kinds(name).Select(k => k.Key).Where(k => !_left.Contains(k)).ToHashSet());
-    }
-
-    private void Delete(string name)
-    {
-        if (MessageBox.Show(T($"Delete the template \"{name}\"?"), "CutSight", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes)
-            return;
-        SettingsTemplates.Delete(name);
-        Deleted?.Invoke();
-        Rebuild();
-    }
-
-    /// <summary>As typed and saved by hand, for the test of the page.</summary>
-    internal void SaveAs(string name)
-    {
-        _name.Text = name;
-        Save();
-    }
-
-    private void Save()
-    {
-        string name = _name.Text.Trim();
-        string? wrong = name.Length == 0 ? T("Give the template a name.") : null;
-        if (wrong is null && SettingsTemplates.Names().Contains(name, StringComparer.OrdinalIgnoreCase)
-            && MessageBox.Show(T($"There is a template \"{name}\" already. Replace it?"), "CutSight", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes)
-            return;
-        wrong ??= Saved?.Invoke(name, [.. _screen.Where(s => _saves.Contains(SettingsComments.KindOf(s.Key)))]);
-        Fail(wrong);
-        if (wrong is not null)
-            return;
-        (_name.Text, _chosen) = ("", name);
-        Rebuild();
-    }
-
     private void Fail(string? text)
     {
         _error.Text = text ?? "";
         _error.Visibility = text is null ? Visibility.Collapsed : Visibility.Visible;
+    }
+
+    // ---------------------------------------------------------------- pressed by the test of the page
+
+    internal void OpenImport(string name, bool onlyName)
+    {
+        (_chosen, _onlyName, _keepsNamed) = (name, onlyName, false);
+        Begin(Task.Import);
+    }
+
+    internal void OpenEdit(string name)
+    {
+        _chosen = name;
+        Begin(Task.Edit);
+    }
+
+    internal void OpenSave(string name)
+    {
+        Begin(Task.Save);
+        _name.Text = name;
+    }
+
+    /// <summary>Another text for a line of the template, as typed.</summary>
+    internal void Type(string key, string text)
+    {
+        _lines.First(l => l.Text == key || SettingsComments.KeyOf(l.Text) == key).Text = text;
+        Rebuild();
+    }
+
+    /// <summary>The main button; false when it cannot be pressed.</summary>
+    internal bool Press()
+    {
+        if (!Main.IsEnabled)
+            return false;
+        Do();
+        return true;
     }
 }

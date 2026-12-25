@@ -133,7 +133,7 @@ public sealed class ProgramSettings
         {
             if (templateSource?.Invoke(wanted.Name) is not { } saved)
             {
-                settings.Messages.Add(new Diagnostic(wanted.Line, DiagnosticSeverity.Warning, $"{Keyword} comment: there is no template \"{wanted.Name}\". Save it by this name in the viewer (Edit → Templates…)."));
+                settings.Messages.Add(new Diagnostic(wanted.Line, DiagnosticSeverity.Warning, $"{Keyword} comment: there is no template \"{wanted.Name}\". Save it by this name in the viewer (Setup → Template)."));
             }
             else
             {
@@ -285,7 +285,7 @@ public sealed class ProgramSettings
     {
         if (name.Length == 0)
         {
-            Refuse(line, text, "it takes the name of a template, as it is saved in the viewer (Edit → Templates…), e.g. TEMPLATE Vise 150");
+            Refuse(line, text, "it takes the name of a template, as it is saved in the viewer (Setup → Template), e.g. TEMPLATE Vise 150");
             return null;
         }
         Given(line, "TEMPLATE");

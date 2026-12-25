@@ -81,7 +81,7 @@ inline const char* Romanian(std::string_view english) {
         {"CONTROL - The control the program is for: CONTROL haas",
          "CONTROL - Comanda pentru care este programul: CONTROL haas"},
         {"TEMPLATE - A saved template, by its name: the program takes from it all that it does not say itself: TEMPLATE Vise 150",
-         "TEMPLATE - Un șablon salvat, după nume: programul ia din el tot ce nu spune singur: TEMPLATE Menghina 150"},
+         "TEMPLATE - Un template salvat, după nume: programul ia din el tot ce nu spune singur: TEMPLATE Menghina 150"},
         {"G54 ... G59, G54.1 P - A work offset: G55 X100 Y0 Z0",
          "G54 ... G59, G54.1 P - O origine a piesei: G55 X100 Y0 Z0"},
         {"T - A tool: D diameter, R corner radius, FL flute length, SO stick-out, BALL / DRILL / SPOT / CHAMFER\n"
