@@ -1,0 +1,33 @@
+checked      by hand
+control      Generic ISO / Fanuc
+info         line 3 [Assumption]: From the CUTSIGHT comment: stock 120 × 70 × 30 mm, from X0 Y0 Z-30.
+info         line 4 [Assumption]: From the CUTSIGHT comment: T1 Ø12 mm flat.
+info         line 5 [Assumption]: From the CUTSIGHT comment: T5 Ø25 mm custom shape.
+info         line 6 [Assumption]: From the CUTSIGHT comment: T6 Ø20 mm custom shape.
+info         line 13 [Assumption]: G43 / G44: the path shows the tool tip. The right length is assumed in the H register: the values in the control are not known here.
+programmed:
+   12 G0 (0, 0, 75) -> (-10, 20, 75) S3000 T1
+   13 G0 (-10, 20, 75) -> (-10, 20, 25) S3000 T1
+   14 G0 (-10, 20, 25) -> (-10, 20, -9) S3000 T1
+   15 G1 (-10, 20, -9) -> (130, 20, -9) F600 S3000 T1
+   16 G1 (130, 20, -9) -> (130, 20, -18) F600 S3000 T1
+   17 G1 (130, 20, -18) -> (-10, 20, -18) F600 S3000 T1
+   18 G0 (-10, 20, -18) -> (-10, 20, 5) S3000 T1
+   19 G0 (-10, 20, 5) -> (-10, 52, 5) S3000 T1
+   20 G0 (-10, 52, 5) -> (-10, 52, -8) S3000 T1
+   21 G1 (-10, 52, -8) -> (130, 52, -8) F600 S3000 T1
+   22 G0 (130, 52, -8) -> (130, 52, 50) S3000 T1
+   24 G0 (130, 52, 50) -> (130, 52, 75) S3000 T1
+   26 G0 (130, 52, 75) -> (-20, 20, 75) S800 T5
+   27 G0 (-20, 20, 75) -> (-20, 20, 25) S800 T5
+   28 G0 (-20, 20, 25) -> (-20, 20, -18) S800 T5
+   29 G1 (-20, 20, -18) -> (140, 20, -18) F120 S800 T5
+   30 G0 (140, 20, -18) -> (140, 20, 50) S800 T5
+   32 G0 (140, 20, 50) -> (140, 20, 75) S800 T5
+   34 G0 (140, 20, 75) -> (-15, 51, 75) S1200 T6
+   35 G0 (-15, 51, 75) -> (-15, 51, 25) S1200 T6
+   36 G0 (-15, 51, 25) -> (-15, 51, -8) S1200 T6
+   37 G1 (-15, 51, -8) -> (135, 51, -8) F150 S1200 T6
+   38 G1 (135, 51, -8) -> (135, 53, -8) F150 S1200 T6
+   39 G1 (135, 53, -8) -> (-15, 53, -8) F150 S1200 T6
+   40 G0 (-15, 53, -8) -> (-15, 53, 50) S1200 T6

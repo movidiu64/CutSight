@@ -205,9 +205,19 @@ public static class FixtureCheck
             for (int s = 1; s <= steps; s++)
             {
                 var to = Vec3.Lerp(previous, point, (double)s / steps);
-                Check(TiltedSweep.Cutter(from, to, frame, profile), ToolPart.Cutter);
+                if (profile.Form is { } form)
+                {
+                    foreach (var (radius, height) in form.Cutter)
+                        Check(TiltedSweep.Cylinder(from, to, frame, radius, height), ToolPart.Cutter);
+                }
+                else
+                {
+                    Check(TiltedSweep.Cutter(from, to, frame, profile), ToolPart.Cutter);
+                }
                 if (profile.ShankRadius > profile.Radius + 1e-6)
                     Check(TiltedSweep.Cylinder(from, to, frame, profile.ShankRadius, profile.FluteLength), ToolPart.Shank);
+                foreach (var (radius, height) in profile.Shank)
+                    Check(TiltedSweep.Cylinder(from, to, frame, radius, height), ToolPart.Shank);
                 foreach (var (radius, height) in profile.Holder)
                     Check(TiltedSweep.Cylinder(from, to, frame, radius, height), ToolPart.Holder);
                 places.Add(((k + (s - 0.5) / steps) / points.Count, here?.Part));

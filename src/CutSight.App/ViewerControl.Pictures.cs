@@ -800,6 +800,32 @@ public partial class ViewerControl
                     Check(ToolCard.HolderBox.IsVisible == (name == "steps") && ToolCard.GaugeBox.IsVisible == (name != "steps"), $"the fields of the holder in {text}");
                     await save(_shop, "card-tools-" + name);
                 }
+                // A shape of its own: no diameter and no shank to type, and its width follows from what cuts.
+                ToolCard.CodeBox.Text = "FORM D8 L10 D8/14 L3 D14 L12 D10 L40 FL10 SO50";
+                Check(ToolCard is { FluteBox.IsVisible: true, StickOutBox.IsVisible: true, DiameterBox.IsVisible: false, ShankBox.IsVisible: false, ModelPanel.IsVisible: true, TurnOverButton.IsVisible: false }, "the fields of a custom shape");
+                Check(!ToolCard.AbilitiesText.Text.Contains("14", StringComparison.Ordinal), "what a custom shape cuts: " + ToolCard.AbilitiesText.Text);
+                ToolCard.FluteBox.Text = (25 / (_toolpath.InchUnits ? 25.4 : 1)).ToString("0.####", System.Globalization.CultureInfo.InvariantCulture);
+                Check(_toolpath.InchUnits || ToolCard.AbilitiesText.Text.Contains("14", StringComparison.Ordinal), "a longer cut of a custom shape: " + ToolCard.AbilitiesText.Text);
+                if (_path is not null && Path.Combine(Path.GetDirectoryName(_path)!, "t-slot-cutter.step") is var cutter && File.Exists(cutter) && File.Exists(Core.Parts.StepFile.Converter))
+                {
+                    await ReadToolModel(cutter);
+                    Check(SavedTool.Read(ToolUse.Milling, ToolCard.CodeBox.Text, _toolpath.InchUnits) is { Shape: ToolShape.Form } read && Math.Abs(read.Diameter - 25) < 0.05 && Math.Abs(read.FluteLength - 8) < 0.05,
+                        "the tool of a model: " + ToolCard.CodeBox.Text + " " + ToolCard.ErrorText.Text);
+                    Check(ToolCard.NameBox.Text == "t-slot-cutter" && ToolCard.TurnOverButton.IsVisible, "the name of the model");
+                    await save(_shop, "card-tools-model");
+                    string text = ToolCard.CodeBox.Text;
+                    ToolCard.TurnOver_Click(this, new RoutedEventArgs());
+                    Check(ToolCard.CodeBox.Text != text, "turned over");
+                    ToolCard.TurnOver_Click(this, new RoutedEventArgs());
+                    Check(ToolCard.CodeBox.Text == text, "turned back");
+                    ToolCard.Save_Click(this, new RoutedEventArgs());
+                    Check(ToolCard.ToolList.SelectedItem is ToolCard.Item { Name: "t-slot-cutter", Tool.Form: not null }, "a custom shape under Your tools");
+                    await save(_shop, "card-tools-model-saved");
+                    ToolCard.Delete_Click(this, new RoutedEventArgs());
+                    await ReadToolModel(Path.Combine(Path.GetDirectoryName(cutter)!, "guide-plate.step"));
+                    Check(ToolCard.ErrorText.IsVisible, "a plate is taken as a tool");
+                    await save(_shop, "card-tools-model-refused");
+                }
                 // Through all tapers and kinds by the lists, with a shank that must go in.
                 ToolCard.CodeBox.Text = "D10 FL22 SO35 SH12";
                 for (int i = 2; i < ToolCard.TaperList.Items.Count; i++)

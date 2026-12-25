@@ -91,6 +91,7 @@ inline const char* Romanian(std::string_view english) {
         {"T - A tool: D diameter, R corner radius, FL flute length, SO stick-out, BALL / DRILL / SPOT / CHAMFER\n"
          "SH the shank when it is not as thick as D. HOLDER BT40-ER32-70 - its holder: taper, ER / WELDON / HYDRO / SHRINK / ARBOR with the size, length from the spindle\n"
          "HOLDER D32 L50 D50/63 L30 - a holder by its steps, from the tool up: diameter and length, two diameters for a cone\n"
+         "FORM D25 L8 D12 L20 D16 L40 FL8 SO60 - a tool of any shape by its steps, from the tip up; FL what cuts, above SO is the holder\n"
          "On a lathe the insert: T1 CNMG120408, GROOVE W3 R0.2, THREAD 60DEG, R0.8 TIP3, ID for one that works inside\n"
          "With its holder: T1 CNMG120408 PCLNR2525M12, or KR the angle of the edge, SH shank or bar, SO stick-out\n"
          "A driven tool: T7 D8 RADIAL, across the spindle (X), or T3 D12 AXIAL, along it (Z)",
@@ -98,6 +99,7 @@ inline const char* Romanian(std::string_view english) {
          "BALL / DRILL / SPOT / CHAMFER\n"
          "SH coada, când nu este cât D. HOLDER BT40-ER32-70 - portscula ei: conul, ER / WELDON / HYDRO / SHRINK / ARBOR cu mărimea, lungimea de la axul mașinii\n"
          "HOLDER D32 L50 D50/63 L30 - o portsculă din trepte, de la sculă în sus: diametrul și lungimea, două diametre pentru un con\n"
+         "FORM D25 L8 D12 L20 D16 L40 FL8 SO60 - o sculă de orice formă, din trepte, de la vârf în sus; FL ce taie, peste SO este portscula\n"
          "La strung plăcuța: T1 CNMG120408, GROOVE W3 R0.2, THREAD 60DEG, R0.8 TIP3, ID pentru una care lucrează la interior\n"
          "Cu suportul ei: T1 CNMG120408 PCLNR2525M12, sau KR unghiul muchiei, SH coada sau bara, SO cât iese\n"
          "O sculă antrenată: T7 D8 RADIAL, de-a curmezișul axului (X), sau T3 D12 AXIAL, în lungul lui (Z)"},

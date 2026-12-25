@@ -20,6 +20,9 @@ public enum ToolShape
     /// <summary>Wire EDM: cuts through the whole part. Diameter is estimated from H when unknown.</summary>
     Wire,
 
+    /// <summary>Any other shape, by its outline: <see cref="ToolDefinition.Form"/>.</summary>
+    Form,
+
     /// <summary>A lathe tool that does not turn: <see cref="ToolDefinition.Turning"/> has its shape, and the diameter is twice its nose radius.</summary>
     Turning,
 }
@@ -103,6 +106,11 @@ public sealed record ToolDefinition(
     private static readonly Regex HolderPattern = new(
         @"\bHOLDER\s*[:=]?\s*((?:D\s*[\d.,/]+\s*L\s*[\d.,]+\s*)+|(?:BT|SK|CAT|HSK)[A-Z\d.-]+\s*)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
 
+    private static readonly Regex FormPattern = new($@"\bFORM\s*[:=]?\s*({ToolForm.StepsPattern})", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+
+    // What programs call tools of such shapes: then one of the tool table can be it.
+    private static readonly Regex FormNamePattern = new(@"\bFORM|\bCUSTOM|\bT\s*-?\s*SLOT|\bSLOT\s*CUT|\bDOVETAIL|\bLOLLIPOP|\bUNDERCUT|\bWOODRUFF|\bKEYSEAT|\bTAPER|\bPROFIL|\bR[AÂ]NDUNIC|\bCANAL\s*T\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+
     private static readonly Regex BallPattern = new(@"\bBALL|\bSPHER|\bSFERIC", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
     private static readonly Regex DrillPattern = new(@"\bDRILL|\bBURGHIU", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
     private static readonly Regex BullPattern = new(@"\bBULL|\bTOR(?:US|IC)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
@@ -110,18 +118,38 @@ public sealed record ToolDefinition(
     /// <summary>The holder; null for a generic collet chuck sized after the tool.</summary>
     public ToolHolder? Holder { get; init; }
 
+    /// <summary>The outline of a tool that is none of the usual shapes, from its model or from its comment; null for the others.</summary>
+    public ToolForm? Form { get; init; }
+
+    /// <summary>What holds the tool: as given, or what its outline has above the stick-out. Null for a generic collet chuck.</summary>
+    public ToolHolder? HeldBy => Holder ?? Form?.HolderAbove(EffectiveStickOut);
+
+    /// <summary>The tool with this outline, as wide as the outline is where it cuts.</summary>
+    public ToolDefinition WithForm(ToolForm form, double fluteLength, double stickOut)
+    {
+        var tool = this with { Shape = ToolShape.Form, Form = form, FluteLength = fluteLength, StickOut = stickOut, CornerRadius = 0, PointAngle = 0, ShankDiameter = 0 };
+        return tool with { Diameter = 2 * form.WidestBetween(0, tool.EffectiveFluteLength) };
+    }
+
+    /// <summary>The tool with other lengths, 0 = not given. How wide a shape of its own cuts follows from them.</summary>
+    public ToolDefinition WithLengths(double fluteLength, double stickOut) =>
+        Form is not null ? WithForm(Form, fluteLength, stickOut) : this with { FluteLength = fluteLength, StickOut = stickOut };
+
+    /// <summary>The same a hair thinner, for what only grazes a wall.</summary>
+    internal ToolDefinition Thinner(double by) => this with { Diameter = Diameter - 2 * by, CornerRadius = Math.Max(0, CornerRadius - by), Form = Form?.Thinner(by) };
+
     /// <summary>Diameter of the shank above the flutes, mm; 0 when it is not given.</summary>
     public double ShankDiameter { get; init; }
 
     /// <summary>The shank as given, otherwise as the holder takes it, otherwise as thick as the tool cuts.</summary>
-    public double EffectiveShankDiameter => ShankDiameter > 0 ? ShankDiameter : Holder?.Standard?.Shank ?? Diameter;
+    public double EffectiveShankDiameter => Form is not null ? 2 * Form.RadiusAt(Math.Max(EffectiveStickOut - 1e-3, 0)) : ShankDiameter > 0 ? ShankDiameter : Holder?.Standard?.Shank ?? Diameter;
 
     /// <summary>The shank does not go into the holder that is named, or is too thin for it to hold.</summary>
     public bool ShankDoesNotFit => Turning is null && Holder?.Standard is { Capacity: double most } standard
         && (EffectiveShankDiameter > most + 1e-6 || (standard.Kind is HolderKind.Weldon or HolderKind.Shrink && EffectiveShankDiameter < most - 1e-6));
 
     /// <summary>Radius of the generic collet chuck's nut, mm (the holder widens to 1.6 × this 30 mm higher).</summary>
-    private double GenericHolderRadius => Math.Max(Diameter * 1.8, 16) / 2;
+    private double GenericHolderRadius => Math.Max((Form is null ? Diameter : EffectiveShankDiameter) * 1.8, 16) / 2;
 
     /// <summary>What the material and the fixture are checked against: cylinders that start at a height above the tip, each wider than those under it.</summary>
     internal IReadOnlyList<(double Radius, double Bottom)> HolderCylinders
@@ -129,10 +157,10 @@ public sealed record ToolDefinition(
         get
         {
             double bottom = EffectiveStickOut;
-            if (Holder is null)
+            if (HeldBy is not { } holder)
                 return [(GenericHolderRadius, bottom), (GenericHolderRadius * 1.6, bottom + 40)];
             var cylinders = new List<(double Radius, double Bottom)>();
-            foreach (var step in Holder.Steps)
+            foreach (var step in holder.Steps)
             {
                 // A cone in slices, each as wide as its upper end: never narrower than the cone.
                 int slices = step.UpperDiameter > step.Diameter ? Math.Clamp((int)Math.Ceiling(step.UpperDiameter - step.Diameter), 1, 8) : 1;
@@ -155,6 +183,7 @@ public sealed record ToolDefinition(
         ToolShape.Bull => "bull nose",
         ToolShape.Drill => "drill",
         ToolShape.Wire => "wire",
+        ToolShape.Form => "custom shape",
         ToolShape.Turning => Turning?.Kind switch
         {
             TurningToolKind.Groove => "grooving tool",
@@ -164,7 +193,8 @@ public sealed record ToolDefinition(
         _ => "flat",
     };
 
-    public double EffectiveFluteLength => Shape == ToolShape.Wire ? 1e9 : FluteLength > 0 ? FluteLength
+    public double EffectiveFluteLength => Shape == ToolShape.Wire ? 1e9
+        : Form is not null ? Math.Min(FluteLength > 0 ? FluteLength : Form.UsualFlutes(EffectiveStickOut), EffectiveStickOut) : FluteLength > 0 ? FluteLength
         : IsFaceMill ? Math.Min(2.5 * Diameter, StickOut > 0 ? StickOut : FaceMillHeight)
         : Math.Max(Math.Max(2.5 * Diameter, 3), IsTwistDrill ? UsualDrillFlutes(Diameter) : 0);
 
@@ -192,7 +222,7 @@ public sealed record ToolDefinition(
         return DrillFlutes[^1].Flutes;
     }
 
-    public double EffectiveStickOut => Shape == ToolShape.Wire ? 1e9
+    public double EffectiveStickOut => Shape == ToolShape.Wire ? 1e9 : Form is not null ? (StickOut > 0 ? StickOut : Form.Length)
         : Math.Max(StickOut > 0 ? StickOut : IsFaceMill ? FaceMillHeight : 4 * Diameter, EffectiveFluteLength + (IsFaceMill ? 0 : 2));
 
     /// <summary>It sits on an arbor: a body as wide as it cuts, without a shank.</summary>
@@ -224,13 +254,13 @@ public sealed record ToolDefinition(
     /// <summary>Reads a tool of a lathe from a comment: a drill or a tap with its diameter, otherwise an insert. Null when there is nothing to read.</summary>
     public static ToolDefinition? FromTurningComment(int number, string comment, double unitScale = 1)
     {
-        bool turnsItself = TurnsItself.IsMatch(comment);
+        bool turnsItself = TurnsItself.IsMatch(comment) || FormPattern.IsMatch(comment);
         if (!turnsItself && TurningTool.FromComment(comment, unitScale) is { } insert)
             return new ToolDefinition(number, ToolShape.Turning, 2 * (insert.NoseRadius ?? 0), Description: comment.Trim()) { Turning = insert };
         // A driven tool may have nothing but its size and the way it stands.
         bool? radial = RadialPattern.IsMatch(comment) ? true : AxialPattern.IsMatch(comment) ? false : null;
         return (turnsItself || radial is not null) && FromComment(number, RadialPattern.Replace(comment, " "), unitScale) is { } tool
-            ? tool with { Radial = radial, Description = comment.Trim() } : null;
+            ? tool with { Radial = radial, Description = tool.Form is null ? comment.Trim() : tool.Description } : null;
     }
 
     private static readonly Regex RadialPattern = new(@"\bRADIAL(?:LY)?\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
@@ -246,6 +276,15 @@ public sealed record ToolDefinition(
         // The holder has a D of its own, and it is only read where it can be nothing else.
         if (HolderPattern.Match(comment) is { Success: true } written && ToolHolder.Parse(written.Groups[1].Value, unitScale) is { } holder)
             return FromComment(number, comment.Remove(written.Index, written.Length), unitScale) is { } tool ? tool with { Holder = holder } : null;
+
+        // An outline has diameters, lengths and radii of its own, so it goes first; how wide the tool cuts follows from it.
+        if (FormPattern.Match(comment) is { Success: true } outline)
+        {
+            string rest = comment.Remove(outline.Index, outline.Length);
+            return ToolForm.Parse(outline.Groups[1].Value, unitScale) is not { } form ? null
+                : new ToolDefinition(number, ToolShape.Form, 0, Description: (outline.Groups[1].Length <= 40 ? comment : comment.Remove(outline.Groups[1].Index, outline.Groups[1].Length).Insert(outline.Groups[1].Index, "… ")).Trim())
+                    .WithForm(form, (ParseNumber(FluteLengthPattern, rest) ?? 0) * unitScale, (ParseNumber(StickOutPattern, rest) ?? 0) * unitScale);
+        }
 
         double? diameter = ParseNumber(DiameterPattern, comment);
         if (diameter is not double d || d <= 0)
@@ -284,6 +323,7 @@ public sealed record ToolDefinition(
         return this with
         {
             Shape = table.Shape,
+            Form = table.Form,
             CornerRadius = CornerRadius > 0 ? CornerRadius : table.CornerRadius,
             PointAngle = PointAngle > 0 ? PointAngle : table.PointAngle,
             FluteLength = FluteLength > 0 ? FluteLength : table.FluteLength,
@@ -299,9 +339,11 @@ public sealed record ToolDefinition(
         if (Math.Abs(Diameter - table.Diameter) > 0.01)
             return false;
         if (Shape == table.Shape)
-            return true;
+            return Form is null || Form.Equals(table.Form);
         // A comment without a word for the shape is read as a flat end mill; "END MILL" may have a corner radius that it does not tell.
         string said = Description ?? "";
+        if (table.Form is not null)
+            return FormNamePattern.IsMatch(said) || (Shape == ToolShape.Flat && !FlatPattern.IsMatch(said) && !MillPattern.IsMatch(said));
         return Shape == ToolShape.Flat && !FlatPattern.IsMatch(said) && (table.Shape == ToolShape.Bull || !MillPattern.IsMatch(said));
     }
 
@@ -349,42 +391,34 @@ public sealed record ToolDefinition(
                     new(w, WireReach, ToolPart.Cutter), new(0, WireReach, ToolPart.Cutter)];
         }
 
-        switch (Shape)
+        if (Form is not null)
         {
-            case ToolShape.Drill:
-                // The cone of the point: r / tan(angle / 2) high.
-                p.Add(new(0, 0, ToolPart.Cutter));
-                p.Add(new(r, PointLength, ToolPart.Cutter));
-                break;
-            default:
-                double cr = EffectiveCornerRadius;
-                p.Add(new(0, 0, ToolPart.Cutter));
-                if (cr > 1e-9)
+            Add(Form.Between(0, flute), ToolPart.Cutter);
+            Add(Form.Between(flute, stickOut), ToolPart.Shank);
+            shank = Form.RadiusAt(Math.Max(stickOut - 1e-3, 0));
+
+            void Add(IReadOnlyList<FormSlab> slabs, ToolPart part)
+            {
+                foreach (var slab in slabs)
                 {
-                    if (r - cr > 1e-9)
-                        p.Add(new(r - cr, 0, ToolPart.Cutter));
-                    for (int i = 1; i <= arcSegments; i++)
-                    {
-                        double a = -Math.PI / 2 + (Math.PI / 2) * i / arcSegments;
-                        p.Add(new(r - cr + cr * Math.Cos(a), cr + cr * Math.Sin(a), ToolPart.Cutter));
-                    }
+                    if (p.Count == 0 && slab.RadiusBottom > 0)
+                        p.Add(new(0, slab.Bottom, part));
+                    if (p.Count == 0 || p[^1] != new ProfilePoint(slab.RadiusBottom, slab.Bottom, part))
+                        p.Add(new(slab.RadiusBottom, slab.Bottom, part));
+                    p.Add(new(slab.RadiusTop, slab.Top, part));
                 }
-                else
-                {
-                    p.Add(new(r, 0, ToolPart.Cutter));
-                }
-                break;
+            }
+        }
+        else
+        {
+            AddUsual();
         }
 
-        p.Add(new(r, flute, ToolPart.Cutter));
-        p.Add(new(shank, flute, ToolPart.Shank));
-        p.Add(new(shank, stickOut, ToolPart.Shank));
-
-        if (Holder is not null)
+        if (HeldBy is { } holding)
         {
             double z = stickOut;
             p.Add(new(shank, z, ToolPart.Holder));
-            foreach (var step in Holder.Steps)
+            foreach (var step in holding.Steps)
             {
                 p.Add(new(step.Diameter / 2, z, ToolPart.Holder));
                 p.Add(new(step.UpperDiameter / 2, z += step.Length, ToolPart.Holder));
@@ -402,5 +436,39 @@ public sealed record ToolDefinition(
         p.Add(new(holder * 1.6, stickOut + 70, ToolPart.Holder));
         p.Add(new(0, stickOut + 70, ToolPart.Holder));
         return p;
+
+        void AddUsual()
+        {
+            switch (Shape)
+            {
+                case ToolShape.Drill:
+                    // The cone of the point: r / tan(angle / 2) high.
+                    p.Add(new(0, 0, ToolPart.Cutter));
+                    p.Add(new(r, PointLength, ToolPart.Cutter));
+                    break;
+                default:
+                    double cr = EffectiveCornerRadius;
+                    p.Add(new(0, 0, ToolPart.Cutter));
+                    if (cr > 1e-9)
+                    {
+                        if (r - cr > 1e-9)
+                            p.Add(new(r - cr, 0, ToolPart.Cutter));
+                        for (int i = 1; i <= arcSegments; i++)
+                        {
+                            double a = -Math.PI / 2 + (Math.PI / 2) * i / arcSegments;
+                            p.Add(new(r - cr + cr * Math.Cos(a), cr + cr * Math.Sin(a), ToolPart.Cutter));
+                        }
+                    }
+                    else
+                    {
+                        p.Add(new(r, 0, ToolPart.Cutter));
+                    }
+                    break;
+            }
+
+            p.Add(new(r, flute, ToolPart.Cutter));
+            p.Add(new(shank, flute, ToolPart.Shank));
+            p.Add(new(shank, stickOut, ToolPart.Shank));
+        }
     }
 }

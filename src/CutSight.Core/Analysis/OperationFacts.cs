@@ -66,8 +66,8 @@ public sealed record OperationFacts(IReadOnlyList<Fact> Tool, IReadOnlyList<Fact
         ({ } insert, ToolSize.Shank) => tool with { Turning = insert with { Shank = value } },
         ({ } insert, ToolSize.StickOut) => tool with { Turning = insert with { StickOut = value } },
         (null, ToolSize.Shank) => tool with { ShankDiameter = value },
-        (null, ToolSize.StickOut) => tool with { StickOut = value },
-        (null, ToolSize.Flutes) => tool with { FluteLength = value },
+        (null, ToolSize.StickOut) => tool.WithLengths(tool.FluteLength, value),
+        (null, ToolSize.Flutes) => tool.WithLengths(value, tool.StickOut),
         _ => tool,
     };
 
@@ -109,6 +109,8 @@ public sealed record OperationFacts(IReadOnlyList<Fact> Tool, IReadOnlyList<Fact
         facts.Add(new("Stands out", Plain(Size(tool.EffectiveStickOut, inch)), tool.StickOut <= 0));
         if (tool.Holder is { } own)
             facts.Add(new("Tool holder", Plain(own.Write(inch))));
+        else if (tool.HeldBy is not null)
+            facts.Add(new("Tool holder", "as in its shape"));
         return facts;
     }
 

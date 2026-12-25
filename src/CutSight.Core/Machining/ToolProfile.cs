@@ -8,6 +8,7 @@ internal readonly struct ToolProfile
     private readonly ToolShape _shape;
     private readonly double _corner;
     private readonly double _coneSlope; // height per mm of radius for a drill point
+    private readonly FormProfile? _form;
 
     public ToolProfile(ToolDefinition tool)
     {
@@ -23,11 +24,18 @@ internal readonly struct ToolProfile
         FluteLength = tool.EffectiveFluteLength;
         StickOut = tool.EffectiveStickOut;
         Holder = tool.HolderCylinders;
-        ShankRadius = tool.Shape == ToolShape.Wire ? Radius : tool.EffectiveShankDiameter / 2;
+        _form = tool.Form?.Profile(FluteLength, StickOut);
+        ShankRadius = _form is not null ? 0 : tool.Shape == ToolShape.Wire ? Radius : tool.EffectiveShankDiameter / 2;
     }
 
     /// <summary>Above this height over the tip the tool has no flutes: the shank.</summary>
     public double FluteLength { get; }
+
+    /// <summary>The outline of a custom shape; null for the usual ones, which only cut from above.</summary>
+    public FormProfile? Form => _form;
+
+    /// <summary>The shank of a custom shape as cylinders, each from a height on; empty for the others, which have <see cref="ShankRadius"/>.</summary>
+    public IReadOnlyList<(double Radius, double Bottom)> Shank => _form?.Shank ?? [];
 
     /// <summary>Radius of the shank. A thicker one than the cutter reaches past what the cutter takes away; beside a thinner one there is room.</summary>
     public double ShankRadius { get; }
@@ -44,12 +52,12 @@ internal readonly struct ToolProfile
     public bool IsWire => _shape == ToolShape.Wire;
 
     /// <summary>Flat bottom all the way to the radius.</summary>
-    public bool IsFlat => _shape != ToolShape.Drill && _corner <= 0;
+    public bool IsFlat => _shape != ToolShape.Drill && _form is null && _corner <= 0;
 
     public bool IsBall => _shape == ToolShape.Ball;
 
     /// <summary>The least of cos · height − sin · distance over the tool's lower surface: how far down a slanting plane has to go to clear it.</summary>
-    public double Support(double cos, double sin) => _shape == ToolShape.Drill
+    public double Support(double cos, double sin) => _form is not null ? -sin * Radius : _shape == ToolShape.Drill
         ? Math.Min(0, Radius * (cos * _coneSlope - sin))
         : _corner * (cos - 1) - sin * (Radius - _corner);
 
@@ -59,6 +67,8 @@ internal readonly struct ToolProfile
             return -1e7; // the wire goes through: everything within its reach is cut to the bottom
         if (_shape == ToolShape.Drill)
             return d * _coneSlope;
+        if (_form is not null)
+            return _form.HeightAt(d);
         if (_corner <= 0)
             return 0;
         double flat = Radius - _corner;

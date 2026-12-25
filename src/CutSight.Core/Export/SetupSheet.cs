@@ -522,7 +522,7 @@ public sealed partial class SetupSheet
             return;
         Section(T("Tools"));
         // Without any holder its column is left to the comments.
-        bool holders = _tools.Exists(t => _toolpath.Tools.GetValueOrDefault(t)?.Holder is not null);
+        bool holders = _tools.Exists(t => _toolpath.Tools.GetValueOrDefault(t)?.HeldBy is not null);
         Table([new("T", 38), new(T("Tool"), 96), new(T("Comment"), 60, 0, true), new(T("Flutes"), 38, 1), new(T("Stick-out"), 44, 1), new("", 6), new(holders ? T("Holder") : "", holders ? 92 : 0), new(T("Deepest Z"), 48, 1), new(T("Time"), 42, 1)],
             _tools.Select(number =>
             {
@@ -547,7 +547,7 @@ public sealed partial class SetupSheet
                 ]);
             }));
 
-        string HolderText(ToolDefinition tool) => tool.Holder is null ? (holders ? "-" : "")
+        string HolderText(ToolDefinition tool) => tool.Holder is null ? (tool.HeldBy is not null ? T("as in its shape") : holders ? "-" : "")
             : tool.Holder.Standard is { } standard ? standard.Write(_toolpath.InchUnits)
             : string.Join(", ", tool.Holder.Steps.Select(s => $"Ø{L(s.Diameter)}{(s.IsCone ? "/" + L(s.UpperDiameter) : "")}×{L(s.Length)}"));
     }
