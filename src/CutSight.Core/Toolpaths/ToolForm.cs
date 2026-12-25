@@ -160,6 +160,28 @@ public sealed class ToolForm : IEquatable<ToolForm>
 
     internal double WidestBetween(double from, double to) => Between(from, to).Select(s => Math.Max(s.RadiusBottom, s.RadiusTop)).DefaultIfEmpty(RadiusAt(from)).Max();
 
+    /// <summary>Where the head of the tool ends when the part under a height goes over a neck and on up a shank; else that height.
+    /// A step down at that height is the upper end of a cutter, whatever is under it.</summary>
+    internal double HeadUnder(double below)
+    {
+        const double Told = 0.05;
+        var under = Between(0, below);
+        if (under.Count == 0 || RadiusAt(below + 0.01) < under[^1].RadiusTop - Told)
+            return below;
+        double neck = double.PositiveInfinity;
+        for (int i = under.Count - 1; i >= 0; i--)
+        {
+            neck = Math.Min(neck, under[i].RadiusTop);
+            if (Math.Max(under[i].RadiusBottom, under[i].RadiusTop) <= neck + Told)
+                continue;
+            // From here up, to where it is as thin as the neck.
+            while (i + 1 < under.Count && under[i].RadiusTop > neck + 1e-3 && under[i + 1].RadiusBottom > neck + 1e-3)
+                i++;
+            return under[i].Top;
+        }
+        return below;
+    }
+
     /// <summary>What cuts when nobody says it: from the tip up to the end of the widest part under a height.</summary>
     internal double UsualFlutes(double below)
     {
