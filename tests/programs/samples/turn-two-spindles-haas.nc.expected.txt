@@ -1,0 +1,224 @@
+checked      no, only recorded from CutSight: it shows a change, not that the moves are right
+control      Haas lathe
+info         line 3 [Assumption]: From the CUTSIGHT comment: the program is read for haas-lathe.
+info         line 4 [Assumption]: From the CUTSIGHT comment: stock Ø50 × 131 mm, Z-130 to Z1.
+info         line 5 [Assumption]: From the CUTSIGHT comment: chuck Ø165 mm, its jaws Ø100 mm from Z-120 to Z-90 mm.
+info         line 6 [Assumption]: From the CUTSIGHT comment: chuck of the second spindle Ø165 mm, its jaws reach to Z-24 mm of the part.
+info         line 7 [Assumption]: From the CUTSIGHT comment: G55 at X0 Y0 Z-70 mm.
+info         line 8 [Assumption]: From the CUTSIGHT comment: T1 80° insert, R0.8.
+info         line 9 [Assumption]: From the CUTSIGHT comment: T2 55° insert, R0.4.
+info         line 10 [Assumption]: From the CUTSIGHT comment: T3 grooving tool 3 mm, R0.2.
+info         line 11 [Assumption]: From the CUTSIGHT comment: T4 Ø16 mm drill.
+info         line 12 [Assumption]: From the CUTSIGHT comment: T5 80° insert, R0.4.
+info         line 22 [Assumption]: G71 without the escape R: 0.5 mm is assumed, the control has it in setting 287.
+info         line 35 [Assumption]: Nose radius 0.4 for T02 taken from the CUTSIGHT comment.
+info         line 35 [Assumption]: The tip direction of T02 is not given: 3 is assumed, from the side of the path the part is on. Write another in a comment, such as (CUTSIGHT T2 R0.8 TIP3).
+programmed:
+   19 G0 (127, 0, 55) -> (27, 0, 0.2) G96 V200 max 3000 T1
+   20 G1 (27, 0, 0.2) -> (-0.8, 0, 0.2) F412.5464 G96 V200 max 3000 f0.2 T1
+   21 G0 (-0.8, 0, 0.2) -> (27, 0, 2) G96 V200 max 3000 T1
+   22 G0 (27, 0, 2) -> (27.25, 0, 2.1) G96 V200 max 3000 T1
+   22 G0 (27.25, 0, 2.1) -> (25.25, 0, 2.1) G96 V200 max 3000 T1
+   22 G1 (25.25, 0, 2.1) -> (25.25, 0, -73.9) F315.1583 G96 V200 max 3000 f0.25 T1
+   22 G1 (25.25, 0, -73.9) -> (25.75, 0, -73.4) F312.0685 G96 V200 max 3000 f0.25 T1
+   22 G0 (25.75, 0, -73.4) -> (25.75, 0, 2.1) G96 V200 max 3000 T1
+   22 G0 (25.75, 0, 2.1) -> (23.25, 0, 2.1) G96 V200 max 3000 T1
+   22 G1 (23.25, 0, 2.1) -> (23.25, 0, -36.9) F342.2687 G96 V200 max 3000 f0.25 T1
+   22 G1 (23.25, 0, -36.9) -> (23.75, 0, -36.4) F338.6275 G96 V200 max 3000 f0.25 T1
+   22 G0 (23.75, 0, -36.4) -> (23.75, 0, 2.1) G96 V200 max 3000 T1
+   22 G0 (23.75, 0, 2.1) -> (21.25, 0, 2.1) G96 V200 max 3000 T1
+   22 G1 (21.25, 0, 2.1) -> (21.25, 0, -34.9) F374.4822 G96 V200 max 3000 f0.25 T1
+   22 G1 (21.25, 0, -34.9) -> (21.75, 0, -34.4) F370.1278 G96 V200 max 3000 f0.25 T1
+   22 G0 (21.75, 0, -34.4) -> (21.75, 0, 2.1) G96 V200 max 3000 T1
+   22 G0 (21.75, 0, 2.1) -> (19.25, 0, 2.1) G96 V200 max 3000 T1
+   22 G1 (19.25, 0, 2.1) -> (19.25, 0, -34.9) F413.3895 G96 V200 max 3000 f0.25 T1
+   22 G1 (19.25, 0, -34.9) -> (19.75, 0, -34.4) F408.0896 G96 V200 max 3000 f0.25 T1
+   22 G0 (19.75, 0, -34.4) -> (19.75, 0, 2.1) G96 V200 max 3000 T1
+   22 G0 (19.75, 0, 2.1) -> (17.25, 0, 2.1) G96 V200 max 3000 T1
+   22 G1 (17.25, 0, 2.1) -> (17.25, 0, -34.7284) F461.3187 G96 V200 max 3000 f0.25 T1
+   22 G1 (17.25, 0, -34.7284) -> (17.75, 0, -34.2284) F454.7284 G96 V200 max 3000 f0.25 T1
+   22 G0 (17.75, 0, -34.2284) -> (17.75, 0, 2.1) G96 V200 max 3000 T1
+   22 G0 (17.75, 0, 2.1) -> (15.25, 0, 2.1) G96 V200 max 3000 T1
+   22 G1 (15.25, 0, 2.1) -> (15.25, 0, -1.9) F521.8195 G96 V200 max 3000 f0.25 T1
+   22 G1 (15.25, 0, -1.9) -> (15.75, 0, -1.4) F513.403 G96 V200 max 3000 f0.25 T1
+   22 G0 (15.75, 0, -1.4) -> (15.75, 0, 2.1) G96 V200 max 3000 T1
+   22 G0 (15.75, 0, 2.1) -> (13.25, 0, 2.1) G96 V200 max 3000 T1
+   22 G1 (13.25, 0, 2.1) -> (13.25, 0, 0.1) F600.5847 G96 V200 max 3000 f0.25 T1
+   22 G1 (13.25, 0, 0.1) -> (15.25, 0, -1.9) F558.4384 G96 V200 max 3000 f0.25 T1
+   22 G1 (15.25, 0, -1.9) -> (15.25, 0, -31.9) F521.8195 G96 V200 max 3000 f0.25 T1
+   22 G2 (15.25, 0, -31.9) -> (18.25, 0, -34.9) centre (18.25, 0, -31.9) ZX F487.0289 G96 V200 max 3000 f0.25 T1
+   22 G1 (18.25, 0, -34.9) -> (21.25, 0, -34.9) F402.9239 G96 V200 max 3000 f0.25 T1
+   22 G1 (21.25, 0, -34.9) -> (23.25, 0, -36.9) F357.6516 G96 V200 max 3000 f0.25 T1
+   22 G1 (23.25, 0, -36.9) -> (23.25, 0, -73.9) F342.2687 G96 V200 max 3000 f0.25 T1
+   22 G0 (23.25, 0, -73.9) -> (27, 0, 2) G96 V200 max 3000 T1
+   31 G0 (27, 0, 2) -> (127, 0, 55) G96 V200 max 3000 T1
+   34 G0 (127, 0, 55) -> (27, 0, 2) G96 V250 max 3000 T2
+   35 G0 (27, 0, 2) -> (26, 0, 2) G96 V250 max 3000 T2 Right r0.4
+   23 G0 (26, 0, 2) -> (13, 0, 2) G96 V250 max 3000 T2 Right r0.4
+   24 G1 (13, 0, 2) -> (13, 0, 0) F750 G96 V250 max 3000 f0.25 T2 Right r0.4
+   25 G1 (13, 0, 0) -> (15, 0, -2) F709.6393 G96 V250 max 3000 f0.25 T2 Right r0.4
+   26 G1 (15, 0, -2) -> (15, 0, -32) F663.1456 G96 V250 max 3000 f0.25 T2 Right r0.4
+   27 G2 (15, 0, -32) -> (18, 0, -35) centre (18, 0, -32) ZX F618.2456 G96 V250 max 3000 f0.25 T2 Right r0.4
+   28 G1 (18, 0, -35) -> (21, 0, -35) F510.112 G96 V250 max 3000 f0.25 T2 Right r0.4
+   29 G1 (21, 0, -35) -> (23, 0, -37) F452.1447 G96 V250 max 3000 f0.25 T2 Right r0.4
+   30 G1 (23, 0, -37) -> (23, 0, -74) F432.4863 G96 V250 max 3000 f0.25 T2 Right r0.4
+   36 G0 (23, 0, -74) -> (26, 0, 2) G96 V250 max 3000 T2
+   37 G0 (26, 0, 2) -> (27, 0, 2) G96 V250 max 3000 T2
+   38 G0 (27, 0, 2) -> (127, 0, 55) G96 V250 max 3000 T2
+   50 G0 (127, 0, 55) -> (127, 0, -73.5) S1000 T3
+   51 G0 (127, 0, -73.5) -> (25, 0, -73.5) S1000 T3
+   52 G1 (25, 0, -73.5) -> (-0.2, 0, -73.5) F80 S1000 f0.08 T3
+   53 G0 (-0.2, 0, -73.5) -> (27, 0, -73.5) S1000 T3
+   57 G0 (27, 0, -73.5) -> (127, 0, 55) S1000 T3 not cutting
+   61 G0 (127, 0, 55) -> (127, 0, -125) S1000 G96 V200 max 3000 T1 second side from Z-70 mirrored part moves
+   65 G0 (127, 0, -125) -> (27, 0, -73) S1000 G96 V200 max 3000 T1 second side from Z-70 mirrored
+   66 G0 (27, 0, -73) -> (27, 0, -70) S1000 G96 V200 max 3000 T1 second side from Z-70 mirrored
+   67 G1 (27, 0, -70) -> (-0.8, 0, -70) F309.4098 S1000 G96 V200 max 3000 f0.15 T1 second side from Z-70 mirrored
+   68 G0 (-0.8, 0, -70) -> (21.5, 0, -72) S1000 G96 V200 max 3000 T1 second side from Z-70 mirrored
+   69 G1 (21.5, 0, -72) -> (21.5, 0, -55.2) F370.1278 S1000 G96 V200 max 3000 f0.25 T1 second side from Z-70 mirrored
+   70 G1 (21.5, 0, -55.2) -> (25, 0, -55.2) F342.2687 S1000 G96 V200 max 3000 f0.25 T1 second side from Z-70 mirrored
+   71 G0 (25, 0, -55.2) -> (25, 0, -72) S1000 G96 V200 max 3000 T1 second side from Z-70 mirrored
+   72 G0 (25, 0, -72) -> (18, 0, -72) S1000 G96 V200 max 3000 T1 second side from Z-70 mirrored
+   73 G1 (18, 0, -72) -> (18, 0, -70) F212.2066 S1000 G96 V200 max 3000 f0.12 T1 second side from Z-70 mirrored
+   74 G1 (18, 0, -70) -> (20, 0, -68) F201.0378 S1000 G96 V200 max 3000 f0.12 T1 second side from Z-70 mirrored
+   75 G1 (20, 0, -68) -> (20, 0, -55) F190.9859 S1000 G96 V200 max 3000 f0.12 T1 second side from Z-70 mirrored
+   76 G1 (20, 0, -55) -> (21, 0, -55) F186.3277 S1000 G96 V200 max 3000 f0.12 T1 second side from Z-70 mirrored
+   77 G1 (21, 0, -55) -> (23, 0, -53) F173.6236 S1000 G96 V200 max 3000 f0.12 T1 second side from Z-70 mirrored
+   78 G1 (23, 0, -53) -> (25, 0, -53) F159.1549 S1000 G96 V200 max 3000 f0.12 T1 second side from Z-70 mirrored
+   79 G0 (25, 0, -53) -> (127, 0, -125) S1000 G96 V200 max 3000 T1 second side from Z-70 mirrored
+   82 G0 (127, 0, -125) -> (0, 0, -75) S900 T4 second side from Z-70 mirrored
+   83 G0 (0, 0, -75) -> (0, 0, -73) S900 T4 second side from Z-70 mirrored
+   83 G1 (0, 0, -73) -> (0, 0, -65) F135 S900 f0.15 T4 second side from Z-70 mirrored
+   83 G0 (0, 0, -65) -> (0, 0, -73) S900 T4 second side from Z-70 mirrored
+   83 G0 (0, 0, -73) -> (0, 0, -65.5) S900 T4 second side from Z-70 mirrored
+   83 G1 (0, 0, -65.5) -> (0, 0, -57) F135 S900 f0.15 T4 second side from Z-70 mirrored
+   83 G0 (0, 0, -57) -> (0, 0, -73) S900 T4 second side from Z-70 mirrored
+   83 G0 (0, 0, -73) -> (0, 0, -57.5) S900 T4 second side from Z-70 mirrored
+   83 G1 (0, 0, -57.5) -> (0, 0, -49) F135 S900 f0.15 T4 second side from Z-70 mirrored
+   83 G0 (0, 0, -49) -> (0, 0, -73) S900 T4 second side from Z-70 mirrored
+   83 G0 (0, 0, -73) -> (0, 0, -49.5) S900 T4 second side from Z-70 mirrored
+   83 G1 (0, 0, -49.5) -> (0, 0, -41) F135 S900 f0.15 T4 second side from Z-70 mirrored
+   83 G0 (0, 0, -41) -> (0, 0, -73) S900 T4 second side from Z-70 mirrored
+   83 G0 (0, 0, -73) -> (0, 0, -41.5) S900 T4 second side from Z-70 mirrored
+   83 G1 (0, 0, -41.5) -> (0, 0, -33) F135 S900 f0.15 T4 second side from Z-70 mirrored
+   83 G0 (0, 0, -33) -> (0, 0, -73) S900 T4 second side from Z-70 mirrored
+   83 G0 (0, 0, -73) -> (0, 0, -33.5) S900 T4 second side from Z-70 mirrored
+   83 G1 (0, 0, -33.5) -> (0, 0, -25) F135 S900 f0.15 T4 second side from Z-70 mirrored
+   83 G0 (0, 0, -25) -> (0, 0, -73) S900 T4 second side from Z-70 mirrored
+   83 G0 (0, 0, -73) -> (0, 0, -75) S900 T4 second side from Z-70 mirrored
+   85 G0 (0, 0, -75) -> (127, 0, -125) S900 T4 second side from Z-70 mirrored
+   88 G0 (127, 0, -125) -> (10, 0, -72) S900 G96 V150 max 3000 T5 second side from Z-70 mirrored
+   89 G1 (10, 0, -72) -> (10, 0, -45) F238.7324 S900 G96 V150 max 3000 f0.1 T5 second side from Z-70 mirrored
+   90 G1 (10, 0, -45) -> (7.5, 0, -45) F271.5373 S900 G96 V150 max 3000 f0.1 T5 second side from Z-70 mirrored
+   91 G0 (7.5, 0, -45) -> (7.5, 0, -72) S900 G96 V150 max 3000 T5 second side from Z-70 mirrored
+   92 G0 (7.5, 0, -72) -> (12, 0, -72) S900 G96 V150 max 3000 T5 second side from Z-70 mirrored
+   93 G1 (12, 0, -72) -> (12, 0, -70) F198.9437 S900 G96 V150 max 3000 f0.1 T5 second side from Z-70 mirrored
+   94 G1 (12, 0, -70) -> (10, 0, -68) F217.0295 S900 G96 V150 max 3000 f0.1 T5 second side from Z-70 mirrored
+   95 G0 (10, 0, -68) -> (10, 0, -72) S900 G96 V150 max 3000 T5 second side from Z-70 mirrored
+   96 G0 (10, 0, -72) -> (127, 0, -125) S900 G96 V150 max 3000 T5 second side from Z-70 mirrored
+centre:
+   19 G0 (127, 0, 55) -> (27, 0, 0.2) G96 V200 max 3000 T1
+   20 G1 (27, 0, 0.2) -> (-0.8, 0, 0.2) F412.5464 G96 V200 max 3000 f0.2 T1
+   21 G0 (-0.8, 0, 0.2) -> (27, 0, 2) G96 V200 max 3000 T1
+   22 G0 (27, 0, 2) -> (27.25, 0, 2.1) G96 V200 max 3000 T1
+   22 G0 (27.25, 0, 2.1) -> (25.25, 0, 2.1) G96 V200 max 3000 T1
+   22 G1 (25.25, 0, 2.1) -> (25.25, 0, -73.9) F315.1583 G96 V200 max 3000 f0.25 T1
+   22 G1 (25.25, 0, -73.9) -> (25.75, 0, -73.4) F312.0685 G96 V200 max 3000 f0.25 T1
+   22 G0 (25.75, 0, -73.4) -> (25.75, 0, 2.1) G96 V200 max 3000 T1
+   22 G0 (25.75, 0, 2.1) -> (23.25, 0, 2.1) G96 V200 max 3000 T1
+   22 G1 (23.25, 0, 2.1) -> (23.25, 0, -36.9) F342.2687 G96 V200 max 3000 f0.25 T1
+   22 G1 (23.25, 0, -36.9) -> (23.75, 0, -36.4) F338.6275 G96 V200 max 3000 f0.25 T1
+   22 G0 (23.75, 0, -36.4) -> (23.75, 0, 2.1) G96 V200 max 3000 T1
+   22 G0 (23.75, 0, 2.1) -> (21.25, 0, 2.1) G96 V200 max 3000 T1
+   22 G1 (21.25, 0, 2.1) -> (21.25, 0, -34.9) F374.4822 G96 V200 max 3000 f0.25 T1
+   22 G1 (21.25, 0, -34.9) -> (21.75, 0, -34.4) F370.1278 G96 V200 max 3000 f0.25 T1
+   22 G0 (21.75, 0, -34.4) -> (21.75, 0, 2.1) G96 V200 max 3000 T1
+   22 G0 (21.75, 0, 2.1) -> (19.25, 0, 2.1) G96 V200 max 3000 T1
+   22 G1 (19.25, 0, 2.1) -> (19.25, 0, -34.9) F413.3895 G96 V200 max 3000 f0.25 T1
+   22 G1 (19.25, 0, -34.9) -> (19.75, 0, -34.4) F408.0896 G96 V200 max 3000 f0.25 T1
+   22 G0 (19.75, 0, -34.4) -> (19.75, 0, 2.1) G96 V200 max 3000 T1
+   22 G0 (19.75, 0, 2.1) -> (17.25, 0, 2.1) G96 V200 max 3000 T1
+   22 G1 (17.25, 0, 2.1) -> (17.25, 0, -34.7284) F461.3187 G96 V200 max 3000 f0.25 T1
+   22 G1 (17.25, 0, -34.7284) -> (17.75, 0, -34.2284) F454.7284 G96 V200 max 3000 f0.25 T1
+   22 G0 (17.75, 0, -34.2284) -> (17.75, 0, 2.1) G96 V200 max 3000 T1
+   22 G0 (17.75, 0, 2.1) -> (15.25, 0, 2.1) G96 V200 max 3000 T1
+   22 G1 (15.25, 0, 2.1) -> (15.25, 0, -1.9) F521.8195 G96 V200 max 3000 f0.25 T1
+   22 G1 (15.25, 0, -1.9) -> (15.75, 0, -1.4) F513.403 G96 V200 max 3000 f0.25 T1
+   22 G0 (15.75, 0, -1.4) -> (15.75, 0, 2.1) G96 V200 max 3000 T1
+   22 G0 (15.75, 0, 2.1) -> (13.25, 0, 2.1) G96 V200 max 3000 T1
+   22 G1 (13.25, 0, 2.1) -> (13.25, 0, 0.1) F600.5847 G96 V200 max 3000 f0.25 T1
+   22 G1 (13.25, 0, 0.1) -> (15.25, 0, -1.9) F558.4384 G96 V200 max 3000 f0.25 T1
+   22 G1 (15.25, 0, -1.9) -> (15.25, 0, -31.9) F521.8195 G96 V200 max 3000 f0.25 T1
+   22 G2 (15.25, 0, -31.9) -> (18.25, 0, -34.9) centre (18.25, 0, -31.9) ZX F487.0289 G96 V200 max 3000 f0.25 T1
+   22 G1 (18.25, 0, -34.9) -> (21.25, 0, -34.9) F402.9239 G96 V200 max 3000 f0.25 T1
+   22 G1 (21.25, 0, -34.9) -> (23.25, 0, -36.9) F357.6516 G96 V200 max 3000 f0.25 T1
+   22 G1 (23.25, 0, -36.9) -> (23.25, 0, -73.9) F342.2687 G96 V200 max 3000 f0.25 T1
+   22 G0 (23.25, 0, -73.9) -> (27, 0, 2) G96 V200 max 3000 T1
+   31 G0 (27, 0, 2) -> (127, 0, 55) G96 V200 max 3000 T1
+   34 G0 (127, 0, 55) -> (27, 0, 2) G96 V250 max 3000 T2
+   35 G0 (27, 0, 2) -> (25.6, 0, 1.2) G96 V250 max 3000 T2 Right r0.4
+   23 G0 (25.6, 0, 1.2) -> (13, 0, 1.2) G96 V250 max 3000 T2 Right r0.4
+   24 G1 (13, 0, 1.2) -> (13, 0, -0.2343) F750 G96 V250 max 3000 f0.25 T2 Right r0.4
+   25 G1 (13, 0, -0.2343) -> (14.8828, 0, -2.1172) F709.6393 G96 V250 max 3000 f0.25 T2 Right r0.4
+   25 G3 (14.8828, 0, -2.1172) -> (15, 0, -2.4) centre (14.6, 0, -2.4) ZX F709.6393 G96 V250 max 3000 f0.25 T2 Right r0.4 CornerArc
+   26 G1 (15, 0, -2.4) -> (15, 0, -32.4) F663.1456 G96 V250 max 3000 f0.25 T2 Right r0.4
+   27 G2 (15, 0, -32.4) -> (17.6, 0, -35) centre (17.6, 0, -32.4) ZX F618.2456 G96 V250 max 3000 f0.25 T2 Right r0.4
+   28 G1 (17.6, 0, -35) -> (20.6, 0, -35) F510.112 G96 V250 max 3000 f0.25 T2 Right r0.4
+   28 G3 (20.6, 0, -35) -> (20.8828, 0, -35.1172) centre (20.6, 0, -35.4) ZX F510.112 G96 V250 max 3000 f0.25 T2 Right r0.4 CornerArc
+   29 G1 (20.8828, 0, -35.1172) -> (22.8828, 0, -37.1172) F452.1447 G96 V250 max 3000 f0.25 T2 Right r0.4
+   29 G3 (22.8828, 0, -37.1172) -> (23, 0, -37.4) centre (22.6, 0, -37.4) ZX F452.1447 G96 V250 max 3000 f0.25 T2 Right r0.4 CornerArc
+   30 G1 (23, 0, -37.4) -> (23, 0, -74.4) F432.4863 G96 V250 max 3000 f0.25 T2 Right r0.4
+   36 G0 (23, 0, -74.4) -> (26, 0, 2) G96 V250 max 3000 T2
+   37 G0 (26, 0, 2) -> (27, 0, 2) G96 V250 max 3000 T2
+   38 G0 (27, 0, 2) -> (127, 0, 55) G96 V250 max 3000 T2
+   50 G0 (127, 0, 55) -> (127, 0, -73.5) S1000 T3
+   51 G0 (127, 0, -73.5) -> (25, 0, -73.5) S1000 T3
+   52 G1 (25, 0, -73.5) -> (-0.2, 0, -73.5) F80 S1000 f0.08 T3
+   53 G0 (-0.2, 0, -73.5) -> (27, 0, -73.5) S1000 T3
+   57 G0 (27, 0, -73.5) -> (127, 0, 55) S1000 T3 not cutting
+   61 G0 (127, 0, 55) -> (127, 0, -125) S1000 G96 V200 max 3000 T1 second side from Z-70 mirrored part moves
+   65 G0 (127, 0, -125) -> (27, 0, -73) S1000 G96 V200 max 3000 T1 second side from Z-70 mirrored
+   66 G0 (27, 0, -73) -> (27, 0, -70) S1000 G96 V200 max 3000 T1 second side from Z-70 mirrored
+   67 G1 (27, 0, -70) -> (-0.8, 0, -70) F309.4098 S1000 G96 V200 max 3000 f0.15 T1 second side from Z-70 mirrored
+   68 G0 (-0.8, 0, -70) -> (21.5, 0, -72) S1000 G96 V200 max 3000 T1 second side from Z-70 mirrored
+   69 G1 (21.5, 0, -72) -> (21.5, 0, -55.2) F370.1278 S1000 G96 V200 max 3000 f0.25 T1 second side from Z-70 mirrored
+   70 G1 (21.5, 0, -55.2) -> (25, 0, -55.2) F342.2687 S1000 G96 V200 max 3000 f0.25 T1 second side from Z-70 mirrored
+   71 G0 (25, 0, -55.2) -> (25, 0, -72) S1000 G96 V200 max 3000 T1 second side from Z-70 mirrored
+   72 G0 (25, 0, -72) -> (18, 0, -72) S1000 G96 V200 max 3000 T1 second side from Z-70 mirrored
+   73 G1 (18, 0, -72) -> (18, 0, -70) F212.2066 S1000 G96 V200 max 3000 f0.12 T1 second side from Z-70 mirrored
+   74 G1 (18, 0, -70) -> (20, 0, -68) F201.0378 S1000 G96 V200 max 3000 f0.12 T1 second side from Z-70 mirrored
+   75 G1 (20, 0, -68) -> (20, 0, -55) F190.9859 S1000 G96 V200 max 3000 f0.12 T1 second side from Z-70 mirrored
+   76 G1 (20, 0, -55) -> (21, 0, -55) F186.3277 S1000 G96 V200 max 3000 f0.12 T1 second side from Z-70 mirrored
+   77 G1 (21, 0, -55) -> (23, 0, -53) F173.6236 S1000 G96 V200 max 3000 f0.12 T1 second side from Z-70 mirrored
+   78 G1 (23, 0, -53) -> (25, 0, -53) F159.1549 S1000 G96 V200 max 3000 f0.12 T1 second side from Z-70 mirrored
+   79 G0 (25, 0, -53) -> (127, 0, -125) S1000 G96 V200 max 3000 T1 second side from Z-70 mirrored
+   82 G0 (127, 0, -125) -> (0, 0, -75) S900 T4 second side from Z-70 mirrored
+   83 G0 (0, 0, -75) -> (0, 0, -73) S900 T4 second side from Z-70 mirrored
+   83 G1 (0, 0, -73) -> (0, 0, -65) F135 S900 f0.15 T4 second side from Z-70 mirrored
+   83 G0 (0, 0, -65) -> (0, 0, -73) S900 T4 second side from Z-70 mirrored
+   83 G0 (0, 0, -73) -> (0, 0, -65.5) S900 T4 second side from Z-70 mirrored
+   83 G1 (0, 0, -65.5) -> (0, 0, -57) F135 S900 f0.15 T4 second side from Z-70 mirrored
+   83 G0 (0, 0, -57) -> (0, 0, -73) S900 T4 second side from Z-70 mirrored
+   83 G0 (0, 0, -73) -> (0, 0, -57.5) S900 T4 second side from Z-70 mirrored
+   83 G1 (0, 0, -57.5) -> (0, 0, -49) F135 S900 f0.15 T4 second side from Z-70 mirrored
+   83 G0 (0, 0, -49) -> (0, 0, -73) S900 T4 second side from Z-70 mirrored
+   83 G0 (0, 0, -73) -> (0, 0, -49.5) S900 T4 second side from Z-70 mirrored
+   83 G1 (0, 0, -49.5) -> (0, 0, -41) F135 S900 f0.15 T4 second side from Z-70 mirrored
+   83 G0 (0, 0, -41) -> (0, 0, -73) S900 T4 second side from Z-70 mirrored
+   83 G0 (0, 0, -73) -> (0, 0, -41.5) S900 T4 second side from Z-70 mirrored
+   83 G1 (0, 0, -41.5) -> (0, 0, -33) F135 S900 f0.15 T4 second side from Z-70 mirrored
+   83 G0 (0, 0, -33) -> (0, 0, -73) S900 T4 second side from Z-70 mirrored
+   83 G0 (0, 0, -73) -> (0, 0, -33.5) S900 T4 second side from Z-70 mirrored
+   83 G1 (0, 0, -33.5) -> (0, 0, -25) F135 S900 f0.15 T4 second side from Z-70 mirrored
+   83 G0 (0, 0, -25) -> (0, 0, -73) S900 T4 second side from Z-70 mirrored
+   83 G0 (0, 0, -73) -> (0, 0, -75) S900 T4 second side from Z-70 mirrored
+   85 G0 (0, 0, -75) -> (127, 0, -125) S900 T4 second side from Z-70 mirrored
+   88 G0 (127, 0, -125) -> (10, 0, -72) S900 G96 V150 max 3000 T5 second side from Z-70 mirrored
+   89 G1 (10, 0, -72) -> (10, 0, -45) F238.7324 S900 G96 V150 max 3000 f0.1 T5 second side from Z-70 mirrored
+   90 G1 (10, 0, -45) -> (7.5, 0, -45) F271.5373 S900 G96 V150 max 3000 f0.1 T5 second side from Z-70 mirrored
+   91 G0 (7.5, 0, -45) -> (7.5, 0, -72) S900 G96 V150 max 3000 T5 second side from Z-70 mirrored
+   92 G0 (7.5, 0, -72) -> (12, 0, -72) S900 G96 V150 max 3000 T5 second side from Z-70 mirrored
+   93 G1 (12, 0, -72) -> (12, 0, -70) F198.9437 S900 G96 V150 max 3000 f0.1 T5 second side from Z-70 mirrored
+   94 G1 (12, 0, -70) -> (10, 0, -68) F217.0295 S900 G96 V150 max 3000 f0.1 T5 second side from Z-70 mirrored
+   95 G0 (10, 0, -68) -> (10, 0, -72) S900 G96 V150 max 3000 T5 second side from Z-70 mirrored
+   96 G0 (10, 0, -72) -> (127, 0, -125) S900 G96 V150 max 3000 T5 second side from Z-70 mirrored

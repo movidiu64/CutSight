@@ -202,7 +202,7 @@ public sealed class MilledVoid
     /// <summary>The axis a driven tool stands along, from its tip up.</summary>
     /// <param name="fraction">How far through the move: the part may turn under the tool.</param>
     internal static Vec3 AxisOf(Move move, double fraction) => move.Driven is { Radial: true } driven
-        ? Lathe.Turned(new Vec3(1, 0, 0), driven.StartC + (driven.EndC - driven.StartC) * fraction) : new Vec3(0, 0, 1);
+        ? Lathe.Turned(new Vec3(1, 0, 0), driven.StartC + (driven.EndC - driven.StartC) * fraction) : new Vec3(0, 0, move.Second is null ? 1 : -1);
 
     // ---------------------------------------------------------------- cutting
 

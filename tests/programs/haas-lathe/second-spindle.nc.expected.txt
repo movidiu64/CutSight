@@ -1,0 +1,26 @@
+checked      by hand, every point but home, which is only drawn
+control      Haas lathe
+info         line 1 [Assumption]: From the CUTSIGHT comment: stock Ø50 × 131 mm, Z-130 to Z1.
+info         line 2 [Assumption]: From the CUTSIGHT comment: T1 80° insert, R0.8.
+info         line 3 [Assumption]: From the CUTSIGHT comment: T3 grooving tool 3 mm.
+info         line 33 [Assumption]: The zero of the second side is assumed where the part is cut off, at Z-80 of the first side. If the face is cut further there, write where the zero is, such as (CUTSIGHT G55 Z-79.5).
+programmed:
+    8 G0 (127, 0, 52) -> (27, 0, 0) S800 T1
+    9 G1 (27, 0, 0) -> (-0.8, 0, 0) F120 S800 f0.15 T1
+   10 G0 (-0.8, 0, 0) -> (23, 0, 2) S800 T1
+   11 G1 (23, 0, 2) -> (23, 0, -60) F200 S800 f0.25 T1
+   12 G1 (23, 0, -60) -> (26, 0, -60) F200 S800 f0.25 T1
+   13 G0 (26, 0, -60) -> (127, 0, 52) S800 T1
+   23 G0 (127, 0, 52) -> (127, 0, -83) S800 T3
+   24 G0 (127, 0, -83) -> (27, 0, -83) S800 T3
+   25 G1 (27, 0, -83) -> (-0.2, 0, -83) F64 S800 f0.08 T3
+   26 G0 (-0.2, 0, -83) -> (27, 0, -83) S800 T3
+   31 G0 (27, 0, -83) -> (127, 0, 52) S800 T3 not cutting
+   33 G0 (127, 0, 52) -> (127, 0, -132) S900 T1 second side from Z-80 mirrored part moves
+   36 G0 (127, 0, -132) -> (27, 0, -82) S900 T1 second side from Z-80 mirrored
+   37 G0 (27, 0, -82) -> (27, 0, -80) S900 T1 second side from Z-80 mirrored
+   38 G1 (27, 0, -80) -> (-0.8, 0, -80) F135 S900 f0.15 T1 second side from Z-80 mirrored
+   39 G0 (-0.8, 0, -80) -> (22, 0, -82) S900 T1 second side from Z-80 mirrored
+   40 G1 (22, 0, -82) -> (22, 0, -60) F180 S900 f0.2 T1 second side from Z-80 mirrored
+   41 G3 (22, 0, -60) -> (25, 0, -57) centre (25, 0, -60) ZX F180 S900 f0.2 T1 second side from Z-80 mirrored
+   42 G0 (25, 0, -57) -> (127, 0, -132) S900 T1 second side from Z-80 mirrored

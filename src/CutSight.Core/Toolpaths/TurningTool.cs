@@ -23,6 +23,9 @@ public enum TurningToolKind
 /// <param name="Edge">Length of the cutting edge.</param>
 public sealed record TurningTool(TurningToolKind Kind, double? NoseRadius = null, int? Tip = null, double? Angle = null, double? Width = null, double? Edge = null)
 {
+    /// <summary>The whole tool is turned over along Z: see <see cref="ToolDefinition.TurnedOver"/>.</summary>
+    internal bool Backward { get; init; }
+
     private const RegexOptions Options = RegexOptions.IgnoreCase | RegexOptions.CultureInvariant;
 
     private static readonly Regex Nose = new(@"(?:\bNOSE\s*(?:RAD(?:IUS)?\.?)?|\bNR|\bRAZA(?:\s*VARF(?:ULUI)?)?|\bRAD(?:IUS)?\.?|\bR)\s*[=:]?\s*(\d+(?:\.\d*)?|\.\d+)", Options);

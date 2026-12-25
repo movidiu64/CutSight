@@ -59,6 +59,7 @@ public sealed class TurnedSimulation
         }
         while (_done < moveIndex)
         {
+            Separate(_done, _partial);
             CutMove(_done, _partial, 1);
             _done++;
             _partial = 0;
@@ -67,9 +68,17 @@ public sealed class TurnedSimulation
         }
         if (fraction > _partial)
         {
+            Separate(_done, _partial);
             CutMove(_done, _partial, fraction);
             _partial = fraction;
         }
+    }
+
+    /// <summary>The second spindle goes away with the part that was cut off: what is left of the cut is not there any more.</summary>
+    private void Separate(int move, double fraction)
+    {
+        if (fraction == 0 && _toolpath.Stages.Count > 0 && _toolpath.Stages.LastOrDefault(s => s.FromMove == move) is { CutAt: double at })
+            Current.DropLeftOf(at);
     }
 
     /// <summary>A drill that feeds beside the axis although nothing drives it: what it cuts is not round, and is not shown.</summary>
@@ -264,7 +273,7 @@ public sealed class TurnedSimulation
         int tip = insert.Tip ?? TurningOutline.DefaultTip(insert);
         if (tip is not (1 or 2 or 3 or 4))
             return null;
-        double z = tip is 1 or 4 ? -1 : 1, r = tip is 1 or 2 ? -1 : 1;
+        double z = (tip is 1 or 4) != insert.Backward ? -1 : 1, r = tip is 1 or 2 ? -1 : 1;
         double steepest = double.NegativeInfinity;
         var points = ArcMath.Tessellate(move);
         for (int i = 1; i < points.Count; i++)

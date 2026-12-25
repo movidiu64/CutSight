@@ -203,7 +203,8 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
             if (tool is null && op.FirstMove >= 0)
                 tool = _toolpath.ToolFor(_toolpath.Moves[op.FirstMove]);
             rows.Add(new OperationRow(op, tool, _renderer.ToolColour(op.Tool), end - start, _renderer.HiddenOperations.Contains(op.Number),
-                InToolTable(op.Tool) ? T("tool table") : InFileTools(op.Tool) ? T("set in the viewer") : null, _toolpath.InchUnits, _toolpath.WireRegister(op.Tool)));
+                InToolTable(op.Tool) ? T("tool table") : InFileTools(op.Tool) ? T("set in the viewer") : null, _toolpath.InchUnits, _toolpath.WireRegister(op.Tool),
+                op.LastMove >= 0 && _toolpath.Moves[op.LastMove].Second is not null));
         }
         OperationsList.ItemsSource = rows;
         MarkOperations([.. AllMessages()]);
@@ -1440,12 +1441,16 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
         if (!_simActive || _timeline.MoveCount == 0)
         {
             _renderer.ClearSimulation();
+            if (!_draftShown)
+                DrawFixture();
             View.InvalidateVisual();
             return;
         }
 
         var position = _timeline.Locate(_simTime);
         _renderer.SetSimulation(_toolpath, position);
+        if (!_draftShown && _toolpath.Stages.Count > 0)
+            DrawFixture();
         SelectCurrentOperation();
         if (!StockCanWait())
             CutStock();
@@ -1542,6 +1547,8 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
         TimeSlider.Value = 0;
         _settingSlider = false;
         _renderer.ClearSimulation();
+        if (!_draftShown)
+            DrawFixture();
         UpdateStockView();
         UpdateMachine();
         UpdateClock();
@@ -2071,7 +2078,7 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
 /// <summary>A row of the operations list.</summary>
 internal sealed class OperationRow : INotifyPropertyChanged
 {
-    public OperationRow(Operation operation, ToolDefinition? tool, Rgb colour, double seconds, bool hidden, string? source, bool inch, string wireRegister)
+    public OperationRow(Operation operation, ToolDefinition? tool, Rgb colour, double seconds, bool hidden, string? source, bool inch, string wireRegister, bool second = false)
     {
         // Sizes in the program's units: an inch program shows its tools in inches.
         double k = inch ? 1 / 25.4 : 1;
@@ -2099,7 +2106,7 @@ internal sealed class OperationRow : INotifyPropertyChanged
             comment = T("Assumed");
         if (tool is { Shape: ToolShape.Wire })
             comment = comment is not null && comment.StartsWith('H') && comment.Length > 5 ? T($"pass {comment[5..].Trim()}") : null;
-        Detail = (comment is null ? "" : comment + " · ") + (source is null ? "" : source + " · ") + T($"line {operation.StartLine + 1}");
+        Detail = (second ? T("second spindle") + " · " : "") + (comment is null ? "" : comment + " · ") + (source is null ? "" : source + " · ") + T($"line {operation.StartLine + 1}");
         var time = seconds >= TimeSpan.MaxValue.TotalSeconds ? TimeSpan.MaxValue : TimeSpan.FromSeconds(seconds);
         Time = time.TotalHours >= 1 ? ToolpathTimeline.FormatDuration(time) : time.ToString(@"m\:ss", CultureInfo.InvariantCulture);
         ToolTip = T($"Operation {operation.Number}: {Title}\nStarts at line {operation.StartLine + 1}\nFeed {operation.FeedLength:0.#} mm · rapid {operation.RapidLength:0.#} mm · {Time}\n"

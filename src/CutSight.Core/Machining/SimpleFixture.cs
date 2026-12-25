@@ -74,7 +74,18 @@ public sealed record SimpleFixture(Vise? Vise, IReadOnlyList<StockBox> Clamps)
     public Chuck? Chuck { get; init; }
     public Tailstock? Tailstock { get; init; }
 
-    public bool IsEmpty => Vise is null && Clamps.Count == 0 && Chuck is null && Tailstock is null;
+    /// <summary>The chuck of the second spindle of a lathe: it holds the part from the right, and its face is where its jaws end, towards the main one.</summary>
+    public Chuck? SecondChuck { get; init; }
+
+    public bool IsEmpty => Vise is null && Clamps.Count == 0 && Chuck is null && Tailstock is null && SecondChuck is null;
+
+    /// <summary>With the jaws of the second spindle closed on the part as the program has turned it by then.</summary>
+    public SimpleFixture On(Toolpath path, StockBox? stock) =>
+        SecondChuck is { IsValid: true } second ? this with { SecondChuck = second with { Holds = SecondHold.Diameter(path, stock, second) } } : this;
+
+    /// <summary>A lathe with a second spindle: what holds the part at a stage of the program, and which triangles of it a tool runs into.</summary>
+    /// <param name="struck">The same in the shape of the whole fixture.</param>
+    public (StlMesh? Mesh, IReadOnlySet<int> Struck) MeshAt(SpindleStage stage, StockBox? stock, IReadOnlySet<int>? struck = null) => LatheFixture.MeshAt(LatheFixture.Pieces(this, stock), stage, struck);
 
     /// <summary>Everything as one shape, with that of an STL when there is one. Null when there is nothing to show.</summary>
     /// <param name="stock">What the vise holds; without one the vise is left out.</param>
@@ -83,7 +94,7 @@ public sealed record SimpleFixture(Vise? Vise, IReadOnlyList<StockBox> Clamps)
     {
         if (Chuck is { AlongX: true })
             return Join(OnTable.Mesh(stock, more), TableChuck.Mesh(Chuck, stock, table));
-        if (Chuck is not null || Tailstock is not null)
+        if (Chuck is not null || Tailstock is not null || SecondChuck is not null)
             return LatheFixture.Mesh(LatheFixture.Pieces(this, stock));
         IEnumerable<StockBox> pieces = Vise is not null && stock is not null ? Vise.Jaws(stock).Concat(Clamps) : Clamps;
         // Each piece by itself, also where two touch: one that is hit is marked without its neighbour.
@@ -117,6 +128,8 @@ public sealed record SimpleFixture(Vise? Vise, IReadOnlyList<StockBox> Clamps)
         double unit = inch ? 25.4 : 1;
         if (Chuck is { } c)
             parts.Add(c.AlongX ? (LocalText)$"chuck Ø{c.Diameter / unit:0.###}, jaws to X{c.Face / unit:0.###}" : $"chuck Ø{c.Diameter / unit:0.###}, jaws to Z{c.Face / unit:0.###}");
+        if (SecondChuck is { } c2)
+            parts.Add($"chuck of the second spindle Ø{c2.Diameter / unit:0.###}, jaws to Z{c2.Face / unit:0.###}");
         if (Tailstock is { } t)
             parts.Add($"tailstock at Z{t.Rest / unit:0.###}");
         if (Clamps.Count > 0)

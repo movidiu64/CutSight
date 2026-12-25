@@ -761,6 +761,19 @@ public sealed partial class Interpreter
         var seen = new HashSet<Diagnostic>();
         state.Diagnostics.RemoveAll(d => !seen.Add(d));
 
+        if (IsSecondMirrored(state))
+        {
+            _secondMirrored = true;
+            try
+            {
+                return Interpret(program);
+            }
+            finally
+            {
+                _secondMirrored = false;
+            }
+        }
+
         if (state.Corners.Count > 0 && _dialect.Turning)
             CutTurningCorners(state);
         else if (state.Corners.Count > 0)
@@ -820,6 +833,16 @@ public sealed partial class Interpreter
         bool compensated = !ReferenceEquals(toolCentre, state.Moves);
         if (_dialect.Turning)
             toolCentre = PlaceDriven(toolCentre, state, stands);
+        var workPlaces = state.WorkPlaces;
+        if (state.Lathe?.Second is { } twoSpindles)
+        {
+            var zeros = SecondZeros(state);
+            toolCentre = PlaceSecond(toolCentre, state, zeros);
+            var programmed = PlaceSecond(state.Moves, state, zeros);
+            for (int i = 0; i < programmed.Count; i++)
+                state.Moves[i] = programmed[i];
+            workPlaces = workPlaces.Where(w => !zeros.ContainsKey(w.Key)).Concat(zeros.Where(z => z.Key != 54).Select(z => KeyValuePair.Create(z.Key, new Vec3(0, 0, z.Value)))).ToDictionary();
+        }
         toolCentre = PlaceRotary(toolCentre, state);
         var machine = state.IsWire ? _options.WireEdmMachine : _dialect.Turning ? _options.TurningMachine : _options.MillingMachine;
         double rapid = machine?.Rapid ?? _options.RapidFeedRate;
@@ -908,7 +931,9 @@ public sealed partial class Interpreter
             HasCompensation = compensated,
             WorkOffsetsKnown = state.WorkOffsetsKnown,
             WorkZero = state.WorkZero,
-            WorkPlaces = state.WorkPlaces,
+            WorkPlaces = workPlaces,
+            Stages = StagesOf(state, toolCentre),
+            SecondHome = SecondHomeOf(toolCentre, state),
             HomeHeight = state.SafeZ,
             Dialect = _dialect,
             Modes = state.Modes.Count == state.Moves.Count ? state.Modes : [],
@@ -1023,6 +1048,7 @@ public sealed partial class Interpreter
     private void Execute(Block block, State s)
     {
         s.BeginStates(block);
+        SpindleComment(block.Line, s);
         ExecuteCodes(block, s);
         s.NoteStates();
         WatchHeightAfterChange(block, s);
@@ -3086,17 +3112,18 @@ public sealed partial class Interpreter
     }
 
     /// <summary>G54–G59 / G54.1 Pn.</summary>
-    private static void SelectWork(int code, int line, State s)
+    private void SelectWork(int code, int line, State s)
     {
+        if (SecondOffset(code, line, s))
+            return;
         if (code != 54 && !s.WorkTable.ContainsKey(code))
-        {
-            string name = code >= 1000 ? $"G54.1 P{code - 1000}" : $"G{code}";
-            s.WarnOnce($"work-{code}", line,
-                $"{name}: its offset is not known, so this part is drawn on top of G54. Set the work offsets in the viewer (Setup) or with G10 L2 / L20 in the program.");
-        }
+            SayUnknownWork(code, line, s);
         s.WorkCode = code;
         s.UpdateShift();
     }
+
+    private static void SayUnknownWork(int code, int line, State s) => s.WarnOnce($"work-{code}", line,
+        $"{WorkName(code)}: its offset is not known, so this part is drawn on top of G54. Set the work offsets in the viewer (Setup) or with G10 L2 / L20 in the program.");
 
     /// <summary>
     /// G10 L2 / L20: work offsets. G10 L12 P<i>n</i> R<i>r</i>: radius (geometry) of D<i>n</i>; L13: its wear
@@ -4277,6 +4304,8 @@ public sealed partial class Interpreter
             var external = WorkTable.GetValueOrDefault(0);
             var work = WorkTable.TryGetValue(WorkCode, out var w) ? w - g54 : Vec3.Zero;
             var shift = work + external - (_drawnExternal ?? external) + LocalShift + G92Shift;
+            if (Lathe?.Second is { } two)
+                shift = two.Active ? LocalShift + G92Shift : shift + new Vec3(0, 0, two.MainMoved); // a side of its own: its zero is found when all is read
             Position = Transform.IsIdentity ? Position - (shift - Shift) : _inverse.Apply(Transform.Apply(Position) - (shift - Shift));
             Shift = shift;
         }
@@ -4338,6 +4367,7 @@ public sealed partial class Interpreter
                     estimated = true; // see EstimateWireTime
                 }
             }
+            CarryPart();
             var move = new Move(Moves.Count, line, kind, start, end, center, Plane,
                 feed, Tool, Spindle, compensation, radius, NotCutting: Probing || IsTurning || (IsWire && (!WireThreaded || NoDischarge)),
                 Taper: other is null ? taper : 0, Other: other) { EstimatedFeed = estimated, Turning = turning };
@@ -4381,11 +4411,14 @@ public sealed partial class Interpreter
         private Move Append(Move move)
         {
             move = Turned(move);
+            if (Lathe is { Second: { } two } lathe)
+                move = OnItsSide(lathe, two, move);
             Moves.Add(Tilt is null ? move : move with { Tilt = Tilt });
             MoveShifts.Add(Shift);
             NoteStates();
             var mode = new ModalState(!Absolute, WorkCode, Cycle, ActiveD, Condition, Turn,
-                LengthOn && LengthRegister != 0 && !IsWire ? LengthRegister : null) { SetAt = SetAtOf(move), TailstockBack = TailstockBack };
+                LengthOn && LengthRegister != 0 && !IsWire ? LengthRegister : null) { SetAt = SetAtOf(move), TailstockBack = TailstockBack,
+                SpindleCode = Lathe?.Second is { Active: true, Codes: var codes } ? codes.Turn ?? (Turn == SpindleTurn.Stopped ? null : 3) : 3 };
             Modes.Add(Modes.Count > 0 && Modes[^1] == mode ? Modes[^1] : mode); // the same instance while nothing changes
             return move;
         }

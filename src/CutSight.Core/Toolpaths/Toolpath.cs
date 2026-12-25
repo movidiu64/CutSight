@@ -201,8 +201,27 @@ public sealed class Toolpath
         if (!Tools.TryGetValue(move.Tool, out var tool))
             return ToolDefinition.Default(move.Tool, move.CompensationRadius * 2);
         // The same lathe tool with another offset can be programmed at another corner of it (both sides of a grooving blade).
-        return tool.Turning is { } insert && move.Turning?.Tip is int tip && insert.Tip != tip ? tool with { Turning = insert with { Tip = tip } } : tool;
+        if (tool.Turning is { } insert && move.Turning?.Tip is int tip && insert.Tip != tip)
+            tool = tool with { Turning = insert with { Tip = tip } };
+        if (move.Second is not { } side || move.Driven is { Radial: true })
+            return tool;
+        // At the second spindle: in a mirror the whole tool is turned over; without one the tip direction is that of the machine, if it is given.
+        if (!side.Mirrored && tool.Turning is { Tip: not null })
+            return tool;
+        lock (_turnedOver)
+            return _turnedOver.TryGetValue(tool, out var over) ? over : _turnedOver[tool] = tool.TurnedOver();
     }
+
+    private readonly Dictionary<ToolDefinition, ToolDefinition> _turnedOver = [];
+
+    /// <summary>A lathe with a second spindle: which chuck holds the part when, in order; empty for a program that uses only the main one.</summary>
+    public IReadOnlyList<SpindleStage> Stages { get; init; } = [];
+
+    /// <summary>What holds at a move; null without a second spindle.</summary>
+    public SpindleStage? StageAt(int move) => Stages.LastOrDefault(s => s.FromMove <= Math.Max(move, 0));
+
+    /// <summary>Where "home in Z" is drawn for the second side.</summary>
+    internal double? SecondHome { get; init; }
 
     /// <summary>The path as written in the program (the part contour where G41/G42 is active).</summary>
     public IReadOnlyList<Move> ProgrammedMoves { get; }

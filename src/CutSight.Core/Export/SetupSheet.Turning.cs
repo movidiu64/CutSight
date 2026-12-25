@@ -15,7 +15,7 @@ public sealed partial class SetupSheet
     {
         const double height = 205, side = 34, under = 22;
         var bar = part.Bar;
-        var held = LatheFixture.Pieces(_source.Clamping ?? SimpleFixture.None, bar);
+        var held = LatheFixture.Pieces((_source.Clamping ?? SimpleFixture.None).On(_toolpath, bar), bar);
         double radius = bar.Diameter / 2;
         // Of what holds the part only as much as says where it is.
         double around = Math.Min(held.Count == 0 ? 0 : held.Max(p => p.Outline.Max(q => q.R)), 1.6 * radius);
@@ -23,6 +23,8 @@ public sealed partial class SetupSheet
         double z0 = bar.Min.Z - extra, z1 = Math.Max(bar.Max.Z, 0);
         if (_source.Clamping?.Tailstock is { } tail)
             z1 = Math.Max(z1, Math.Min(tail.Rest + tail.Length + 5, bar.Max.Z + bar.Size.Z / 2));
+        if (_source.Clamping?.SecondChuck is not null)
+            z1 = Math.Max(z1, bar.Max.Z + extra);
         double scale = Math.Min((Inner - 2 * side) / (z1 - z0), (height - 2 * under) / (2 * tall));
         double left = Margin + (Inner - (z1 - z0) * scale) / 2, axis = _y + (height - 10) / 2, top = _y;
         (double X, double Y) At(double z, double r) => (left + (Math.Clamp(z, z0, z1) - z0) * scale, axis - Math.Clamp(r, -tall, tall) * scale);
@@ -117,7 +119,7 @@ public sealed partial class SetupSheet
                 return ((PdfColour?)ColourOf(operation.Tool), (IReadOnlyList<Cell>)
                 [
                     $"{operation.Number}",
-                    operation.Tool == 0 ? T("none") : FormattableString.Invariant($"T{operation.Tool:00}"),
+                    (operation.Tool == 0 ? T("none") : FormattableString.Invariant($"T{operation.Tool:00}")) + (cuts.Exists(m => m.Second is not null) ? " · " + T("side 2") : ""),
                     Lines(first, last),
                     surface.Count > 0 ? $"G96 {Range(surface, "0")} {(_toolpath.InchUnits ? "ft/min" : "m/min")}" : Range(cuts.Select(m => m.SpindleSpeed), "0") + " " + T("rpm"),
                     Range(cuts.Select(m => (m.Turning is { Lead: > 0 } thread ? thread.Lead : m.Turning?.FeedPerTurn ?? 0) * Unit), _toolpath.InchUnits ? "0.####" : "0.###"),

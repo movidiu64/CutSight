@@ -307,7 +307,7 @@ internal sealed class SetupPage : UserControl
 
     /// <summary>What the page is made of: another form of it is built anew, the same one only gets its numbers.</summary>
     private string Form() => string.Join('|', Step, Draft!.Source, Draft.Stock is null, _corners, _more, Draft.Vise is not null, Draft.FromCam, _context!.CamFixtures, Draft.Clamps.Count, Clamp,
-        string.Concat(Draft.Clamps.Select(c => c.Strap is null ? 'b' : 's')), _strapsOpen, Adding, Draft.Chuck is not null, Draft.Tailstock is not null, FixtureStl, StockStl,
+        string.Concat(Draft.Clamps.Select(c => c.Strap is null ? 'b' : 's')), _strapsOpen, Adding, Draft.Chuck is not null, Draft.SecondChuck is not null, Draft.Tailstock is not null, FixtureStl, StockStl,
         Draft.Stock?.Bore > 0, Draft.Stock?.Shape == StockShape.Bar, string.Join(',', Offsets.Keys.Order()));
 
     public void Refresh()
@@ -923,22 +923,43 @@ internal sealed class SetupPage : UserControl
 
     private void BuildChuck()
     {
-        Add(PageParts.Tiles(
+        var tiles = new List<ToggleButton>
+        {
             PageParts.Tile("PartChuck", T("Chuck"), Draft!.Chuck is not null, () => Use(Draft! with { Chuck = Draft!.Chuck is null ? SetupDraft.NewChuck(Draft.Stock ?? StockBox.Cylinder(0, 0, 50, -100, 0)) : null })),
-            PageParts.Tile("PartTail", T("Tailstock"), Draft.Tailstock is not null, () => Use(Draft! with { Tailstock = Draft!.Tailstock is null ? SetupDraft.NewTailstock() : null }))));
+            PageParts.Tile("PartTail", T("Tailstock"), Draft.Tailstock is not null, () => Use(Draft! with { Tailstock = Draft!.Tailstock is null ? SetupDraft.NewTailstock() : null })),
+        };
+        // Only for a program that uses it, so that nobody has to wonder on a lathe without one.
+        if (Path.Stages.Count > 0 || Draft.SecondChuck is not null)
+        {
+            tiles.Insert(1, PageParts.Tile("PartChuck2", T("Second spindle"), Draft.SecondChuck is not null, () => Use(Draft! with
+            {
+                SecondChuck = Draft!.SecondChuck is null ? SetupDraft.NewSecondChuck(Draft.Stock ?? StockBox.Cylinder(0, 0, 50, -100, 0), Path, Draft.Chuck) : null,
+            })));
+        }
+        Add(PageParts.Tiles([.. tiles]));
         if (Draft.Stock is null)
             return;
         Chuck C() => Draft!.Chuck!;
         Tailstock Tail() => Draft!.Tailstock!;
         bool Hit(string repair) => _review?.FixtureNotes.Any(n => n.State == NoteState.Error && n.Repair?.Name.English == repair) == true;
-        if (Draft.Chuck is not null || Draft.Tailstock is not null)
+        if (Draft.Chuck is not null || Draft.Tailstock is not null || Draft.SecondChuck is not null)
         {
             var stands = Draft.Chuck is null ? null : Number(T("How far the bar stands out"), "out", () => Stock.Max.Z - C().Face, v => Draft! with { Chuck = C() with { Face = Stock.Max.Z - v } });
-            AddSketch(150, (s, dc) => SetupSketch.DrawChuck(s, dc, Stock, Draft!.Chuck, Draft.Tailstock, Hit("Pull the bar out"), Hit("Without the tailstock"), _path, new(stands, null, null, _hot)),
+            AddSketch(150, (s, dc) => SetupSketch.DrawChuck(s, dc, Stock, Draft!.Chuck, Draft.Tailstock, Draft.Fixture.On(Path, Stock).SecondChuck, Hit("Pull the bar out"), Hit("Without the tailstock"), Hit("Hold less of the part"), _path, new(stands, null, null, _hot)),
                 stands is null ? [] : [stands]);
         }
         if (Draft.Chuck is not null)
             BuildChuckSizes();
+        if (Draft.SecondChuck is not null)
+        {
+            Chuck S() => Draft!.SecondChuck!;
+            Add(PageParts.Head(T("Second spindle")));
+            AddRow(T("Its jaws reach to Z"), Number(T("Its jaws reach to Z"), "hz", () => S().Face, v => Draft! with { SecondChuck = S() with { Face = v } }));
+            AddRow(T("Chuck Ø"), Number(T("Chuck Ø"), "hd", () => S().Diameter, v => Draft! with { SecondChuck = S() with { Diameter = Math.Max(v, 1) } }));
+            AddRow(T("Thickness of its body"), Number(T("Thickness of its body"), "hw", () => S().Body ?? Chuck.UsualBody, v => Draft! with { SecondChuck = S() with { Body = Math.Max(v, 1) } }));
+            AddRow(T("Jaws stand out"), Number(T("Jaws stand out"), "hl", () => S().JawLength, v => Draft! with { SecondChuck = S() with { JawLength = Math.Max(v, 1), JawDiameter = S().JawDiameter ?? S().Diameter } }));
+            AddRow(T("Diameter over the jaws"), Number(T("Diameter over the jaws"), "hj", () => S().JawDiameter, v => Draft! with { SecondChuck = S() with { JawDiameter = Math.Max(v, 1), JawLength = S().JawLength ?? 30 } }));
+        }
         if (Draft.Tailstock is not null)
         {
             Add(PageParts.Head(T("Tailstock")));

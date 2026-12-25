@@ -379,7 +379,7 @@ public sealed class SetupReview
 
     private List<SetupNote> OfChuck(CancellationToken cancel)
     {
-        var (fixture, bar) = (Draft.Fixture, Draft.Stock);
+        var (fixture, bar) = (Draft.Fixture.On(_path, Draft.Stock), Draft.Stock);
         Mesh = fixture.Mesh(bar);
         if (Mesh is null)
             return [new(NoteState.Info, "Nothing holds the bar", "The tools are not checked against the chuck.")];
@@ -388,13 +388,23 @@ public sealed class SetupReview
         Struck = run.Struck;
         var sure = run.Hits.Where(h => !h.IfEachAxis).ToList();
         var hits = new List<SetupHit>();
-        if (sure.Where(h => !h.Tailstock).ToList() is { Count: > 0 } inChuck)
+        if (sure.Where(h => !h.Tailstock && !h.SecondChuck).ToList() is { Count: > 0 } inChuck)
         {
             var deepest = inChuck.MaxBy(h => h.Depth)!;
             var move = _path.Moves[deepest.MoveIndex];
             string tools = string.Join(", ", inChuck.Select(h => h.Tool).Distinct().Order().Select(t => $"T{t}"));
             LocalText text = $"{tools} {inChuck.Select(h => h.Tool).Distinct().Count():runs|run} into the jaws, {L(deepest.Depth)} deep";
             notes.Add(new(NoteState.Error, text, $"line {move.Line + 1}, at Z{N(Math.Min(move.Start.Z, move.End.Z))}", move.Line, bar is null ? null : new(PullOutName, PullOut)));
+            hits.Add(new(text, Place(run, deepest, move)));
+        }
+        if (sure.Where(h => h.SecondChuck).ToList() is { Count: > 0 } inSecond)
+        {
+            var deepest = inSecond.MaxBy(h => h.Depth)!;
+            var move = _path.Moves[deepest.MoveIndex];
+            var tools = inSecond.Select(h => h.Tool).Distinct().Order().ToList();
+            LocalText text = $"{string.Join(", ", tools.Select(t => $"T{t}"))} {tools.Count:runs|run} into the chuck of the second spindle, {L(deepest.Depth)} deep";
+            double z = Math.Min(move.Start.Z, move.End.Z);
+            notes.Add(new(NoteState.Error, text, $"line {move.Line + 1}, at Z{N(move.Second?.InProgram(z) ?? z)}", move.Line, Repair: bar is null ? null : new("Hold less of the part", HoldLess)));
             hits.Add(new(text, Place(run, deepest, move)));
         }
         foreach (var hit in sure.Where(h => h.Tailstock).GroupBy(h => h.Tool).Select(g => g.MaxBy(h => h.Depth)!).Take(2))
@@ -406,6 +416,16 @@ public sealed class SetupReview
             hits.Add(new(text, Place(run, hit, move)));
         }
         Hits = hits;
+        if (Draft.SecondChuck is { } second && bar is not null)
+        {
+            double holds = Math.Min(bar.Max.Z - second.Face, second.JawLength ?? double.PositiveInfinity);
+            if (_path.Stages.Count == 0)
+                notes.Add(new(NoteState.Info, "The program does not use the second spindle", "Its chuck is not shown while it runs."));
+            else if (holds <= 1e-6)
+                notes.Add(new(NoteState.Error, "The jaws of the second spindle do not reach the part", $"It begins at Z{N(bar.Max.Z)}, the jaws end at Z{N(second.Face)}."));
+            else
+                notes.Add(new(holds < 5 ? NoteState.Warning : NoteState.Good, $"The jaws of the second spindle hold {L(holds)} of the part"));
+        }
         if (Draft.Chuck is { } chuck && bar is not null)
         {
             double hold = Math.Min(chuck.Face - bar.Min.Z, chuck.JawLength ?? double.PositiveInfinity), stands = bar.Max.Z - chuck.Face;
@@ -446,6 +466,18 @@ public sealed class SetupReview
         return Draft.WithStock(StockSource.Round, longer) with { Chuck = chuck with { Face = face } };
 
         bool Hit(double at) => LatheFixtureCheck.Run(_path, SimpleFixture.None with { Chuck = chuck with { Face = at } }, bar, cancel).Hits.Any(h => !h.IfEachAxis);
+    }
+
+    /// <summary>The jaws of the second spindle further back on the part, until the tools are free of them; null when that leaves nothing to hold.</summary>
+    private SetupDraft? HoldLess(CancellationToken cancel)
+    {
+        var (chuck, bar) = (Draft.SecondChuck!, Draft.Stock!);
+        for (double face = Math.Floor(chuck.Face + 1); face < bar.Max.Z - 3; face++)
+        {
+            if (!LatheFixtureCheck.Run(_path, SimpleFixture.None with { SecondChuck = chuck with { Face = face } }, bar, cancel).Hits.Any(h => !h.IfEachAxis))
+                return Draft with { SecondChuck = chuck with { Face = Math.Min(face + Clear, bar.Max.Z - 3) } };
+        }
+        return null;
     }
 
     // ---------------------------------------------------------------- numbers in the units of the program

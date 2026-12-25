@@ -39,6 +39,15 @@ public sealed record ModalState(bool Incremental, int WorkCode, int Cycle, int? 
     /// <summary>Turning: the program has sent the tailstock back (M22 on a Haas).</summary>
     public bool TailstockBack { get; init; }
 
+    /// <summary>
+    /// The first of the three M codes that turn the spindle that holds the part: forward, backward and stop. On a lathe the second spindle can have its
+    /// own; null when they are not known, and with them whether it turns.
+    /// </summary>
+    public int? SpindleCode { get; init; } = 3;
+
+    /// <summary>M03, M04 or M05; empty when it is not known.</summary>
+    public string SpindleName => SpindleCode is int first ? $"M{first + (Spindle == SpindleTurn.Stopped ? 2 : (int)Spindle - 1):00}" : "";
+
     /// <summary>The lines that set this state.</summary>
     public StateLines SetAt { get; init; } = StateLines.None;
 

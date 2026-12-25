@@ -52,7 +52,7 @@ public partial class ViewerControl
     }
 
     /// <summary>The vise and the clamps set in the viewer: for this program on a mill, for every program on a lathe, whose chuck stays.</summary>
-    private SimpleFixture OwnFixture => _toolpath.IsTurning ? SimpleFixture.None with { Chuck = _settings.Chuck, Tailstock = _settings.Tailstock } : new(KeptFixture?.Vise,
+    private SimpleFixture OwnFixture => _toolpath.IsTurning ? SimpleFixture.None with { Chuck = _settings.Chuck, Tailstock = _settings.Tailstock, SecondChuck = _toolpath.Stages.Count > 0 ? _settings.SecondChuck : null } : new(KeptFixture?.Vise,
         [.. (KeptFixture?.Clamps ?? []).Where(c => c is { Length: 6 }).Select(c => new StockBox(new Vec3(c[0], c[1], c[2]), new Vec3(c[3], c[4], c[5]))).Where(c => c.IsValid)]) { Chuck = KeptFixture?.Chuck };
 
     private bool FixtureFromProgram => _toolpath.Settings?.SetsFixture == true;
@@ -82,8 +82,25 @@ public partial class ViewerControl
     private void ShowFixture(IReadOnlySet<int>? struck)
     {
         _fixtureStruck = struck;
+        _fixtureAt.Clear();
         if (!_draftShown)
-            _renderer.SetFixture(_fixture, struck);
+            DrawFixture();
+    }
+
+    /// <summary>With a second spindle, the chucks that hold the part at each stage that was shown.</summary>
+    private readonly Dictionary<SpindleStage, (StlMesh? Mesh, IReadOnlySet<int> Struck)> _fixtureAt = [];
+
+    /// <summary>All of the fixture, or while a program runs with a second spindle the chucks that hold the part there.</summary>
+    private void DrawFixture()
+    {
+        if (_fixture is null || !_simActive || _timeline.MoveCount == 0 || !_toolpath.IsTurning || _toolpath.StageAt(_timeline.Locate(_simTime).MoveIndex) is not { } stage)
+        {
+            _renderer.SetFixture(_fixture, _fixtureStruck);
+            return;
+        }
+        if (!_fixtureAt.TryGetValue(stage, out var there))
+            _fixtureAt[stage] = there = Clamping.On(_toolpath, _fixtureStock).MeshAt(stage, _fixtureStock, _fixtureStruck);
+        _renderer.SetFixture(there.Mesh, there.Struck);
     }
 
     /// <summary>Loads the fixture when it changed, draws it and checks the program against it in the background.</summary>
@@ -98,7 +115,7 @@ public partial class ViewerControl
         _fixtureStock = _stock;
         LoadFixtureStl(FixtureStlPath);
         var clamping = Clamping;
-        _fixture = CamFixture ?? clamping.Mesh(_stock, _fixtureStl, _toolpath.TurnedTable);
+        _fixture = CamFixture ?? clamping.On(_toolpath, _stock).Mesh(_stock, _fixtureStl, _toolpath.TurnedTable);
         ShowFixture(null);
         View.InvalidateVisual();
 

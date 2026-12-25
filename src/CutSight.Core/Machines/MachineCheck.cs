@@ -127,9 +127,10 @@ public static class MachineCheck
     private static AxisUse? Longest(Toolpath toolpath, char axis, AxisTravel travel)
     {
         AxisUse? longest = null;
-        foreach (var group in toolpath.Moves.GroupBy(m => (axis == 'Z' || toolpath.IsTurning ? m.Tool : 0, toolpath.WorkOffsetsKnown ? 0 : WorkOf(m))))
+        foreach (var group in toolpath.Moves.Where(m => !m.Carried).GroupBy(m => (axis == 'Z' || toolpath.IsTurning ? m.Tool : 0, m.Second is not null ? -1 : toolpath.WorkOffsetsKnown ? 0 : WorkOf(m))))
         {
-            if (Extent(group, axis, toolpath.HomeHeight) is var (low, high) && (longest is null || high.Value - low.Value > longest.Needs))
+            // The second side is at another spindle: where that is on the machine the program does not tell.
+            if (Extent(group, axis, group.Key.Item2 < 0 ? toolpath.SecondHome : toolpath.HomeHeight) is var (low, high) && (longest is null || high.Value - low.Value > longest.Needs))
                 longest = new AxisUse(axis, high.Value - low.Value, travel, low.Line, high.Line);
         }
         return longest;

@@ -103,7 +103,7 @@ internal static class DrivenPath
                 double x = move.End.X - move.Start.X, z = move.End.Z - move.Start.Z;
                 if (Math.Abs(z) < 1e-9 && x < -1e-9)
                     return true;
-                if (Math.Abs(x) < 1e-9 && z < -1e-9)
+                if (Math.Abs(x) < 1e-9 && (move.Second is { Mirrored: false } ? -z : z) < -1e-9)
                     return false;
             }
             return null;

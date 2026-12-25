@@ -34,7 +34,7 @@ public sealed partial class Interpreter
         public bool Haas { get; init; }
 
         /// <summary>Where home is drawn: outside everything the program does.</summary>
-        public double HomeX { get; init; }
+        public double HomeX { get; set; }
         public double HomeZ { get; init; }
 
         /// <summary>The tool is at home in this axis: where that is, only a G50 X Z says.</summary>
@@ -222,7 +222,7 @@ public sealed partial class Interpreter
 
     private void StartLathe(string[] lines, bool inch, State s)
     {
-        double highest = 0, furthest = 0;
+        double highest = 0, furthest = 0, lowest = 0;
         double scale = inch ? 25.4 : 1;
         foreach (string text in lines)
         {
@@ -234,10 +234,16 @@ public sealed partial class Interpreter
             foreach (Match m in XWord.Matches(code))
                 highest = Math.Max(highest, Value(m.Groups[1].Value) / 2);
             foreach (Match m in ZWord.Matches(code))
-                furthest = Math.Max(furthest, Value(m.Groups[1].Value));
+                (furthest, lowest) = (Math.Max(furthest, Value(m.Groups[1].Value)), Math.Min(lowest, Value(m.Groups[1].Value)));
         }
         var system = _dialect.HaasRules == true ? null : SystemOf(lines); // Haas has only A
         s.Lathe = new LatheState { SystemB = system?.B == true, Haas = _dialect.HaasRules == true, ThreadLeast = _dialect.HaasRules == true ? 0.0254 : 0, HomeX = highest + 25, HomeZ = furthest + 50 };
+        if (FindSecond(lines, s.Lathe.Haas, s.Settings, lowest - 50) is { } second)
+        {
+            // The tools go over the second chuck too: home is drawn clear of it.
+            s.Lathe.Second = second;
+            s.Lathe.HomeX = Math.Max(highest + 100, (s.Settings?.Fixture.SecondChuck?.Diameter ?? 0) / 2 + 25);
+        }
         if (system is (true, int at, string code2))
             s.Info(at, $"Read in G code system B, because of {code2}: G90 / G91 are absolute and incremental, G94 / G95 the feed, G77, G78 and G79 the cycles.");
         s.Plane = Plane.ZX;
@@ -322,7 +328,8 @@ public sealed partial class Interpreter
             TurningOffset(words, line, s);
             return;
         }
-        s.StartSpindle(mCodes);
+        StartSpindles(mCodes, s);
+        SecondAxis(words, gCodes.Contains(280) || gCodes.Contains(300) || gCodes.Contains(530), line, s);
         TurningTool(block, words, line, s);
 
         int once = 0; // a code of group 00: this block only
@@ -365,6 +372,34 @@ public sealed partial class Interpreter
                         lathe.LeadChange = Length(change, s);
                     s.Motion = MotionLinear;
                     break;
+                case 140 or 150 when lathe is { Haas: true, Second: not null }:
+                    if (g == 140)
+                        StartSecond(mirrored: true, line, s);
+                    else
+                        EndSecond(line, s);
+                    break;
+                case 1980 or 1990 when lathe is { Haas: true, Second: { } both }:
+                    both.Together = g == 1990;
+                    both.OtherTurn = g == 1990 ? s.Turn : both.OtherTurn;
+                    break;
+                case 511 when lathe.Second is not null && !lathe.Haas && words.TryGetValue('Z', out var mirror) && Math.Abs(mirror.Value) < 1e-9 && !words.ContainsKey('X'):
+                    MirrorSecond(true, s);
+                    once = -1;
+                    break;
+                case 501 when lathe.MirrorZ:
+                    MirrorSecond(false, s);
+                    once = -1;
+                    break;
+                case 1050 when lathe.Haas:
+                    s.WarnOnce("bar-feeder", line, "G105 (bar feeder) is left out: the bar stays where the program began with it.");
+                    driven = true;
+                    break;
+                case 2000 when lathe.Haas:
+                    s.InfoOnce("g200", line, "G200 (change of the tool on the way) is shown as a change where the tool stands, and then the rapid to X and Z.");
+                    once = g;
+                    break;
+                case 310 when !"XZUW".Any(words.ContainsKey) && lathe.Second is not null:
+                    break; // the second spindle is pushed on: no move of the slides
                 case 310:
                     s.WarnOnce("g31", line, "G31 (skip): the move is drawn to its programmed end; where the signal stops it is not known.");
                     s.Motion = MotionLinear;
@@ -494,6 +529,11 @@ public sealed partial class Interpreter
             case 40:
                 TurningDwell(words, line, s);
                 break;
+            case 2000:
+                foreach (char way in "UW")
+                    words.Remove(way);
+                TurnTo(MoveKind.Rapid, TurningTarget(words, s), line, s);
+                break;
             case 500:
                 if (words.TryGetValue('C', out var given))
                     lathe.ZeroC = lathe.C - Angle(given);
@@ -547,6 +587,7 @@ public sealed partial class Interpreter
         if (s.Moves.Count > before || cycleWithP)
             lathe.Comments.Clear();
 
+        SecondCodes(mCodes, line, s);
         foreach (int m in mCodes)
         {
             switch (m)
@@ -554,8 +595,8 @@ public sealed partial class Interpreter
                 case 2 or 30:
                     s.Ended = true;
                     break;
-                case 5 or 19:
-                    s.Turn = SpindleTurn.Stopped;
+                case 5 or 19 or 105 or 119 or 205 or 206:
+                    StopSpindles(m, s);
                     if (m == 19 && lathe.Haas && (words.TryGetValue('P', out var turned) || words.TryGetValue('R', out turned)))
                         (lathe.TargetC, lathe.C) = (turned.Value, turned.Value); // M19: the spindle stops at an angle (Haas p. 440)
                     break;
@@ -685,7 +726,7 @@ public sealed partial class Interpreter
     private static void GoHome(bool x, bool z, int line, State s, bool y = false)
     {
         var lathe = s.Lathe!;
-        var home = new Vec3(x ? lathe.HomeX - s.Shift.X : s.Position.X, y ? 0 : s.Position.Y, z ? lathe.HomeZ - s.Shift.Z : s.Position.Z);
+        var home = new Vec3(x ? lathe.HomeX - s.Shift.X : s.Position.X, y ? 0 : s.Position.Y, z ? HomeZ(lathe) - s.Shift.Z : s.Position.Z);
         if (s.Moves.Count == 0)
             s.Position = home;
         else
@@ -1037,6 +1078,7 @@ public sealed partial class Interpreter
             if (words.TryGetValue('I', out var i)) lathe.PatternX = Length(i, s);
             if (words.TryGetValue('K', out var k)) lathe.PatternZ = Length(k, s);
         }
+        s.CarryPart(); // before the first move that the cycle takes for its own
         lathe.Figure = new TurningFigure(code, line, (int)Math.Round(p.Value), (int)Math.Round(q.Value), s.Position, s.Moves.Count)
         {
             AllowanceX = code != 700 && words.TryGetValue('U', out var u) ? FromDiameter(u, s) : 0,

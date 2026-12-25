@@ -79,7 +79,8 @@ Order: 3-axis milling first, then wire EDM in 2 and 4 axes, then turning. Small 
 - ✅ Chuck and tailstock from a few sizes, shanks and boring bars with their stick-out.
 - ✅ Setup sheet with the part in half section and its diameters; measuring with diameters, on the program and on the part.
 - ✅ Driven tools with C and Y: polar and cylindrical interpolation, drilling on the face and on the side, cut into the part, checked, measured and compared.
-- Later: sub-spindle.
+- ✅ Second spindle on Haas and on Fanuc lathes: the part goes over, cut off, as a whole, or as a bar that is pulled out; its other end is worked with G14 or with a work offset of its own, and each chuck is checked while it holds the part.
+- Later: a second turret, and two spindles that cut at the same time.
 
 ## Proposals (December 2026)
 

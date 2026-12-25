@@ -66,12 +66,32 @@ The second step of **Setup**, **Chuck**: pull the arrow until the bar stands out
 
 The jaws end at Z-85, stand 30 mm out of the chuck and are 110 mm over their outside. The tailstock holds the face at Z0, and its body begins 35 mm behind it. In a Haas program it comes with `M21` and goes with `M22`; elsewhere it is there all the time.
 
+## A second spindle
+
+A program that hands the part over to a second spindle (sub-spindle) is shown whole: the first side, the cut-off, and the second side on the other end of the same part. The part stands still in the view and the tools work from its other end. What is left of the bar behind the cut-off goes away, and the readout has Z as the program has it on each side.
+
+- **Haas**: `G14` and `G15`, `G198` and `G199`, the chuck with `M110` and `M111`, and the axis `B`.
+- **Fanuc** has no codes of its own for it; they are those of the builder of the machine. The chuck codes of DN Solutions / Doosan (`M168`, `M169`) and Mori Seiki (`M210`, `M211`) are known, and for Doosan also those that turn the second spindle (`M103`, `M203`). The second side begins with its own work offset, such as `G55`, once the second spindle has the part. For other machines write `(CUTSIGHT SPINDLE 2)` where it begins, and `(CUTSIGHT SPINDLE 1)` where the program goes back.
+
+What a program does not carry is where the zero of the second side is on the part. Without more it is assumed where the blade cuts the part off, and a message says so. When some stock is left there to be faced, say it, and give the chuck too:
+
+```
+(CUTSIGHT G55 Z-70)
+(CUTSIGHT CHUCK2 D165 Z-24 L30 J90)
+```
+
+Both are places on the part in the coordinates of the first side. The chuck is also in **Setup** → **Chuck**, as **Second spindle**. While the program plays you see the chuck that holds the part at that moment, and each tool is checked against it.
+
+You are also told when the part is cut off before the second chuck holds it, when both chucks hold it and only one spindle turns, and when the second spindle goes away with a part that nothing has cut off. The next part, which the main spindle cuts while the second side is worked, is not shown.
+
+The samples `turn-two-spindles-haas.nc` and `turn-two-spindles-fanuc.nc` show a whole part each.
+
 ## What is checked
 
 - a rapid that goes through the material, also on the way it takes when X and Z run each at its own speed, as on most lathes;
 - the back edge of the insert where the path goes down steeper than it allows;
 - the shank, the boring bar or the holder against the part, when its size is given (`SH`, `SO`);
-- each tool against the chuck and the tailstock;
+- each tool against the chuck, the tailstock and the chuck of the second spindle;
 - the travel of the slides, the largest diameter and the spindle of your lathe, once it is chosen in **Machines**;
 - a cut with the spindle stopped.
 
@@ -91,4 +111,4 @@ With **driven tools** in the program every place of the part is compared where i
 
 ## Not yet
 
-A second spindle and a second turret are left out, with a message. The tables of [Fanuc](../../controls/fanuc-lathe/) and [Haas](../../controls/haas-lathe/) say what is done with each code.
+A second turret is left out, with a message, and so are two spindles that cut at the same time. The tables of [Fanuc](../../controls/fanuc-lathe/) and [Haas](../../controls/haas-lathe/) say what is done with each code.

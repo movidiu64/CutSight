@@ -162,6 +162,9 @@ public sealed record OperationFacts(IReadOnlyList<Fact> Tool, IReadOnlyList<Fact
         }
 
         double lowest = cuts.Min(m => Math.Min(m.Start.Z, m.End.Z));
+        // At the second spindle of a lathe as far as it goes into the part from the other end, as the program has it.
+        if (cuts.Find(m => m.Second is not null)?.Second is { } side)
+            lowest = side.InProgram(cuts.Max(m => Math.Max(m.Start.Z, m.End.Z)));
         facts.Add(new(toolpath.IsTurning ? "Furthest Z" : "Lowest Z", $"Z{lowest * unit:0.####}"));
         return facts;
     }

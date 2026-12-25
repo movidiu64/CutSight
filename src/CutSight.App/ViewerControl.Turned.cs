@@ -79,6 +79,8 @@ public partial class ViewerControl
     {
         LocalText message = (h.Tailstock, h.Part) switch
         {
+            _ when h.SecondChuck => h.Part == ToolPart.Cutter ? (LocalText)$"T{h.Tool} runs into the chuck of the second spindle, {h.Depth:0.##} mm deep."
+                : (LocalText)$"T{h.Tool}: what holds the tool runs into the chuck of the second spindle, {h.Depth:0.##} mm deep.",
             (false, ToolPart.Cutter) => (LocalText)$"T{h.Tool} runs into the chuck, {h.Depth:0.##} mm deep.",
             (false, _) => (LocalText)$"T{h.Tool}: what holds the tool runs into the chuck, {h.Depth:0.##} mm deep.",
             (true, ToolPart.Cutter) => (LocalText)$"T{h.Tool} runs into the tailstock, {h.Depth:0.##} mm deep.",

@@ -176,6 +176,9 @@ internal sealed class ViewerSettings
     public Chuck? Chuck { get; set; }
     public Tailstock? Tailstock { get; set; }
 
+    /// <summary>The chuck of its second spindle, for the programs that use that.</summary>
+    public Chuck? SecondChuck { get; set; }
+
     private static string FilePath =>
         Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "CutSight", "viewer.json");
 

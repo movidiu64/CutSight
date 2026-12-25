@@ -542,6 +542,12 @@ msgstr "T{0} lucrează cu H{1}: verifică dacă lungimea ei este în acel regist
 msgid "The program cuts without ever starting the spindle: there is no M03 / M04 and no S in it."
 msgstr "Programul taie fără să pornească vreodată axul principal: nu are nici M03 / M04, nici S."
 
+msgid "Whether the second spindle turns is not checked: the codes that start it are those of the builder of the machine, and are not known here."
+msgstr "Nu se verifică dacă al doilea arbore se rotește: codurile care îl pornesc sunt cele ale producătorului mașinii și nu sunt cunoscute aici."
+
+msgid "T{0} cuts with the second spindle stopped: there is no M{1} / M{2} before it, or M{3} came after that."
+msgstr "T{0} taie cu al doilea arbore oprit: nu este niciun M{1} / M{2} înainte, sau M{3} a venit după el."
+
 msgid "T{0} cuts with the spindle stopped: there is no M03 / M04 after the tool change, the start of the program or M05."
 msgstr "T{0} taie cu axul principal oprit: nu este niciun M03 / M04 după schimbarea sculei, începutul programului sau M05."
 
@@ -1582,6 +1588,12 @@ msgstr "Bridă"
 
 msgid "Chuck"
 msgstr "Universal"
+
+msgid "Chuck of the second spindle"
+msgstr "Universalul celui de-al doilea arbore"
+
+msgid "Second spindle"
+msgstr "Al doilea arbore"
 
 msgid "Tailstock"
 msgstr "Păpușă"
@@ -3760,6 +3772,9 @@ msgstr "niciun dispozitiv ales (Pregătire)"
 msgid "the fixture could not be used: see Messages"
 msgstr "dispozitivul nu a putut fi folosit: vezi Mesaje"
 
+msgid "no contact; the chuck of the second spindle is not given (Setup)"
+msgstr "nicio atingere; universalul celui de-al doilea arbore nu este dat (Pregătire)"
+
 msgid "no contact; no tailstock is given"
 msgstr "nicio atingere; nu este dată o păpușă mobilă"
 
@@ -3857,8 +3872,8 @@ msgstr "Un template are locurile lui pentru semifabricat și prindere, care nu s
 
 # ---- ProgramSettings.cs
 
-msgid "it starts with none of STOCK, FIXTURE, VISE, CLAMP, CHUCK, TAILSTOCK, POLAR, ROTARY, T1, G54 … G59, G54.1 P1, WIRE, GUIDES, RATE, MACHINE, CONTROL, TEMPLATE"
-msgstr "nu începe cu niciunul dintre STOCK, FIXTURE, VISE, CLAMP, CHUCK, TAILSTOCK, POLAR, ROTARY, T1, G54 … G59, G54.1 P1, WIRE, GUIDES, RATE, MACHINE, CONTROL, TEMPLATE"
+msgid "it starts with none of STOCK, FIXTURE, VISE, CLAMP, CHUCK, CHUCK2, TAILSTOCK, SPINDLE, POLAR, ROTARY, T1, G54 … G59, G54.1 P1, WIRE, GUIDES, RATE, MACHINE, CONTROL, TEMPLATE"
+msgstr "nu începe cu STOCK, FIXTURE, VISE, CLAMP, CHUCK, CHUCK2, TAILSTOCK, SPINDLE, POLAR, ROTARY, T1, G54 … G59, G54.1 P1, WIRE, GUIDES, RATE, MACHINE, CONTROL sau TEMPLATE"
 
 msgid "{0} comment: there is no template \"{1}\". Save it by this name in the viewer (Setup → Template)."
 msgstr "Comentariul {0}: nu există niciun template „{1}”. Salvează-l cu acest nume în CutSight (Pregătire → Template)."
@@ -3934,6 +3949,18 @@ msgstr "X este o rază între G12.1 și G13.1"
 
 msgid "X is a diameter between G12.1 and G13.1"
 msgstr "X este un diametru între G12.1 și G13.1"
+
+msgid "it says at which spindle the program works from this line on: SPINDLE 2, where the second one has the part, and SPINDLE 1 to go back"
+msgstr "spune la care arbore lucrează programul de la linia aceasta: SPINDLE 2, unde piesa este în al doilea, și SPINDLE 1 ca să se întoarcă"
+
+msgid "only a lathe has a second spindle"
+msgstr "numai un strung are al doilea arbore"
+
+msgid "from here on the program works on the side of the second spindle"
+msgstr "de aici programul lucrează pe partea celui de-al doilea arbore"
+
+msgid "from here on the program works at the main spindle again"
+msgstr "de aici programul lucrează din nou la arborele principal"
 
 msgid "a lathe has no rotary table"
 msgstr "un strung nu are masă rotativă"
@@ -4018,6 +4045,12 @@ msgstr "universal Ø{0:0.###} mm, cu bacuri Ø{1:0.###} mm de la Z{2:0.###} la Z
 
 msgid "chuck Ø{0:0.###} mm up to Z{1:0.###} mm"
 msgstr "universal Ø{0:0.###} mm până la Z{1:0.###} mm"
+
+msgid "the chuck of the second spindle needs D (its diameter) and Z (how far its jaws reach over the part, in the coordinates of the first side); L is how far the jaws stand out of it, J their diameter and W the thickness of its body, e.g. CHUCK2 D160 Z-25 L30 J90"
+msgstr "universalul celui de-al doilea arbore are nevoie de D (diametrul lui) și de Z (până unde ajung bacurile peste piesă, în coordonatele primei părți); L este cât ies bacurile din el, J diametrul lor și W grosimea corpului, de exemplu CHUCK2 D160 Z-25 L30 J90"
+
+msgid "chuck of the second spindle Ø{0:0.###} mm, its jaws reach to Z{1:0.###} mm of the part"
+msgstr "universalul celui de-al doilea arbore Ø{0:0.###} mm, bacurile lui ajung până la Z{1:0.###} mm pe piesă"
 
 msgid "a tailstock needs Z (the face its centre stands in), D (the diameter of the body behind the point) and L (from the face to that body), e.g. TAILSTOCK D60 Z0 L35"
 msgstr "păpușa mobilă are nevoie de Z (fața în care intră vârful), D (diametrul corpului din spatele vârfului) și L (de la față până la corp), de exemplu TAILSTOCK D60 Z0 L35"
@@ -4200,6 +4233,65 @@ msgstr "Avansul unei mișcări care rotește A se ia ca viteza sculei pe piesă.
 msgid "At A"
 msgstr "La A"
 
+# ---- SecondSpindle.cs
+
+msgid "The second chuck closes on a bar that turns, but its own spindle stands: turn both alike first (M{0} / M{1}), or stop them."
+msgstr "Al doilea universal se închide pe o bară care se rotește, dar arborele lui stă: întâi trebuie rotiți amândoi la fel (M{0} / M{1}), sau opriți."
+
+msgid "M{0} / M{1} are read as the chuck of a second spindle, as on lathes of {2}: the codes for it are those of the builder of the machine."
+msgstr "M{0} / M{1} sunt citite ca universalul unui al doilea arbore, ca la strungurile {2}: codurile pentru el sunt cele ale producătorului mașinii."
+
+msgid "M{0} while G14 is on: the control stops with an alarm (Haas, p. 336). After G14 the second spindle has the codes of the main one: M03, M04, M05 and M19."
+msgstr "M{0} cât timp G14 este activ: comanda se oprește cu alarmă (Haas, p. 336). După G14, al doilea arbore are codurile celui principal: M03, M04, M05 și M19."
+
+msgid "The second spindle has pulled the bar {0:0.###} mm out of the main chuck: from here on the program of the main side works that much further along it."
+msgstr "Al doilea arbore a tras bara {0:0.###} mm afară din universalul principal: de aici programul părții principale lucrează cu atât mai departe pe ea."
+
+msgid "The second side comes first in the program: it is of the part of the run before. It is drawn on the part that the program makes after it."
+msgstr "Partea a doua vine prima în program: este a piesei de la rularea dinainte. Este desenată pe piesa pe care programul o face după ea."
+
+msgid "The second chuck is never closed on the part (M{0}) before its second side begins: the part is taken as it is here."
+msgstr "Al doilea universal nu se închide niciodată pe piesă (M{0}) înainte să înceapă partea a doua: piesa este luată așa cum este aici."
+
+msgid "The part is cut off here, before the second chuck holds it (M{0} in line {1}): it falls."
+msgstr "Piesa este debitată aici, înainte să o țină al doilea universal (M{0} în linia {1}): cade."
+
+msgid "The second spindle takes the part while the main chuck still holds it (M{0} opens that), and nothing has cut it off since M{1} in line {2}."
+msgstr "Al doilea arbore ia piesa cât timp universalul principal încă o ține (M{0} îl deschide), și nimic nu a debitat-o de la M{1} din linia {2}."
+
+msgid "The second side begins while G41 / G42 is on: G40 has to come first."
+msgstr "Partea a doua începe cu G41 / G42 activ: întâi trebuie G40."
+
+msgid "{0}: from here on the program works on the second side, for the second spindle has the part. Its Z is read with Z− into the part."
+msgstr "{0}: de aici programul lucrează pe partea a doua, pentru că piesa este în al doilea arbore. Z este citit cu Z− spre interiorul piesei."
+
+msgid "{0}: from here on the program works on the second side, for the second spindle has the part. Its Z is read with Z+ into the part."
+msgstr "{0}: de aici programul lucrează pe partea a doua, pentru că piesa este în al doilea arbore. Z este citit cu Z+ spre interiorul piesei."
+
+msgid "The part is in the second spindle, and the main one goes on cutting: that is the next part, whose cuts are not shown in the stock."
+msgstr "Piesa este în al doilea arbore, iar cel principal așchiază mai departe: aceea este piesa următoare, ale cărei așchieri nu se văd în semifabricat."
+
+msgid "The part is in the second spindle, and the main one goes on cutting: that is the next part, whose cuts are not shown in the stock. If the second side begins here, write (CUTSIGHT SPINDLE 2) in the line before."
+msgstr "Piesa este în al doilea arbore, iar cel principal așchiază mai departe: aceea este piesa următoare, ale cărei așchieri nu se văd în semifabricat. Dacă aici începe partea a doua, scrie (CUTSIGHT SPINDLE 2) în linia dinainte."
+
+msgid "Both chucks hold the part, but only the main spindle is told to turn: G199 couples the two before the cut-off (Haas, p. 409)."
+msgstr "Amândouă universalele țin piesa, dar numai arborele principal are comandă de rotire: G199 îi cuplează înainte de debitare (Haas, p. 409)."
+
+msgid "Both chucks hold the part, but only the main spindle is told to turn: M203 couples the two before the cut-off (DN Solutions / Doosan)."
+msgstr "Amândouă universalele țin piesa, dar numai arborele principal are comandă de rotire: M203 îi cuplează înainte de debitare (DN Solutions / Doosan)."
+
+msgid "Driven tools on the second side: it is assumed that C turns the part the same way in the second spindle, and that its C0 is at the same place of the part. Check that against the first side."
+msgstr "Scule antrenate pe partea a doua: se presupune că C rotește piesa în același sens în al doilea arbore și că C0 este în același loc pe piesă. Verifică asta față de prima parte."
+
+msgid "The zero of the second side is assumed where the part is cut off, at Z{0:0.###} of the first side. If the face is cut further there, write where the zero is, such as (CUTSIGHT {1} Z{2:0.###})."
+msgstr "Zeroul părții a doua este presupus acolo unde este debitată piesa, la Z{0:0.###} al primei părți. Dacă fața se mai prelucrează acolo, scrie unde este zeroul, de exemplu (CUTSIGHT {1} Z{2:0.###})."
+
+msgid "The zero of the second side is assumed at the end of the stock, at Z{0:0.###} of the first side. Write another in a comment, such as (CUTSIGHT {1} Z{2:0.###})."
+msgstr "Zeroul părții a doua este presupus la capătul semifabricatului, la Z{0:0.###} al primei părți. Scrie altul într-un comentariu, de exemplu (CUTSIGHT {1} Z{2:0.###})."
+
+msgid "Nothing says how long the part is: Z{0:0.###} is assumed for the zero of the second side, so that the cuts of the two sides meet. Write where it is on the first side, such as (CUTSIGHT {1} Z-80), and the stock."
+msgstr "Nimic nu spune cât de lungă este piesa: pentru zeroul părții a doua se presupune Z{0:0.###}, astfel încât prelucrările celor două părți să se întâlnească. Scrie unde este el pe prima parte, de exemplu (CUTSIGHT {1} Z-80), și semifabricatul."
+
 # ---- SectionPage.cs
 
 msgid "Section"
@@ -4251,6 +4343,9 @@ msgstr "Într-un comentariu nu pot sta paranteze și punct și virgulă."
 
 msgid "A template cannot name another one."
 msgstr "Un template nu poate numi alt template."
+
+msgid "SPINDLE stands in the program itself, on the line where it goes to the other spindle."
+msgstr "SPINDLE stă chiar în program, pe linia unde acesta trece la celălalt arbore."
 
 # ---- SettingsTemplates.cs
 
@@ -4611,6 +4706,9 @@ msgstr "Ieșire bacuri"
 msgid "Diameter over the jaws"
 msgstr "Diametrul peste bacuri"
 
+msgid "Its jaws reach to Z"
+msgstr "Bacurile ajung până la Z"
+
 msgid "Face of the part, Z"
 msgstr "Fața piesei, Z"
 
@@ -4838,11 +4936,32 @@ msgstr "{0} {1:intră|intră|intră} în bacuri, {2} adâncime"
 msgid "line {0}, at Z{1}"
 msgstr "linia {0}, la Z{1}"
 
+msgid "{0} {1:runs|run} into the chuck of the second spindle, {2} deep"
+msgstr "{0} {1:intră|intră|intră} în universalul celui de-al doilea arbore, {2} adâncime"
+
+msgid "Hold less of the part"
+msgstr "Prinde mai puțin din piesă"
+
 msgid "T{0} runs into the tailstock"
 msgstr "T{0} intră în păpușă"
 
 msgid "Without the tailstock"
 msgstr "Fără păpușă"
+
+msgid "The program does not use the second spindle"
+msgstr "Programul nu folosește al doilea arbore"
+
+msgid "Its chuck is not shown while it runs."
+msgstr "Universalul lui nu se vede cât timp rulează."
+
+msgid "The jaws of the second spindle do not reach the part"
+msgstr "Bacurile celui de-al doilea arbore nu ajung la piesă"
+
+msgid "It begins at Z{0}, the jaws end at Z{1}."
+msgstr "Ea începe la Z{0}, bacurile se termină la Z{1}."
+
+msgid "The jaws of the second spindle hold {0} of the part"
+msgstr "Bacurile celui de-al doilea arbore țin {0} din piesă"
 
 msgid "It ends at Z{0}, the jaws at Z{1}."
 msgstr "Ea se termină la Z{0}, bacurile la Z{1}."
@@ -4890,6 +5009,9 @@ msgstr "rot"
 
 msgid "none"
 msgstr "fără"
+
+msgid "side 2"
+msgstr "partea 2"
 
 msgid "rpm"
 msgstr "rot/min"
@@ -5175,6 +5297,9 @@ msgstr "universal Ø{0:0.###}, bacuri până la X{1:0.###}"
 
 msgid "chuck Ø{0:0.###}, jaws to Z{1:0.###}"
 msgstr "universal Ø{0:0.###}, bacuri până la Z{1:0.###}"
+
+msgid "chuck of the second spindle Ø{0:0.###}, jaws to Z{1:0.###}"
+msgstr "universalul celui de-al doilea arbore Ø{0:0.###}, bacurile până la Z{1:0.###}"
 
 msgid "tailstock at Z{0:0.###}"
 msgstr "păpușă mobilă la Z{0:0.###}"
@@ -5848,6 +5973,12 @@ msgstr "Raza vârfului pentru T{0:00} nu este cunoscută, așa că traseul progr
 msgid "Read in G code system B, because of {0}: G90 / G91 are absolute and incremental, G94 / G95 the feed, G77, G78 and G79 the cycles."
 msgstr "Citit în sistemul B de coduri G, din cauza lui {0}: G90 / G91 sunt absolut și incremental, G94 / G95 avansul, G77, G78 și G79 ciclurile."
 
+msgid "G105 (bar feeder) is left out: the bar stays where the program began with it."
+msgstr "G105 (alimentatorul de bare) este omis: bara rămâne unde era la începutul programului."
+
+msgid "G200 (change of the tool on the way) is shown as a change where the tool stands, and then the rapid to X and Z."
+msgstr "G200 (schimbarea sculei din mers) este arătat ca o schimbare pe loc, urmată de deplasarea rapidă la X și Z."
+
 msgid "G31 (skip): the move is drawn to its programmed end; where the signal stops it is not known."
 msgstr "G31 (salt la semnal): mișcarea este desenată până la capătul programat; unde o oprește semnalul nu se știe."
 
@@ -6471,6 +6602,9 @@ msgstr "rapid"
 msgid "unthreaded"
 msgstr "fără fir"
 
+msgid "second spindle"
+msgstr "al doilea arbore"
+
 msgid "Playback position"
 msgstr "Poziția din simulare"
 
@@ -6491,6 +6625,9 @@ msgstr "X este diametru. Turația este cea de la acest diametru."
 
 msgid "A driven tool: X, Y and Z as the machine has them, C is how far the spindle is turned; the letter is the axis the tool stands along."
 msgstr "O sculă antrenată: X, Y și Z cum le are mașina, C este cât e rotit axul; litera este axa pe care stă scula."
+
+msgid "The part is in the second spindle: Z is from the zero of that side, as the program has it. In the view the part stands still and the tool works from its other end."
+msgstr "Piesa este în al doilea arbore: Z este față de zeroul acelei părți, ca în program. În vedere piesa stă pe loc, iar scula lucrează de la celălalt capăt."
 
 msgid "X, Y and Z are where the machine is, A is how far the rotary table is turned. In the view the part stands still and the tool goes round it."
 msgstr "X, Y și Z arată unde este mașina, iar A cât este rotită masa. În vedere piesa stă pe loc, iar scula merge în jurul ei."
@@ -6982,6 +7119,12 @@ msgstr "T{0}: suportul lovește materialul, {1:0.##} mm adâncime (ieșire {2:0.
 
 msgid ", assumed"
 msgstr ", presupusă"
+
+msgid "T{0} runs into the chuck of the second spindle, {1:0.##} mm deep."
+msgstr "T{0} intră în universalul celui de-al doilea arbore, {1:0.##} mm adâncime."
+
+msgid "T{0}: what holds the tool runs into the chuck of the second spindle, {1:0.##} mm deep."
+msgstr "T{0}: suportul sculei intră în universalul celui de-al doilea arbore, {1:0.##} mm adâncime."
 
 msgid "T{0} runs into the chuck, {1:0.##} mm deep."
 msgstr "T{0} intră în universal, {1:0.##} mm."
@@ -8101,6 +8244,21 @@ msgstr "Avans pe minut / pe rotație. În sistemul B: ciclurile de găurire îna
 msgid "Subprogram call and return"
 msgstr "Apel de subprogram și întoarcere"
 
+msgid "Not of Fanuc but of the builder: on DN Solutions / Doosan lathes the chuck of the right spindle closes / opens, and that of the left one (PUMA MX Programming Examples, p. 21–24). The right spindle moves with A, or B"
+msgstr "Nu ale Fanuc, ci ale producătorului: la strungurile DN Solutions / Doosan, universalul arborelui din dreapta se închide / se deschide, și cel al arborelui din stânga (PUMA MX Programming Examples, p. 21–24). Arborele din dreapta se mișcă cu A, sau cu B"
+
+msgid "simulated, with a message"
+msgstr "simulat, cu un mesaj"
+
+msgid "Not of Fanuc but of the builder: on DN Solutions / Doosan lathes the right spindle turns forward / backward / stops, and both spindles turn alike forward / backward / stop / are let go (PUMA MX Programming Examples, p. 21–24). M03 / M04 / M05 are always of the left one"
+msgstr "Nu sunt ale Fanuc, ci ale producătorului: la strungurile DN Solutions / Doosan arborele din dreapta se rotește înainte / înapoi / se oprește, iar amândoi se rotesc la fel înainte / înapoi / se opresc / sunt decuplați (PUMA MX Programming Examples, p. 21–24). M03 / M04 / M05 sunt mereu ale celui din stânga"
+
+msgid "read in programs with M168 / M169: a cut with the right spindle stopped, or a cut-off in both chucks without M203, gets a warning. The codes of other builders are not known, which is said"
+msgstr "citite în programele cu M168 / M169: o așchiere cu arborele din dreapta oprit, sau o debitare în amândouă universalele fără M203, primește un avertisment. Codurile altor producători nu sunt cunoscute, iar asta se spune"
+
+msgid "Not of Fanuc but of the builder: the same on Mori Seiki NL lathes (contents of its programming manual, p. 192)"
+msgstr "Nu ale Fanuc, ci ale producătorului: la fel la strungurile Mori Seiki NL (cuprinsul manualului de programare, p. 192)"
+
 msgid "Rapid; a straight line or each axis at its own speed, by parameter No. 1401 bit 1 (LRP)"
 msgstr "Rapid; în linie dreaptă sau fiecare axă cu viteza ei, după parametrul nr. 1401 bitul 1 (LRP)"
 
@@ -8305,8 +8463,26 @@ msgstr "Găurire pe lateral cu oprire la fund / cu retrageri din Q în Q sau cu 
 msgid "Boring of the side: out at feed / with a stop / with a dwell"
 msgstr "Alezare pe lateral: ieșire cu avans / cu oprirea axului / cu oprire la fund"
 
-msgid "Second spindle, index on the fly, bar feeder"
-msgstr "Al doilea arbore, indexare din mers, alimentator de bare"
+msgid "The second spindle takes the place of the main one, with Z in a mirror (Z− into the part), and M03, M04, M05 and M19 for it; back with G15, M30 or a reset"
+msgstr "Al doilea arbore ia locul celui principal, cu Z în oglindă (Z− spre interiorul piesei) și cu M03, M04, M05 și M19 pentru el; înapoi cu G15, M30 sau reset"
+
+msgid "simulated: the part stands still in the view and the tools work from its other end. Where its zero is on the part is assumed at the cut-off, with a message; a CUTSIGHT G55 comment says it"
+msgstr "simulat: în vedere piesa stă pe loc, iar sculele lucrează de la celălalt capăt. Zeroul de pe partea a doua se presupune la debitare, cu un mesaj; un comentariu CUTSIGHT G55 spune unde este"
+
+msgid "The two spindles no longer turn together / turn together, before the part is cut off"
+msgstr "Cei doi arbori nu se mai rotesc împreună / se rotesc împreună, înainte de debitarea piesei"
+
+msgid "read; a cut-off in both chucks without it gets a warning"
+msgstr "citit; o debitare cu piesa în amândouă universalele, fără el, primește un avertisment"
+
+msgid "Index on the fly: the turret turns while the slides move, X Z and U W"
+msgstr "Schimbare din mers: capul revolver se rotește cât se mișcă saniile, X Z și U W"
+
+msgid "shown as a tool change where the tool stands, then the rapid to X and Z, with a message"
+msgstr "arătat ca o schimbare de sculă pe loc, apoi deplasarea rapidă la X și Z, cu un mesaj"
+
+msgid "Bar feeder"
+msgstr "Alimentator de bare"
 
 msgid "Call of a local subprogram by its block number"
 msgstr "Apelul unui subprogram din același fișier, după numărul blocului"
@@ -8337,6 +8513,30 @@ msgstr "Orientează axul: la 0, sau cu P ori R la un unghi"
 
 msgid "Run-out at the end of a thread on / off"
 msgstr "Ieșirea la capătul filetului pornită / oprită"
+
+msgid "The second spindle's chuck closes / opens"
+msgstr "Universalul celui de-al doilea arbore se închide / se deschide"
+
+msgid "simulated: it is there for the check of the tools while it holds the part"
+msgstr "simulat: contează la verificarea sculelor cât timp ține piesa"
+
+msgid "The main chuck closes / opens"
+msgstr "Universalul principal se închide / se deschide"
+
+msgid "simulated with a second spindle"
+msgstr "simulat la un strung cu al doilea arbore"
+
+msgid "Second spindle forward / reverse with P rpm / stop"
+msgstr "Al doilea arbore în sens orar / antiorar cu P rot/min / oprit"
+
+msgid "read; while G14 is on they are an alarm on the control, and an error here"
+msgstr "citite; cât timp G14 este activ dau alarmă la comandă, iar aici o eroare"
+
+msgid "Orients the second spindle"
+msgstr "Orientează al doilea arbore"
+
+msgid "nothing to show; an alarm while G14 is on, and an error here"
+msgstr "nimic de arătat; alarmă cât timp G14 este activ, iar aici o eroare"
 
 msgid "Rapid; generally not a single straight line: each axis goes at its own highest speed (2025 manual p. 322). Setting 335 can make it a straight line"
 msgstr "Rapid; în general nu este o singură linie dreaptă: fiecare axă merge cu viteza ei maximă (manualul din 2025, p. 322). Setting 335 îl poate face linie dreaptă"

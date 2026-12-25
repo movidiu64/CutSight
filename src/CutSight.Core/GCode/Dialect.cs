@@ -187,9 +187,9 @@ public sealed record Dialect
     private static readonly Regex AxisX = new(@"(?<![A-Z])X\s*[-+.\d]", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
     private static readonly Regex AnyY = new(@"(?<![A-Z])Y\s*[-+.\d#\[]", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
 
-    /// <summary>What a Haas lathe writes: the cycles in one block with D or K, and T101 for tool 1.</summary>
+    /// <summary>What a Haas lathe writes: the cycles in one block with D or K, T101 for tool 1, and G14, G198 or G199 for its second spindle.</summary>
     private static readonly Regex HaasTurning = new(
-        @"(?<![A-Z])G\s*7[12](?![\d.]).*P\s*\d.*D\s*[.\d]|(?<![A-Z])G\s*76(?![\d.]).*X.*K\s*[.\d]", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+        @"(?<![A-Z])G\s*7[12](?![\d.]).*P\s*\d.*D\s*[.\d]|(?<![A-Z])G\s*76(?![\d.]).*X.*K\s*[.\d]|(?<![A-Z])G\s*0*(?:14|19[89])(?![\d.])", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
 
     /// <summary>
     /// The dialect a program is written in, from what only that control writes: Heidenhain's

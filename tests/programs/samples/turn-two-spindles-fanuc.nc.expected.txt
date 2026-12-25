@@ -1,0 +1,91 @@
+checked      no, only recorded from CutSight: it shows a change, not that the moves are right
+control      Fanuc lathe
+info         line 6 [Assumption]: From the CUTSIGHT comment: the program is read for fanuc-lathe.
+info         line 7 [Assumption]: From the CUTSIGHT comment: stock Ø40 × 121 mm, Z-120 to Z1.
+info         line 8 [Assumption]: From the CUTSIGHT comment: chuck Ø165 mm, its jaws Ø90 mm from Z-115 to Z-85 mm.
+info         line 9 [Assumption]: From the CUTSIGHT comment: chuck of the second spindle Ø165 mm, its jaws reach to Z-22 mm of the part.
+info         line 10 [Assumption]: From the CUTSIGHT comment: G55 at X0 Y0 Z-65 mm.
+info         line 11 [Assumption]: From the CUTSIGHT comment: T1 80° insert, R0.8.
+info         line 12 [Assumption]: From the CUTSIGHT comment: T3 grooving tool 3 mm, R0.2.
+info         line 13 [Assumption]: From the CUTSIGHT comment: T5 80° insert, R0.8.
+info         line 14 [Assumption]: From the CUTSIGHT comment: T7 Ø8.5 mm drill.
+info         line 42 [Assumption]: M168 / M169 are read as the chuck of a second spindle, as on lathes of DN Solutions / Doosan: the codes for it are those of the builder of the machine.
+info         line 57 [General]: G55: from here on the program works on the second side, for the second spindle has the part. Its Z is read with Z+ into the part.
+programmed:
+   22 G0 (122, 0, 80) -> (22, 0, 0) G96 V180 max 3000 T1
+   23 G1 (22, 0, 0) -> (-0.8, 0, 0) F442.5825 G96 V180 max 3000 f0.2 T1
+   24 G0 (-0.8, 0, 0) -> (21, 0, 2) G96 V180 max 3000 T1
+   26 G0 (21, 0, 2) -> (21.25, 0, 2.1) G96 V180 max 3000 T1
+   26 G0 (21.25, 0, 2.1) -> (19.25, 0, 2.1) G96 V180 max 3000 T1
+   26 G1 (19.25, 0, 2.1) -> (19.25, 0, -68.9) F372.0505 G96 V180 max 3000 f0.25 T1
+   26 G1 (19.25, 0, -68.9) -> (19.75, 0, -68.4) F367.2806 G96 V180 max 3000 f0.25 T1
+   26 G0 (19.75, 0, -68.4) -> (19.75, 0, 2.1) G96 V180 max 3000 T1
+   26 G0 (19.75, 0, 2.1) -> (17.25, 0, 2.1) G96 V180 max 3000 T1
+   26 G1 (17.25, 0, 2.1) -> (17.25, 0, -30.9) F415.1868 G96 V180 max 3000 f0.25 T1
+   26 G1 (17.25, 0, -30.9) -> (17.75, 0, -30.4) F409.2556 G96 V180 max 3000 f0.25 T1
+   26 G0 (17.75, 0, -30.4) -> (17.75, 0, 2.1) G96 V180 max 3000 T1
+   26 G0 (17.75, 0, 2.1) -> (15.25, 0, 2.1) G96 V180 max 3000 T1
+   26 G1 (15.25, 0, 2.1) -> (15.25, 0, -30.9) F469.6375 G96 V180 max 3000 f0.25 T1
+   26 G1 (15.25, 0, -30.9) -> (15.75, 0, -30.4) F462.0627 G96 V180 max 3000 f0.25 T1
+   26 G0 (15.75, 0, -30.4) -> (15.75, 0, 2.1) G96 V180 max 3000 T1
+   26 G0 (15.75, 0, 2.1) -> (13.25, 0, 2.1) G96 V180 max 3000 T1
+   26 G1 (13.25, 0, 2.1) -> (13.25, 0, -30.1361) F540.5262 G96 V180 max 3000 f0.25 T1
+   26 G1 (13.25, 0, -30.1361) -> (13.75, 0, -29.6361) F530.5165 G96 V180 max 3000 f0.25 T1
+   26 G0 (13.75, 0, -29.6361) -> (13.75, 0, 2.1) G96 V180 max 3000 T1
+   26 G0 (13.75, 0, 2.1) -> (11.25, 0, 2.1) G96 V180 max 3000 T1
+   26 G1 (11.25, 0, 2.1) -> (11.25, 0, -0.9) F636.6198 G96 V180 max 3000 f0.25 T1
+   26 G1 (11.25, 0, -0.9) -> (11.75, 0, -0.4) F622.7802 G96 V180 max 3000 f0.25 T1
+   26 G0 (11.75, 0, -0.4) -> (11.75, 0, 2.1) G96 V180 max 3000 T1
+   26 G0 (11.75, 0, 2.1) -> (10.25, 0, 2.1) G96 V180 max 3000 T1
+   26 G1 (10.25, 0, 2.1) -> (10.25, 0, 0.1) F698.729 G96 V180 max 3000 f0.25 T1
+   26 G1 (10.25, 0, 0.1) -> (12.25, 0, -1.9) F636.6198 G96 V180 max 3000 f0.25 T1
+   26 G1 (12.25, 0, -1.9) -> (12.25, 0, -27.9) F584.6508 G96 V180 max 3000 f0.25 T1
+   26 G2 (12.25, 0, -27.9) -> (15.25, 0, -30.9) centre (15.25, 0, -27.9) ZX F536.9047 G96 V180 max 3000 f0.25 T1
+   26 G1 (15.25, 0, -30.9) -> (17.25, 0, -30.9) F440.7368 G96 V180 max 3000 f0.25 T1
+   26 G3 (17.25, 0, -30.9) -> (18.25, 0, -31.9) centre (17.25, 0, -31.9) ZX F400.4038 G96 V180 max 3000 f0.25 T1
+   26 G1 (18.25, 0, -31.9) -> (18.25, 0, -68.9) F392.4368 G96 V180 max 3000 f0.25 T1
+   26 G0 (18.25, 0, -68.9) -> (21, 0, 2) G96 V180 max 3000 T1
+   27 G0 (21, 0, 2) -> (10, 0, 2) G96 V180 max 3000 T1
+   28 G1 (10, 0, 2) -> (10, 0, 0) F343.7747 G96 V180 max 3000 f0.12 T1
+   29 G1 (10, 0, 0) -> (12, 0, -2) F312.5224 G96 V180 max 3000 f0.12 T1
+   30 G1 (12, 0, -2) -> (12, 0, -28) F286.4789 G96 V180 max 3000 f0.12 T1
+   31 G2 (12, 0, -28) -> (15, 0, -31) centre (15, 0, -28) ZX F262.6365 G96 V180 max 3000 f0.12 T1
+   32 G1 (15, 0, -31) -> (17, 0, -31) F214.8592 G96 V180 max 3000 f0.12 T1
+   32 G3 (17, 0, -31) -> (18, 0, -32) centre (17, 0, -32) ZX F194.9181 G96 V180 max 3000 f0.12 T1
+   33 G1 (18, 0, -32) -> (18, 0, -69) F190.9859 G96 V180 max 3000 f0.12 T1
+   34 G0 (18, 0, -69) -> (21, 0, 2) G96 V180 max 3000 T1
+   35 G0 (21, 0, 2) -> (122, 0, 80) G96 V180 max 3000 T1
+   46 G0 (122, 0, 80) -> (122, 0, -68.5) S1000 T3
+   47 G0 (122, 0, -68.5) -> (22, 0, -68.5) S1000 T3
+   48 G1 (22, 0, -68.5) -> (-0.2, 0, -68.5) F80 S1000 f0.08 T3
+   49 G0 (-0.2, 0, -68.5) -> (22, 0, -68.5) S1000 T3
+   52 G0 (22, 0, -68.5) -> (122, 0, 80) S1000 T3 not cutting
+   57 G0 (122, 0, 80) -> (122, 0, -184) S1000 G96 V180 max 3000 T5 second side from Z-65 part moves
+   61 G0 (122, 0, -184) -> (22, 0, -67) S1000 G96 V180 max 3000 T5 second side from Z-65
+   62 G0 (22, 0, -67) -> (22, 0, -65) S1000 G96 V180 max 3000 T5 second side from Z-65
+   63 G1 (22, 0, -65) -> (-0.8, 0, -65) F331.9369 S1000 G96 V180 max 3000 f0.15 T5 second side from Z-65
+   64 G0 (-0.8, 0, -65) -> (16, 0, -67) S1000 G96 V180 max 3000 T5 second side from Z-65
+   65 G1 (16, 0, -67) -> (16, 0, -45.2) F447.6233 S1000 G96 V180 max 3000 f0.25 T5 second side from Z-65
+   66 G1 (16, 0, -45.2) -> (20, 0, -45.2) F397.8874 S1000 G96 V180 max 3000 f0.25 T5 second side from Z-65
+   67 G0 (20, 0, -45.2) -> (20, 0, -67) S1000 G96 V180 max 3000 T5 second side from Z-65
+   68 G0 (20, 0, -67) -> (11, 0, -67) S1000 G96 V180 max 3000 T5 second side from Z-65
+   69 G1 (11, 0, -67) -> (11, 0, -65) F312.5224 S1000 G96 V180 max 3000 f0.12 T5 second side from Z-65
+   70 G1 (11, 0, -65) -> (14, 0, -62) F275.0197 S1000 G96 V180 max 3000 f0.12 T5 second side from Z-65
+   71 G1 (14, 0, -62) -> (14, 0, -48) F245.5533 S1000 G96 V180 max 3000 f0.12 T5 second side from Z-65
+   72 G3 (14, 0, -48) -> (17, 0, -45) centre (17, 0, -48) ZX F227.8257 S1000 G96 V180 max 3000 f0.12 T5 second side from Z-65
+   73 G1 (17, 0, -45) -> (20, 0, -45) F185.8241 S1000 G96 V180 max 3000 f0.12 T5 second side from Z-65
+   74 G0 (20, 0, -45) -> (122, 0, -184) S1000 G96 V180 max 3000 T5 second side from Z-65
+   77 G0 (122, 0, -184) -> (0, 0, -69) S1200 T7 second side from Z-65
+   78 G1 (0, 0, -69) -> (0, 0, -63) F144 S1200 f0.12 T7 second side from Z-65
+   78 G0 (0, 0, -63) -> (0, 0, -63.5) S1200 T7 second side from Z-65
+   78 G1 (0, 0, -63.5) -> (0, 0, -57) F144 S1200 f0.12 T7 second side from Z-65
+   78 G0 (0, 0, -57) -> (0, 0, -57.5) S1200 T7 second side from Z-65
+   78 G1 (0, 0, -57.5) -> (0, 0, -51) F144 S1200 f0.12 T7 second side from Z-65
+   78 G0 (0, 0, -51) -> (0, 0, -51.5) S1200 T7 second side from Z-65
+   78 G1 (0, 0, -51.5) -> (0, 0, -45) F144 S1200 f0.12 T7 second side from Z-65
+   78 G0 (0, 0, -45) -> (0, 0, -45.5) S1200 T7 second side from Z-65
+   78 G1 (0, 0, -45.5) -> (0, 0, -39) F144 S1200 f0.12 T7 second side from Z-65
+   78 G0 (0, 0, -39) -> (0, 0, -39.5) S1200 T7 second side from Z-65
+   78 G1 (0, 0, -39.5) -> (0, 0, -35) F144 S1200 f0.12 T7 second side from Z-65
+   78 G0 (0, 0, -35) -> (0, 0, -69) S1200 T7 second side from Z-65
+   80 G0 (0, 0, -69) -> (122, 0, -184) S1200 T7 second side from Z-65

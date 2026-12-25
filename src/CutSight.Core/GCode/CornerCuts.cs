@@ -95,6 +95,7 @@ public sealed partial class Interpreter
             var change = s.ToolChanges[k];
             s.ToolChanges[k] = change with { MoveIndex = change.MoveIndex + InsertedBefore(change.MoveIndex - 1) };
         }
+        s.Lathe?.Second?.Inserted(InsertedBefore);
 
         int InsertedBefore(int index)
         {

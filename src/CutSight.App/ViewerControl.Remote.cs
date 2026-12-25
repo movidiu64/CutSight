@@ -460,6 +460,7 @@ public partial class ViewerControl
             ["shape"] = tool?.ShapeName.English,
             [_toolpath.IsWireEdm ? "cutWidthMm" : "diameterMm"] = tool is null ? null : Round(tool.Diameter),
             ["comment"] = tool?.Description,
+            ["side"] = operation.LastMove >= 0 && _toolpath.Moves[operation.LastMove].Second is not null ? "second spindle" : null,
             ["firstLine"] = first + 1,
             ["lastLine"] = last + 1,
             ["seconds"] = Round(end - start),

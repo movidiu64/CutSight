@@ -79,7 +79,7 @@ CutSight speaks English and Romanian. It follows the language of Windows; **Sett
 - 🛠️ **Cutter radius compensation**: G41/G42 computed with look-ahead, so you see the real tool-centre path next to the programmed contour, and get an error where the tool does not fit. The radius comes from G10 L12 or the tool comment, e.g. `(T1 D10 FLAT END MILL)`.
 - 🧰 **Tools** for milling, turning and wire EDM in one card: shape and sizes of the insert, its holder, mills, drills and wires, drawn to scale while you change them, saved by name and written into the program with one click.
 - 🔄 **4 axes**: Haas and Fanuc programs with a rotary table on A, indexed or turning while the tool cuts, with canned cycles round the part. A block or a round bar along X is cut from all sides, the chuck of the table is drawn and checked, the table that turns with the tool too low is told, and each side is measured as it was programmed.
-- 🌀 **Turning**: Fanuc and Haas lathe programs with X as a diameter, G96 and feed per turn, the cycles G70–G76, G90, G92 and G94, drilling on the axis, corners and angles, and G41 / G42 with the nose radius of the insert, taken from its code (`CNMG120408`) in a comment, with its holder if you like (`PCLNR2525M12`). The part is cut from a round bar, with a quarter cut away to see inside, and rapids through the material and an insert whose back edge would rub are told. Driven tools with C and Y mill and drill the face and the side of the part.
+- 🌀 **Turning**: Fanuc and Haas lathe programs with X as a diameter, G96 and feed per turn, the cycles G70–G76, G90, G92 and G94, drilling on the axis, corners and angles, and G41 / G42 with the nose radius of the insert, taken from its code (`CNMG120408`) in a comment, with its holder if you like (`PCLNR2525M12`). The part is cut from a round bar, with a quarter cut away to see inside, and rapids through the material and an insert whose back edge would rub are told. Driven tools with C and Y mill and drill the face and the side of the part. A second spindle takes the part over, and its other end is worked on the same model.
 - 📦 **What CAM knows**: with a folder `NAME.sim` beside `NAME.nc`, as [CamCraft](https://github.com/NeoTech/Camcraft) writes it, the part, the stock, the fixtures, the tools with their holders and the zero are there as soon as the program is opened. See [docs/cam-folder.md](docs/cam-folder.md).
 - 🧊 **STEP models**: the part, the stock or a fixture straight from a STEP file, without an STL in between. They are read by [solidcore](https://github.com/tangency-labs/solidcraft), the open-source 3D kernel of SolidCraft.
 - 🧵 **Wire passes**: each contour with its roughing, finishing passes and tabs, how much every pass takes and leaves, shown or hidden one by one, with the stock after any of them.
@@ -106,12 +106,12 @@ How far each control is checked. Every code is listed, with its source, in [docs
 
 | Control | Confirmed | Simulated | ✅ | ⚠️ | 🔸 | ❔ | ❌ |
 |---|---|---|---|---|---|---|---|
-| [Haas lathes (NGC)](docs/controls/haas-lathe.md) | **99 %** | 98 % | 43 | 1 | 0 | 0 | 1 |
+| [Haas lathes (NGC)](docs/controls/haas-lathe.md) | **97 %** | 98 % | 49 | 3 | 0 | 0 | 1 |
 | [MAHO / Philips 432](docs/controls/philips-432.md) | **93 %** | 88 % | 33 | 5 | 0 | 0 | 5 |
 | [HEIDENHAIN TNC 640, ISO and Klartext](docs/controls/heidenhain-iso.md) | **91 %** | 84 % | 86 | 13 | 3 | 1 | 19 |
-| [Fanuc lathes (0i-F)](docs/controls/fanuc-lathe.md) | **90 %** | 96 % | 38 | 7 | 2 | 0 | 2 |
 | [Haas mills (NGC)](docs/controls/haas-mill.md) | **90 %** | 82 % | 41 | 8 | 2 | 0 | 11 |
 | [LinuxCNC](docs/controls/linuxcnc.md) | **89 %** | 86 % | 40 | 9 | 0 | 1 | 8 |
+| [Fanuc lathes (0i-F)](docs/controls/fanuc-lathe.md) | **87 %** | 96 % | 38 | 10 | 3 | 0 | 2 |
 | [Sodick wire EDM, LN2W](docs/controls/sodick-wire.md) | **81 %** | 92 % | 26 | 5 | 0 | 4 | 3 |
 | [Charmilles Robofil wire EDM, ISO](docs/controls/charmilles-wire.md) | **73 %** | 92 % | 14 | 4 | 0 | 4 | 2 |
 | [Fanuc 0i-F / 31i-B milling](docs/controls/fanuc-mill.md) | **64 %** | 97 % | 10 | 8 | 8 | 2 | 1 |
