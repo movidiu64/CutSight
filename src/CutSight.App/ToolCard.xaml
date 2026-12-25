@@ -198,6 +198,19 @@
                     </DataTemplate>
                 </ItemsControl.ItemTemplate>
             </ItemsControl>
+            <!-- A shape of its own comes from a model. -->
+            <Border x:Name="ModelPanel" Background="#14FFFFFF" CornerRadius="6" Padding="10,8" Margin="0,2,8,8" Visibility="Collapsed">
+                <StackPanel>
+                    <TextBlock x:Name="ModelText" TextWrapping="Wrap" FontSize="12" Margin="0,0,0,8" />
+                    <TextBlock x:Name="ModelNotes" TextWrapping="Wrap" FontSize="12" Foreground="#FFC46B" Margin="0,0,0,8" />
+                    <WrapPanel x:Name="ModelButtons" Margin="0,0,0,-4">
+                        <Button x:Name="ModelButton" Content="{l:T 'Load a model…'}" Click="Model_Click" Padding="10,3" Margin="0,0,8,4"
+                                ToolTip="{l:T 'A STEP or an STL file of the tool, with or without its holder. It may lie in any way: the axis is found from its round surfaces'}" />
+                        <Button x:Name="TurnOverButton" Content="{l:T 'Turn it over'}" Click="TurnOver_Click" Padding="10,3" Margin="0,0,0,4"
+                                ToolTip="{l:T 'The tip is at the other end of the model'}" />
+                    </WrapPanel>
+                </StackPanel>
+            </Border>
             <HeaderedContentControl x:Name="CuttingHead" Style="{StaticResource SectionHead}" />
             <UniformGrid x:Name="CuttingFields" Columns="3" Margin="0,0,-8,0">
                 <StackPanel x:Name="WhereField" Style="{StaticResource Field}">

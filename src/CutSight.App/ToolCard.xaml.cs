@@ -5,6 +5,8 @@ using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Media;
 using CutSight.Core;
+using CutSight.Core.Languages;
+using CutSight.Core.Parts;
 using CutSight.Core.Toolpaths;
 
 namespace CutSight.App;
@@ -106,6 +108,9 @@ public partial class ToolCard : UserControl
 
     /// <summary>A tool is to be taken out of the tool table.</summary>
     internal event Action<int>? TableForgotten;
+
+    /// <summary>The model of a tool is to be chosen, for a shape of its own.</summary>
+    internal event Action? ModelAsked;
 
     private double Unit => _inch ? 25.4 : 1;
 
@@ -346,6 +351,7 @@ public partial class ToolCard : UserControl
         SourceText.Text = item.InProgram?.Source ?? "";
         SourceText.Visibility = Shown(SourceText.Text.Length > 0);
         DeleteButton.Visibility = Shown(item.Saved is not null || item.InTable is not null);
+        DropModel();
         // Of a lathe tool that nobody describes there is nothing to draw.
         if (tool is { Description: "assumed", Turning: { } unknown })
             tool = Lathe(TurningToolEdit.New(unknown.Kind, unknown.Inside, unknown.Face));
@@ -356,6 +362,9 @@ public partial class ToolCard : UserControl
     // ---------------------------------------------------------------- types
 
     private static ToolDefinition Lathe(TurningTool tool) => new(0, ToolShape.Turning, 2 * (tool.NoseRadius ?? 0)) { Turning = tool };
+
+    /// <summary>Stands for the tools of a shape of their own: a T-slot cutter.</summary>
+    private static readonly ToolDefinition OwnShape = new ToolDefinition(0, ToolShape.Form, 0).WithForm(ToolForm.Parse("D25 L8 D11 L16 D16 L16")!, 8, 40);
 
     private List<ToolType> Types()
     {
@@ -374,6 +383,7 @@ public partial class ToolCard : UserControl
                 new(T("Flat"), new ToolDefinition(0, ToolShape.Flat, 10), _tool.Shape == ToolShape.Flat),
                 new(T("Ball"), new ToolDefinition(0, ToolShape.Ball, 10), _tool.Shape == ToolShape.Ball),
                 new(T("Corner radius"), new ToolDefinition(0, ToolShape.Bull, 10, 1), _tool.Shape == ToolShape.Bull),
+                new(T("Custom"), OwnShape, _tool.Shape == ToolShape.Form),
             ],
             ToolUse.Wire => [],
             _ =>
@@ -383,6 +393,7 @@ public partial class ToolCard : UserControl
                 new(T("Corner radius"), new ToolDefinition(0, ToolShape.Bull, 10, 1), _tool.Shape == ToolShape.Bull),
                 new(T("Drill"), new ToolDefinition(0, ToolShape.Drill, 10), drill && _tool.EffectivePointAngle > 100),
                 new(T("Spot, chamfer"), new ToolDefinition(0, ToolShape.Drill, 10, PointAngle: 90), drill && _tool.EffectivePointAngle <= 100),
+                new(T("Custom"), OwnShape, _tool.Shape == ToolShape.Form),
             ],
         };
     }
@@ -399,6 +410,18 @@ public partial class ToolCard : UserControl
     {
         if (sender is not RadioButton { DataContext: ToolType type })
             return;
+        if (type.Start.Form is not null)
+        {
+            // Its shape comes from a model; until there is one the tool stays what it is.
+            if (_tool.Form is null)
+            {
+                ModelAsked?.Invoke();
+                TypeList.ItemsSource = null;
+                ShowTypes();
+            }
+            return;
+        }
+        DropModel();
         var start = type.Start;
         if (start.Turning is null && _tool.Turning is null)
         {
@@ -407,6 +430,69 @@ public partial class ToolCard : UserControl
                 FluteLength = _tool.FluteLength, StickOut = _tool.StickOut, ShankDiameter = _tool.ShankDiameter, Holder = _tool.Holder, Radial = _tool.Radial };
         }
         Take(start, null);
+    }
+
+    // ---------------------------------------------------------------- a tool from its model
+
+    private ToolModel? _model;
+    private bool _over;
+    private IReadOnlyList<LocalText> _modelNotes = [];
+    private string? _modelName, _reading;
+
+    /// <summary>What is shown is no longer the tool of the model that was read.</summary>
+    private void DropModel()
+    {
+        (_model, _over, _modelNotes, _modelName, _reading) = (null, false, [], null, null);
+        ShowModelPanel();
+    }
+
+    /// <summary>A model is being read; null when it was stopped or could not be read.</summary>
+    internal void ReadingModel(string? name)
+    {
+        _reading = name;
+        ErrorText.Visibility = Visibility.Collapsed;
+        ShowModelPanel();
+    }
+
+    /// <summary>Puts the tool of a model into the fields, unless another one was chosen while it was read.</summary>
+    internal void ShowModel(ToolModel model, string name, IReadOnlyList<LocalText> problems)
+    {
+        if (_reading != name)
+            return;
+        var tool = model.Tool(false, out var notes) with { Radial = _tool.Radial };
+        (_model, _over, _modelNotes, _modelName, _reading) = (model, false, [.. problems, .. notes], name, null);
+        NameBox.Text = System.IO.Path.GetFileNameWithoutExtension(name);
+        Take(tool, null);
+    }
+
+    private void Model_Click(object sender, RoutedEventArgs e) => ModelAsked?.Invoke();
+
+    internal void TurnOver_Click(object sender, RoutedEventArgs e)
+    {
+        if (_model is null)
+            return;
+        try
+        {
+            var tool = _model.Tool(!_over, out _) with { Holder = _tool.Holder, Radial = _tool.Radial };
+            // Who turns it over knows where the tip is.
+            (_over, _modelNotes) = (!_over, []);
+            Take(tool, null);
+        }
+        catch (ToolModelException ex)
+        {
+            Fail(ex.Reason().Local);
+        }
+    }
+
+    private void ShowModelPanel()
+    {
+        ModelPanel.Visibility = Shown(_tool.Form is not null || _reading is not null);
+        ModelText.Text = _reading is not null ? T($"Reading {_reading}…") : _modelName is not null ? T($"The shape comes from {_modelName}. It is kept with the tool, so the file is not needed any more.")
+            : T("The shape is in the line of text below. Another one can be taken from a model.");
+        ModelNotes.Text = string.Join("\n", _modelNotes.Select(n => n.Local));
+        ModelNotes.Visibility = Shown(_modelNotes.Count > 0 && _reading is null);
+        ModelButtons.IsEnabled = _reading is null;
+        TurnOverButton.Visibility = Shown(_model is not null);
     }
 
     // ---------------------------------------------------------------- fields
@@ -426,9 +512,9 @@ public partial class ToolCard : UserControl
         bool wire = tool.Shape == ToolShape.Wire, mill = turning is null && !wire, bar = turning is not null && TurningOutline.IsBar(turning);
 
         Only((ShapeField, insert), (ClearanceField, turning?.Insert is not null), (SizeField, turning?.Insert is not null), (CornerAngleField, insert && turning!.Insert is null),
-            (WidthField, groove), (DiameterField, mill), (WireField, wire), (GapField, wire), (CornerField, tool.Shape == ToolShape.Bull), (PointField, tool.Shape == ToolShape.Drill),
+            (WidthField, groove), (DiameterField, mill && tool.Form is null), (WireField, wire), (GapField, wire), (CornerField, tool.Shape == ToolShape.Bull), (PointField, tool.Shape == ToolShape.Drill),
             (ThreadField, thread), (NoseField, turning is not null && turning.Insert is not { Shape: 'R' }), (WhereField, groove || thread), (StyleField, turning?.Insert is not null),
-            (HandField, turning?.Holder is not null), (ShankField, !wire), (FluteField, mill), (StickOutField, mill || bar || groove), (ApproachField, insert),
+            (HandField, turning?.Holder is not null), (ShankField, !wire && tool.Form is null), (FluteField, mill), (StickOutField, mill || bar || groove), (ApproachField, insert),
             (HeadOffsetField, insert), (HeadLengthField, insert), (HolderField, mill), (TipPanel, insert || groove), (TypeList, !wire), (StandsField, mill && _use == ToolUse.Turning));
         CuttingHead.Header = insert ? T("Insert") : wire ? T("Wire") : T("Tool");
         HoldingHead.Visibility = Shown(!wire);
@@ -469,8 +555,9 @@ public partial class ToolCard : UserControl
         Put(CornerBox, tool.CornerRadius / Unit);
         Put(PointBox, tool.EffectivePointAngle);
         Put(FluteBox, tool.FluteLength / Unit);
+        FluteBox.ToolTip = tool.Form is not null ? T("What cuts, from the tip up. 0 = up to the end of its widest part") : T("0 = 2.5 × diameter; for a drill the usual length of its size (DIN 338 / 345)");
         Put(StickOutBox, turning is null ? tool.StickOut / Unit : turning.StickOut / Unit);
-        StickOutBox.ToolTip = turning is null ? T("From the tip to the holder. 0 = 4 × diameter; for a face mill on an arbor its usual height") : bar ? T("How far the bar stands out of what holds it, from the tip") : T("How far the blade stands out of its shank");
+        StickOutBox.ToolTip = tool.Form is not null ? T("From the tip to the holder. 0 = the whole shape") : turning is null ? T("From the tip to the holder. 0 = 4 × diameter; for a face mill on an arbor its usual height") : bar ? T("How far the bar stands out of what holds it, from the tip") : T("How far the blade stands out of its shank");
         if (mill)
             ShowHolder(tool, typing);
         Fill(WireBox, _inch ? [0.004, 0.006, 0.008, 0.01, 0.012] : [0.1, 0.15, 0.2, 0.25, 0.3, 0.35], tool.Diameter / Unit);
@@ -479,11 +566,14 @@ public partial class ToolCard : UserControl
         AbilitiesText.Text = turning is null ? wire ? T($"The cut is {N(2 * tool.CuttingRadius)} {(_inch ? "in" : "mm")} wide.") : "" : TurningOutline.Abilities(turning)?.Local ?? "";
         if (turning?.HolderDoesNotFit == true)
             AbilitiesText.Text = T($"A {turning.Code} insert does not go into the holder {turning.Holder}.") + " " + AbilitiesText.Text;
+        if (tool.Form is not null)
+            AbilitiesText.Text = T($"It cuts Ø{N(tool.Diameter)} at its widest place.") + (tool.Holder is null && tool.HeldBy is not null ? " " + T("What is above the stick-out is its holder.") : "");
         if (mill && tool.Holder?.Standard is { } standard)
             AbilitiesText.Text = T($"From the nose of the spindle to the tip: {N(standard.Length + tool.EffectiveStickOut)} {(_inch ? "in" : "mm")}.");
         if (tool.ShankDoesNotFit)
             AbilitiesText.Text = T($"A shank of Ø{N(tool.EffectiveShankDiameter)} does not go into this holder.") + " " + AbilitiesText.Text;
         AbilitiesText.Visibility = Shown(AbilitiesText.Text.Length > 0);
+        ShowModelPanel();
         (_loading, _typing) = (false, null);
         Draw();
         ShowUsable();
@@ -704,11 +794,11 @@ public partial class ToolCard : UserControl
         }
         else if (ReferenceEquals(box, FluteBox))
         {
-            tool = tool with { FluteLength = (value ?? 0) * Unit };
+            tool = tool.WithLengths((value ?? 0) * Unit, tool.StickOut);
         }
         else if (ReferenceEquals(box, StickOutBox))
         {
-            tool = tool with { StickOut = (value ?? 0) * Unit };
+            tool = tool.WithLengths(tool.FluteLength, (value ?? 0) * Unit);
         }
         else if (ReferenceEquals(box, ShankBox))
         {
@@ -755,6 +845,7 @@ public partial class ToolCard : UserControl
         }
         _wrong.Clear();
         ErrorText.Visibility = Visibility.Collapsed;
+        DropModel();
         Take(tool, CodeBox);
     }
 
@@ -764,7 +855,7 @@ public partial class ToolCard : UserControl
     private static Geometry PictureOf(ToolDefinition tool)
     {
         // Of a mill only the tool itself: with its holder it would be too small to tell.
-        var drawing = ToolDrawing.Of(tool.Holder is null ? tool : tool with { FluteLength = tool.EffectiveFluteLength, StickOut = tool.EffectiveStickOut, Holder = null });
+        var drawing = ToolDrawing.Of(tool.Holder is null ? tool : tool with { FluteLength = tool.EffectiveFluteLength, StickOut = tool.EffectiveStickOut, Holder = null }, alone: true);
         var picture = new StreamGeometry { FillRule = FillRule.Nonzero };
         using (var context = picture.Open())
         {

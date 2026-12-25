@@ -52,4 +52,4 @@ The folder that a CAM program wrote beside the program ([cam-folder.md](cam-fold
 
 With a rotary table (A) the part stands still and the tool goes round it, as with driven tools on a lathe. The program is read in the coordinates of the machine and compensated there; then `RotaryPath` lays the moves on the part, those that turn the table in short pieces, and gives each the direction of its tool (`Move.Frame`) and the angles of the table (`Move.Rotary`). From there on it is a tilted tool.
 
-A column cut by a tilted tool (3+2, or a rotary table) keeps its layers of material, so holes from the side and undercuts are there. Still planned: a tri-dexel model for 5-axis milling. See the [roadmap](roadmap.md).
+A column cut by a tilted tool (3+2, or a rotary table) keeps its layers of material, so holes from the side and undercuts are there. So does one cut by an upright tool that is thinner above, such as a T-slot cutter (`ToolForm`, the outline of a custom tool; `ToolModel` finds it in a STEP or STL model). Still planned: a tri-dexel model for 5-axis milling. See the [roadmap](roadmap.md).

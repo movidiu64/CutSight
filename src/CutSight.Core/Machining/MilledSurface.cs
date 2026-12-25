@@ -673,6 +673,11 @@ public sealed class MilledSurface
                     off = from - way * t;
                 }
                 double distance = Math.Sqrt(Dot(off, off));
+                if (tool.Form is { } form)
+                {
+                    OnForm(form, tool.EffectiveStickOut, a, b, axis, off, distance);
+                    continue;
+                }
                 if (facing is { } way0)
                     OnEnd(tool, radius, a, b, axis, off, distance, way0);
                 if (distance < 1e-6 || Math.Abs(distance - radius) >= nearest || (facing is { } side && Dot(off, side) * -1 < alike * distance))
@@ -683,6 +688,41 @@ public sealed class MilledSurface
                     continue;
                 nearest = Math.Abs(distance - radius);
                 best = new PatchPoint(p + off * ((radius - distance) / distance), off * (-1 / distance));
+            }
+        }
+
+        // A custom shape: the nearest place of its outline, seen in the plane of its axis.
+        void OnForm(ToolForm form, double top, Vec3 a, Vec3 b, Vec3 axis, Vec3 off, double distance)
+        {
+            if (distance < 1e-6 || (Math.Abs(Dot(b - a, axis)) > 1e-6 && Dot(Across(b - a, axis), Across(b - a, axis)) > 1e-12))
+                return;
+            var outer = off * (1 / distance);
+            double low = Math.Min(Dot(p - a, axis), Dot(p - b, axis)), high = Math.Max(Dot(p - a, axis), Dot(p - b, axis));
+            foreach (double height in high - low > 1e-6 ? new[] { low, high } : [high])
+            {
+                double lastRadius = 0;
+                foreach (var s in form.Between(0, top))
+                {
+                    if (Math.Abs(s.RadiusBottom - lastRadius) > 1e-6)
+                        Side(height, lastRadius, s.Bottom, s.RadiusBottom, s.Bottom);
+                    Side(height, s.RadiusBottom, s.Bottom, s.RadiusTop, s.Top);
+                    lastRadius = s.RadiusTop;
+                }
+            }
+
+            void Side(double height, double r0, double z0, double r1, double z1)
+            {
+                double dr = r1 - r0, dz = z1 - z0, length = Math.Sqrt(dr * dr + dz * dz);
+                if (length < 1e-9)
+                    return;
+                double t = Math.Clamp(((distance - r0) * dr + (height - z0) * dz) / (length * length), 0, 1), r = r0 + t * dr, z = z0 + t * dz;
+                double away = Math.Sqrt((distance - r) * (distance - r) + (height - z) * (height - z));
+                // Out of the material, into the tool.
+                var normal = outer * (-dz / length) + axis * (dr / length);
+                if (away >= nearest || (facing is { } look && Dot(normal, look) < Math.Max(alike, 0.2)))
+                    return;
+                nearest = away;
+                best = new PatchPoint(p + outer * (r - distance) + axis * (z - height), normal);
             }
         }
 

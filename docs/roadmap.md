@@ -35,6 +35,7 @@ Order: 3-axis milling first, then wire EDM in 2 and 4 axes, then turning. Small 
 - ✅ Tool and holder models (flat, ball, bull nose, drill; shank and a generic holder as a revolved profile), animated along the path.
 - ✅ Playback: play/pause, speed, step by move, slider over the whole program, follow in the editor.
 - ✅ Tool table editor for diameter, flute length and stick-out. Holders by their standards ([sizes](holders.md)) or with their own steps (`D32 L50 D50/63 L30`), and a shank of its own thickness.
+- ✅ Custom tools from a STEP or STL model: the outline round the axis, with flutes, shank and holder; they cut under material too (T-slot, dovetail, lollipop). Not for lathe inserts, which do not turn.
 - Programmed vs. compensated path, colouring by tool/operation/feed.
 
 ## F3 – Material removal (3-axis)

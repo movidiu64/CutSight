@@ -7,7 +7,7 @@ description: Freze, burghie, plăcuțe cu suporturile lor și fire într-o singu
 
 ## Alege una
 
-Lista din stânga are sculele programului, cele salvate de tine și unele obișnuite, de la care să pornești. Cu căsuța de deasupra cauți în ele, iar un clic pe un titlu închide sau deschide grupa lui. Sus alegi felul: plană sau sferică, bară de alezat, canelare, filetare, burghiu. Desenul de lângă valori este la scară și urmează orice schimbare; crucea roșie este punctul pe care îl mișcă programul.
+Lista din stânga are sculele programului, cele salvate de tine și unele obișnuite, de la care să pornești. Cu căsuța de deasupra cauți în ele, iar un clic pe un titlu închide sau deschide grupa lui. Sus alegi felul: plană sau sferică, bară de alezat, canelare, filetare, burghiu sau o [formă custom](#o-sculă-din-modelul-ei-step). Desenul de lângă valori este la scară și urmează orice schimbare; crucea roșie este punctul pe care îl mișcă programul.
 
 Rândul de sub valori este scula așa cum o are programul. Acolo se poate scrie sau lipi și un cod, ca `DNMG150608 DDJNR2525M15` sau `D10 R1 FL22 SO40`, iar valorile îl urmează.
 
@@ -26,6 +26,18 @@ Rândul de sub valori este scula așa cum o are programul. Acolo se poate scrie 
 - **Din trepte** este o portsculă pe care o scrii tu, de la sculă în sus: `D32 L50 D50 L30`, iar pentru un con `D32/50 L30`. Aleasă după una standard, pornește de la mărimile ei.
 - **Ø coadă** este pentru o coadă care nu este cât diametrul la care taie scula, cum este o freză de 6 cu coadă de 8. Dacă o coadă nu intră în portsculă, primești un avertisment.
 - Sub desen este lungimea de la fața axului până la vârful sculei.
+
+## O sculă din modelul ei STEP
+
+Pentru o freză de canale T, coadă de rândunică, o freză sferică pe gât subțire, un burghiu în trepte sau o freză profilată, alege **Custom** și dă fișierul STEP (sau STL) al sculei, așa cum îl oferă producătorul.
+
+- CutSight găsește axa după suprafețele rotunde, oricum ar sta modelul, și ia conturul pe care îl are scula când se rotește.
+- Află care capăt este vârful, până unde merg canalele și, dacă portscula este în model, de unde începe. **Lungimea tăișului** și **Ieșirea** se pot corecta, iar **Întoarce-o** pune vârful la celălalt capăt. Ce nu s-a putut afla din model este scris cu portocaliu.
+- Scula taie și sub material: canalul T și coada de rândunică rămân sub fața de sus și se pot măsura. O coadă mai groasă decât tăișul nu taie; dacă atinge materialul, primești un mesaj.
+- Forma se scrie într-[un singur rând](../../reference/settings-in-comments/), `FORM D25 L8 D12 L20 …`, în program și la **Sculele tale**. Fișierul nu mai este necesar, iar un diametru sau o lungime se schimbă direct în rând.
+- La strung merge pentru burghie și pentru scule antrenate. Plăcuțele cu suporturile lor nu se rotesc, deci se dau în continuare prin codurile lor.
+
+Ca să încerci, deschide `mill-t-slot-dovetail.nc` din [exemple](https://github.com/movidiu64/CutSight/tree/main/samples), cu `t-slot-cutter.step` lângă el.
 
 ## Pune-o în program
 

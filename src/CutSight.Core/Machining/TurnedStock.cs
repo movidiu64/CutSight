@@ -213,7 +213,7 @@ public sealed class TurnedStock
     /// </summary>
     internal static IReadOnlyList<(IReadOnlyList<TurnPoint> Shape, ToolPart Part)> PartsOf(ToolDefinition tool)
     {
-        var parts = new List<(IReadOnlyList<TurnPoint> Shape, ToolPart Part)> { (ShapeOf(tool), ToolPart.Cutter) };
+        var parts = CuttersOf(tool).Select(shape => (Shape: shape, Part: ToolPart.Cutter)).ToList();
         if (tool.Turning is not { } insert)
         {
             parts.AddRange(tool.HolderCylinders.Select(h =>
@@ -231,6 +231,11 @@ public sealed class TurnedStock
         return parts;
     }
 
+    /// <summary>What cuts, in shapes without hollows: a way is swept with the smallest one round both its ends, which would fill the steps of a step drill.</summary>
+    internal static IReadOnlyList<IReadOnlyList<TurnPoint>> CuttersOf(ToolDefinition tool) => tool.Form is not { } form ? [ShapeOf(tool)]
+        : [.. form.Between(0, tool.EffectiveStickOut).Where(s => Math.Max(s.RadiusBottom, s.RadiusTop) > 1e-3)
+            .Select(s => (IReadOnlyList<TurnPoint>)[new(s.Bottom, -s.RadiusBottom), new(s.Top, -s.RadiusTop), new(s.Top, s.RadiusTop), new(s.Bottom, s.RadiusBottom)])];
+
     /// <summary>What a tool covers in the plane of the moves, about its programmed point; null for one that cannot be shown.</summary>
     public static IReadOnlyList<TurnPoint> ShapeOf(ToolDefinition tool)
     {
@@ -244,6 +249,8 @@ public sealed class TurnedStock
                 half.Add(new(0, 0));
                 half.Add(new(Math.Min(r / Math.Tan(tool.EffectivePointAngle / 2 * Math.PI / 180), length), r));
                 break;
+            case ToolShape.Form:
+                return Half([.. tool.Form!.Between(0, length).SelectMany(s => new TurnPoint[] { new(s.Bottom, s.RadiusBottom), new(s.Top, s.RadiusTop) })]);
             case ToolShape.Ball:
                 for (int i = 0; i <= 12; i++)
                     half.Add(new(r * (1 - Math.Cos(i * Math.PI / 24)), r * Math.Sin(i * Math.PI / 24)));
@@ -253,7 +260,9 @@ public sealed class TurnedStock
                 break;
         }
         half.Add(new(length, r));
-        return [.. half, .. half.AsEnumerable().Reverse().Where(p => p.R > 0).Select(p => p with { R = -p.R })];
+        return Half(half);
+
+        static IReadOnlyList<TurnPoint> Half(IReadOnlyList<TurnPoint> half) => [.. half, .. half.Reverse().Where(p => p.R > 0).Select(p => p with { R = -p.R })];
     }
 
     /// <summary>The convex shape round one that moved from one place to another.</summary>

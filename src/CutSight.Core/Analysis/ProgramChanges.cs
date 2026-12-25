@@ -84,6 +84,8 @@ public static class ProgramChanges
             }
             else if (Sizes(a.Tool) != Sizes(b.Tool))
                 changes.Add(new($"tool {Describe(a.Tool)} → {Describe(b.Tool)}", Look: true, first));
+            else if (!Equals(a.Tool.Form, b.Tool.Form))
+                changes.Add(new($"another shape of the tool, Ø{b.Tool.Diameter * scale:0.###} as before", Look: true, first));
             else if (!now.IsWireEdm && (a.Tool.EffectiveFluteLength, a.Tool.EffectiveStickOut) != (b.Tool.EffectiveFluteLength, b.Tool.EffectiveStickOut))
                 changes.Add(new($"flute length {a.Tool.EffectiveFluteLength * scale:0.###} → {b.Tool.EffectiveFluteLength * scale:0.###}, stick-out {a.Tool.EffectiveStickOut * scale:0.###} → {b.Tool.EffectiveStickOut * scale:0.###} {unit}", Line: first));
             if (!now.IsWireEdm && (a.Tool.Holder?.Equals(b.Tool.Holder) ?? b.Tool.Holder is null) == false)

@@ -21,6 +21,8 @@ public sealed class ProgramSettings
     internal static readonly Regex Comment = new(
         @"\(\s*CUTSIGHT\b[\s:]*(?<text>[^()]*)\)?|(?:;|\*\s*-)\s*CUTSIGHT\b[\s:]*(?<text>.*)$", Options);
 
+    private static readonly Regex HasForm = new(@"\bFORM\b", Options);
+
     internal static readonly Regex Entry = new(@"^(?<key>STOCK|FIXTURE|VISE|CLAMP|CHUCK|TAILSTOCK|POLAR|ROTARY|CONTROL|MACHINE|TEMPLATE|WIRE|GUIDES|RATE|G\s*(?:5[4-9]|154|54\.1)\s*(?:P\s*(?<p>\d+))?|T\s*(?<t>\d+))(?![\w.])\s*[:=]?\s*(?<rest>.*)$", Options);
     private static readonly Regex Word = new(@"\G\s*(?<letter>[A-Z])\s*=?\s*(?<value>[+-]?(?:\d+(?:[.,]\d*)?|[.,]\d+))", Options);
 
@@ -314,9 +316,12 @@ public sealed class ProgramSettings
         {
             if (!int.TryParse(entry.Groups["t"].Value, out int number)
                 || (_lathe ? ToolDefinition.FromTurningComment(number, rest.Replace(',', '.'), scale) : null)
-                    is var turning && (turning ?? ToolDefinition.FromComment(number, rest.Replace(',', '.'), scale)) is not { } tool)
+                    is var turning && (turning ?? ToolDefinition.FromComment(number, rest.Replace(',', '.'), scale)) is not { } tool
+                || (tool.Form is null && HasForm.IsMatch(rest)))
             {
-                Refuse(line, text, _lathe ? "a lathe tool needs its insert, e.g. T1 CNMG120408, T2 GROOVE W3 R0.2, T3 THREAD 60DEG or T4 R0.8 TIP3; a drill its diameter, e.g. T5 D8.5 DRILL"
+                Refuse(line, text, HasForm.IsMatch(rest)
+                    ? "a shape is written with a diameter and a length for each step, from the tip up, e.g. T5 FORM D25 L8 D12 L20 D16 L40 FL8 SO60 (D16/20 = a cone, R after L = a round side)"
+                    : _lathe ? "a lathe tool needs its insert, e.g. T1 CNMG120408, T2 GROOVE W3 R0.2, T3 THREAD 60DEG or T4 R0.8 TIP3; a drill its diameter, e.g. T5 D8.5 DRILL"
                     : (LocalText)"a tool needs at least its diameter, e.g. T1 D10 FL30 SO45 (R = corner radius; BALL, DRILL …)");
                 return;
             }

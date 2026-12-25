@@ -938,9 +938,11 @@ public sealed partial class Interpreter
         if (!said.IsLike(table) && state.Moves.FirstOrDefault(m => m.Tool == said.Number) is { } first)
         {
             LocalText where = state.Settings?.TemplateTools.ContainsKey(said.Number) == true ? $"template \"{state.Settings.Template}\"" : (LocalText)"tool table";
-            state.InfoOnce($"table-tool-{said.Number}", first.Line, said.Shape == table.Shape
+            state.InfoOnce($"table-tool-{said.Number}", first.Line, said.Shape == table.Shape && Math.Abs(said.Diameter - table.Diameter) <= 0.01
+                ? (LocalText)$"T{said.Number} has another shape in the program than in the {where}; the one of the program is used."
+                : said.Shape == table.Shape
                 ? (LocalText)$"T{said.Number} is Ø{said.Diameter:0.###} mm in the program and Ø{table.Diameter:0.###} mm in the {where}; the one of the program is used."
-                : $"T{said.Number} is {said.ShapeName} Ø{said.Diameter:0.###} mm in the program and {table.ShapeName} Ø{table.Diameter:0.###} mm in the {where}; the one of the program is used.");
+                : (LocalText)$"T{said.Number} is {said.ShapeName} Ø{said.Diameter:0.###} mm in the program and {table.ShapeName} Ø{table.Diameter:0.###} mm in the {where}; the one of the program is used.");
         }
         return said.With(table);
     }
