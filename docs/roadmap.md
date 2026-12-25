@@ -26,6 +26,7 @@ Order: 3-axis milling first, then wire EDM in 2 and 4 axes, then turning. Small 
   ✅ Heidenhain SL cycles (contours from subprograms or by formula) and the trochoidal slot G275.
   ✅ Philips geometric calculations G64 / G63.
   ✅ LinuxCNC: O-codes, named parameters, splines.
+  ✅ Heidenhain face milling G232 / G233 and the deep-hole cycles.
   ✅ Heidenhain point patterns and point tables.
   ✅ Tilted planes (3+2): Heidenhain PLANE and cycle 19, Fanuc G68.2; the stock is cut from the tilted side.
 - ✅ 4 axes on Haas and Fanuc: a rotary table on A, indexed or turning while it cuts; a block or a bar is cut from all sides, and the tools are checked against the chuck of the table. Still to do: cylindrical interpolation on Fanuc mills (G07.1; Haas G107 is there), B and C, a tailstock beside the table.

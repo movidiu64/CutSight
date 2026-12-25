@@ -2239,6 +2239,8 @@ public sealed partial class Interpreter
             gCodes.Remove(g);
             if (g == 2470)
                 s.InfoOnce("hh-g247", line, "G247 (datum preset): the preset table is on the machine; the program is drawn from its own datum.");
+            else if (g == 2700)
+                s.HhTrainData = true; // not a cycle of its own: data for G125
             else if (g is 2200 or 2210)
                 s.HhPattern = (g / 10, line); // not a cycle of its own: it repeats the one before it
             else
@@ -4141,6 +4143,9 @@ public sealed partial class Interpreter
 
         /// <summary>Heidenhain M97 / M98: the block they are in and what they ask for at its end.</summary>
         public (int Line, CompensationCorner Corner)? HhCorner { get; set; }
+
+        /// <summary>Heidenhain G270: Q390 – Q394 tell how the contour train G125 begins and ends.</summary>
+        public bool HhTrainData { get; set; }
 
         /// <summary>Heidenhain M120 LA: blocks looked ahead in the compensation, until G40; 0 without it.</summary>
         public int HhLookAhead { get; set; }

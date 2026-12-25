@@ -94,7 +94,8 @@ Klartext: HEIDENHAIN TNC 640 User's Manual, HEIDENHAIN Conversational Programmin
 | G262 | Thread milling: nominal diameter Q335, pitch Q239 (− left-hand), Q355 one turn / one long helix / turns apart, Q351 climb or up-cut (Cycle Programming 3/2014, 4.6) | Simulated, the direction and the start height from the hand and Q351; the wall is drawn at the nominal diameter | ✅ |
 | G263 / G264 / G265 | Thread milling with countersinking (Q356, front Q358 / Q359), with drilling (Q356, pecks Q202), helical from the full (always downwards) (4.7–4.9) | Simulated; the shoulder's countersink of G263 is a plunge to Q356, the side clearance Q357 and the chip breaking Q257 are not used | ✅ |
 | G267 | Thread milling outside, from beside the stud (4.10) | Simulated as G262, from outside | ✅ |
-| G270–G274, G276 | Contour train data, optimised contour milling, 3-D contour train | Not simulated | ❌ |
+| G270 | Data for G125: Q390 comes to the contour and leaves it on an arc (Q392, Q393), straight on or at right angles (Q394); Q391 its side (10/2017, 7.11) | Simulated | ✅ |
+| G271–G274, G276 | Optimised contour milling, 3-D contour train | Not simulated | ❌ |
 | G275 | Trochoidal slot along the contour of cycle 14, its centre line: circles Q436 apart in a slot Q219 wide, at each depth Q202, then the floor (Q369) and the walls (Q368, Q338, Q385); a contour that begins with APPR is an open slot (Cycle Programming 3/2014, 7.10) | Simulated; each circle is drawn whole, the way to the next one along the wall. Q366 = 2: down to and fro at 3° (ANGLE is in the control's tool table) | ✅ |
 | G400–G405, G408–G431, G434, G480–G483 | Touch probe cycles, for the part and for tools (9/2016, p. 754) | Not simulated | ❌ |
 

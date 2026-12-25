@@ -284,4 +284,73 @@ public class HeidenhainCycles2017Tests
         Assert.Equal(3, path.Moves.Count(m => !m.IsRapid && m.End.X == 123));
         Assert.Equal(3, path.Moves.Count(m => !m.IsRapid)); // FMAX between the lines is a rapid
     }
+
+    // ---------------------------------------------------------------- contour train with its data
+
+    /// <summary>G125 along a line from (0, 0) to (50, 0), the tool Ø10; the end points of the moves below the clearance height.</summary>
+    private static (List<Move> Moves, Toolpath Path) Train(string data, string train = "Q15=+1", string mirror = "")
+    {
+        var path = Interpreter.Run("%C G71 *\nN1 T1 G17 S1000 *\nN2 G00 G40 G90 Z50 M3 *\nN3 G37 P01 1 *\n" + data
+            + $"\nN4 G125 Q1=-6 Q3=+0 Q5=+0 Q7=+20 Q10=3 Q11=100 Q12=350 {train} *\n{mirror}\nN5 G79 *\nN6 G00 Z50 M2 *\nN7 G98 L1 *\nN8 G01 X+0 Y+0 *\nN9 X+50 *\nN10 G98 L0 *\nN99 %C G71 *\n",
+            new InterpreterOptions { Dialect = Dialect.HeidenhainIso, Tools = new Dictionary<int, ToolDefinition> { [1] = new(1, ToolShape.Flat, 10) } });
+        Assert.Empty(path.Diagnostics.Where(d => d.Severity == DiagnosticSeverity.Error).Select(d => $"{d.Line}: {d.Message}"));
+        return ([.. path.Moves.Where(m => m.Start.Z < 0 && m.End.Z < 0 && (m.End.X != m.Start.X || m.End.Y != m.Start.Y))], path);
+    }
+
+    private static (double, double) Round(Vec3 p) => (Math.Round(p.X, 6), Math.Round(p.Y, 6));
+
+    [Theory]
+    [InlineData("Q391=1", 5, false)]
+    [InlineData("Q391=2", -5, false)]
+    [InlineData("Q391=1", 5, true)]
+    public void G270_on_an_arc(string side, double y, bool upCut)
+    {
+        // A quarter of radius 8 on the tool's side of the line, away from the contour.
+        var (moves, _) = Train($"N3 G270 Q390=1 {side} Q392=8 Q393=+90 Q394=+2 *", upCut ? "Q15=-1" : "Q15=+1");
+        Assert.Equal(6, moves.Count); // two depths
+        double away = y + Math.Sign(y) * 8;
+        // Climb milling has the part on the right: left of the line forward, right of it backward.
+        bool forward = y > 0 != upCut;
+        (double Start, double End) x = forward ? (0, 50) : (50, 0);
+        int d = forward ? 1 : -1;
+        Assert.Equal((x.Start - 8 * d, away), Round(moves[0].Start));
+        Assert.True(moves[0].IsArc);
+        Assert.Equal((x.Start, y), Round(moves[0].End));
+        Assert.Equal((x.End, y), Round(moves[1].End));
+        Assert.True(moves[2].IsArc);
+        Assert.Equal((x.End + 8 * d, away), Round(moves[2].End));
+        Assert.All(moves.Where(m => m.IsArc), m => Assert.Equal(8 * Math.PI / 2, m.Length, 6));
+    }
+
+    [Theory]
+    [InlineData(2, "0")] // straight on
+    [InlineData(3, "1")] // at right angles
+    public void G270_on_a_line(int approach, string right)
+    {
+        var (moves, _) = Train($"N3 G270 Q390={approach} Q391=1 Q392=8 Q393=+90 Q394=+4 *");
+        Assert.Equal(right == "1" ? (0, 9) : (-4, 5), Round(moves[0].Start));
+        Assert.Equal((0, 5), Round(moves[0].End));
+        Assert.Equal((50, 5), Round(moves[1].End));
+        Assert.Equal(right == "1" ? (50, 9) : (54, 5), Round(moves[2].End));
+    }
+
+    [Fact]
+    public void G270_to_and_fro_comes_and_leaves_once()
+    {
+        var (moves, _) = Train("N3 G270 Q390=2 Q391=0 Q392=0 Q393=0 Q394=+4 *", "Q15=0");
+        Assert.Equal([(0, 0), (50, 0), (0, 0), (-4, 0)], moves.Select(m => Round(m.End)));
+        Assert.Equal([-3, -3, -6, -6], moves.Select(m => m.End.Z));
+    }
+
+    [Fact]
+    public void G125_longer_at_both_ends()
+    {
+        var (moves, _) = Train("", "Q15=+1 Q18=0 Q446=+0.01 Q447=+10 Q448=+2");
+        Assert.Equal((-2, 0), Round(moves[0].Start));
+        Assert.Equal((52, 0), Round(moves[2].End));
+    }
+
+    [Fact]
+    public void G125_after_a_coarse_tool_says_so() => Assert.Contains(Train("", "Q15=+1 Q18=2").Path.Diagnostics,
+        d => d.Severity == DiagnosticSeverity.Warning && d.Message.Contains("Q18"));
 }

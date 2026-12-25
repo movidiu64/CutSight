@@ -109,8 +109,8 @@ How far each control is checked. Every code is listed, with its source, in [docs
 |---|---|---|---|---|---|---|---|
 | [MAHO / Philips 432](docs/controls/philips-432.md) | **95 %** | 89 % | 42 | 5 | 0 | 0 | 6 |
 | [Haas lathes (NGC)](docs/controls/haas-lathe.md) | **94 %** | 82 % | 70 | 9 | 0 | 0 | 17 |
-| [HEIDENHAIN TNC 640, ISO and Klartext](docs/controls/heidenhain-iso.md) | **91 %** | 85 % | 99 | 18 | 3 | 0 | 22 |
 | [Haas mills (NGC)](docs/controls/haas-mill.md) | **90 %** | 78 % | 55 | 10 | 2 | 1 | 19 |
+| [HEIDENHAIN TNC 640, ISO and Klartext](docs/controls/heidenhain-iso.md) | **90 %** | 88 % | 104 | 22 | 3 | 0 | 17 |
 | [LinuxCNC](docs/controls/linuxcnc.md) | **89 %** | 87 % | 42 | 9 | 0 | 1 | 8 |
 | [Fanuc lathes (0i-F)](docs/controls/fanuc-lathe.md) | **88 %** | 86 % | 55 | 13 | 5 | 0 | 12 |
 | [Fanuc 0i-F / 31i-B milling](docs/controls/fanuc-mill.md) | **83 %** | 70 % | 42 | 18 | 3 | 0 | 27 |
