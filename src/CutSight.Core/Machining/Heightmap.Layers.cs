@@ -165,6 +165,12 @@ public sealed partial class Heightmap
         for (int k = 1; k <= steps; k++)
         {
             var to = k == steps ? b : Vec3.Lerp(a, b, (double)k / steps);
+            if (tool.Form is not null)
+            {
+                result = result.Max(CutTiltedForm(from, to, frame, tool, operation));
+                from = to;
+                continue;
+            }
             // The holder first, against the material as it is before this cut.
             double holder = 0;
             foreach (var (radius, bottom) in tool.Holder)

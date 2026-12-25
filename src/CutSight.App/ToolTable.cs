@@ -123,6 +123,7 @@ internal sealed class ToolTable
     {
         Number = t.Number,
         Shape = t.Shape,
+        Form = t.Form?.ToString(),
         Diameter = t.Diameter,
         CornerRadius = t.CornerRadius,
         PointAngle = t.PointAngle,
@@ -138,6 +139,10 @@ internal sealed class ToolTable
         public int Number { get; set; }
 
         public ToolShape Shape { get; set; }
+
+        /// <summary>D25 L8 D12 L20: the outline of a tool of a shape of its own.</summary>
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public string? Form { get; set; }
 
         public double Diameter { get; set; }
 
@@ -157,13 +162,20 @@ internal sealed class ToolTable
         public string? Description { get; set; }
 
         [JsonIgnore]
-        public bool IsTool => Number >= 0 && Diameter > 0;
+        public bool IsTool => Number >= 0 && Diameter > 0 && (Shape != ToolShape.Form || (Form is not null && ToolForm.Parse(Form) is not null));
 
         [JsonIgnore]
-        public ToolDefinition Tool => new(Number, Shape, Diameter, CornerRadius, FluteLength, StickOut, Description, PointAngle)
+        public ToolDefinition Tool
         {
-            ShankDiameter = Math.Max(ShankDiameter, 0),
-            Holder = Holder is null ? null : ToolHolder.Parse(Holder),
-        };
+            get
+            {
+                var tool = new ToolDefinition(Number, Shape, Diameter, CornerRadius, FluteLength, StickOut, Description, PointAngle)
+                {
+                    ShankDiameter = Math.Max(ShankDiameter, 0),
+                    Holder = Holder is null ? null : ToolHolder.Parse(Holder),
+                };
+                return Shape == ToolShape.Form && Form is not null && ToolForm.Parse(Form) is { } form ? tool.WithForm(form, FluteLength, StickOut) : tool;
+            }
+        }
     }
 }

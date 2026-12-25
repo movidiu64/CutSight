@@ -1699,6 +1699,9 @@ msgstr "template-ul „{0}”"
 msgid "tool table"
 msgstr "tabelul de scule"
 
+msgid "T{0} has another shape in the program than in the {1}; the one of the program is used."
+msgstr "T{0} are în program altă formă decât în {1}; se folosește cea din program."
+
 msgid "T{0} is Ø{1:0.###} mm in the program and Ø{2:0.###} mm in the {3}; the one of the program is used."
 msgstr "T{0} are Ø{1:0.###} mm în program și Ø{2:0.###} mm în {3}; se folosește cea din program."
 
@@ -2970,6 +2973,9 @@ msgstr "Sculă"
 msgid "Flute length"
 msgstr "Lungimea tăișului"
 
+msgid "as in its shape"
+msgstr "ca în forma ei"
+
 msgid "Feed"
 msgstr "Avans"
 
@@ -3614,6 +3620,9 @@ msgstr "numai în programul acesta"
 msgid "tool {0} → {1}"
 msgstr "scula {0} → {1}"
 
+msgid "another shape of the tool, Ø{0:0.###} as before"
+msgstr "altă formă a sculei, tot Ø{0:0.###}"
+
 msgid "flute length {0:0.###} → {1:0.###}, stick-out {2:0.###} → {3:0.###} {4}"
 msgstr "lungimea tăișului {0:0.###} → {1:0.###}, ieșirea {2:0.###} → {3:0.###} {4}"
 
@@ -3910,6 +3919,9 @@ msgstr "Din comentariul {0}: mașina este {1}."
 
 msgid "{0} comment: there is no machine \"{1}\". Save it by this name in the viewer (Machines in the bar), or use the name of a template."
 msgstr "Comentariul {0}: nu există nicio mașină \"{1}\". Salveaz-o cu acest nume în vizualizator (Mașini, în bară) sau folosește numele unui șablon."
+
+msgid "a shape is written with a diameter and a length for each step, from the tip up, e.g. T5 FORM D25 L8 D12 L20 D16 L40 FL8 SO60 (D16/20 = a cone, R after L = a round side)"
+msgstr "o formă se scrie cu un diametru și o lungime pentru fiecare treaptă, de la vârf în sus, de ex. T5 FORM D25 L8 D12 L20 D16 L40 FL8 SO60 (D16/20 = un con, R după L = o latură rotundă)"
 
 msgid "a lathe tool needs its insert, e.g. T1 CNMG120408, T2 GROOVE W3 R0.2, T3 THREAD 60DEG or T4 R0.8 TIP3; a drill its diameter, e.g. T5 D8.5 DRILL"
 msgstr "o sculă de strung are nevoie de plăcuța ei, de ex. T1 CNMG120408, T2 GROOVE W3 R0.2, T3 THREAD 60DEG sau T4 R0.8 TIP3; un burghiu, de diametru, de ex. T5 D8.5 DRILL"
@@ -5556,6 +5568,18 @@ msgstr "Caută o sculă"
 msgid "As the control counts them, with X up and the chuck on the left"
 msgstr "Cum le numără comanda, cu X în sus și universalul la stânga"
 
+msgid "Load a model…"
+msgstr "Încarcă un model…"
+
+msgid "A STEP or an STL file of the tool, with or without its holder. It may lie in any way: the axis is found from its round surfaces"
+msgstr "Un fișier STEP sau STL al sculei, cu sau fără portsculă. Poate sta oricum: axa se găsește după suprafețele rotunde"
+
+msgid "Turn it over"
+msgstr "Întoarce-o"
+
+msgid "The tip is at the other end of the model"
+msgstr "Vârful este la celălalt capăt al modelului"
+
 msgid "Works"
 msgstr "Lucrează"
 
@@ -5597,9 +5621,6 @@ msgstr "Unghiul filetului °"
 
 msgid "Nose radius"
 msgstr "Raza la vârf"
-
-msgid "0 = 2.5 × diameter; for a drill the usual length of its size (DIN 338 / 345)"
-msgstr "0 = 2.5 × diametrul; la burghiu, lungimea obișnuită pentru mărimea lui (DIN 338 / 345)"
 
 msgid "The letter of the style in the code of the holder, and the angle that it gives the edge (ISO 5608). Only those in which this insert can cut"
 msgstr "Litera tipului din codul suportului și unghiul la care ține muchia (ISO 5608). Numai cele în care plăcuța aceasta poate tăia"
@@ -5717,8 +5738,20 @@ msgstr "Sferică"
 msgid "Corner radius"
 msgstr "Rază la colț"
 
+msgid "Custom"
+msgstr "Custom"
+
 msgid "Spot, chamfer"
 msgstr "Centruit, teșit"
+
+msgid "Reading {0}…"
+msgstr "Se citește {0}…"
+
+msgid "The shape comes from {0}. It is kept with the tool, so the file is not needed any more."
+msgstr "Forma vine din {0}. Se păstrează cu scula, deci fișierul nu mai este necesar."
+
+msgid "The shape is in the line of text below. Another one can be taken from a model."
+msgstr "Forma este în rândul de text de mai jos. Alta se poate lua dintr-un model."
 
 msgid "Not given"
 msgstr "Nu e dat"
@@ -5759,6 +5792,15 @@ msgstr "Ø bară"
 msgid "Empty: as the holder takes it, otherwise as thick as the tool cuts"
 msgstr "Gol: cât prinde portscula, altfel cât diametrul la care taie scula"
 
+msgid "What cuts, from the tip up. 0 = up to the end of its widest part"
+msgstr "Cât taie, de la vârf în sus. 0 = până la capătul părții celei mai late"
+
+msgid "0 = 2.5 × diameter; for a drill the usual length of its size (DIN 338 / 345)"
+msgstr "0 = 2.5 × diametrul; la burghiu, lungimea obișnuită pentru mărimea lui (DIN 338 / 345)"
+
+msgid "From the tip to the holder. 0 = the whole shape"
+msgstr "De la vârf până la portsculă. 0 = toată forma"
+
 msgid "From the tip to the holder. 0 = 4 × diameter; for a face mill on an arbor its usual height"
 msgstr "De la vârf până la portsculă. 0 = 4 × diametrul; la o freză frontală pe dorn, înălțimea ei obișnuită"
 
@@ -5773,6 +5815,12 @@ msgstr "Tăietura are lățimea de {0} {1}."
 
 msgid "A {0} insert does not go into the holder {1}."
 msgstr "Plăcuța {0} nu intră în suportul {1}."
+
+msgid "It cuts Ø{0} at its widest place."
+msgstr "Taie Ø{0} în locul cel mai lat."
+
+msgid "What is above the stick-out is its holder."
+msgstr "Ce este peste ieșire este portscula ei."
 
 msgid "From the nose of the spindle to the tip: {0} {1}."
 msgstr "De la fața axului mașinii până la vârf: {0} {1}."
@@ -5881,6 +5929,9 @@ msgstr "burghiu"
 msgid "wire"
 msgstr "fir"
 
+msgid "custom shape"
+msgstr "formă custom"
+
 msgid "grooving tool"
 msgstr "cuțit de canelat"
 
@@ -5897,6 +5948,26 @@ msgstr "plată"
 
 msgid "The tool could not be saved: {0}"
 msgstr "Scula nu a putut fi salvată: {0}"
+
+# ---- ToolModel.cs
+
+msgid "There is no shape in the model."
+msgstr "Modelul nu are nicio formă."
+
+msgid "This is not a tool that turns: its surfaces are not round about one axis. Lathe inserts and their holders cannot be read from a model."
+msgstr "Nu este o sculă care se rotește: suprafețele nu sunt rotunde în jurul unei axe. Plăcuțele de strung și suporturile lor nu se pot citi dintr-un model."
+
+msgid "The outline of the tool could not be read from the model."
+msgstr "Conturul sculei nu s-a putut citi din model."
+
+msgid "Which end is the tip does not follow from the model: turn it over if it is the other one."
+msgstr "Din model nu reiese care capăt este vârful: întoarce scula dacă este celălalt."
+
+msgid "In the model the cutting part goes on to {0:0.#} mm, over the neck. It is taken to cut up to {1:0.#} mm, where the neck begins. Type the flute length if it is another one."
+msgstr "În model partea care taie merge până la {0:0.#} mm, peste gât. Se consideră că taie până la {1:0.#} mm, unde începe gâtul. Scrie lungimea tăișului dacă este alta."
+
+msgid "The flutes cannot be told in the model, so it is taken to cut up to the end of its widest part. Type the flute length if it is another one."
+msgstr "Tăișul nu se distinge în model, deci se consideră că taie până la capătul părții celei mai late. Scrie lungimea tăișului dacă este alta."
 
 # ---- ToolpathRenderer.cs
 
@@ -6678,9 +6749,6 @@ msgstr "Modele"
 msgid "All files"
 msgstr "Toate fișierele"
 
-msgid "Reading {0}…"
-msgstr "Se citește {0}…"
-
 msgid "It is still being read."
 msgstr "Încă se citește."
 
@@ -7057,6 +7125,12 @@ msgid "This surface was cut by {0}."
 msgstr "Suprafață tăiată de {0}."
 
 # ---- ViewerControl.Tools.cs
+
+msgid "Model of the tool"
+msgstr "Modelul sculei"
+
+msgid "No tool could be made of {0}: {1}"
+msgstr "Din {0} nu s-a putut face o sculă: {1}"
 
 msgid "From the program's CUTSIGHT comment."
 msgstr "Din comentariul CUTSIGHT al programului."

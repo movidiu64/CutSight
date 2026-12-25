@@ -1,7 +1,10 @@
+using System.IO;
 using System.Windows;
 using System.Windows.Controls;
 using CutSight.Core.Editing;
+using CutSight.Core.Parts;
 using CutSight.Core.Toolpaths;
+using Microsoft.Win32;
 
 namespace CutSight.App;
 
@@ -51,6 +54,33 @@ public partial class ViewerControl
             ToolCard.ShowSaved(ToolLibrary.Load(), _toolTable.Tools, null);
             Reload();
         };
+        ToolCard.ModelAsked += AskToolModel;
+    }
+
+    private async void AskToolModel()
+    {
+        var dialog = new OpenFileDialog { Title = T("Model of the tool"), Filter = ModelFilter };
+        if (dialog.ShowDialog() == true)
+            await ReadToolModel(dialog.FileName);
+    }
+
+    /// <summary>Makes a tool of a model and shows it in the card. Nothing is kept of the file but the shape.</summary>
+    private async Task ReadToolModel(string path)
+    {
+        string name = Path.GetFileName(path);
+        ToolCard.ReadingModel(name);
+        try
+        {
+            if (await PrepareModel(path) is { } problems)
+                ToolCard.ShowModel(await Task.Run(() => ToolModel.Load(path)), name, problems);
+            else
+                ToolCard.ReadingModel(null);
+        }
+        catch (Exception ex) when (IsReadError(ex))
+        {
+            ToolCard.ReadingModel(null);
+            ToolCard.Fail(T($"No tool could be made of {name}: {ex.Reason()}"));
+        }
     }
 
     private void OperationEdit_Click(object sender, RoutedEventArgs e)
