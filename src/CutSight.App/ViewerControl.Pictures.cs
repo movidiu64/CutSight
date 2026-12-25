@@ -373,18 +373,48 @@ public partial class ViewerControl
 
         // Nothing of it stands in the program, and a template takes it from the screen; the next program only names the template.
         const string Screen = "From the screen";
-        TemplatesItem_Click(this, new RoutedEventArgs());
-        await Picture(InfoPanel, "templates-screen");
-        _templates.SaveAs(Screen);
+        OpenSetup(SetupStep.Template);
+        _templates.OpenSave(Screen);
+        await Picture(_setup, "templates-screen");
+        Check(_templates.Press(), "the setup on the screen cannot be saved as a template");
+        await Picture(_setup, "templates-saved");
         string saved = SettingsTemplates.Read(Screen) ?? "";
         Check(saved.Contains("CUTSIGHT STOCK") && saved.Contains("CUTSIGHT VISE") && !saved.Contains("CUTSIGHT T"), "the template does not have what is on the screen");
         var (block, vise) = (_stock, Clamping.Vise);
         OpenProgram(next);
         await Read();
-        WriteSettings([SettingsComments.ForTemplate(Screen)!.Value], SettingsComments.FromTemplate);
+        OpenSetup(SetupStep.Template);
+        _templates.OpenImport(Screen, onlyName: true);
+        await Picture(_setup, "templates-name");
+        Check(_templates.Press(), "the name of a template cannot be put into the program");
         await Read();
         Check(_toolpath.Settings is { StockFromTemplate: true, FixtureFromTemplate: true } && _stock is { } same && block is { } first && (same.Max - first.Max).Length < 0.01
             && Clamping.Vise?.Width == vise?.Width && _toolpath.Tools[number].Diameter == said.Diameter, "the program did not take its setup from the template it names");
+        // The template is changed, and the program that names it follows.
+        OpenSetup(SetupStep.Template);
+        _templates.OpenEdit(Screen);
+        string wide = SettingsComments.Of(saved).First(s => s.Key == SettingsComments.Vise).Text;
+        _templates.Type(SettingsComments.Vise, "VISE what");
+        await Picture(_setup, "templates-edit");
+        Check(!_templates.Press(), "a template can be saved with a vise that cannot be read");
+        _templates.Type("VISE what", System.Text.RegularExpressions.Regex.Replace(wide, @" W[\d.]+", " W77"));
+        Check(_templates.Press(), "a template cannot be changed");
+        await Read();
+        Check(Clamping.Vise?.Width == 77 && _setup.Draft?.Vise?.Width == 77, "the program does not follow the template that it names");
+        // All its values in the place of the name.
+        _templates.OpenImport(Screen, onlyName: false);
+        await Picture(_setup, "templates-values");
+        Check(_templates.Press(), "the values of a template cannot be put into the program");
+        await Read();
+        Check(_text!.Contains("CUTSIGHT VISE") && !_text.Contains("CUTSIGHT TEMPLATE") && Clamping.Vise?.Width == 77, "the values of the template are not in the place of its name");
+        OpenSetup(SetupStep.Template);
+        _templates.OpenImport(Screen, onlyName: true);
+        await Picture(_setup, "templates-wins");
+        CloseSide();
+        File.Copy(alone, next, overwrite: true);
+        OpenProgram(next);
+        WriteSettings([SettingsComments.ForTemplate(Screen)!.Value], SettingsComments.FromTemplate);
+        await Read();
         OpenSetup(SetupStep.Fixture);
         _setup.Use(_setup.Draft!.Held(null));
         ApplySetupPage();
@@ -650,7 +680,7 @@ public partial class ViewerControl
         Check(!_renderer.ShowCuts && !_renderer.ShowRapids && _renderer.ShowGrid != all.Grid, "the display does not follow its page");
         UseDisplay(all);
         CloseSide();
-        TemplatesItem_Click(this, new RoutedEventArgs());
+        OpenSetup(SetupStep.Template);
         await save(InfoPanel, "templates");
         CloseSide();
         ToggleHelp();

@@ -5,6 +5,8 @@ using CutSight.Core;
 using CutSight.Core.Bridge;
 using CutSight.Core.Editing;
 using CutSight.Core.Machines;
+using CutSight.Core.Machining;
+using CutSight.Core.Setup;
 using CutSight.Core.Toolpaths;
 
 namespace CutSight.App;
@@ -41,23 +43,18 @@ public partial class ViewerControl
             FollowTemplate();
             return null;
         };
-        _templates.Deleted += FollowTemplate;
+        _templates.TemplatesChanged += FollowTemplate;
         _templates.Named += name =>
         {
             CloseSide();
             if (SettingsComments.ForTemplate(name) is { } setting)
                 WriteSettings([setting], SettingsComments.FromTemplate);
         };
-        _templates.Inserted += (template, kinds) =>
+        _templates.Inserted += (template, kinds, insteadOfNamed) =>
         {
-            var edit = SettingsComments.Insert(_text!, _toolpath.Dialect, _toolpath.InchUnits, template, kinds);
+            var edit = SettingsComments.Insert(_text!, _toolpath.Dialect, _toolpath.InchUnits, template, kinds, insteadOfNamed);
             CloseSide();
             Write(edit);
-        };
-        _templates.Opened += path =>
-        {
-            CloseSide();
-            OpenFile(path);
         };
     }
 
@@ -163,37 +160,42 @@ public partial class ViewerControl
     private void WriteAllItem_Click(object sender, RoutedEventArgs e)
     {
         if (CanWrite)
-            Write(SettingsComments.Set(_text!, _toolpath.Dialect, SettingsInUse()));
+            Write(SettingsComments.Set(_text!, _toolpath.Dialect, SettingsInUse(_stock, Clamping)));
     }
 
     /// <summary>All that the program is shown with, as comments.</summary>
-    private IReadOnlyList<SettingText> SettingsInUse()
+    private IReadOnlyList<SettingText> SettingsInUse(StockBox? stock, SimpleFixture fixture)
     {
         string control = ControlFor(_path);
         string? machine = MachineProfile.Find(MachinesFor(SavedTool.UseOf(_toolpath)), _toolpath.Settings?.Machine ?? MachineInUse(SavedTool.UseOf(_toolpath)))?.Name;
         return SettingsComments.InUse(_toolpath, OptionsFor(_textPath, CancellationToken.None),
-            _stock, Clamping, machine, _toolpath.Settings?.Control ?? (control == ControlChoice.Auto ? null : control));
+            stock, fixture, machine, _toolpath.Settings?.Control ?? (control == ControlChoice.Auto ? null : control));
     }
 
-    private readonly TemplatePage _templates = new();
-
-    private void TemplatesItem_Click(object sender, RoutedEventArgs e)
-    {
-        ShowTemplates();
-        OpenSide(SidePageKind.Templates);
-    }
+    /// <summary>The last part of the setup page.</summary>
+    private TemplatePage _templates => _setup.Templates;
 
     private void ShowTemplates()
     {
         IReadOnlyList<SettingText> own = _text is { } text ? SettingsComments.Of(text) : [];
-        var screen = _toolpath.LineCount == 0 ? own : SettingsComments.OnScreen(SettingsInUse(), own);
+        // The view shows what was changed on the other parts of the page, also before Apply.
+        var draft = _setup.Draft;
+        var (stock, fixture, offsets) = SetupChanges();
+        var screen = SettingsComments.OnScreen(SettingsInUse(stock ? draft!.Stock : _stock, fixture ? draft!.Fixture : Clamping), own).ToList();
+        foreach (int code in offsets)
+        {
+            screen.RemoveAll(s => s.Key == SettingsComments.OffsetKey(code));
+            if (_setup.Offsets.TryGetValue(code, out var at))
+                screen.Add(SettingsComments.For(code, at, _toolpath.InchUnits, _toolpath.IsTurning));
+        }
         // An estimated stock, the zeros and the tools are mostly those of one program: they are only chosen when it says them itself.
         var chosen = screen.Select(s => SettingsComments.KindOf(s.Key)).Where(k => k switch
         {
-            SettingsKind.Stock => StockIsManual || own.Any(s => s.Key == SettingsComments.Stock),
+            SettingsKind.Stock => StockIsManual || _toolpath.Settings?.Stock is not null || (stock && draft!.Source != StockSource.Automatic) || own.Any(s => s.Key == SettingsComments.Stock),
+            SettingsKind.Zeros when offsets.Count > 0 => true,
             SettingsKind.Zeros or SettingsKind.Tools => own.Any(s => SettingsComments.KindOf(s.Key) == k),
             _ => true,
         });
-        _templates.Show(CanWrite, own, screen, chosen.ToHashSet(), KeptStock?.Model is not null || FixtureStlPath is not null);
+        _templates.Fill(new(CanWrite, own, screen, chosen.ToHashSet(), KeptStock?.Model is not null || FixtureStlPath is not null, stock || fixture || offsets.Count > 0, _toolpath.Dialect));
     }
 }

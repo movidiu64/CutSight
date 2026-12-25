@@ -335,7 +335,6 @@
                                     <Separator Style="{StaticResource BarMenuSeparator}" />
                                     <MenuItem Style="{StaticResource BarMenuHeader}" Header="{l:T 'Settings in the program'}" />
                                     <MenuItem x:Name="WriteAllItem" Style="{StaticResource BarMenuItem}" Header="{l:T 'Write them all'}" local:BarMenu.Icon="{StaticResource IconProgram}" local:BarMenu.Detail="{l:T 'Stock, tools, machine: comments on top'}" Click="WriteAllItem_Click" />
-                                    <MenuItem Style="{StaticResource BarMenuItem}" Header="{l:T 'Templates…'}" local:BarMenu.Icon="{StaticResource IconTemplate}" local:BarMenu.Detail="{l:T 'Saved by name, for other programs'}" Click="TemplatesItem_Click" />
                                 </ContextMenu>
                             </Button.ContextMenu>
                             <StackPanel>
@@ -396,7 +395,7 @@
                                 <TextBlock Text="{l:T 'Stock'}" Style="{StaticResource BarCaption}" />
                             </StackPanel>
                         </ToggleButton>
-                        <ToggleButton x:Name="StockSetupButton" Style="{StaticResource BarToggle}" Click="StockSetup_Click" ToolTip="{l:T 'Edit the stock, what holds it and the zero points'}">
+                        <ToggleButton x:Name="StockSetupButton" Style="{StaticResource BarToggle}" Click="StockSetup_Click" ToolTip="{l:T 'The stock, what holds it, the zero points, and templates of them'}">
                             <StackPanel>
                                 <Path Style="{StaticResource BarIcon}" Data="M1,3 L4.5,3 L4.5,11.5 L1,11.5 Z M15,3 L11.5,3 L11.5,11.5 L15,11.5 Z M4.5,5.5 L11.5,5.5 L11.5,11.5 L4.5,11.5 Z M0.5,14 L15.5,14" Fill="#33A0A8B8" />
                                 <TextBlock Text="{l:T 'Setup'}" Style="{StaticResource BarCaption}" />

@@ -107,7 +107,6 @@ public partial class ViewerControl
         UpdateEdit();
         _sectionPage.Rebuild();
         _display.Rebuild();
-        _templates.Rebuild();
         _help.Rebuild();
         _compare.Rebuild();
         if (CompareButton.IsChecked == true)
