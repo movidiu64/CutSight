@@ -5,6 +5,11 @@ a new major version may need changes on your side, minor versions add features, 
 
 ## [Unreleased]
 
+## [0.8.0] - 2026-12-25
+
+Milling in 4 axes for Haas and Fanuc programs with a rotary table on A. STEP models for the finished part, the stock and the fixture.
+Templates: a setup saved from the screen, put into other programs or named in them with one comment.
+
 ### Added
 - **Milling in 4 axes**, for Haas and Fanuc programs with a rotary table on A. The part is indexed to an angle, or turns while the tool cuts; in the view it stands still and the tool goes round it. The readout has X, Y, Z and A as the machine shows them.
   - Read are A with G0 and G1, with G90 and G91, in the drilling cycles (holes round a shaft, also with L repeats), in G28 and G53, and with G93. G41 / G42 and G2 / G3 work on every side.
