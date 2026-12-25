@@ -69,7 +69,7 @@ public partial class ViewerControl
 
     /// <summary>
     /// The part of the folder is what Compare compares with, until another part or program is chosen for this program. The comparison is not
-    /// switched on by itself; with one on, a part chosen by hand stays for the next program.
+    /// switched on by itself.
     /// </summary>
     private void TakePartOfCam(bool newFile)
     {
@@ -78,7 +78,7 @@ public partial class ViewerControl
         if (ReferenceEquals(part, _camPart) && (had || !newFile))
             return;
         _camPart = part;
-        if (!had && (_part is not null || _otherPath is not null) && (!newFile || CompareButton.IsChecked == true))
+        if (!had && (_part is not null || _otherPath is not null))
             return;
         if (part is not null)
         {
@@ -86,7 +86,7 @@ public partial class ViewerControl
         }
         else if (had)
         {
-            // It was the part of the program before.
+            // The folder is gone, and its part with it.
             (_part, _partTop, _turnedReference) = (null, null, null);
             CompareButton.IsChecked = false;
             if (_side == SidePageKind.Compare)

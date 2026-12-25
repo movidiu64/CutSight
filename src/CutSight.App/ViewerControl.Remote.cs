@@ -15,6 +15,7 @@ using CutSight.Core.Editing;
 using CutSight.Core.GCode;
 using CutSight.Core.Geometry;
 using CutSight.Core.Machining;
+using CutSight.Core.Parts;
 using CutSight.Core.Remote;
 using OpenTK.Graphics.OpenGL4;
 using Image = System.Windows.Controls.Image;
@@ -274,9 +275,9 @@ public partial class ViewerControl
             return @"Give the full path with the drive, such as C:\NC\O1001.nc. The person can open files of the network in CutSight.";
         string extension = Path.GetExtension(path).ToLowerInvariant();
         bool program = extension.Length == 0 ? NumberedProgram().IsMatch(Path.GetFileName(path))
-            : (extension != ".txt" && ProgramExtensions.Contains(extension)) || (parts && extension == ".stl");
+            : (extension != ".txt" && ProgramExtensions.Contains(extension)) || (parts && ModelFile.IsModel(path));
         if (!program)
-            return $"Only files that are NC programs{(parts ? " or STL parts" : "")} by their name can be opened this way. The person can open others in CutSight.";
+            return $"Only files that are NC programs{(parts ? " or parts (STEP, STL)" : "")} by their name can be opened this way. The person can open others in CutSight.";
         try
         {
             var file = new FileInfo(path);
@@ -505,17 +506,22 @@ public partial class ViewerControl
         {
             if (ReadableByTool(path, parts: true) is { } problem)
                 return RemoteAnswer.Fail(problem);
-            if (!Path.GetExtension(path).Equals(".stl", StringComparison.OrdinalIgnoreCase))
+            if (!ModelFile.IsModel(path))
             {
                 CompareWithProgram(path);
             }
             else
             {
+                string? program = _path;
                 try
                 {
-                    LoadPart(path);
+                    if (await PrepareModel(path) is not { } problems)
+                        return RemoteAnswer.Fail("The person stopped reading the part.");
+                    if (!SamePath(program, _path))
+                        return RemoteAnswer.Fail("Another program was opened while the part was read. Try again.");
+                    LoadPart(path, problems);
                 }
-                catch (Exception ex) when (ex is IOException or FormatException or UnauthorizedAccessException or ArgumentException)
+                catch (Exception ex) when (IsReadError(ex))
                 {
                     return RemoteAnswer.Fail("The part could not be read: " + ex.Message);
                 }
@@ -524,7 +530,7 @@ public partial class ViewerControl
         }
         else if (_part is null && _otherPath is null)
         {
-            return RemoteAnswer.Fail("Nothing is being compared. Give the path of a part (.stl) or of another program.");
+            return RemoteAnswer.Fail("Nothing is being compared. Give the path of a part (.step, .stl) or of another program.");
         }
         else if (CompareButton.IsChecked != true)
         {
@@ -546,6 +552,8 @@ public partial class ViewerControl
         answer.Insert(0, "with", _part is not null ? _partName : _otherVersion?.English ?? Path.GetFileName(_otherPath));
         if (_part is null && _otherProblem is { } note)
             answer["note"] = note.English;
+        if (_part is not null && _partProblems.Count > 0)
+            answer["note"] = string.Join(" ", _partProblems.Select(p => p.English));
         if (_part is null && _otherToolpath is { } before)
         {
             var (now, fixture, more, stock, held) = (_toolpath, Clamping, FixtureShape, _stock, _fixture is not null);

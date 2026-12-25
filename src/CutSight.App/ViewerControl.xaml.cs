@@ -622,9 +622,9 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
         if (DroppedFile(e) is not string path)
             return;
         e.Handled = true;
-        if (Path.GetExtension(path).Equals(".stl", StringComparison.OrdinalIgnoreCase))
+        if (ModelFile.IsModel(path))
         {
-            MessageBox.Show(T("An STL is a part, stock or fixture: load it with Compare, or in the stock setup."), T("CutSight"),
+            MessageBox.Show(T("A model is a part, stock or fixture: load it with Compare, or in Setup."), T("CutSight"),
                 MessageBoxButton.OK, MessageBoxImage.Information);
             return;
         }
@@ -690,7 +690,7 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
 
     private (string Path, DateTime Written, StockBox Stock)? _stlStock;
 
-    /// <summary>The STL stock, read again only when the file changes.</summary>
+    /// <summary>The stock from a model, read again only when the file changes.</summary>
     private StockBox? StlStock(string? path)
     {
         if (string.IsNullOrEmpty(path) || !File.Exists(path))
@@ -700,7 +700,9 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
             var written = File.GetLastWriteTimeUtc(path);
             if (_stlStock is { } cached && cached.Path == path && cached.Written == written)
                 return cached.Stock;
-            var stock = StockBox.FromMesh(StlMesh.Load(path));
+            if (!ModelIsReady(path, out _))
+                return null;
+            var stock = StockBox.FromMesh(ModelFile.Load(path));
             if (!stock.IsValid)
                 return null;
             _stlStock = (path, written, stock);
@@ -951,8 +953,6 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
     private static string ProgramFilter =>
         $"G-code|{string.Join(';', ProgramExtensions.Where(e => e.Length > 0).Select(e => "*" + e))}|{T("All files")} (*.*)|*.*";
 
-    private static string StlFilter => $"STL (*.stl)|*.stl|{T("All files")} (*.*)|*.*";
-
     /// <summary>
     /// Subprograms in files next to the program: O2001, O2001.nc, 2001.nc… (any case, the usual
     /// extensions). Null when the program has no folder (an unsaved document).
@@ -1094,6 +1094,7 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
             ClearMeasure(); // points picked on another part
         }
         _piecesApplied.Clear();
+        string? before = _path;
         _path = path;
         UpdateControlMenu();
         FindPasses();
@@ -1138,13 +1139,15 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
         // A caret message can arrive while a new document is being interpreted.
         // Refresh both the highlighted path and the readout from this same result.
         HighlightLine(_highlightLine, fromEditor: true);
-        TakePartOfCam(newFile || tooLarge);
         if (newFile || tooLarge)
         {
             if (_side is SidePageKind.Setup or SidePageKind.Templates || tooLarge)
                 CloseSide();
             Array.Clear(_sectionAt);
         }
+        if (newFile)
+            SwitchComparison(before, path);
+        TakePartOfCam(newFile || tooLarge);
         RecomputeStock(); // also shows the summary and messages
         CheckFixture(); // the vise stands at the new stock
         FollowSetup(newFile || tooLarge);
@@ -1221,7 +1224,7 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
     private string StockSummary(StockBox stock)
     {
         var size = stock.Size;
-        LocalText from = CamStock is not null ? (LocalText)$"from {Cam!.Name}" : stock.Shape == StockShape.Mesh ? (LocalText)$"STL {Path.GetFileName(KeptStock?.Model)}"
+        LocalText from = CamStock is not null ? (LocalText)$"from {Cam!.Name}" : stock.Shape == StockShape.Mesh ? (LocalText)$"model {Path.GetFileName(KeptStock?.Model)}"
             : StockIsManual ? "set" : StockBox.FromProgram(_toolpath) is null ? "auto" : StockIsFitted ? "around the cuts" : "from the program";
         return (stock.IsRound ? T($"Stock Ø{stock.Diameter:0.###} × {stock.Length:0.###} mm ({from})")
                 : T($"Stock {size.X:0.###} × {size.Y:0.###} × {size.Z:0.###} mm ({from})"))

@@ -26,8 +26,10 @@ While the simulation stands somewhere in the program, the stock is measured as i
 
 **Compare** colours the finished part against:
 
-- **a part (STL)**, in program coordinates: in tolerance, gouged, or material left, with a tolerance you choose;
+- **a part (STEP or STL)**, in program coordinates: in tolerance, gouged, or material left, with a tolerance you choose;
 - **another program**, from a file or from the tabs you had open: the same, cut deeper here, or left higher here.
+
+Each program keeps its own comparison: in another tab it is off, and it is there again when you come back.
 
 **Out of tolerance** lists the places, the worst first. **Next place** goes from one to the other: it is marked in the view, and the line that cut it is chosen.
 
@@ -36,6 +38,16 @@ With another program the page also lists **what changed for each tool**, before 
 The place of the largest difference is given too. A milled part is compared from above, so undercuts are not seen; a [turned one](../turning/) square to its surface, outside and inside.
 
 <Image src={compare} alt="Two programs compared: one slot is blue because the other program cuts it deeper" />
+
+### Models from CAD
+
+Give the STEP file (`.step`, `.stp`) as it comes from CAD, or an STL in millimetres. The model has to stand where the program cuts it: its zero is the zero of the program, with Z up.
+
+Most STEP files take a moment. A large assembly can take a minute or more, and **Stop** ends it: export only the part then. A file that did not change is there at once the next time. If something of the file could not be read, the page says how many bodies or faces are missing, so that a gap in the model is not taken for a mistake of the program.
+
+STEP files are read by [solidcore](https://github.com/tangency-labs/solidcraft), the open-source 3D kernel of SolidCraft. Nothing of the model leaves your computer.
+
+To try it, open `guide-plate.nc` from the [samples](https://github.com/movidiu64/CutSight/tree/main/samples) and compare it with `guide-plate.step` beside it.
 
 ## Setup sheet
 

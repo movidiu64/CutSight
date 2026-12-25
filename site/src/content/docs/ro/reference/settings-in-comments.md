@@ -62,7 +62,7 @@ Nu trebuie să le scrii tu. **Aplică** din ferestrele CutSight (semifabricat, m
 
 - Cu Notepad++, un singur Undo anulează totul, iar fișierul nu este salvat până nu îl salvezi tu. Fără Notepad++ se schimbă chiar fișierul deschis.
 - Din **Setări mașină** se scrie doar ce ai schimbat. *Automat* la semifabricat sau un câmp golit scoate comentariul.
-- Ce nu are comentariu rămâne în CutSight: un STL, viteza fiecărei treceri la fir, felul în care se ocolesc colțurile, precizia semifabricatului.
+- Ce nu are comentariu rămâne în CutSight: un model (STEP, STL), viteza fiecărei treceri la fir, felul în care se ocolesc colțurile, precizia semifabricatului.
 - Debifează **Scrie în program** într-o fereastră ca valorile ei să rămână în CutSight, pentru toate programele fără un astfel de comentariu.
 - **Editare → Scrie-le pe toate** pune tot ce folosește simularea la programul acesta: mașina, semifabricatul, menghina și bridele, originile folosite, sculele, firul. O mărime doar presupusă nu se scrie, în afară de semifabricat.
 - **Editare → Șabloane…** salvează toate aceste comentarii ale unui program sub un nume și le pune în altul. Cele de același fel de acolo sunt înlocuite, celelalte rămân. Milimetrii și incii se transformă. Șabloanele sunt fișiere text în `%APPDATA%\CutSight\Templates`.

@@ -15,8 +15,12 @@ a new major version may need changes on your side, minor versions add features, 
   - **Measure** takes each side as it was programmed, with X, Y and Z at that angle. The travel of the machine is checked with the table turned.
   - Not simulated yet, with a message: G107 (a contour wrapped round a cylinder by the control), B and C.
   - Two new samples: [a shaft](samples/mill-4axis-bar-haas.nc) with flats, a screw groove, a cam and holes, and [a block](samples/mill-4axis-block-haas.nc) cut from four sides and on its edges.
+- **STEP models** (`.step`, `.stp`) wherever an STL is taken: the part in **Compare**, the stock and the fixture in **Setup**, a file dropped on the view, and `compare` for AI programs. Every body of an assembly is placed where the assembly has it, inches become millimetres, and round surfaces are divided within a few thousandths of a millimetre. Most parts take a moment, large assemblies longer: a bar shows it and can stop it. A file that did not change is there at once the next time. What of the file could not be read is told beside the result.
+  - The models are read by [solidcore](https://github.com/tangency-labs/solidcraft), the open-source 3D kernel of SolidCraft (Apache License 2.0), in a small program of its own, `cutsight-step.exe`, beside the viewer. Its licences are in `cutsight-step-licences.txt`. It makes the ZIPs about 17 MB larger.
+  - `samples/guide-plate.step` is the finished part of `samples/guide-plate.nc`.
 
 ### Changed
+- **Compare** belongs to the program it was started for. In another tab of Notepad++ it is off, or shows what that program is compared with, and it is there again when you come back.
 - **The tool in the comment of a program wins over the tool table** of the viewer. The table is the same for every program, so a T1 kept from another job made a pocket too large or gave errors of cutter compensation. From the table comes only what the comment leaves out, such as the holder, when both have the same size; a message tells when they differ. A program that does not describe its tools takes them from the table as before.
 - With **Write it in the program** unticked, a tool set over one that the program describes is kept for this program alone.
 - In **Tools**, Enter in a field no longer puts the tool into the program: only **Use in the program** does.

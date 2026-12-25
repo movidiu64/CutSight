@@ -206,10 +206,15 @@ public partial class ViewerControl
         var written = WrittenAt(file);
         if (_draftFixture.Path == file && _draftFixture.Written == written)
             return _draftFixture.Mesh;
+        if (!ModelIsReady(file, out var why))
+        {
+            _setup.Fail(T($"The fixture {Path.GetFileName(file)} is not checked: {why}"));
+            return null;
+        }
         StlMesh? mesh = null;
         try
         {
-            mesh = StlMesh.Load(file);
+            mesh = ModelFile.Load(file);
         }
         catch (Exception ex) when (ex is IOException or FormatException or UnauthorizedAccessException or ArgumentException)
         {
@@ -283,23 +288,37 @@ public partial class ViewerControl
         static void Mouse_Busy(bool on) => System.Windows.Input.Mouse.OverrideCursor = on ? System.Windows.Input.Cursors.Wait : null;
     }
 
-    private void ChooseSetupStl(bool stock)
+    private async void ChooseSetupStl(bool stock)
     {
         if (stock && Cam?.Stock is not null)
         {
-            _setup.Fail(T($"The stock of {Cam!.Name} is used, and an STL cannot be written into the program. Take the folder away to use another STL."));
+            _setup.Fail(T($"The stock of {Cam!.Name} is used, and a model cannot be written into the program. Take the folder away to use another one."));
             return;
         }
-        var dialog = new OpenFileDialog { Title = stock ? T("Stock (STL)") : T("Fixture (STL)"), Filter = StlFilter };
+        var dialog = new OpenFileDialog { Title = stock ? T("Stock (STEP, STL)") : T("Fixture (STEP, STL)"), Filter = ModelFilter };
         if (dialog.ShowDialog() != true)
+            return;
+        string? program = _path;
+        IReadOnlyList<LocalText>? problems;
+        try
+        {
+            problems = await PrepareModel(dialog.FileName);
+        }
+        catch (Exception ex) when (IsReadError(ex))
+        {
+            _setup.Fail(T($"{Path.GetFileName(dialog.FileName)} could not be read: {ex.Reason()}"));
+            return;
+        }
+        if (problems is null || !SetupIsOpen || !SamePath(program, _path))
             return;
         var shape = stock ? StlStock(dialog.FileName) : null;
         if (stock && shape is null)
         {
-            _setup.Fail(T("This STL could not be read as a stock."));
+            _setup.Fail(T("This model could not be read as a stock."));
             return;
         }
         _setup.UseStl(stock, dialog.FileName, shape);
+        TellProblems(dialog.FileName, problems);
     }
 
     // ---------------------------------------------------------------- Apply
@@ -333,7 +352,7 @@ public partial class ViewerControl
             (stockChanged, fixtureChanged) = (true, _setup.Step == SetupStep.Fixture); // what is shown is what is wanted
         if (draft.Source == StockSource.Mesh && stockChanged && StlStock(_setup.StockStl) is null)
         {
-            _setup.Fail(T("This STL could not be read as a stock."));
+            _setup.Fail(T("This model could not be read as a stock."));
             return;
         }
         if (!CanWrite && ((stockChanged && HoldsInProgram(SetupStep.Stock)) || (fixtureChanged && HoldsInProgram(SetupStep.Fixture))))
