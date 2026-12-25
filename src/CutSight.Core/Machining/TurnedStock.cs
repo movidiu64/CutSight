@@ -218,6 +218,14 @@ public sealed class TurnedStock
             Version++;
     }
 
+    /// <summary>Everything right of a Z is taken away: the bar that stays in the main spindle.</summary>
+    internal void DropRightOf(double z)
+    {
+        for (int i = _rings.Length - 1; i >= 0 && ZOf(i) >= z - 1e-6; i--)
+            _rings[i] = [];
+        Version++;
+    }
+
     // ---------------------------------------------------------------- the shapes of the tools
 
     /// <summary>

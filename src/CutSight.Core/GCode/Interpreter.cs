@@ -896,6 +896,14 @@ public sealed partial class Interpreter
         }
         if (state.Fanuc && state.Wire is not null && state.RegisterOverrides.Count > 0)
             state.Wire = state.Wire with { Offsets = state.RegisterOverrides.ToDictionary(r => r.Key, r => new WireOffset(r.Key, r.Value, null)) };
+        IReadOnlyList<SpindleStage> stages = [];
+        if (state.Lathe?.Second is { Stages.Count: > 0 } moved)
+        {
+            stages = StagesOf(moved, state, toolCentre, tools);
+            (toolCentre, var own) = (Slid(toolCentre, stages), Slid(state.Moves, stages, toolCentre));
+            for (int i = 0; i < own.Count; i++)
+                state.Moves[i] = own[i];
+        }
         var toolpath = Finished();
         if (state.IsWire)
         {
@@ -932,7 +940,7 @@ public sealed partial class Interpreter
             WorkOffsetsKnown = state.WorkOffsetsKnown,
             WorkZero = state.WorkZero,
             WorkPlaces = workPlaces,
-            Stages = StagesOf(state, toolCentre),
+            Stages = stages,
             SecondHome = SecondHomeOf(toolCentre, state),
             HomeHeight = state.SafeZ,
             Dialect = _dialect,

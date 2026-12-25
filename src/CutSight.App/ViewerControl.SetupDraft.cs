@@ -250,6 +250,7 @@ public partial class ViewerControl
         if (_review is null)
             return;
         _draftShown = true;
+        (_renderer.Rest, _renderer.Places) = (null, default);
         if (_toolpath.IsTurning)
         {
             _renderer.SetStock(null);

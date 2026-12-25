@@ -92,7 +92,7 @@ public partial class ViewerControl
     /// <summary>The part shown: cut up to the tool while simulating, otherwise finished.</summary>
     private void UpdateTurnedView()
     {
-        TurnedStock? shown = null;
+        TurnedStock? shown = null, rest = null;
         if (StockCheck.IsChecked == true && _stock is not null)
         {
             if (_simActive && _timeline.MoveCount > 0)
@@ -100,7 +100,7 @@ public partial class ViewerControl
                 _turnedSimulation ??= new TurnedSimulation(_toolpath, _stock);
                 var position = _timeline.Locate(_simTime);
                 _turnedSimulation.AdvanceTo(position.MoveIndex, position.Fraction);
-                shown = _turnedSimulation.Current;
+                (shown, rest) = (_turnedSimulation.Current, _turnedSimulation.Rest);
             }
             else
             {
@@ -109,17 +109,19 @@ public partial class ViewerControl
         }
         var comparison = CompareTurned(shown);
         _renderer.SetTurned(shown, PartIsCutAway, comparison, CompareToleranceMm());
+        _renderer.Rest = rest;
         View.InvalidateVisual();
     }
 
     /// <summary>A click on a turned part: its diameter there, and the line that cut it.</summary>
     private void PickTurned(Point p, TurnedStock part, Vec3 origin, Vec3 direction)
     {
-        var hit = TurnedSurface.Raycast(part, origin, direction, PartIsCutAway);
+        var away = new Vec3(0, 0, _renderer.Places.Part); // with the second spindle
+        var hit = TurnedSurface.Raycast(part, origin - away, direction, PartIsCutAway);
         var (vp, w, h) = Screen();
         double behind = 12 * _camera.ViewHeight / Math.Max(1, h) + 2 * part.Step;
         int? index = _renderer.Pick(vp, (float)p.X, (float)p.Y, w, h, hit is null ? 8 : 4,
-            hides: hit is { } solid && _renderer.StockOpacity >= 0.999f ? (solid.Point + Unit(direction) * behind, direction) : null);
+            hides: hit is { } solid && _renderer.StockOpacity >= 0.999f ? (solid.Point + away + Unit(direction) * behind, direction) : null);
         if (index is int i)
         {
             PickMove(i);
@@ -152,7 +154,8 @@ public partial class ViewerControl
     private StockPick? FindTurnedPick(Point mouse)
     {
         var (vp, w, h) = Screen();
-        if (_renderer.Turned is not { } part || w < 1 || h < 1)
+        // While the second spindle is away with the part, its lines are not on it.
+        if (_renderer.Turned is not { } part || w < 1 || h < 1 || _renderer.Places.Part != 0)
             return null;
         var (origin, direction) = RayAt(mouse);
         if (TurnedSurface.Raycast(part, origin, direction, PartIsCutAway) is not { } hit)

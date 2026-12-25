@@ -4274,6 +4274,9 @@ msgstr "Al doilea arbore ia piesa cât timp universalul principal încă o ține
 msgid "The second side begins while G41 / G42 is on: G40 has to come first."
 msgstr "Partea a doua începe cu G41 / G42 activ: întâi trebuie G40."
 
+msgid "The second spindle is not told to move away with the part before its side begins. It is assumed that it does."
+msgstr "Programul nu îi spune celui de-al doilea arbore să plece cu piesa înainte să înceapă partea lui. Se presupune că pleacă."
+
 msgid "{0}: from here on the program works on the second side, for the second spindle has the part. Its Z is read with Z− into the part."
 msgstr "{0}: de aici programul lucrează pe partea a doua, pentru că piesa este în al doilea arbore. Z este citit cu Z− spre interiorul piesei."
 
@@ -4303,6 +4306,12 @@ msgstr "Zeroul părții a doua este presupus la capătul semifabricatului, la Z{
 
 msgid "Nothing says how long the part is: Z{0:0.###} is assumed for the zero of the second side, so that the cuts of the two sides meet. Write where it is on the first side, such as (CUTSIGHT {1} Z-80), and the stock."
 msgstr "Nimic nu spune cât de lungă este piesa: pentru zeroul părții a doua se presupune Z{0:0.###}, astfel încât prelucrările celor două părți să se întâlnească. Scrie unde este el pe prima parte, de exemplu (CUTSIGHT {1} Z-80), și semifabricatul."
+
+msgid "The home of the second spindle is taken to be 0 of its axis: it goes {0:0.###} mm away with the part, and the tools are checked against it there."
+msgstr "Poziția de acasă a celui de-al doilea arbore este luată la 0 pe axa lui: pleacă {0:0.###} mm cu piesa, iar sculele sunt verificate față de el acolo."
+
+msgid "How far the second spindle goes away with the part is not known: it is drawn {0:0.###} mm away, clear of the tools."
+msgstr "Nu se știe cât de departe pleacă al doilea arbore cu piesa: este desenat la {0:0.###} mm, ferit de scule."
 
 # ---- SectionPage.cs
 
@@ -7894,6 +7903,12 @@ msgstr "Arc, sens antiorar"
 
 msgid "Line {0}"
 msgstr "Linia {0}"
+
+msgid "The tool goes over to the other spindle; the view stays with the part."
+msgstr "Scula trece la celălalt arbore; vederea rămâne cu piesa."
+
+msgid "The second spindle goes {0} {1} along Z, the tool stands."
+msgstr "Al doilea arbore merge {0} {1} pe Z, scula stă pe loc."
 
 msgid "(1 of {0})"
 msgstr "(1 din {0})"

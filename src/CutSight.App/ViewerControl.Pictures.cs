@@ -540,17 +540,26 @@ public partial class ViewerControl
         Check(_turnedRun is { Collisions.Count: 0 } && _fixtureHits is { Count: 0 }, "something is hit");
         Check(!AllMessages().Any(m => m.Severity != Core.GCode.DiagnosticSeverity.Info), "there are warnings");
         var all = _fixture!.Bounds;
-        Check(_renderer.Fixture!.Bounds is var still && still.Min.Z > -50 && still.Max.Z == all.Max.Z, "the finished part is not in the second chuck alone");
+        // The finished part, in the second chuck alone.
+        bool Finished() => _renderer.Fixture is null && _renderer.SecondFixture!.Bounds is var held && held.Min.Z > -50 && held.Max.Z == all.Max.Z && _renderer is { Places: (0, 0, 0), Rest: null };
+        Check(Finished(), "the finished part is not in the second chuck alone");
         int first = _toolpath.Moves.ToList().FindIndex(m => !m.IsRapid), second = _toolpath.Moves.ToList().FindIndex(m => m.Second is not null && !m.IsRapid && m.End.Z != m.Start.Z);
         JumpTo(_timeline.StartOf(first));
-        Check(_renderer.Fixture!.Bounds is var main && main.Max.Z < -50 && main.Min.Z == all.Min.Z, "the second chuck is there from the start");
+        Check(_renderer.SecondFixture is null && _renderer.Fixture!.Bounds is var main && main.Max.Z < -50 && main.Min.Z == all.Min.Z, "the second chuck is there from the start");
+        // It goes away with the part, while the tool stands and the main chuck keeps the rest of the bar.
+        int away = _toolpath.Moves.ToList().FindIndex(first, m => m is { Slides: > 0, Carried: false } && _toolpath.StageAt(m.Index) is { Taken: true });
+        double half = (_timeline.StartOf(away) + _timeline.StartOf(away + 1)) / 2;
+        JumpTo(half);
+        Check(_renderer is { Fixture: not null, SecondFixture: not null, Rest: not null, Turned: not null } && _renderer.Places is { Main: 0, Second: > 50 and < 70 } places && places.Part == places.Second, "the part does not go with the second chuck: " + _renderer.Places);
+        await Task.Delay(300);
+        await File.WriteAllBytesAsync(Path.Combine(folder, "viewer-second-spindle-away.png"), Png(PictureOf(this)));
         JumpTo(_timeline.StartOf(second + 1) - 1e-6);
-        Check(_renderer.Fixture!.Bounds is var there && there.Min.Z > -50 && there.Max.Z == all.Max.Z, "the main chuck still holds the part");
+        Check(_renderer.SecondFixture is not null && _renderer.Places is { Main: < -300, Second: 0, Part: 0 }, "the main chuck is still at the part: " + _renderer.Places);
         Check(_readoutText.Contains("G01", StringComparison.Ordinal) && _readoutText.Contains("-14.8", StringComparison.Ordinal) && _readoutText.Contains(T("second spindle"), StringComparison.Ordinal), "the readout is " + _readoutText);
         await Task.Delay(300); // the texts are laid out first
         await File.WriteAllBytesAsync(Path.Combine(folder, "viewer-second-spindle.png"), Png(PictureOf(this)));
         StopSimulation();
-        Check(_renderer.Fixture!.Bounds is var back && back.Min.Z > -50 && back.Max.Z == all.Max.Z, "the main chuck is beside the finished part");
+        Check(Finished(), "the main chuck is beside the finished part");
 
         OpenSetup(SetupStep.Fixture);
         _setup.Use(_setup.Draft! with { SecondChuck = _setup.Draft!.SecondChuck! with { Face = -62 } });

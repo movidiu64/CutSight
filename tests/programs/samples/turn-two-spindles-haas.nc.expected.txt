@@ -13,6 +13,7 @@ info         line 12 [Assumption]: From the CUTSIGHT comment: T5 80° insert, R0
 info         line 22 [Assumption]: G71 without the escape R: 0.5 mm is assumed, the control has it in setting 287.
 info         line 35 [Assumption]: Nose radius 0.4 for T02 taken from the CUTSIGHT comment.
 info         line 35 [Assumption]: The tip direction of T02 is not given: 3 is assumed, from the side of the path the part is on. Write another in a comment, such as (CUTSIGHT T2 R0.8 TIP3).
+info         line 58 [General]: The home of the second spindle is taken to be 0 of its axis: it goes 424 mm away with the part, and the tools are checked against it there.
 programmed:
    19 G0 (127, 0, 55) -> (27, 0, 0.2) G96 V200 max 3000 T1
    20 G1 (27, 0, 0.2) -> (-0.8, 0, 0.2) F412.5464 G96 V200 max 3000 f0.2 T1
@@ -65,11 +66,14 @@ programmed:
    36 G0 (23, 0, -74) -> (26, 0, 2) G96 V250 max 3000 T2
    37 G0 (26, 0, 2) -> (27, 0, 2) G96 V250 max 3000 T2
    38 G0 (27, 0, 2) -> (127, 0, 55) G96 V250 max 3000 T2
+   43 G0 (127, 0, 55) -> (127, 0, 55) G96 V250 max 3000 T2 not cutting second spindle goes 424
    50 G0 (127, 0, 55) -> (127, 0, -73.5) S1000 T3
    51 G0 (127, 0, -73.5) -> (25, 0, -73.5) S1000 T3
    52 G1 (25, 0, -73.5) -> (-0.2, 0, -73.5) F80 S1000 f0.08 T3
    53 G0 (-0.2, 0, -73.5) -> (27, 0, -73.5) S1000 T3
+   54 G0 (27, 0, -73.5) -> (27, 0, -73.5) S1000 T3 not cutting second spindle goes 124
    57 G0 (27, 0, -73.5) -> (127, 0, 55) S1000 T3 not cutting
+   58 G0 (127, 0, 55) -> (127, 0, 55) S1000 T3 not cutting second spindle goes 300
    61 G0 (127, 0, 55) -> (127, 0, -125) S1000 G96 V200 max 3000 T1 second side from Z-70 mirrored part moves
    65 G0 (127, 0, -125) -> (27, 0, -73) S1000 G96 V200 max 3000 T1 second side from Z-70 mirrored
    66 G0 (27, 0, -73) -> (27, 0, -70) S1000 G96 V200 max 3000 T1 second side from Z-70 mirrored
@@ -171,11 +175,14 @@ centre:
    36 G0 (23, 0, -74.4) -> (26, 0, 2) G96 V250 max 3000 T2
    37 G0 (26, 0, 2) -> (27, 0, 2) G96 V250 max 3000 T2
    38 G0 (27, 0, 2) -> (127, 0, 55) G96 V250 max 3000 T2
+   43 G0 (127, 0, 55) -> (127, 0, 55) G96 V250 max 3000 T2 not cutting second spindle goes 424
    50 G0 (127, 0, 55) -> (127, 0, -73.5) S1000 T3
    51 G0 (127, 0, -73.5) -> (25, 0, -73.5) S1000 T3
    52 G1 (25, 0, -73.5) -> (-0.2, 0, -73.5) F80 S1000 f0.08 T3
    53 G0 (-0.2, 0, -73.5) -> (27, 0, -73.5) S1000 T3
+   54 G0 (27, 0, -73.5) -> (27, 0, -73.5) S1000 T3 not cutting second spindle goes 124
    57 G0 (27, 0, -73.5) -> (127, 0, 55) S1000 T3 not cutting
+   58 G0 (127, 0, 55) -> (127, 0, 55) S1000 T3 not cutting second spindle goes 300
    61 G0 (127, 0, 55) -> (127, 0, -125) S1000 G96 V200 max 3000 T1 second side from Z-70 mirrored part moves
    65 G0 (127, 0, -125) -> (27, 0, -73) S1000 G96 V200 max 3000 T1 second side from Z-70 mirrored
    66 G0 (27, 0, -73) -> (27, 0, -70) S1000 G96 V200 max 3000 T1 second side from Z-70 mirrored

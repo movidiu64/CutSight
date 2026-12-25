@@ -68,7 +68,7 @@ The jaws end at Z-85, stand 30 mm out of the chuck and are 110 mm over their out
 
 ## A second spindle
 
-A program that hands the part over to a second spindle (sub-spindle) is shown whole: the first side, the cut-off, and the second side on the other end of the same part. The part stands still in the view and the tools work from its other end. What is left of the bar behind the cut-off goes away, and the readout has Z as the program has it on each side.
+A program that hands the part over to a second spindle (sub-spindle) is shown whole: the first side, the cut-off, and the second side on the other end of the same part. You see the second chuck come to the part and go away with it on A or B, while the rest of the bar stays in the main one. When the second side begins, the view stays with the part and the tools work from its other end. The readout has Z as the program has it on each side.
 
 - **Haas**: `G14` and `G15`, `G198` and `G199`, the chuck with `M110` and `M111`, and the axis `B`.
 - **Fanuc** has no codes of its own for it; they are those of the builder of the machine. The chuck codes of DN Solutions / Doosan (`M168`, `M169`) and Mori Seiki (`M210`, `M211`) are known, and for Doosan also those that turn the second spindle (`M103`, `M203`). The second side begins with its own work offset, such as `G55`, once the second spindle has the part. For other machines write `(CUTSIGHT SPINDLE 2)` where it begins, and `(CUTSIGHT SPINDLE 1)` where the program goes back.
@@ -80,7 +80,7 @@ What a program does not carry is where the zero of the second side is on the par
 (CUTSIGHT CHUCK2 D165 Z-24 L30 J90)
 ```
 
-Both are places on the part in the coordinates of the first side. The chuck is also in **Setup** → **Chuck**, as **Second spindle**. While the program plays you see the chuck that holds the part at that moment, and each tool is checked against it.
+Both are places on the part in the coordinates of the first side. The chuck is also in **Setup** → **Chuck**, as **Second spindle**. While the program plays, each tool is checked against both chucks, the part and the bar where they are at that moment. A tool that goes home through a second chuck that has not moved away is an error. A0 or B0 is taken for the home of the second spindle, and a message says how far away that is.
 
 You are also told when the part is cut off before the second chuck holds it, when both chucks hold it and only one spindle turns, and when the second spindle goes away with a part that nothing has cut off. The next part, which the main spindle cuts while the second side is worked, is not shown.
 

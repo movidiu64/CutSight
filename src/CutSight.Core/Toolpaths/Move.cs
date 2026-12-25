@@ -103,6 +103,12 @@ public sealed record Move(
     /// <summary>A lathe: the slides stand still and the second spindle moves the part, so in the view the tool goes along it. No block of the program.</summary>
     public bool Carried { get; init; }
 
+    /// <summary>
+    /// A lathe: how far the second spindle goes along Z meanwhile, mm; 0 when it stands. On a move of its own the tool stands still; on one that is
+    /// <see cref="Carried"/> the view goes over to the other spindle.
+    /// </summary>
+    public double Slides { get; init; }
+
     /// <summary>A mill with a rotary table: where the table is; null without one.</summary>
     public RotaryMotion? Rotary { get; init; }
 
@@ -130,6 +136,9 @@ public sealed record Move(
     public bool IsCorner => Source is MoveSource.CornerArc or MoveSource.Connector;
 
     public bool IsRapid => Kind == MoveKind.Rapid;
+
+    /// <summary>The way that its time comes from.</summary>
+    internal double Paced => Math.Max(Length, Slides);
 
     /// <summary>Path length in mm (arc length for arcs, including the helical component).</summary>
     public double Length => IsArc ? ArcMath.PathLength(this) : Vec3.Distance(Start, End);
