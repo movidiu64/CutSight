@@ -216,6 +216,9 @@ public sealed class TurnedStock
         var parts = CuttersOf(tool).Select(shape => (Shape: shape, Part: ToolPart.Cutter)).ToList();
         if (tool.Turning is not { } insert)
         {
+            // A shank that is thicker than what cuts has no room in the hole.
+            if (tool.Form is { } form)
+                parts.AddRange(form.Between(tool.EffectiveFluteLength, tool.EffectiveStickOut).Where(s => Math.Max(s.RadiusBottom, s.RadiusTop) > tool.Diameter / 2 + 0.02).Select(s => (Outline(s), ToolPart.Shank)));
             parts.AddRange(tool.HolderCylinders.Select(h =>
                 ((IReadOnlyList<TurnPoint>)[new(h.Bottom, -h.Radius), new(h.Bottom + 30, -h.Radius), new(h.Bottom + 30, h.Radius), new(h.Bottom, h.Radius)], ToolPart.Holder)));
             return parts;
@@ -233,8 +236,10 @@ public sealed class TurnedStock
 
     /// <summary>What cuts, in shapes without hollows: a way is swept with the smallest one round both its ends, which would fill the steps of a step drill.</summary>
     internal static IReadOnlyList<IReadOnlyList<TurnPoint>> CuttersOf(ToolDefinition tool) => tool.Form is not { } form ? [ShapeOf(tool)]
-        : [.. form.Between(0, tool.EffectiveStickOut).Where(s => Math.Max(s.RadiusBottom, s.RadiusTop) > 1e-3)
-            .Select(s => (IReadOnlyList<TurnPoint>)[new(s.Bottom, -s.RadiusBottom), new(s.Top, -s.RadiusTop), new(s.Top, s.RadiusTop), new(s.Bottom, s.RadiusBottom)])];
+        : [.. form.Profile(tool.EffectiveFluteLength, tool.EffectiveStickOut).Slabs.Where(s => s.Bottom < tool.EffectiveStickOut - 1e-6 && Math.Max(s.RadiusBottom, s.RadiusTop) > 1e-3).Select(Outline)];
+
+    /// <summary>A piece of a tool that turns, from its side.</summary>
+    private static IReadOnlyList<TurnPoint> Outline(FormSlab s) => [new(s.Bottom, -s.RadiusBottom), new(s.Top, -s.RadiusTop), new(s.Top, s.RadiusTop), new(s.Bottom, s.RadiusBottom)];
 
     /// <summary>What a tool covers in the plane of the moves, about its programmed point; null for one that cannot be shown.</summary>
     public static IReadOnlyList<TurnPoint> ShapeOf(ToolDefinition tool)

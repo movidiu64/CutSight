@@ -369,6 +369,16 @@ public class ToolFormTests
         Assert.True(run.Result.SolidAt(new Vec3(3.2, 0, -10)) && !run.Result.SolidAt(new Vec3(4.8, 0, -5)));
     }
 
+    [Fact]
+    public void On_a_lathe_a_thick_shank_does_not_cut_either()
+    {
+        var bar = StockBox.Cylinder(0, 0, 40, -40, 0);
+        var run = TurnedSimulation.Run(Interpreter.Run("(CUTSIGHT T5 FORM D8 L10 D12 L40 FL10 SO50)\nT0505\nG98 G97 S1500 M3\nG0 X0 Z5.\nG1 Z-14. F100\nG0 Z20.\n",
+            new InterpreterOptions { Dialect = Dialect.FanucLathe }), bar);
+        Assert.Contains(run.Collisions, c => c.Kind == CollisionKind.Shank);
+        Near(Math.PI * 16 * 14, new TurnedStock(bar).Volume - run.Result.Volume);
+    }
+
     // ---------------------------------------------------------------- the rest of the program
 
     [Fact]
