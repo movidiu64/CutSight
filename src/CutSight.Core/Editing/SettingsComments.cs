@@ -280,7 +280,7 @@ public static class SettingsComments
     {
         if (tool.Turning is { } insert)
             return new($"T{tool.Number}", $"T{tool.Number} {insert.ToComment(v => N(v, inch))}");
-        string text = $"T{tool.Number} D{N(tool.Diameter, inch)}" + tool.Shape switch
+        string text = tool.Form is { } form ? $"T{tool.Number} FORM {form.Write(inch)}" : $"T{tool.Number} D{N(tool.Diameter, inch)}" + tool.Shape switch
         {
             ToolShape.Ball => " BALL",
             ToolShape.Bull => $" R{N(tool.CornerRadius, inch)}",

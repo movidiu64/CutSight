@@ -177,6 +177,8 @@ public sealed class MilledVoid
         var profile = new ToolProfile(tool);
         double r = profile.Radius, reach = Math.Max(profile.StickOut, 1);
         var slabs = new List<Slab>();
+        if (tool.Form is { } form)
+            return [.. form.Between(0, reach).Where(s => Math.Max(s.RadiusBottom, s.RadiusTop) > 1e-3).Select(s => new Slab(s.Bottom, s.Top, s.RadiusBottom, s.RadiusTop))];
         if (tool.Shape is ToolShape.Ball or ToolShape.Bull or ToolShape.Drill)
         {
             int parts = tool.Shape == ToolShape.Drill ? 1 : 12;
@@ -219,13 +221,14 @@ public sealed class MilledVoid
     {
         double deepest = 0;
         int cells = 0;
+        var parts = WithoutHollows(shape);
         int pieces = move.IsArc ? Math.Max(1, (int)Math.Ceiling((ArcMath.Tessellate(move).Count - 1) * (to - from))) : 1;
         var (last, stood) = (ToolpathTimeline.PointAt(move, from), AxisOf(move, from));
         for (int i = 1; i <= pieces; i++)
         {
             double at = from + (to - from) * i / pieces;
             var (next, axis) = (ToolpathTimeline.PointAt(move, at), AxisOf(move, at));
-            foreach (var part in shape.Count > 1 && shape[0].Bottom > 1e-6 ? shape.Select(s => (IReadOnlyList<Slab>)[s]) : [shape]) // the steps of a holder one by one
+            foreach (var part in parts)
             {
                 var taken = Along(stock, last, next, stood, axis, part, by, remove, smallerBy);
                 (deepest, cells) = (Math.Max(deepest, taken.Depth), cells + taken.Cells);
@@ -233,6 +236,23 @@ public sealed class MilledVoid
             (last, stood) = (next, axis);
         }
         return new Taken(deepest, cells);
+    }
+
+    /// <summary>A shape in parts that have no hollows: the steps of a holder, or of a custom tool, one by one.</summary>
+    private static List<IReadOnlyList<Slab>> WithoutHollows(IReadOnlyList<Slab> shape)
+    {
+        var parts = new List<IReadOnlyList<Slab>>();
+        int first = 0;
+        for (int i = 1; i <= shape.Count; i++)
+        {
+            if (i < shape.Count && Math.Abs(shape[i].RadiusBottom - shape[i - 1].RadiusTop) < 1e-6 && SlopeOf(shape[i]) <= SlopeOf(shape[i - 1]) + 1e-6)
+                continue;
+            parts.Add([.. shape.Skip(first).Take(i - first)]);
+            first = i;
+        }
+        return parts;
+
+        static double SlopeOf(Slab s) => (s.RadiusTop - s.RadiusBottom) / (s.Top - s.Bottom);
     }
 
     private float[] _low = [], _high = [];

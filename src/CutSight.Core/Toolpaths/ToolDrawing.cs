@@ -14,11 +14,12 @@ public sealed record DrawingShape(IReadOnlyList<DrawingPoint> Outline, ToolPart 
 /// <param name="To">The upper right corner.</param>
 public sealed record ToolDrawing(IReadOnlyList<DrawingShape> Shapes, DrawingPoint From, DrawingPoint To)
 {
-    public static ToolDrawing Of(ToolDefinition tool)
+    /// <param name="alone">Of a tool that turns only what stands out of its holder: with the holder a small picture tells nothing.</param>
+    public static ToolDrawing Of(ToolDefinition tool, bool alone = false)
     {
         if (tool.Turning is { } insert)
             return OfTurning(insert);
-        return tool.Shape == ToolShape.Wire ? OfWire(tool) : OfMilling(tool);
+        return tool.Shape == ToolShape.Wire ? OfWire(tool) : OfMilling(tool, alone);
     }
 
     private static ToolDrawing OfTurning(TurningTool tool)
@@ -36,7 +37,7 @@ public sealed record ToolDrawing(IReadOnlyList<DrawingShape> Shapes, DrawingPoin
         return new([shank, .. head.Outline.Count > 2 ? new[] { head } : [], insert], from, to);
     }
 
-    private static ToolDrawing OfMilling(ToolDefinition tool)
+    private static ToolDrawing OfMilling(ToolDefinition tool, bool alone)
     {
         var shapes = new List<DrawingShape>();
         var profile = tool.Profile();
@@ -47,7 +48,7 @@ public sealed record ToolDrawing(IReadOnlyList<DrawingShape> Shapes, DrawingPoin
             if (side.Count > 1)
                 shapes.Add(new([.. side.Select(p => new DrawingPoint(p.Radius, p.Z)), .. side.AsEnumerable().Reverse().Where(p => p.Radius > 0).Select(p => new DrawingPoint(-p.Radius, p.Z))], part));
         }
-        if (tool.Holder is { } holder)
+        if (!alone && tool.HeldBy is { } holder)
         {
             double widest = Math.Max(tool.Diameter / 2, holder.Steps.Max(s => Math.Max(s.Diameter, s.UpperDiameter)) / 2);
             return new(shapes, new(-widest, 0), new(widest, tool.EffectiveStickOut + holder.Length));

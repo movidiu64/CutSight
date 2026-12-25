@@ -22,6 +22,13 @@ a new major version may need changes on your side, minor versions add features, 
   - Told as mistakes: a part that is cut off before the second chuck holds it, or taken away uncut while the main chuck holds it; two chucks on one part with only one spindle turning; M143 while G14 is on.
   - Not simulated: a second turret, and the next part that the main spindle cuts meanwhile.
   - Two new samples: [Haas](samples/turn-two-spindles-haas.nc) and [Fanuc](samples/turn-two-spindles-fanuc.nc).
+- **Custom tools from a STEP model**: in **Tools**, choose **Custom** and give the STEP or STL file of a T-slot cutter, a dovetail, a lollipop, a step drill or a form cutter. Its axis, tip, outline, flutes, shank and holder are found, however the model lies; grooves that run out on a neck or on the shank do not count as cutting there. What could not be told is said, and flute length, stick-out and the end with the tip can be corrected.
+  - The tool cuts under material too, upright, in tilted planes, on a rotary table and driven on a lathe, and what it leaves can be measured. A shank thicker than its cutter does not cut: where it touches the material, a message tells it.
+  - The shape is one line, in the program and under **Your tools**: `(CUTSIGHT T5 FORM D25 L8 D12 L20 D12/16 L2 D16 L50 FL8 SO60)`, a diameter and a length for each step from the tip up. The file is not needed any more.
+  - A new sample, [a T-slot and a dovetail](samples/mill-t-slot-dovetail.nc), with `samples/t-slot-cutter.step` to try it.
+
+### Fixed
+- When a program was changed between millimetres and inches, `SH` and the second diameter of a cone in a `HOLDER` of a CUTSIGHT comment kept their old numbers.
 
 ## [0.8.0] - 2026-12-25
 

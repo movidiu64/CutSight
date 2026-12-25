@@ -622,11 +622,7 @@ public sealed partial class Heightmap
         {
             // How deep a rapid goes into material is measured with the tool a hair thinner, so a
             // rapid that only grazes a finished wall (rounding in the program) is not a collision.
-            var thinner = new ToolProfile(tool with
-            {
-                Diameter = tool.Diameter - 2 * RapidSideTolerance,
-                CornerRadius = Math.Max(0, tool.CornerRadius - RapidSideTolerance),
-            });
+            var thinner = new ToolProfile(tool.Thinner(RapidSideTolerance));
             var probe = CutPath(move, thinner, operation, fraction);
             var full = CutPath(move, profile, operation, fraction);
             return new CutResult(probe.Deepest, Math.Max(probe.Shank, full.Shank), Math.Max(probe.Holder, full.Holder));
@@ -834,8 +830,11 @@ public sealed partial class Heightmap
         double dxy = Math.Sqrt((b.X - a.X) * (b.X - a.X) + (b.Y - a.Y) * (b.Y - a.Y));
         if (Math.Min(a.Z, b.Z) >= Top && !tool.IsWire)
             return default; // above the stock: nothing to touch
+        bool under = tool.Form is { CutsUnder: true };
+        if (dxy < 1e-9 && under)
+            return CutLevelUnder(a.X, a.Y, b.X, b.Y, Math.Min(a.Z, b.Z), dz, tool, operation);
         if (dxy < 1e-9 || dz < 1e-9)
-            return CutLevel(a.X, a.Y, b.X, b.Y, Math.Min(a.Z, b.Z), tool, operation);
+            return under ? CutLevelUnder(a.X, a.Y, b.X, b.Y, Math.Min(a.Z, b.Z), 0, tool, operation) : CutLevel(a.X, a.Y, b.X, b.Y, Math.Min(a.Z, b.Z), tool, operation);
 
         int steps = (int)Math.Clamp(Math.Ceiling(dz / (Cell * 0.5)), 1, 20_000);
         var result = default(CutResult);
@@ -843,7 +842,8 @@ public sealed partial class Heightmap
         for (int k = 1; k <= steps; k++)
         {
             var to = Vec3.Lerp(a, b, (double)k / steps);
-            result = result.Max(CutLevel(from.X, from.Y, to.X, to.Y, Math.Min(from.Z, to.Z), tool, operation));
+            result = result.Max(under ? CutLevelUnder(from.X, from.Y, to.X, to.Y, Math.Min(from.Z, to.Z), dz / steps, tool, operation)
+                : CutLevel(from.X, from.Y, to.X, to.Y, Math.Min(from.Z, to.Z), tool, operation));
             from = to;
         }
         return result;
@@ -892,6 +892,8 @@ public sealed partial class Heightmap
         double shankLevel = z + tool.FluteLength;
         double r = tool.Radius;
         double shank = tool.ShankRadius > r + 1e-6 ? Above(ax, ay, bx, by, tool.ShankRadius, shankLevel) : 0;
+        foreach (var (radius, bottom) in tool.Shank)
+            shank = Math.Max(shank, Above(ax, ay, bx, by, radius, z + bottom));
         double shank2 = (tool.ShankRadius + 1e-6) * (tool.ShankRadius + 1e-6);
         int i0 = Math.Max(0, (int)Math.Floor((Math.Min(ax, bx) - r - Stock.Min.X) / Cell));
         int i1 = Math.Min(Nx - 1, (int)Math.Floor((Math.Max(ax, bx) + r - Stock.Min.X) / Cell));

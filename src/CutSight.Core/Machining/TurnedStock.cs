@@ -234,10 +234,13 @@ public sealed class TurnedStock
     /// </summary>
     internal static IReadOnlyList<(IReadOnlyList<TurnPoint> Shape, ToolPart Part)> PartsOf(ToolDefinition tool)
     {
-        var parts = new List<(IReadOnlyList<TurnPoint> Shape, ToolPart Part)> { (ShapeOf(tool), ToolPart.Cutter) };
+        var parts = CuttersOf(tool).Select(shape => (Shape: shape, Part: ToolPart.Cutter)).ToList();
         if (tool.Turning is not { } insert)
         {
             double way = tool.Backward ? -1 : 1;
+            // A shank that is thicker than what cuts has no room in the hole.
+            if (tool.Form is { } form)
+                parts.AddRange(form.Between(tool.EffectiveFluteLength, tool.EffectiveStickOut).Where(s => Math.Max(s.RadiusBottom, s.RadiusTop) > tool.Diameter / 2 + 0.02).Select(s => (Outline(s, tool.Backward), ToolPart.Shank)));
             parts.AddRange(tool.HolderCylinders.Select(h =>
                 ((IReadOnlyList<TurnPoint>)[new(way * h.Bottom, -h.Radius), new(way * (h.Bottom + 30), -h.Radius), new(way * (h.Bottom + 30), h.Radius), new(way * h.Bottom, h.Radius)], ToolPart.Holder)));
             return parts;
@@ -253,6 +256,17 @@ public sealed class TurnedStock
         return parts;
     }
 
+    /// <summary>What cuts, in shapes without hollows: a way is swept with the smallest one round both its ends, which would fill the steps of a step drill.</summary>
+    internal static IReadOnlyList<IReadOnlyList<TurnPoint>> CuttersOf(ToolDefinition tool) => tool.Form is not { } form ? [ShapeOf(tool)]
+        : [.. form.Profile(tool.EffectiveFluteLength, tool.EffectiveStickOut).Slabs.Where(s => s.Bottom < tool.EffectiveStickOut - 1e-6 && Math.Max(s.RadiusBottom, s.RadiusTop) > 1e-3).Select(s => Outline(s, tool.Backward))];
+
+    /// <summary>A piece of a tool that turns, from its side.</summary>
+    private static IReadOnlyList<TurnPoint> Outline(FormSlab s, bool backward)
+    {
+        double way = backward ? -1 : 1;
+        return [new(way * s.Bottom, -s.RadiusBottom), new(way * s.Top, -s.RadiusTop), new(way * s.Top, s.RadiusTop), new(way * s.Bottom, s.RadiusBottom)];
+    }
+
     /// <summary>What a tool covers in the plane of the moves, about its programmed point; null for one that cannot be shown.</summary>
     public static IReadOnlyList<TurnPoint> ShapeOf(ToolDefinition tool)
     {
@@ -266,6 +280,8 @@ public sealed class TurnedStock
                 half.Add(new(0, 0));
                 half.Add(new(Math.Min(r / Math.Tan(tool.EffectivePointAngle / 2 * Math.PI / 180), length), r));
                 break;
+            case ToolShape.Form:
+                return Half([.. tool.Form!.Between(0, length).SelectMany(s => new TurnPoint[] { new(s.Bottom, s.RadiusBottom), new(s.Top, s.RadiusTop) }).Select(p => tool.Backward ? p with { Z = -p.Z } : p)]);
             case ToolShape.Ball:
                 for (int i = 0; i <= 12; i++)
                     half.Add(new(r * (1 - Math.Cos(i * Math.PI / 24)), r * Math.Sin(i * Math.PI / 24)));
@@ -277,7 +293,9 @@ public sealed class TurnedStock
         half.Add(new(length, r));
         if (tool.Backward)
             half = [.. half.Select(p => p with { Z = -p.Z })];
-        return [.. half, .. half.AsEnumerable().Reverse().Where(p => p.R > 0).Select(p => p with { R = -p.R })];
+        return Half(half);
+
+        static IReadOnlyList<TurnPoint> Half(IReadOnlyList<TurnPoint> half) => [.. half, .. half.Reverse().Where(p => p.R > 0).Select(p => p with { R = -p.R })];
     }
 
     /// <summary>The convex shape round one that moved from one place to another.</summary>
