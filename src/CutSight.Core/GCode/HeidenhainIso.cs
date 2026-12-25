@@ -38,6 +38,9 @@ public sealed record HeidenhainSetup(
     /// <summary>M140 MB: the way back along the tool axis (in the program's units; null for MB MAX), and whether it is at feed.</summary>
     public IReadOnlyDictionary<int, (double? Length, bool AtFeed)> Retracts { get; init; } = new Dictionary<int, (double? Length, bool AtFeed)>();
 
+    /// <summary>M120 LA: how many blocks the compensation looks ahead.</summary>
+    internal IReadOnlyDictionary<int, int> LookAheads { get; init; } = new Dictionary<int, int>();
+
     /// <summary>What else the lines of a Klartext program say; null in ISO.</summary>
     internal KlartextNotes? Klartext { get; init; }
 
@@ -116,6 +119,8 @@ public static class HeidenhainIsoReader
     /// <summary>The words that belong to an M function, not to the block: M103 F20, M118 X1 Y1 B5, M120 LA10, M128 F1000, M197 DL2.</summary>
     private static readonly Regex OwnWords = new(@"(?<![A-Z])(M\s*(?:103|118|120|128|197))(?!\d)((?:\s*(?:LA|DL|F|(?<=M\s*118.*)[XYZABCUVW])\s*[+-]?[\d.]+)+)", Options);
 
+    private static readonly Regex LookAheadWord = new(@"(?<![A-Z])M\s*120\s*LA\s*\+?(\d+)", Options);
+
     public static HeidenhainSetup Read(string[] lines)
     {
         var parameters = new Dictionary<int, IReadOnlyDictionary<int, double>>();
@@ -125,6 +130,7 @@ public static class HeidenhainIsoReader
         var contours = new Dictionary<int, ContourChoice>();
         var planes = new Dictionary<int, PlaneFunction>();
         var retracts = new Dictionary<int, (double? Length, bool AtFeed)>();
+        var lookAheads = new Dictionary<int, int>();
         Vec3? min = null, max = null;
         var c = CultureInfo.InvariantCulture;
 
@@ -271,6 +277,8 @@ public static class HeidenhainIsoReader
                     continue;
                 }
 
+                if (LookAheadWord.Match(code) is { Success: true } ahead)
+                    lookAheads[i] = Math.Min(99, int.Parse(ahead.Groups[1].Value, c));
                 code = OwnWords.Replace(code, "$1");
                 var retract = Retract.Match(code);
                 if (retract.Success)
@@ -321,7 +329,7 @@ public static class HeidenhainIsoReader
             }
         }
 
-        return new HeidenhainSetup(parameters, min, max) { Labels = labels, Contours = contours, Planes = planes, Retracts = retracts, NotSimulated = notSimulated, ParameterReferences = parameterReferences };
+        return new HeidenhainSetup(parameters, min, max) { Labels = labels, Contours = contours, Planes = planes, Retracts = retracts, LookAheads = lookAheads, NotSimulated = notSimulated, ParameterReferences = parameterReferences };
     }
 
     /// <summary>An FN operand: a number or ±Q n.</summary>

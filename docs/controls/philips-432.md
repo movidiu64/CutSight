@@ -36,7 +36,7 @@ programs sometimes have them.
 | G66 / G67 | Tool length in the − / + direction of the tool axis (p. 6-5) | Not simulated (− assumed) | ❌ |
 | G70 / G71 | Inch / metric (p. 9-1) | Simulated | ✅ |
 | G72 / G73 | Mirror image (X-1 Y-1 Z-1) and scaling (A4=) about the program datum, off / on; later datum shifts are mirrored and scaled too (p. 9-13 – 9-18). Machine constants choose factor or percentage, and whether the tool axis is scaled | Simulated; A4= from 10 on is read as a percentage, the tool axis is not scaled | ⚠️ |
-| G74 | Rapid to a position related to the reference point R (p. 5-3) | Not simulated | ❌ |
+| G74 | Rapid to a position related to the reference point R, the datums left out for this block (p. 5-3) | Z as a move home, X / Y left out, with a message | ⚠️ |
 | G77 | Cycle on a circle: centre, R, I first angle, J how many, K last angle; counter-clockwise (p. 8-13); pockets turned from the radius by B1= (p. 8-28) | Simulated | ✅ |
 | G78 | Names a point P1–P255; G0, G1 and G79 take up to 10 of them in a block, G2, G3, G77, G92, G93 one (p. 3-17) | Simulated | ✅ |
 | G79 | Runs the last cycle at X Y; the tool axis word (Z) is the surface; G40 automatic; afterwards a move in the plane alone goes to that Z too (p. 8-6 – 8-7) | Simulated, including the move onto the surface after it | ✅ |

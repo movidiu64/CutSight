@@ -170,8 +170,29 @@ public class RotaryTableTests
         At(0, -20, 0, Feeds(path)[^1].End);
     }
 
+    [Theory]
+    [InlineData("G0 A90.\nG92 A0.\nG0 A0.", 0, -20, 0)]                 // where the table is gets the angle 0
+    [InlineData("G0 A90.\nG92 A0.\nG0 A90.", 0, 0, -20)]                // so 90 further on is 180
+    [InlineData("G0 A90.\nG92 A0.\nG92 A90.\nG0 A0.", 0, 0, 20)]        // and back
+    [InlineData("G52 A90.\nG0 A0.", 0, -20, 0)]
+    [InlineData("G52 A90.\nG0 A90.\nG52 A0.\nG0 A90.", 0, -20, 0)]
+    [InlineData("G52 A90.\nG52 X0 Y0 Z0\nG0 A0.", 0, -20, 0)]           // the other axes do not end it
+    [InlineData("G52 A90.\nG0 A0.\nG92 A0.\nG0 A90.", 0, 0, -20)]       // G92 takes the place of the G52
+    [InlineData("G52 A90.\nG0 A0.\nG92 A0.\nG52 A0.\nG0 A0.", 0, -20, 0)]
+    [InlineData("G52 A30.\nG10 L2 P2 X0 Y0 Z0 A60.\nG55\nG0 A0.", 0, -20, 0)] // added to every work offset
+    public void The_zero_of_A_is_shifted(string program, double x, double y, double z)
+    {
+        var path = Run(program + "\nG0 Z25.\nG1 Z20. F100");
+        NoWarnings(path);
+        At(x, y, z, Feeds(path)[^1].End);
+    }
+
     [Fact]
-    public void A_shift_of_A_is_told() => Tells(Run("G92 A0.\nG0 A90.\nG1 Z20. F100"), DiagnosticSeverity.Warning, "A with G52 or G92 is not simulated");
+    public void On_Fanuc_G92_1_takes_the_shifts_of_A_off()
+    {
+        var path = Run("G0 A90.\nG92 A0.\nG92.1 X0 Y0 Z0 A0.\nG0 A90.\nG0 Z25.\nG1 Z20. F100", Dialect.Fanuc);
+        At(0, -20, 0, Feeds(path)[^1].End);
+    }
 
     [Fact]
     public void Compensation_is_worked_out_before_the_table_turns()

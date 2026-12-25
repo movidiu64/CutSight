@@ -816,6 +816,16 @@ public sealed partial class Interpreter
     private void OpenContour(ContourCycle cycle, ContourData data, int line, State s)
     {
         var (label, curves, side) = cycle.Contours[0];
+        // Cycle 270 (10/2017, 7.11): its own side, and how the tool comes to the contour and leaves it.
+        int approach = s.HhTrainData ? (int)Math.Round(CycleValue(s, 390, 0)) : 0;
+        if (s.HhTrainData)
+        {
+            side = (int)Math.Round(CycleValue(s, 391, 0)) switch { 1 => CutterCompensation.Left, 2 => CutterCompensation.Right, _ => CutterCompensation.Off };
+            if (side != CutterCompensation.Off && s.Transform.PlaneDeterminant(Plane.XY) < 0)
+                side = side == CutterCompensation.Left ? CutterCompensation.Right : CutterCompensation.Left;
+        }
+        if (s.HhCycleGiven.Contains(18) && Math.Abs(CycleValue(s, 18, 0)) > 0.5)
+            s.Warning(line, "G125: only what the coarse roughing tool Q18 left would be milled; the whole contour is drawn.");
         if (side == CutterCompensation.Off)
             s.Info(line, $"G125: contour LBL {label} has no radius compensation; the tool centre runs on it.");
         // The path is worked out left of the contour.
@@ -838,7 +848,9 @@ public sealed partial class Interpreter
             s.Error(line, "G125: Q10 (plunging depth) gives too many passes; nothing is machined.");
             return;
         }
-        s.InfoOnce("hh-sl25", line, way == 0
+        s.InfoOnce("hh-sl25", line, approach is >= 1 and <= 3
+            ? "G125 (contour train): the tool comes to the contour and leaves it as G270 says (Q390 – Q394). Q15 gives climb (+1) or up-cut milling (−1), whatever way the contour is written."
+            : way == 0
             ? "G125 (contour train): the tool goes straight down at the beginning of the contour and up at its end, to and fro from depth to depth (Q15=0)."
             : side == CutterCompensation.Off ? "G125 (contour train): the tool goes straight down at the beginning of the contour and up at its end."
             : "G125 (contour train): the tool goes straight down at the beginning of the contour and up at its end. Q15 gives climb (+1) or up-cut milling (−1), whatever way the contour is written.");
@@ -849,9 +861,25 @@ public sealed partial class Interpreter
             bool forward = way >= 0;
             double above = data.Surface;
             bool down = false;
-            foreach (double z in data.Levels(data.Surface, data.Bottom))
+            var depths = data.Levels(data.Surface, data.Bottom).ToList();
+            for (int i = 0; i < depths.Count; i++)
             {
-                var pass = forward ? piece : Backwards(piece);
+                double z = depths[i];
+                var pass = new List<PlaneCurve>(forward ? piece : Backwards(piece));
+                double scale = Math.Abs(CornerScale(s));
+                double extended = s.HhCycleGiven.Contains(448) ? Math.Max(0, CycleLength(s, 448)) * scale : 0;
+                if (extended > 0)
+                {
+                    pass.Insert(0, PlaneCurve.Line(pass[0].Start - pass[0].Direction(0) * extended, pass[0].Start));
+                    pass.Add(PlaneCurve.Line(pass[^1].End, pass[^1].End + pass[^1].Direction(1) * extended));
+                }
+                // To and fro, the tool goes down where it is at the ends of the contour, without leaving it.
+                bool comes = way != 0 || i == 0, leaves = way != 0 || i == depths.Count - 1;
+                var (arrival, departure) = Leads(approach, pass, forward ? 1 : -1, scale, s);
+                if (comes && arrival is not null)
+                    pass.Insert(0, arrival);
+                if (leaves && departure is not null)
+                    pass.Add(departure);
                 if (!down || Point2.Distance(path.At, pass[0].Start) > 1e-6)
                 {
                     path.RapidTo(data.Clear);
@@ -869,5 +897,32 @@ public sealed partial class Interpreter
             path.RapidTo(data.Clear);
         }
         path.Finish();
+    }
+
+    /// <summary>
+    /// Q390 of cycle 270: 1 on an arc of radius Q392 through the angle Q393, 2 straight on and 3 at right angles, both by Q394; from and to
+    /// the side the tool is on (<paramref name="free"/> +1 left of the way, −1 right).
+    /// </summary>
+    private static (PlaneCurve? Arrival, PlaneCurve? Departure) Leads(int approach, List<PlaneCurve> pass, int free, double scale, State s)
+    {
+        Point2 first = pass[0].Start, last = pass[^1].End, into = pass[0].Direction(0), outOf = pass[^1].Direction(1);
+        double length = Math.Abs(CycleLength(s, 394)) * scale, radius = Math.Abs(CycleLength(s, 392)) * scale, angle = Math.Abs(CycleValue(s, 393, 0)) * Math.PI / 180;
+        PlaneCurve? Turn(Point2 at, Point2 along, int direction)
+        {
+            if (radius < 1e-6 || angle < 1e-6)
+                return null;
+            var centre = at + along.Left() * (free * radius);
+            double turn = Math.Min(angle, 2 * Math.PI - 1e-3) * free * direction, cos = Math.Cos(turn), sin = Math.Sin(turn);
+            var arm = at - centre;
+            var far = centre + new Point2(arm.X * cos - arm.Y * sin, arm.X * sin + arm.Y * cos);
+            return direction < 0 ? PlaneCurve.Arc(far, at, centre, free > 0) : PlaneCurve.Arc(at, far, centre, free > 0);
+        }
+        return approach switch
+        {
+            1 => (Turn(first, into, -1), Turn(last, outOf, 1)),
+            2 when length > 1e-6 => (PlaneCurve.Line(first - into * length, first), PlaneCurve.Line(last, last + outOf * length)),
+            3 when length > 1e-6 => (PlaneCurve.Line(first + into.Left() * (free * length), first), PlaneCurve.Line(last, last + outOf.Left() * (free * length))),
+            _ => (null, null),
+        };
     }
 }

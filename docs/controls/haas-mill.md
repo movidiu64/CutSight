@@ -74,7 +74,7 @@ row does not exist on the control: it is an error in the program, and its block 
 | Direction of A | The right hand with its thumb along X+: the fingers show where the tool goes for a positive A, and the table turns the other way (Rotary Tables Operator's Manual, 2.6, p. 9–10). So A90. brings the front of the part (−Y) up. The same page says that the movement of the table can be another one, depending on the equipment | As the manual; `REVERSED` in the comment turns it round | ✅ |
 | F with A | The feed is that of the tool on the part, reckoned with the diameter of Setting 34; with G93 the time of the move | The real distance from the axis is taken, not Setting 34, with a message; G93 exactly | ⚠️ |
 | G10 L2 / L20 with A | Zero of A in a work offset | Simulated: the difference to the A of G54 counts | 🔸 |
-| G52 / G92 with A | Shift of the zero of A | Not simulated, with a message | ❌ |
+| G52 / G92 with A | Shift of the zero of A for all work offsets; G92 gives the table's place the angle A and ends a G52 A (2025 manual p. 358, 385) | Simulated | ✅ |
 | M10 / M11 | Brake of the table on / off | Accepted | 🔸 |
 | B, C | A second or another rotary axis | Not simulated, with a message | ❌ |
 

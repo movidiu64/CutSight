@@ -1634,6 +1634,8 @@ public sealed partial class Interpreter
         else if (gCodes.Contains(921))
         {
             s.G92Shift = Vec3.Zero;
+            if (s.Rotary is { } table)
+                table.G92Shift = 0;
             s.UpdateShift();
             hasAxes = cycleBlock = false;
         }
@@ -2107,8 +2109,16 @@ public sealed partial class Interpreter
             s.FeedMode = FeedPerMinute;
         if (mCodes.Remove(103))
             s.InfoOnce("hh-m103", line, "M103 (slower feed down into the part): the path is the same; the feed down is drawn, and its time counted, as programmed.");
-        if (mCodes.Remove(97) | mCodes.Remove(98))
-            s.InfoOnce("hh-m97", line, "M97 / M98 (small contour steps, open corners) are not simulated: the contour is shown as programmed.");
+        // M97 / M98: how the tool goes round the corner at the end of this block (9/2016 manual, p. 396–397).
+        if (mCodes.Remove(97))
+            s.HhCorner = (line, CompensationCorner.Meet);
+        if (mCodes.Remove(98))
+        {
+            s.HhCorner = (line, CompensationCorner.Open);
+            s.WarnOnce("hh-m98", line, "M98 (open corner): the tool goes on to beside the end of this block and straight from there to the end of the next one, without the offset at its start. The manual shows this only in a picture.");
+        }
+        if (mCodes.Remove(120))
+            s.HhLookAhead = _heidenhain!.LookAheads.GetValueOrDefault(line);
 
         // G05 / G15: an arc (polar for G15) turning the way the last one did.
         if (s.Motion is MotionCw or MotionCcw)
@@ -2231,6 +2241,8 @@ public sealed partial class Interpreter
             gCodes.Remove(g);
             if (g == 2470)
                 s.InfoOnce("hh-g247", line, "G247 (datum preset): the preset table is on the machine; the program is drawn from its own datum.");
+            else if (g == 2700)
+                s.HhTrainData = true; // not a cycle of its own: data for G125
             else if (g is 2200 or 2210)
                 s.HhPattern = (g / 10, line); // not a cycle of its own: it repeats the one before it
             else
@@ -2317,13 +2329,23 @@ public sealed partial class Interpreter
         }
         if (HeidenhainMill(cycle, line, s))
             return;
+        if (cycle is 232 or 233)
+        {
+            HeidenhainFace(cycle, line, s);
+            return;
+        }
+        if (cycle == 204)
+        {
+            HeidenhainBackBore(line, s);
+            return;
+        }
 
-        // Plunge-type cycles: 200 drilling, 203 universal drilling, 205 universal pecking (pecks
-        // Q202); 201 reaming, 202 boring, 240 centring (one plunge); 206 / 207 tapping (out at feed).
+        // Plunge-type cycles: 200 drilling (pecks Q202); 201 reaming, 202 boring, 240 centring (one plunge);
+        // 206 / 207 tapping (out at feed); 203, 205 and 241 have moves of their own.
         int fanuc = cycle switch
         {
-            200 or 203 or 205 => Q(202) > 0 && Q(202) < Math.Abs(Q(201)) - 1e-9 ? 830 : 810,
-            201 or 202 or 240 => 810,
+            200 => Q(202) > 0 && Q(202) < Math.Abs(Q(201)) - 1e-9 ? 830 : 810,
+            201 or 202 or 203 or 205 or 240 or 241 => 810,
             206 or 207 or 209 => 840,
             _ => 0,
         };
@@ -2337,9 +2359,12 @@ public sealed partial class Interpreter
         double surface = Q(203), depth = Q(201);
         if (cycle == 240 && s.Q.TryGetValue(343, out double byDiameter) && byDiameter == 1)
         {
-            // Q343 = 1: the depth from the countersink diameter Q344 (a 90° point is taken).
-            depth = -Math.Abs(Q(344)) / 2;
-            s.InfoOnce("hh-240", line, "G240 with Q343=1: the depth is worked out for a 90° point angle (the tool's angle is not known).");
+            // Q343 = 1: the depth from the countersink diameter Q344 and the point of the tool, 90° when that is not known.
+            double? point = CurrentTool(s) is { Shape: ToolShape.Drill } drill ? drill.EffectivePointAngle : null;
+            depth = -Math.Abs(Q(344)) / 2 / Math.Tan((point ?? 90) * Math.PI / 360);
+            s.InfoOnce("hh-240", line, point is double known
+                ? (LocalText)$"G240 with Q343=1: the depth is worked out for the {known:0.#}° point of the tool."
+                : "G240 with Q343=1: the depth is worked out for a 90° point angle (the tool's angle is not known).");
         }
         if (depth > 0)
         {
@@ -2349,6 +2374,12 @@ public sealed partial class Interpreter
         if (Math.Abs(depth) < 1e-12)
         {
             s.WarnOnce($"hh-zero-{line}", line, $"Cycle G{cycle}: depth 0, nothing to drill.");
+            return;
+        }
+        depth -= PointBelowDepth(cycle, line, s);
+        if (cycle is 203 or 205 or 241)
+        {
+            HeidenhainDeepHole(cycle, surface, depth, line, s);
             return;
         }
 
@@ -4111,6 +4142,15 @@ public sealed partial class Interpreter
         /// <summary>Philips: the last block with G40; what moves in it leaves the contour where the offsets meet (p. 6-15).</summary>
         public int? PhilipsCancelLine { get; set; }
         public bool PhilipsCorners { get; set; }
+
+        /// <summary>Heidenhain M97 / M98: the block they are in and what they ask for at its end.</summary>
+        public (int Line, CompensationCorner Corner)? HhCorner { get; set; }
+
+        /// <summary>Heidenhain G270: Q390 – Q394 tell how the contour train G125 begins and ends.</summary>
+        public bool HhTrainData { get; set; }
+
+        /// <summary>Heidenhain M120 LA: blocks looked ahead in the compensation, until G40; 0 without it.</summary>
+        public int HhLookAhead { get; set; }
         public int? PhilipsApproach { get; set; }
 
         /// <summary>G43: −1 (stop before the point), G44: +1 (beyond it).</summary>
@@ -4614,6 +4654,10 @@ public sealed partial class Interpreter
             move = Turned(move);
             if (PhilipsCorners && (move.Compensation != CutterCompensation.Off || move.Line == PhilipsCancelLine))
                 move = move with { MeetsAtCorner = true };
+            if (move.Compensation == CutterCompensation.Off)
+                HhLookAhead = 0; // until G40
+            else if (HhLookAhead > 0 || HhCorner?.Line == move.Line)
+                move = move with { LookAhead = HhLookAhead, Corner = HhCorner is { } corner && corner.Line == move.Line ? corner.Corner : CompensationCorner.Round };
             if (Lathe is { Second: { } two } lathe)
                 move = OnItsSide(lathe, two, move);
             Moves.Add(Tilt is null ? move : move with { Tilt = Tilt });

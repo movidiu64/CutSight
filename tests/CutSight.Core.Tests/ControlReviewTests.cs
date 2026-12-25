@@ -244,8 +244,10 @@ public class ControlReviewTests
         // tool length, G25 / G26 the feed override: no tapping cycle, macro call or unknown code.
         var tp = RunPhilips("G0 X0 Y0 Z50.", "G25", "G66", "G74 X0 Y0 Z0", "G0 X10.", "G67");
         Assert.DoesNotContain(tp.Diagnostics, d => d.Message.Contains("Unknown"));
-        Assert.DoesNotContain(tp.Moves, m => m.Line == 8);
         Assert.Contains(tp.Diagnostics, d => d.Line == 8 && d.Message.Contains("G74"));
+        // Z related to the reference point: up and clear of the part, not to Z0 of the program.
+        var home = Assert.Single(tp.Moves, m => m.Line == 8);
+        Assert.True(home.IsRapid && home.End.Z > 50 && home.End.X == home.Start.X);
         Assert.Equal(10, tp.Moves.Last(m => m.Line == 9).End.X, 6);
     }
 
