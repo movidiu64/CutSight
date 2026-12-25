@@ -26,6 +26,7 @@ public sealed class StockProbe
     private readonly List<Sweep> _sweeps = new();
     private readonly List<LeaningSweep> _leaning = new();
     private readonly List<TiltedCut> _tilted = new();
+    private readonly List<FormCut> _forms = new();
     private readonly double _smallestRadius = double.MaxValue;
 
     /// <param name="map">The heightmap of the same cut, used to search.</param>
@@ -57,7 +58,12 @@ public sealed class StockProbe
             var previous = move.Start;
             foreach (var point in Heightmap.Polyline(move, fraction))
             {
-                if (move.Frame is { } frame)
+                if (profile.Form is { } form && (move.Frame is not null || form.CutsUnder))
+                {
+                    if (move.Frame is not null || Math.Min(previous.Z, point.Z) < _stock.Max.Z)
+                        _forms.Add(new FormCut(previous, point, move.Frame, form, _stock));
+                }
+                else if (move.Frame is { } frame)
                 {
                     if (TiltedSweep.Cutter(previous, point, frame, profile).Over(_stock) is { } area)
                         _tilted.Add(new TiltedCut(previous, point, frame, profile, area));
@@ -108,8 +114,8 @@ public sealed class StockProbe
         return bottom;
     }
 
-    /// <summary>Whether something cut under material: a leaning wire or a tilted tool.</summary>
-    private bool CutsUnder => _leaning.Count > 0 || _tilted.Count > 0;
+    /// <summary>Whether something cut under material: a leaning wire, a tilted tool or a custom shape.</summary>
+    private bool CutsUnder => _leaning.Count > 0 || _tilted.Count > 0 || _forms.Count > 0;
 
     /// <summary>How low the upright tools cut at a point.</summary>
     private double CutTo(double x, double y)
@@ -134,6 +140,11 @@ public sealed class StockProbe
             if (sweep.Cuts(p))
                 return false;
         }
+        foreach (var sweep in _forms)
+        {
+            if (sweep.Cuts(p))
+                return false;
+        }
         return !_map.PiecesOut || !IsOut(p);
     }
 
@@ -148,12 +159,13 @@ public sealed class StockProbe
         var sweeps = _sweeps.Where(s => s.Near(p.X, p.Y, reach)).ToList();
         var leaning = _leaning.Where(s => s.Near(p.X, p.Y, reach)).ToList();
         var tilted = _tilted.Where(s => s.Near(p.X, p.Y, reach)).ToList();
+        var forms = _forms.Where(s => s.Near(p.X, p.Y, reach)).ToList();
         bool Cut(double x, double y)
         {
             double h = _stock.Max.Z;
             foreach (var sweep in sweeps)
                 h = Math.Min(h, sweep.LowestAt(x, y, h));
-            return p.Z >= h || leaning.Any(s => s.Cuts(x, y, p.Z)) || tilted.Any(s => s.Cuts(new Vec3(x, y, p.Z)));
+            return p.Z >= h || leaning.Any(s => s.Cuts(x, y, p.Z)) || tilted.Any(s => s.Cuts(new Vec3(x, y, p.Z))) || forms.Any(s => s.Cuts(new Vec3(x, y, p.Z)));
         }
 
         int ci = (int)Math.Floor((p.X - _stock.Min.X) / _map.Cell), cj = (int)Math.Floor((p.Y - _stock.Min.Y) / _map.Cell);
@@ -343,6 +355,48 @@ public sealed class StockProbe
                 return false;
             var q = frame.ToPlane(p);
             return q.Z >= _inPlane.LowestAt(q.X, q.Y, double.MaxValue);
+        }
+    }
+
+    /// <summary>One straight piece of the way of a custom shape, upright or tilted.</summary>
+    private readonly struct FormCut
+    {
+        private readonly PlaneFrame? _frame;
+        private readonly FormProfile _form;
+        private readonly Vec3 _a, _way;
+        private readonly double _minX, _minY, _maxX, _maxY;
+
+        public FormCut(Vec3 a, Vec3 b, PlaneFrame? frame, FormProfile form, StockBox stock)
+        {
+            (_frame, _form) = (frame, form);
+            (_minX, _minY, _maxX, _maxY) = (Math.Min(a.X, b.X) - form.Radius, Math.Min(a.Y, b.Y) - form.Radius, Math.Max(a.X, b.X) + form.Radius, Math.Max(a.Y, b.Y) + form.Radius);
+            if (frame is { } tilted)
+            {
+                var area = TiltedSweep.Cylinder(a, b, tilted, form.Radius, 0).Over(stock);
+                (_minX, _minY, _maxX, _maxY) = area is { } s ? (s.MinX, s.MinY, s.MaxX, s.MaxY) : (double.MaxValue, double.MaxValue, double.MinValue, double.MinValue);
+                (a, b) = (tilted.ToPlane(a), tilted.ToPlane(b));
+            }
+            (_a, _way) = (a, b - a);
+        }
+
+        public bool Near(double x, double y, double distance) =>
+            x >= _minX - distance && x <= _maxX + distance && y >= _minY - distance && y <= _maxY + distance;
+
+        /// <summary>Whether the tool goes over a point: seen from the tool, the point goes along a straight line.</summary>
+        public bool Cuts(Vec3 p)
+        {
+            if (!Near(p.X, p.Y, 0))
+                return false;
+            var q = (_frame is { } frame ? frame.ToPlane(p) : p) - _a;
+            bool stays = _way.Length < 1e-9;
+            foreach (var slab in _form.Slabs)
+            {
+                double from = 0, to = 1;
+                if (stays ? q.Z >= slab.Bottom && q.Z <= slab.Top && FormProfile.RadiusAlong(slab, q.Z, 0).At is var r && q.X * q.X + q.Y * q.Y <= r * r
+                    : FormProfile.Meets(slab, q.X, q.Y, q.Z, -_way.X, -_way.Y, -_way.Z, ref from, ref to))
+                    return true;
+            }
+            return false;
         }
     }
 

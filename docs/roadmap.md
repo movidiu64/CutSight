@@ -35,6 +35,7 @@ Order: 3-axis milling first, then wire EDM in 2 and 4 axes, then turning. Small 
 - ✅ Tool and holder models (flat, ball, bull nose, drill; shank and a generic holder as a revolved profile), animated along the path.
 - ✅ Playback: play/pause, speed, step by move, slider over the whole program, follow in the editor.
 - ✅ Tool table editor for diameter, flute length and stick-out. Holders by their standards ([sizes](holders.md)) or with their own steps (`D32 L50 D50/63 L30`), and a shank of its own thickness.
+- ✅ Custom tools from a STEP or STL model: the outline round the axis, with flutes, shank and holder; they cut under material too (T-slot, dovetail, lollipop). Not for lathe inserts, which do not turn.
 - Programmed vs. compensated path, colouring by tool/operation/feed.
 
 ## F3 – Material removal (3-axis)
@@ -163,6 +164,7 @@ wire leaning with taper in the stock, comparison with an STL part, error / warni
 - ✅ Machines saved by name and templates of known ones (travel of X / Y / Z, spindle, feed, control, guides of the wire, largest diameter of a lathe): a program that does not fit is named with its line.
 - · Travel in 3+2 programs, whose working plane is tilted.
 - ✅ A short list of what was checked for a program (rapids, holder, fixture, spindle, travel): in order, with problems, or not checked and why.
+- ✅ [Programs that crash](../tests/crashes/README.md), each with a safe twin, and crashes made at random: what is not told is the worst fault here.
 - ✅ A warning for a tool without its length (no G43) or with the H of another tool.
 - ✅ Clamps and a vise from a few sizes, without an STL.
 - ✅ Rapid moves of machines whose axes run each at its own speed: G00 is then no straight line.

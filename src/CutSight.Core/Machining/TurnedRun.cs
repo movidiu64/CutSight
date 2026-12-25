@@ -108,9 +108,8 @@ public sealed class TurnedSimulation
                 Current.Mill(move, tool, from, to, index);
             return default;
         }
-        var shape = TurnedStock.ShapeOf(tool);
         double radial = 0, axial = 0;
-        foreach (var part in move.Turning is { IsThread: true } ? Stamps(index, shape, from, to) : Sweeps(move, shape, from, to))
+        foreach (var part in TurnedStock.CuttersOf(tool).SelectMany(shape => move.Turning is { IsThread: true } ? Stamps(index, shape, from, to) : Sweeps(move, shape, from, to)))
         {
             var cut = Current.Cut(part, index, tool.Turning is null);
             (radial, axial) = (Math.Max(radial, cut.Radial), axial + cut.Axial);
@@ -184,16 +183,17 @@ public sealed class TurnedSimulation
             bool checks = !move.NotCutting && !IsBesideAxis(move, tool), turns = tool.Turning is null;
             var parts = TurnedStock.PartsOf(tool);
             var other = checks ? toolpath.OtherRapid(i) : null;
+            var cutters = parts.Where(p => p.Part == ToolPart.Cutter).Select(p => p.Shape).ToList();
             if (checks && move.IsRapid)
             {
-                double depth = Contacts(stock, i, move, parts[0].Shape, ToolPart.Cutter, turns);
+                double depth = cutters.Max(shape => Contacts(stock, i, move, shape, ToolPart.Cutter, turns));
                 if (depth > 0)
                 {
                     Report(i, move, CollisionKind.Rapid, depth);
                     other = null; // the move is wrong anyway
                 }
                 else if (other is not null)
-                    OtherWay(stock, i, move, other, parts[0], turns);
+                    OtherWay(stock, i, move, other, cutters, ToolPart.Cutter, turns);
             }
             if (checks && turns)
                 Behind();
@@ -208,13 +208,13 @@ public sealed class TurnedSimulation
 
             void Behind()
             {
-                foreach (var (shape, part) in parts.Skip(1))
+                foreach (var (shape, part) in parts.Where(p => p.Part != ToolPart.Cutter))
                 {
                     double depth = Contacts(stock, i, move, shape, part, both: true);
                     if (depth > 0)
                         Report(i, move, KindOf(part), depth);
                     else if (other is not null)
-                        OtherWay(stock, i, move, other, (shape, part), both: true);
+                        OtherWay(stock, i, move, other, [shape], part, both: true);
                 }
                 // A shank that nobody described, as it is drawn. Bars are chosen for their hole: a common one tells nothing there.
                 foreach (var (shape, part) in tool.Turning is { } insert && !TurningOutline.IsBar(insert) ? TurnedStock.AssumedPartsOf(tool) : [])
@@ -256,6 +256,7 @@ public sealed class TurnedSimulation
                 }
                 var parts = TurnedStock.PartsOf(tool);
                 var other = move.Slides <= 0 ? toolpath.OtherRapid(index) : null;
+                var hit = new HashSet<ToolPart>();
                 foreach (var (shape, part) in parts)
                 {
                     bool cutter = part == ToolPart.Cutter;
@@ -265,11 +266,11 @@ public sealed class TurnedSimulation
                     if (depth > 0)
                     {
                         Report(index, move, KindOf(part), depth);
-                        other = cutter ? null : other;
+                        hit.Add(part);
                     }
-                    else if (other is not null)
-                        OtherWay(piece, index, move, other, (shape, part), !cutter || tool.Turning is null, from);
                 }
+                foreach (var kind in other is null || hit.Contains(ToolPart.Cutter) ? [] : parts.Where(p => !hit.Contains(p.Part)).GroupBy(p => p.Part))
+                    OtherWay(piece, index, move, other!, [.. kind.Select(p => p.Shape)], kind.Key, kind.Key != ToolPart.Cutter || tool.Turning is null, from);
             }
         }
 
@@ -332,16 +333,16 @@ public sealed class TurnedSimulation
         }
 
         // The way a rapid may take instead of the straight line.
-        void OtherWay(TurnedStock material, int index, Move move, IReadOnlyList<Move> pieces, (IReadOnlyList<TurnPoint> Shape, ToolPart Part) of, bool both, double place = 0)
+        void OtherWay(TurnedStock material, int index, Move move, IReadOnlyList<Move> pieces, IReadOnlyList<IReadOnlyList<TurnPoint>> shapes, ToolPart part, bool both, double place = 0)
         {
             foreach (var piece in pieces)
             {
                 var seen = SecondSidePath.SeenFrom(piece, place, place);
-                double depth = material.Probe(TurnedStock.Sweep(of.Shape, seen.Start, seen.End), MaterialSimulation.CollisionTolerance, both).Depth;
+                double depth = shapes.Max(shape => material.Probe(TurnedStock.Sweep(shape, seen.Start, seen.End), MaterialSimulation.CollisionTolerance, both).Depth);
                 if (depth < MaterialSimulation.CollisionTolerance)
                     continue;
-                Report(index, move, KindOf(of.Part), depth, ifEachAxis: true);
-                contacts.Add(new Contact(index, 0, 1, of.Part, [piece.Start, piece.End]));
+                Report(index, move, KindOf(part), depth, ifEachAxis: true);
+                contacts.Add(new Contact(index, 0, 1, part, [piece.Start, piece.End]));
             }
         }
     }

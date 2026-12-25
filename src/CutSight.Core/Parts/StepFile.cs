@@ -26,11 +26,14 @@ public sealed class StepFile
 
     private static readonly SemaphoreSlim OneAtATime = new(1);
 
-    private StepFile(StlMesh mesh, int bodies, IReadOnlyList<LocalText> problems) => (Mesh, Bodies, Problems) = (mesh, bodies, problems);
+    private StepFile(StlMesh mesh, IReadOnlyList<string> names, IReadOnlyList<LocalText> problems) => (Mesh, Names, Problems) = (mesh, names, problems);
 
     public StlMesh Mesh { get; }
 
-    public int Bodies { get; }
+    public int Bodies => Names.Count;
+
+    /// <summary>What the file calls each body; its number is that of the piece of the mesh. Empty where it has no name.</summary>
+    public IReadOnlyList<string> Names { get; }
 
     /// <summary>What of the file is not in the triangles, or was assumed.</summary>
     public IReadOnlyList<LocalText> Problems { get; }
@@ -173,7 +176,8 @@ public sealed class StepFile
     {
         using var report = JsonDocument.Parse(File.ReadAllText(kept + ".json"));
         var bodies = report.RootElement.GetProperty("bodies").EnumerateArray()
-            .Select(b => (Triangles: b.GetProperty("triangles").GetInt32(), Missing: b.GetProperty("missing").GetInt32(), Closed: b.GetProperty("closed").GetBoolean())).ToList();
+            .Select(b => (Triangles: b.GetProperty("triangles").GetInt32(), Missing: b.GetProperty("missing").GetInt32(), Closed: b.GetProperty("closed").GetBoolean(),
+                Name: b.TryGetProperty("name", out var name) ? name.GetString() ?? "" : "")).ToList();
         var triangles = StlMesh.Load(kept + ".stl").Triangles;
         if (bodies.Sum(b => b.Triangles) != triangles.Count)
             throw new StepException("The converter for STEP files gave an answer that could not be read.");
@@ -193,7 +197,7 @@ public sealed class StepFile
             told.Add($"{open} {open:body|bodies} of the STEP file {open:is|are} not closed: surfaces, not a solid.");
         if (problems.Any(p => p.Kind == "unit"))
             told.Add("The STEP file does not say its unit clearly: its sizes were taken as millimetres.");
-        return new StepFile(new StlMesh(triangles, pieces), bodies.Count, told);
+        return new StepFile(new StlMesh(triangles, pieces), [.. bodies.Select(b => b.Name)], told);
     }
 
     /// <summary>Only the models used last stay.</summary>

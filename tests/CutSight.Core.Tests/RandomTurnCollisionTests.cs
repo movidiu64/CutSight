@@ -11,7 +11,7 @@ namespace CutSight.Core.Tests;
 /// </summary>
 public partial class RandomProgramTests
 {
-    private const int TurnedCrashes = 15;
+    private const int TurnedCrashes = 40;
 
     [Theory]
     [InlineData("fanuc-lathe")]
