@@ -1,4 +1,5 @@
 using System.Globalization;
+using CutSight.Core.Geometry;
 using CutSight.Core.Machining;
 using CutSight.Core.Toolpaths;
 
@@ -10,14 +11,14 @@ namespace CutSight.Core.Tests;
 /// </summary>
 public partial class RandomProgramTests
 {
-    private const int TurnedCrashes = 12;
+    private const int TurnedCrashes = 15;
 
     [Theory]
     [InlineData("fanuc-lathe")]
     [InlineData("haas-lathe")]
     public void Tools_of_a_lathe_hit_what_is_in_their_way(string control)
     {
-        int hits = 0, clear = 0;
+        int hits = 0, clear = 0, elsewhereHits = 0;
         for (int number = 0; number < TurnedCrashes; number++)
         {
             var random = new Random(number * 17 + 3);
@@ -53,6 +54,12 @@ public partial class RandomProgramTests
                     double z = Number(kind == 3 ? -50 : -65, 12), r = kind == 1 ? Number(6, 20) : Number(8, 42);
                     string to = kind == 3 ? F($"Z{z:0.0}") : random.Next(3) switch { 0 => F($"X{2 * r:0.0}"), 1 => F($"Z{z:0.0}"), _ => F($"X{2 * r:0.0} Z{z:0.0}") };
                     moves.Add(random.Next(3) == 0 ? "G0 " + to : F($"G1 {to} F0.2"));
+                    // Out of the way and past the bar, the chuck or the tailstock: clear in a straight line, and often not with each axis at its own speed.
+                    if (kind != 3 && random.Next(3) == 0)
+                    {
+                        moves.Add(F($"G1 X{2 * Number(44, 70):0.0} F0.2"));
+                        moves.Add(F($"G0 X{2 * Number(24, 90):0.0} Z{Number(-60, 40):0.0}"));
+                    }
                 }
                 moves.Add("G0 Z60.");
                 moves.Add("X260.");
@@ -88,8 +95,34 @@ public partial class RandomProgramTests
                     foreach (var (part, kind) in new[] { (ToolPart.Shank, CollisionKind.Shank), (ToolPart.Holder, CollisionKind.Holder) })
                         Compare($"the bar by the {part}", Told(kind), sheet, parts.Skip(1).Where(p => p.Part == part).Select(p => p.Shape), true, 0.2);
                 }
+                // The other way of a rapid: both axes at the same speed until one of them is there. Looked at where the straight one is clear.
+                var (dx, dz) = (move.End.X - move.Start.X, move.End.Z - move.Start.Z);
+                double first = Math.Min(Math.Abs(dx), Math.Abs(dz));
+                var corner = move.Start + new Vec3(Math.Sign(dx) * first, 0, Math.Sign(dz) * first);
+                Move[] corners = move.IsRapid && first > 0.05 && Math.Abs(Math.Abs(dx) - Math.Abs(dz)) > 0.05 ? [move with { End = corner }, move with { Start = corner }] : [];
+                void Other(string what, bool straight, double told, Sheet of, IEnumerable<IReadOnlyList<TurnPoint>> shapes, bool both, double squares)
+                {
+                    if (corners.Length == 0 || straight)
+                        return;
+                    var all = shapes.ToList();
+                    bool deep = corners.Any(c => all.Any(s => of.Meets(c, s, 1.5 * squares, both))), near = corners.Any(c => all.Any(s => of.Meets(c, s, -1.5 * squares, both)));
+                    if (deep && told == 0)
+                        wrong ??= $"line {move.Line + 1}: {what} is hit with each axis at its own speed, and nothing says it";
+                    if (!near && told > 3 * squares)
+                        wrong ??= $"line {move.Line + 1}: {what} is said to be hit {Text(told)} deep with each axis at its own speed, and is clear";
+                    elsewhereHits += deep ? 1 : 0;
+                }
+                double ToldOther(CollisionKind kind) => run.Collisions.Where(c => c.Line == move.Line && c.Kind == kind && c.IfEachAxis).Select(c => c.Depth).DefaultIfEmpty(0).Max();
                 if (move.IsRapid)
+                {
                     Compare("the bar at rapid", Told(CollisionKind.Rapid), sheet, [parts[0].Shape], turns, 0.2);
+                    Other("the bar at rapid", Told(CollisionKind.Rapid) > 0, ToldOther(CollisionKind.Rapid), sheet, [parts[0].Shape], turns, 0.2);
+                    if (Told(CollisionKind.Rapid) == 0)
+                    {
+                        foreach (var (part, kind) in new[] { (ToolPart.Shank, CollisionKind.Shank), (ToolPart.Holder, CollisionKind.Holder) })
+                            Other($"the bar by the {part}", Told(kind) > 0, ToldOther(kind), sheet, parts.Skip(1).Where(p => p.Part == part).Select(p => p.Shape), true, 0.2);
+                    }
+                }
                 if (turns)
                     Behind();
                 sheet.Cut(move, parts[0].Shape, turns);
@@ -101,12 +134,16 @@ public partial class RandomProgramTests
                     bool other = fixture.Hits.Any(h => h.Line == move.Line && h.Tailstock != tailed); // only the deeper of the two is told
                     if (!other || told > 0)
                         Compare(what, told, of, parts.Select(p => p.Shape), true, 0.5);
+                    // On that way too only the deeper of the two is told, and nothing where the straight one hits.
+                    double elsewhere = fixture.Hits.Where(h => h.Line == move.Line && h.Tailstock == tailed && h.IfEachAxis).Select(h => h.Depth).DefaultIfEmpty(0).Max();
+                    if (elsewhere > 0 || !fixture.Hits.Any(h => h.Line == move.Line && (h.Tailstock != tailed || !h.IfEachAxis)))
+                        Other(what, told > 0, elsewhere, of, parts.Select(p => p.Shape), true, 0.5);
                 }
             }
             wrong ??= sheet.Difference((z, r) => run.Result.SolidAt(z, r));
             Assert.True(wrong is null, $"Part {number}, {control}: {wrong}\n\n{program}");
         }
-        Assert.True(hits > TurnedCrashes && clear > TurnedCrashes, $"{hits} hits, {clear} clear");
+        Assert.True(hits > TurnedCrashes && clear > TurnedCrashes && elsewhereHits > 3, $"{hits} hits, {clear} clear, {elsewhereHits} only with each axis at its own speed");
     }
 
     /// <summary>Half a section through round things, in small squares.</summary>
