@@ -78,7 +78,13 @@ try
     Run(Path.Combine(alone, "unins000.exe"), "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /SETTINGS=delete", 0);
     for (int i = 0; i < 20 && Directory.Exists(alone); i++)
         Thread.Sleep(250); // the uninstaller deletes itself last
-    Check(!Directory.Exists(alone) && !Directory.Exists(settings) && !File.Exists(shortcut), "removed: folder, settings and shortcut");
+    if (Directory.Exists(alone))
+    {
+        Console.Error.WriteLine(File.ReadAllText(Path.Combine(Path.GetTempPath(), "cutsight-setup.log")));
+        Console.Error.WriteLine("left: " + string.Join(", ", Directory.EnumerateFileSystemEntries(alone, "*", SearchOption.AllDirectories)));
+    }
+    Check(!Directory.Exists(alone), "removed with its folder");
+    Check(!Directory.Exists(settings) && !File.Exists(shortcut), "the settings and the shortcut are gone too");
     Check(Opens(".nc") == "Other.Program" && Opens(".tap") is null or "", "a double click opens what it did before");
     Check(Registry.GetValue(@"HKEY_LOCAL_MACHINE\Software\CutSight\Capabilities", "ApplicationName", null) is null && Registry.GetValue(classes + "CutSight.Program", "", null) is null,
         "nothing stays in the registry");

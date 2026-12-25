@@ -599,6 +599,24 @@ begin
   DeleteFile(Config + '\CutSight.xml');
 end;
 
+// Whether nothing is left in a folder but what belongs to CutSight.
+function IsBeingEmptied(App: String): Boolean;
+var
+  Files: TStringList;
+  I: Integer;
+begin
+  Result := True;
+  Files := TStringList.Create;
+  try
+    ListFiles(App, Files);
+    for I := 0 to Files.Count - 1 do
+      if not IsPartOfViewer(Files[I]) and (ExtractFileName(Files[I]) <> 'LICENSE') and (Pos('unins', ExtractFileName(Files[I])) <> 1) then
+        Result := False;
+  finally
+    Files.Free;
+  end;
+end;
+
 procedure CurUninstallStepChanged(Step: TUninstallStep);
 var
   App, Settings, Notepad: String;
@@ -627,13 +645,25 @@ begin
     try
       ListFiles(App, Files);
       for I := 0 to Files.Count - 1 do
-        if Pos(Aside, Files[I]) > 0 then
+        if (Pos(Aside, Files[I]) > 0) or ((Pos(App + '\viewer\', Files[I]) = 1) and IsPartOfViewer(Files[I])) then
+        begin
+          Log('Still there: ' + Files[I]);
           DeleteSoon(Files[I]);
+        end;
     finally
       Files.Free;
     end;
-    RemoveEmpty(App);
-    if not RemoveDir(App) and DirExists(App) then
+    // A file that a virus scanner still looks at goes a moment after it was deleted, and its folder only then.
+    for I := 1 to 20 do
+    begin
+      RemoveEmpty(App);
+      if RemoveDir(App) or not DirExists(App) then
+        Break;
+      if (I = 1) and not IsBeingEmptied(App) then
+        Break; // a file of somebody else is in it
+      Sleep(150);
+    end;
+    if DirExists(App) then
       MoveFileEx(App, 0, DelayUntilReboot); // only if it is empty by then
     DelTree(ExpandConstant('{localappdata}\CutSight\step'), True, True, True); // models read before, made again when needed
     RemoveDir(ExpandConstant('{localappdata}\CutSight'));
