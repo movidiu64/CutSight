@@ -6,7 +6,7 @@ a new major version may need changes on your side, minor versions add features, 
 ## [Unreleased]
 
 ### Added
-- **Custom tools from a STEP model**: in **Tools**, choose **Custom** and give the STEP or STL file of a T-slot cutter, a dovetail, a lollipop, a step drill or a form cutter. Its axis, tip, outline, flutes, shank and holder are found, however the model lies; what could not be told is said, and flute length, stick-out and the end with the tip can be corrected.
+- **Custom tools from a STEP model**: in **Tools**, choose **Custom** and give the STEP or STL file of a T-slot cutter, a dovetail, a lollipop, a step drill or a form cutter. Its axis, tip, outline, flutes, shank and holder are found, however the model lies; grooves that run out on a neck or on the shank do not count as cutting there. What could not be told is said, and flute length, stick-out and the end with the tip can be corrected.
   - The tool cuts under material too, upright, in tilted planes, on a rotary table and driven on a lathe, and what it leaves can be measured. A shank thicker than its cutter does not cut: where it touches the material, a message tells it.
   - The shape is one line, in the program and under **Your tools**: `(CUTSIGHT T5 FORM D25 L8 D12 L20 D12/16 L2 D16 L50 FL8 SO60)`, a diameter and a length for each step from the tip up. The file is not needed any more.
   - A new sample, [a T-slot and a dovetail](samples/mill-t-slot-dovetail.nc), with `samples/t-slot-cutter.step` to try it.

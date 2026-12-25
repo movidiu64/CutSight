@@ -89,6 +89,24 @@ internal static class ToolOutline
             if (steps.Count <= most)
                 break;
         }
+        return WithBall(steps);
+    }
+
+    /// <summary>A ball at the tip begins on the axis: at its pole the triangles are too small to say it.</summary>
+    private static List<FormStep> WithBall(List<FormStep> steps)
+    {
+        double low = 0;
+        for (int i = 0; i < steps.Count && low < 0.02; low += steps[i++].Length)
+        {
+            var step = steps[i];
+            if (step.Radius <= 0)
+                continue;
+            var (r, z) = ToolForm.CentreOf(step);
+            double radius = Math.Abs(step.Radius - Math.Round(step.Radius, 2)) < 0.003 ? Math.Round(step.Radius, 2) : step.Radius;
+            if (Math.Abs(r) < 0.02 && Math.Abs(low + z - radius) < 0.02)
+                return [new FormStep(0, step.UpperDiameter, Math.Round(low + step.Length, 3), radius), .. steps.Skip(i + 1)];
+            break;
+        }
         return steps;
     }
 

@@ -358,7 +358,7 @@ public sealed class ToolModel
             {
                 flutes = Math.Min((last + 1) * length / Bands, stickOut);
                 // They mostly end where the outline has a step.
-                double end = 0, best = flutes, near = 3 * length / Bands;
+                double end = 0, best = flutes, reach = 3 * length / Bands, near = reach;
                 foreach (var step in form.Steps)
                 {
                     end += step.Length;
@@ -366,6 +366,13 @@ public sealed class ToolModel
                         (best, near) = (end, Math.Abs(end - flutes));
                 }
                 flutes = best;
+                // Where the grooves run out on the neck, or on the shank, nothing cuts any more: under them is the widest place.
+                double cut = Math.Round(form.UsualFlutes(flutes), 3);
+                if (cut < flutes - reach)
+                {
+                    told.Add($"The grooves of the model go on to {flutes:0.#} mm. It is taken to cut up to {cut:0.#} mm, where its widest part ends. Type the flute length if it is another one.");
+                    flutes = cut;
+                }
             }
         }
         if (flutes < 1e-3 || flutes > stickOut)

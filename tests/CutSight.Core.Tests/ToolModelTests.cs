@@ -88,6 +88,26 @@ public class ToolModelTests
     }
 
     [Fact]
+    public void Grooves_that_run_out_on_the_neck_do_not_cut_there()
+    {
+        var tool = ToolModel.Of(Model(Upright, 28, TSlot)).Tool(false, out var notes);
+        Assert.Equal((25, 8), (Math.Round(tool.Diameter, 2), Math.Round(tool.FluteLength, 2)));
+        Assert.Contains("The grooves of the model go on to 28 mm", Assert.Single(notes).English, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void A_large_ball_is_as_wide_as_it_is_drawn()
+    {
+        // 36 on a neck of 15, with grooves up to the shank of 25.
+        var ball = Enumerable.Range(0, 200).Select(k => k * Math.PI / 220).Select(a => (18 * Math.Sin(a), 18 - 18 * Math.Cos(a))).TakeWhile(p => p.Item2 <= 34.3).ToList();
+        double neck = 18 + Math.Sqrt(18 * 18 - 7.5 * 7.5);
+        var tool = ToolModel.Of(Model(Leaning, neck + 11, [.. ball, (7.5, neck), (7.5, neck + 3), (12.5, neck + 11), (12.5, 95), (0, 95)])).Tool(false, out _);
+        Assert.Equal(36, tool.Diameter);
+        Assert.Equal(neck, tool.FluteLength, 0.02);
+        Same("D0/15 L34.363 R18 D15 L3 D15/25 L8 D25 L49.637", tool.Form!);
+    }
+
+    [Fact]
     public void Turned_over_it_has_its_tip_at_the_other_end()
     {
         var tool = ToolModel.Of(Model(Upright, 8, TSlot)).Tool(true, out _);
@@ -130,7 +150,7 @@ public class ToolModelTests
         var tool = ToolModel.Of(Model(Upright, 0, [.. ball, (3, 9), (3, 30), (0, 30)])).Tool(false, out var notes);
         Assert.Equal(2, notes.Count);
         Assert.Equal(ToolShape.Form, tool.Shape);
-        Assert.Equal(10, tool.Diameter, 0.02);
+        Assert.Equal(10, tool.Diameter); // not 9.999
         Assert.Equal(9, tool.FluteLength, 0.02);
         Same("D0/6 L9 R5 D6 L21", tool.Form!);
     }

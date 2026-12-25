@@ -122,7 +122,9 @@ public sealed record ToolDefinition(
     public ToolDefinition WithForm(ToolForm form, double fluteLength, double stickOut)
     {
         var tool = this with { Shape = ToolShape.Form, Form = form, FluteLength = fluteLength, StickOut = stickOut, CornerRadius = 0, PointAngle = 0, ShankDiameter = 0 };
-        return tool with { Diameter = 2 * form.WidestBetween(0, tool.EffectiveFluteLength) };
+        // The sizes of the steps are rounded: 24.999 is 25.
+        double widest = 2 * form.WidestBetween(0, tool.EffectiveFluteLength), whole = Math.Round(widest, 2);
+        return tool with { Diameter = Math.Abs(widest - whole) < 0.0015 ? whole : widest };
     }
 
     /// <summary>The tool with other lengths, 0 = not given. How wide a shape of its own cuts follows from them.</summary>
