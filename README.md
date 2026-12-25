@@ -106,18 +106,18 @@ How far each control is checked. Every code is listed, with its source, in [docs
 
 | Control | Confirmed | Simulated | ✅ | ⚠️ | 🔸 | ❔ | ❌ |
 |---|---|---|---|---|---|---|---|
-| [Haas lathes (NGC)](docs/controls/haas-lathe.md) | **97 %** | 98 % | 49 | 3 | 0 | 0 | 1 |
-| [MAHO / Philips 432](docs/controls/philips-432.md) | **93 %** | 88 % | 33 | 5 | 0 | 0 | 5 |
-| [HEIDENHAIN TNC 640, ISO and Klartext](docs/controls/heidenhain-iso.md) | **91 %** | 84 % | 86 | 13 | 3 | 1 | 19 |
-| [Haas mills (NGC)](docs/controls/haas-mill.md) | **90 %** | 82 % | 41 | 8 | 2 | 0 | 11 |
-| [LinuxCNC](docs/controls/linuxcnc.md) | **89 %** | 86 % | 40 | 9 | 0 | 1 | 8 |
-| [Fanuc lathes (0i-F)](docs/controls/fanuc-lathe.md) | **87 %** | 96 % | 38 | 10 | 3 | 0 | 2 |
+| [MAHO / Philips 432](docs/controls/philips-432.md) | **94 %** | 89 % | 41 | 6 | 0 | 0 | 6 |
+| [Haas lathes (NGC)](docs/controls/haas-lathe.md) | **94 %** | 82 % | 70 | 9 | 0 | 0 | 17 |
+| [HEIDENHAIN TNC 640, ISO and Klartext](docs/controls/heidenhain-iso.md) | **91 %** | 82 % | 95 | 16 | 3 | 1 | 26 |
+| [Haas mills (NGC)](docs/controls/haas-mill.md) | **90 %** | 76 % | 54 | 9 | 2 | 1 | 21 |
+| [LinuxCNC](docs/controls/linuxcnc.md) | **89 %** | 87 % | 42 | 9 | 0 | 1 | 8 |
+| [Fanuc lathes (0i-F)](docs/controls/fanuc-lathe.md) | **88 %** | 86 % | 55 | 13 | 5 | 0 | 12 |
+| [Fanuc 0i-F / 31i-B milling](docs/controls/fanuc-mill.md) | **83 %** | 70 % | 42 | 18 | 3 | 0 | 27 |
 | [Sodick wire EDM, LN2W](docs/controls/sodick-wire.md) | **81 %** | 92 % | 26 | 5 | 0 | 4 | 3 |
 | [Charmilles Robofil wire EDM, ISO](docs/controls/charmilles-wire.md) | **73 %** | 92 % | 14 | 4 | 0 | 4 | 2 |
-| [Fanuc 0i-F / 31i-B milling](docs/controls/fanuc-mill.md) | **64 %** | 97 % | 10 | 8 | 8 | 2 | 1 |
 | [Fanuc wire EDM (ROBOCUT)](docs/controls/fanuc-wire.md) | **62 %** | 93 % | 8 | 0 | 0 | 5 | 1 |
 
-The Fanuc page lists mostly what CutSight simulates, so its Simulated share is not complete coverage. The figures come from `python tools/control_status.py`. What is still to be checked, and how you can help with it, is in [docs/controls](docs/controls/README.md#still-to-check).
+For the mills and lathes of Fanuc and Haas, for Heidenhain and for Philips these are all the codes in the lists of the manuals, so Simulated is the real share; a code that is not in them is an error in the program. The wire pages list what is known of those controls. The figures come from `python tools/control_status.py`. What is still to be checked, and how you can help with it, is in [docs/controls](docs/controls/README.md#still-to-check).
 
 ## Documentation
 

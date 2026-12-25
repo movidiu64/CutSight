@@ -74,9 +74,9 @@ public class FanucHaasTests
     public void Tips_follow_the_control()
     {
         Assert.Contains("Setting 22", CodeReference.For(Dialect.Haas, wire: false)["G73"].English);
-        Assert.Contains("Q peck", CodeReference.For(Dialect.Fanuc, wire: false)["G73"].English);
+        Assert.Contains("No. 5114", CodeReference.For(Dialect.Fanuc, wire: false)["G73"].English);
         Assert.False(CodeReference.For(Dialect.Fanuc, wire: false).ContainsKey("G154"));
-        Assert.Contains("Q peck", CodeReference.For(Dialect.FanucIncrementNumbers, wire: false)["G83"].English);
+        Assert.Contains("Pecking by Q", CodeReference.For(Dialect.FanucIncrementNumbers, wire: false)["G83"].English);
     }
 
     // Haas Mill Operator's Manual, NGC, 96-8210 rev. U (December 2024).

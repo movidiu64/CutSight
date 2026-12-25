@@ -224,6 +224,27 @@ public sealed partial class Interpreter
         double Mm(char letter) => words.TryGetValue(letter, out var w) ? Length(w, s) : 0;
         double? Size(char letter) => words.ContainsKey(letter) ? Math.Abs(Mm(letter)) : null;
 
+        // G197 / G198 … G196 draw the part on the control's screen, and G199 chooses what is seen of it: nothing in them is cut.
+        bool drawing = gCodes.Remove(1970) | gCodes.Remove(1980) | gCodes.Remove(1990);
+        if (drawing && s.PhilipsDrawing is null)
+        {
+            s.InfoOnce("ph-drawing", line, "G197 – G199 (a drawing for the control's screen) are left out: nothing is cut up to G196.");
+            s.PhilipsDrawing = s.Motion;
+        }
+        if (s.PhilipsDrawing is int motion)
+        {
+            if (gCodes.Remove(1960))
+            {
+                s.Motion = motion;
+                s.PhilipsDrawing = null;
+            }
+            gCodes.RemoveAll(g => g is not (900 or 910));
+            skip = true;
+            return null;
+        }
+        gCodes.Remove(1960);
+        gCodes.Remove(1800); // machine coordinates again, not those of a cylinder
+
         if (gCodes.Remove(630))
         {
             FinishGeometry(s);
@@ -343,7 +364,7 @@ public sealed partial class Interpreter
             }
             else if (movesXY && !called && !skip)
             {
-                bool arc = gCodes.Contains(200) || gCodes.Contains(300)
+                bool arc = gCodes.Contains(20) || gCodes.Contains(30)
                     || (!gCodes.Contains(0) && !gCodes.Contains(10) && s.Motion is MotionCw or MotionCcw);
                 if (arc)
                     s.WarnOnce("ph-g43-arc", line, "An arc with G43 / G44 in force: drawn on the programmed path, without the radius before / past.");

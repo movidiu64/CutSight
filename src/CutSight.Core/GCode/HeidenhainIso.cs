@@ -35,6 +35,9 @@ public sealed record HeidenhainSetup(
     /// <summary>PLANE: the tilted working plane from this line on.</summary>
     internal IReadOnlyDictionary<int, PlaneFunction> Planes { get; init; } = new Dictionary<int, PlaneFunction>();
 
+    /// <summary>M140 MB: the way back along the tool axis (in the program's units; null for MB MAX), and whether it is at feed.</summary>
+    public IReadOnlyDictionary<int, (double? Length, bool AtFeed)> Retracts { get; init; } = new Dictionary<int, (double? Length, bool AtFeed)>();
+
     /// <summary>What else the lines of a Klartext program say; null in ISO.</summary>
     internal KlartextNotes? Klartext { get; init; }
 
@@ -104,6 +107,12 @@ public static class HeidenhainIsoReader
     private static readonly Regex OldCycle = new(@"(?<![A-Z])G\s*0*8[3-6](?!\d)", Options);
     private static readonly Regex OldParameter = new(@"\bP\s*0?([1-9])\s+F?\s*(" + Number + ")", Options);
 
+    private static readonly Regex Retract = new(@"(?<![A-Z])M\s*140(?!\d)\s*(?:MB\s*(MAX|" + Number + "))?", Options);
+    private static readonly Regex FeedWord = new(@"(?<![A-Z])F\s*[\d.Q]", Options);
+
+    /// <summary>The words that belong to an M function, not to the block: M103 F20, M118 X1 Y1 B5, M120 LA10, M128 F1000, M197 DL2.</summary>
+    private static readonly Regex OwnWords = new(@"(?<![A-Z])(M\s*(?:103|118|120|128|197))(?!\d)((?:\s*(?:LA|DL|F|(?<=M\s*118.*)[XYZABCUVW])\s*[+-]?[\d.]+)+)", Options);
+
     public static HeidenhainSetup Read(string[] lines)
     {
         var parameters = new Dictionary<int, IReadOnlyDictionary<int, double>>();
@@ -112,6 +121,7 @@ public static class HeidenhainIsoReader
         var parameterReferences = new Dictionary<int, IReadOnlyDictionary<int, (int Source, bool Negative)>>();
         var contours = new Dictionary<int, ContourChoice>();
         var planes = new Dictionary<int, PlaneFunction>();
+        var retracts = new Dictionary<int, (double? Length, bool AtFeed)>();
         Vec3? min = null, max = null;
         var c = CultureInfo.InvariantCulture;
 
@@ -258,6 +268,18 @@ public static class HeidenhainIsoReader
                     continue;
                 }
 
+                code = OwnWords.Replace(code, "$1");
+                var retract = Retract.Match(code);
+                if (retract.Success)
+                {
+                    string way = retract.Groups[1].Value;
+                    if (way.Length == 0)
+                        notSimulated[i] = "M140 without MB: how far the tool goes back is not said; it stays where it is.";
+                    else
+                        retracts[i] = (way.StartsWith("MAX", StringComparison.OrdinalIgnoreCase) ? null : double.Parse(way, c), FeedWord.IsMatch(code));
+                    code = Retract.Replace(code, " M140");
+                }
+
                 var references = new Dictionary<int, (int Source, bool Negative)>();
                 foreach (Match m in QReference.Matches(code))
                     references[int.Parse(m.Groups[1].Value, c)] = (int.Parse(m.Groups[3].Value, c), m.Groups[2].Value == "-");
@@ -296,7 +318,7 @@ public static class HeidenhainIsoReader
             }
         }
 
-        return new HeidenhainSetup(parameters, min, max) { Labels = labels, Contours = contours, Planes = planes, NotSimulated = notSimulated, ParameterReferences = parameterReferences };
+        return new HeidenhainSetup(parameters, min, max) { Labels = labels, Contours = contours, Planes = planes, Retracts = retracts, NotSimulated = notSimulated, ParameterReferences = parameterReferences };
     }
 
     /// <summary>An FN operand: a number or ±Q n.</summary>

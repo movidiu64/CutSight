@@ -4,6 +4,9 @@ Source: Philips Programming Manual CNC 3460/700 (432 M700), English, 891025, wit
 (sections and pages as printed, e.g. 6-7 = chapter 6, page 7); G-function list: table 2.-1, p. 2-1 – 2-3.
 Rows marked 🔸 are known only from how programs are written.
 
+A code that is not in the table of G-functions does not exist on the control: it is an error in the program, and its block is left
+out, so that it never gets the meaning it has on another control. Other M codes, and H, are given by the builder of the machine.
+
 On this control only one G-function is allowed in a block (p. 2-1); CutSight reads several, as
 programs sometimes have them.
 
@@ -25,7 +28,7 @@ programs sometimes have them.
 | G41 / G42 | Contouring compensation; starts at the intersection of the offset first move and the next one (p. 6-9 – 6-12) | Simulated; the start-up ends at right angles to the next move instead | ⚠️ |
 | G43 / G44 | TO / PAST, modal with G40–G42: each programmed axis ends the radius before / past its coordinate, the other axis stays; both axes: along the move; G40 takes the tool tip back onto the programmed point (p. 6-7 – 6-8) | Simulated (G0 / G1; an arc with it is drawn on the programmed path, with a warning) | ✅ |
 | G41 / G42 after G43 / G44 | Enter the contour from the approach point (p. 6-13) | Simulated | ✅ |
-| G45–G50, G145–G150 | Measuring (p. 11-1 –) | Left out | ❌ |
+| G45, G46, G47, G49, G50, G145, G148, G149, G150 | Measuring with a probe (p. 11-1 –) | Left out | ❌ |
 | G51 / G52 | Ignore / activate the PRESET AXIS datum point of the mounting; cancel G92 / G93 (p. 4-5) | The datum point is set on the machine: the program stays where it is drawn, with a note; the G92 / G93 shift is cancelled | ⚠️ |
 | G53 | Cancel the stored zero offsets (machine zero) (p. 4-4) | The machine zero is not known: the program stays where it is drawn, with a note; G92 / G93 cancelled | ⚠️ |
 | G54–G59 | Stored zero offsets; cancel G92 / G93 (p. 4-4) | Simulated | ✅ |
@@ -47,8 +50,18 @@ programs sometimes have them.
 | G92 / G93 | Zero shift from the last datum / from the mounting datum C; with B4= the axes are turned about the new datum, by more / to an angle (p. 4-6, 9-19) | Simulated; a shift while the axes are turned, which the control does not allow, gets a warning | ✅ |
 | G94 / G95 | Feed per minute / per revolution (p. 5-29) | Simulated: G95 times the spindle speed S | ✅ |
 | G98 / G99 | Graphics window / material dimensions (p. 11-14 – 11-16) | G99: the blank is the automatic stock when the program cuts into it; G98 left out | ✅ |
+| M0, M1, M30 | Stop, optional stop, end (p. 7-5) | Simulated | ✅ |
+| M3, M4, M5, M7, M8, M9, M19 | Spindle, coolant (p. 7-5) | Simulated; coolant accepted | ✅ |
+| M13, M14 | Spindle clockwise / counter-clockwise with coolant 1 (p. 7-5) | Simulated as M3 / M4 | ✅ |
+| M6 | Tool change: first at rapid to the change position; from there an axis moves only when it is programmed (p. 7-8) | Simulated | ✅ |
+| M66 | Tool change by hand, where the tool stands: no way to the change position (p. 7-8) | Simulated: the new tool goes on from the same place | ✅ |
+| M67 | Another edge of the same tool: length and radius of T from here on, no change (p. 7-9) | Simulated: the same as a new tool from the same place | ✅ |
+| M25–M28 | Probe and tool measuring (p. 7-5) | Not simulated | ❌ |
+| M41–M44 | Speed ranges (p. 7-5) | Nothing to show | ✅ |
 | G141 | 3D tool correction (p. 6-21) | Not simulated | ❌ |
-| G180 / G182 | Machine coordinates / cylinder interpolation (p. 3-20) | Not simulated | ❌ |
+| G196–G199 | Drawings for the screen of the control: G197 / G198 begin a contour, G199 the window, G196 the end (table 2.-1, p. 2-3) | Left out: nothing is cut from the first of them to G196 | ⚠️ |
+| G180 | Machine coordinates again, as at the start of a program (p. 3-20) | Nothing to show | ✅ |
+| G182 | The plane of a cylinder's surface (p. 3-20, 13-3) | Not simulated | ❌ |
 | G18 with the tool along Y (vertical head) | G18 = XZ plane with the tool along Y (table 2.-1); G2 / G3 seen from +Y (p. 5-15). Programs have it so: Y the tool axis, Z = −Y of the part, arcs X / Z with I / K | Simulated in a turned frame (a rotation, so arcs keep their direction): drawn with the tool along Z, the program's Y as Z and Z as −Y (a program with G18 only) | ✅ |
 | E parameters | E1=… also beside moves, any word as X=E1 or X=-E1; + − * : ^, sin cos tan asin acos atan sqrt abs int, pi, relations (p. 9-3 – 9-6, 12-1 – 12-9) | Simulated; a parameter that has no value in the program (it may be set on the control) is an error | ✅ |
 | Polar coordinates | B2= L2= from the datum, B1= L1= from the start point, one coordinate with B1=, arc centre B3= L3= (p. 3-8 – 3-17, 5-17) | Simulated | ✅ |

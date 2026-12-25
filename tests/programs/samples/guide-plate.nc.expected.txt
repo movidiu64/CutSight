@@ -6,6 +6,7 @@ info         line 5 [Assumption]: From the CUTSIGHT comment: T2 Ø8 mm flat, hol
 info         line 6 [Assumption]: From the CUTSIGHT comment: T3 Ø8.5 mm drill, holder D28 L40 D50 L20.
 info         line 13 [Assumption]: G43 / G44: the path shows the tool tip. The right length is assumed in the H register: the values in the control are not known here.
 info         line 16 [Assumption]: Cutter radius 8 for T1 taken from the CUTSIGHT comment (D1 has no value in the program).
+info         line 29 [General]: M06 without going home in Z first (G28 Z or G53 Z): the head is shown going up by itself, as the tool change program of most machines does it. That program is the builder's; without it the arm changes the tool where the head stands.
 programmed:
    12 G0 (0, 0, 75) -> (-75, 0, 75) S3200 T1
    13 G0 (-75, 0, 75) -> (-75, 0, 25) S3200 T1

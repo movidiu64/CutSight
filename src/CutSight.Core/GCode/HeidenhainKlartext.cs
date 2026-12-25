@@ -465,7 +465,7 @@ public static class HeidenhainKlartext
                     int function = int.TryParse(m.Groups["m"].Value, out int f) ? f : -1;
                     if (function is 118 or 120 or 124 or 128 or 103)
                         skipRest = true; // their own words follow (M118 X+1 Y+1: the handwheel's range)
-                    else if (function != 140)
+                    if (function != 140)
                         functions += $" M{function}";
                 }
                 else if (m.Groups["limit"].Success)
@@ -520,13 +520,7 @@ public static class HeidenhainKlartext
                 }
             }
             if (retract is not null)
-            {
-                // M140 MB: back along the tool axis, by a length or to the end of its travel.
-                if (retract == "MAX")
-                    return $"G00 M91 Z+0{functions}";
-                incremental[at] = "Z";
-                return $"{(rapid || feed.Length == 0 ? "G00" : "G01")} {comp}Z{retract.TrimStart('-')}{feed}{functions}";
-            }
+                functions += $" M140 MB{retract}"; // back along the tool axis, by a length or to the end of its travel
             if (increments.Length > 0)
                 incremental[at] = increments;
             // DR left out: the direction of the last arc.

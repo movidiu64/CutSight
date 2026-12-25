@@ -18,10 +18,7 @@ public sealed partial class Interpreter
 
     /// <summary>Codes that need nothing here: they do not change the path, or only how the machine runs it.</summary>
     private static readonly HashSet<int> TurningAccepted =
-        [220, 230, 250, 260, 610, 620, 630, 640, 690, 130, 131, 150, 402, 501, 502, 270, 290, 80, 90, 51];
-
-    /// <summary>What a machine with driven tools has besides: these moves are left out.</summary>
-    private static readonly HashSet<int> DrivenToolCodes = [681, 432, 434, 435];
+        [250, 260, 610, 620, 630, 640, 690, 130, 131, 150, 402, 501, 502, 80, 90, 51, 41, 54, 110, 430, 1030, 1870, 2800, 2810];
 
     private static readonly Regex XWord = new(@"(?<![A-Z])X\s*([+-]?(?:\d+\.?\d*|\.\d+))", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
 
@@ -206,6 +203,8 @@ public sealed partial class Interpreter
                 return (true, i, "G92 S");
             if (Has(@"G\s*0*91(?![\d.])"))
                 return (true, i, "G91");
+            if (Regex.Match(code, @"(?<![A-Z])G\s*0*(33|7[789])(?![\d.])", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant) is { Success: true } only)
+                return (true, i, $"G{only.Groups[1].Value}"); // system A has none of them
             if (Has(@"G\s*0*90(?![\d.])") && (Has(@"G\s*0*[0-3](?![\d.])") || !Has(@"[XZUW]\s*[-+.\d#\[]")))
                 return (true, i, "G90");
             if (Has(@"G\s*0*9[45](?![\d.])") && !Has(@"[XZUW]\s*[-+.\d#\[]"))
@@ -428,13 +427,36 @@ public sealed partial class Interpreter
                 case 541 or 1540:
                     SelectWork(words.TryGetValue('P', out var ep) ? 1000 + (int)Math.Round(ep.Value) : 1001, line, s);
                     break;
+                case >= 1100 and <= 1290 when lathe.Haas && g % 10 == 0 && g is not (1120 or 1130):
+                    SelectWork(1000 + g / 10 - 109, line, s); // Haas G110 = G154 P1, G111 = P2, G114 = P5 …
+                    break;
+                case 270 or 290:
+                    once = g;
+                    break;
+                case 220 or 230:
+                    if (g == 220)
+                        s.InfoOnce("g22", line, "G22 (limits of the travel): the box is not checked here.");
+                    once = -1;
+                    break;
+                case 51:
+                    once = -1; // X0 Z0 only name the axes
+                    break;
+                case 503 or 921:
+                    s.G92Shift = s.LocalShift = Vec3.Zero;
+                    s.UpdateShift();
+                    once = -1;
+                    break;
+                case 501 or 511:
+                    s.WarnOnce("lathe-mirror", line, $"{FormatG(g)} (mirror) is simulated on a lathe for the second spindle only (Z0): the path is drawn as programmed.");
+                    once = -1;
+                    break;
                 case 960 or 970:
                     lathe.SurfaceSpeedOn = g == 960;
                     break;
                 case 980: s.FeedMode = FeedPerMinute; break;
                 case 990: s.FeedMode = FeedPerRevolution; break;
-                case 9001: lathe.Incremental = false; break;
-                case 9002: lathe.Incremental = true; break;
+                case 9001 or 3900: lathe.Incremental = false; break;
+                case 9002 or 3910: lathe.Incremental = true; break;
                 case 9003: lathe.ReturnToR = false; break;
                 case 9004: lathe.ReturnToR = true; break;
                 case 800:
@@ -471,18 +493,10 @@ public sealed partial class Interpreter
                 default:
                     if (IsDrill(g, lathe))
                         StartDrill(g, s);
-                    else if (DrivenToolCodes.Contains(g))
-                        driven |= Driven(FormatG(g));
                     else if (!TurningAccepted.Contains(g) && !AcceptedCodes.Contains(g))
                         s.WarnOnce($"unknown-g{g}", line, $"Unknown G-code {FormatG(g)}.");
                     break;
             }
-        }
-
-        bool Driven(string what)
-        {
-            s.WarnOnce("driven-tools", line, $"{what}: this code of a lathe with driven tools is not simulated yet; the block is left out.");
-            return true;
         }
 
         if (once is 650 or 660)
@@ -551,9 +565,38 @@ public sealed partial class Interpreter
             case 530:
                 GoHome(hasX, hasZ, line, s, words.ContainsKey('Y'));
                 break;
-            case 280 or 300:
+            case 270:
                 if (hasX || hasZ || hasOther)
                     TurnTo(MoveKind.Rapid, TurningTarget(words, s), line, s);
+                s.InfoOnce("g27", line, "G27 (reference point check): the rapid to its point is shown. The control stops with an alarm when that is not the reference point; where it is on the machine is not known here.");
+                break;
+            case 290:
+                if (s.ReferenceVia is { } via)
+                {
+                    // U and W count from the point of the G28.
+                    var at = s.Position;
+                    var through = new Vec3(hasX ? via.X : at.X, at.Y, hasZ ? via.Z : at.Z);
+                    TurnTo(MoveKind.Rapid, through, line, s);
+                    TurnTo(MoveKind.Rapid, TurningTarget(words, s), line, s);
+                }
+                else
+                {
+                    s.WarnOnce("g29", line, "G29 without a G28 before it: there is no point to go through, so it is drawn straight to its own point.");
+                    TurnTo(MoveKind.Rapid, TurningTarget(words, s), line, s);
+                }
+                break;
+            case 280 or 300:
+                if (!hasX && !hasZ && !hasOther && lathe.Haas && !"BCH".Any(words.ContainsKey))
+                {
+                    s.InfoOnce("g28-all", line, "G28 without an axis: Haas sends all axes to the machine zero at once.");
+                    (hasX, hasZ) = (true, true);
+                }
+                else if (hasX || hasZ || hasOther)
+                {
+                    TurnTo(MoveKind.Rapid, TurningTarget(words, s), line, s);
+                    var (last, p) = (s.ReferenceVia ?? s.Position, s.Position);
+                    s.ReferenceVia = new Vec3(hasX ? p.X : last.X, p.Y, hasZ ? p.Z : last.Z);
+                }
                 if (words.ContainsKey('C') || words.ContainsKey('H'))
                     lathe.TargetC = 0; // home of the C axis
                 GoHome(hasX, hasZ, line, s, words.ContainsKey('Y') || words.ContainsKey('V'));

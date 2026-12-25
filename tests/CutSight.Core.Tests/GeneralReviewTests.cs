@@ -296,6 +296,8 @@ public class GeneralReviewTests
     [Fact]
     public void Fanuc_tips_no_longer_say_the_manual_is_unread()
     {
-        Assert.All(CodeReference.For(Dialect.Fanuc, wire: false).Values, text => Assert.DoesNotContain("not yet checked", text.English));
+        // Its M codes are the machine builder's: no Fanuc manual has them.
+        Assert.All(CodeReference.For(Dialect.Fanuc, wire: false).Where(row => row.Key[0] == 'G'),
+            row => Assert.DoesNotContain("not yet checked", row.Value.English));
     }
 }

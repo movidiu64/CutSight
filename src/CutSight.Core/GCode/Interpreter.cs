@@ -155,7 +155,7 @@ public sealed partial class Interpreter
         170, 180, 190, 200, 210, 400, 410, 420, 430, 440, 490, 540, 550, 560, 570, 580, 590, 541,
         610, 611, 640, 800, 900, 910, 901, 911, 940, 980, 990, 40, 100, 280, 300, 530, 920, 150, 160,
         500, 510, 520, 680, 690, 650, 660, 670, 950, 620, 630, 921,
-        51, 80, 90, 1030, 1870, 930, 1540, 531, 544, 682,
+        41, 50, 51, 54, 80, 90, 110, 220, 230, 250, 260, 270, 290, 310, 318, 1030, 1870, 930, 1540, 531, 544, 682, 2800, 2810,
     ];
 
     private readonly InterpreterOptions _given;
@@ -334,6 +334,8 @@ public sealed partial class Interpreter
             if (_options.InitialPosition is null)
                 state.Position = state.Position with { Z = state.SafeZ - state.Shift.Z };
         }
+        _codes = ControlCodes.For(_dialect, state.IsWire);
+        state.BrakeCodes = _dialect.HaasRules == true;
         Block Lex(string text, int line, ICollection<Diagnostic> found) =>
             _dialect.PhilipsCycles ? PhilipsWords.Lex(text, line, found, verticalHead) : Lexer.Lex(text, line, found);
 
@@ -1187,6 +1189,11 @@ public sealed partial class Interpreter
             }
         }
 
+        if (block.BlockDelete)
+            s.InfoOnce("block-skip", line, "Blocks with '/' are read as with the block skip switch off: they are run. With the switch on the machine leaves them out.");
+        if (CheckCodes(gCodes, mCodes, words, line, s))
+            return;
+        SameCodes(gCodes, mCodes, s);
         if (s.Lathe is not null)
         {
             TurningCodes(block, gCodes, mCodes, words, line, s);
@@ -1223,26 +1230,15 @@ public sealed partial class Interpreter
         var ownMoves = _dialect.PhilipsCycles ? PhilipsCodes(gCodes, words, line, s, out ownSkip)
             : _dialect.LinuxCnc ? LinuxCncCodes(gCodes, mCodes, words, line, s, out ownSkip) : null;
         bool movesXY = words.ContainsKey('X') || words.ContainsKey('Y');
-        bool notOnFanuc = false;
-        if (_dialect.HaasRules == false && !s.IsWire)
-        {
-            foreach (int g in gCodes.Where(IsHaasOnly).ToList())
-            {
-                gCodes.Remove(g);
-                s.Error(line, $"{FormatG(g)} is a Haas code, not a Fanuc one: the control stops (PS0010 IMPROPER G-CODE). The block is left out.");
-                notOnFanuc = true;
-            }
-        }
         if (!s.IsWire && !_dialect.HeidenhainCycles && !_dialect.PhilipsCycles && !_dialect.LinuxCnc && gCodes.Remove(770))
             gCodes.Add(870); // Haas G77: back boring, as Fanuc G87
 
         if (!_dialect.LinuxCnc)
             CheckModalConflicts(gCodes, line, s);
 
-        if (notOnFanuc)
-            return;
         bool skipMotion = heidenhainSkip || ownSkip; // a code whose X / Y / Z are not a plain move
         int boltPattern = 0;
+        int longer = 0; // G45–G48
         int circularPocket = 0;
         bool generalPocket = false;
 
@@ -1297,10 +1293,33 @@ public sealed partial class Interpreter
                 case 930 or 940 or 950:
                     s.FeedMode = s.IsWire ? FeedPerMinute : g;
                     break;
-                case 0: s.Motion = MotionRapid; s.EndCycle(); break;
-                case 10: s.Motion = MotionLinear; s.EndCycle(); break;
-                case 20: s.Motion = MotionCw; s.EndCycle(); break;
-                case 30: s.Motion = MotionCcw; s.EndCycle(); break;
+                case 0 or 10 or 20 or 30:
+                    s.Motion = g;
+                    s.Threading = false;
+                    s.EndCycle();
+                    break;
+                case 330 when FanucOrHaas(s):
+                    s.Motion = MotionLinear;
+                    s.Threading = true; // F is the lead
+                    s.EndCycle();
+                    break;
+                case 450 or 460 or 470 or 480 when _dialect.HaasRules == false || (g != 470 && FanucOrHaas(s)):
+                    longer = g;
+                    break;
+                case 960 or 970 when FanucOrHaas(s):
+                    s.SurfaceSpeedOn = g == 960;
+                    if (g == 960)
+                        s.WarnOnce("g96-mill", line, "G96 (constant cutting speed) on a mill: S is in m/min, and the spindle speed is not worked out from it. The path is the same; the last S in rpm is kept for the time.");
+                    break;
+                case 700 or 710 when _dialect.HaasRules == false && FanucOrHaas(s):
+                    if ("IJL".Any(words.ContainsKey))
+                    {
+                        s.Error(line, $"{FormatG(g)} with I, J or L is a bolt hole pattern on Haas; on Fanuc it chooses {(g == 700 ? (LocalText)"inches" : "millimetres")}. The block is left out.");
+                        skipMotion = true;
+                        break;
+                    }
+                    s.Inch = g == 700;
+                    break;
                 case 800: s.EndCycle(); break;
                 case 980: (s.ReturnToInitial, s.ReturnLevelGiven) = (true, true); break;
                 case 990: (s.ReturnToInitial, s.ReturnLevelGiven) = (false, true); break;
@@ -1395,7 +1414,7 @@ public sealed partial class Interpreter
 
         if (words.TryGetValue('F', out var f))
             s.Feed = s.Inch && s.FeedMode != InverseTimeFeed ? f.Value * 25.4 : f.Value;
-        if (words.TryGetValue('S', out var sw))
+        if (words.TryGetValue('S', out var sw) && !s.SurfaceSpeedOn)
             s.Spindle = sw.Value;
         if (words.TryGetValue('T', out var t) && !s.IsWire) // on a wire machine T84, T91… are machine functions
             s.PendingTool = (int)Math.Round(t.Value);
@@ -1412,7 +1431,7 @@ public sealed partial class Interpreter
         int movesBefore = s.Moves.Count;
 
         // A tool's diameter is usually written on its T / M6 line or in a comment right after it.
-        int? commentTool = words.ContainsKey('T') ? s.PendingTool : mCodes.Contains(6) ? s.PendingTool : null;
+        int? commentTool = words.ContainsKey('T') ? s.PendingTool : mCodes.Contains(6) || (_dialect.PhilipsCycles && mCodes.Exists(m => m is 66 or 67)) ? s.PendingTool : null;
         if (commentTool is int ct)
         {
             if (block.Comment is null || !ReadDiameter(block.Comment, ct, s))
@@ -1442,12 +1461,27 @@ public sealed partial class Interpreter
             s.WarnOnce($"axis{axis}", line, $"Axis {axis} is not simulated yet.");
         }
 
+        if (_dialect.PhilipsCycles && (mCodes.Contains(66) || mCodes.Contains(67)))
+        {
+            // Manual 7.4.5: a tool changed by hand, or another edge of the same one (M67): both where the tool stands, without a way to the change position.
+            if (mCodes.Contains(66))
+            {
+                s.Turn = SpindleTurn.Stopped;
+                s.StartSpindle(mCodes);
+            }
+            s.Tool = s.PendingTool;
+            s.ToolChanges.Add(new ToolChange(line, s.Tool, s.Moves.Count));
+        }
         if (mCodes.Contains(6) && !s.IsWire) // on a wire machine M06 is no tool change
         {
             // The tool change macro takes the head up to its tool change height first (Fanuc,
             // Haas): a following X / Y move without Z does not go through the part.
             if (s.HeadHomeAtStart)
+            {
+                if (_dialect.HaasRules != true && FanucOrHaas(s) && s.Moves.Count > 0 && s.Position.Z < s.SafeZ - s.Shift.Z - 1e-9)
+                    s.InfoOnce("m6-down", line, "M06 without going home in Z first (G28 Z or G53 Z): the head is shown going up by itself, as the tool change program of most machines does it. That program is the builder's; without it the arm changes the tool where the head stands.");
                 GoHomeZ(line, s);
+            }
             if (s.Tool != s.PendingTool)
             {
                 s.Turn = SpindleTurn.Stopped; // the same tool again, for a new speed, is no change
@@ -1595,18 +1629,49 @@ public sealed partial class Interpreter
                 s.InfoOnce("g53-xy", line, "G53 X / Y (machine coordinates): the machine's zero is not known, so the move is left out.");
             hasAxes = cycleBlock = false;
         }
+        else if (OneBlockCodes(gCodes, words, hasAxes, line, s))
+        {
+            hasAxes = cycleBlock = false;
+        }
         else if (gCodes.Contains(280) || gCodes.Contains(300))
         {
             // G28 / G30: through the intermediate point, then home. Home in Z is shown as going up
             // clear of the part; home in X / Y is not known.
             if (hasAxes)
+            {
                 AddLinear(MoveKind.Rapid, Target(words, s), line, s);
+                var (via, p) = (s.ReferenceVia ?? s.Position, s.Position);
+                s.ReferenceVia = new Vec3(words.ContainsKey('X') ? p.X : via.X, words.ContainsKey('Y') ? p.Y : via.Y, words.ContainsKey('Z') ? p.Z : via.Z);
+            }
+            else if (!words.ContainsKey('A') && FanucOrHaas(s))
+            {
+                if (_dialect.HaasRules == true)
+                {
+                    s.InfoOnce("g28-all", line, "G28 without an axis: Haas sends all axes to the machine zero at once. Z is shown going up; the place of X and Y is not known.");
+                    GoHomeZ(line, s);
+                    words['A'] = new Word('A', 0, true, 0);
+                }
+                else
+                {
+                    s.WarnOnce("g28-none", line, "G28 / G30 without an axis: no axis moves on Fanuc; a Haas sends all of them to the machine zero.");
+                }
+            }
             if (words.ContainsKey('Z'))
                 GoHomeZ(line, s);
             RotaryHome(words, toPlace: false, line, s);
             if (words.ContainsKey('X') || words.ContainsKey('Y'))
                 s.InfoOnce("g28", line, "Reference point return (G28/G30) in X / Y: the move to the intermediate point is shown; the machine's home position is not known.");
             hasAxes = cycleBlock = false;
+        }
+
+        if (_heidenhain is not null && _heidenhain.Retracts.TryGetValue(line, out var back))
+        {
+            if (hasAxes)
+                s.InfoOnce("hh-m140", line, "M140 in a block that also moves: the tool is drawn going back first, then to the point of the block (M140 is effective at the start of the block).");
+            if (back.Length is double length)
+                AddLinear(back.AtFeed ? MoveKind.Linear : MoveKind.Rapid, s.Position with { Z = s.Position.Z + length * (s.Inch ? 25.4 : 1) }, line, s);
+            else
+                GoHomeZ(line, s);
         }
 
         if (hasAxes && s.IsWire)
@@ -1617,11 +1682,13 @@ public sealed partial class Interpreter
         }
         else if (hasAxes && s.Cycle == 0)
         {
+            if (s.Motion is MotionRapid or MotionLinear)
+                WordsOfAnArc(words, line, s);
             switch (s.Motion)
             {
                 case MotionRapid:
                 {
-                    var target = Target(words, s);
+                    var target = longer != 0 ? LongerOrShorter(longer, Target(words, s), words, line, s) : Target(words, s);
                     if (_dialect.PhilipsCycles && s.Plane == Plane.XY && !s.PhilipsApproachPending)
                     {
                         // Philips positioning logic (manual 5.1.2): towards the part the plane first,
@@ -1637,10 +1704,16 @@ public sealed partial class Interpreter
                 case MotionLinear:
                     if (!s.IsWire)
                         RequireFeed(line, s);
-                    AddLinear(MoveKind.Linear, Target(words, s), line, s);
+                    var feedMode = s.FeedMode;
+                    if (s.Threading)
+                        s.FeedMode = FeedPerRevolution;
+                    AddLinear(MoveKind.Linear, longer != 0 ? LongerOrShorter(longer, Target(words, s), words, line, s) : Target(words, s), line, s);
+                    s.FeedMode = feedMode;
                     break;
                 case MotionCw:
                 case MotionCcw:
+                    if (longer != 0)
+                        s.Warning(line, $"{FormatG(longer)} on an arc is not simulated: the arc is drawn as programmed, without the offset.");
                     if (!s.IsWire)
                         RequireFeed(line, s);
                     AddArc(s.Motion == MotionCw ? MoveKind.ArcClockwise : MoveKind.ArcCounterClockwise, words, line, s);
@@ -1990,6 +2063,12 @@ public sealed partial class Interpreter
         }
         if (gCodes.Remove(430) | gCodes.Remove(440))
             s.WarnOnce("hh-g43", line, "G43 / G44 (paraxial radius compensation for G07) are not simulated: the path is shown as programmed.");
+        if (mCodes.Remove(136))
+            s.FeedMode = FeedPerRevolution;
+        if (mCodes.Remove(137))
+            s.FeedMode = FeedPerMinute;
+        if (mCodes.Remove(103))
+            s.InfoOnce("hh-m103", line, "M103 (slower feed down into the part): the path is the same; the feed down is drawn, and its time counted, as programmed.");
         if (mCodes.Remove(97) | mCodes.Remove(98))
             s.InfoOnce("hh-m97", line, "M97 / M98 (small contour steps, open corners) are not simulated: the contour is shown as programmed.");
 
@@ -4006,15 +4085,31 @@ public sealed partial class Interpreter
         }
         public double Spindle { get; set; }
 
+        /// <summary>Philips: inside a drawing for the control's screen; the motion code that holds again after it.</summary>
+        public int? PhilipsDrawing { get; set; }
+
+        /// <summary>G33 on a mill: F is the lead of a thread.</summary>
+        public bool Threading { get; set; }
+
+        /// <summary>G96 on a mill: S is a cutting speed.</summary>
+        public bool SurfaceSpeedOn { get; set; }
+
+        /// <summary>The point that the last G28 or G30 went through, in the program's coordinates, for G29.</summary>
+        public Vec3? ReferenceVia { get; set; }
+
         public SpindleTurn Turn { get; set; }
 
         /// <summary>A lathe: M22, until M21.</summary>
         public bool TailstockBack { get; set; }
 
         /// <summary>M03 / M04, also with the coolant (M13 / M14): they work before the moves of their block.</summary>
+        /// <summary>M13 and M14 have nothing to do with the spindle (Haas).</summary>
+        public bool BrakeCodes { get; set; }
+
         public void StartSpindle(List<int> mCodes)
         {
-            foreach (int m in mCodes)
+            // M13 / M14 are the spindle with coolant, except on a Haas, where they are the brake of an axis.
+            foreach (int m in mCodes.Where(m => m is 3 or 4 || !BrakeCodes))
                 Turn = m is 3 or 13 ? SpindleTurn.Clockwise : m is 4 or 14 ? SpindleTurn.CounterClockwise : Turn;
         }
         public int Tool { get; set; }
@@ -4458,6 +4553,12 @@ public sealed partial class Interpreter
                     : "G41 / G42 without an H register: the wire runs on the programmed path.");
                 return 0;
             }
+            return RadiusOf(line);
+        }
+
+        /// <summary>The cutter radius in the offset D, or that of the tool; 0, with a warning, when it is not known.</summary>
+        public double RadiusOf(int line)
+        {
             if (ActiveD == 0)
                 return 0; // D0 cancels the offset
 

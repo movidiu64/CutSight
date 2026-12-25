@@ -59,6 +59,7 @@ Klartext: HEIDENHAIN TNC 640 User's Manual, HEIDENHAIN Conversational Programmin
 | G80 | Tilted working plane (cycle 19): G80 A B C tilts, G80 alone resets (9/2016 manual, p. 753, 757) | Simulated like CYCL DEF 19 below; with a mirror on there is a warning, because the control does not turn the plane round then (p. 459) | ⚠️ |
 | G83 P01–P05 | Older cycle 1, pecking: P01 set-up clearance, P02 depth, P03 peck, P04 dwell, P05 feed | Simulated from where the tool is at the call; out at rapid after each peck | 🔸 |
 | G84 / G86 | Older cycles: tapping with a floating holder, thread cutting | Not simulated | ❌ |
+| G56, G57, G58, G59, G74, G75, G76, G77, G78 | Cycles of older controls: grooves, pockets, SL cycles I | Not simulated | ❌ |
 | G85 P01–P03 | Older cycle 17, rigid tapping: P03 the pitch | Simulated, feed = S × pitch, out at feed | 🔸 |
 | G90 / G91 | Absolute / incremental | Simulated, also for I / J | ✅ |
 | G98 | Label: `G98 L n`; `G98 L0` ends a subprogram (p. 236–239) | Simulated | ✅ |
@@ -69,7 +70,7 @@ Klartext: HEIDENHAIN TNC 640 User's Manual, HEIDENHAIN Conversational Programmin
 | G123 | Floor finishing (cycle 23) (7.7) | Simulated, straight down instead of on a vertical arc | ✅ |
 | G124 | Side finishing (cycle 24): each wall on its own, on and off on an arc, Q14 stays on (7.8) | Simulated; Q9 is read as climb / up-cut for pockets and islands alike | ✅ |
 | G125 | Contour train (cycle 25): an open contour, the first label only, Q15 climb (+1), up-cut (−1) or to and fro (0) (7.9) | Simulated, straight down at the start of the contour and up at its end | ✅ |
-| G127–G139 | Contours on a cylinder | Not simulated | ❌ |
+| G127, G128, G129, G139 | Contours on a cylinder | Not simulated | ❌ |
 | G200 | Drilling | Simulated (pecks from the surface, Q200 above the last depth) | ✅ |
 | G201 / G202 | Reaming / boring | Simulated (out at feed) | ⚠️ |
 | G203 / G205 | Universal drilling / pecking | Simulated as pecking; Q212, Q213, Q256, Q257 ignored | ⚠️ |
@@ -80,6 +81,8 @@ Klartext: HEIDENHAIN TNC 640 User's Manual, HEIDENHAIN Conversational Programmin
 | G230–G233 | Multipass, ruled surface, face milling | Not simulated | ❌ |
 | G240 | Centering; Q343 = 1 depth from the diameter Q344 | Simulated; a 90° point is assumed | ⚠️ |
 | G241 | Single-lip deep hole drilling | Not simulated | ❌ |
+| G247 | Datum preset from the table of the control | The table is not known: drawn from the program's own datum, with a note | ⚠️ |
+| G225, G239, G291, G292 | Engraving, load of the machine, turning with a milling machine | Not simulated | ❌ |
 | G251 / G252 / G253 | Rectangular / circular pocket, slot: from the inside out at each depth Q202, Q370 tool radii apart, allowances Q368 / Q369, then walls and floor; Q367 position, Q224 (slot: Q374) rotation, Q351 climb / up-cut (iTNC 530 ISO manual, p. 297–308; Cycle Programming 3/2014, 5.2–5.4) | Simulated; the way between the rings is an assumption | ✅ |
 | Q366 | Plunge of the pocket and slot cycles 251–254: 0 straight down, 1 on a helix, 2 to and fro (slots: 1 and 2), at ANGLE from the tool table (Cycle Programming 3/2014, p. 142, 146, 150, 155) | Simulated at 3°: the tool table is on the control | ✅ |
 | G254 | Slot on a circle: Q375 diameter, Q376 start angle, Q248 length in degrees, Q367 what the tool's position means, Q377 slots Q378 apart (Cycle Programming 3/2014, 5.5) | Simulated; with Q367 = 1 / 3 the slot is taken counter-clockwise from its first arc (1) to its last (3) | ⚠️ |
@@ -90,7 +93,7 @@ Klartext: HEIDENHAIN TNC 640 User's Manual, HEIDENHAIN Conversational Programmin
 | G267 | Thread milling outside, from beside the stud (4.10) | Simulated as G262, from outside | ✅ |
 | G270–G274, G276 | Contour train data, optimised contour milling, 3-D contour train | Not simulated | ❌ |
 | G275 | Trochoidal slot along the contour of cycle 14, its centre line: circles Q436 apart in a slot Q219 wide, at each depth Q202, then the floor (Q369) and the walls (Q368, Q338, Q385); a contour that begins with APPR is an open slot (Cycle Programming 3/2014, 7.10) | Simulated; each circle is drawn whole, the way to the next one along the wall. Q366 = 2: down to and fro at 3° (ANGLE is in the control's tool table) | ✅ |
-| G4xx | Touch probe cycles | Not simulated | ❌ |
+| G400–G405, G408–G431, G434, G480–G483 | Touch probe cycles, for the part and for tools (9/2016, p. 754) | Not simulated | ❌ |
 
 ## Klartext (conversational) blocks
 
@@ -121,7 +124,6 @@ Klartext: HEIDENHAIN TNC 640 User's Manual, HEIDENHAIN Conversational Programmin
 | SEL PATTERN | Point table .PNT next to the program (3/2014 cycles manual, 2.4, p. 67–69), points hidden with FADE | Simulated | ✅ |
 | CALL SELECTED PGM | A program selected before | Left out with a message | ❌ |
 | FN 0–13, Q = formula | As D00–D13 below; jumps also to label names | Simulated | ✅ |
-| M140 MB | Retract along the tool axis (p. 228 of the ISO manual), `MB MAX` to the end of its travel | Simulated in Klartext | ✅ |
 
 ## M functions
 
@@ -132,10 +134,27 @@ Klartext: HEIDENHAIN TNC 640 User's Manual, HEIDENHAIN Conversational Programmin
 | M06 | Tool change | Simulated | ✅ |
 | M89 | Free M function or modal cycle call, by machine parameter (9/2016 manual, p. 718, 751) | Simulated as the modal cycle call, until M99 | ⚠️ |
 | M91 / M92 | Coordinates from the machine datum / a machine point, this block only; incremental from the last M91 position (p. 217–218) | Z as a move home, X / Y left out | ⚠️ |
-| M97 | Small contour steps (this block) (p. 220) | Left out | ❌ |
+| M97 | Small contour steps (this block) (p. 220) | Left out: the contour is drawn as programmed | ❌ |
 | M98 | Open contour corners (this block) (p. 221) | Left out | ❌ |
 | M99 | Cycle call, this block | Simulated | ✅ |
-| M140 | Retract along the tool axis (p. 228) | Not simulated | ❌ |
+| M94 | A rotary axis shown as less than 360° (9/2016, p. 751) | Nothing to show | ✅ |
+| M90, M112, M113, M124, M134, M135 | Corners passed at a speed, a filter for contours; of older controls (9/2016, p. 733) | Nothing to show: the path is drawn exactly | ✅ |
+| M101, M102, M107, M108 | A sister tool when the life is over; oversize of a sister tool (p. 220) | Nothing to show | ✅ |
+| M103 | The feed down into the part is F per cent of the feed (9/2016, p. 398) | Its F is not taken for the feed; the slower way down is left out of the time | ⚠️ |
+| M104, M142, M143 | The last datum again; clears data; clears the basic rotation | Not simulated: the datum and the rotation are on the machine | ❌ |
+| M105, M106 | Factor for the speed control of the axes, of older controls | Nothing to show | ✅ |
+| M109, M110, M111 | The feed holds at the edge of the tool on arcs / off (9/2016, p. 400) | The path is the same; left out of the time | ⚠️ |
+| M114, M115, M128, M129, M144, M145 | The tip of the tool stays where it is while axes tilt, on / off (9/2016, p. 487–491) | Not simulated: X, Y, Z are drawn as programmed | ❌ |
+| M116, M117, M126, M127 | Rotary axes: feed in mm/min, the shorter way (9/2016, p. 484) | Nothing to show for X, Y, Z | ✅ |
+| M118 | Handwheel during the program, up to X Y Z (9/2016, p. 403) | Its X Y Z are limits, not a move | ✅ |
+| M120 | Looks ahead for steps smaller than the radius, LA blocks (9/2016, p. 401) | Left out: a step that is too small gets the message of the compensation | ❌ |
+| M130 | Straight lines of this block count in the plane that is not tilted (9/2016, p. 395) | Not simulated | ❌ |
+| M136 / M137 | F in mm per revolution / per minute again (9/2016, p. 399) | Simulated | ✅ |
+| M138 | Which axes tilt (9/2016, p. 490) | Nothing to show: how the axes turn is not simulated | ✅ |
+| M141, M148, M149, M150 | Probe not watched; retract at a stop; limit switches | Nothing to show | ✅ |
+| M197 | Smaller arc round an outside corner with the length DL (9/2016, p. 410) | Not simulated: the corner is drawn as an arc | ❌ |
+| M200–M204 | Laser | Not simulated | ❌ |
+| M140 | Retract along the tool axis by MB, or MB MAX to the end of its travel, at the F of the block or at rapid (9/2016, p. 405) | Simulated; MB MAX as a move home | ✅ |
 
 ## Q parameters and FN functions (D)
 

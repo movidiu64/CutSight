@@ -28,7 +28,7 @@ public class ProgramCheckTests
 
         var tp = Interpreter.Run("G47 P0 X10 I45 J5 F100\nG133 X20");
         Assert.Contains(tp.Diagnostics, d => d.Kind == DiagnosticKind.NotSimulated && d.Message.Contains("G47"));
-        Assert.Contains(tp.Diagnostics, d => d.Kind == DiagnosticKind.General && d.Message.Contains("G133"));
+        Assert.Contains(tp.Diagnostics, d => d.Kind == DiagnosticKind.NotSimulated && d.Message.Contains("G133"));
     }
 
     [Fact]
