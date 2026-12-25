@@ -539,7 +539,8 @@ public partial class ViewerControl
 
         Check(_turnedRun is { Collisions.Count: 0 } && _fixtureHits is { Count: 0 }, "something is hit");
         Check(!AllMessages().Any(m => m.Severity != Core.GCode.DiagnosticSeverity.Info), "there are warnings");
-        var all = _renderer.Fixture!.Bounds;
+        var all = _fixture!.Bounds;
+        Check(_renderer.Fixture!.Bounds is var still && still.Min.Z > -50 && still.Max.Z == all.Max.Z, "the finished part is not in the second chuck alone");
         int first = _toolpath.Moves.ToList().FindIndex(m => !m.IsRapid), second = _toolpath.Moves.ToList().FindIndex(m => m.Second is not null && !m.IsRapid && m.End.Z != m.Start.Z);
         JumpTo(_timeline.StartOf(first));
         Check(_renderer.Fixture!.Bounds is var main && main.Max.Z < -50 && main.Min.Z == all.Min.Z, "the second chuck is there from the start");
@@ -549,7 +550,7 @@ public partial class ViewerControl
         await Task.Delay(300); // the texts are laid out first
         await File.WriteAllBytesAsync(Path.Combine(folder, "viewer-second-spindle.png"), Png(PictureOf(this)));
         StopSimulation();
-        Check(_renderer.Fixture!.Bounds is var back && back.Min.Z == all.Min.Z && back.Max.Z == all.Max.Z, "not both chucks are shown at the end");
+        Check(_renderer.Fixture!.Bounds is var back && back.Min.Z > -50 && back.Max.Z == all.Max.Z, "the main chuck is beside the finished part");
 
         OpenSetup(SetupStep.Fixture);
         _setup.Use(_setup.Draft! with { SecondChuck = _setup.Draft!.SecondChuck! with { Face = -62 } });

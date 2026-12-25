@@ -90,10 +90,14 @@ public partial class ViewerControl
     /// <summary>With a second spindle, the chucks that hold the part at each stage that was shown.</summary>
     private readonly Dictionary<SpindleStage, (StlMesh? Mesh, IReadOnlySet<int> Struck)> _fixtureAt = [];
 
-    /// <summary>All of the fixture, or while a program runs with a second spindle the chucks that hold the part there.</summary>
+    /// <summary>
+    /// All of the fixture; with a second spindle the chucks that hold the part there, and while no simulation runs those that hold the finished part.
+    /// Then one that a tool runs into is shown as well.
+    /// </summary>
     private void DrawFixture()
     {
-        if (_fixture is null || !_simActive || _timeline.MoveCount == 0 || !_toolpath.IsTurning || _toolpath.StageAt(_timeline.Locate(_simTime).MoveIndex) is not { } stage)
+        if (_fixture is null || _timeline.MoveCount == 0 || !_toolpath.IsTurning || (!_simActive && _fixtureStruck is { Count: > 0 })
+            || (_simActive ? _toolpath.StageAt(_timeline.Locate(_simTime).MoveIndex) : _toolpath.LastStage) is not { } stage)
         {
             _renderer.SetFixture(_fixture, _fixtureStruck);
             return;
