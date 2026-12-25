@@ -83,9 +83,11 @@ public sealed record SimpleFixture(Vise? Vise, IReadOnlyList<StockBox> Clamps)
     public SimpleFixture On(Toolpath path, StockBox? stock) =>
         SecondChuck is { IsValid: true } second ? this with { SecondChuck = second with { Holds = SecondHold.Diameter(path, stock, second) } } : this;
 
-    /// <summary>A lathe with a second spindle: what holds the part at a stage of the program, and which triangles of it a tool runs into.</summary>
+    /// <summary>A lathe with a second spindle: what stands at one of the two at a stage of the program, at its first place, and which triangles of it a tool runs into.</summary>
     /// <param name="struck">The same in the shape of the whole fixture.</param>
-    public (StlMesh? Mesh, IReadOnlySet<int> Struck) MeshAt(SpindleStage stage, StockBox? stock, IReadOnlySet<int>? struck = null) => LatheFixture.MeshAt(LatheFixture.Pieces(this, stock), stage, struck);
+    public (StlMesh? Mesh, IReadOnlySet<int> Struck) MeshAt(SpindleStage stage, bool second, StockBox? stock, IReadOnlySet<int>? struck = null) =>
+        !LatheFixture.IsThere(second ? LatheFixture.Part.SecondChuck : LatheFixture.Part.Chuck, stage) ? (null, new HashSet<int>())
+            : LatheFixture.MeshOf(LatheFixture.Pieces(this, stock), second, LatheFixture.IsThere(LatheFixture.Part.Tailstock, stage), struck);
 
     /// <summary>Everything as one shape, with that of an STL when there is one. Null when there is nothing to show.</summary>
     /// <param name="stock">What the vise holds; without one the vise is left out.</param>

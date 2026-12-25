@@ -34,7 +34,7 @@ public static class MoveList
             + (m.IsRapid ? "" : $" F{N(m.Feed)}") + (m.SpindleSpeed == 0 ? "" : $" S{N(m.SpindleSpeed)}") + Turning(m) + $" T{m.Tool}"
             + (m.Compensation == CutterCompensation.Off ? "" : $" {m.Compensation} r{N(m.CompensationRadius)}")
             + (m.IsCorner ? $" {m.Source}" : "") + (m.NotCutting ? " not cutting" : "") + (m.Driven is { } driven ? $" driven {(driven.Radial ? "radial" : "axial")} C{N(driven.StartC)}{(driven.EndC == driven.StartC ? "" : $"..{N(driven.EndC)}")}" : m.Rotary is { } rotary ? $" A{N(rotary.StartA)}{(rotary.EndA == rotary.StartA ? "" : $"..{N(rotary.EndA)}")}" : m.Frame is null ? "" : " tilted")
-            + (m.Second is { } side ? $" second side from Z{N(side.Zero)}{(side.Mirrored ? " mirrored" : "")}" : "") + (m.Carried ? " part moves" : "");
+            + (m.Second is { } side ? $" second side from Z{N(side.Zero)}{(side.Mirrored ? " mirrored" : "")}" : "") + (m.Carried ? " part moves" : m.Slides > 0 ? $" second spindle goes {N(m.Slides)}" : "");
     }
 
     /// <summary>What a lathe has besides: <c>G96 V200 max 2500</c>, <c>f0.25</c> per turn, <c>lead 1.5</c>, <c>tip 3</c>.</summary>
@@ -167,6 +167,8 @@ public static class MoveList
                 }
                 if (m.Carried)
                     json.WriteBoolean("partMoves", true);
+                else if (m.Slides > 0)
+                    json.WriteNumber("secondSpindleGoes", Rounded(m.Slides, 6));
                 if (m.Other is { } o)
                 {
                     json.WriteStartObject("otherFace");

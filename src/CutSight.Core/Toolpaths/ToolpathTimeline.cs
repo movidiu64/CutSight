@@ -34,7 +34,7 @@ public sealed class ToolpathTimeline
             _start[i] = t;
             var m = toolpath.Moves[i];
             double rate = m.IsRapid ? (m.RapidSpeed > 0 ? m.RapidSpeed : rapidFeedRate) : m.Feed > 0 ? m.Feed : FallbackFeed;
-            t += Math.Max((m.Length + toolpath.SwingLength(i)) / Math.Max(rate, 1e-9) * 60, 1e-6) + toolpath.PauseBefore(i + 1);
+            t += Math.Max((m.Paced + toolpath.SwingLength(i)) / Math.Max(rate, 1e-9) * 60, 1e-6) + toolpath.PauseBefore(i + 1);
         }
         _start[^1] = t;
     }

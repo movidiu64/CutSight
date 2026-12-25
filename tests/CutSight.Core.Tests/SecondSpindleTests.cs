@@ -64,21 +64,124 @@ public class SecondSpindleTests
     }
 
     [Fact]
+    public void The_finished_part_is_in_the_second_chuck()
+    {
+        // Though that opens at the end of the program.
+        var path = Haas(Whole);
+        Assert.True(path.LastStage is { Main: false, Second: true });
+        Assert.Null(Haas(Blanks + FirstSide + "M30\n").LastStage);
+    }
+
+    [Fact]
     public void The_chucks_hold_the_part_one_after_the_other()
     {
         var path = Haas(Whole);
         var stages = path.Stages;
-        Assert.Equal([(true, false), (true, true), (false, true), (false, false)], stages.Select(s => (s.Main, s.Second)));
+        // Closed by both, taken away to B-380 and home, its side in the view that stays with the part, and back.
+        Assert.Equal([(true, false), (true, true), (false, true), (false, true), (false, true), (false, false)], stages.Select(s => (s.Main, s.Second)));
         Assert.Equal(-80, stages[2].CutAt);
+        Assert.Equal([(0, 0), (0, 0), (0, 40), (0, 420), (-420, 0), (0, 420)], stages.Select(s => (s.MainMoved, s.SecondMoved)));
         int Line(int stage) => stages[stage].FromMove < path.Moves.Count ? path.Moves[stages[stage].FromMove].Line : -1;
         string[] lines = Whole.Split('\n');
-        Assert.Equal("G00 Z-83.", lines[Line(1)]); // the first move after M110
-        Assert.Equal("G53 G00 X0. Z0.", lines[Line(2)]); // the first after the second spindle went away
-        Assert.Equal(-1, Line(3)); // opened after the last move
+        Assert.Equal("G01 B-420. F500.", lines[Line(1)]); // it comes to the part, and M110 closes it there
+        Assert.Equal("G00 B-380.", lines[Line(2)]);
+        Assert.Equal("G53 G00 B0.", lines[Line(3)]);
+        Assert.True(path.Moves[stages[4].FromMove].Carried);
+        Assert.Equal(-1, Line(5)); // opened after the last move
         // Corners that the control puts between the moves do not shift that.
         path = Haas(Whole.Replace("G01 Z-60. F0.25\nX52.\n", "G01 Z-60. F0.25 ,R1.\nX52.\n"));
         Assert.Contains(path.Moves, m => m.IsArc && m.Second is null);
-        Assert.Equal("G00 Z-83.", lines[path.Moves[path.Stages[1].FromMove].Line]);
+        Assert.Equal("G01 B-420. F500.", lines[path.Moves[path.Stages[1].FromMove].Line]);
+    }
+
+    [Fact]
+    public void The_second_chuck_goes_away_with_the_part_while_the_tool_stands()
+    {
+        var path = Haas(Whole);
+        int away = path.Stages[2].FromMove, home = path.Stages[3].FromMove, over = path.Stages[4].FromMove;
+        var move = path.Moves[away];
+        Assert.True(move is { Slides: 40, Length: 0, Carried: false, IsRapid: true });
+        Assert.Equal((-83, 27), At(move.Start));
+        Assert.Equal((0.0, 10.0), path.PlacesAt(away, 0.25));
+        Assert.Equal((0.0, 40.0), path.PlacesAt(away + 1, 0));
+        Assert.Equal((0.0, 230.0), path.PlacesAt(home, 0.5));
+        Assert.Equal(380, path.Moves[home].Slides);
+        // Over to the second side the view goes to the part: the two stay as far from each other as they are.
+        foreach (double t in new[] { 0, 0.3, 1 })
+        {
+            var (main, second) = path.PlacesAt(over, t);
+            Assert.Equal(420, second - main, 9);
+        }
+        Assert.Equal((-420.0, 0.0), path.PlacesAt(path.Moves.Count - 1, 1));
+        // It takes the time of its way.
+        var time = new ToolpathTimeline(path, 6000);
+        Assert.Equal(0.4, time.StartOf(away + 1) - time.StartOf(away), 6);
+        Assert.Equal((away, 0.5), time.Locate(time.StartOf(away) + 0.2) is var at ? (at.MoveIndex, Math.Round(at.Fraction, 6)) : default);
+        Tells(path, DiagnosticSeverity.Info, "it goes 420 mm away with the part");
+    }
+
+    [Theory]
+    [InlineData("G00 B-380.\nG198\nM05\nG53 G00 B0.\n", false)] // away as it should
+    [InlineData("G00 B-418.\nG198\nM05\n", true)] // 2 mm: the tool goes home through the chuck
+    [InlineData("G198\nM05\n", true)] // not at all
+    [InlineData("G00 B-300.\nG00 B-420.\nG198\nM05\n", true)] // away and back again
+    public void A_tool_that_retreats_through_the_second_chuck_is_told(string away, bool hits)
+    {
+        string program = "(CUTSIGHT CHUCK D165 Z-90 L30 J100)\n(CUTSIGHT CHUCK2 D165 Z-45 L30 J95)\n" + Whole.Replace("G00 B-380.\nG198\nM05\nG53 G00 B0.\nG53 G00 X0. Z0.\n", away + "G53 G00 X0. Z0.\nG53 G00 B0.\n");
+        var path = Haas(program);
+        var run = LatheFixtureCheck.Run(path, path.Settings!.Fixture, path.Settings.Stock);
+        Assert.Equal(hits, run.Hits.Any(h => h is { SecondChuck: true, Tool: 3, IfEachAxis: false }));
+        if (!hits)
+        {
+            Assert.Empty(run.Hits);
+            return;
+        }
+        var hit = run.Hits.First(h => h.SecondChuck);
+        Assert.Equal("G53 G00 X0. Z0.", program.Split('\n')[hit.Line]);
+        Assert.Contains(run.Contacts, c => c.MoveIndex == hit.MoveIndex);
+    }
+
+    [Theory]
+    [InlineData("turn-two-spindles-haas.nc", "G00 B-300.", "G00 B-422.\nG00 Z40.", "G00 Z40.")] // its way home is over the chuck
+    [InlineData("turn-two-spindles-fanuc.nc", "G00 A-300.", "G00 A-428.", "G28 U0 W0")]
+    public void A_sample_whose_second_spindle_stays_at_the_cut_off_has_an_error(string name, string away, string near, string home)
+    {
+        string program = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "samples", name)).Replace(away, near);
+        var path = Interpreter.Run(program);
+        var hit = LatheFixtureCheck.Run(path, path.Settings!.Fixture, path.Settings.Stock).Hits.First(h => !h.IfEachAxis);
+        Assert.True(hit is { SecondChuck: true, Tool: 3 });
+        Assert.StartsWith(home, program.Split('\n')[hit.Line]);
+    }
+
+    [Fact]
+    public void The_tools_are_checked_against_the_part_and_the_bar_where_they_are()
+    {
+        IReadOnlyList<Collision> Hits(string change) => Haas(Whole.Replace("G00 B-380.\n", change)) is var path ? TurnedSimulation.Run(path, path.Settings!.Stock!).Collisions : [];
+        string[] lines = Whole.Replace("G00 B-380.\n", "G00 B-380.\nG00 X20.\nG00 Z-60.\n").Split('\n');
+        // The part is 40 mm further: between it and the bar there is room for the blade.
+        Assert.Empty(Hits("G00 B-380.\nG00 X20.\nG00 X54.\n"));
+        var hit = Hits("G00 B-380.\nG00 X20.\nG00 Z-60.\nG00 X54.\n");
+        Assert.Empty(hit); // up to Z-40 of the first side
+        hit = Hits("G00 B-380.\nG00 X20.\nG00 Z-30.\nG00 X54.\n");
+        Assert.Contains(hit, c => c.Kind == CollisionKind.Rapid && lines[c.Line].StartsWith("G00 Z", StringComparison.Ordinal));
+        // The bar in the main chuck is still where it was.
+        Assert.NotEmpty(Hits("G00 B-380.\nG00 X60.\nG00 Z-100.\nG00 X20.\nG00 X60.\n"));
+        // It goes away while the blade is still in the cut: that is clear; back onto it is not.
+        Assert.Empty(Hits("G00 X20.\nG00 B-380.\nG00 X54.\n"));
+        Assert.NotEmpty(Hits("G00 B-380.\nG00 X20.\nG00 B-425.\nG00 X54.\nG00 B-380.\n"));
+    }
+
+    [Fact]
+    public void A_second_spindle_that_stays_near_leaves_no_room_for_the_tools_of_its_side()
+    {
+        const string chucks = "(CUTSIGHT CHUCK D165 Z-90 L30 J100)\n(CUTSIGHT CHUCK2 D165 Z-25 L30 J95)\n";
+        var path = Haas(chucks + Whole.Replace("G53 G00 B0.\n", "").Replace("G00 X54. Z2.\nG00 Z0.", "G00 X54. Z45.\nG00 Z0."));
+        Assert.Equal((-40.0, 0.0), path.PlacesAt(path.Moves.Count - 1, 1));
+        Assert.Contains(LatheFixtureCheck.Run(path, path.Settings!.Fixture, path.Settings.Stock).Hits, h => !h.SecondChuck && path.Moves[h.MoveIndex].Second is not null);
+        // Not told at all: it is said, and taken as if it did.
+        path = Haas(chucks + Whole.Replace("G00 B-380.\n", "").Replace("G53 G00 B0.\n", "").Replace("G00 X54. Z2.\nG00 Z0.", "G00 X54. Z45.\nG00 Z0."));
+        Tells(path, DiagnosticSeverity.Warning, "is not told to move away with the part");
+        Assert.DoesNotContain(LatheFixtureCheck.Run(path, path.Settings!.Fixture, path.Settings.Stock).Hits, h => path.Moves[h.MoveIndex].Second is not null);
     }
 
     [Fact]
@@ -91,6 +194,7 @@ public class SecondSpindleTests
         simulation.AdvanceTo(cut, 1);
         Assert.True(simulation.Current.SolidAt(-100, 20));
         Assert.False(simulation.Current.SolidAt(-81.5, 5));
+        Assert.Null(simulation.Rest);
         var run = TurnedSimulation.Run(path, bar);
         Assert.Empty(run.Collisions);
         Assert.False(run.Result.SolidAt(-100, 20));
@@ -101,8 +205,10 @@ public class SecondSpindleTests
         // Back before the cut the bar is whole again.
         simulation.AdvanceTo(path.Moves.Count, 0);
         Assert.False(simulation.Current.SolidAt(-100, 20));
+        Assert.True(simulation.Rest!.SolidAt(-100, 20) && !simulation.Rest.SolidAt(-81.5, 5) && !simulation.Rest.SolidAt(-70, 5));
         simulation.AdvanceTo(cut - 1, 0);
         Assert.True(simulation.Current.SolidAt(-100, 20) && simulation.Current.SolidAt(-81.5, 5));
+        Assert.Null(simulation.Rest);
     }
 
     [Fact]

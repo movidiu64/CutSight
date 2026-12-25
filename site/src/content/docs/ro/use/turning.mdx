@@ -68,7 +68,7 @@ Bacurile se termină la Z-85, ies 30 mm din universal și au 110 mm peste ele. P
 
 ## Al doilea arbore
 
-Un program care dă piesa mai departe unui al doilea arbore se vede întreg: prima parte, debitarea și partea a doua, la celălalt capăt al aceleiași piese. În vedere piesa stă pe loc, iar sculele lucrează de la celălalt capăt. Ce rămâne din bară în spatele debitării dispare, iar Z este afișat ca în program, pe fiecare parte.
+Un program care dă piesa mai departe unui al doilea arbore se vede întreg: prima parte, debitarea și partea a doua, la celălalt capăt al aceleiași piese. Vezi cum al doilea universal vine la piesă și pleacă cu ea pe A sau B, iar restul barei rămâne în cel principal. Când începe partea a doua, vederea rămâne cu piesa, iar sculele lucrează de la celălalt capăt. Z este afișat ca în program, pe fiecare parte.
 
 - **Haas**: `G14` și `G15`, `G198` și `G199`, universalul cu `M110` și `M111`, și axa `B`.
 - **Fanuc** nu are coduri proprii pentru el; sunt cele ale producătorului mașinii. Sunt cunoscute codurile de universal de la DN Solutions / Doosan (`M168`, `M169`) și Mori Seiki (`M210`, `M211`), iar la Doosan și cele care rotesc al doilea arbore (`M103`, `M203`). Partea a doua începe cu originea ei, de exemplu `G55`, după ce al doilea arbore are piesa. Pentru alte mașini scrie `(CUTSIGHT SPINDLE 2)` unde începe ea și `(CUTSIGHT SPINDLE 1)` unde programul se întoarce.
@@ -80,7 +80,7 @@ Ce nu are un program este locul pe piesă al zeroului de pe partea a doua. Dacă
 (CUTSIGHT CHUCK2 D165 Z-24 L30 J90)
 ```
 
-Amândouă sunt locuri pe piesă, în coordonatele primei părți. Universalul este și în **Pregătire** → **Universal**, ca **Al doilea arbore**. Cât timp rulează programul, vezi universalul care ține piesa în acel moment, iar fiecare sculă este verificată față de el.
+Amândouă sunt locuri pe piesă, în coordonatele primei părți. Universalul este și în **Pregătire** → **Universal**, ca **Al doilea arbore**. Cât timp rulează programul, fiecare sculă este verificată față de amândouă universalele, de piesă și de bară, acolo unde sunt în acel moment. O sculă care merge acasă prin al doilea universal, care nu a plecat, este o eroare. Poziția de acasă a celui de-al doilea arbore este luată la A0 sau B0, iar un mesaj spune cât de departe este.
 
 Ți se spune și când piesa este debitată înainte să o țină al doilea universal, când amândouă universalele o țin și se rotește un singur arbore, și când al doilea arbore pleacă cu o piesă pe care nimic nu a debitat-o. Piesa următoare, pe care arborele principal o așchiază cât se lucrează partea a doua, nu se vede.
 

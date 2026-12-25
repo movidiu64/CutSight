@@ -87,20 +87,39 @@ public partial class ViewerControl
             DrawFixture();
     }
 
-    /// <summary>With a second spindle, the chucks that hold the part at each stage that was shown.</summary>
-    private readonly Dictionary<SpindleStage, (StlMesh? Mesh, IReadOnlySet<int> Struck)> _fixtureAt = [];
+    /// <summary>With a second spindle, what stands at the main one and at the second one, for each stage that was shown.</summary>
+    private readonly Dictionary<SpindleStage, ((StlMesh? Mesh, IReadOnlySet<int> Struck) Main, (StlMesh? Mesh, IReadOnlySet<int> Struck) Second)> _fixtureAt = [];
 
-    /// <summary>All of the fixture, or while a program runs with a second spindle the chucks that hold the part there.</summary>
+    /// <summary>
+    /// All of the fixture; with a second spindle both chucks where they stand by then, and while no simulation runs those that hold the finished part.
+    /// Then one that a tool runs into is shown as well.
+    /// </summary>
     private void DrawFixture()
     {
-        if (_fixture is null || !_simActive || _timeline.MoveCount == 0 || !_toolpath.IsTurning || _toolpath.StageAt(_timeline.Locate(_simTime).MoveIndex) is not { } stage)
+        var at = _simActive && _timeline.MoveCount > 0 ? _timeline.Locate(_simTime) : new TimelinePosition(-1, 0, default);
+        if (at.MoveIndex >= 0 && _toolpath.StageAt(at.MoveIndex) is { } now)
+        {
+            var (main, second) = _toolpath.PlacesAt(at.MoveIndex, at.Fraction);
+            _renderer.Places = (main, second, now.Taken ? second : 0);
+        }
+        else
+        {
+            _renderer.Places = default;
+        }
+        if (_fixture is null || _timeline.MoveCount == 0 || !_toolpath.IsTurning || (!_simActive && _fixtureStruck is { Count: > 0 })
+            || (_simActive ? _toolpath.StageAt(at.MoveIndex) : _toolpath.LastStage) is not { } stage)
         {
             _renderer.SetFixture(_fixture, _fixtureStruck);
             return;
         }
         if (!_fixtureAt.TryGetValue(stage, out var there))
-            _fixtureAt[stage] = there = Clamping.On(_toolpath, _fixtureStock).MeshAt(stage, _fixtureStock, _fixtureStruck);
-        _renderer.SetFixture(there.Mesh, there.Struck);
+        {
+            var clamping = Clamping.On(_toolpath, _fixtureStock);
+            _fixtureAt[stage] = there = (clamping.MeshAt(stage, false, _fixtureStock, _fixtureStruck), clamping.MeshAt(stage, true, _fixtureStock, _fixtureStruck));
+        }
+        // Beside the finished part a chuck that does not hold it would only be in the way.
+        var held = _simActive || stage.Main ? there.Main : default;
+        _renderer.SetFixture(held.Mesh, held.Struck, there.Second.Mesh, there.Second.Struck);
     }
 
     /// <summary>Loads the fixture when it changed, draws it and checks the program against it in the background.</summary>

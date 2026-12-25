@@ -868,6 +868,7 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
             return;
         }
         _renderer.SetTurned(null, false);
+        (_renderer.Rest, _renderer.Places) = (null, default);
         Heightmap? shown;
         if (StockCheck.IsChecked != true || _stock is null)
         {
@@ -1301,7 +1302,9 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
                 MoveKind.ArcClockwise => "Arc, clockwise",
                 _ => "Arc, counter-clockwise",
             };
-            string details = $"{T($"Line {line + 1}")}: {kind.Local} {P(m.Start, 0)} → {P(m.End)}{speed}  {tool}{compensation}";
+            string details = m.Slides > 0
+                ? $"{T($"Line {line + 1}")}: " + (m.Carried ? T("The tool goes over to the other spindle; the view stays with the part.") : T($"The second spindle goes {L(m.Slides)} {UnitName} along Z, the tool stands."))
+                : $"{T($"Line {line + 1}")}: {kind.Local} {P(m.Start, 0)} → {P(m.End)}{speed}  {tool}{compensation}";
             string count = moves.Count > 1 ? " " + T($"(1 of {moves.Count})") : "";
             if (m.IsArc)
             {

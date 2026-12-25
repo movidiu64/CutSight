@@ -57,11 +57,14 @@ internal static class LatheFixture
     /// <summary>One round piece: its outline over the axis, and whether it is there only at the jaws.</summary>
     public sealed record Piece(IReadOnlyList<TurnPoint> Outline, bool Jaws, Part Of);
 
-    /// <summary>Whether a piece is at the part, with a second spindle; without one all of them are.</summary>
+    /// <summary>
+    /// Whether a piece is there, with a second spindle; without one all of them are. The second chuck is left out until it has come to the part, for its
+    /// place is not told before.
+    /// </summary>
     public static bool IsThere(Part part, SpindleStage? stage) => part switch
     {
-        Part.Chuck => stage is null or { Main: true },
-        Part.SecondChuck => stage is { Second: true },
+        Part.Chuck => stage is not { NoMain: true },
+        Part.SecondChuck => stage is { Second: true } or { Taken: true },
         _ => stage is null or { Second: false, Main: true },
     };
 
@@ -121,17 +124,17 @@ internal static class LatheFixture
         return triangles.Count == 0 ? null : new StlMesh(triangles, [.. owner]);
     }
 
-    /// <summary>Of the pieces only those that are at the part, with what a tool runs into in them.</summary>
+    /// <summary>The pieces of one spindle, at their first places, with what a tool runs into in them.</summary>
     /// <param name="struck">The triangles that it runs into in the shape of all pieces.</param>
-    public static (StlMesh? Mesh, IReadOnlySet<int> Struck) MeshAt(IReadOnlyList<Piece> pieces, SpindleStage stage, IReadOnlySet<int>? struck)
+    public static (StlMesh? Mesh, IReadOnlySet<int> Struck) MeshOf(IReadOnlyList<Piece> pieces, bool second, bool tailstock, IReadOnlySet<int>? struck)
     {
         var triangles = new List<(Vec3, Vec3, Vec3)>();
         var (owner, hit) = (new List<int>(), new HashSet<int>());
         int before = 0;
         for (int k = 0; k < pieces.Count; k++)
         {
-            var own = Mesh([pieces[k]], pieces[k].Of == Part.Chuck ? p => p with { Z = p.Z + stage.MainMoved } : null)?.Triangles ?? [];
-            if (IsThere(pieces[k].Of, stage))
+            var own = Mesh([pieces[k]])?.Triangles ?? [];
+            if (pieces[k].Of switch { Part.SecondChuck => second, Part.Tailstock => !second && tailstock, _ => !second })
             {
                 hit.UnionWith(Enumerable.Range(0, own.Count).Where(i => struck?.Contains(before + i) == true).Select(i => triangles.Count + i));
                 triangles.AddRange(own);
@@ -191,21 +194,16 @@ public static class LatheFixtureCheck
         // Below the axis too: a drill and the bar of a boring tool reach over it.
         var solids = pieces.SelectMany((p, k) => new[] { (Outline: p.Outline, k, p.Of), (p.Outline.Select(q => q with { R = -q.R }).Reverse().ToList(), k, p.Of) }).ToList();
         SpindleStage? stage = null;
-        double moved = 0;
+        (double Main, double Second) before = default, after = default;
         for (int i = 0; i < toolpath.Moves.Count && hits.Count < 200; i++)
         {
             cancel.ThrowIfCancellationRequested();
             var move = toolpath.Moves[i];
-            if (move.NotCutting || move.Carried)
-                continue;
             stage = toolpath.StageAt(i);
-            if (stage is not null && stage.MainMoved != moved)
-            {
-                // The bar was pulled out of the main chuck: seen from the part that is further back now.
-                double way = stage.MainMoved - moved;
-                solids = [.. solids.Select(s => s.Of == LatheFixture.Part.Chuck ? s with { Outline = [.. s.Outline.Select(q => q with { Z = q.Z + way })] } : s)];
-                moved = stage.MainMoved;
-            }
+            // Once the part is in the second spindle, the tools of the main one still have to get past both chucks.
+            if (move.Carried || (move.NotCutting && move.Slides <= 0 && !(stage is { Taken: true } && move.Second is null)))
+                continue;
+            (before, after) = (toolpath.PlacesAt(i, 0), toolpath.PlacesAt(i, 1));
             bool noTail = toolpath.ModeOf(move) is { TailstockBack: true };
             var parts = TurnedStock.PartsOf(toolpath.ToolFor(move));
             // A driven tool across the axis reaches outwards, not along Z.
@@ -215,7 +213,7 @@ public static class LatheFixtureCheck
             if (depth > 0)
             {
                 Report(new FixtureHit(i, move.Line, move.Tool, depth, part, Tailstock: struck == LatheFixture.Part.Tailstock, SecondChuck: struck == LatheFixture.Part.SecondChuck));
-                int stretches = (int)Math.Clamp(Math.Ceiling(move.Length / 0.5), 1, 64);
+                int stretches = (int)Math.Clamp(Math.Ceiling(move.Paced / 0.5), 1, 64);
                 contacts.AddRange(Contact.Along(i, [.. Enumerable.Range(0, stretches).Select(k =>
                     ((k + 0.5) / stretches, Deepest(move, parts, (double)k / stretches, (k + 1.0) / stretches, noTail, null) is { Depth: > 0 } at ? (ToolPart?)at.Part : null))]));
             }
@@ -246,11 +244,14 @@ public static class LatheFixtureCheck
         (double Depth, ToolPart Part, LatheFixture.Part Of) Deepest(Move move, IReadOnlyList<(IReadOnlyList<TurnPoint> Shape, ToolPart Part)> parts, double from, double to, bool noTail, HashSet<int>? met)
         {
             (double Depth, ToolPart Part, LatheFixture.Part Of) deepest = default;
+            foreach (var solid in solids.GroupBy(s => s.Of == LatheFixture.Part.SecondChuck))
             foreach (var (shape, part) in parts)
             {
-                foreach (var swept in move.Driven is null ? TurnedSimulation.Sweeps(move, shape, from, to) : Round(move, shape, from, to))
+                // The chuck as it stands by then, or as it goes past the tool.
+                var seen = solid.Key ? SecondSidePath.SeenFrom(move, before.Second, after.Second) : SecondSidePath.SeenFrom(move, before.Main, after.Main);
+                foreach (var swept in seen.Driven is null ? TurnedSimulation.Sweeps(seen, shape, from, to) : Round(seen, shape, from, to))
                 {
-                    foreach (var (outline, k, of) in solids)
+                    foreach (var (outline, k, of) in solid)
                     {
                         if (of == LatheFixture.Part.Tailstock && noTail || !LatheFixture.IsThere(of, stage))
                             continue;

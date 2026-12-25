@@ -11,6 +11,7 @@ info         line 13 [Assumption]: From the CUTSIGHT comment: T5 80° insert, R0
 info         line 14 [Assumption]: From the CUTSIGHT comment: T7 Ø8.5 mm drill.
 info         line 42 [Assumption]: M168 / M169 are read as the chuck of a second spindle, as on lathes of DN Solutions / Doosan: the codes for it are those of the builder of the machine.
 info         line 57 [General]: G55: from here on the program works on the second side, for the second spindle has the part. Its Z is read with Z+ into the part.
+info         line 52 [General]: The home of the second spindle is taken to be 0 of its axis: it goes 430 mm away with the part, and the tools are checked against it there.
 programmed:
    22 G0 (122, 0, 80) -> (22, 0, 0) G96 V180 max 3000 T1
    23 G1 (22, 0, 0) -> (-0.8, 0, 0) F442.5825 G96 V180 max 3000 f0.2 T1
@@ -55,11 +56,14 @@ programmed:
    33 G1 (18, 0, -32) -> (18, 0, -69) F190.9859 G96 V180 max 3000 f0.12 T1
    34 G0 (18, 0, -69) -> (21, 0, 2) G96 V180 max 3000 T1
    35 G0 (21, 0, 2) -> (122, 0, 80) G96 V180 max 3000 T1
+   41 G0 (122, 0, 80) -> (122, 0, 80) G96 V180 max 3000 T1 not cutting second spindle goes 430
    46 G0 (122, 0, 80) -> (122, 0, -68.5) S1000 T3
    47 G0 (122, 0, -68.5) -> (22, 0, -68.5) S1000 T3
    48 G1 (22, 0, -68.5) -> (-0.2, 0, -68.5) F80 S1000 f0.08 T3
    49 G0 (-0.2, 0, -68.5) -> (22, 0, -68.5) S1000 T3
-   52 G0 (22, 0, -68.5) -> (122, 0, 80) S1000 T3 not cutting
+   50 G0 (22, 0, -68.5) -> (22, 0, -68.5) S1000 T3 not cutting second spindle goes 130
+   51 G0 (22, 0, -68.5) -> (122, 0, 80) S1000 T3 not cutting
+   52 G0 (122, 0, 80) -> (122, 0, 80) S1000 T3 not cutting second spindle goes 300
    57 G0 (122, 0, 80) -> (122, 0, -184) S1000 G96 V180 max 3000 T5 second side from Z-65 part moves
    61 G0 (122, 0, -184) -> (22, 0, -67) S1000 G96 V180 max 3000 T5 second side from Z-65
    62 G0 (22, 0, -67) -> (22, 0, -65) S1000 G96 V180 max 3000 T5 second side from Z-65

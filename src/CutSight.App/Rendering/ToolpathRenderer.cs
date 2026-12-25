@@ -307,8 +307,16 @@ internal sealed partial class ToolpathRenderer : IDisposable
     private FixtureMesh? _fixture;
     private readonly List<FixtureMesh> _retiredFixtures = [];
 
-    /// <summary>The fixture that is drawn; null for none.</summary>
+    /// <summary>The fixture that is drawn; null for none. Of a lathe with a second spindle that of the main one.</summary>
     public StlMesh? Fixture => _fixture?.Mesh;
+
+    private FixtureMesh? _secondFixture;
+
+    /// <summary>The chuck of the second spindle of a lathe where it is drawn on its own; null otherwise.</summary>
+    public StlMesh? SecondFixture => _secondFixture?.Mesh;
+
+    /// <summary>A lathe with a second spindle: how far from their first places along Z the main chuck with the bar, the second chuck and the turned part are drawn, mm.</summary>
+    public (double Main, double Second, double Part) Places { get; set; }
 
     /// <summary>Whether the fixture is drawn.</summary>
     public bool ShowFixture { get; set; } = true;
@@ -322,13 +330,20 @@ internal sealed partial class ToolpathRenderer : IDisposable
 
     /// <summary>The fixture (vise, clamps) to draw, in program coordinates; null for none.</summary>
     /// <param name="struck">Its triangles that the tool runs into, drawn red.</param>
-    public void SetFixture(StlMesh? fixture, IReadOnlySet<int>? struck = null)
+    /// <param name="second">The chuck of a second spindle, when that is drawn on its own, with the same.</param>
+    public void SetFixture(StlMesh? fixture, IReadOnlySet<int>? struck = null, StlMesh? second = null, IReadOnlySet<int>? secondStruck = null)
     {
-        if (ReferenceEquals(_fixture?.Mesh, fixture) && (_fixture?.Struck ?? 0) == (struck?.Count ?? 0))
-            return;
-        if (_fixture is not null)
-            _retiredFixtures.Add(_fixture); // freed in Render, where the GL context is current
-        _fixture = fixture is null ? null : new FixtureMesh(fixture, struck);
+        Set(ref _fixture, fixture, struck);
+        Set(ref _secondFixture, second, secondStruck);
+
+        void Set(ref FixtureMesh? shown, StlMesh? mesh, IReadOnlySet<int>? hit)
+        {
+            if (ReferenceEquals(shown?.Mesh, mesh) && (shown?.Struck ?? 0) == (hit?.Count ?? 0))
+                return;
+            if (shown is not null)
+                _retiredFixtures.Add(shown); // freed in Render, where the GL context is current
+            shown = mesh is null ? null : new FixtureMesh(mesh, hit);
+        }
     }
 
     /// <summary>The stock mesh built again (cells taken out of the map).</summary>
@@ -978,11 +993,19 @@ internal sealed partial class ToolpathRenderer : IDisposable
     /// <summary>The fixture, solid; its pieces that the tool runs into half clear, over the path and the tool inside them.</summary>
     private void DrawFixture(Matrix4 viewProjection, Vector3 towardsViewer, bool struck)
     {
-        if (_fixture is null || !ShowFixture)
+        if (!ShowFixture)
+            return;
+        DrawFixture(_fixture, Places.Main, viewProjection, towardsViewer, struck);
+        DrawFixture(_secondFixture, Places.Second, viewProjection, towardsViewer, struck);
+    }
+
+    private void DrawFixture(FixtureMesh? fixture, double place, Matrix4 viewProjection, Vector3 towardsViewer, bool struck)
+    {
+        if (fixture is null)
             return;
         _meshShader!.Use();
         _meshShader.Set("uMvp", viewProjection);
-        _meshShader.Set("uOffset", new Vector3((float)-Origin.X, (float)-Origin.Y, (float)-Origin.Z));
+        _meshShader.Set("uOffset", new Vector3((float)-Origin.X, (float)-Origin.Y, (float)(place - Origin.Z)));
         Turn(_meshShader, null);
         _meshShader.Set("uLight", towardsViewer.Normalized());
         _meshShader.Set("uAlpha", struck ? 0.5f : 1f);
@@ -990,10 +1013,10 @@ internal sealed partial class ToolpathRenderer : IDisposable
         {
             // Only their nearest surface, as with a clear stock.
             GL.ColorMask(false, false, false, false);
-            _fixture.Draw(struck);
+            fixture.Draw(struck);
             GL.ColorMask(true, true, true, true);
         }
-        _fixture.Draw(struck);
+        fixture.Draw(struck);
         _shader!.Use();
     }
 
@@ -1176,7 +1199,9 @@ internal sealed partial class ToolpathRenderer : IDisposable
         _turnedMesh?.Dispose();
         foreach (var retired in _retiredTurned)
             retired.Dispose();
+        _restMesh?.Dispose();
         _fixture?.Dispose();
+        _secondFixture?.Dispose();
         foreach (var retired in _retiredFixtures)
             retired.Dispose();
         foreach (var retired in _retiredStock)
