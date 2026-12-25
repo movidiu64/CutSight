@@ -243,6 +243,7 @@ public sealed partial class Interpreter
             // A lathe program without a sign of its control is read as Fanuc.
             (machineControl, controlOf, _dialect) = (true, _options.TurningMachine, lathe.Dialect);
         }
+        state.PhilipsCorners = _dialect.PhilipsCycles;
         state.ReturnToInitial = !_dialect.LinuxCnc; // LinuxCNC starts with G99, the others with G98
         state.Order = _dialect.HeidenhainCycles ? FrameOrder.AsProgrammed
             : _dialect.PhilipsCycles ? FrameOrder.MirrorScaleTurn
@@ -1132,7 +1133,7 @@ public sealed partial class Interpreter
             if (setup.ParameterReferences.TryGetValue(block.Line, out var references))
             {
                 foreach (var (q, (source, negative)) in references)
-                    s.Q[q] = (negative ? -1 : 1) * s.Q.GetValueOrDefault(source);
+                    s.Q[q] = (negative ? -1 : 1) * s.QValueOf(source);
                 s.HhCycleGiven.UnionWith(references.Keys);
             }
             if (setup.Contours.TryGetValue(block.Line, out var contour))
@@ -1296,7 +1297,10 @@ public sealed partial class Interpreter
                 case 910: s.Absolute = false; break;
                 case 901: s.ArcCenterAbsolute = true; break;
                 case 911: s.ArcCenterAbsolute = false; break;
-                case 400: s.Compensation = CutterCompensation.Off; break;
+                case 400:
+                    s.Compensation = CutterCompensation.Off;
+                    s.PhilipsCancelLine = _dialect.PhilipsCycles ? line : null;
+                    break;
                 case 410:
                 case 420:
                     s.Compensation = g == 410 ? CutterCompensation.Left : CutterCompensation.Right;
@@ -4014,6 +4018,38 @@ public sealed partial class Interpreter
         /// <summary>Heidenhain Q parameters (as written, program units).</summary>
         public Dictionary<int, double> Q { get; } = new();
 
+        /// <summary>
+        /// Heidenhain Q n as a program reads it: what the program has given it, or for Q108 to Q114 what the control sets (TNC 640 ISO
+        /// programming 9/2016, p. 378–380). One that nothing gives a value is 0 here, and that is said: the path may be another one.
+        /// </summary>
+        public double QValueOf(int n)
+        {
+            if (Q.TryGetValue(n, out double value))
+                return value;
+            switch (n)
+            {
+                case 108 when KnownToolRadius(Tool) is double radius:
+                    return radius / (Inch ? 25.4 : 1);
+                case 109:
+                    return Plane switch { Plane.XY => 2, Plane.ZX => 1, _ => 0 };
+                case 110 when Turn != SpindleTurn.Stopped:
+                    return Turn == SpindleTurn.Clockwise ? 0 : 1;
+                case 113:
+                    return Inch ? 1 : 0;
+                case >= 120 and <= 122:
+                    return 0; // the rotary axes of a tilted plane: where they are is not asked here
+                case 108:
+                    WarnOnce("q108", CurrentLine, $"Q108 is the radius of the tool, and that of T{Tool} is not known here: 0 is used, so the path is another one than on the machine. Set the tool, for example (CUTSIGHT T{Tool} D10).");
+                    return 0;
+                case >= 100 and <= 199:
+                    WarnOnce($"q-{n}", CurrentLine, $"Q{n} gets its value from the control (tool length, machine, probe), which is not known here: 0 is used, so the path may be another one than on the machine.");
+                    return 0;
+                default:
+                    WarnOnce($"q-{n}", CurrentLine, $"Q{n} has no value here: 0 is used. On the control it may have what another program left in it, and a move with a parameter that has no value is not made.");
+                    return 0;
+            }
+        }
+
         /// <summary>The Q parameters written since the last Heidenhain cycle definition: the others are left from cycles before.</summary>
         public HashSet<int> HhCycleGiven { get; } = [];
         public int? HeidenhainCycle { get; set; }
@@ -4071,6 +4107,10 @@ public sealed partial class Interpreter
         /// <summary>The datum shift in force when G73 switched mirror image or scaling on.</summary>
         public Vec3 PhilipsScaledFrom { get; set; }
         public bool PhilipsApproachPending { get; set; }
+
+        /// <summary>Philips: the last block with G40; what moves in it leaves the contour where the offsets meet (p. 6-15).</summary>
+        public int? PhilipsCancelLine { get; set; }
+        public bool PhilipsCorners { get; set; }
         public int? PhilipsApproach { get; set; }
 
         /// <summary>G43: −1 (stop before the point), G44: +1 (beyond it).</summary>
@@ -4114,7 +4154,7 @@ public sealed partial class Interpreter
             }
             if (Transform.PlaneDeterminant(Moves[^1].Plane) < 0 && compensation != CutterCompensation.Off)
                 compensation = compensation == CutterCompensation.Left ? CutterCompensation.Right : CutterCompensation.Left;
-            Moves[^1] = Moves[^1] with { Compensation = compensation, CompensationRadius = radius };
+            Moves[^1] = Moves[^1] with { Compensation = compensation, CompensationRadius = radius, MeetsAtCorner = false };
         }
         public double? PhilipsSurface { get; set; }
 
@@ -4324,7 +4364,7 @@ public sealed partial class Interpreter
                 case >= PhilipsWords.EBase:
                     return E.TryGetValue(n - PhilipsWords.EBase, out double parameter) ? parameter
                         : throw new MacroException($"E{n - PhilipsWords.EBase} has no value here (perhaps set on the control).");
-                case >= HeidenhainIsoReader.QBase: return Q.GetValueOrDefault(n - HeidenhainIsoReader.QBase); // Heidenhain Q n
+                case >= HeidenhainIsoReader.QBase: return QValueOf(n - HeidenhainIsoReader.QBase); // Heidenhain Q n
                 case 3001 or 3002: return 0; // timers
                 default:
                     if (WorkVariable(n, out int code, out int axis))
@@ -4572,6 +4612,8 @@ public sealed partial class Interpreter
         private Move Append(Move move)
         {
             move = Turned(move);
+            if (PhilipsCorners && (move.Compensation != CutterCompensation.Off || move.Line == PhilipsCancelLine))
+                move = move with { MeetsAtCorner = true };
             if (Lathe is { Second: { } two } lathe)
                 move = OnItsSide(lathe, two, move);
             Moves.Add(Tilt is null ? move : move with { Tilt = Tilt });

@@ -24,8 +24,8 @@ programs sometimes have them.
 | G25 / G26 | Feed override on / fixed at 100 % (p. 5-30) | Accepted | ✅ |
 | G27 / G28 | INPOSITION and positioning logic (I3= I4= I5=) back to default / set (p. 5-31 – 5-32) | Accepted; the I5= switch for the positioning logic is not read (a note) | ⚠️ |
 | G29 | Jump to N= when the E parameter is above 0, which then goes down by K, or by 1 (p. 9-11) | Simulated | ✅ |
-| G40 | Cancels compensation; also by a cycle definition and by G79 (p. 6-14, 8-6) | Simulated | ✅ |
-| G41 / G42 | Contouring compensation; starts at the intersection of the offset first move and the next one (p. 6-9 – 6-12) | Simulated; the start-up ends at right angles to the next move instead | ⚠️ |
+| G40 | Cancels compensation; also by a cycle definition and by G79 (p. 6-14, 8-6). Alone in its block: the tool ends at right angles to the contour; with a move: it leaves from where the offsets of the last move and of this one meet (p. 6-15) | Simulated | ✅ |
+| G41 / G42 | Contouring compensation; starts at the intersection of the offset first move and the next one, also on an arc, whose centre is worked out again (p. 6-9 – 6-12) | Simulated; outside a corner of more than 90° the tool goes round it on an arc (the control has a machine constant for the angle) | ✅ |
 | G43 / G44 | TO / PAST, modal with G40–G42: each programmed axis ends the radius before / past its coordinate, the other axis stays; both axes: along the move; G40 takes the tool tip back onto the programmed point (p. 6-7 – 6-8) | Simulated (G0 / G1; an arc with it is drawn on the programmed path, with a warning) | ✅ |
 | G41 / G42 after G43 / G44 | Enter the contour from the approach point (p. 6-13) | Simulated | ✅ |
 | G45, G46, G47, G49, G50, G145, G148, G149, G150 | Measuring with a probe (p. 11-1 –) | Left out | ❌ |

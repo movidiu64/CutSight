@@ -116,3 +116,43 @@ public class HeidenhainProgramCallTests
         Assert.EndsWith("15,20,5 15,25,5 0,25,5", Ends(tp));
     }
 }
+
+/// <summary>Q parameters that the program does not set: the control does (Q108 …), or nobody (TNC 640 ISO programming 9/2016, p. 378–380).</summary>
+public class HeidenhainPresetParameterTests
+{
+    private static Toolpath Run(string main, string tool = "(CUTSIGHT T1 D12)") =>
+        Interpreter.Run($"%P G71 *\n; {tool}\nN10 T1 G17 S1000 *\nN20 G00 G90 X+0 Y+0 Z+5 G40 M3 *\n{main}\nN90 M30 *\nN99999999 %P G71 *", new InterpreterOptions { Dialect = Dialect.HeidenhainIso });
+
+    private static List<string> Warnings(Toolpath tp) => [.. tp.Diagnostics.Where(d => d.Severity is DiagnosticSeverity.Error or DiagnosticSeverity.Warning).Select(d => d.Message)];
+
+    [Theory]
+    [InlineData("N30 D01 Q26 P01 +45 P02 +Q108 *\nN40 G00 X+Q26 *", 51)] // the way of the sphere example, p. 387
+    [InlineData("N30 G00 X-Q108 *", -6)]
+    [InlineData("N30 Q1 = Q108 * 2 + 1 *\nN40 G00 X+Q1 *", 13)]
+    [InlineData("N30 G00 X+Q109 *", 2)]
+    [InlineData("N30 D01 Q1 P01 +7 P02 +Q110 *\nN40 G00 X+Q1 *", 7)]
+    [InlineData("N30 D01 Q1 P01 +7 P02 +Q113 *\nN40 G00 X+Q1 *", 7)]
+    public void The_control_sets_them(string code, double x)
+    {
+        var tp = Run(code);
+        Assert.Empty(Warnings(tp));
+        Assert.Equal(x, tp.ProgrammedMoves[^1].End.X, 9);
+    }
+
+    [Theory]
+    [InlineData("N30 G00 X+Q114 *", "Q114 gets its value from the control")]
+    [InlineData("N30 G00 X+Q5 *", "Q5 has no value here")]
+    [InlineData("N30 Q1 = Q7 + 3 *", "Q7 has no value here")]
+    public void What_has_no_value_is_said(string code, string text) => Assert.Contains(Warnings(Run(code)), m => m.Contains(text, StringComparison.Ordinal));
+
+    [Fact]
+    public void The_radius_of_a_tool_that_is_not_known_is_said() =>
+        Assert.Contains(Warnings(Run("N30 G00 X+Q108 *", "")), m => m.Contains("Q108 is the radius of the tool", StringComparison.Ordinal));
+
+    [Fact]
+    public void In_inches_the_radius_is_in_inches()
+    {
+        var tp = Interpreter.Run("BEGIN PGM P INCH\n; (CUTSIGHT T1 D0.5)\nTOOL CALL 1 Z S1000\nL X+Q108 Y+0 Z+1 R0 FMAX M3\nL M30\nEND PGM P INCH");
+        Assert.Equal(0.25 * 25.4, tp.ProgrammedMoves[0].End.X, 9);
+    }
+}

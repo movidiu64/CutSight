@@ -2122,6 +2122,15 @@ msgstr "{0} Nu are volum și se ignoră."
 msgid "A transformation (cycle 7, 8, 10, 11) is changed while one programmed after it is on: it is taken to keep its place in the order. Resetting them in reverse order first leaves no doubt."
 msgstr "O transformare (ciclul 7, 8, 10, 11) se schimbă cât timp una programată după ea este activă: se presupune că își păstrează locul în ordine. Dacă le anulezi întâi, în ordine inversă, nu rămâne nicio îndoială."
 
+msgid "Q108 is the radius of the tool, and that of T{0} is not known here: 0 is used, so the path is another one than on the machine. Set the tool, for example (CUTSIGHT T{1} D10)."
+msgstr "Q108 este raza sculei, iar cea a lui T{0} nu se știe aici: se folosește 0, deci traseul este altul decât pe mașină. Setați scula, de exemplu (CUTSIGHT T{1} D10)."
+
+msgid "Q{0} gets its value from the control (tool length, machine, probe), which is not known here: 0 is used, so the path may be another one than on the machine."
+msgstr "Q{0} își ia valoarea de la comandă (lungimea sculei, mașină, palpator), care nu se știe aici: se folosește 0, deci traseul poate fi altul decât pe mașină."
+
+msgid "Q{0} has no value here: 0 is used. On the control it may have what another program left in it, and a move with a parameter that has no value is not made."
+msgstr "Q{0} nu are valoare aici: se folosește 0. Pe comandă poate avea ce a lăsat alt program în el, iar o mișcare cu un parametru fără valoare nu se face."
+
 msgid "Feed per revolution (G95) without a spindle speed (S): the machine does not move; the feed is read as mm/min."
 msgstr "Avans pe rotație (G95) fără turație (S): mașina nu se mișcă; avansul se citește ca mm/min."
 
@@ -10117,14 +10126,14 @@ msgstr "acceptat; comutatorul I5= pentru logica de poziționare nu se citește (
 msgid "Jump to N= when the E parameter is above 0, which then goes down by K, or by 1"
 msgstr "Salt la N= când parametrul E este peste 0, care scade apoi cu K sau cu 1"
 
-msgid "Cancels compensation; also by a cycle definition and by G79"
-msgstr "Anulează compensarea; la fel și o definiție de ciclu și G79"
+msgid "Cancels compensation; also by a cycle definition and by G79. Alone in its block: the tool ends at right angles to the contour; with a move: it leaves from where the offsets of the last move and of this one meet"
+msgstr "Anulează compensarea; la fel o definiție de ciclu și G79. Singur în bloc: scula se oprește perpendicular pe contur; cu o mișcare: pleacă de unde se întâlnesc paralelele ultimei mișcări și ale acesteia"
 
-msgid "Contouring compensation; starts at the intersection of the offset first move and the next one"
-msgstr "Compensare pe contur; începe la intersecția primei mișcări corectate cu următoarea"
+msgid "Contouring compensation; starts at the intersection of the offset first move and the next one, also on an arc, whose centre is worked out again"
+msgstr "Compensare pe contur; începe la intersecția dintre paralela primei mișcări și a celei următoare, și pe un arc, al cărui centru se recalculează"
 
-msgid "simulated; the start-up ends at right angles to the next move instead"
-msgstr "simulat; intrarea se termină în schimb perpendicular pe mișcarea următoare"
+msgid "simulated; outside a corner of more than 90° the tool goes round it on an arc (the control has a machine constant for the angle)"
+msgstr "simulat; la un colț exterior de peste 90° scula îl ocolește pe un arc (comanda are o constantă de mașină pentru unghi)"
 
 msgid "TO / PAST, modal with G40–G42: each programmed axis ends the radius before / past its coordinate, the other axis stays; both axes: along the move; G40 takes the tool tip back onto the programmed point"
 msgstr "PÂNĂ LA / DINCOLO, modal cu G40–G42: fiecare axă programată se oprește cu o rază înainte / după coordonata ei, cealaltă axă stă; ambele axe: de-a lungul mișcării; G40 aduce scula înapoi pe punctul programat"

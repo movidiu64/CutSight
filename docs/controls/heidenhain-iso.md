@@ -18,7 +18,7 @@ Klartext: HEIDENHAIN TNC 640 User's Manual, HEIDENHAIN Conversational Programmin
 | Klartext | `BEGIN PGM name MM` … `END PGM name MM` | Recognised, whatever control is chosen; each line is read as the ISO block it stands for (table below) | ✅ |
 | Continuation | A cycle's Q parameters on the lines after `G200 ~`, each ending in `~` | Read as one cycle definition | 🔸 |
 | Q parameters in coordinates | `X+Q1`, `X-Q1` (p. 260–261) | Read as the value of Q | ✅ |
-| Undefined Q | A separate state; a move with an undefined Q is not made (p. 258) | Read as 0 | ❔ differs |
+| Undefined Q | A separate state; a move with an undefined Q is not made (p. 258) | Read as 0, with a warning | ⚠️ |
 
 ## G codes
 
@@ -171,7 +171,7 @@ Klartext: HEIDENHAIN TNC 640 User's Manual, HEIDENHAIN Conversational Programmin
 | D14 | Error message, stops the run | Left out | ❌ |
 | D16, D18–D38 | Output, system data, PLC, tables | Left out | ❌ |
 | Q = formula | +, −, *, /, ( ), SQ, SQRT, SIN, COS, TAN, ASIN, ACOS, ATAN, ^, PI, LN, LOG, EXP, NEG, INT (truncates), ABS, FRAC, SGN, % | All of them, in the control's order of operations | ✅ |
-| Q100–Q199 | Set by the control (Q108 tool radius, Q114 tool length …) (p. 303) | Not set | ❌ |
+| Q100–Q199 | Set by the control: Q108 tool radius, Q109 tool axis, Q110 spindle, Q113 inch, Q114 tool length, Q115–Q119 probe … (p. 378–380 of the 9/2016 manual) | Q108 from the tool, without its oversize; Q109, Q110, Q113 too. The others are read as 0, with a warning | ⚠️ |
 
 ## Program structure
 

@@ -115,6 +115,12 @@ public sealed record Move(
     /// <summary>While a program is read: where the rotary table stands, until <see cref="RotaryPath.Place"/>.</summary>
     internal RotaryAngle? Turn { get; init; }
 
+    /// <summary>
+    /// While a program is read: a move that switches compensation on goes to where its own offset meets that of the next one, and one that
+    /// switches it off begins where the offsets of both meet (Philips); without it, at right angles to the contour.
+    /// </summary>
+    internal bool MeetsAtCorner { get; init; }
+
     /// <summary>While corners are cut: the plane the move was in before it was laid into X/Y.</summary>
     internal Plane? OwnPlane { get; init; }
 
