@@ -26,7 +26,7 @@ namespace CutSight.Core.Toolpaths;
 /// <item>Cancelling on an arc is an error, as starting on one is.</item>
 /// </list>
 /// </summary>
-internal static class CutterCompensator
+internal static partial class CutterCompensator
 {
     private const double Eps = 1e-9;
     private const double PointTolerance = 1e-6;
@@ -181,6 +181,14 @@ internal static class CutterCompensator
                     m = EntryArc(m, center, side * r); // its centre is worked out again (Philips, p. 6-12)
                 active = entry = true;
             }
+            else if (!active && m.LookAhead > 0 && LookAhead(moves, i, center, diagnostics) is { } found)
+            {
+                output.AddRange(found.Path.Select((move, k) => move with { Index = output.Count + k }).ToList());
+                center = output[^1].End;
+                active = true;
+                i = found.Last;
+                continue;
+            }
             else if (!active)
             {
                 if (m.IsArc)
@@ -226,6 +234,8 @@ internal static class CutterCompensator
                 double cross = Cross(tEnd, tStart);
                 bool inside = side * cross > Eps;
                 var reference = new V2((aEnd.X + bStart.X) / 2, (aEnd.Y + bStart.Y) / 2);
+                if (m.Corner == CompensationCorner.Meet && !inside && Side(n) == side && Math.Abs(cross) > 1e-7)
+                    inside = true; // Heidenhain M97: outside too, where the offsets cross
                 bool hair = linuxCnc && Math.Abs(cross) < Math.Sin(LinuxCncCorner);
                 if (hair && Dot(tEnd, tStart) < 0)
                 {
@@ -235,7 +245,8 @@ internal static class CutterCompensator
                     reference -= tEnd * r;
                 }
 
-                if ((hair && Dot(tEnd, tStart) > 0 && Side(n) == side)
+                if ((m.Corner == CompensationCorner.Open && inside)
+                    || (hair && Dot(tEnd, tStart) > 0 && Side(n) == side)
                     || Distance2D(aEnd, bStart) < PointTolerance
                     || (Side(n) == side && Distance2D(aEnd, bStart) < Math.Min(TangentTolerance, 0.1 * Math.Max(r, n.CompensationRadius))))
                 {
@@ -491,6 +502,14 @@ internal static class CutterCompensator
     /// <summary>The intersection of two offset shapes nearest to <paramref name="reference"/>.</summary>
     private static V2? Intersect(OffsetShape a, OffsetShape b, V2 reference)
     {
+        var candidates = Crossings(a, b);
+        if (candidates.Count == 0)
+            return null;
+        return candidates.MinBy(c => (c - reference).Length);
+    }
+
+    private static List<V2> Crossings(OffsetShape a, OffsetShape b)
+    {
         var candidates = new List<V2>(2);
         if (!a.IsCircle && !b.IsCircle)
         {
@@ -507,10 +526,7 @@ internal static class CutterCompensator
             var (line, circle) = a.IsCircle ? (b, a) : (a, b);
             LineCircle(line, circle, candidates);
         }
-
-        if (candidates.Count == 0)
-            return null;
-        return candidates.MinBy(c => (c - reference).Length);
+        return candidates;
     }
 
     private static void LineCircle(OffsetShape line, OffsetShape circle, List<V2> result)

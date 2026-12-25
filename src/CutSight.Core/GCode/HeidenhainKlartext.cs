@@ -51,6 +51,7 @@ public static class HeidenhainKlartext
     private const RegexOptions Options = RegexOptions.IgnoreCase | RegexOptions.CultureInvariant;
     private const string Value = @"[+-]?\s*(?:Q\s*\d+|\d+\.?\d*|\.\d+)";
 
+    private static readonly Regex LookAhead = new(@"\G\s*LA\s*\+?(\d+)", Options);
     private static readonly Regex Start = new(@"^\s*(?:\d+\s+)?BEGIN\s+PGM\b", Options);
     private static readonly Regex Number = new(@"^\s*(/?)\s*\d+(?=\s|$)\s*(/?)", Options);
     private static readonly Regex QLine = new(@"^\s*Q\s*\d+\s*=", Options);
@@ -469,6 +470,8 @@ public static class HeidenhainKlartext
                         skipRest = true; // their own words follow (M118 X+1 Y+1: the handwheel's range)
                     if (function != 140)
                         functions += $" M{function}";
+                    if (function == 120 && LookAhead.Match(text, i) is { Success: true } ahead)
+                        functions += $" LA{ahead.Groups[1].Value}";
                 }
                 else if (m.Groups["limit"].Success)
                     retract = Tight(m.Groups["mb"].Value).ToUpperInvariant();

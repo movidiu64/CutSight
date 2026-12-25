@@ -45,7 +45,7 @@ public class ControlSpecTests
     {
         var tp = Run("%P G71", "N10 G00 G90 X+0 Y+0 Z+5", "N20 G01 X+10 F100 M98", "N99999999 %P G71");
         NoErrors(tp);
-        Assert.Contains(tp.Diagnostics, d => d.Kind == DiagnosticKind.NotSimulated && d.Message.Contains("M97 / M98"));
+        Assert.Contains(tp.Diagnostics, d => d.Message.StartsWith("M98 (open corner)", StringComparison.Ordinal));
     }
 
     [Fact]

@@ -17,6 +17,19 @@ public enum CutterCompensation
     Right,
 }
 
+/// <summary>How the compensated tool goes past the corner at the end of a move, on Heidenhain.</summary>
+internal enum CompensationCorner
+{
+    /// <summary>As usual: on an arc outside, at the crossing of the offsets inside.</summary>
+    Round,
+
+    /// <summary>M97: at the crossing of the offsets outside too, for steps smaller than the radius.</summary>
+    Meet,
+
+    /// <summary>M98: inside a corner that is open, on to beside the end of the move.</summary>
+    Open,
+}
+
 /// <summary>Where a move of the tool-centre path comes from.</summary>
 public enum MoveSource
 {
@@ -120,6 +133,12 @@ public sealed record Move(
     /// switches it off begins where the offsets of both meet (Philips); without it, at right angles to the contour.
     /// </summary>
     internal bool MeetsAtCorner { get; init; }
+
+    /// <summary>While a program is read: how the tool goes round the corner at the end of this move, when not as usual (Heidenhain M97, M98).</summary>
+    internal CompensationCorner Corner { get; init; }
+
+    /// <summary>While a program is read: how many blocks ahead the compensation looks for places the tool does not fit into (Heidenhain M120); 0 for none.</summary>
+    internal int LookAhead { get; init; }
 
     /// <summary>While corners are cut: the plane the move was in before it was laid into X/Y.</summary>
     internal Plane? OwnPlane { get; init; }

@@ -71,16 +71,19 @@ Klartext: HEIDENHAIN TNC 640 User's Manual, HEIDENHAIN Conversational Programmin
 | G124 | Side finishing (cycle 24): each wall on its own, on and off on an arc, Q14 stays on (7.8) | Simulated; Q9 is read as climb / up-cut for pockets and islands alike | ✅ |
 | G125 | Contour train (cycle 25): an open contour, the first label only, Q15 climb (+1), up-cut (−1) or to and fro (0) (7.9) | Simulated, straight down at the start of the contour and up at its end | ✅ |
 | G127, G128, G129, G139 | Contours on a cylinder | Not simulated | ❌ |
-| G200 | Drilling | Simulated (pecks from the surface, Q200 above the last depth) | ✅ |
+| G200 | Drilling; Q395 = 1 the depth is that of the full diameter | Simulated (pecks from the surface, Q200 above the last depth); Q395 in G203 and G205 too | ✅ |
 | G201 / G202 | Reaming / boring | Simulated (out at feed) | ⚠️ |
-| G203 / G205 | Universal drilling / pecking | Simulated as pecking; Q212, Q213, Q256, Q257 ignored | ⚠️ |
-| G204 | Back boring | Not simulated | ❌ |
+| G203 | Universal drilling: pecks Q202, each less by Q212 down to Q205; Q213 chip breaks of Q256 before the tool goes out; Q208 out, Q210 / Q211 dwell (Cycle Programming 10/2017, 3.6) | Simulated; without chip breaks the rapid back down stops Q200 above the last depth | ✅ |
+| G205 | Universal pecking: Q379 deepened start, Q212 / Q205 decrement, Q257 / Q256 chip breaks, Q258 / Q259 where the rapid back down stops, Q208 out (10/2017, 3.8) | Simulated | ✅ |
+| G204 | Back boring from the underside: Q250 thickness, Q249 depth upwards, Q251 off-centre, Q252 edge above the underside of the bar, Q214 direction (10/2017, 3.7) | The way of the bar, with a message: the tool is drawn round, so what it cuts on its way through the hole is not true | ⚠️ |
 | G206 / G207 / G209 | Tapping; G207 / G209 feed = S × Q239 | Simulated | ✅ |
 | G208 | Bore milling: a helix down the wall (Q334 per turn), a full circle at the bottom (iTNC 530 ISO manual, ch. 8) | Simulated; Q342 (rough hole) is not used | ✅ |
 | G220 / G221 | Point patterns: the cycle before runs at once on a circle (Q216–Q247) or on lines, forth and back (Q225–Q243, Q224 turns it); the pattern's Q200, Q203, Q204 count (TNC 410 manual, ch. 8) | Simulated; between points always at the 2nd set-up clearance | ✅ |
-| G230–G233 | Multipass, ruled surface, face milling | Not simulated | ❌ |
-| G240 | Centering; Q343 = 1 depth from the diameter Q344 | Simulated; a 90° point is assumed | ⚠️ |
-| G241 | Single-lip deep hole drilling | Not simulated | ❌ |
+| G230, G231 | Multipass, ruled surface, of older controls | Not simulated | ❌ |
+| G232 | Face milling from Q225 / Q226: Q389 0 to and fro outside the part, 1 on its edge, 2 line by line; even depths up to Q202, the last one Q369; each depth goes on from where the one before ended (10/2017, 11.9) | Simulated; where the passes lie across the surface is assumed (evenly), with a message | ⚠️ |
+| G233 | Face milling from where the tool is: Q389 as G232, 3 line by line on the edge, 4 from the outside in; Q350 = 2 along Y; Q347 – Q349 side walls with Q220 and Q368; Q215 (10/2017, 5.9) | Simulated; where the passes lie across the surface is assumed (evenly), with a message | ⚠️ |
+| G240 | Centering; Q343 = 1 depth from the diameter Q344 | Simulated; with the point of the tool, or 90° when that is not known | ⚠️ |
+| G241 | Single-lip deep-hole drilling: Q379 deepened start, Q202 with Q212 / Q205, Q435 / Q401 slower to the end, Q253 / Q208 feeds in and out (10/2017, 3.10) | Simulated; the speeds in and out (Q426 – Q428) are not | ✅ |
 | G247 | Datum preset from the table of the control | The table is not known: drawn from the program's own datum, with a note | ⚠️ |
 | G225, G239, G291, G292 | Engraving, load of the machine, turning with a milling machine | Not simulated | ❌ |
 | G251 / G252 / G253 | Rectangular / circular pocket, slot: from the inside out at each depth Q202, Q370 tool radii apart, allowances Q368 / Q369, then walls and floor; Q367 position, Q224 (slot: Q374) rotation, Q351 climb / up-cut (iTNC 530 ISO manual, p. 297–308; Cycle Programming 3/2014, 5.2–5.4) | Simulated; the way between the rings is an assumption | ✅ |
@@ -135,8 +138,8 @@ Klartext: HEIDENHAIN TNC 640 User's Manual, HEIDENHAIN Conversational Programmin
 | M06 | Tool change | Simulated | ✅ |
 | M89 | Free M function or modal cycle call, by machine parameter (9/2016 manual, p. 718, 751) | Simulated as the modal cycle call, until M99 | ⚠️ |
 | M91 / M92 | Coordinates from the machine datum / a machine point, this block only; incremental from the last M91 position (p. 217–218) | Z as a move home, X / Y left out | ⚠️ |
-| M97 | Small contour steps (this block) (p. 220) | Left out: the contour is drawn as programmed | ❌ |
-| M98 | Open contour corners (this block) (p. 221) | Left out | ❌ |
+| M97 | Small contour steps (this block): goes over the crossing of the offsets, outside the corner too (9/2016, p. 396) | Simulated | ✅ |
+| M98 | Open contour corners (this block): both sides of an inside corner are cut to their end (9/2016, p. 397) | Simulated: on to beside the end of the block, then straight to the end of the next one, with a message; the manual shows that only in a picture | ⚠️ |
 | M99 | Cycle call, this block | Simulated | ✅ |
 | M94 | A rotary axis shown as less than 360° (9/2016, p. 751) | Nothing to show | ✅ |
 | M90, M112, M113, M124, M134, M135 | Corners passed at a speed, a filter for contours; of older controls (9/2016, p. 733) | Nothing to show: the path is drawn exactly | ✅ |
@@ -148,7 +151,7 @@ Klartext: HEIDENHAIN TNC 640 User's Manual, HEIDENHAIN Conversational Programmin
 | M114, M115, M128, M129, M144, M145 | The tip of the tool stays where it is while axes tilt, on / off (9/2016, p. 487–491) | Not simulated: X, Y, Z are drawn as programmed | ❌ |
 | M116, M117, M126, M127 | Rotary axes: feed in mm/min, the shorter way (9/2016, p. 484) | Nothing to show for X, Y, Z | ✅ |
 | M118 | Handwheel during the program, up to X Y Z (9/2016, p. 403) | Its X Y Z are limits, not a move | ✅ |
-| M120 | Looks ahead for steps smaller than the radius, LA blocks (9/2016, p. 401) | Left out: a step that is too small gets the message of the compensation | ❌ |
+| M120 | Looks ahead for steps smaller than the radius, LA blocks, until G40 (9/2016, p. 401) | Simulated: what the tool does not fit into within LA blocks is left out, with a message; where nothing can be left out so, the error of the compensation stays | ⚠️ |
 | M130 | Straight lines of this block count in the plane that is not tilted (9/2016, p. 395) | Not simulated | ❌ |
 | M136 / M137 | F in mm per revolution / per minute again (9/2016, p. 399) | Simulated | ✅ |
 | M138 | Which axes tilt (9/2016, p. 490) | Nothing to show: how the axes turn is not simulated | ✅ |
