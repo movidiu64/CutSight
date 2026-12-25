@@ -151,7 +151,7 @@ public sealed partial class Interpreter
     }
 
     /// <summary>DEPTH of a subcontour, mm below the surface.</summary>
-    private static double ContourDepth(QValue depth, State s) => Math.Abs(depth.In(s.Q)) * (s.Inch ? 25.4 : 1);
+    private static double ContourDepth(QValue depth, State s) => Math.Abs(depth.In(s.QValueOf)) * (s.Inch ? 25.4 : 1);
 
     private static void SetContourRule(ContourCycle cycle, int designator, ContourFormula formula, int line, State s)
     {

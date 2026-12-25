@@ -34,8 +34,8 @@ public readonly record struct QValue(double Number, int? Parameter = null)
         return double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out double number) ? new QValue(number) : null;
     }
 
-    public double In(IReadOnlyDictionary<int, double> parameters) =>
-        Parameter is int q ? Number * parameters.GetValueOrDefault(q) : Number;
+    /// <param name="parameter">What a Q parameter has when the line runs.</param>
+    public double In(Func<int, double> parameter) => Parameter is int q ? Number * parameter(q) : Number;
 }
 
 /// <summary>A Klartext APPR (approach) or DEP (departure): LEN or R as programmed, and CCA in degrees.</summary>
@@ -46,7 +46,7 @@ public sealed partial class Interpreter
     /// <summary>Klartext APPR / DEP on a line that has run: onto the contour after its move, or off the contour.</summary>
     private static void AddLead(HeidenhainLead lead, int movesBefore, int line, State s)
     {
-        double size = lead.Size.In(s.Q), angle = lead.Angle.In(s.Q);
+        double size = lead.Size.In(s.QValueOf), angle = lead.Angle.In(s.QValueOf);
         if (lead.Shape != LeadShape.Arc)
             size = Math.Abs(size);
         if (size == 0 || !double.IsFinite(size) || (lead.Shape == LeadShape.Arc && angle is not (> 0 and <= 360)))

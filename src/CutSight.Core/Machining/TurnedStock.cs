@@ -246,15 +246,29 @@ public sealed class TurnedStock
             return parts;
         }
         if (insert.Shank is not null)
-        {
-            parts.Add((TurningOutline.Shank(insert), ToolPart.Shank));
-            if (TurningOutline.Head(insert) is { Count: > 2 } head)
-                parts.Add((head, ToolPart.Shank));
-        }
+            parts.AddRange(ShankOf(insert));
         if (insert.Shank is not null && TurningOutline.Clamping(insert) is { Count: > 0 } clamping)
             parts.Add((clamping, ToolPart.Holder));
         return parts;
     }
+
+    /// <summary>The shank or bar of an insert with its head.</summary>
+    private static IEnumerable<(IReadOnlyList<TurnPoint> Shape, ToolPart Part)> ShankOf(TurningTool insert)
+    {
+        yield return (TurningOutline.Shank(insert), ToolPart.Shank);
+        if (TurningOutline.Head(insert) is { Count: > 2 } head)
+            yield return (head, ToolPart.Shank);
+    }
+
+    /// <summary>A drawn shank has to stand this deep in something before it is told: its size is only a usual one.</summary>
+    internal const double AssumedTolerance = 0.5;
+
+    /// <summary>
+    /// The shank of a tool that does not say its size, as it is drawn: what it runs into is told as a warning, because the real one can be smaller.
+    /// Empty when the size is given.
+    /// </summary>
+    internal static IReadOnlyList<(IReadOnlyList<TurnPoint> Shape, ToolPart Part)> AssumedPartsOf(ToolDefinition tool) =>
+        tool.Turning is { Shank: null } insert ? [.. ShankOf(insert)] : [];
 
     /// <summary>What cuts, in shapes without hollows: a way is swept with the smallest one round both its ends, which would fill the steps of a step drill.</summary>
     internal static IReadOnlyList<IReadOnlyList<TurnPoint>> CuttersOf(ToolDefinition tool) => tool.Form is not { } form ? [ShapeOf(tool)]

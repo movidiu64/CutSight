@@ -26,9 +26,10 @@ Order: 3-axis milling first, then wire EDM in 2 and 4 axes, then turning. Small 
   ✅ Heidenhain SL cycles (contours from subprograms or by formula) and the trochoidal slot G275.
   ✅ Philips geometric calculations G64 / G63.
   ✅ LinuxCNC: O-codes, named parameters, splines.
+  ✅ Heidenhain face milling G232 / G233 and the deep-hole cycles.
   ✅ Heidenhain point patterns and point tables.
   ✅ Tilted planes (3+2): Heidenhain PLANE and cycle 19, Fanuc G68.2; the stock is cut from the tilted side.
-- ✅ 4 axes on Haas and Fanuc: a rotary table on A, indexed or turning while it cuts; a block or a bar is cut from all sides, and the tools are checked against the chuck of the table. Still to do: cylindrical mapping (Haas G107, Fanuc G07.1 on a mill), B and C, a tailstock beside the table.
+- ✅ 4 axes on Haas and Fanuc: a rotary table on A, indexed or turning while it cuts; a block or a bar is cut from all sides, and the tools are checked against the chuck of the table. Still to do: cylindrical interpolation on Fanuc mills (G07.1; Haas G107 is there), B and C, a tailstock beside the table.
 
 ## F2 – 3D view
 
@@ -164,6 +165,7 @@ wire leaning with taper in the stock, comparison with an STL part, error / warni
 - ✅ Machines saved by name and templates of known ones (travel of X / Y / Z, spindle, feed, control, guides of the wire, largest diameter of a lathe): a program that does not fit is named with its line.
 - · Travel in 3+2 programs, whose working plane is tilted.
 - ✅ A short list of what was checked for a program (rapids, holder, fixture, spindle, travel): in order, with problems, or not checked and why.
+- ✅ [Programs that crash](../tests/crashes/README.md), each with a safe twin, and crashes made at random: what is not told is the worst fault here.
 - ✅ A warning for a tool without its length (no G43) or with the H of another tool.
 - ✅ Clamps and a vise from a few sizes, without an STL.
 - ✅ Rapid moves of machines whose axes run each at its own speed: G00 is then no straight line.

@@ -6,6 +6,23 @@ a new major version may need changes on your side, minor versions add features, 
 ## [Unreleased]
 
 ### Added
+- **Every code of the control is known.** The [control tables](docs/controls/README.md) now have all G and M codes from the manuals of Fanuc and Haas mills and lathes, Heidenhain and Philips. A code that the control does not have is an error and moves nothing, instead of getting the meaning it has on another control. A code that is not simulated says what it does, and an M code of the machine's builder gets a note.
+- Codes that were passed over without a word or read wrong are now simulated:
+  - Haas: M16 (tool change), M199 and on lathes M299 (end of the program), G28 without an axis (all axes go home), G29; on lathes also G110–G129, G390 / G391, M321 / M322.
+  - Fanuc: M198, G27, G28.2, G29, G30.1, G30.2, G33 on mills, G45–G48, G84.2 / G84.3, G70 / G71 as units on mills, G50.3, G92.1. The words of G05.1 and G22 are no move any more.
+  - Heidenhain: M136 / M137 (feed per revolution), M140 MB in ISO, and in Klartext together with a move, which was lost; the words of M103, M118, M120, M128 and M197 are no longer read as feed or as a move.
+  - Philips: M66 and M67 change the tool where it stands; G196–G199 (drawings for the screen) cut nothing.
+- **Haas G107 on a mill**: Y laid round a cylinder about A, with arcs, G41 / G42, cycles and engraving on it. The manual does not say which way the table turns; the drawing is taken as not mirrored on the part, with a warning. When Z0 seems to be on top of the bar, the message gives the `CUTSIGHT ROTARY` comment to write.
+- **Haas G47, engraving**: text, serial numbers, the date (as zeros) and single characters, at their place, height, angle and depth. The letters are plain ones of the same height, because the manual does not show those of the control, so the width of the text is not exact.
+- **Heidenhain programs that call others**: `%NAME`, `%:PGM:` with `%<>%` and G39 in ISO; SEL PGM, CALL SELECTED PGM and cycle 12 in Klartext. The files are read from the folder of the program. Label names in quotes work in ISO too. A `%NAME` in a block of its own was passed over without a word until now.
+- **Heidenhain cycles**: face milling G232 and G233 (all strategies, side walls), single-lip deep-hole drilling G241, back boring G204 and the data G270 of the contour train. G203 and G205 now have their chip breaks, smaller pecks and deepened start; before, they were drawn as plain pecking.
+- **Heidenhain Q395 = 1** (the depth is that of the full diameter): G200, G203 and G205 go deeper by the point of the drill. Before, the hole was drawn less deep without a word.
+- Heidenhain M97, M98 and M120 LA in cutter compensation: small steps, open corners and places where the tool does not fit are drawn as on the control, no longer as an error.
+- G52 and G92 with A shift the zero of a rotary table (Haas, Fanuc). G92.1 takes the shift off.
+- Philips G74 with Z is drawn as the tool going up clear of the part; before, it stayed where it was.
+- Heidenhain Q parameters that the control sets: Q108 (tool radius), Q109, Q110 and Q113 have their values; they were read as 0 without a word, so a path made with the tool radius was too close to the part. A Q that nothing gives a value gets a warning.
+- **Philips G41 / G42 start and end as on the control**: at the point where the offsets of both moves meet, also when G40 stands in a block with a move; the first move may be an arc. Until now the tool started and ended at right angles to the contour, up to a tool radius beside the real place.
+- New messages: a tool change with the tool still down (Fanuc), blocks with `/`, I, J, K or R in a straight move (a G02 or G03 may be missing), G96 on a mill.
 - **A second spindle on lathes** (sub-spindle), for Haas and Fanuc programs. The part goes over cut off, as a whole, or as a bar that is pulled out of the main chuck, and its other end is worked on the same model. In the view the part stands still and the tools work from its other end; the readout has Z as the program has it on each side, and the list of operations says which ones are at the second spindle.
   - Haas: G14 / G15, G198 / G199, M110 / M111, M143–M145 and the axis B.
   - Fanuc has no codes of its own for it. The chuck codes of DN Solutions / Doosan (M168 / M169) and Mori Seiki (M210 / M211) are known, for Doosan also what turns the second spindle (M103–M105, M203–M206), and the second side begins with its own work offset, such as G55. For other machines `(CUTSIGHT SPINDLE 2)` says where it begins and `(CUTSIGHT SPINDLE 1)` where the program goes back.
@@ -19,8 +36,20 @@ a new major version may need changes on your side, minor versions add features, 
   - The tool cuts under material too, upright, in tilted planes, on a rotary table and driven on a lathe, and what it leaves can be measured. A shank thicker than its cutter does not cut: where it touches the material, a message tells it.
   - The shape is one line, in the program and under **Your tools**: `(CUTSIGHT T5 FORM D25 L8 D12 L20 D12/16 L2 D16 L50 FL8 SO60)`, a diameter and a length for each step from the tip up. The file is not needed any more.
   - A new sample, [a T-slot and a dovetail](samples/mill-t-slot-dovetail.nc), with `samples/t-slot-cutter.step` to try it.
+- **More crashes are told**, each with its line and in the list of checks:
+  - The spindle above a short holder, against a high wall or a high clamp. Its nose is taken as wide as is usual for the taper of the holder (Ø88.9 for a 40), so this is a warning.
+  - A tool that goes more than 10 mm below the bottom of the stock, as with a depth that has a figure too much: what is under the part is not known.
+  - On a lathe, a turret that turns to the next tool less than 10 mm from the bar.
+  - On a lathe, a shank whose size is not given (no `SH`), as it is drawn, against the part, the chuck and the tailstock: a warning, where before only a note said that it was not checked.
+  - A wire that runs through a clamp or a vise. That the two heads of the machine are not checked is said.
+- The list of checks says what is left out: a chuck with a tool tilted towards X, a drill beside the axis of a lathe, a rapid that turns the table as well.
 
 ### Fixed
+- Driven tools with C standing still, and the shank and the holder of lathe tools, were not checked for a rapid whose axes run each at its own speed, though the list said so.
+- A drill thinner than the cells of a large stock (Ø0.6 in a plate of 1.6 m) could go through it at rapid without a message.
+- After 200 contacts with the fixture the rest of the program was not checked any more: a cycle now counts once for its line.
+- **A bar on a rotary table lies round the axis of the table.** `STOCK D50 X-60 X0` with `ROTARY Y0 Z-25` was put at Y0 Z0, so that the tool ran through it and many errors followed. When a middle is given that is not on the axis, one error at the top says so.
+- An error about material that is hit now says when a cycle or code before it is not simulated: the material may still stand only here.
 - When a program was changed between millimetres and inches, `SH` and the second diameter of a cone in a `HOLDER` of a CUTSIGHT comment kept their old numbers.
 
 ## [0.8.0] - 2026-12-25

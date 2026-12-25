@@ -6,7 +6,7 @@ namespace CutSight.Core.Machining;
 /// <summary>What the finished run of a lathe's stock tells besides the collisions: the back edge of an insert, the spindle, tools beside the axis.</summary>
 public static class TurningCheck
 {
-    public static IReadOnlyList<Diagnostic> Find(TurnedRun run) => [.. BackEdge(run), .. Holders(run.Toolpath), .. Spindle(run), .. Beside(run)];
+    public static IReadOnlyList<Diagnostic> Find(TurnedRun run) => [.. BackEdge(run), .. Holders(run.Toolpath), .. Spindle(run), .. Beside(run), .. ToolChanges(run)];
 
     /// <summary>The path goes down steeper than the insert can: one message for each line.</summary>
     internal static IEnumerable<Diagnostic> BackEdge(TurnedRun run) =>
@@ -33,6 +33,31 @@ public static class TurningCheck
         var found = new List<Diagnostic>();
         CutCheck.CheckSpindle(run.Toolpath, run.Cuts, found);
         return found;
+    }
+
+    /// <summary>Nearer to the bar than this (mm) a turret should not turn: its other tools often stand out further than the one that worked.</summary>
+    internal const double ChangeRoom = 10;
+
+    /// <summary>The turret turns to the next tool right beside the bar. Not looked at once the part is in the second spindle.</summary>
+    internal static IEnumerable<Diagnostic> ToolChanges(TurnedRun run)
+    {
+        var path = run.Toolpath;
+        var bar = run.Bar;
+        int before = 0;
+        foreach (var operation in path.Operations.Where(o => o.FirstMove >= 0))
+        {
+            var move = path.Moves[operation.FirstMove];
+            if (before != 0 && operation.Tool != before && move.Second is null && path.StageAt(operation.FirstMove) is not { Taken: true })
+            {
+                double x = move.Start.X, y = move.Start.Y, z = move.Start.Z;
+                double out_ = Math.Max(0, Math.Sqrt(x * x + y * y) - bar.Diameter / 2), along = Math.Max(0, Math.Max(z - bar.Max.Z, bar.Min.Z - z));
+                double room = Math.Sqrt(out_ * out_ + along * along);
+                if (room < ChangeRoom - 1e-6)
+                    yield return new Diagnostic(operation.StartLine, DiagnosticSeverity.Warning,
+                        $"The turret turns from T{before} to T{operation.Tool} with the tip only {room:0.#} mm from the bar: its tools can hit the part or the chuck. Go away first.", DiagnosticKind.Check);
+            }
+            before = operation.Tool;
+        }
     }
 
     internal static IEnumerable<Diagnostic> Beside(TurnedRun run) =>

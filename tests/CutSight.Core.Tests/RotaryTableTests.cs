@@ -170,8 +170,29 @@ public class RotaryTableTests
         At(0, -20, 0, Feeds(path)[^1].End);
     }
 
+    [Theory]
+    [InlineData("G0 A90.\nG92 A0.\nG0 A0.", 0, -20, 0)]                 // where the table is gets the angle 0
+    [InlineData("G0 A90.\nG92 A0.\nG0 A90.", 0, 0, -20)]                // so 90 further on is 180
+    [InlineData("G0 A90.\nG92 A0.\nG92 A90.\nG0 A0.", 0, 0, 20)]        // and back
+    [InlineData("G52 A90.\nG0 A0.", 0, -20, 0)]
+    [InlineData("G52 A90.\nG0 A90.\nG52 A0.\nG0 A90.", 0, -20, 0)]
+    [InlineData("G52 A90.\nG52 X0 Y0 Z0\nG0 A0.", 0, -20, 0)]           // the other axes do not end it
+    [InlineData("G52 A90.\nG0 A0.\nG92 A0.\nG0 A90.", 0, 0, -20)]       // G92 takes the place of the G52
+    [InlineData("G52 A90.\nG0 A0.\nG92 A0.\nG52 A0.\nG0 A0.", 0, -20, 0)]
+    [InlineData("G52 A30.\nG10 L2 P2 X0 Y0 Z0 A60.\nG55\nG0 A0.", 0, -20, 0)] // added to every work offset
+    public void The_zero_of_A_is_shifted(string program, double x, double y, double z)
+    {
+        var path = Run(program + "\nG0 Z25.\nG1 Z20. F100");
+        NoWarnings(path);
+        At(x, y, z, Feeds(path)[^1].End);
+    }
+
     [Fact]
-    public void A_shift_of_A_is_told() => Tells(Run("G92 A0.\nG0 A90.\nG1 Z20. F100"), DiagnosticSeverity.Warning, "A with G52 or G92 is not simulated");
+    public void On_Fanuc_G92_1_takes_the_shifts_of_A_off()
+    {
+        var path = Run("G0 A90.\nG92 A0.\nG92.1 X0 Y0 Z0 A0.\nG0 A90.\nG0 Z25.\nG1 Z20. F100", Dialect.Fanuc);
+        At(0, -20, 0, Feeds(path)[^1].End);
+    }
 
     [Fact]
     public void Compensation_is_worked_out_before_the_table_turns()
@@ -232,8 +253,67 @@ public class RotaryTableTests
         var bar = StockBox.Automatic(path)!;
         Assert.Equal((StockShape.Bar, 40.0, 60.0, bore), (bar.Shape, bar.Diameter, bar.Length, bar.Bore));
         Assert.Equal((y, z), (bar.CentreY, bar.CentreZ));
-        Assert.Equal("STOCK " + words, SettingsComments.For(bar, false)!.Value.Text);
+        Assert.Equal("STOCK " + words, SettingsComments.For(bar, false, path.Settings!.StockOnAxis)!.Value.Text);
         Assert.Equal(Math.PI / 4 * (1600 - bore * bore) * 60, Volume(new Heightmap(bar, 400)), 150.0);
+    }
+
+    [Theory]
+    [InlineData("(CUTSIGHT STOCK D40 X-60 X0)\n(CUTSIGHT ROTARY Y1 Z-20)", 1, -20)]
+    [InlineData("(CUTSIGHT ROTARY Y0 Z-20)\n(CUTSIGHT STOCK D40 X-60 X0)", 0, -20)]
+    [InlineData("(CUTSIGHT STOCK D40 X-60 X0 Y0 Z-20)", 0, -20)]
+    [InlineData("(CUTSIGHT STOCK D40 X-60 X0)", 0, 0)]
+    public void A_bar_lies_round_the_axis_of_the_table(string comments, double y, double z)
+    {
+        // Z0 on top of the bar: a groove 2 mm deep all round it, and no rapid through the material.
+        var path = Run($"{comments}\nG0 X-30. Y{y} Z{z + 22}\nG1 Z{z + 18} F100\nG1 A360.\nG0 Z{z + 40}");
+        NoWarnings(path);
+        var bar = StockBox.Automatic(path)!;
+        Assert.Equal((y, z), (bar.CentreY, bar.CentreZ));
+        Assert.Equal((y, z), (path.TurnedTable!.Y, path.TurnedTable.Z));
+        Assert.Null(StockDoubt.BarBesideAxis(path, bar));
+        Assert.Empty(MaterialSimulation.RunAll(path, bar, 300).Collisions);
+    }
+
+    [Fact]
+    public void A_bar_beside_the_axis_of_the_table_is_told_once()
+    {
+        var path = Run("(CUTSIGHT STOCK D40 X-60 X0 Y0 Z0)\n(CUTSIGHT ROTARY Y0 Z-20)\nG0 X-30. Z2.\nG1 Z-2. F100\nG1 A360.\nG0 Z50.");
+        var told = StockDoubt.BarBesideAxis(path, StockBox.Automatic(path)!)!;
+        Assert.Equal(DiagnosticSeverity.Error, told.Severity);
+        Assert.Contains("its middle is at Y0 Z0 mm, the axis of the table at Y0 Z-20 mm", told.Message);
+        // The middle is written out, or the bar would lie elsewhere when it is read again.
+        Assert.Equal("STOCK D40 X-60 X0 Y0 Z0", SettingsComments.For(StockBox.Automatic(path)!, false)!.Value.Text);
+        // A bar that never turns is not the business of the table.
+        Assert.Null(StockDoubt.BarBesideAxis(Run("(CUTSIGHT STOCK D40 X-60 X0 Y0 Z-20)\nG0 X-30. Z2.\nG1 Z-2. F100"), StockBox.Lying(0, -20, 40, -60, 0)));
+    }
+
+    [Fact]
+    public void A_bar_without_its_middle_stays_so_in_other_units() =>
+        Assert.Equal("STOCK D2 X-5 X0", SettingsComments.InUnits("STOCK D50.8 X-127 X0", Dialect.Haas, true));
+
+    [Fact]
+    public void A_hit_after_a_line_that_is_not_simulated_says_so()
+    {
+        // The rapid before the line is sure, the one after it is not.
+        var path = Run("G0 X10. Z-1.\nG0 Z5.\nG7.1 C20.\nG0 X30.\nG0 Z-1.", Dialect.Fanuc);
+        int left = path.Diagnostics.Single(d => d.Kind == DiagnosticKind.NotSimulated && d.Severity != DiagnosticSeverity.Info).Line;
+        var hits = MaterialSimulation.RunAll(path, new StockBox(new(-20, -20, -20), new(60, 20, 0)), 200).Collisions.Where(c => c.Kind == CollisionKind.Rapid).ToList();
+        Assert.True(hits.Count >= 2 && hits[0].Line < left && hits[^1].Line > left);
+        Assert.Null(StockDoubt.NotSimulatedBefore(path, hits[0].MoveIndex));
+        Assert.Equal(left, StockDoubt.NotSimulatedBefore(path, hits[^1].MoveIndex));
+        Assert.Contains($"But line {left + 1} is not simulated", StockDoubt.After(path, hits[^1], "Hit.").English);
+    }
+
+    [Fact]
+    public void Lines_of_a_subprogram_count_when_they_are_run()
+    {
+        // The subprogram stands below the main program; its line that is not simulated runs between the two rapids.
+        var path = Run("G0 X10. Z5.\nM97 P100\nG0 X30.\nM30\nN100 G0 X20.\nG5.1 Q1\nG12.1\nG0 X25.\nM99");
+        int left = path.Diagnostics.First(d => d.Kind == DiagnosticKind.NotSimulated && d.Severity != DiagnosticSeverity.Info).Line;
+        int Move(double x) => path.Moves.ToList().FindIndex(m => Math.Abs(m.End.X - x) < 1e-6 && Math.Abs(m.Start.X - x) > 1e-6);
+        Assert.Null(StockDoubt.NotSimulatedBefore(path, Move(10)));
+        Assert.Null(StockDoubt.NotSimulatedBefore(path, Move(20)));
+        Assert.Equal(left, StockDoubt.NotSimulatedBefore(path, Move(30)));
     }
 
     [Fact]

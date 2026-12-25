@@ -30,6 +30,18 @@ Anything else is read as Fanuc / Haas, where the few words the
 two read differently (G73 K, G04 P with a point, M97) are decided by their context, with a message.
 The **Control** button in the viewer chooses one for the file instead; the choice is kept.
 
+## Codes that are not simulated
+
+The tables of the mills and lathes have every G and M code of the makers' lists, and the program reads them from there:
+
+- A code that the control does not have is an error, and its block is left out. It never gets the meaning that it has on another control.
+- A code with ❌ gets a warning that says what it does. Its block is left out, or, where the code only changes how the block's own
+  X, Y and Z are reached, drawn without it.
+- An M code that is in no list belongs to the builder of the machine. It gets a note once.
+- When no control is known, the codes of Haas and Fanuc count, and one that neither has is a warning.
+
+A test runs every code of every table and compares what it says with its mark.
+
 ## Status
 
 | Mark | Meaning |

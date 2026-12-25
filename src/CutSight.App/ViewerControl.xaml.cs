@@ -809,6 +809,8 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
                 messages.Insert(0, new Diagnostic(rapid.Line,
                     DiagnosticSeverity.Info, $"Rapid checks use estimated stock with top Z{L(stock.Max.Z)} {UnitName}. Verify the actual blank in Setup."));
             }
+            if (StockDoubt.BarBesideAxis(toolpath, stock) is { } beside)
+                messages.Insert(0, beside);
             _stockMessages = messages;
             ShowMessages();
             UpdateStockView();
@@ -836,8 +838,12 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
 
     private Diagnostic DescribeCollision(Collision c)
     {
-        if (_toolpath.IsTurning)
-            return DescribeInBar(c);
+        var hit = _toolpath.IsTurning ? DescribeInBar(c) : DescribeInStock(c);
+        return hit with { Text = StockDoubt.After(_toolpath, c, hit.Text) };
+    }
+
+    private Diagnostic DescribeInStock(Collision c)
+    {
         var tool = _toolpath.Tools.GetValueOrDefault(c.Tool);
         LocalText lengths = tool is null ? "" : tool.FluteLength > 0 && tool.StickOut > 0
             ? (LocalText)$" (flute length {tool.EffectiveFluteLength:0.#}, stick-out {tool.EffectiveStickOut:0.#} mm; set the real ones with the tool's pencil)"
@@ -846,13 +852,14 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
         {
             CollisionKind.Rapid => (LocalText)$"Rapid move cuts {c.Depth:0.##} mm into the stock.",
             CollisionKind.Shank => (LocalText)$"T{c.Tool}: material stands {c.Depth:0.##} mm above the flutes, the shank rubs{lengths}.",
+            CollisionKind.Spindle => (LocalText)$"T{c.Tool}: the holder is clear, but the spindle above it would hit the material, {c.Depth:0.##} mm deep, with a nose of Ø{2 * (tool?.Nose?.Radius ?? 0):0.#} mm as is usual. How large yours is, is not known here.",
             _ => (LocalText)$"T{c.Tool}: the holder hits the material, {c.Depth:0.##} mm deep{lengths}.",
         };
         // With lengths that are only assumed (no FL / SO for the tool) it is a warning: the real tool may well be longer.
         bool assumed = IsAssumed(tool, c.Kind switch { CollisionKind.Shank => ToolPart.Shank, CollisionKind.Holder => ToolPart.Holder, _ => ToolPart.Cutter });
         if (c.IfEachAxis)
             return new Diagnostic(c.Line, DiagnosticSeverity.Warning, OnlyIfEachAxis(message));
-        return new Diagnostic(c.Line, assumed ? DiagnosticSeverity.Warning : DiagnosticSeverity.Error, message);
+        return new Diagnostic(c.Line, assumed || c.Assumed ? DiagnosticSeverity.Warning : DiagnosticSeverity.Error, message);
     }
 
     /// <summary>Stock shown: cut up to the tool while simulating, otherwise the finished part.</summary>

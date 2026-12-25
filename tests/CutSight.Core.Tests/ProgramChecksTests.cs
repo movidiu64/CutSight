@@ -13,7 +13,7 @@ public class ProgramChecksTests
     private const string Reading = "Reading the program", Tools = "Tool sizes", Rapids = "Rapid moves through the stock",
         Shank = "Shank against the stock", Holder = "Holder against the stock", Fixture = "Tool and holder against the fixture",
         Spindle = "Spindle turning (M03, S)", Length = "Tool length (G43, H)", Nothing = "Operations that cut nothing", Travel = "Travel of the machine",
-        Speeds = "Spindle speed and feed of the machine", Passes = "Passes, offsets and start holes", Lean = "Lean of the wire, U and V";
+        Speeds = "Spindle speed and feed of the machine", Passes = "Passes, offsets and start holes", Lean = "Lean of the wire, U and V", Under = "Tools below the part", WireFixture = "Wire against the fixture";
 
     private static readonly StockBox Block = new(new Vec3(0, 0, -20), new Vec3(60, 40, 0));
 
@@ -47,7 +47,7 @@ public class ProgramChecksTests
     {
         var options = new InterpreterOptions { MillingMachine = Whole, WorkOffsets = new Dictionary<int, Vec3> { [54] = new(-300, -200, -300) } };
         var checks = Find(Slot(), options, i => i with { FixtureChosen = true, FixtureHits = [] });
-        Assert.Equal([Reading, Tools, Rapids, Shank, Holder, Fixture, Spindle, Length, Nothing, Travel, Speeds], checks.Keys);
+        Assert.Equal([Reading, Tools, Rapids, Shank, Holder, Fixture, Under, Spindle, Length, Nothing, Travel, Speeds], checks.Keys);
         Assert.All(checks.Values.Where(c => c.Name.English != Travel), c => Assert.Equal(CheckState.InOrder, c.State));
         Assert.Equal("no contact, stick-out given for all tools", checks[Holder].Note!.English); // the data it was checked with
         Assert.Equal((CheckState.Limited, "with the data of Test, Z by its length only"), (checks[Travel].State, checks[Travel].Note!.English));
@@ -157,7 +157,7 @@ public class ProgramChecksTests
             M02;
             """;
         var upright = Find(Die("0"), input: i => i with { StockEstimated = true });
-        Assert.Equal([Reading, Passes, Rapids, Travel], upright.Keys);
+        Assert.Equal([Reading, Passes, WireFixture, Rapids, Travel], upright.Keys);
         Assert.Equal(CheckState.InOrder, upright[Passes].State);
         Assert.Equal(CheckState.InOrder, upright[Rapids].State);
 

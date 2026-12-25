@@ -8,8 +8,8 @@ namespace CutSight.Core.GCode;
 /// <summary>One part of a PATTERN DEF: its kind (POS, ROW, PAT, FRAME, CIRC, PITCHCIRC) and its values.</summary>
 internal sealed record PatternPart(string Kind, IReadOnlyDictionary<string, QValue> Values, bool StepsX, bool StepsY)
 {
-    public double Get(string name, IReadOnlyDictionary<int, double> parameters, double missing = 0) =>
-        Values.TryGetValue(name, out var value) ? value.In(parameters) : missing;
+    public double Get(string name, Func<int, double> parameter, double missing = 0) =>
+        Values.TryGetValue(name, out var value) ? value.In(parameter) : missing;
 }
 
 /// <summary>The points a cycle runs at with CYCL CALL PAT, from their line on: the parts of a PATTERN DEF, or a point table in mm.</summary>
@@ -143,7 +143,7 @@ public sealed partial class Interpreter
         double x = 0, y = 0;
         foreach (var part in parts)
         {
-            double Value(string name, double missing = 0) => part.Get(name, s.Q, missing);
+            double Value(string name, double missing = 0) => part.Get(name, s.QValueOf, missing);
             double z = Value("Z"), startX = Value("X", x), startY = Value("Y", y);
             if (part.Kind == "POS")
             {
@@ -215,6 +215,11 @@ public sealed partial class Interpreter
         if (s.Plane != Plane.XY)
         {
             s.Error(line, "CYCL CALL PAT works with the tool axis Z only; nothing is machined.");
+            return;
+        }
+        if (cycle == ProgramCycle)
+        {
+            s.Warning(line, "A program as a cycle at the points of a pattern is not simulated: the call is left out.");
             return;
         }
         if (IsContourCycle(cycle))

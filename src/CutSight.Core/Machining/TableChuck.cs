@@ -32,7 +32,9 @@ public static class TableChuck
     public static double StandsOut(Chuck chuck, StockBox stock) => chuck.AtRight ? chuck.Face - stock.Min.X : stock.Max.X - chuck.Face;
 
     /// <summary>The tool is tilted towards X on some moves: against those the chuck is not checked.</summary>
-    public static bool LeavesOut(Toolpath toolpath) => toolpath.Moves.Any(m => !m.NotCutting && !Stands(m));
+    public static bool LeavesOut(Toolpath toolpath) => toolpath.Moves.Any(LeavesOut);
+
+    internal static bool LeavesOut(Move move) => !move.NotCutting && !Stands(move);
 
     internal static StlMesh? Mesh(Chuck chuck, StockBox? stock, RotaryTable? table)
     {
@@ -71,10 +73,10 @@ public static class TableChuck
             var move = toolpath.Moves[i];
             if (move.NotCutting || !Stands(move))
                 continue;
-            var tool = Of(tools, toolpath.ToolFor(move));
+            var tool = Of(tools, toolpath.ToolFor(move), nose: true);
             if (Deepest(move, tool, met) is var (depth, part))
             {
-                Report(new FixtureHit(i, move.Line, move.Tool, depth, part, Chuck: true));
+                Report(new FixtureHit(i, move.Line, move.Tool, depth, part, Chuck: true, Assumed: part == ToolPart.Spindle));
                 contacts.AddRange(Contact.Along(i, places));
             }
             else if (toolpath.OtherRapid(i) is { } other)
@@ -83,7 +85,7 @@ public static class TableChuck
                 {
                     if (Deepest(piece, tool, null) is not var (deep, of))
                         continue;
-                    Report(new FixtureHit(i, move.Line, move.Tool, deep, of, IfEachAxis: true, Chuck: true));
+                    Report(new FixtureHit(i, move.Line, move.Tool, deep, of, IfEachAxis: true, Chuck: true, Assumed: of == ToolPart.Spindle));
                     contacts.AddRange(Contact.Along(i, places).Select(c =>
                         c with { From = 0, To = 1, Way = [Vec3.Lerp(piece.Start, piece.End, c.From), Vec3.Lerp(piece.Start, piece.End, c.To)] }));
                 }
@@ -95,7 +97,7 @@ public static class TableChuck
         // A move that turns the table is many short ones, and a cycle has many on its line: the deepest one stands for them.
         void Report(FixtureHit hit)
         {
-            int same = hits.FindIndex(h => h.Line == hit.Line && h.Tool == hit.Tool && h.IfEachAxis == hit.IfEachAxis);
+            int same = hits.FindIndex(h => h.Line == hit.Line && h.Tool == hit.Tool && h.IfEachAxis == hit.IfEachAxis && h.Assumed == hit.Assumed);
             if (same < 0)
                 hits.Add(hit);
             else if (hit.Depth > hits[same].Depth)
@@ -151,7 +153,7 @@ public static class TableChuck
             cancel.ThrowIfCancellationRequested();
             if (move.NotCutting || !Stands(move))
                 continue;
-            var tool = Of(tools, toolpath.ToolFor(move));
+            var tool = Of(tools, toolpath.ToolFor(move), nose: false);
             // Where the first move comes from is not known: only where it goes.
             Along(move, move.Index == 0 ? 1 : 0, false);
             foreach (var piece in toolpath.OtherRapid(move.Index) ?? [])
@@ -201,7 +203,7 @@ public static class TableChuck
 
     private sealed record Outline(List<Stretch> Stretches, double Widest);
 
-    private static Outline Of(Dictionary<ToolDefinition, Outline> known, ToolDefinition tool)
+    private static Outline Of(Dictionary<ToolDefinition, Outline> known, ToolDefinition tool, bool nose)
     {
         if (known.TryGetValue(tool, out var outline))
             return outline;
@@ -209,7 +211,13 @@ public static class TableChuck
         var stretches = new List<Stretch>();
         for (int k = 1; k < profile.Count; k++)
             stretches.Add(new(profile[k - 1].Radius, profile[k - 1].Z, profile[k].Radius, profile[k].Z, profile[k].Part));
-        return known[tool] = new Outline(stretches, profile.Max(p => p.Radius));
+        double widest = profile.Max(p => p.Radius);
+        if (nose && tool.Nose is var (radius, bottom))
+        {
+            stretches.Add(new(radius, bottom, radius, bottom + 100, ToolPart.Spindle));
+            widest = Math.Max(widest, radius);
+        }
+        return known[tool] = new Outline(stretches, widest);
     }
 
     /// <summary>The axis of the tool is square to X.</summary>

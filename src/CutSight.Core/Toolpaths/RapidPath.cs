@@ -68,18 +68,21 @@ public static class RapidPath
     /// <summary>The same as moves in place of the rapid, each with its speed along the path; null when it is a straight line.</summary>
     internal static IReadOnlyList<Move>? Pieces(Move move, Vec3 speeds)
     {
-        // A rotary table that stands still only turns the axes; how the slides run while it turns is not known.
+        // A rotary table or a C axis that stands still only turns the axes; how the slides run while it turns is not known.
         var table = move.Rotary is { Turns: false } ? move.Rotary : null;
-        if (!move.IsRapid || move.Carried || (move.NotCutting && move.Turning is null) || (move.Frame is not null && table is null) || move.Driven is not null || move.Rotary is { Turns: true })
+        var spindle = move.Driven is { } driven && driven.StartC == driven.EndC ? driven : null;
+        if (!move.IsRapid || move.Carried || (move.NotCutting && move.Turning is null) || (move.Frame is not null && table is null && spindle is null) || (move.Driven is not null && spindle is null) || move.Rotary is { Turns: true })
             return null;
-        var (start, end) = table is null ? (move.Start, move.End) : (table.OnMachine(move.Start, 0).Point, table.OnMachine(move.End, 1).Point);
+        Vec3 OnMachine(Vec3 p) => table?.OnMachine(p, 1).Point ?? spindle?.OnMachine(p, 1).Point ?? p;
+        Vec3 OnPart(Vec3 p) => table?.Table.OnPart(p, table.EndA) ?? (spindle is null ? p : Lathe.Turned(p, spindle.EndC));
+        var (start, end) = (OnMachine(move.Start), OnMachine(move.End));
         if (Corners(start, end, speeds) is not { } corners)
             return null;
         var pieces = new List<Move>(corners.Count);
         var (at, since) = (move.Start, 0.0);
         foreach (var (corner, minutes) in corners)
         {
-            var point = table is null ? corner : minutes == corners[^1].Minutes ? move.End : table.Table.OnPart(corner, table.EndA);
+            var point = minutes == corners[^1].Minutes ? move.End : OnPart(corner);
             pieces.Add(move with { Start = at, End = point, SourceIndex = move.ProgramIndex, RapidSpeed = Vec3.Distance(at, point) / (minutes - since) });
             (at, since) = (point, minutes);
         }

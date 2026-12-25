@@ -73,10 +73,10 @@ public sealed partial class Interpreter
         {
             if (double.IsInfinity(retract.Number))
                 GoHomeZ(line, s);
-            else if (Math.Abs(retract.In(s.Q)) is > 0 and var back && double.IsFinite(back))
+            else if (Math.Abs(retract.In(s.QValueOf)) is > 0 and var back && double.IsFinite(back))
                 AddLinear(MoveKind.Rapid, s.Position + new Vec3(0, 0, back * (s.Inch ? 25.4 : 1)), line, s);
         }
-        double V(string name) => plane.Values.TryGetValue(name, out var value) ? value.In(s.Q) : 0;
+        double V(string name) => plane.Values.TryGetValue(name, out var value) ? value.In(s.QValueOf) : 0;
         Vec3 Point(string prefix) => new(V(prefix + "X"), V(prefix + "Y"), V(prefix + "Z"));
         Affine3? turn;
         switch (plane.Kind)

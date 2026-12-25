@@ -9,9 +9,12 @@ The name has three parts, as in the catalogues:
 
 The shape is drawn from the tables below and checked against the stock and the fixture. It is the simple outline of a usual
 holder: where the standards leave something open it is taken from a maker's catalogue, on the wide side, so that a contact is told
-rather than missed. What it does not have: the nose of the spindle itself, balancing screws, coolant pipes and slim versions. A
+rather than missed. What it does not have: balancing screws, coolant pipes and slim versions. A
 holder of another shape is written by its own steps: `HOLDER D32 L50 D50/63 L30`, from the tool up, a diameter and a length
 for each, two diameters for a cone. Lengths here are in millimetres; in a program in inches the lengths of the name are inches too.
+
+Above the holder the nose of the spindle is checked too, as wide as is usual for the taper: Ø69.8 for a 30, Ø88.9 for a 40, Ø128.6 for a 50, and
+that of a 40 for a holder written by its steps. Yours can be wider, and the housing above it is not known: so a contact is a warning.
 
 ## Tapers
 

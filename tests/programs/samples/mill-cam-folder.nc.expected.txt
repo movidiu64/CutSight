@@ -1,6 +1,7 @@
 checked      no, only recorded from CutSight: it shows a change, not that the moves are right
 control      Generic ISO / Fanuc
 info         line 12 [Assumption]: G43 / G44: the path shows the tool tip. The right length is assumed in the H register: the values in the control are not known here.
+info         line 28 [General]: M06 without going home in Z first (G28 Z or G53 Z): the head is shown going up by itself, as the tool change program of most machines does it. That program is the builder's; without it the arm changes the tool where the head stands.
 programmed:
    11 G0 (0, 0, 75) -> (-14, 4, 75) S3200 T1
    12 G0 (-14, 4, 75) -> (-14, 4, 5) S3200 T1

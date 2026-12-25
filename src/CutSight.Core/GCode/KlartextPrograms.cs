@@ -33,24 +33,78 @@ internal sealed class KlartextPrograms
     private const RegexOptions Options = RegexOptions.IgnoreCase | RegexOptions.CultureInvariant;
 
     /// <summary>What a line that names other programs begins with.</summary>
-    private static readonly Regex Use = new(@"^\s*/?\s*(?:\d+\s+)?/?\s*(?:(CALL\s+PGM)|SEL\s+CONTOUR|DECLARE\s+CONTOUR|CONTOUR\s+DEF)(?![A-Z])\s*(.*)$", Options);
+    private static readonly Regex Use = new(@"^\s*/?\s*(?:\d+\s+)?/?\s*(?:((?:CALL|SEL)\s+PGM|CYCL\s+DEF\s+12\.1\s+PGM)|SEL\s+CONTOUR|DECLARE\s+CONTOUR|CONTOUR\s+DEF)(?![A-Z])\s*(.*)$", Options);
     private static readonly Regex Quoted = new(@"(LBL\s*)?""([^""]*)""", Options);
     private static readonly Regex End = new(@"^\s*(?:\d+\s+)?END\s+PGM\b", Options);
 
     private readonly Dictionary<string, int> _numbers = new(StringComparer.OrdinalIgnoreCase); // name → index in Programs, or -1
     private readonly Dictionary<string, LocalText> _missing = new(StringComparer.OrdinalIgnoreCase);
 
-    private Func<string, (string Text, string Name)?>? _source;
+    private readonly Func<string, (string Text, string Name)?>? _source;
+
+    internal KlartextPrograms(int mainLines, Func<string, (string Text, string Name)?>? source) => (MainLines, _source) = (mainLines, source);
 
     public List<KlartextProgram> Programs { get; } = [];
 
     /// <summary>Lines of the program itself; the others come after them.</summary>
-    public int MainLines { get; private init; }
+    public int MainLines { get; }
+
+    /// <summary>Labels of the called programs begin here, out of the range of the control's; the programs themselves above them.</summary>
+    public const int FirstOwnLabel = 1_000_000;
+
+    /// <summary>The label a program is called by.</summary>
+    public int ProgramLabel(int index) => 2_000_000 + index;
+
+    /// <summary>What a label with a number of ours is called in the program.</summary>
+    public Dictionary<int, string> LabelNames { get; } = [];
+
+    /// <summary>What is to be said on a line about the program it names (ISO).</summary>
+    public Dictionary<int, LocalText> Notes { get; } = [];
+
+    /// <summary>%:PGM: / SEL PGM: the program selected from this line on, by its label; null when it is not there.</summary>
+    public Dictionary<int, int?> Selected { get; } = [];
+
+    /// <summary>%&lt;&gt;% / CALL SELECTED PGM: the lines that call the selected program.</summary>
+    public HashSet<int> CallsSelected { get; } = [];
+
+    /// <summary>The line is the first / the last one of a called program.</summary>
+    public bool IsStart(int line) => line >= MainLines && Programs.Exists(p => p.First == line);
+
+    public bool IsEnd(int line) => line >= MainLines && Programs.Exists(p => p.Last == line);
+
+    /// <summary>Puts the program with this name after <paramref name="all"/>, once.</summary>
+    /// <param name="own">Its lines without what stands around them; null when it is not a program that can be read here.</param>
+    /// <param name="otherKind">What is said then, from the file's name.</param>
+    public void Add(string key, int usedAt, List<string> all, Func<string[], string[]?> own, Func<string, LocalText> otherKind)
+    {
+        if (!_numbers.TryAdd(key, -1))
+            return;
+        if (Programs.Count >= MaxPrograms || all.Count > MaxLines)
+        {
+            _missing[key] = $"Program {key} is left out: this program uses too many others.";
+            return;
+        }
+        if (_source?.Invoke(key) is not { } found)
+        {
+            _missing[key] = $"Program {key} is not in the folder of this one: it is left out.";
+            return;
+        }
+        if (own(found.Text.Split(["\r\n", "\n", "\r"], StringSplitOptions.None)) is not { } texts)
+        {
+            _missing[key] = otherKind(found.Name);
+            return;
+        }
+        int first = all.Count;
+        all.AddRange(texts);
+        all.Add("END PGM");
+        _numbers[key] = Programs.Count;
+        Programs.Add(new KlartextProgram(first, all.Count - 1, found.Name, usedAt < MainLines ? usedAt : Programs[At(usedAt)].UsedBy));
+    }
 
     /// <summary>Reads the programs; <paramref name="lines"/> is the program with them after it.</summary>
     public static KlartextPrograms Read(ref string[] lines, Func<string, (string Text, string Name)?>? source)
     {
-        var result = new KlartextPrograms { MainLines = lines.Length, _source = source };
+        var result = new KlartextPrograms(lines.Length, source);
         List<string>? all = null;
         for (int i = 0; i < (all?.Count ?? lines.Length); i++)
         {
@@ -72,31 +126,14 @@ internal sealed class KlartextPrograms
                 string key = Stem(name);
                 if (key.Length == 0 || result._numbers.ContainsKey(key))
                     continue;
-                result._numbers[key] = -1;
                 all ??= [.. lines];
-                if (result.Programs.Count >= MaxPrograms || all.Count > MaxLines)
+                result.Add(key, i, all, texts =>
                 {
-                    result._missing[key] = $"Program {key} is left out: this program uses too many others.";
-                    continue;
-                }
-                if (source?.Invoke(key) is not { } found)
-                {
-                    result._missing[key] = $"Program {key} is not in the folder of this one: it is left out.";
-                    continue;
-                }
-                var texts = found.Text.Split(["\r\n", "\n", "\r"], StringSplitOptions.None);
-                if (HeidenhainKlartext.StartLine(texts) is not int start)
-                {
-                    result._missing[key] = $"{found.Name} is not a Klartext program (BEGIN PGM …): it is left out.";
-                    continue;
-                }
-                int end = Array.FindIndex(texts, l => End.IsMatch(l));
-                int first = all.Count;
-                all.AddRange(texts[start..(end < 0 ? texts.Length : end)]);
-                all.Add("END PGM");
-                result._numbers[key] = result.Programs.Count;
-                int usedBy = i < result.MainLines ? i : result.Programs[result.At(i)].UsedBy;
-                result.Programs.Add(new KlartextProgram(first, all.Count - 1, found.Name, usedBy));
+                    if (HeidenhainKlartext.StartLine(texts) is not int start)
+                        return null;
+                    int end = Array.FindIndex(texts, l => End.IsMatch(l));
+                    return texts[start..(end < 0 ? texts.Length : end)];
+                }, file => $"{file} is not a Klartext program (BEGIN PGM …): it is left out.");
             }
         }
         if (all is not null)
@@ -179,7 +216,7 @@ internal sealed class KlartextPrograms
     }
 
     /// <summary>TNC:\PARTS\POCKET.H → POCKET.</summary>
-    private static string Stem(string name)
+    public static string Stem(string name)
     {
         name = name.Trim().Trim('"');
         name = name[(name.LastIndexOfAny(['\\', '/', ':']) + 1)..];

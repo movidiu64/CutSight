@@ -205,43 +205,55 @@ public static class LatheFixtureCheck
                 continue;
             (before, after) = (toolpath.PlacesAt(i, 0), toolpath.PlacesAt(i, 1));
             bool noTail = toolpath.ModeOf(move) is { TailstockBack: true };
-            var parts = TurnedStock.PartsOf(toolpath.ToolFor(move));
+            var tool = toolpath.ToolFor(move);
+            var parts = TurnedStock.PartsOf(tool);
             // A driven tool across the axis reaches outwards, not along Z.
             if (move.Driven is { Radial: true })
                 parts = [.. parts.Select(p => ((IReadOnlyList<TurnPoint>)[.. p.Shape.Select(q => new TurnPoint(q.R, q.Z)).Reverse()], p.Part))];
-            var (depth, part, struck) = Deepest(move, parts, 0, 1, noTail, met);
-            if (depth > 0)
-            {
-                Report(new FixtureHit(i, move.Line, move.Tool, depth, part, Tailstock: struck == LatheFixture.Part.Tailstock, SecondChuck: struck == LatheFixture.Part.SecondChuck));
-                int stretches = (int)Math.Clamp(Math.Ceiling(move.Paced / 0.5), 1, 64);
-                contacts.AddRange(Contact.Along(i, [.. Enumerable.Range(0, stretches).Select(k =>
-                    ((k + 0.5) / stretches, Deepest(move, parts, (double)k / stretches, (k + 1.0) / stretches, noTail, null) is { Depth: > 0 } at ? (ToolPart?)at.Part : null))]));
-            }
-            else if (toolpath.OtherRapid(i) is { } other)
-            {
-                foreach (var piece in other)
-                {
-                    if (Deepest(piece, parts, 0, 1, noTail, null) is not { Depth: > 0 } at)
-                        continue;
-                    Report(new FixtureHit(i, move.Line, move.Tool, at.Depth, at.Part, IfEachAxis: true, at.Of == LatheFixture.Part.Tailstock, SecondChuck: at.Of == LatheFixture.Part.SecondChuck));
-                    contacts.Add(new Contact(i, 0, 1, at.Part, [piece.Start, piece.End]));
-                }
-            }
+            // What is only assumed of the tool counts where all that is known of it is clear.
+            if (!Look(i, move, parts, noTail, assumed: false) && TurnedStock.AssumedPartsOf(tool) is { Count: > 0 } drawn)
+                Look(i, move, drawn, noTail, assumed: true);
         }
         var mesh = LatheFixture.Mesh(pieces);
         return new FixtureRun(hits, contacts, mesh is null ? new HashSet<int>() : Enumerable.Range(0, mesh.Triangles.Count).Where(t => met.Contains(mesh.Pieces[t])).ToHashSet());
 
+        bool Look(int i, Move move, IReadOnlyList<(IReadOnlyList<TurnPoint> Shape, ToolPart Part)> parts, bool noTail, bool assumed)
+        {
+            var (depth, part, struck) = Deepest(move, parts, 0, 1, noTail, met, assumed);
+            if (depth > 0)
+            {
+                Report(new FixtureHit(i, move.Line, move.Tool, depth, part, Tailstock: struck == LatheFixture.Part.Tailstock, SecondChuck: struck == LatheFixture.Part.SecondChuck, Assumed: assumed));
+                int stretches = (int)Math.Clamp(Math.Ceiling(move.Paced / 0.5), 1, 64);
+                contacts.AddRange(Contact.Along(i, [.. Enumerable.Range(0, stretches).Select(k =>
+                    ((k + 0.5) / stretches, Deepest(move, parts, (double)k / stretches, (k + 1.0) / stretches, noTail, null, assumed) is { Depth: > 0 } at ? (ToolPart?)at.Part : null))]));
+                return true;
+            }
+            bool any = false;
+            if (toolpath.OtherRapid(i) is { } other)
+            {
+                foreach (var piece in other)
+                {
+                    if (Deepest(piece, parts, 0, 1, noTail, null, assumed) is not { Depth: > 0 } at)
+                        continue;
+                    Report(new FixtureHit(i, move.Line, move.Tool, at.Depth, at.Part, IfEachAxis: true, at.Of == LatheFixture.Part.Tailstock, SecondChuck: at.Of == LatheFixture.Part.SecondChuck, Assumed: assumed));
+                    any = true;
+                    contacts.Add(new Contact(i, 0, 1, at.Part, [piece.Start, piece.End]));
+                }
+            }
+            return any;
+        }
+
         // A cycle has many moves on its line: the deepest one stands for them.
         void Report(FixtureHit hit)
         {
-            int same = hits.FindIndex(h => h.Line == hit.Line && h.Tailstock == hit.Tailstock && h.SecondChuck == hit.SecondChuck && h.IfEachAxis == hit.IfEachAxis);
+            int same = hits.FindIndex(h => h.Line == hit.Line && h.Tailstock == hit.Tailstock && h.SecondChuck == hit.SecondChuck && h.IfEachAxis == hit.IfEachAxis && h.Assumed == hit.Assumed);
             if (same < 0)
                 hits.Add(hit);
             else if (hit.Depth > hits[same].Depth)
                 hits[same] = hit;
         }
 
-        (double Depth, ToolPart Part, LatheFixture.Part Of) Deepest(Move move, IReadOnlyList<(IReadOnlyList<TurnPoint> Shape, ToolPart Part)> parts, double from, double to, bool noTail, HashSet<int>? met)
+        (double Depth, ToolPart Part, LatheFixture.Part Of) Deepest(Move move, IReadOnlyList<(IReadOnlyList<TurnPoint> Shape, ToolPart Part)> parts, double from, double to, bool noTail, HashSet<int>? met, bool assumed)
         {
             (double Depth, ToolPart Part, LatheFixture.Part Of) deepest = default;
             foreach (var solid in solids.GroupBy(s => s.Of == LatheFixture.Part.SecondChuck))
@@ -256,7 +268,7 @@ public static class LatheFixtureCheck
                         if (of == LatheFixture.Part.Tailstock && noTail || !LatheFixture.IsThere(of, stage))
                             continue;
                         double depth = Overlap(swept, outline);
-                        if (depth <= MaterialSimulation.CollisionTolerance)
+                        if (depth <= (assumed ? TurnedStock.AssumedTolerance : MaterialSimulation.CollisionTolerance))
                             continue;
                         met?.Add(k);
                         if (depth > deepest.Depth)

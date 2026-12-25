@@ -128,8 +128,10 @@ public class FanucReviewTests
     [Fact]
     public void Common_cam_codes_are_accepted_quietly()
     {
-        var tp = Run("G187 P1 E0.01", "G103 P1", "G05.1 Q1", "G8 P1", "G0 X1. Y1.");
-        Assert.DoesNotContain(tp.Diagnostics, d => d.Severity >= DiagnosticSeverity.Warning);
+        var haas = Run("G187 P1 E0.01", "G103 P1", "G0 X1. Y1.");
+        Assert.DoesNotContain(haas.Diagnostics, d => d.Severity >= DiagnosticSeverity.Warning);
+        var fanuc = Run("G05.1 Q1", "G8 P1", "G0 X1. Y1.");
+        Assert.DoesNotContain(fanuc.Diagnostics, d => d.Severity >= DiagnosticSeverity.Warning);
     }
 
     [Fact]

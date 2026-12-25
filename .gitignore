@@ -25,5 +25,6 @@ TestResults/
 .vs/
 *.user
 *.suo
+__pycache__/
 /build-*/
 CMakeUserPresets.json

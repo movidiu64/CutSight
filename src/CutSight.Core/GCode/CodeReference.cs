@@ -33,39 +33,17 @@ public static class CodeReference
         ["M8"] = "Coolant on", ["M9"] = "Coolant off", ["M98"] = "Subprogram call", ["M99"] = "Subprogram end / return",
     };
 
-    /// <summary>
-    /// Fanuc milling: the codes the Fanuc page lists by area, as the simulator reads them (checked
-    /// against the 0i-F manuals; what is only simplified says so).
-    /// </summary>
-    private static readonly Dictionary<string, LocalText> Fanuc = new()
-    {
-        ["G4"] = "Dwell: P in ms (no point), X in s", ["G5.1"] = "AI contour control (Q1 on, Q0 off)",
-        ["G10"] = "Set offsets (L2 / L20 work, L12 / L13 radius)", ["G15"] = "Polar coordinates off", ["G16"] = "Polar coordinates on",
-        ["G28"] = "Return to the reference point. CutSight: Z as a move home, A of a rotary table to its zero, X / Y left out",
-        ["G30"] = "Return to the 2nd reference point. CutSight: Z as a move home, X / Y left out",
-        ["G43"] = "Tool length compensation +. CutSight: the path shows the tool tip",
-        ["G44"] = "Tool length compensation −. CutSight: the path shows the tool tip", ["G49"] = "Tool length compensation off",
-        ["G50"] = "Scaling off", ["G51"] = "Scaling", ["G50.1"] = "Mirror off", ["G51.1"] = "Mirror",
-        ["G52"] = "Local coordinate system", ["G53"] = "Machine coordinates, this block. CutSight: Z as a move home, X / Y left out",
-        ["G54"] = "Work offset 1", ["G55"] = "Work offset 2", ["G56"] = "Work offset 3", ["G57"] = "Work offset 4",
-        ["G58"] = "Work offset 5", ["G59"] = "Work offset 6", ["G54.1"] = "Additional work offsets P1…",
-        ["G65"] = "Macro call", ["G66"] = "Modal macro call", ["G67"] = "Modal macro call off",
-        ["G68"] = "Rotation", ["G69"] = "Rotation / tilted plane off", ["G68.2"] = "Tilted working plane (3+2). CutSight: the moves are shown on the part and cut the stock from that side",
-        ["G73"] = "High-speed peck drilling (Q peck)", ["G74"] = "Left-hand tapping", ["G76"] = "Fine boring. CutSight: simulated, without the spindle shift (Q)",
-        ["G60"] = "Single direction positioning. CutSight: ends at the point, going past it is not drawn",
-        ["G80"] = "Canned cycle off", ["G81"] = "Drilling", ["G82"] = "Drilling with dwell", ["G83"] = "Peck drilling (Q peck)",
-        ["G84"] = "Tapping", ["G85"] = "Boring, out at feed", ["G86"] = "Boring, spindle stop, out at rapid",
-        ["G87"] = "Back boring. CutSight: simulated, without the spindle shift (Q)", ["G88"] = "Boring, manual out", ["G89"] = "Boring with dwell, out at feed",
-        ["G92"] = "Set the work coordinates", ["G94"] = "Feed per minute", ["G95"] = "Feed per revolution (F times S)",
-        ["G98"] = "Cycles: back to the initial level", ["G99"] = "Cycles: back to R", ["M29"] = "Rigid tapping",
-    };
+    /// <summary>The file in docs/controls for a program: of its dialect, or of Sodick / Charmilles / Fanuc for a wire program.</summary>
+    internal static string TableName(Dialect dialect, bool wire) =>
+        wire ? (dialect.CharmillesWire ? "charmilles-wire" : dialect.FanucWire ? "fanuc-wire" : "sodick-wire")
+            : dialect.HeidenhainCycles ? "heidenhain-iso" : dialect.PhilipsCycles ? "philips-432" : dialect.LinuxCnc ? "linuxcnc"
+            : dialect.Turning ? (dialect.HaasRules == true ? "haas-lathe" : "fanuc-lathe")
+            : dialect.HaasRules == false ? "fanuc-mill" : "haas-mill";
 
     /// <summary>The table for a program: its dialect, or Sodick / Charmilles for a wire program.</summary>
     public static IReadOnlyDictionary<string, LocalText> For(Dialect dialect, bool wire)
     {
-        string name = wire ? (dialect.CharmillesWire ? "charmilles-wire" : dialect.FanucWire ? "fanuc-wire" : "sodick-wire") : dialect.HeidenhainCycles ? "heidenhain-iso" : dialect.PhilipsCycles ? "philips-432" : dialect.LinuxCnc ? "linuxcnc"
-            : dialect.Turning ? (dialect.HaasRules == true ? "haas-lathe" : "fanuc-lathe")
-            : dialect.HaasRules == false ? "fanuc-mill" : "haas-mill";
+        string name = TableName(dialect, wire);
         lock (TablesLock)
         {
             if (!Tables.TryGetValue(name, out var table))
@@ -77,22 +55,9 @@ public static class CodeReference
                         built[code] = text;
                 }
                 if (name == "haas-lathe")
-                {
-                    // Haas follows Fanuc, but has only G code system A, where G90 and G91 are not the kind of positions.
-                    foreach (var (code, text) in Read("fanuc-lathe").Where(c => c.Key is not ("G77" or "G78" or "G79")))
-                        built[code] = text;
-                    built.Remove("G91");
-                }
-                if (name == "fanuc-mill")
-                {
-                    foreach (var (code, text) in Fanuc)
-                        built[code] = text.English.Contains("CutSight", StringComparison.Ordinal) ? text : $"{text}. CutSight: {(LocalText)"simulated"}";
-                }
-                else
-                {
-                    foreach (var (code, text) in Read(name))
-                        built[code] = text;
-                }
+                    built.Remove("G91"); // only G code system A, where G90 and G91 are not the kind of positions
+                foreach (var (code, text) in Read(name))
+                    built[code] = text;
                 Tables[name] = table = built;
             }
             return table;
@@ -135,14 +100,19 @@ public static class CodeReference
         char.ToUpperInvariant(letter[0]) + int.Parse(number.Length > 6 ? number[^6..] : number, CultureInfo.InvariantCulture)
             .ToString(CultureInfo.InvariantCulture) + (fraction.Length > 0 ? "." + fraction : "");
 
-    // A code in the first column of a table: G00, G120–G139, M03–M05, G54.1. Not G4xx.
-    private static readonly Regex CodeInTable = new(@"(?<![A-Za-z])([GM])(\d+)(?:\.(\d+))?(?![A-Za-z\d])(?:\s*[–-]\s*[GM]?(\d+)(?![A-Za-z\d]))?",
+    // A code in the first column of a table: G00, G120–G139, M03–M05, G54.1, G41.2–G41.6. Not G4xx.
+    private static readonly Regex CodeInTable = new(@"(?<![A-Za-z])([GM])(\d+)(?:\.(\d+))?(?![A-Za-z\d])(?:\s*[–-]\s*[GM]?(\d+)(?:\.(\d+))?(?![A-Za-z\d]))?",
         RegexOptions.CultureInvariant);
 
+    /// <summary>A code of a control: the tip for it, what it does there, and whether CutSight simulates it (all marks but ❌).</summary>
+    internal sealed record Row(LocalText Tip, LocalText OnControl, bool Simulated);
+
     /// <summary>The rows of a control table whose first column names codes (code → "on the control. CutSight: …").</summary>
-    internal static Dictionary<string, LocalText> Read(string name)
+    internal static Dictionary<string, LocalText> Read(string name) => ReadRows(name).ToDictionary(r => r.Key, r => r.Value.Tip);
+
+    internal static Dictionary<string, Row> ReadRows(string name)
     {
-        var result = new Dictionary<string, LocalText>();
+        var result = new Dictionary<string, Row>();
         using var stream = Assembly.GetExecutingAssembly().GetManifestResourceStream($"CutSight.Controls.{name}.md");
         if (stream is null)
             return result;
@@ -159,16 +129,22 @@ public static class CodeReference
             string rest = CodeInTable.Replace(cells[0], " ");
             if (Regex.IsMatch(rest, @"[a-z]{4,}"))
                 continue;
-            var text = Describe(cells[1], cells[2], cells[3]);
+            string what = Clean(cells[1]);
+            var text = new Row(Describe(cells[1], cells[2], cells[3]), what, !cells[3].Contains('❌'));
             foreach (Match m in codes)
             {
                 string letter = m.Groups[1].Value;
-                int first = int.Parse(m.Groups[2].Value, CultureInfo.InvariantCulture);
-                if (m.Groups[4].Success && int.Parse(m.Groups[4].Value, CultureInfo.InvariantCulture) is int last
-                    && last > first && last - first <= 200)
+                int Number(int group) => int.Parse(m.Groups[group].Value, CultureInfo.InvariantCulture);
+                int first = Number(2);
+                if (m.Groups[4].Success && Number(4) is int last && last > first && last - first <= 200)
                 {
                     for (int n = first; n <= last; n++)
                         result[letter + n.ToString(CultureInfo.InvariantCulture)] = text;
+                }
+                else if (m.Groups[5].Success && Number(4) == first)
+                {
+                    for (int n = Number(3); n <= Number(5); n++) // G41.2–G41.6
+                        result[string.Create(CultureInfo.InvariantCulture, $"{letter}{first}.{n}")] = text;
                 }
                 else
                 {
@@ -179,10 +155,11 @@ public static class CodeReference
         return result;
     }
 
+    private static string Clean(string s) =>
+        Regex.Replace(Regex.Replace(s.Replace("`", ""), @"\s*\((?:common |2025 manual |9/2016, )?(?:p\.|§) ?[^)]*\)", ""), @"\s+", " ").Trim().TrimEnd('.');
+
     private static LocalText Describe(string control, string cutsight, string status)
     {
-        static string Clean(string s) =>
-            Regex.Replace(Regex.Replace(s.Replace("`", ""), @"\s*\(p\. [^)]*\)", ""), @"\s+", " ").Trim().TrimEnd('.');
         string onControl = Clean(control);
         string inCutSight = Clean(cutsight);
         LocalText note = status.Contains('❔') ? " (not yet checked against the manual)"

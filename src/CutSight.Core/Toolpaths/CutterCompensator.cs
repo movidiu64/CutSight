@@ -26,7 +26,7 @@ namespace CutSight.Core.Toolpaths;
 /// <item>Cancelling on an arc is an error, as starting on one is.</item>
 /// </list>
 /// </summary>
-internal static class CutterCompensator
+internal static partial class CutterCompensator
 {
     private const double Eps = 1e-9;
     private const double PointTolerance = 1e-6;
@@ -57,6 +57,7 @@ internal static class CutterCompensator
     /// LinuxCNC's start: the tool goes to the side of the entry move itself, at its end, and the corner to the next move is one like
     /// any other (an arc outside, trimmed inside). The entry move may be an arc. Round an outside corner before a rapid it goes straight.
     /// </param>
+    /// <remarks>Moves with <see cref="Move.MeetsAtCorner"/> start and end compensation as on Philips.</remarks>
     public static IReadOnlyList<Move> Apply(IReadOnlyList<Move> moves, List<Diagnostic> diagnostics, bool straightOutsideCorners = false, bool directionCheck = false,
         bool linuxCnc = false)
     {
@@ -174,6 +175,20 @@ internal static class CutterCompensator
                     m = EntryArc(m, center, side * r);
                 active = entry = true; // to its end and round the corner as any other move
             }
+            else if (!active && m.MeetsAtCorner)
+            {
+                if (m.IsArc)
+                    m = EntryArc(m, center, side * r); // its centre is worked out again (Philips, p. 6-12)
+                active = entry = true;
+            }
+            else if (!active && m.LookAhead > 0 && LookAhead(moves, i, center, diagnostics) is { } found)
+            {
+                output.AddRange(found.Path.Select((move, k) => move with { Index = output.Count + k }).ToList());
+                center = output[^1].End;
+                active = true;
+                i = found.Last;
+                continue;
+            }
             else if (!active)
             {
                 if (m.IsArc)
@@ -203,19 +218,24 @@ internal static class CutterCompensator
             var tEnd = TangentEnd(m);
             var aEnd = OffsetPoint(m.End, tEnd, side * r);
 
-            if (!nextCompensated)
+            // Philips: the move that cancels is a side of the corner too, and the tool leaves from where the offsets meet.
+            bool leaving = !nextCompensated && next >= 0 && moves[next].MeetsAtCorner && !moves[next].IsArc && PlanarLength(moves[next]) >= Eps;
+            bool meets = leaving || (entry && m.MeetsAtCorner && !m.IsArc);
+            if (!nextCompensated && !leaving)
             {
                 segmentEnd = aEnd; // cancel follows: end perpendicular to this move
                 afterCorner = aEnd;
             }
             else
             {
-                var n = moves[next];
+                var n = leaving ? moves[next] with { Compensation = m.Compensation, CompensationRadius = r } : moves[next];
                 var tStart = TangentStart(n);
                 var bStart = OffsetPoint(m.End, tStart, Side(n) * n.CompensationRadius);
                 double cross = Cross(tEnd, tStart);
                 bool inside = side * cross > Eps;
                 var reference = new V2((aEnd.X + bStart.X) / 2, (aEnd.Y + bStart.Y) / 2);
+                if (m.Corner == CompensationCorner.Meet && !inside && Side(n) == side && Math.Abs(cross) > 1e-7)
+                    inside = true; // Heidenhain M97: outside too, where the offsets cross
                 bool hair = linuxCnc && Math.Abs(cross) < Math.Sin(LinuxCncCorner);
                 if (hair && Dot(tEnd, tStart) < 0)
                 {
@@ -225,7 +245,8 @@ internal static class CutterCompensator
                     reference -= tEnd * r;
                 }
 
-                if ((hair && Dot(tEnd, tStart) > 0 && Side(n) == side)
+                if ((m.Corner == CompensationCorner.Open && inside)
+                    || (hair && Dot(tEnd, tStart) > 0 && Side(n) == side)
                     || Distance2D(aEnd, bStart) < PointTolerance
                     || (Side(n) == side && Distance2D(aEnd, bStart) < Math.Min(TangentTolerance, 0.1 * Math.Max(r, n.CompensationRadius))))
                 {
@@ -235,7 +256,7 @@ internal static class CutterCompensator
                 {
                     // Inside corner: trim both offset moves where they meet.
                     var hit = Intersect(Offset(m, side * r), Offset(n, Side(n) * n.CompensationRadius), reference);
-                    if (hit is V2 x && !m.IsArc && RoundingReversal(m, center, x))
+                    if (hit is V2 x && !m.IsArc && !meets && RoundingReversal(m, center, x))
                     {
                         // A corner of a hair (a short CAM move whose direction is off by its rounding):
                         // the offsets cross a hair before this move starts. Tangent, not interference.
@@ -266,6 +287,11 @@ internal static class CutterCompensator
                     // offset to its own, as on the control; no corner.
                     segmentEnd = afterCorner = aEnd;
                 }
+                else if (Side(n) == side && meets && Dot(tEnd, tStart) >= -1e-12
+                    && Intersect(Offset(m, side * r), Offset(n, side * n.CompensationRadius), reference) is V2 apex)
+                {
+                    segmentEnd = afterCorner = new Vec3(apex.X, apex.Y, m.End.Z);
+                }
                 else if (Side(n) == side)
                 {
                     // Outside corner (or a reversal).
@@ -275,7 +301,7 @@ internal static class CutterCompensator
                     {
                         corner = [Connector(m, aEnd, bStart) with { Kind = MoveKind.Rapid, Feed = 0 }];
                     }
-                    else if (straightOutsideCorners)
+                    else if (straightOutsideCorners && !meets)
                     {
                         corner = StraightCorner(m, aEnd, bStart, tEnd, tStart, side, r);
                     }
@@ -476,6 +502,14 @@ internal static class CutterCompensator
     /// <summary>The intersection of two offset shapes nearest to <paramref name="reference"/>.</summary>
     private static V2? Intersect(OffsetShape a, OffsetShape b, V2 reference)
     {
+        var candidates = Crossings(a, b);
+        if (candidates.Count == 0)
+            return null;
+        return candidates.MinBy(c => (c - reference).Length);
+    }
+
+    private static List<V2> Crossings(OffsetShape a, OffsetShape b)
+    {
         var candidates = new List<V2>(2);
         if (!a.IsCircle && !b.IsCircle)
         {
@@ -492,10 +526,7 @@ internal static class CutterCompensator
             var (line, circle) = a.IsCircle ? (b, a) : (a, b);
             LineCircle(line, circle, candidates);
         }
-
-        if (candidates.Count == 0)
-            return null;
-        return candidates.MinBy(c => (c - reference).Length);
+        return candidates;
     }
 
     private static void LineCircle(OffsetShape line, OffsetShape circle, List<V2> result)

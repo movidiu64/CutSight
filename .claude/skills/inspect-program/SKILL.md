@@ -7,6 +7,7 @@ description: See what CutSight makes of an NC program without the viewer - contr
 
 ```bash
 dotnet run tools/inspect.cs -- program.nc --check                  # summary, messages, Analyze
+dotnet run tools/inspect.cs -- program.nc --stock                  # also cuts the stock: rapids, shanks, holders in the material
 dotnet run tools/inspect.cs -- program.nc --moves 40-55            # the moves of those lines (tool centre)
 dotnet run tools/inspect.cs -- program.nc --moves 40-55 --programmed   # before compensation
 dotnet run tools/inspect.cs -- program.nc --csv moves.csv --json moves.json   # all moves, arcs as arcs
@@ -15,7 +16,7 @@ dotnet run tools/inspect.cs -- program.nc --png /tmp/path.png --view iso   # loo
 
 It reads as the viewer does with its settings untouched, including subprograms and point tables next to the file. The
 viewer's own tool table, wire and offset settings are not there: give them in `CUTSIGHT` comments in a copy of the
-program, and the control with `--control`. The stock is not cut; for that, write a test with `MaterialSimulation`.
+program, and the control with `--control`. The stock is cut only with `--stock`. A sample goes to the maintainer only after `--stock` finds nothing in it.
 
 ## A program that is read wrong
 

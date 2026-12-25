@@ -21,7 +21,7 @@ or something else. `tools/linuxcnc_compare.py` compares its moves with those of 
 | `sub`, `endsub`, `return`, `call` | Up to 30 values become #1–#30, the others are the caller's; a value comes back in `#<_value>`; 10 levels (*O*) | Simulated; also the number worked out: `o[#1 + 100] call` | ✅ |
 | `o<name> call` from a file | name.ngc in the machine's subroutine folders (*O*) | The file is looked for in the folder of the program | ✅ |
 | `if`, `while`, `do`, `repeat` | With elseif / else, break and continue (*O*) | Simulated | ✅ |
-| `O100` … M99, M98 P L | Fanuc's subprograms: they share #1–#30 with the program; L0 does not run them (*O*) | Simulated; M99 in the main program ends the simulation instead of starting again | ✅ |
+| M98, M99 | `O100` … M99, M98 P L: Fanuc's subprograms: they share #1–#30 with the program; L0 does not run them (*O*) | Simulated; M99 in the main program ends the simulation instead of starting again | ✅ |
 | `(MSG, …)`, `(DEBUG, …)`, `(PRINT, …)`, `(LOG, …)` | Messages and log files (*overview*) | Read as comments | ❌ |
 | G0, G1 | Rapid and feed move, both coordinated: a straight line; the axes need a motion code in force (*G*) | Simulated | ✅ |
 | G2, G3 | Centre with I / J / K or radius R; P turns; the two radii may differ by 0.005 mm or 0.1 % (*G*) | Simulated | ✅ |
@@ -30,7 +30,8 @@ or something else. `tools/linuxcnc_compare.py` compares its moves with those of 
 | G5 | Cubic spline: I / J the first control point from the start, P / Q the second from the end; without I and J it goes on from the G5 before (*G*) | Simulated, in straight pieces within 0.002 mm | ✅ |
 | G5.1 | Quadratic spline with one control point I / J (*G*) | Simulated, in straight pieces within 0.002 mm | ✅ |
 | G5.2, G5.3 | NURBS: points X / Y with their weight P, order L; marked as experimental (*G*) | Simulated with an even knot vector, which the page does not describe | ❔ |
-| G7, G8 | Lathe: X as a diameter or a radius (*G*) | G7 is left out with a warning | ❌ |
+| G7 | Lathe: X as a diameter (*G*) | Left out with a warning | ❌ |
+| G8 | X as a radius, as at the start (*G*) | Accepted | ✅ |
 | G10 L1, L10, L11 | Tool table (*G*) | R (the radius) is used by G41 / G42; the lengths are not | ⚠️ |
 | G10 L2, L20 | Offsets of a coordinate system P1–P9 (P0: the one in force) and its rotation R; L20 so that the tool is at the coordinates given; G91 does not change them (*G*) | Simulated | ✅ |
 | G17, G18, G19 | Planes XY, ZX, YZ (*G*) | Simulated; drilling cycles in G17 only | ✅ |
@@ -60,14 +61,15 @@ or something else. `tools/linuxcnc_compare.py` compares its moves with those of 
 | G92 | The tool gets the coordinates given; an axis that is not given has no offset (*G*) | Simulated | ✅ |
 | G92.1, G92.2, G92.3 | The G92 offset off and forgotten, off, and on again (*G*) | Simulated | ✅ |
 | G93, G94, G95 | Feed as inverse time, per minute, per turn (*G*) | Simulated | ✅ |
-| G96, G97 | Constant surface speed and rpm (*G*) | G96 is left out with a warning | ❌ |
+| G96 | Constant surface speed (*G*) | Left out with a warning | ❌ |
+| G97 | Spindle speed in rpm (*G*) | Simulated | ✅ |
 | G98, G99 | Cycles: back to the first level or to R (*G*). G99 when the program has neither (*rs274*) | Simulated, with a note when the program has neither: the machine may have G98 from its settings or from the program before | ✅ |
 | M0, M1, M60 | Stops (*M*) | Passed | ✅ |
 | M2, M30 | Program end (*M*) | Simulated | ✅ |
 | M3, M4, M5, M19 | Spindle; $ picks one (*M*) | S is used for the feed; one spindle; a cut with it stopped gets a warning | ⚠️ |
 | M6, M61 | Tool change; the number of the tool in the spindle (*M*) | Simulated; Z is drawn going up before a change; a cut after it without a new Z gets a warning | ✅ |
 | M48–M53 | Feed and speed override (*M*) | Accepted | ✅ |
-| M62–M68 | Digital and analog outputs and inputs (*M*) | Left out; #5399 is 0 after M66 | ❌ |
+| M62–M68 | Digital and analog outputs and inputs (*M*) | Left out with a note; #5399 is 0 after M66 | ❌ |
 | M70–M73 | Keep and bring back units, plane, distance mode, offsets, F, S …; M73 at the end of the subroutine (*M*) | Simulated | ✅ |
 | M100–M199 | Programs of the machine's owner (*M*) | Left out with a note | ❌ |
 | A, B, C, U, V, W | More axes (*overview*) | Left out with a warning | ❌ |

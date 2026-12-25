@@ -215,16 +215,18 @@ public partial class ViewerControl
 
         Diagnostic Describe(FixtureHit h)
         {
-            if (_toolpath.IsTurning || h.Chuck)
+            if (_toolpath.IsTurning || h is { Chuck: true, Assumed: false })
                 return DescribeInChuck(h);
             LocalText message = h.Part switch
             {
+                _ when _toolpath.IsWireEdm => (LocalText)$"The wire runs through the fixture.",
+                ToolPart.Spindle => (LocalText)$"T{h.Tool}: the holder is clear, but the spindle above it would hit the fixture, {h.Depth:0.##} mm deep, with a nose of Ø{2 * (_toolpath.Tools.GetValueOrDefault(h.Tool)?.Nose?.Radius ?? 0):0.#} mm as is usual. How large yours is, is not known here.",
                 ToolPart.Cutter => (LocalText)$"T{h.Tool}: the cutter runs into the fixture, {h.Depth:0.##} mm deep.",
                 ToolPart.Shank => (LocalText)$"T{h.Tool}: the shank runs into the fixture, {h.Depth:0.##} mm deep.",
                 _ => (LocalText)$"T{h.Tool}: the holder runs into the fixture, {h.Depth:0.##} mm deep.",
             };
             return h.IfEachAxis ? new Diagnostic(h.Line, DiagnosticSeverity.Warning, OnlyIfEachAxis(message))
-                : new Diagnostic(h.Line, DiagnosticSeverity.Error, message);
+                : new Diagnostic(h.Line, h.Assumed ? DiagnosticSeverity.Warning : DiagnosticSeverity.Error, message);
         }
     }
 

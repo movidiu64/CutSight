@@ -37,6 +37,15 @@ public sealed record SpindleTaper(string Name, double Flange, double FlangeEnd)
         new("HSK-E32", 32, 20), new("HSK-E40", 40, 20), new("HSK-E50", 50, 26), new("HSK-F63", 63, 26),
     ];
 
+    /// <summary>The nose of a spindle with a 40 taper, mm.</summary>
+    public const double UsualNose = 88.882;
+
+    /// <summary>
+    /// Diameter of the nose of the spindle, mm: ISO 297 / DIN 2079 for the steep tapers. The standards leave that of an HSK spindle to its maker:
+    /// taken as wide as that of the steep taper of its size. The housing behind it is wider still.
+    /// </summary>
+    public double Nose => Flange < 55 ? 69.832 : Flange < 90 ? UsualNose : 128.57;
+
     /// <summary>The taper by its name, also as HSK63A or HSK A63.</summary>
     public static SpindleTaper? Find(string name)
     {
