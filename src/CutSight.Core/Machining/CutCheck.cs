@@ -12,7 +12,7 @@ public static class CutCheck
     /// <param name="run">The finished run of the stock.</param>
     /// <param name="estimatedStock">The stock is a guess: a first operation above it may well be facing.</param>
     public static IReadOnlyList<Diagnostic> Find(StockRun run, bool estimatedStock) =>
-        run.Toolpath.IsWireEdm ? [] : [.. Spindle(run), .. Lengths(run), .. Heights(run, estimatedStock), .. Shanks(run.Toolpath)];
+        run.Toolpath.IsWireEdm ? [] : [.. Spindle(run), .. Lengths(run), .. Heights(run, estimatedStock), .. Under(run, estimatedStock), .. Shanks(run.Toolpath)];
 
     /// <summary>A shank that the holder named for its tool cannot take.</summary>
     internal static IEnumerable<Diagnostic> Shanks(Toolpath path) =>
@@ -37,6 +37,32 @@ public static class CutCheck
         var found = new List<Diagnostic>();
         CheckHeights(run, estimatedStock, found);
         return found;
+    }
+
+    /// <summary>A tool goes through to come out clean, but no deeper under the part than this, mm: more is the table, or a depth with a figure too much.</summary>
+    internal const double Through = 10;
+
+    /// <summary>Tools that go far below the part, one message for each: what is there, a vise or the table, is not known.</summary>
+    internal static IReadOnlyList<Diagnostic> Under(StockRun run, bool estimatedStock)
+    {
+        var toolpath = run.Toolpath;
+        var found = new List<Diagnostic>();
+        if (estimatedStock || toolpath.TurnedTable is not null)
+            return found;
+        double bottom = run.Stock.Min.Z;
+        foreach (var tool in toolpath.Moves.Where(m => !m.NotCutting && m.Frame is null).GroupBy(m => m.Tool))
+        {
+            // The point of a drill has to come out too.
+            double limit = bottom - Through - toolpath.ToolFor(tool.First()).PointLength - 1e-6;
+            if (tool.FirstOrDefault(m => Lowest(m) < limit) is not { } first)
+                continue;
+            double most = bottom - tool.Min(Lowest);
+            found.Add(new Diagnostic(first.Line, DiagnosticSeverity.Warning,
+                $"T{first.Tool} goes {most:0.##} mm below the bottom of the stock: check the depth. What is under the part, a vise or the table, is not known.", DiagnosticKind.Check));
+        }
+        return found;
+
+        static double Lowest(Move move) => move.IsArc ? ArcMath.Bounds(move).Min.Z : Math.Min(move.Start.Z, move.End.Z);
     }
 
     /// <summary>The program works with tool lengths (G43 H): one that never does leaves them to the control, or is only a part of one.</summary>

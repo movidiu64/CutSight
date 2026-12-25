@@ -272,14 +272,16 @@ public sealed class SetupReview
         int? Report(FixtureRun run, LocalText name, SetupRepair? repair)
         {
             struck.UnionWith(run.Struck.Select(t => t + triangles));
-            foreach (var hit in run.Hits.Where(h => !h.IfEachAxis).GroupBy(h => h.Tool).Select(g => g.MaxBy(h => h.Depth)!).Take(3))
+            if (run.Hits.FirstOrDefault(h => h is { IfEachAxis: false, Assumed: true }) is { } spindle && _path.ToolFor(_path.Moves[spindle.MoveIndex]).Nose is var (wide, _))
+                notes.Add(new(NoteState.Warning, $"T{spindle.Tool}: the spindle would run into {name}", $"line {spindle.Line + 1}, with a nose of Ø{N(2 * wide)}, as is usual.", spindle.Line));
+            foreach (var hit in run.Hits.Where(h => h is { IfEachAxis: false, Assumed: false }).GroupBy(h => h.Tool).Select(g => g.MaxBy(h => h.Depth)!).Take(3))
             {
                 var move = _path.Moves[hit.MoveIndex];
                 notes.Add(new(NoteState.Error, $"T{hit.Tool} runs into {name}", Where(move), hit.Line, repair));
                 hits.Add(new($"T{hit.Tool} runs into {name}", Place(run, hit, move)));
                 repair = null; // one button is enough
             }
-            return run.Hits.Where(h => !h.IfEachAxis).MaxBy(h => h.Depth)?.Tool;
+            return run.Hits.Where(h => h is { IfEachAxis: false, Assumed: false }).MaxBy(h => h.Depth)?.Tool;
         }
     }
 
@@ -318,7 +320,7 @@ public sealed class SetupReview
         var longer = StockEdit.MoveFace(stock, 0, chuck.AtRight, chuck.AtRight ? Math.Max(stock.Max.X, face + hold) : Math.Min(stock.Min.X, face - hold));
         return Draft.WithStock(Kind(stock), longer) with { Chuck = chuck with { Face = face } };
 
-        bool Hit(double way) => TableChuck.Run(_path, chuck with { Face = chuck.Face + out_ * way }, stock, cancel).Hits.Any(h => !h.IfEachAxis);
+        bool Hit(double way) => TableChuck.Run(_path, chuck with { Face = chuck.Face + out_ * way }, stock, cancel).Hits.Any(h => h is { IfEachAxis: false, Assumed: false });
     }
 
     /// <summary>The jaws as high as they can be with room under the tools.</summary>
@@ -339,7 +341,7 @@ public sealed class SetupReview
         double top = Math.Floor((low - Clear) * 2) / 2;
         return Draft with { Vise = vise with { Top = top > stock.Min.Z + StockEdit.Least ? top : low } };
 
-        bool Hit(double top) => new SimpleFixture(vise with { Top = top }, []).Mesh(stock) is { } mesh && FixtureCheck.Run(_path, mesh, cancel).Hits.Count > 0;
+        bool Hit(double top) => new SimpleFixture(vise with { Top = top }, []).Mesh(stock) is { } mesh && FixtureCheck.Run(_path, mesh, cancel).Hits.Any(h => !h.Assumed);
     }
 
     /// <summary>The nearest place along the sides of the stock where no tool comes near the clamp.</summary>
@@ -386,7 +388,7 @@ public sealed class SetupReview
         var notes = new List<SetupNote>();
         var run = LatheFixtureCheck.Run(_path, fixture, bar, cancel);
         Struck = run.Struck;
-        var sure = run.Hits.Where(h => !h.IfEachAxis).ToList();
+        var sure = run.Hits.Where(h => h is { IfEachAxis: false, Assumed: false }).ToList();
         var hits = new List<SetupHit>();
         if (sure.Where(h => !h.Tailstock && !h.SecondChuck).ToList() is { Count: > 0 } inChuck)
         {
@@ -414,6 +416,12 @@ public sealed class SetupReview
             notes.Add(new(NoteState.Error, text, $"line {move.Line + 1}", move.Line, notes.Exists(n => n.Repair?.Name.English == "Without the tailstock") ? null
                 : new("Without the tailstock", _ => Draft with { Tailstock = null })));
             hits.Add(new(text, Place(run, hit, move)));
+        }
+        // The shanks are drawn in a common size when the tools do not say theirs.
+        if (run.Hits.Where(h => h is { IfEachAxis: false, Assumed: true } && sure.TrueForAll(s => s.Tool != h.Tool)).ToList() is { Count: > 0 } drawn)
+        {
+            string tools = string.Join(", ", drawn.Select(h => h.Tool).Distinct().Order().Select(t => $"T{t}"));
+            notes.Add(new(NoteState.Warning, $"{tools}: as drawn, what holds the insert runs into the chuck or the tailstock", $"line {drawn[0].Line + 1}. Its size is not given: SH in the comment of the tool.", drawn[0].Line));
         }
         Hits = hits;
         if (Draft.SecondChuck is { } second && bar is not null)
@@ -465,7 +473,7 @@ public sealed class SetupReview
         var longer = StockEdit.MoveFace(bar, 2, false, Math.Min(bar.Min.Z, face - hold));
         return Draft.WithStock(StockSource.Round, longer) with { Chuck = chuck with { Face = face } };
 
-        bool Hit(double at) => LatheFixtureCheck.Run(_path, SimpleFixture.None with { Chuck = chuck with { Face = at } }, bar, cancel).Hits.Any(h => !h.IfEachAxis);
+        bool Hit(double at) => LatheFixtureCheck.Run(_path, SimpleFixture.None with { Chuck = chuck with { Face = at } }, bar, cancel).Hits.Any(h => h is { IfEachAxis: false, Assumed: false });
     }
 
     /// <summary>The jaws of the second spindle further back on the part, until the tools are free of them; null when that leaves nothing to hold.</summary>
@@ -474,7 +482,7 @@ public sealed class SetupReview
         var (chuck, bar) = (Draft.SecondChuck!, Draft.Stock!);
         for (double face = Math.Floor(chuck.Face + 1); face < bar.Max.Z - 3; face++)
         {
-            if (!LatheFixtureCheck.Run(_path, SimpleFixture.None with { SecondChuck = chuck with { Face = face } }, bar, cancel).Hits.Any(h => !h.IfEachAxis))
+            if (!LatheFixtureCheck.Run(_path, SimpleFixture.None with { SecondChuck = chuck with { Face = face } }, bar, cancel).Hits.Any(h => h is { IfEachAxis: false, Assumed: false }))
                 return Draft with { SecondChuck = chuck with { Face = Math.Min(face + Clear, bar.Max.Z - 3) } };
         }
         return null;

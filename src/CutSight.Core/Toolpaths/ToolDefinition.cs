@@ -30,6 +30,9 @@ public enum ToolPart
     Cutter,
     Shank,
     Holder,
+
+    /// <summary>The nose of the spindle above a holder (<see cref="ToolDefinition.Nose"/>): only checked, not drawn.</summary>
+    Spindle,
 }
 
 /// <summary>A point of the tool's half-profile: radius and height above the tool tip, in mm.</summary>
@@ -123,6 +126,13 @@ public sealed record ToolDefinition(
     /// <summary>Radius of the generic collet chuck's nut, mm (the holder widens to 1.6 × this 30 mm higher).</summary>
     private double GenericHolderRadius => Math.Max(Diameter * 1.8, 16) / 2;
 
+    /// <summary>
+    /// The nose of the spindle, from the gauge line at the top of the holder up. Only with a holder that is described: how long the usual one is, is
+    /// a guess already. Its width is that of the taper; without one, that of a 40 taper, the most common, or of the holder when that is wider.
+    /// </summary>
+    public (double Radius, double Bottom)? Nose => Holder is null || Shape is ToolShape.Wire or ToolShape.Turning ? null
+        : (Math.Max(Holder.Standard?.Taper.Nose ?? SpindleTaper.UsualNose, Holder.Steps.Max(s => Math.Max(s.Diameter, s.UpperDiameter))) / 2, EffectiveStickOut + Holder.Length);
+
     /// <summary>What the material and the fixture are checked against: cylinders that start at a height above the tip, each wider than those under it.</summary>
     internal IReadOnlyList<(double Radius, double Bottom)> HolderCylinders
     {
@@ -147,6 +157,12 @@ public sealed record ToolDefinition(
             return cylinders;
         }
     }
+
+    /// <summary>
+    /// The tool, but never so thin that it can pass between the middles of the cells of a grid: a thin drill in a large plate would go unseen.
+    /// </summary>
+    internal ToolDefinition AtLeast(double radius) =>
+        Shape is ToolShape.Wire or ToolShape.Turning || Diameter >= 2 * radius ? this : this with { Diameter = 2 * radius, StickOut = EffectiveStickOut, FluteLength = EffectiveFluteLength };
 
     /// <summary>What the shape is called where a tool is described.</summary>
     public LocalText ShapeName => Shape switch

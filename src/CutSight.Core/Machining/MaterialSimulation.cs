@@ -13,6 +13,9 @@ public enum CollisionKind
 
     /// <summary>The holder reached the material.</summary>
     Holder,
+
+    /// <summary>The nose of the spindle did (<see cref="ToolDefinition.Nose"/>): its size is that of a common one.</summary>
+    Spindle,
 }
 
 /// <summary>A move that ran into material.</summary>
@@ -21,7 +24,8 @@ public enum CollisionKind
 /// <param name="Depth">How deep into the material, mm (the most on that line).</param>
 /// <param name="Tool">Tool number.</param>
 /// <param name="IfEachAxis">Not on the straight line, only if the axes of the machine run each at its own rapid speed (<see cref="RapidShape.NotKnown"/>).</param>
-public readonly record struct Collision(int MoveIndex, int Line, CollisionKind Kind, double Depth, int Tool, bool IfEachAxis = false);
+/// <param name="Assumed">With a size that is not given, only a common one: a shank on a lathe (<see cref="TurnedStock.AssumedPartsOf"/>), the nose of the spindle on a mill.</param>
+public readonly record struct Collision(int MoveIndex, int Line, CollisionKind Kind, double Depth, int Tool, bool IfEachAxis = false, bool Assumed = false);
 
 /// <summary>
 /// Material removal along a toolpath, to any point of its run. Going forward cuts on from where
@@ -196,7 +200,7 @@ public sealed class MaterialSimulation
         int count = (int)Math.Clamp(SavedBytes / bytes, 2, 64);
         int every = Math.Max(1, toolpath.Moves.Count / count);
 
-        void Report(int index, Move move, CollisionKind kind, double depth, bool ifEachAxis = false)
+        void Report(int index, Move move, CollisionKind kind, double depth, bool ifEachAxis = false, bool assumed = false)
         {
             if (depth < CollisionTolerance)
                 return;
@@ -212,7 +216,7 @@ public sealed class MaterialSimulation
                     return;
                 }
             }
-            collisions.Add(new Collision(index, move.Line, kind, depth, move.Tool, ifEachAxis));
+            collisions.Add(new Collision(index, move.Line, kind, depth, move.Tool, ifEachAxis, assumed));
         }
 
         for (int i = start; i < toolpath.Moves.Count; i++)
@@ -226,12 +230,15 @@ public sealed class MaterialSimulation
                 continue;
             // The other way the rapid may take, against the material as it is before the move.
             var other = toolpath.OtherRapid(i) is { } pieces ? map.Probe(pieces, toolpath.ToolFor(move)) : default;
+            double nose = toolpath.ToolFor(move).Nose is var (radius, bottom) ? map.Stands(move, radius, bottom) : 0;
             var result = WireTaperCut.Cut(map, toolpath, i, operation[i]);
             cuts[i] = result.Deepest >= CollisionTolerance;
             if (move.IsRapid)
                 Report(i, move, CollisionKind.Rapid, result.Deepest);
             Report(i, move, CollisionKind.Shank, result.Shank);
             Report(i, move, CollisionKind.Holder, result.Holder);
+            if (result.Holder < CollisionTolerance)
+                Report(i, move, CollisionKind.Spindle, nose, assumed: true);
             // Said only where the straight line is clear: otherwise the move is wrong anyway.
             if (result.Deepest < CollisionTolerance)
                 Report(i, move, CollisionKind.Rapid, other.Deepest, ifEachAxis: true);
@@ -381,10 +388,12 @@ public sealed class StockRun
             for (int k = 1; k <= count; k++)
             {
                 var to = ToolpathTimeline.PointAt(move, (double)k / count);
-                var cut = map.Cut(count == 1 ? move : move with { Start = from, End = to }, tool, Operations[index]);
+                var piece = count == 1 ? move : move with { Start = from, End = to };
+                bool nose = tool.Nose is var (radius, bottom) && map.Stands(piece, radius, bottom) >= MaterialSimulation.CollisionTolerance;
+                var cut = map.Cut(piece, tool, Operations[index]);
                 ToolPart? part = cut.Holder >= MaterialSimulation.CollisionTolerance ? ToolPart.Holder
                     : cut.Shank >= MaterialSimulation.CollisionTolerance ? ToolPart.Shank
-                    : move.IsRapid && cut.Deepest >= MaterialSimulation.CollisionTolerance ? ToolPart.Cutter : null;
+                    : move.IsRapid && cut.Deepest >= MaterialSimulation.CollisionTolerance ? ToolPart.Cutter : nose ? ToolPart.Spindle : null;
                 places.Add(((k - 0.5) / count, part));
                 from = to;
             }

@@ -617,6 +617,7 @@ public sealed partial class Heightmap
     {
         if (fraction <= 0)
             return default;
+        tool = tool.AtLeast(0.71 * Cell);
         var profile = new ToolProfile(tool);
         if (move.IsRapid && !profile.IsWire && tool.Diameter > 4 * RapidSideTolerance)
         {
@@ -641,7 +642,7 @@ public sealed partial class Heightmap
             return default;
         // The cells that the cutter can reach are kept and put back.
         var bounds = moves.Aggregate(Bounds3.Empty, (b, m) => b.Union(ArcMath.Bounds(m)));
-        var (i0, j0, i1, j1) = CellsIn((bounds.Min.X, bounds.Min.Y, bounds.Max.X, bounds.Max.Y), new ToolProfile(tool).Radius + Cell);
+        var (i0, j0, i1, j1) = CellsIn((bounds.Min.X, bounds.Min.Y, bounds.Max.X, bounds.Max.Y), new ToolProfile(tool.AtLeast(0.71 * Cell)).Radius + Cell);
         int width = Math.Max(0, i1 - i0 + 1), rows = width == 0 ? 0 : Math.Max(0, j1 - j0 + 1);
         var kept = (Heights: Keep(_height), CutBy: Keep(_cutBy), GapLow: Keep(_gapLow), GapHigh: Keep(_gapHigh), Layers: Keep(_layers), Dirty);
 
@@ -847,6 +848,28 @@ public sealed partial class Heightmap
             from = to;
         }
         return result;
+    }
+
+    /// <summary>How far material stands above the lower face of a cylinder about the axis of a tool, along a move; nothing is taken away.</summary>
+    internal double Stands(Move move, double radius, double bottom)
+    {
+        double most = 0;
+        var from = move.Start;
+        if (move.Frame is null && Math.Min(move.Start.Z, ArcMath.Bounds(move).Min.Z) + bottom >= Top)
+            return 0;
+        foreach (var point in Polyline(move, 1))
+        {
+            int steps = move.Frame is { } tilted ? TiltedSweep.Steps(from, point, tilted, 4 * Cell) : (int)Math.Clamp(Math.Ceiling(Math.Abs(point.Z - from.Z) / (4 * Cell)), 1, 1000);
+            var a = from;
+            for (int k = 1; k <= steps; k++)
+            {
+                var b = Vec3.Lerp(from, point, (double)k / steps);
+                most = Math.Max(most, move.Frame is { } frame ? Meets(TiltedSweep.Cylinder(a, b, frame, radius, bottom)) : Above(a.X, a.Y, b.X, b.Y, radius, Math.Min(a.Z, b.Z) + bottom));
+                a = b;
+            }
+            from = point;
+        }
+        return most;
     }
 
     /// <summary>

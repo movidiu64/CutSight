@@ -136,8 +136,9 @@ public partial class RandomProgramTests
 
         var bar = StockBox.Cylinder(0, 0, 2 * (part.Inside ? part.Near + 5 : part.Bar), -part.Length - 5, 0) with { Bore = part.Inside ? 2 * part.Bar : 0 };
         var run = TurnedSimulation.Run(path, bar);
-        if (run.Collisions.Count > 0)
-            return $"line {run.Collisions[0].Line + 1}: {run.Collisions[0].Kind} {Text(run.Collisions[0].Depth)} deep in the material";
+        // The size of the shank is not given: where a pass goes deeper than the insert reaches, its drawing may touch.
+        if (run.Collisions.FirstOrDefault(c => !c.Assumed) is { Tool: not 0 } hit)
+            return $"line {hit.Line + 1}: {hit.Kind} {Text(hit.Depth)} deep in the material";
         if (run.Rubs.Count > 0)
             return $"line {run.Rubs[0].Line + 1}: the insert rubs at {Text(run.Rubs[0].Way)}°";
         int looked = 0;
