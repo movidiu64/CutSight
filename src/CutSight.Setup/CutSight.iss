@@ -24,8 +24,11 @@ OutputBaseFilename=CutSight-{#Version}-setup-win-x64
 SetupIconFile=..\CutSight.App\Assets\CutSight.ico
 UninstallDisplayIcon={app}\viewer\CutSight.exe
 WizardStyle=modern dynamic
+; The same pictures when Windows is dark.
 WizardSmallImageFile=logo.png
+WizardSmallImageFileDynamicDark=logo.png
 WizardImageFile=side.png
+WizardImageFileDynamicDark=side.png
 #ifdef Fast
 ; To try a change: larger, made in seconds.
 Compression=zip/1
@@ -55,11 +58,11 @@ Name: "ro"; MessagesFile: "Romanian.isl"
 
 [CustomMessages]
 en.PlaceTitle=Notepad++
-en.PlaceText=CutSight works inside Notepad++, or on its own.
-en.InNotepad=In &Notepad++ (recommended): the 3D view beside the program
+en.PlaceText=Where do you want to use CutSight?
+en.InNotepad=In &Notepad++ (recommended): the code and the 3D view side by side
 en.NotepadFolder=The folder of Notepad++:
 en.OnlyViewer=Only the &viewer, without Notepad++
-en.OnlyViewerNote=It opens programs by itself. The plugin can be added later: start this installer again.
+en.OnlyViewerNote=Only to look at a program in 3D: the code is not shown and cannot be changed there. For that, Notepad++ is needed. It can be added later: start this installer again.
 en.NotFound=Notepad++ (64-bit) was not found on this computer. You can get it from notepad-plus-plus.org and start this installer again, or show its folder if you have a portable one.
 en.Found=Notepad++ was found here.
 en.HandCopy=CutSight is there already. It is replaced by this version; your settings, machines and tools stay.
@@ -82,11 +85,11 @@ en.SettingsText=Your machines, tools, templates and options of CutSight. If you 
 en.SettingsKeep=&Keep them
 en.SettingsDelete=&Delete them
 ro.PlaceTitle=Notepad++
-ro.PlaceText=CutSight lucrează în Notepad++ sau de unul singur.
-ro.InNotepad=În &Notepad++ (recomandat): vederea 3D lângă program
+ro.PlaceText=Unde vrei să folosești CutSight?
+ro.InNotepad=În &Notepad++ (recomandat): codul și vederea 3D una lângă alta
 ro.NotepadFolder=Dosarul Notepad++:
 ro.OnlyViewer=Doar &vizualizatorul, fără Notepad++
-ro.OnlyViewerNote=Deschide singur programele. Pluginul poate fi adăugat mai târziu: pornești din nou această instalare.
+ro.OnlyViewerNote=Doar ca să te uiți la un program în 3D: codul nu se vede și nu se poate schimba acolo. Pentru asta trebuie Notepad++. Îl poți adăuga mai târziu, pornind din nou instalarea.
 ro.NotFound=Notepad++ (64 de biți) nu a fost găsit pe calculator. Îl poți lua de pe notepad-plus-plus.org și pornești din nou această instalare, sau arăți dosarul lui dacă ai unul portabil.
 ro.Found=Notepad++ a fost găsit aici.
 ro.HandCopy=CutSight este deja acolo. Va fi înlocuit cu această versiune; setările, mașinile și sculele tale rămân.

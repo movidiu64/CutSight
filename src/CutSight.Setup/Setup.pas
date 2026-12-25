@@ -291,18 +291,19 @@ begin
   ViewerNote.AutoSize := False;
   ViewerNote.WordWrap := True;
   ViewerNote.Caption := CustomMessage('OnlyViewerNote');
-  Add(ViewerNote, Top + ScaleY(6), 18, 34);
+  Add(ViewerNote, Top + ScaleY(6), 18, 48);
 
   PlaceNote.Anchors := [akLeft, akTop, akRight];
   ViewerNote.Anchors := [akLeft, akTop, akRight];
 
-  // /NOTEPAD=folder, or /NOTEPAD=none for only the viewer; else as the last time, else what is found.
+  // /NOTEPAD=folder, or /NOTEPAD=none for only the viewer. Else the Notepad++ that is found, also when it was only the viewer until
+  // now: who starts the installer again may want the plugin. An update from the viewer changes nothing.
   Asked := ExpandConstant('{param:NOTEPAD}');
   if Asked = '' then
     NotepadEdit.Text := FindNotepad
   else if CompareText(Asked, 'none') <> 0 then
     NotepadEdit.Text := RemoveBackslashUnlessRoot(Asked);
-  if (NotepadEdit.Text = '') or ((Asked = '') and (InstalledFolder <> '') and (NotepadOf(InstalledFolder) = '')) then
+  if (NotepadEdit.Text = '') or ((Asked = '') and WizardSilent and (InstalledFolder <> '') and (NotepadOf(InstalledFolder) = '')) then
     OnlyViewer.Checked := True
   else
     InNotepad.Checked := True;

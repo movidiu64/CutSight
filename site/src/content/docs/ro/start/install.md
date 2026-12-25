@@ -8,7 +8,7 @@ CutSight merge pe Windows pe 64 de biți, cu o placă video care are OpenGL 3.3.
 ## Programul de instalare
 
 1. Descarcă `CutSight-…-setup-win-x64.exe` și pornește-l. Windows cere drepturi de administrator.
-2. Găsește Notepad++ (64 de biți) și pune pluginul în el. Pentru un Notepad++ portabil, apasă **Caută** și arată-i dosarul. Fără Notepad++, alege **Doar vizualizatorul**: deschide singur programele. Pentru plugin mai târziu, pornești din nou instalarea.
+2. Găsește Notepad++ (64 de biți) și pune pluginul în el. Pentru un Notepad++ portabil, apasă **Caută** și arată-i dosarul. Fără Notepad++, alege **Doar vizualizatorul**: arată programul în 3D, dar nu și codul, pe care îl vezi și îl schimbi doar în Notepad++. Pentru plugin mai târziu, pornești din nou instalarea.
 3. Dacă vrei, bifează ca fișierele `.nc` și `.tap`, sau și `.h`, să se deschidă în CutSight la dublu clic.
 4. Dacă Notepad++ este deschis, îți cere să salvezi și să îl închizi.
 

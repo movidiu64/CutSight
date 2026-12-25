@@ -30,7 +30,7 @@ CutSight shows what a CNC program will do while you edit it. Keep writing G-code
 
 ## Quick start
 
-Take `CutSight-<version>-setup-win-x64.exe` from [Releases](https://github.com/movidiu64/CutSight/releases) and start it. It finds your Notepad++ (x64) and puts the plugin in it, or installs only the viewer, which also runs on its own. Everything needed is inside, .NET too. A CutSight folder that you copied there by hand is replaced; your settings stay. The installer is not signed with a paid certificate, so Windows may warn about an unknown publisher: **More info → Run anyway**.
+Take `CutSight-<version>-setup-win-x64.exe` from [Releases](https://github.com/movidiu64/CutSight/releases) and start it. It finds your Notepad++ (x64) and puts the plugin in it, or installs only the viewer, which shows a program in 3D without its code. Everything needed is inside, .NET too. A CutSight folder that you copied there by hand is replaced; your settings stay. The installer is not signed with a paid certificate, so Windows may warn about an unknown publisher: **More info → Run anyway**.
 
 Without an installation, choose one of the ZIPs:
 

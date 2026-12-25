@@ -25,7 +25,7 @@ ISCC src\CutSight.Setup\CutSight.iss /DVersion=0.8.0 /DViewer=%CD%\out\viewer-sc
 
 | Parameter | What it does |
 |---|---|
-| `/NOTEPAD=folder` or `/NOTEPAD=none` | The Notepad++ to use, or only the viewer. Without it, as the last time, else what is found |
+| `/NOTEPAD=folder` or `/NOTEPAD=none` | The Notepad++ to use, or only the viewer. Without it, what is found; a silent one stays with only the viewer if that was installed |
 | `/TASKS=programs,heidenhain` | A double click opens `.nc` and `.tap`, and `.h` |
 | `/UPDATE=1` | From the viewer: exit code 100 when the plugin changed |
 | `/SETTINGS=delete` | For `unins000.exe`: deletes the settings without asking. A silent one keeps them |

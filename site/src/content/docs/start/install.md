@@ -8,7 +8,7 @@ CutSight runs on 64-bit Windows, with a graphics card that has OpenGL 3.3. Every
 ## The installer
 
 1. Download `CutSight-…-setup-win-x64.exe` and start it. Windows asks for admin rights.
-2. It finds your Notepad++ (64-bit) and puts the plugin in it. For a portable Notepad++, press **Browse** and show its folder. Without Notepad++, choose **Only the viewer**: it opens programs by itself. For the plugin later, start the installer again.
+2. It finds your Notepad++ (64-bit) and puts the plugin in it. For a portable Notepad++, press **Browse** and show its folder. Without Notepad++, choose **Only the viewer**: it shows a program in 3D, but not its code, which you can only see and change in Notepad++. For the plugin later, start the installer again.
 3. If you want, tick that `.nc` and `.tap` files, or `.h` files too, open in CutSight by a double click.
 4. If Notepad++ is open, it asks you to save your work and close it.
 

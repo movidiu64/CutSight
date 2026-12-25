@@ -72,6 +72,8 @@ try
     Check(File.Exists(Path.Combine(alone, "viewer", "CutSight.exe")) && !File.Exists(Path.Combine(alone, "CutSight.dll")), "only the viewer, in Program Files");
     Check(Directory.EnumerateFiles(plugin, "*", SearchOption.AllDirectories).Select(Path.GetFileName).SequenceEqual(["mine.nc"]), "nothing of it stays in Notepad++");
     Check(File.Exists(Path.Combine(settings, "viewer.json")), "the settings are still there");
+    Run(setup, "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /UPDATE=1", 0);
+    Check(!File.Exists(Path.Combine(plugin, "CutSight.dll")) && File.Exists(Path.Combine(alone, "viewer", "CutSight.exe")), "an update stays with only the viewer");
 
     Run(Path.Combine(alone, "unins000.exe"), "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /SETTINGS=delete", 0);
     for (int i = 0; i < 20 && Directory.Exists(alone); i++)

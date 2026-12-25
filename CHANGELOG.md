@@ -7,7 +7,7 @@ a new major version may need changes on your side, minor versions add features, 
 
 ### Added
 - **An installer for Windows**, `CutSight-…-setup-win-x64.exe`, with everything in it, .NET too.
-  - It finds Notepad++ and puts the plugin in it, and asks to close Notepad++ when it is open. Without Notepad++ it says so and can install only the viewer; the plugin can be added later by starting it again. A portable Notepad++ can be shown to it.
+  - It finds Notepad++ and puts the plugin in it, and asks to close Notepad++ when it is open. Without Notepad++ it says so and can install only the viewer (3D, without the code); the plugin can be added later by starting it again. A portable Notepad++ can be shown to it.
   - A CutSight folder copied into `plugins` by hand becomes the installed one: older files go, settings, machines and tools stay.
   - CutSight is in the Start menu and under "Open with". If you want, a double click on `.nc` and `.tap` files opens them in CutSight, `.h` files too.
   - Settings → Updates works as before; Windows asks for permission, since the folder belongs to the administrator.
