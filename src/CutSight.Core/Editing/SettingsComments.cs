@@ -241,15 +241,16 @@ public static class SettingsComments
     private static string N(double mm, bool inch) => (inch ? mm / 25.4 : mm).ToString(inch ? "0.####" : "0.###", CultureInfo.InvariantCulture);
 
     /// <summary>A block or a round bar as STOCK or CLAMP; null for a stock from an STL, which has no place in a comment.</summary>
-    private static string? Piece(string key, StockBox piece, bool inch) => piece.Shape switch
+    private static string? Piece(string key, StockBox piece, bool inch, bool onAxis = false) => piece.Shape switch
     {
         StockShape.Box => $"{key} X{N(piece.Min.X, inch)} Y{N(piece.Min.Y, inch)} Z{N(piece.Min.Z, inch)} X{N(piece.Max.X, inch)} Y{N(piece.Max.Y, inch)} Z{N(piece.Max.Z, inch)}",
         StockShape.Cylinder => $"{key} D{N(piece.Diameter, inch)}{(piece.Bore > 0 ? $" B{N(piece.Bore, inch)}" : piece.CentreX == 0 && piece.CentreY == 0 ? "" : $" X{N(piece.CentreX, inch)} Y{N(piece.CentreY, inch)}")} Z{N(piece.Min.Z, inch)} Z{N(piece.Max.Z, inch)}",
-        StockShape.Bar => $"{key} D{N(piece.Diameter, inch)}{(piece.Bore > 0 ? $" B{N(piece.Bore, inch)}" : "")} X{N(piece.Min.X, inch)} X{N(piece.Max.X, inch)}{(piece.CentreY == 0 && piece.CentreZ == 0 ? "" : $" Y{N(piece.CentreY, inch)} Z{N(piece.CentreZ, inch)}")}",
+        StockShape.Bar => $"{key} D{N(piece.Diameter, inch)}{(piece.Bore > 0 ? $" B{N(piece.Bore, inch)}" : "")} X{N(piece.Min.X, inch)} X{N(piece.Max.X, inch)}{(onAxis ? "" : $" Y{N(piece.CentreY, inch)} Z{N(piece.CentreZ, inch)}")}",
         _ => null,
     };
 
-    public static SettingText? For(StockBox stock, bool inch) => Piece(Stock, stock, inch) is { } text ? new(Stock, text) : null;
+    /// <param name="onAxis">A bar along X stays round the axis of the rotary table: its middle is not written.</param>
+    public static SettingText? For(StockBox stock, bool inch, bool onAxis = false) => Piece(Stock, stock, inch, onAxis) is { } text ? new(Stock, text) : null;
 
     public static IReadOnlyList<SettingText> For(SimpleFixture fixture, bool inch)
     {
@@ -492,7 +493,7 @@ public static class SettingsComments
         {
             settings.Machine is { } machine ? ForMachine(machine) : null,
             settings.Control is { } control ? ForControl(control) : null,
-            settings.Stock is { } stock ? For(stock, inch) : null,
+            settings.Stock is { } stock ? For(stock, inch, settings.StockOnAxis) : null,
             ForWire(settings.WireDiameter, settings.WireGap, settings.PartHeight, settings.WireFeed, inch),
             For(settings.WireMachine, inch),
             For(settings.WireRates, inch),

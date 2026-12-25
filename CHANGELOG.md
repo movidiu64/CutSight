@@ -48,6 +48,8 @@ a new major version may need changes on your side, minor versions add features, 
 - Driven tools with C standing still, and the shank and the holder of lathe tools, were not checked for a rapid whose axes run each at its own speed, though the list said so.
 - A drill thinner than the cells of a large stock (Ø0.6 in a plate of 1.6 m) could go through it at rapid without a message.
 - After 200 contacts with the fixture the rest of the program was not checked any more: a cycle now counts once for its line.
+- **A bar on a rotary table lies round the axis of the table.** `STOCK D50 X-60 X0` with `ROTARY Y0 Z-25` was put at Y0 Z0, so that the tool ran through it and many errors followed. When a middle is given that is not on the axis, one error at the top says so.
+- An error about material that is hit now says when a cycle or code before it is not simulated: the material may still stand only here.
 - When a program was changed between millimetres and inches, `SH` and the second diameter of a cone in a `HOLDER` of a CUTSIGHT comment kept their old numbers.
 
 ## [0.8.0] - 2026-12-25

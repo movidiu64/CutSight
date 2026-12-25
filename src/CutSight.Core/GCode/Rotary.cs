@@ -1,4 +1,5 @@
 using CutSight.Core.Geometry;
+using CutSight.Core.Machining;
 using CutSight.Core.Toolpaths;
 
 namespace CutSight.Core.GCode;
@@ -68,10 +69,13 @@ public sealed partial class Interpreter
 
         private bool _haasFeed;
 
+        /// <summary>A bar whose middle the program gives, where it does not say where the table is: a chuck holds it round its axis.</summary>
+        public StockBox? BarOfTable => Settings is { Rotary: null, StockOnAxis: false, Stock: { Shape: StockShape.Bar } bar } ? bar : null;
+
         public RotaryState StartRotary(bool haas)
         {
             _haasFeed = haas;
-            return Rotary = new RotaryState(Settings?.Rotary ?? new RotaryTable());
+            return Rotary = new RotaryState(Settings?.Rotary ?? (BarOfTable is { } bar ? new RotaryTable(bar.CentreY, bar.CentreZ) : new RotaryTable()));
         }
     }
 
@@ -117,7 +121,9 @@ public sealed partial class Interpreter
 
     private static void SayWhereTheTableIs(int line, State s)
     {
-        if (s.Settings?.Rotary is null)
+        if (s.BarOfTable is { } bar)
+            s.InfoOnce("rotary", line, $"A is read as a rotary table that turns the part: its axis is assumed in the middle of the bar, at Y{bar.CentreY:0.###} Z{bar.CentreZ:0.###} mm, and A90 brings the front of the part (-Y) up to the tool. If it is not so, write where the axis is, such as (CUTSIGHT ROTARY Y0 Z-25), with REVERSED when the table turns the other way.");
+        else if (s.Settings?.Rotary is null)
             s.InfoOnce("rotary", line, "A is read as a rotary table that turns the part: its axis along X is assumed at Y0 Z0 of G54, and A90 brings the front of the part (-Y) up to the tool. If it is not so, write where the axis is, such as (CUTSIGHT ROTARY Y0 Z-25), with REVERSED when the table turns the other way.");
     }
 
