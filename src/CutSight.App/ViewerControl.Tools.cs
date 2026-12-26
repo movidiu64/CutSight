@@ -135,10 +135,11 @@ public partial class ViewerControl
                     : _toolpath.IsTurning ? T("Nothing in the program says what this tool is.")
                     : T($"Assumed Ø{tool.Diameter:0.###} mm flat end mill. Set the actual tool here.");
                 return new ProgramTool(number, tool, source,
-                    inTable || set ? T("Use the program's") : inComment && (WritesInProgram || _toolpath.IsTurning) ? T("Remove the comment") : null,
+                    inTable || set ? T("Use the program's") : inComment && (CanWrite || _toolpath.IsTurning) ? T("Remove the comment") : null,
                     set ? T("Take the tool as the comment of the program says it") : inTable ? T("Remove this tool from the tool table") : T("Take the CUTSIGHT comment of this tool out of the program"))
                 {
                     IsSaid = _toolpath.SaidTools.ContainsKey(number),
+                    OnlyInProgram = CanWrite && (inComment || InCam(number)),
                 };
             }),
         ];
@@ -169,8 +170,8 @@ public partial class ViewerControl
             Reload();
             return;
         }
-        // Over a tool that CAM wrote only a comment wins, so another one goes into the program too.
-        if (_toolpath.IsTurning || WritesInProgram || (InCam(number) && CanWrite))
+        // Over a tool that CAM wrote only a comment wins, so another one goes into the program too; and over a comment nothing does.
+        if (_toolpath.IsTurning || WritesInProgram || ((InCam(number) || _toolpath.Settings?.Tools.ContainsKey(number) == true) && CanWrite))
         {
             _toolTable.RemoveForFile(_path, number); // or it would come back when the comment is taken out
             var text = SettingsComments.For(tool, inch);

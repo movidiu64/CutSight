@@ -4607,6 +4607,9 @@ msgstr "Aplică pune valorile într-un comentariu CUTSIGHT sus în program sau �
 msgid "A CAM folder beside the program wins over what is kept in the viewer: what differs from it can only stand in the program."
 msgstr "Folderul CAM de lângă program contează înaintea celor ținute în vizualizator: ce este altfel decât în el poate sta doar în program."
 
+msgid "The program has these values in a CUTSIGHT comment, which wins over what is kept in the viewer: Apply changes them there."
+msgstr "Programul are aceste valori într-un comentariu CUTSIGHT, care contează înaintea celor ținute în vizualizator: Aplică le schimbă acolo."
+
 msgid "Where they are"
 msgstr "Unde sunt"
 
@@ -6572,14 +6575,17 @@ msgstr "Se verifică…"
 msgid "Nothing is chosen for the template."
 msgstr "Nu este ales nimic pentru template."
 
-msgid "This program has its own stock in a CUTSIGHT comment, which wins over what is kept in the viewer. Write it in the program to change it."
-msgstr "Programul are semifabricatul lui într-un comentariu CUTSIGHT, care contează înaintea celui ținut în vizualizator. Scrie în program ca să îl schimbi."
+msgid "This program has its own stock in a CUTSIGHT comment, which wins over what is kept in the viewer, and it cannot be written into now."
+msgstr "Programul are semifabricatul lui într-un comentariu CUTSIGHT, care contează înaintea celui ținut în vizualizator, iar acum nu se poate scrie în program."
 
-msgid "This program has its own fixture in CUTSIGHT comments, which win over what is kept in the viewer. Write it in the program to change it."
-msgstr "Programul are prinderea lui în comentarii CUTSIGHT, care contează înaintea celei ținute în vizualizator. Scrie în program ca să o schimbi."
+msgid "This program has its own fixture in CUTSIGHT comments, which win over what is kept in the viewer, and it cannot be written into now."
+msgstr "Programul are prinderea lui în comentarii CUTSIGHT, care contează înaintea celei ținute în vizualizator, iar acum nu se poate scrie în program."
 
 msgid "the template \"{0}\""
 msgstr "template-ul „{0}”"
+
+msgid "the CUTSIGHT comment of the program"
+msgstr "comentariul CUTSIGHT al programului"
 
 msgid "The program has these settings already."
 msgstr "Programul are deja aceste setări."

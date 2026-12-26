@@ -13,6 +13,9 @@ using AvaloniaEdit;
 using CutSight.App;
 using CutSight.Core.Bridge;
 using CutSight.Core.Editing;
+using CutSight.Core.Geometry;
+using CutSight.Core.Machining;
+using CutSight.Core.Setup;
 using CutSight.Desktop;
 using CutSight.Desktop.Tests;
 
@@ -94,6 +97,23 @@ public sealed class WindowTests : IDisposable
             Assert.NotNull(view.DrawnStock);
             return view.DrawnStock != before; // the new one is there
         });
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public async Task Going_back_to_a_program_does_not_cut_its_stock_again()
+    {
+        var (window, view, _) = await Open(Sample("mill-4axis-block-haas.nc"));
+        view.StockCheck.IsChecked = true;
+        view.StockCheck.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        await Until(() => view.StockRunInUse is not null);
+        int moves = view.StockRunInUse!.CutMoves;
+        Assert.True(moves > 0);
+        view.OpenProgram(Sample("guide-plate.nc"));
+        await Until(() => view.FileTitle.Text == "guide-plate.nc" && view.StockRunInUse is not null);
+        view.OpenProgram(Sample("mill-4axis-block-haas.nc"));
+        await Until(() => view.FileTitle.Text == "mill-4axis-block-haas.nc" && view.StockRunInUse is not null);
+        Assert.Equal(0, view.StockRunInUse!.CutMoves);
         window.Close();
     }
 
@@ -232,6 +252,40 @@ public sealed class WindowTests : IDisposable
         window.Close();
     }
 
+    /// <summary>What was changed on the first step is not lost when the second is changed too, wherever each of them stands.</summary>
+    [AvaloniaTheory]
+    [InlineData("", false)]
+    [InlineData("", true)]
+    [InlineData("(CUTSIGHT STOCK X0 Y0 Z-20 X40 Y30 Z0)\n", false)]
+    [InlineData("(CUTSIGHT STOCK X0 Y0 Z-20 X40 Y30 Z0)\n(CUTSIGHT VISE X W100 D5)\n", false)]
+    [InlineData("(CUTSIGHT STOCK X0 Y0 Z-20 X40 Y30 Z0)\n", true)]
+    public async Task Setup_applies_the_stock_and_the_fixture_together(string comments, bool writes)
+    {
+        string file = Path.Combine(_folder, "setup.nc");
+        File.WriteAllText(file, "%\nO1\n" + comments + "G21 G90 G54\n(CUTSIGHT T1 D6)\nT1 M6\nG0 X5 Y5 Z5\nG1 Z-2 F100\nG1 X35 Y25\nG0 Z5\nM30\n%\n");
+        var (window, view, text) = await Open(file, new() { Temporary = true, Language = "en", WriteInProgram = writes });
+        var page = OpenSetup(view);
+        page.Use(page.Draft!.WithStock(StockSource.Block, new StockBox(new Vec3(-10, 0, -20), new Vec3(70, 30, 0))));
+        page.Show(SetupStep.Fixture);
+        page.Use(page.Draft! with { Vise = SetupDraft.NewVise(page.Draft!.Stock!) with { Width = 125 } });
+        page.GetVisualDescendants().OfType<Button>().Single(b => b.Classes.Contains("accent")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        Assert.Equal(writes || comments.Length > 0, text.Text.Contains("CUTSIGHT STOCK X-10 Y0 Z-20 X70 Y30 Z0"));
+        Assert.Equal(writes || comments.Contains("VISE"), text.Text.Contains("CUTSIGHT VISE"));
+
+        await Until(() => view.StockInUse?.Max.X == 70);
+        page = OpenSetup(view);
+        Assert.Equal((-10, 70), (page.Draft!.Stock!.Min.X, page.Draft.Stock.Max.X));
+        Assert.Equal(125, page.Draft.Vise?.Width);
+        window.Close();
+
+        static SetupPage OpenSetup(ViewerControl view)
+        {
+            view.StockSetupButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Dispatcher.UIThread.RunJobs();
+            return view.GetVisualDescendants().OfType<SetupPage>().Single();
+        }
+    }
+
     /// <summary>Every sample opens, runs to its end and closes: mills, lathes, wire.</summary>
     [AvaloniaTheory]
     [MemberData(nameof(Samples))]
@@ -249,10 +303,10 @@ public sealed class WindowTests : IDisposable
 
     private static string Sample(string name) => Path.Combine(AppContext.BaseDirectory, "samples", name);
 
-    private static async Task<(MainWindow Window, ViewerControl View, ProgramText Text)> Open(string file)
+    private static async Task<(MainWindow Window, ViewerControl View, ProgramText Text)> Open(string file, ViewerSettings? settings = null)
     {
         var text = new ProgramText();
-        var view = new ViewerControl(file, new ViewerSettings { Temporary = true, Language = "en" }, text);
+        var view = new ViewerControl(file, settings ?? new() { Temporary = true, Language = "en" }, text);
         var window = new MainWindow(view, text);
         window.Show();
         await Until(() => view.FileTitle.Text == Path.GetFileName(file));

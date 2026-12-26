@@ -784,6 +784,8 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
     /// <summary>The last finished run of the stock, for the next one after an edit to start part of the way in.</summary>
     private StockRun? _lastStockRun;
 
+    private readonly StockRuns _stockRuns = new();
+
     /// <summary>The playback simulation before the last edit, until the next one is made from it.</summary>
     private MaterialSimulation? _previousMaterial;
 
@@ -795,11 +797,13 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
         try
         {
             // After an edit only the moves from the first change on are cut again (from a state saved before it).
-            var previous = _lastStockRun;
+            string file = _path is null ? "" : ControlChoice.Key(_path);
+            var previous = _stockRuns.For(file) ?? _lastStockRun;
             var run = await Task.Run(() => MaterialSimulation.Run(toolpath, stock, cells, cancel.Token, previous));
             if (cancel.IsCancellationRequested || !ReferenceEquals(toolpath, _toolpath))
                 return;
             _lastStockRun = run;
+            _stockRuns.Keep(file, run);
             var (map, collisions) = (run.Result, run.Collisions);
             _finalStock = map;
             bool estimated = StockIsEstimated(toolpath);

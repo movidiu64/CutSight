@@ -197,7 +197,7 @@ public sealed class MaterialSimulation
 
         // As many saved states as fit the memory, spread over the program.
         long bytes = Math.Max(1, map.Bytes);
-        int count = (int)Math.Clamp(SavedBytes / bytes, 2, 64);
+        int count = (int)Math.Clamp(SavedBytes / bytes, 2, 24);
         int every = Math.Max(1, toolpath.Moves.Count / count);
 
         void Report(int index, Move move, CollisionKind kind, double depth, bool ifEachAxis = false, bool assumed = false)
@@ -247,6 +247,9 @@ public sealed class MaterialSimulation
             if (result.Holder < CollisionTolerance)
                 Report(i, move, CollisionKind.Holder, other.Holder, ifEachAxis: true);
         }
+        // Its end too: the same program again needs no cutting at all.
+        if (start < toolpath.Moves.Count)
+            saved[toolpath.Moves.Count] = (map.Clone(), collisions.Count);
         return new StockRun(map, collisions, cuts, toolpath, operation, stock, maxCellsPerSide, saved, start, hits);
     }
 
@@ -312,6 +315,10 @@ public sealed class StockRun
         ReusedMoves = reusedMoves;
     }
 
+    /// <summary>The same without the states along the way.</summary>
+    internal StockRun OnlyItsEnd() => Saved.Count < 2 ? this
+        : new(Result, AllCollisions, Cuts, Toolpath, Operations, Stock, Cells, new() { [Saved.Keys[^1]] = Saved.Values[^1] }, ReusedMoves, HitMoves);
+
     public Heightmap Result { get; }
 
     public IReadOnlyList<Collision> Collisions { get; }
@@ -333,6 +340,9 @@ public sealed class StockRun
 
     /// <summary>How many moves were taken over from the run before the edit instead of being cut again.</summary>
     public int ReusedMoves { get; }
+
+    /// <summary>How many had to be cut.</summary>
+    public int CutMoves => Toolpath.Moves.Count - ReusedMoves;
 
     internal Toolpath Toolpath { get; }
     internal byte[] Operations { get; }

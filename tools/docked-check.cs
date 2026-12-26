@@ -35,11 +35,13 @@ try
     Until("the program came over", () => Name(view, "FileTitle"), t => t == Path.GetFileName(program));
     Picture("started");
 
-    // The panel starts narrow: its edge is pulled to the left.
+    // At the first start the panel has almost half of Notepad++, not the 200 pixels that Notepad++ gives. Its edge is then pulled to the left.
     Win.GetWindowRect(docked, out var narrow);
+    Win.GetWindowRect(main, out var whole);
+    Check($"the panel starts wide enough ({narrow.Right - narrow.Left} of {whole.Right - whole.Left})", (narrow.Right - narrow.Left) * 5 > (whole.Right - whole.Left) * 2);
     int middle = (narrow.Top + narrow.Bottom) / 2;
-    Win.Drag(narrow.Left - 3, middle, narrow.Left - 420, middle);
-    Until("the view follows the panel", () => { Win.GetWindowRect(docked, out var r); return r.Right - r.Left; }, w => w > narrow.Right - narrow.Left + 300);
+    Win.Drag(narrow.Left - 3, middle, narrow.Left - 160, middle);
+    Until("the view follows the panel", () => { Win.GetWindowRect(docked, out var r); return r.Right - r.Left; }, w => w > narrow.Right - narrow.Left + 100);
     Thread.Sleep(1500);
     Picture("wider");
     Check("there is a 3D view", !Seen(view, "NoGraphics"));

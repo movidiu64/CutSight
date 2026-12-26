@@ -10,6 +10,15 @@ using CutSight.Core.Toolpaths;
 
 namespace CutSight.App;
 
+/// <summary>Whether Apply writes into the program: as the person chose it, or the only way because of what stands there, or not possible.</summary>
+internal enum WriteChoice
+{
+    Free,
+    None,
+    OverCam,
+    OverComment,
+}
+
 internal enum SetupStep
 {
     Stock,
@@ -142,7 +151,7 @@ internal sealed class SetupPage : UserControl
     public Func<IReadOnlyList<string>>? Lines { get; set; }
 
     /// <summary>Apply writes what is on this step into the program, and the person can choose that.</summary>
-    public Func<SetupStep, (bool On, bool Choice)>? Writes { get; set; }
+    public Func<SetupStep, (bool On, WriteChoice Choice)>? Writes { get; set; }
 
     /// <summary>The chuck of the table that was set last, on any program: a new one begins with its sizes.</summary>
     public Chuck? UsualChuck { get; set; }
@@ -334,8 +343,13 @@ internal sealed class SetupPage : UserControl
         (_why.Text, _why.Visibility) = (instead ?? "", instead is null ? Visibility.Collapsed : Visibility.Visible);
         if (Writes?.Invoke(Step) is { } writes)
         {
-            (WriteCheck.IsChecked, WriteCheck.IsEnabled) = writes;
-            WriteCheck.ToolTip = writes is { On: true, Choice: false } ? T("A CAM folder beside the program wins over what is kept in the viewer: what differs from it can only stand in the program.") : WriteTip;
+            (WriteCheck.IsChecked, WriteCheck.IsEnabled) = (writes.On, writes.Choice == WriteChoice.Free);
+            WriteCheck.ToolTip = writes switch
+            {
+                (true, WriteChoice.OverCam) => T("A CAM folder beside the program wins over what is kept in the viewer: what differs from it can only stand in the program."),
+                (true, WriteChoice.OverComment) => T("The program has these values in a CUTSIGHT comment, which wins over what is kept in the viewer: Apply changes them there."),
+                _ => WriteTip,
+            };
         }
         _code.Children.Clear();
         if (Lines?.Invoke() is { Count: > 0 } lines && WriteCheck.IsChecked == true)

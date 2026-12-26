@@ -75,12 +75,21 @@ public partial class ViewerControl
         ToolCard.ShowWrites();
     }
 
-    /// <summary>Kept in the viewer, the values of a step do not count while the program has its own.</summary>
-    private string? HeldByProgram(SetupStep step) => WritesInProgram || HoldsInProgram(step) ? null : step switch
+    /// <summary>The comments of the program win over what is kept in the viewer, so what they hold is changed there, or not at all.</summary>
+    private string? HeldByProgram(SetupStep step) => CanWrite || HoldsInProgram(step) ? null : step switch
     {
-        SetupStep.Stock when _toolpath.Settings?.Stock is not null => T("This program has its own stock in a CUTSIGHT comment, which wins over what is kept in the viewer. Write it in the program to change it."),
-        SetupStep.Fixture when FixtureFromProgram => T("This program has its own fixture in CUTSIGHT comments, which win over what is kept in the viewer. Write it in the program to change it."),
+        SetupStep.Stock when OwnInProgram(step) => T("This program has its own stock in a CUTSIGHT comment, which wins over what is kept in the viewer, and it cannot be written into now."),
+        SetupStep.Fixture when OwnInProgram(step) => T("This program has its own fixture in CUTSIGHT comments, which win over what is kept in the viewer, and it cannot be written into now."),
         _ => null,
+    };
+
+    /// <summary>The program sets this itself. Kept in the viewer, another value would not count: Apply changes the comment, also when nothing else is written.</summary>
+    private bool OwnInProgram(SetupStep step) => step switch
+    {
+        SetupStep.Stock => _toolpath.Settings?.Stock is not null,
+        SetupStep.Fixture => FixtureFromProgram,
+        SetupStep.Zero => _toolpath.Settings?.WorkOffsets is { Count: > 0 },
+        _ => false,
     };
 
     /// <summary>
@@ -96,7 +105,7 @@ public partial class ViewerControl
 
     /// <summary>Where it stands then: the name of the template, or of the CAM folder.</summary>
     private string HolderOf(SetupStep step) =>
-        (step == SetupStep.Stock ? _toolpath.Settings?.StockFromTemplate : _toolpath.Settings?.FixtureFromTemplate) == true ? T($"the template \"{_toolpath.Settings!.Template}\"") : Cam?.Name ?? "";
+        (step == SetupStep.Stock ? _toolpath.Settings?.StockFromTemplate : _toolpath.Settings?.FixtureFromTemplate) == true ? T($"the template \"{_toolpath.Settings!.Template}\"") : Cam?.Name ?? T("the CUTSIGHT comment of the program");
 
     /// <summary>Gives these settings of the program these texts and no others; false when it has them already.</summary>
     private bool WriteSettings(IReadOnlyList<SettingText> texts, params string[] keys) =>

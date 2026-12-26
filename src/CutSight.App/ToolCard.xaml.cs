@@ -20,6 +20,9 @@ internal sealed record ProgramTool(int Number, ToolDefinition Tool, string Sourc
 
     /// <summary>The program says what it is, so another one set in the viewer is for this program alone.</summary>
     public bool IsSaid { get; init; }
+
+    /// <summary>A comment of the program or its CAM folder says what it is, and only a comment wins over that.</summary>
+    public bool OnlyInProgram { get; init; }
 }
 
 /// <summary>
@@ -962,7 +965,8 @@ public partial class ToolCard : UserControl
         NoteText.Text = !_open || (fits && Target is null) ? T("Open a program with tools to use it there.")
             : !fits ? T($"The open program is for {(_programUse switch { ToolUse.Wire => T("wire EDM"), ToolUse.Turning => T("turning"), _ => T("milling") })}: this tool cannot be used in it.")
             : _programUse == ToolUse.Turning ? T("It is written in the program, in a CUTSIGHT comment.")
-            : wire || WriteCheck.IsChecked == true ? "" : _program.Any(t => t.Number == Target && t.IsSaid)
+            : wire || WriteCheck.IsChecked == true ? "" : _program.Any(t => t.Number == Target && t.OnlyInProgram) ? T("It is written in the program, in a CUTSIGHT comment.")
+            : _program.Any(t => t.Number == Target && t.IsSaid)
                 ? T("Kept for this program alone: its comment says what the tool is, and this one is used instead.")
             : T("Saved in the tool table by T number, for every program that does not say what its tool is.");
         NoteText.Visibility = Shown(NoteText.Text.Length > 0);

@@ -34,7 +34,7 @@ public class ToolFormTests
             {
                 int n = map.LayersOf(i, j, out var layer, out var all);
                 for (int k = 0; k < n; k++)
-                    sum += all is null ? layer.High - layer.Low : all[k].High - all[k].Low;
+                    sum += all.IsEmpty ? layer.High - layer.Low : all[k].High - all[k].Low;
             }
         }
         return sum * map.Cell * map.Cell;

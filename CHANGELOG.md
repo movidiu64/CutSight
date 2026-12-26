@@ -7,6 +7,11 @@ a new major version may need changes on your side, minor versions add features, 
 
 ### Changed
 - **The simulation runs without stops at a high speed.** Only what the tool has just cut is drawn anew, level ground takes few triangles, and a long move is not cut again from its start for every picture. Where even that is too much for one picture, as with 500× on a large surface, the program runs as fast as it can be shown in motion; the clock, the tool and the part stay together.
+- **The stock of a program in 4 axes is there sooner**, and its simulation has no more short stops. Going back to a program that was open before shows its stock at once.
+- **In Notepad++ the viewer starts almost half as wide as the window**, no longer in the narrow strip that Notepad++ gives a new panel. This is done once; after that the width is the one you pull it to.
+
+### Fixed
+- **Setup keeps everything that was changed before Apply.** With "Write it in the program" off, a stock, a fixture or a work offset that the program has in its own `CUTSIGHT` comment went back to the old value, because the comment wins. Apply now changes the comment then, and the box says so. The same for a tool.
 
 ## [0.9.0] - 2026-12-26
 

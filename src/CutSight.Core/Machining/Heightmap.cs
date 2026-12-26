@@ -101,7 +101,7 @@ public sealed partial class Heightmap
         _gapHigh = other._gapHigh is null ? null : (float[])other._gapHigh.Clone();
         _kerf = other._kerf is null ? null : (bool[])other._kerf.Clone();
         _wireBy = (byte[]?)other._wireBy?.Clone();
-        _layers = (Layer[]?[]?)other._layers?.Clone();
+        _layers = other._layers?.Clone();
         PiecesOut = other.PiecesOut;
         MarkAllDirty();
     }
@@ -203,7 +203,7 @@ public sealed partial class Heightmap
     /// <summary>About how much memory the grid takes (heights, marks, the outline of a round or mesh stock).</summary>
     public long Bytes => (long)Nx * Ny * (sizeof(float) + sizeof(byte) + (_outside is null ? 0 : sizeof(bool))
         + (_floor is null ? 0 : sizeof(float)) + (_gapLow is null ? 0 : 2 * sizeof(float)) + (_kerf is null ? 0 : sizeof(bool)) + (_wireBy is null ? 0 : sizeof(byte))
-        + (_layers is null ? 0 : 3 * IntPtr.Size)); // the layers themselves are shared between copies
+        + (_layers is null ? 0 : 24));
 
     /// <summary>Takes the content of another heightmap of the same grid.</summary>
     public void CopyFrom(Heightmap other)
@@ -219,7 +219,7 @@ public sealed partial class Heightmap
         _gapHigh = other._gapHigh is null ? null : (float[])other._gapHigh.Clone();
         _kerf = other._kerf is null ? null : (bool[])other._kerf.Clone();
         _wireBy = (byte[]?)other._wireBy?.Clone();
-        _layers = (Layer[]?[]?)other._layers?.Clone();
+        _layers = other._layers?.Clone();
         PiecesOut = other.PiecesOut;
     }
 
@@ -242,7 +242,7 @@ public sealed partial class Heightmap
             && (_outside?[c] ?? false) == (other._outside?[c] ?? false)
             && (_floor?[c] ?? (float)Bottom) == (other._floor?[c] ?? (float)Bottom)
             && (_gapLow?[c] ?? 0) == (other._gapLow?[c] ?? 0) && (_gapHigh?[c] ?? 0) == (other._gapHigh?[c] ?? 0)
-            && WireBy(c) == other.WireBy(c) && _layers?[c] == other._layers?[c];
+            && WireBy(c) == other.WireBy(c) && (_layers?.IsSame(other._layers, c) ?? other.Listed(c).IsEmpty);
     }
 
     /// <summary>Whether some column has a leaning wire's kerf through it (see <see cref="Gap"/>).</summary>
@@ -264,7 +264,7 @@ public sealed partial class Heightmap
     {
         int k = j * Nx + i;
         if (_outside is not null && _outside[k]) return false;
-        if (_layers?[k] is { } layers)
+        if (Listed(k) is { IsEmpty: false } layers)
         {
             foreach (var layer in layers)
             {
@@ -295,7 +295,7 @@ public sealed partial class Heightmap
     public bool HasFloor => _floor is not null;
 
     /// <summary>Lowest material of a cell: the bottom, or higher under a tapered wire wall or where a tilted tool cut.</summary>
-    public float Floor(int i, int j) => _layers?[j * Nx + i] is { } layers ? layers[0].Low : _floor is null ? (float)Bottom : _floor[j * Nx + i];
+    public float Floor(int i, int j) => Listed(j * Nx + i) is { IsEmpty: false } layers ? layers[0].Low : _floor is null ? (float)Bottom : _floor[j * Nx + i];
 
     /// <summary>Sets a cell's material to <paramref name="floor"/>–<paramref name="top"/>, or none.</summary>
     private void SetColumn(int i, int j, float floor, float top, bool empty)
@@ -466,7 +466,7 @@ public sealed partial class Heightmap
             _outside[k] = true;
             _height[k] = (float)Bottom;
             ClearGap(k);
-            if (_layers is not null) _layers[k] = null;
+            _layers?.Set(k, default);
         }
         PiecesOut = true;
         RemoveCrumbs();
@@ -569,7 +569,7 @@ public sealed partial class Heightmap
             {
                 double h = _height[j * Nx + i];
                 double z0 = origin.Z + direction.Z * t0, z1 = origin.Z + direction.Z * t1;
-                if (_layers?[j * Nx + i] is { } layers)
+                if (Listed(j * Nx + i) is { IsEmpty: false } layers)
                 {
                     if (MeetLayer(layers, z0, z1) is not double part)
                         goto next;
@@ -608,7 +608,7 @@ public sealed partial class Heightmap
     /// Where a ray that goes through a column from one height to another first meets one of its layers, as a part of
     /// that way (0: at once, on the column's side); null when it passes between them.
     /// </summary>
-    private static double? MeetLayer(Layer[] layers, double z0, double z1)
+    private static double? MeetLayer(ReadOnlySpan<Layer> layers, double z0, double z1)
     {
         double? first = null;
         foreach (var layer in layers)
@@ -670,7 +670,7 @@ public sealed partial class Heightmap
         var bounds = moves.Aggregate(Bounds3.Empty, (b, m) => b.Union(ArcMath.Bounds(m)));
         var (i0, j0, i1, j1) = CellsIn((bounds.Min.X, bounds.Min.Y, bounds.Max.X, bounds.Max.Y), new ToolProfile(tool.AtLeast(0.71 * Cell)).Radius + Cell);
         int width = Math.Max(0, i1 - i0 + 1), rows = width == 0 ? 0 : Math.Max(0, j1 - j0 + 1);
-        var kept = (Heights: Keep(_height), CutBy: Keep(_cutBy), GapLow: Keep(_gapLow), GapHigh: Keep(_gapHigh), Layers: Keep(_layers), Dirty);
+        var kept = (Heights: Keep(_height), CutBy: Keep(_cutBy), GapLow: Keep(_gapLow), GapHigh: Keep(_gapHigh), Layers: rows == 0 ? null : _layers?.Keep(j0, rows), Dirty);
 
         var result = default(CutResult);
         foreach (var move in moves)
@@ -680,7 +680,10 @@ public sealed partial class Heightmap
         PutBack(kept.CutBy, _cutBy);
         PutBack(kept.GapLow, _gapLow);
         PutBack(kept.GapHigh, _gapHigh);
-        PutBack(kept.Layers, _layers);
+        if (kept.Layers is not null)
+            _layers!.PutBack(kept.Layers, j0);
+        else if (rows > 0)
+            _layers = null; // a custom shape has made it
         Dirty = kept.Dirty;
         return result;
 
@@ -995,7 +998,7 @@ public sealed partial class Heightmap
                 float h = flat ? floor : Math.Max((float)(z + tool.HeightAt(Math.Sqrt(d2))), (float)Bottom);
                 if (h >= _height[c])
                     continue;
-                if (_layers?[c] is not null)
+                if (!Listed(c).IsEmpty)
                 {
                     // Under a tilted cut: the layers above the tool's end go, and the top may drop to the one below.
                     if (_height[c] > shankLevel && d2 <= shank2)

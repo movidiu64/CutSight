@@ -36,7 +36,7 @@ public class RotaryTableTests
             {
                 int n = map.LayersOf(i, j, out var layer, out var all);
                 for (int k = 0; k < n; k++)
-                    sum += all is null ? layer.High - layer.Low : all[k].High - all[k].Low;
+                    sum += all.IsEmpty ? layer.High - layer.Low : all[k].High - all[k].Low;
             }
         }
         return sum * map.Cell * map.Cell;
@@ -216,8 +216,7 @@ public class RotaryTableTests
         Assert.Empty(collisions);
         Assert.Equal(50 * 40 * 40 - 4 * Math.PI * 25 * 5, Volume(map), 25.0);
         var (i, j) = map.CellAt(-20, 0)!.Value;
-        Assert.Equal(1, map.LayersOf(i, j, out var middle, out var all));
-        var layer = all?[0] ?? middle;
+        Assert.Equal(1, map.LayersOf(i, j, out var layer, out _));
         Assert.Equal((-15f, 15f), (layer.Low, layer.High)); // from above and from below
         var (_, front) = map.CellAt(-20, -17)!.Value;
         Assert.False(map.SolidAt(i, front, 0));
