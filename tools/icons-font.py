@@ -12,6 +12,7 @@ from pathlib import Path
 
 from fontTools import subset
 from fontTools.ttLib import TTFont
+from fontTools.ttLib.scaleUpem import scale_upem
 
 ICONS = {
     0xE70D: "chevron_down", 0xE70F: "edit", 0xE711: "dismiss", 0xE713: "settings", 0xE718: "pin", 0xE71A: "stop", 0xE72A: "arrow_right",
@@ -35,6 +36,16 @@ subsetter.subset(font)
 font["cmap"].tables = [table for table in font["cmap"].tables if table.format in (4, 12)]
 for table in font["cmap"].tables:
     table.cmap = dict(glyphs)
+# These icons have an empty edge around them, those of Segoe do not: larger around the middle, they get the same size.
+LARGER = 1.17
+scale_upem(font, 2000)
+for glyph in map(font["glyf"].__getitem__, font.getGlyphOrder()):
+    if glyph.numberOfContours > 0:
+        glyph.coordinates.translate((-1000, -1000))
+        glyph.coordinates.scale((LARGER, LARGER))
+        glyph.coordinates.translate((1000, 1000))
+        glyph.coordinates.toInt()
+        glyph.recalcBounds(font["glyf"])
 for name in font["name"].names:
     if name.nameID in (1, 4, 16):
         name.string = "CutSight Icons"

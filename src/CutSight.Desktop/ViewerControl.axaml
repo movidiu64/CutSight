@@ -224,6 +224,7 @@
                                     <Setter Property="MinWidth" Value="34" />
                                     <Setter Property="Margin" Value="0,0,4,0" />
                                     <Setter Property="Padding" Value="6,4" />
+                                    <Setter Property="HorizontalContentAlignment" Value="Center" />
                                 </Style>
                             </StackPanel.Styles>
                             <Button Content="" ToolTip.Tip="{l:T 'Back to the start (Home)'}" Click="SimStart_Click" />

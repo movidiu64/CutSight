@@ -5,6 +5,7 @@ using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
+using Avalonia.Media;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using AvaloniaEdit;
@@ -40,6 +41,15 @@ public sealed class WindowTests : IDisposable
         Assert.Equal(3, view.OperationsList.ItemCount);
         Assert.StartsWith("O1100", text.Text.Split('\n')[1]);
         Assert.Equal("guide-plate.nc – CutSight", window.Title);
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public async Task Texts_have_the_font_of_the_system_not_that_of_the_theme()
+    {
+        var (window, view, _) = await Open(Sample("guide-plate.nc"));
+        Assert.Equal(FontFamily.DefaultFontFamilyName, window.FontFamily.Name);
+        Assert.Equal(FontFamily.DefaultFontFamilyName, view.OperationsList.FontFamily.Name);
         window.Close();
     }
 
