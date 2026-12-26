@@ -2,6 +2,7 @@ using System.Globalization;
 using Avalonia.Media.TextFormatting;
 using AvaloniaEdit;
 using AvaloniaEdit.Document;
+using AvaloniaEdit.Editing;
 using AvaloniaEdit.Rendering;
 using AvaloniaEdit.Search;
 using CutSight.Core.Bridge;
@@ -23,6 +24,7 @@ internal sealed class ProgramText : Border
     };
     private readonly DispatcherTimer _typed = new() { Interval = TimeSpan.FromMilliseconds(300) };
     private readonly LineMarks _marks = new();
+    private readonly OperationBar _bar;
     private ProgramFile _file = ProgramFile.Read([]);
     private long _revision;
     private int _line = -1, _first = -1, _last = -1;
@@ -36,7 +38,8 @@ internal sealed class ProgramText : Border
         _text.TextArea.TextView.CurrentLineBackground = PageParts.Brush("#14FFFFFF");
         _text.TextArea.TextView.CurrentLineBorder = new Pen(Brushes.Transparent);
         (_text.TextArea.SelectionBrush, _text.TextArea.SelectionForeground, _text.TextArea.SelectionBorder) = (PageParts.Brush("#FF2F4A66"), null, null);
-        _text.TextArea.TextView.Margin = new Thickness(6, 0, 0, 0);
+        _bar = new OperationBar(_marks);
+        _text.TextArea.LeftMargins.Add(_bar);
         _text.TextArea.TextView.LineTransformers.Add(new GCodeColours());
         _text.TextArea.TextView.BackgroundRenderers.Add(_marks);
         SearchPanel.Install(_text);
@@ -106,6 +109,7 @@ internal sealed class ProgramText : Border
                 return false;
         }
         _text.TextArea.TextView.InvalidateLayer(KnownLayer.Background);
+        _bar.InvalidateVisual();
         return true;
     }
 
@@ -241,7 +245,31 @@ internal sealed class ProgramText : Border
         }
     }
 
-    /// <summary>A bar beside the lines of the operation the tool is in, and lines with errors and warnings underlaid.</summary>
+    /// <summary>The bar beside the lines of the operation the tool is in, between the numbers of the lines and the text.</summary>
+    private sealed class OperationBar(LineMarks marks) : AbstractMargin
+    {
+        protected override Size MeasureOverride(Size availableSize) => new(8, 0);
+
+        protected override void OnTextViewVisualLinesChanged()
+        {
+            base.OnTextViewVisualLinesChanged();
+            InvalidateVisual();
+        }
+
+        public override void Render(DrawingContext context)
+        {
+            if (TextView is not { VisualLinesValid: true } view)
+                return;
+            foreach (var visual in view.VisualLines)
+            {
+                int line = visual.FirstDocumentLine.LineNumber - 1;
+                if (marks.Operation.First >= 0 && line >= marks.Operation.First && line <= marks.Operation.Last)
+                    context.FillRectangle(marks.Operation.Brush, new Rect(2, visual.VisualTop - view.VerticalOffset, 2.5, visual.Height));
+            }
+        }
+    }
+
+    /// <summary>Lines with errors and warnings are underlaid; the lines of the operation are kept for the bar beside them.</summary>
     private sealed class LineMarks : IBackgroundRenderer
     {
         private static readonly IBrush Error = PageParts.Brush("#40FF5A5A"), Warning = PageParts.Brush("#30FFC857");
@@ -264,8 +292,6 @@ internal sealed class ProgramText : Border
                 double top = visual.VisualTop - view.VerticalOffset;
                 if (Problems.TryGetValue(line, out var problem))
                     context.FillRectangle(problem.IsError ? Error : Warning, new Rect(0, top, view.Bounds.Width, visual.Height));
-                if (Operation.First >= 0 && line >= Operation.First && line <= Operation.Last)
-                    context.FillRectangle(Operation.Brush, new Rect(0, top, 2.5, visual.Height));
             }
         }
     }

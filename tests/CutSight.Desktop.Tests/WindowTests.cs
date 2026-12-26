@@ -5,6 +5,7 @@ using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
+using Avalonia.Interactivity;
 using Avalonia.Media;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
@@ -50,6 +51,49 @@ public sealed class WindowTests : IDisposable
         var (window, view, _) = await Open(Sample("guide-plate.nc"));
         Assert.Equal(FontFamily.DefaultFontFamilyName, window.FontFamily.Name);
         Assert.Equal(FontFamily.DefaultFontFamilyName, view.OperationsList.FontFamily.Name);
+        window.Close();
+    }
+
+    /// <summary>The cube and the sizes were made anew after the layout of each picture, and so were missing for as long as the view kept turning.</summary>
+    [AvaloniaFact]
+    public async Task Cube_is_seen_in_every_picture_while_the_view_turns()
+    {
+        var (window, view, _) = await Open(Sample("guide-plate.nc"));
+        view.View.Preparing += view.View_Prepare; // left out with temporary settings
+        var at = view.ViewHost.TranslatePoint(new Point(view.ViewHost.Bounds.Width / 2, view.ViewHost.Bounds.Height / 2), window)!.Value;
+        window.MouseDown(at, MouseButton.Left);
+        Control? before = null;
+        for (int i = 1; i <= 10; i++)
+        {
+            window.MouseMove(at + new Point(i * 12, i * 5), RawInputModifiers.LeftMouseButton);
+            AvaloniaHeadlessPlatform.ForceRenderTimerTick();
+            Dispatcher.UIThread.RunJobs();
+            Assert.NotEmpty(view.ViewCube.Children);
+            Assert.NotSame(before, view.ViewCube.Children[0]); // it did turn
+            before = view.ViewCube.Children[0];
+            Assert.All(view.ViewCube.Children, part => Assert.True(part.IsArrangeValid && part.Bounds.Width > 0));
+        }
+        window.MouseUp(at, MouseButton.Left);
+        window.Close();
+    }
+
+    [AvaloniaTheory]
+    [InlineData("guide-plate.nc")]
+    [InlineData("turn-driven-tools-fanuc.nc")]
+    public async Task Stock_does_not_blink_while_the_program_is_edited(string sample)
+    {
+        var (window, view, text) = await Open(Sample(sample));
+        view.StockCheck.IsChecked = true;
+        view.StockCheck.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        await Until(() => view.DrawnStock is not null);
+        object before = view.DrawnStock!;
+        var editor = Editor(text);
+        editor.Document.Insert(editor.Document.GetLineByNumber(8).EndOffset, "\nG0 X300."); // the path reaches farther, so the middle of the view moves too
+        await Until(() =>
+        {
+            Assert.NotNull(view.DrawnStock);
+            return view.DrawnStock != before; // the new one is there
+        });
         window.Close();
     }
 

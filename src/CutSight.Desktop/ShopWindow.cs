@@ -78,6 +78,7 @@ internal sealed class ShopWindow : Window
         if (_viewer is Window window)
         {
             Show(window);
+            Activate(); // not every Linux desktop gives a new window the keys by itself
             return;
         }
         Show();

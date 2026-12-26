@@ -14,12 +14,12 @@ public partial class ViewerControl
         _surfaceCancel?.Cancel();
         var (vp, w, h) = Screen();
         var (origin, direction) = RayAt(p);
-        if (_toolpath.IsTurning && _renderer.Turned is { } part)
+        if (_toolpath.IsTurning && ReadyTurned is { } part)
         {
             PickTurned(p, part, origin, direction);
             return;
         }
-        var map = StockCheck.IsChecked == true ? _renderer.StockMap : null;
+        var map = StockCheck.IsChecked == true ? ReadyStock : null;
         var start = _renderer.ToSection(origin, direction);
         StockHit? hit = map is null || start is not { } from ? null : map.Raycast(from, direction);
 

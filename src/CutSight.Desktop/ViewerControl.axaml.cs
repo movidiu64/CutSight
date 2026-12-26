@@ -82,8 +82,10 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
         SetUpSidePages();
         SetUpComments();
         SetUpText(text);
+        SetUpMenus();
         if (!settings.Temporary)
         {
+            View.Preparing += View_Prepare;
             View.Drawing += View_Render;
             KeepPicture();
             SetUpGraphics();
@@ -420,7 +422,7 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
 
     private void TakeOutAt(Point p)
     {
-        var map = _renderer.StockMap;
+        var map = ReadyStock;
         if (map is null)
         {
             PieceText.Text = _stock is null ? T("There is no stock.") : T("The stock is still being cut…");
@@ -727,8 +729,42 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
     /// After a new program or stock: the finished part and the rapids through material are
     /// worked out in the background; the simulation's own copy starts again when needed.
     /// </summary>
-    private void RecomputeStock()
+    /// <summary>After an edit the stock seen until now stays in the view while the new one is cut, so that it does not blink at every pause in typing.</summary>
+    private bool _oldStockStays;
+
+    /// <summary>Only for a moment: stock that takes longer than this is not shown beside a path that is no longer its own.</summary>
+    private DispatcherTimer? _oldStockEnds;
+
+    /// <summary>The stock in the view to click on and to measure: none while that is still the one before an edit.</summary>
+    private Heightmap? ReadyStock => _oldStockStays ? null : _renderer.StockMap;
+
+    private TurnedStock? ReadyTurned => _oldStockStays ? null : _renderer.Turned;
+
+    /// <summary>The stock that is drawn, for the tests.</summary>
+    internal object? DrawnStock => (object?)_renderer.Turned ?? _renderer.StockMap;
+
+    private void KeepOldStock(bool keep)
     {
+        _oldStockEnds?.Stop();
+        _oldStockStays = keep;
+        if (!keep)
+            return;
+        if (_oldStockEnds is null)
+        {
+            _oldStockEnds = new DispatcherTimer { Interval = TimeSpan.FromSeconds(3) };
+            _oldStockEnds.Tick += (_, _) =>
+            {
+                KeepOldStock(false);
+                UpdateStockView();
+            };
+        }
+        _oldStockEnds.Start();
+    }
+
+    /// <param name="edited">The same program after an edit.</param>
+    private void RecomputeStock(bool edited = false)
+    {
+        bool seen = _finalStock is not null || _turnedRun is not null || _oldStockStays;
         _stockCancel?.Cancel();
         _stockCancel = null;
         _previousMaterial = _material ?? _previousMaterial; // its saved states still hold before the first change
@@ -740,6 +776,7 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
         _stockContacts = [];
         ShowContacts();
         _stock = StockIsManual ? _toolpath.IsTurning ? ManualBar() : ManualStock() : AutomaticStock();
+        KeepOldStock(edited && seen && !_simActive && _stock is not null && StockCheck.IsChecked == true);
         RefreshSection();
         if (StockIsManual && _stock is null && StockCheck.IsChecked == true)
             _stockMessages = [new Diagnostic(0, DiagnosticSeverity.Error, "Manual stock unavailable. Check Setup. Material removal and stock collisions were not evaluated.")];
@@ -857,6 +894,13 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
         ForgetOldPicks();
         if (KeepsDraft())
             return;
+        if (_oldStockStays && !_simActive && _finalStock is null && _turnedRun is null)
+        {
+            View.Draw();
+            return;
+        }
+        if (_oldStockStays)
+            KeepOldStock(false);
         if (_toolpath.IsTurning)
         {
             _renderer.SetStock(null);
@@ -1154,7 +1198,7 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
         if (newFile)
             SwitchComparison(before, path);
         TakePartOfCam(newFile || tooLarge);
-        RecomputeStock(); // also shows the summary and messages
+        RecomputeStock(edited: !newFile && !tooLarge); // also shows the summary and messages
         CheckFixture(); // the vise stands at the new stock
         FollowSetup(newFile || tooLarge);
         // Only now: before RecomputeStock the material simulation is still the previous program's.
@@ -1397,18 +1441,26 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
 
     // ---------------------------------------------------------------- rendering
 
+    private float ViewAspect => (float)(ViewHost.Bounds.Width / Math.Max(1, ViewHost.Bounds.Height));
+
+    /// <summary>What lies over the 3D view goes to its new place before the view is drawn.</summary>
+    internal void View_Prepare()
+    {
+        FitPending(ViewAspect);
+        DrawViewCube();
+        var viewProjection = _camera.ViewProjection(ViewAspect);
+        DrawMeasureOverlay(viewProjection, (float)ViewHost.Bounds.Width, (float)ViewHost.Bounds.Height);
+        DrawHandles(viewProjection, (float)ViewHost.Bounds.Width, (float)ViewHost.Bounds.Height);
+    }
+
     private void View_Render()
     {
-        float aspect = (float)(ViewHost.Bounds.Width / Math.Max(1, ViewHost.Bounds.Height));
-        FitPending(aspect);
-        DrawViewCube();
-        var viewProjection = _camera.ViewProjection(aspect);
+        FitPending(ViewAspect);
+        var viewProjection = _camera.ViewProjection(ViewAspect);
         long before = Stopwatch.GetTimestamp();
         _renderer.Render(viewProjection, _camera.ViewHeight, -_camera.Forward);
         StockDrawn(Stopwatch.GetElapsedTime(before));
         GiveFrame();
-        DrawMeasureOverlay(viewProjection, (float)ViewHost.Bounds.Width, (float)ViewHost.Bounds.Height);
-        DrawHandles(viewProjection, (float)ViewHost.Bounds.Width, (float)ViewHost.Bounds.Height);
     }
 
     private void FitPending(float aspect)
@@ -1968,7 +2020,7 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
             case Key.Home: SimStart_Click(this, e); break;
             case Key.End: SimEnd_Click(this, e); break;
             case Key.Escape:
-                if (!CancelTool())
+                if (!CloseCard() && !CancelTool())
                     StopSimulation();
                 break;
             case Key.D:

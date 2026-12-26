@@ -37,7 +37,7 @@ public partial class ViewerControl
     {
         if (_toolpath.IsTurning)
             return FindTurnedPick(mouse);
-        var map = _renderer.StockMap;
+        var map = ReadyStock;
         var (vp, w, h) = Screen();
         if (map is null || w < 1 || h < 1)
             return null;
@@ -125,7 +125,7 @@ public partial class ViewerControl
 
     private void MeasureStockAt(Point mouse)
     {
-        if (_renderer.StockMap is null && _renderer.Turned is null)
+        if (ReadyStock is null && ReadyTurned is null)
         {
             MeasureText.Text = "";
             MeasureNote.Text = _stock is null ? T("This program has no feed moves, so there is no stock to measure.") : T("The stock is still being cut…");
@@ -163,7 +163,7 @@ public partial class ViewerControl
             UpdateTurnedMeasure();
             return;
         }
-        var map = _renderer.StockMap;
+        var map = ReadyStock;
         var lines = new List<string>();
         var dims = new List<MeasureDimension>();
         var values = new List<MeasureValue>(); // the names of the dimensions, for keeping them

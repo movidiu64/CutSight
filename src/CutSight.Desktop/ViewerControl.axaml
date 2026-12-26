@@ -656,7 +656,7 @@
                     <Button.Template>
                         <ControlTemplate TargetType="Button">
                             <Border x:Name="Frame" CornerRadius="8" Background="#D9181C24" BorderBrush="#40FFFFFF" BorderThickness="1" Padding="10,7">
-                                <ContentPresenter />
+                                <ContentPresenter Content="{TemplateBinding Content}" />
                             </Border>
                         </ControlTemplate>
                     </Button.Template>

@@ -160,7 +160,7 @@ public partial class ViewerControl
     {
         var (vp, w, h) = Screen();
         // While the second spindle is away with the part, its lines are not on it.
-        if (_renderer.Turned is not { } part || w < 1 || h < 1 || _renderer.Places.Part != 0)
+        if (ReadyTurned is not { } part || w < 1 || h < 1 || _renderer.Places.Part != 0)
             return null;
         var (origin, direction) = RayAt(mouse);
         if (TurnedSurface.Raycast(part, origin, direction, PartIsCutAway) is not { } hit)

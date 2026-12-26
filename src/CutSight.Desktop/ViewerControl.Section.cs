@@ -78,7 +78,7 @@ public partial class ViewerControl
         if (_side != SidePageKind.Section || _simActive)
             return false;
         var (origin, direction) = RayAt(mouse);
-        var map = StockCheck.IsChecked == true ? _renderer.StockMap : null;
+        var map = StockCheck.IsChecked == true ? ReadyStock : null;
         if (map is null || _renderer.ToSection(origin, direction) is not { } from || map.Raycast(from, direction) is not { } hit)
             return false;
         MoveSection(_sectionAxis, Math.Round(_sectionAxis switch { 0 => hit.Point.X, 1 => hit.Point.Y, _ => hit.Point.Z }, 2), _sectionOther);

@@ -60,6 +60,10 @@
         <ColorPaletteResources x:Key="Dark" Accent="#4CC2FF" />
       </FluentTheme.Palettes>
     </FluentTheme>
+    <!-- Where the system has no transparent windows (some Linux desktops), what is round a menu or a tip is dark instead of white. -->
+    <Style Selector="PopupRoot">
+      <Setter Property="TransparencyBackgroundFallback" Value="#1A1D23" />
+    </Style>
     <StyleInclude Source="avares://AvaloniaEdit/Themes/Fluent/AvaloniaEdit.xaml" />
   </Application.Styles>
 </Application>
