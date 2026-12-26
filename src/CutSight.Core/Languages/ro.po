@@ -2951,6 +2951,22 @@ msgstr "Expresia se termină prea devreme."
 msgid "Unexpected '{0}' in an expression."
 msgstr "'{0}' neașteptat într-o expresie."
 
+# ---- MainView.axaml
+
+msgid "Colours: motion, feed, tool"
+msgstr "Culori: mișcare, avans, sculă"
+
+msgid "Trial of the new window: crashes are not checked here."
+msgstr "Probă a ferestrei noi: aici nu se verifică ciocnirile."
+
+# ---- MainView.axaml.cs
+
+msgid "Auto"
+msgstr "Automat"
+
+msgid "There is no 3D view: this computer has no OpenGL 3.3 for this window."
+msgstr "Nu există vedere 3D: calculatorul nu are OpenGL 3.3 pentru această fereastră."
+
 # ---- NextStep.cs
 
 msgid "The program does not say which tool it runs with: one is assumed."
@@ -7644,9 +7660,6 @@ msgstr "Editare"
 
 msgid "The control the program is read for: found from the program (Auto), or chosen here and kept for this file."
 msgstr "Comanda pentru care este citit programul: găsită din program (Auto) sau aleasă aici și păstrată pentru acest fișier."
-
-msgid "Auto"
-msgstr "Automat"
 
 msgid "Without a point, X1000 = 1 mm"
 msgstr "Fără punct, X1000 = 1 mm"

@@ -9,7 +9,7 @@
 //   dotnet run tools/texts.cs -- --update     add the new texts to the files, untranslated, and drop those no longer used
 //   dotnet run tools/texts.cs -- --list       print the texts not translated yet
 //
-// Build the App first: the references and the code made from XAML come from there.
+// Build the App and the Desktop first: the references and the code made from XAML come from there.
 
 using System.Diagnostics;
 using System.Text;
@@ -29,10 +29,11 @@ if (!File.Exists(Path.Combine(root, "tools", "texts.cs")))
 
 var texts = new Dictionary<string, string>(StringComparer.Ordinal); // pattern -> the first file it is in
 var problems = new List<string>();
-foreach (string project in new[] { "CutSight.Core", "CutSight.App" })
+foreach (string project in new[] { "CutSight.Core", "CutSight.App", "CutSight.Desktop" })
     ReadCode(Path.Combine(root, "src", project), project);
 foreach (var part in CutSight.Core.GCode.CodeReference.TableTexts()) Add(part.Pattern, "the tables of docs/controls (tips in Notepad++)");
-foreach (string file in Directory.EnumerateFiles(Path.Combine(root, "src", "CutSight.App"), "*.xaml").Order(StringComparer.Ordinal))
+foreach (string file in Directory.EnumerateFiles(Path.Combine(root, "src", "CutSight.App"), "*.xaml").Order(StringComparer.Ordinal)
+    .Concat(Directory.EnumerateFiles(Path.Combine(root, "src", "CutSight.Desktop"), "*.axaml").Order(StringComparer.Ordinal)))
 {
     foreach (Match match in Regex.Matches(File.ReadAllText(file), @"\{l:T '((?:[^'\\]|\\.)*)'\}"))
         Add(System.Net.WebUtility.HtmlDecode(match.Groups[1].Value).Replace("\\'", "'").Replace("{", "{{").Replace("}", "}}"), Path.GetFileName(file));
