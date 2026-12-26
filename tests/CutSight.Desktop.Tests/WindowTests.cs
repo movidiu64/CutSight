@@ -1,11 +1,21 @@
 using System.Diagnostics;
+using System.Text;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
+using Avalonia.Interactivity;
+using Avalonia.Media;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using AvaloniaEdit;
+using CutSight.App;
+using CutSight.Core.Bridge;
+using CutSight.Core.Editing;
+using CutSight.Core.Geometry;
+using CutSight.Core.Machining;
+using CutSight.Core.Setup;
 using CutSight.Desktop;
 using CutSight.Desktop.Tests;
 
@@ -20,72 +30,260 @@ public static class TestApp
 
 /// <summary>
 /// The window without a screen: the mouse and the keys go to it as from the system, and what it shows is read back. Runs on any system.
-/// There is no OpenGL here, so the 3D view itself is not drawn.
+/// There is no OpenGL here, so the 3D view itself is not drawn. The pages have their own check: CutSight.Desktop --pictures.
 /// </summary>
-public class WindowTests
+public sealed class WindowTests : IDisposable
 {
+    private readonly string _folder = Directory.CreateTempSubdirectory("cutsight").FullName;
+
+    public void Dispose() => Directory.Delete(_folder, recursive: true);
+
     [AvaloniaFact]
     public async Task Program_is_read_and_shown()
     {
-        var (window, view) = await Open("guide-plate.nc");
-        Assert.Equal(3, Find<ListBox>(view, "Operations").ItemCount);
-        Assert.StartsWith("O1100", Find<AvaloniaEdit.TextEditor>(view, "Editor").Text.Split('\n')[1]);
+        var (window, view, text) = await Open(Sample("guide-plate.nc"));
+        Assert.Equal(3, view.OperationsList.ItemCount);
+        Assert.StartsWith("O1100", text.Text.Split('\n')[1]);
         Assert.Equal("guide-plate.nc – CutSight", window.Title);
         window.Close();
     }
 
     [AvaloniaFact]
-    public async Task Line_typed_in_the_field_is_gone_to()
+    public async Task Texts_have_the_font_of_the_system_not_that_of_the_theme()
     {
-        var (window, view) = await Open("guide-plate.nc");
-        Click(window, Find<TextBox>(view, "LineBox"));
-        window.KeyTextInput("34");
-        window.KeyPress(Key.Enter, RawInputModifiers.None, PhysicalKey.Enter, null);
-        Assert.Equal(34, Find<AvaloniaEdit.TextEditor>(view, "Editor").TextArea.Caret.Line);
-        Assert.Equal(1, Find<ListBox>(view, "Operations").SelectedIndex);
+        var (window, view, _) = await Open(Sample("guide-plate.nc"));
+        Assert.Equal(FontFamily.DefaultFontFamilyName, window.FontFamily.Name);
+        Assert.Equal(FontFamily.DefaultFontFamilyName, view.OperationsList.FontFamily.Name);
+        window.Close();
+    }
+
+    /// <summary>The cube and the sizes were made anew after the layout of each picture, and so were missing for as long as the view kept turning.</summary>
+    [AvaloniaFact]
+    public async Task Cube_is_seen_in_every_picture_while_the_view_turns()
+    {
+        var (window, view, _) = await Open(Sample("guide-plate.nc"));
+        view.View.Preparing += view.View_Prepare; // left out with temporary settings
+        var at = view.ViewHost.TranslatePoint(new Point(view.ViewHost.Bounds.Width / 2, view.ViewHost.Bounds.Height / 2), window)!.Value;
+        window.MouseDown(at, MouseButton.Left);
+        Control? before = null;
+        for (int i = 1; i <= 10; i++)
+        {
+            window.MouseMove(at + new Point(i * 12, i * 5), RawInputModifiers.LeftMouseButton);
+            AvaloniaHeadlessPlatform.ForceRenderTimerTick();
+            Dispatcher.UIThread.RunJobs();
+            Assert.NotEmpty(view.ViewCube.Children);
+            Assert.NotSame(before, view.ViewCube.Children[0]); // it did turn
+            before = view.ViewCube.Children[0];
+            Assert.All(view.ViewCube.Children, part => Assert.True(part.IsArrangeValid && part.Bounds.Width > 0));
+        }
+        window.MouseUp(at, MouseButton.Left);
+        window.Close();
+    }
+
+    [AvaloniaTheory]
+    [InlineData("guide-plate.nc")]
+    [InlineData("turn-driven-tools-fanuc.nc")]
+    public async Task Stock_does_not_blink_while_the_program_is_edited(string sample)
+    {
+        var (window, view, text) = await Open(Sample(sample));
+        view.StockCheck.IsChecked = true;
+        view.StockCheck.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        await Until(() => view.DrawnStock is not null);
+        object before = view.DrawnStock!;
+        var editor = Editor(text);
+        editor.Document.Insert(editor.Document.GetLineByNumber(8).EndOffset, "\nG0 X300."); // the path reaches farther, so the middle of the view moves too
+        await Until(() =>
+        {
+            Assert.NotNull(view.DrawnStock);
+            return view.DrawnStock != before; // the new one is there
+        });
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public async Task Going_back_to_a_program_does_not_cut_its_stock_again()
+    {
+        var (window, view, _) = await Open(Sample("mill-4axis-block-haas.nc"));
+        view.StockCheck.IsChecked = true;
+        view.StockCheck.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        await Until(() => view.StockRunInUse is not null);
+        int moves = view.StockRunInUse!.CutMoves;
+        Assert.True(moves > 0);
+        view.OpenProgram(Sample("guide-plate.nc"));
+        await Until(() => view.FileTitle.Text == "guide-plate.nc" && view.StockRunInUse is not null);
+        view.OpenProgram(Sample("mill-4axis-block-haas.nc"));
+        await Until(() => view.FileTitle.Text == "mill-4axis-block-haas.nc" && view.StockRunInUse is not null);
+        Assert.Equal(0, view.StockRunInUse!.CutMoves);
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public async Task Line_of_the_caret_is_shown_in_the_view()
+    {
+        var (window, view, text) = await Open(Sample("guide-plate.nc"));
+        Editor(text).TextArea.Caret.Line = 34;
+        Dispatcher.UIThread.RunJobs();
+        Assert.StartsWith("Line 34:", view.SelectionStatus.Text);
+        Assert.Equal(1, view.OperationsList.SelectedIndex);
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public async Task Operation_that_is_clicked_is_shown_in_the_text()
+    {
+        var (window, view, text) = await Open(Sample("guide-plate.nc"));
+        Click(window, view.OperationsList.ContainerFromIndex(1)!);
+        int line = Editor(text).TextArea.Caret.Line;
+        Assert.InRange(line, 2, text.Text.Split('\n').Length);
+        Assert.StartsWith($"Line {line}:", view.SelectionStatus.Text);
         window.Close();
     }
 
     [AvaloniaFact]
     public async Task Text_typed_in_the_program_is_read_again()
     {
-        var (window, view) = await Open("guide-plate.nc");
-        var editor = Find<AvaloniaEdit.TextEditor>(view, "Editor");
+        var (window, view, text) = await Open(Sample("guide-plate.nc"));
+        var editor = Editor(text);
         Click(window, editor.TextArea);
         editor.TextArea.Caret.Offset = editor.Text.IndexOf("G1 X44.", StringComparison.Ordinal);
-        int before = view.Program.Toolpath.Diagnostics.Count;
+        string before = view.Summary.Text!;
         window.KeyTextInput("Q");
-        await Until(() => view.Program.Text.Contains("QG1 X44."));
-        Assert.True(view.Program.Toolpath.Diagnostics.Count > before);
+        await Until(() => view.Summary.Text != before);
+        Assert.Contains("QG1 X44.", text.Text);
+        Assert.Equal("* guide-plate.nc – CutSight", window.Title);
+        window.Close();
+    }
+
+    /// <summary>A control reads the file next: nothing in it may change but what was typed.</summary>
+    [AvaloniaTheory]
+    [InlineData("utf-8", "\r\n")]
+    [InlineData("utf-8", "\n")]
+    [InlineData("latin1", "\r\n")]
+    [InlineData("utf-16", "\r\n")]
+    public async Task Saved_file_keeps_its_encoding_and_line_ends(string encoding, string end)
+    {
+        var form = Encoding.GetEncoding(encoding);
+        string start = string.Join(end, "%", "O7001 (PIÈCE)", "G21 G90", "G0 X0 Y0 Z5.", ""), rest = string.Join(end, "G1 Z-1. F200", "X20.", "M30", "%");
+        string file = Path.Combine(_folder, "O7001.nc");
+        File.WriteAllBytes(file, [.. form.GetPreamble(), .. form.GetBytes(start + rest)]);
+        var (window, _, text) = await Open(file);
+        var editor = Editor(text);
+        Click(window, editor.TextArea);
+        editor.TextArea.Caret.Offset = start.Length;
+        window.KeyTextInput("G0 X5.");
+        window.KeyPress(Key.Enter, RawInputModifiers.None, PhysicalKey.Enter, null);
+        window.KeyPress(Key.S, RawInputModifiers.Control, PhysicalKey.S, null);
+        await Until(() => !text.Unsaved);
+        Assert.Equal([.. form.GetPreamble(), .. form.GetBytes($"{start}G0 X5.{end}{rest}")], File.ReadAllBytes(file));
         window.Close();
     }
 
     [AvaloniaFact]
-    public async Task Stock_is_set_in_its_drop_down()
+    public async Task Window_with_changes_asks_before_it_closes()
     {
-        var (window, view) = await Open("guide-plate.nc");
-        Click(window, Find<Button>(view, "StockButton"));
-        window.KeyTextInput("-70"); // the first field has the keyboard, its number is selected
-        Assert.Equal("-70", Find<TextBox>(view, "FromX").Text);
-        Find<Button>(view, "StockApply").RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
-        await Until(() => view.Program.Stock!.Min.X == -70);
+        string file = Path.Combine(_folder, "plate.nc");
+        File.Copy(Sample("guide-plate.nc"), file);
+        var (window, _, text) = await Open(file);
+        Click(window, Editor(text).TextArea);
+        window.KeyTextInput("(A)");
         window.Close();
+        Dispatcher.UIThread.RunJobs();
+        Assert.True(window.IsVisible);
+        window.KeyPress(Key.Escape, RawInputModifiers.None, PhysicalKey.Escape, null);
+        Dispatcher.UIThread.RunJobs();
+        Assert.True(window.IsVisible && text.Unsaved);
+        window.Close();
+        Dispatcher.UIThread.RunJobs();
+        window.KeyPress(Key.Enter, RawInputModifiers.None, PhysicalKey.Enter, null); // Save has the focus
+        await Until(() => !window.IsVisible);
+        Assert.Contains("(A)", File.ReadAllText(file));
+    }
+
+    [AvaloniaFact]
+    public void Lines_changed_by_the_viewer_are_one_step_to_undo()
+    {
+        const string program = "%\r\nO1\r\nG0 X1.\r\nG0 X2.\r\nM30";
+        var text = new ProgramText();
+        long revision = 0;
+        text.Sent += m => revision = m is DocumentMessage d ? d.Revision : revision;
+        text.Open(null, ProgramFile.Read(Encoding.UTF8.GetBytes(program)));
+        Assert.True(text.Take(new EditMessage("", "1\tO1\r(CUTSIGHT STOCK)\n2\n3\tG0 X3.\n4\n", revision)));
+        Assert.Equal("%\r\nO1\r\n(CUTSIGHT STOCK)\r\nG0 X3.", text.Text);
+        Assert.False(text.Take(new EditMessage("", "0\tX\n", revision - 1))); // made for another text
+        Editor(text).Undo();
+        Assert.Equal(program, text.Text);
     }
 
     [AvaloniaFact]
     public async Task Simulation_steps_with_the_keys()
     {
-        var (window, view) = await Open("guide-plate.nc");
-        Click(window, Find<SceneView>(view, "Scene"));
+        var (window, view, _) = await Open(Sample("guide-plate.nc"));
+        view.ViewHost.Focus();
         window.KeyPress(Key.Right, RawInputModifiers.None, PhysicalKey.ArrowRight, null);
-        double first = view.Time;
+        double first = view.TimeSlider.Value;
         window.KeyPress(Key.Right, RawInputModifiers.None, PhysicalKey.ArrowRight, null);
-        Assert.True(first > 0 && view.Time > first);
+        Assert.True(first > 0 && view.TimeSlider.Value > first);
         window.KeyPress(Key.End, RawInputModifiers.None, PhysicalKey.End, null);
-        Assert.Equal(view.Program.Timeline.TotalSeconds, view.Time);
+        Assert.Equal(view.TimeSlider.Maximum, view.TimeSlider.Value);
         window.KeyPress(Key.Escape, RawInputModifiers.None, PhysicalKey.Escape, null);
-        Assert.Equal(0, view.Time);
+        Assert.Equal(0, view.TimeSlider.Value);
         window.Close();
+    }
+
+    [AvaloniaFact]
+    public async Task Text_goes_along_with_the_simulation()
+    {
+        string file = Path.Combine(_folder, "rows.nc");
+        File.WriteAllText(file, "G21 G90\n(CUTSIGHT T1 D6)\nT1 M6\nG0 X0 Y0 Z5\n" + string.Concat(Enumerable.Range(1, 600).Select(i => $"G1 X{i % 2 * 20} Y{i * 0.1:0.0} F500\n")));
+        var (window, view, text) = await Open(file);
+        var lines = Editor(text).TextArea.TextView;
+        bool Seen(int line) => lines.GetVisualTopByDocumentLine(line) is var top && top >= lines.VerticalOffset && top < lines.VerticalOffset + lines.Bounds.Height;
+        Dispatcher.UIThread.RunJobs();
+        Assert.True(Seen(1) && !Seen(604));
+        view.ViewHost.Focus();
+        window.KeyPress(Key.End, RawInputModifiers.None, PhysicalKey.End, null);
+        Dispatcher.UIThread.RunJobs();
+        Assert.Equal(604, Editor(text).TextArea.Caret.Line);
+        Assert.True(Seen(604));
+        view.TimeSlider.Value = view.TimeSlider.Maximum / 2;
+        Dispatcher.UIThread.RunJobs();
+        Assert.InRange(Editor(text).TextArea.Caret.Line, 250, 350);
+        Assert.True(Seen(Editor(text).TextArea.Caret.Line));
+        window.Close();
+    }
+
+    /// <summary>What was changed on the first step is not lost when the second is changed too, wherever each of them stands.</summary>
+    [AvaloniaTheory]
+    [InlineData("", false)]
+    [InlineData("", true)]
+    [InlineData("(CUTSIGHT STOCK X0 Y0 Z-20 X40 Y30 Z0)\n", false)]
+    [InlineData("(CUTSIGHT STOCK X0 Y0 Z-20 X40 Y30 Z0)\n(CUTSIGHT VISE X W100 D5)\n", false)]
+    [InlineData("(CUTSIGHT STOCK X0 Y0 Z-20 X40 Y30 Z0)\n", true)]
+    public async Task Setup_applies_the_stock_and_the_fixture_together(string comments, bool writes)
+    {
+        string file = Path.Combine(_folder, "setup.nc");
+        File.WriteAllText(file, "%\nO1\n" + comments + "G21 G90 G54\n(CUTSIGHT T1 D6)\nT1 M6\nG0 X5 Y5 Z5\nG1 Z-2 F100\nG1 X35 Y25\nG0 Z5\nM30\n%\n");
+        var (window, view, text) = await Open(file, new() { Temporary = true, Language = "en", WriteInProgram = writes });
+        var page = OpenSetup(view);
+        page.Use(page.Draft!.WithStock(StockSource.Block, new StockBox(new Vec3(-10, 0, -20), new Vec3(70, 30, 0))));
+        page.Show(SetupStep.Fixture);
+        page.Use(page.Draft! with { Vise = SetupDraft.NewVise(page.Draft!.Stock!) with { Width = 125 } });
+        page.GetVisualDescendants().OfType<Button>().Single(b => b.Classes.Contains("accent")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        Assert.Equal(writes || comments.Length > 0, text.Text.Contains("CUTSIGHT STOCK X-10 Y0 Z-20 X70 Y30 Z0"));
+        Assert.Equal(writes || comments.Contains("VISE"), text.Text.Contains("CUTSIGHT VISE"));
+
+        await Until(() => view.StockInUse?.Max.X == 70);
+        page = OpenSetup(view);
+        Assert.Equal((-10, 70), (page.Draft!.Stock!.Min.X, page.Draft.Stock.Max.X));
+        Assert.Equal(125, page.Draft.Vise?.Width);
+        window.Close();
+
+        static SetupPage OpenSetup(ViewerControl view)
+        {
+            view.StockSetupButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Dispatcher.UIThread.RunJobs();
+            return view.GetVisualDescendants().OfType<SetupPage>().Single();
+        }
     }
 
     /// <summary>Every sample opens, runs to its end and closes: mills, lathes, wire.</summary>
@@ -93,26 +291,26 @@ public class WindowTests
     [MemberData(nameof(Samples))]
     public async Task Sample_runs_to_its_end(string name)
     {
-        var (window, view) = await Open(name);
-        Assert.NotEmpty(view.Program.Toolpath.Moves);
-        Click(window, Find<SceneView>(view, "Scene"));
+        var (window, view, _) = await Open(Sample(name));
+        view.ViewHost.Focus();
         window.KeyPress(Key.End, RawInputModifiers.None, PhysicalKey.End, null);
-        Assert.Equal(view.Program.Timeline.TotalSeconds, view.Time);
+        Assert.True(view.TimeSlider.Value > 0);
+        Assert.Equal(view.TimeSlider.Maximum, view.TimeSlider.Value);
         window.Close();
     }
 
-    public static TheoryData<string> Samples => [.. Directory.EnumerateFiles(Folder, "*.nc").Select(f => Path.GetFileName(f)!).Order()];
+    public static TheoryData<string> Samples => [.. Directory.EnumerateFiles(Path.Combine(AppContext.BaseDirectory, "samples"), "*.nc").Select(f => Path.GetFileName(f)!).Order()];
 
-    private static string Folder => Path.Combine(AppContext.BaseDirectory, "samples");
+    private static string Sample(string name) => Path.Combine(AppContext.BaseDirectory, "samples", name);
 
-    private static async Task<(MainWindow Window, MainView View)> Open(string sample)
+    private static async Task<(MainWindow Window, ViewerControl View, ProgramText Text)> Open(string file, ViewerSettings? settings = null)
     {
-        var view = new MainView();
-        var window = new MainWindow(view);
+        var text = new ProgramText();
+        var view = new ViewerControl(file, settings ?? new() { Temporary = true, Language = "en" }, text);
+        var window = new MainWindow(view, text);
         window.Show();
-        view.Start(Path.Combine(Folder, sample), docked: false);
-        await Until(() => view.Program.Path is not null);
-        return (window, view);
+        await Until(() => view.FileTitle.Text == Path.GetFileName(file));
+        return (window, view, text);
     }
 
     private static async Task Until(Func<bool> done)
@@ -126,7 +324,7 @@ public class WindowTests
         Dispatcher.UIThread.RunJobs();
     }
 
-    private static T Find<T>(MainView view, string name) where T : Control => view.FindControl<T>(name) ?? throw new InvalidOperationException(name);
+    private static TextEditor Editor(ProgramText text) => (TextEditor)text.Child!;
 
     private static void Click(MainWindow window, Visual on)
     {

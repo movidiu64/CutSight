@@ -367,7 +367,8 @@ internal sealed partial class ToolpathRenderer : IDisposable
             colours[op.Number] = new Rgb(
                 StockColour.R * 0.45f + c.R * 0.55f, StockColour.G * 0.45f + c.G * 0.55f, StockColour.B * 0.45f + c.B * 0.55f);
         }
-        _operationColours = colours;
+        if (!colours.AsSpan().SequenceEqual(_operationColours))
+            _operationColours = colours;
     }
 
     /// <summary>The colours in use and what they mean, for the legend.</summary>
@@ -411,7 +412,7 @@ internal sealed partial class ToolpathRenderer : IDisposable
 
     public void SetToolpath(Toolpath toolpath, double chordTolerance = 0.005)
     {
-        var bounds = toolpath.Bounds;
+        var (bounds, origin) = (toolpath.Bounds, Origin);
         Origin = bounds.IsEmpty ? Vec3.Zero : bounds.Center;
         UpdatePlane();
         _faceDirty = true;
@@ -433,12 +434,15 @@ internal sealed partial class ToolpathRenderer : IDisposable
         if (!ReferenceEquals(toolpath, _contactsOf))
             (_contacts, _contactsOf) = (NoContacts, null); // they were of another program
         BuildColours(toolpath);
+        var colours = _operationColours;
         BuildOperationColours(toolpath);
-        var stock = _stockMap;
-        SetStock(null);
-        SetStock(stock); // new origin and colours
+        // Its surface is a lot of work: made again only for a new origin or other colours, not after every edit.
+        bool sameSurface = Origin == origin && ReferenceEquals(_operationColours, colours);
+        if (!sameSurface)
+            RefreshStock();
         (_moveOperations, _turnedPath) = toolpath.IsTurning ? (MaterialSimulation.OperationOfMoves(toolpath), toolpath) : ([], null);
-        MakeTurned();
+        if (!sameSurface || _turnedPath is null || Comparison is not null || TurnedComparison is not null)
+            MakeTurned();
         _path.Clear();
         _moveFirstVertex = new int[_drawn.Count + 1];
         var segments = new List<PickSegment>(_drawn.Count * 2);
@@ -1176,6 +1180,21 @@ internal sealed partial class ToolpathRenderer : IDisposable
         return nice * exponent;
     }
 
+    /// <summary>The graphics card has lost all that was sent to it: nothing is taken away there, and the next picture sends it again.</summary>
+    public void Forget()
+    {
+        Graphics.Lost = true;
+        try
+        {
+            Dispose();
+        }
+        finally
+        {
+            Graphics.Lost = false;
+        }
+    }
+
+    /// <summary>Takes everything off the graphics card. A picture asked for after this sends it again.</summary>
     public void Dispose()
     {
         _sectionFace.Dispose();
@@ -1205,6 +1224,10 @@ internal sealed partial class ToolpathRenderer : IDisposable
         _measurePoints.Dispose();
         _contactLines.Dispose();
         _shader?.Dispose();
+        (_shader, _meshShader) = (null, null);
+        _retiredTurned.Clear();
+        _retiredFixtures.Clear();
+        _retiredStock.Clear();
     }
 
     private readonly record struct PickSegment(Vector3 A, Vector3 B, int Move);

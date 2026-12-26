@@ -1,0 +1,356 @@
+<UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:l="using:CutSight.Desktop"
+             x:Class="CutSight.Desktop.ToolCard" Foreground="#F2F2F2" FontSize="13">
+    <UserControl.Resources>
+        <ResourceDictionary>
+            <ControlTheme x:Key="FieldName" TargetType="TextBlock">
+                <Setter Property="FontSize" Value="11" />
+                <Setter Property="Opacity" Value="0.85" />
+                <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+                <Setter Property="Margin" Value="0,0,0,2" />
+            </ControlTheme>
+            <ControlTheme x:Key="Field" TargetType="StackPanel">
+                <Setter Property="Margin" Value="0,0,8,7" />
+                <Setter Property="VerticalAlignment" Value="Bottom" />
+            </ControlTheme>
+            <!-- A kind of tool: its picture over its name. -->
+            <ControlTheme x:Key="ToolType" TargetType="RadioButton">
+                <Setter Property="Margin" Value="0,0,6,6" />
+                <Setter Property="Cursor" Value="Hand" />
+                <Setter Property="Template">
+                    <Setter.Value>
+                        <ControlTemplate TargetType="RadioButton">
+                            <Border x:Name="Tile" CornerRadius="6" Padding="5,6,5,4" MinWidth="62" Background="#14FFFFFF" BorderBrush="Transparent"
+                                    BorderThickness="1">
+                                <StackPanel>
+                                    <Path Data="{Binding Image}" Height="26" Stretch="Uniform" HorizontalAlignment="Center" Stroke="#8CC4FF"
+                                          StrokeThickness="1.1" StrokeJoin="Round" />
+                                    <TextBlock Text="{Binding Name}" Foreground="#F2F2F2" FontSize="11" Margin="0,4,0,0" HorizontalAlignment="Center" />
+                                </StackPanel>
+                            </Border>
+                            </ControlTemplate>
+                    </Setter.Value>
+                </Setter>
+                <Style Selector="^:pointerover /template/ Border#Tile">
+                    <Setter Property="Background" Value="#2AFFFFFF" />
+                </Style>
+                <Style Selector="^:focus-visible /template/ Border#Tile">
+                    <Setter Property="BorderBrush" Value="#8CC4FF" />
+                </Style>
+                <Style Selector="^:checked /template/ Border#Tile">
+                    <Setter Property="Background" Value="#4D3A8EE6" />
+                    <Setter Property="BorderBrush" Value="#6DB8FF" />
+                </Style>
+            </ControlTheme>
+            <ControlTheme x:Key="TipButton" TargetType="RadioButton">
+                <Setter Property="Cursor" Value="Hand" />
+                <Setter Property="Width" Value="22" />
+                <Setter Property="Height" Value="22" />
+                <Setter Property="Template">
+                    <Setter.Value>
+                        <ControlTemplate TargetType="RadioButton">
+                            <Border x:Name="Cell" Margin="1" CornerRadius="4" Background="#14FFFFFF" TextElement.Foreground="#F2F2F2">
+                                <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" TextElement.FontSize="11"
+                                                  Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}"
+                                                  x:Name="PART_ContentPresenter" />
+                            </Border>
+                            </ControlTemplate>
+                    </Setter.Value>
+                </Setter>
+                <Style Selector="^:pointerover /template/ Border#Cell">
+                    <Setter Property="Background" Value="#33FFFFFF" />
+                </Style>
+                <Style Selector="^:checked /template/ Border#Cell">
+                    <Setter Property="Background" Value="#3A8EE6" />
+                </Style>
+            </ControlTheme>
+        </ResourceDictionary>
+    </UserControl.Resources>
+    <DockPanel>
+        <DockPanel DockPanel.Dock="Top" Margin="0,0,0,10">
+            <Border DockPanel.Dock="Left" Theme="{StaticResource SegmentFrame}">
+                <StackPanel Orientation="Horizontal">
+                    <RadioButton x:Name="MillRadio" Theme="{StaticResource Segment}" GroupName="ToolUse" Content="{l:T 'Milling'}" Click="Use_Chosen" />
+                    <RadioButton x:Name="TurnRadio" Theme="{StaticResource Segment}" GroupName="ToolUse" Content="{l:T 'Turning'}" Click="Use_Chosen" />
+                    <RadioButton x:Name="WireRadio" Theme="{StaticResource Segment}" GroupName="ToolUse" Content="{l:T 'Wire EDM'}" Click="Use_Chosen" />
+                </StackPanel>
+            </Border>
+            <!-- Where the program or the viewer has the chosen tool from. -->
+            <TextBlock x:Name="SourceText" FontSize="11" Opacity="0.75" TextWrapping="Wrap" VerticalAlignment="Center" Margin="12,0,0,0" />
+        </DockPanel>
+
+        <!-- What to do with the tool: always at the same place. -->
+        <Border DockPanel.Dock="Bottom" BorderBrush="#26FFFFFF" BorderThickness="0,1,0,0" Margin="0,8,0,0" Padding="0,8,0,0">
+            <StackPanel>
+                <TextBlock x:Name="ErrorText" Foreground="#FF6B6B" FontSize="12" TextWrapping="Wrap" Margin="0,0,0,6" IsVisible="False" />
+                <DockPanel>
+                    <CheckBox x:Name="WriteCheck" DockPanel.Dock="Left" Margin="0,0,14,6" VerticalAlignment="Center"
+                              ToolTip.Tip="{l:T 'Apply puts the values in a CUTSIGHT comment at the top of the program, or changes the one that is there. After that a number can be changed right in the text. Undo in the text takes it back. Off: the values are kept in the viewer, for every program without such a comment.'}">
+                        <TextBlock Text="{l:T 'Write it in the program'}" TextWrapping="Wrap" />
+                    </CheckBox>
+                    <TextBlock x:Name="NoteText" FontSize="11" Opacity="0.75" TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,0,0,6" />
+                </DockPanel>
+                <DockPanel LastChildFill="False">
+                    <Button x:Name="ResetButton" DockPanel.Dock="Left" Click="Reset_Click" Padding="10,3" Margin="0,0,8,0" />
+                    <Button x:Name="DeleteButton" DockPanel.Dock="Left" Content="{l:T 'Delete'}" Click="Delete_Click" Padding="10,3" />
+                    <Button x:Name="UseButton" DockPanel.Dock="Right" Content="{l:T 'Use in the program'}" Classes="accent" Click="Use_Click"
+                            Padding="16,3" />
+                    <ComboBox x:Name="TargetList" DockPanel.Dock="Right" MinWidth="74" Margin="0,0,8,0" SelectionChanged="Target_Changed" />
+                    <TextBlock x:Name="TargetLabel" DockPanel.Dock="Right" Text="{l:T 'as'}" VerticalAlignment="Center" Margin="0,0,6,0" />
+                    <Button DockPanel.Dock="Right" Content="{l:T 'Save to your tools'}" Click="Save_Click" Padding="10,3" Margin="0,0,14,0"
+                            ToolTip.Tip="{l:T 'Kept in CutSight under this name, for other programs'}" />
+                </DockPanel>
+            </StackPanel>
+        </Border>
+
+        <!-- The tools of the program, the saved ones, those to start from. -->
+        <Border DockPanel.Dock="Left" Width="214" Margin="0,0,14,0" BorderBrush="#26FFFFFF" BorderThickness="1" CornerRadius="6">
+            <DockPanel>
+            <Grid DockPanel.Dock="Top" Margin="6,6,6,4">
+                <TextBox x:Name="SearchBox" PlaceholderText="{l:T 'Search for a tool'}" l:Fields.Typed="Search_Changed" KeyDown="Search_KeyDown" />
+            </Grid>
+            <ListBox x:Name="ToolList" Background="Transparent" BorderThickness="0" SelectionChanged="Tool_Chosen"
+                     ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                <!-- All its rows are made: it is short, and it stays where it is when a group closes. -->
+                <ListBox.ItemsPanel>
+                    <ItemsPanelTemplate>
+                        <StackPanel />
+                    </ItemsPanelTemplate>
+                </ListBox.ItemsPanel>
+                <ListBox.ItemContainerTheme>
+                    <ControlTheme TargetType="ListBoxItem" BasedOn="{StaticResource {x:Type ListBoxItem}}">
+                        <Setter Property="Padding" Value="6,3" />
+                        <Setter Property="MinHeight" Value="0" />
+                        <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                        <Setter Property="ToolTip.Tip" Value="{Binding Text}" />
+                        <Setter Property="IsHitTestVisible" Value="{Binding Clickable}" />
+                        <Setter Property="Focusable" Value="{Binding Clickable}" />
+                        <!-- A title opens and closes its group; it is not chosen. -->
+                    </ControlTheme>
+                </ListBox.ItemContainerTheme>
+                <ListBox.ItemTemplate>
+                    <DataTemplate>
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Text="{Binding Chevron}" FontFamily="{StaticResource Icons}" FontSize="8" Opacity="0.7" Width="14"
+                                       VerticalAlignment="Center" IsVisible="{Binding ChevronShown}" />
+                            <Path Data="{Binding Image}" Width="22" Height="24" Margin="0,0,8,0" Stretch="Uniform" Stroke="#8CC4FF"
+                                  StrokeThickness="1" StrokeJoin="Round" IsVisible="{Binding ImageShown}" />
+                            <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                <TextBlock Text="{Binding Name}" FontSize="{Binding NameSize}" Opacity="{Binding NameOpacity}"
+                                           TextTrimming="CharacterEllipsis" />
+                                <TextBlock Text="{Binding Detail}" FontSize="11" Opacity="0.65" TextTrimming="CharacterEllipsis"
+                                           IsVisible="{Binding ImageShown}" />
+                            </StackPanel>
+                        </Grid>
+                    </DataTemplate>
+                </ListBox.ItemTemplate>
+            </ListBox>
+            </DockPanel>
+        </Border>
+
+        <!-- What it looks like. -->
+        <StackPanel DockPanel.Dock="Right" Width="270" Margin="8,0,0,0">
+            <Border Background="#14181F" BorderBrush="#26FFFFFF" BorderThickness="1" CornerRadius="6">
+                <Canvas x:Name="Drawing" Width="268" Height="268" ClipToBounds="True" />
+            </Border>
+            <TextBlock x:Name="ScaleText" FontSize="11" Opacity="0.6" Margin="2,3,0,0" />
+            <DockPanel x:Name="TipPanel" Margin="0,8,0,0">
+                <StackPanel DockPanel.Dock="Right" Margin="8,0,0,0">
+                    <TextBlock x:Name="TipLabel" Theme="{StaticResource FieldName}" Text="{l:T 'Direction of the tip'}"
+                               ToolTip.Tip="{l:T 'As the control counts them, with X up and the chuck on the left'}" />
+                    <UniformGrid x:Name="TipGrid" Rows="3" Columns="3" Width="66" HorizontalAlignment="Left" />
+                </StackPanel>
+                <StackPanel DockPanel.Dock="Left">
+                    <TextBlock x:Name="NoseText" Theme="{StaticResource FieldName}" />
+                    <Border Background="#14181F" CornerRadius="6" Width="66" Height="66" HorizontalAlignment="Left">
+                        <Canvas x:Name="NoseDrawing" Width="66" Height="66" ClipToBounds="True" />
+                    </Border>
+                </StackPanel>
+                <TextBlock />
+            </DockPanel>
+            <TextBlock x:Name="AbilitiesText" FontSize="12" TextWrapping="Wrap" Margin="0,8,0,0" />
+        </StackPanel>
+
+        <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+        <StackPanel Margin="0,0,14,0">
+            <ItemsControl x:Name="TypeList">
+                <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate>
+                        <WrapPanel />
+                    </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                        <RadioButton Theme="{StaticResource ToolType}" GroupName="ToolType" IsChecked="{Binding Chosen, Mode=OneTime}"
+                                     Click="Type_Click" />
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <!-- A shape of its own comes from a model. -->
+            <Border x:Name="ModelPanel" Background="#14FFFFFF" CornerRadius="6" Padding="10,8" Margin="0,2,8,8" IsVisible="False">
+                <StackPanel>
+                    <TextBlock x:Name="ModelText" TextWrapping="Wrap" FontSize="12" Margin="0,0,0,8" />
+                    <TextBlock x:Name="ModelNotes" TextWrapping="Wrap" FontSize="12" Foreground="#FFC46B" Margin="0,0,0,8" />
+                    <WrapPanel x:Name="ModelButtons" Margin="0,0,0,-4">
+                        <Button x:Name="ModelButton" Content="{l:T 'Load a model…'}" Click="Model_Click" Padding="10,3" Margin="0,0,8,4"
+                                ToolTip.Tip="{l:T 'A STEP or an STL file of the tool, with or without its holder. It may lie in any way: the axis is found from its round surfaces'}" />
+                        <Button x:Name="TurnOverButton" Content="{l:T 'Turn it over'}" Click="TurnOver_Click" Padding="10,3" Margin="0,0,0,4"
+                                ToolTip.Tip="{l:T 'The tip is at the other end of the model'}" />
+                    </WrapPanel>
+                </StackPanel>
+            </Border>
+            <HeaderedContentControl x:Name="CuttingHead" Theme="{StaticResource SectionHead}" />
+            <UniformGrid x:Name="CuttingFields" Columns="3" Margin="0,0,-8,0">
+                <StackPanel x:Name="WhereField" Theme="{StaticResource Field}">
+                    <TextBlock x:Name="WhereLabel" Theme="{StaticResource FieldName}" Text="{l:T 'Works'}" />
+                    <ComboBox x:Name="WhereList" HorizontalAlignment="Stretch" MaxDropDownHeight="320" SelectionChanged="Choice_Changed" />
+                </StackPanel>
+                <StackPanel x:Name="ShapeField" Theme="{StaticResource Field}">
+                    <TextBlock x:Name="ShapeLabel" Theme="{StaticResource FieldName}" Text="{l:T 'Shape of the insert'}" />
+                    <ComboBox x:Name="ShapeList" HorizontalAlignment="Stretch" MaxDropDownHeight="320" SelectionChanged="Choice_Changed" />
+                </StackPanel>
+                <StackPanel x:Name="ClearanceField" Theme="{StaticResource Field}">
+                    <TextBlock x:Name="ClearanceLabel" Theme="{StaticResource FieldName}" Text="{l:T 'Relief angle'}" />
+                    <ComboBox x:Name="ClearanceList" HorizontalAlignment="Stretch" MaxDropDownHeight="320" SelectionChanged="Choice_Changed"
+                              ToolTip.Tip="{l:T 'N has none and is turned over: for roughing. B, C and P cut lighter and go into boring bars'}" />
+                </StackPanel>
+                <StackPanel x:Name="SizeField" Theme="{StaticResource Field}">
+                    <TextBlock x:Name="SizeLabel" Theme="{StaticResource FieldName}" Text="{l:T 'Edge length'}" />
+                    <ComboBox x:Name="SizeList" HorizontalAlignment="Stretch" MaxDropDownHeight="320" SelectionChanged="Choice_Changed" />
+                </StackPanel>
+                <StackPanel x:Name="CornerAngleField" Theme="{StaticResource Field}">
+                    <TextBlock x:Name="CornerAngleLabel" Theme="{StaticResource FieldName}" Text="{l:T 'Corner angle °'}" />
+                    <TextBox x:Name="CornerAngleBox" l:Fields.Typed="Number_Changed"
+                             ToolTip.Tip="{l:T 'For an insert without a code: the angle between its two edges'}" />
+                </StackPanel>
+                <StackPanel x:Name="WidthField" Theme="{StaticResource Field}">
+                    <TextBlock x:Name="WidthLabel" Theme="{StaticResource FieldName}" Text="{l:T 'Width'}" />
+                    <TextBox x:Name="WidthBox" l:Fields.Typed="Number_Changed" />
+                </StackPanel>
+                <StackPanel x:Name="DiameterField" Theme="{StaticResource Field}">
+                    <TextBlock x:Name="DiameterLabel" Theme="{StaticResource FieldName}" Text="{l:T 'Diameter'}" />
+                    <TextBox x:Name="DiameterBox" l:Fields.Typed="Number_Changed" />
+                </StackPanel>
+                <StackPanel x:Name="WireField" Theme="{StaticResource Field}">
+                    <TextBlock x:Name="WireLabel" Theme="{StaticResource FieldName}" Text="{l:T 'Wire Ø'}" />
+                    <ComboBox x:Name="WireBox" HorizontalAlignment="Stretch" IsEditable="True" IsTextSearchEnabled="False" MaxDropDownHeight="320"
+                              l:Fields.Typed="Number_Changed" />
+                </StackPanel>
+                <StackPanel x:Name="GapField" Theme="{StaticResource Field}">
+                    <TextBlock x:Name="GapLabel" Theme="{StaticResource FieldName}" Text="{l:T 'Spark gap, each side'}" />
+                    <TextBox x:Name="GapBox" l:Fields.Typed="Number_Changed"
+                             ToolTip.Tip="{l:T 'What the spark takes beside the wire: the cut is wider by it on each side'}" />
+                </StackPanel>
+                <StackPanel x:Name="CornerField" Theme="{StaticResource Field}">
+                    <TextBlock x:Name="CornerLabel" Theme="{StaticResource FieldName}" Text="{l:T 'Corner radius'}" />
+                    <TextBox x:Name="CornerBox" l:Fields.Typed="Number_Changed" />
+                </StackPanel>
+                <StackPanel x:Name="PointField" Theme="{StaticResource Field}">
+                    <TextBlock x:Name="PointLabel" Theme="{StaticResource FieldName}" Text="{l:T 'Point angle °'}" />
+                    <TextBox x:Name="PointBox" l:Fields.Typed="Number_Changed" ToolTip.Tip="{l:T '118 for a twist drill, 90 for a spot drill'}" />
+                </StackPanel>
+                <StackPanel x:Name="ThreadField" Theme="{StaticResource Field}">
+                    <TextBlock x:Name="ThreadLabel" Theme="{StaticResource FieldName}" Text="{l:T 'Thread angle °'}" />
+                    <ComboBox x:Name="ThreadBox" HorizontalAlignment="Stretch" IsEditable="True" IsTextSearchEnabled="False" MaxDropDownHeight="320"
+                              l:Fields.Typed="Number_Changed" />
+                </StackPanel>
+                <StackPanel x:Name="NoseField" Theme="{StaticResource Field}">
+                    <TextBlock x:Name="NoseLabel" Theme="{StaticResource FieldName}" Text="{l:T 'Nose radius'}" />
+                    <ComboBox x:Name="NoseBox" HorizontalAlignment="Stretch" IsEditable="True" IsTextSearchEnabled="False" MaxDropDownHeight="320"
+                              l:Fields.Typed="Number_Changed" />
+                </StackPanel>
+                <StackPanel x:Name="FluteField" Theme="{StaticResource Field}">
+                    <TextBlock x:Name="FluteLabel" Theme="{StaticResource FieldName}" Text="{l:T 'Flute length'}" />
+                    <TextBox x:Name="FluteBox" l:Fields.Typed="Number_Changed"
+                             ToolTip.Tip="{l:T '0 = 2.5 × diameter; for a drill the usual length of its size (DIN 338 / 345)'}" />
+                </StackPanel>
+            </UniformGrid>
+            <HeaderedContentControl x:Name="HoldingHead" Theme="{StaticResource SectionHead}" Header="{l:T 'Tool holder'}" />
+            <UniformGrid x:Name="HoldingFields" Columns="3" Margin="0,0,-8,0">
+                <StackPanel x:Name="StyleField" Theme="{StaticResource Field}">
+                    <TextBlock x:Name="StyleLabel" Theme="{StaticResource FieldName}" Text="{l:T 'Holder'}" />
+                    <ComboBox x:Name="StyleList" HorizontalAlignment="Stretch" MaxDropDownHeight="320" SelectionChanged="Choice_Changed"
+                              ToolTip.Tip="{l:T 'The letter of the style in the code of the holder, and the angle that it gives the edge (ISO 5608). Only those in which this insert can cut'}" />
+                </StackPanel>
+                <StackPanel x:Name="HandField" Theme="{StaticResource Field}">
+                    <TextBlock x:Name="HandLabel" Theme="{StaticResource FieldName}" Text="{l:T 'Hand'}" />
+                    <ComboBox x:Name="HandList" HorizontalAlignment="Stretch" MaxDropDownHeight="320" SelectionChanged="Choice_Changed" />
+                </StackPanel>
+                <StackPanel x:Name="StandsField" Theme="{StaticResource Field}">
+                    <TextBlock x:Name="StandsLabel" Theme="{StaticResource FieldName}" Text="{l:T 'Driven, stands along'}" />
+                    <ComboBox x:Name="StandsList" HorizontalAlignment="Stretch" MaxDropDownHeight="320" SelectionChanged="Stands_Changed"
+                              ToolTip.Tip="{l:T 'For a driven tool: along X it works from the side of the part, along Z on its face. Not given: as the program shows it, by the plane, the cycle or the first cut. A drill on the axis needs nothing here'}" />
+                </StackPanel>
+                <StackPanel x:Name="ShankField" Theme="{StaticResource Field}">
+                    <TextBlock x:Name="ShankLabel" Theme="{StaticResource FieldName}" Text="{l:T 'Shank'}" />
+                    <ComboBox x:Name="ShankBox" HorizontalAlignment="Stretch" IsEditable="True" IsTextSearchEnabled="False" MaxDropDownHeight="320"
+                              l:Fields.Typed="Number_Changed" />
+                </StackPanel>
+                <StackPanel x:Name="StickOutField" Theme="{StaticResource Field}">
+                    <TextBlock x:Name="StickOutLabel" Theme="{StaticResource FieldName}" Text="{l:T 'Stick-out'}" />
+                    <TextBox x:Name="StickOutBox" l:Fields.Typed="Number_Changed" />
+                </StackPanel>
+                <StackPanel x:Name="ApproachField" Theme="{StaticResource Field}">
+                    <TextBlock x:Name="ApproachLabel" Theme="{StaticResource FieldName}" Text="{l:T 'Angle of the edge °'}" />
+                    <TextBox x:Name="ApproachBox" l:Fields.Typed="Number_Changed"
+                             ToolTip.Tip="{l:T 'Empty: that of the holder. Otherwise the angle between the main edge and the feed, from the catalogue of the holder (KR)'}" />
+                </StackPanel>
+                <StackPanel x:Name="HeadOffsetField" Theme="{StaticResource Field}">
+                    <TextBlock x:Name="HeadOffsetLabel" Theme="{StaticResource FieldName}" Text="{l:T 'Tip to the side (WF)'}" />
+                    <TextBox x:Name="HeadOffsetBox" l:Fields.Typed="Number_Changed"
+                             ToolTip.Tip="{l:T 'From the tip to the far side of the shank, or to the middle of a boring bar: f or WF in the catalogue. Empty: as usual for its size'}" />
+                </StackPanel>
+                <StackPanel x:Name="HeadLengthField" Theme="{StaticResource Field}">
+                    <TextBlock x:Name="HeadLengthLabel" Theme="{StaticResource FieldName}" Text="{l:T 'Length of the head (LH)'}" />
+                    <TextBox x:Name="HeadLengthBox" l:Fields.Typed="Number_Changed"
+                             ToolTip.Tip="{l:T 'From the tip to where the full shank begins: LH or l3 in the catalogue. Empty: as usual'}" />
+                </StackPanel>
+            </UniformGrid>
+            <!-- What holds a mill or a drill: by its name, or drawn from steps. -->
+            <StackPanel x:Name="HolderField" Margin="0,2,0,0">
+                <Grid Margin="0,0,-8,0">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="1.15*" />
+                        <ColumnDefinition Width="1.35*" />
+                        <ColumnDefinition Width="0.9*" />
+                        <ColumnDefinition Width="0.9*" />
+                    </Grid.ColumnDefinitions>
+                    <StackPanel Theme="{StaticResource Field}">
+                        <TextBlock Theme="{StaticResource FieldName}" Text="{l:T 'Spindle taper'}" />
+                        <ComboBox x:Name="TaperList" HorizontalAlignment="Stretch" MaxDropDownHeight="320" SelectionChanged="Holder_Changed"
+                                  ToolTip.Tip="{l:T 'The taper that goes into the spindle. Not given: a collet chuck sized after the tool. Own steps: a holder that you write with its diameters and lengths'}" />
+                    </StackPanel>
+                    <StackPanel x:Name="KindField" Grid.Column="1" Theme="{StaticResource Field}">
+                        <TextBlock Theme="{StaticResource FieldName}" Text="{l:T 'It holds with'}" />
+                        <ComboBox x:Name="KindList" HorizontalAlignment="Stretch" MaxDropDownHeight="320" SelectionChanged="Holder_Changed" />
+                    </StackPanel>
+                    <StackPanel x:Name="HolderSizeField" Grid.Column="2" Theme="{StaticResource Field}">
+                        <TextBlock Theme="{StaticResource FieldName}" Text="{l:T 'Size'}" />
+                        <ComboBox x:Name="HolderSizeList" HorizontalAlignment="Stretch" MaxDropDownHeight="320" SelectionChanged="Holder_Changed"
+                                  ToolTip.Tip="{l:T 'Of the ER collet, of the shank that goes in, or of the spigot of an arbor'}" />
+                    </StackPanel>
+                    <StackPanel x:Name="GaugeField" Grid.Column="3" Theme="{StaticResource Field}">
+                        <TextBlock Theme="{StaticResource FieldName}" Text="{l:T 'Length (A)'}" />
+                        <TextBox x:Name="GaugeBox" l:Fields.Typed="Number_Changed"
+                                 ToolTip.Tip="{l:T 'From the nose of the spindle to the end of the holder: A in the catalogues'}" />
+                    </StackPanel>
+                </Grid>
+                <StackPanel x:Name="StepsField" Margin="0,0,0,7">
+                    <TextBlock Theme="{StaticResource FieldName}" Text="{l:T 'Diameter and length of each step, from the tool up'}" />
+                    <TextBox x:Name="HolderBox" l:Fields.Typed="Number_Changed" FontFamily="{StaticResource Mono}"
+                             ToolTip.Tip="{l:T 'E.g. D32 L50 D50 L30. A cone has two diameters, the lower one first: D32/50 L30'}" />
+                </StackPanel>
+            </StackPanel>
+            <HeaderedContentControl Theme="{StaticResource SectionHead}" Header="{l:T 'In one line, as in the program'}" />
+            <TextBox x:Name="CodeBox"
+                     ToolTip.Tip="{l:T 'A code or words can be typed or pasted here too: DNMG150608 DDJNR2525M15, GROOVE W3, D10 R1'}"
+                     FontFamily="{StaticResource Mono}" l:Fields.Typed="Code_Changed" />
+            <TextBlock Theme="{StaticResource FieldName}" Text="{l:T 'Name, to keep it under Your tools'}" Margin="0,9,0,2" />
+            <TextBox x:Name="NameBox" KeyDown="Name_KeyDown" ToolTip.Tip="{l:T 'Empty: the line above is its name'}" />
+        </StackPanel>
+        </ScrollViewer>
+    </DockPanel>
+</UserControl>

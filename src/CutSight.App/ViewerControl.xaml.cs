@@ -784,6 +784,8 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
     /// <summary>The last finished run of the stock, for the next one after an edit to start part of the way in.</summary>
     private StockRun? _lastStockRun;
 
+    private readonly StockRuns _stockRuns = new();
+
     /// <summary>The playback simulation before the last edit, until the next one is made from it.</summary>
     private MaterialSimulation? _previousMaterial;
 
@@ -795,11 +797,13 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
         try
         {
             // After an edit only the moves from the first change on are cut again (from a state saved before it).
-            var previous = _lastStockRun;
+            string file = _path is null ? "" : ControlChoice.Key(_path);
+            var previous = _stockRuns.For(file) ?? _lastStockRun;
             var run = await Task.Run(() => MaterialSimulation.Run(toolpath, stock, cells, cancel.Token, previous));
             if (cancel.IsCancellationRequested || !ReferenceEquals(toolpath, _toolpath))
                 return;
             _lastStockRun = run;
+            _stockRuns.Keep(file, run);
             var (map, collisions) = (run.Result, run.Collisions);
             _finalStock = map;
             bool estimated = StockIsEstimated(toolpath);
@@ -883,14 +887,8 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
         }
         else if (_simActive && _timeline.MoveCount > 0)
         {
-            if (_material is null)
-            {
-                _material = new MaterialSimulation(_toolpath, _stock, StockCells, _previousMaterial);
-                _previousMaterial = null;
-            }
-            var position = _timeline.Locate(_simTime);
-            _material.AdvanceTo(position.MoveIndex, position.Fraction, position.Swing);
-            shown = _material.Current;
+            CutTo(_simTime, _stock);
+            shown = _material!.Current;
         }
         else
         {
@@ -1524,6 +1522,7 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
         if (_playing)
             return;
         _playing = true;
+        StartPace();
         PlayButton.Content = "\uE769";
         _clock.Restart();
         _lastFrame = TimeSpan.Zero;
@@ -1570,7 +1569,7 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
         var now = _clock.Elapsed;
         double dt = Math.Min((now - _lastFrame).TotalSeconds, 0.1);
         _lastFrame = now;
-        _simTime += dt * _speed;
+        _simTime = AsFarAsCut(_simTime, _simTime + dt * Pace);
         if (_simTime >= _timeline.TotalSeconds)
         {
             _simTime = _timeline.TotalSeconds;

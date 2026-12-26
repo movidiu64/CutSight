@@ -11,18 +11,18 @@ public readonly record struct Layer(float Low, float High, byte LowBy, byte High
 /// </summary>
 public sealed partial class Heightmap
 {
-    /// <summary>Layers of the columns that are not simply solid from the bottom to their height. The arrays are never changed, so copies share them.</summary>
-    private Layer[]?[]? _layers;
+    /// <summary>Layers of the columns that are not simply solid from the bottom to their height.</summary>
+    private LayerGrid? _layers;
 
     /// <summary>Whether a tilted tool has cut the stock: then <see cref="LayersOf"/> tells what is in each column.</summary>
     public bool HasLayers => _layers is not null;
 
     /// <summary>The material of a column, from the bottom up; returns how many layers there are (none: nothing left).</summary>
-    public int LayersOf(int i, int j, out Layer first, out Layer[]? all)
+    public int LayersOf(int i, int j, out Layer first, out ReadOnlySpan<Layer> all)
     {
         int c = j * Nx + i;
-        all = _layers?[c];
-        if (all is not null)
+        all = Listed(c);
+        if (!all.IsEmpty)
         {
             first = all[0];
             return all.Length;
@@ -32,20 +32,23 @@ public sealed partial class Heightmap
         return (_outside is null || !_outside[c]) && _height[c] > low + Thinnest ? 1 : 0;
     }
 
+    /// <summary>The list of a column that has one, else nothing.</summary>
+    private ReadOnlySpan<Layer> Listed(int c) => _layers is null ? default : _layers[c];
+
     private byte WireBy(int c) => _wireBy is null ? (byte)0 : _wireBy[c];
 
     /// <summary>Whether every column is solid from the bottom to its height: no holes from the side, pieces taken out or leaning kerfs.</summary>
     internal bool IsPlain => _layers is null && _floor is null && _gapLow is null && _outside is null;
 
     /// <summary>Whether a column has holes or gaps between its material.</summary>
-    internal bool HasSeveralLayers(int i, int j) => _layers?[j * Nx + i] is { Length: > 1 } || Gap(i, j) is not null;
+    internal bool HasSeveralLayers(int i, int j) => Listed(j * Nx + i).Length > 1 || Gap(i, j) is not null;
 
     /// <summary>The material of a column from the bottom up, with a leaning wire's kerf left out.</summary>
     /// <param name="buffer">Room for two layers, used when the column has no list of its own.</param>
     internal ReadOnlySpan<Layer> Solid(int i, int j, Span<Layer> buffer)
     {
         int n = LayersOf(i, j, out var layer, out var all);
-        if (all is not null)
+        if (!all.IsEmpty)
             return all;
         if (n == 0)
             return [];
@@ -63,17 +66,18 @@ public sealed partial class Heightmap
     /// <summary>A round bar along X, with its hole: each column has material between the lower and the upper side of the circle.</summary>
     private void LayBar(StockBox bar)
     {
-        _layers = new Layer[]?[_height.Length];
+        _layers = new LayerGrid(Nx, Ny);
         double outside = bar.Diameter / 2, inside = bar.Bore / 2;
         for (int j = 0; j < Ny; j++)
         {
             double y = CellY(j) - bar.CentreY;
             float High(double radius) => (float)Math.Sqrt(Math.Max(0, radius * radius - y * y));
             float half = Math.Max(High(outside), 2 * Thinnest), hole = High(inside), middle = (float)bar.CentreZ;
-            Layer[] column = hole > 0
+            ReadOnlySpan<Layer> column = hole > 0
                 ? [new Layer(middle - half, middle - hole, 0, 0), new Layer(middle + hole, middle + half, 0, 0)]
                 : [new Layer(middle - half, middle + half, 0, 0)];
-            Array.Fill(_layers, column, j * Nx, Nx); // one for the row: the arrays are never changed
+            for (int i = 0; i < Nx; i++)
+                _layers.Set(j * Nx + i, column);
             Array.Fill(_height, middle + half, j * Nx, Nx);
         }
     }
@@ -91,58 +95,34 @@ public sealed partial class Heightmap
         to = float.NegativeInfinity;
         if (high <= low || (_outside is not null && _outside[c]))
             return false;
-        var layers = _layers![c];
-        var plain = new Layer((float)Bottom, _height[c], 0, _cutBy[c]);
-        int n = layers?.Length ?? 1;
-        Layer At(int k) => layers is null ? plain : layers[k];
+        Span<Layer> solid = [new Layer((float)Bottom, _height[c], 0, _cutBy[c])];
+        scoped var layers = _layers![c];
+        if (layers.IsEmpty)
+            layers = solid;
+        // Each layer is left as it is, cut shorter at one end, or in two.
+        Span<Layer> left = layers.Length < 16 ? stackalloc Layer[2 * layers.Length] : new Layer[2 * layers.Length];
         int kept = 0;
-        for (int k = 0; k < n; k++)
+        foreach (var layer in layers)
         {
-            var layer = At(k);
             float a = Math.Max(layer.Low, low), b = Math.Min(layer.High, high);
             if (b <= a)
             {
-                kept++;
+                left[kept++] = layer;
                 continue;
             }
             from = Math.Min(from, a);
             to = Math.Max(to, b);
-            if (a > layer.Low + Thinnest) kept++;
-            if (b < layer.High - Thinnest) kept++;
+            if (a > layer.Low + Thinnest) left[kept++] = layer with { High = a, HighBy = operation };
+            if (b < layer.High - Thinnest) left[kept++] = layer with { Low = b, LowBy = operation };
         }
         if (to <= from)
             return false;
 
-        if (kept == 0)
-        {
-            _height[c] = (float)Bottom;
-            _cutBy[c] = operation;
-            _layers[c] = null;
-            return true;
-        }
-        var left = kept == 1 ? null : new Layer[kept];
-        var last = default(Layer);
-        int at = 0;
-        for (int k = 0; k < n; k++)
-        {
-            var layer = At(k);
-            float a = Math.Max(layer.Low, low), b = Math.Min(layer.High, high);
-            if (b <= a)
-            {
-                Add(layer);
-                continue;
-            }
-            if (a > layer.Low + Thinnest) Add(layer with { High = a, HighBy = operation });
-            if (b < layer.High - Thinnest) Add(layer with { Low = b, LowBy = operation });
-        }
-        void Add(Layer layer)
-        {
-            last = layer;
-            if (left is not null) left[at++] = layer;
-        }
+        var last = kept == 0 ? new Layer((float)Bottom, (float)Bottom, 0, operation) : left[kept - 1];
         _height[c] = last.High;
         _cutBy[c] = last.HighBy;
-        _layers[c] = left ?? (last.Low > (float)Bottom ? [last] : null);
+        // A column that is solid from the bottom up needs no list.
+        _layers.Set(c, kept == 0 || kept == 1 && last.Low <= (float)Bottom ? default : left[..kept]);
         return true;
     }
 
@@ -203,7 +183,7 @@ public sealed partial class Heightmap
         int n = map.LayersOf(c % map.Nx, c / map.Nx, out var layer, out var all);
         for (int k = 0; k < n; k++)
         {
-            if (all is not null) layer = all[k];
+            if (!all.IsEmpty) layer = all[k];
             double a = Math.Max(low, layer.Low), b = Math.Min(high, layer.High);
             if (b > a)
                 row.Holder = Math.Max(row.Holder, Math.Max(sweep.Along(x, y, a), sweep.Along(x, y, b)) - sweep.Level);
@@ -213,7 +193,7 @@ public sealed partial class Heightmap
 
     private CutResult Remove(TiltedSweep sweep, double fluteLength, byte operation)
     {
-        _layers ??= new Layer[]?[_height.Length];
+        _layers ??= new LayerGrid(Nx, Ny);
         return Sweep(sweep, static (Heightmap map, int c, double x, double y, in TiltedSweep sweep, double fluteLength, byte operation, RowCut row) =>
         {
             if (!sweep.Reach(x, y, map.Bottom, map._height[c], out double low, out double high)
@@ -298,23 +278,12 @@ public sealed partial class Heightmap
         }
 
         var result = default(CutResult);
-        int ci0 = int.MaxValue, cj0 = int.MaxValue, ci1 = -1, cj1 = -1;
         for (int at = 0; at < rows.Length; at++)
         {
             var row = rows[at];
             result = result.Max(new CutResult(row.Deepest, row.Shank, row.Holder));
-            if (row.Last < 0)
-                continue;
-            ci0 = Math.Min(ci0, row.First);
-            ci1 = Math.Max(ci1, row.Last);
-            cj0 = Math.Min(cj0, j0 + at);
-            cj1 = j0 + at;
-        }
-        if (ci1 >= 0)
-        {
-            Dirty = Dirty is { } d
-                ? (Math.Min(d.I0, ci0), Math.Min(d.J0, cj0), Math.Max(d.I1, ci1), Math.Max(d.J1, cj1))
-                : (ci0, cj0, ci1, cj1);
+            if (row.Last >= 0)
+                MarkDirty(row.First, row.Last, j0 + at);
         }
         return result;
     }

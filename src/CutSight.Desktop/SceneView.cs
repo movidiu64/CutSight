@@ -1,166 +1,84 @@
-using System.Diagnostics;
-using Avalonia;
-using Avalonia.Controls;
-using Avalonia.Input;
 using Avalonia.OpenGL;
 using Avalonia.OpenGL.Controls;
 using Avalonia.Rendering;
-using CutSight.App.Rendering;
-using CutSight.Core.Toolpaths;
 using OpenTK.Graphics.OpenGL4;
-using Vector3 = OpenTK.Mathematics.Vector3;
 
 namespace CutSight.Desktop;
 
-/// <summary>
-/// The 3D view: the same drawing as in the WPF viewer (its folder Rendering), in the OpenGL of Avalonia. What is shown is kept here
-/// too, because the drawing is made anew when the graphics card loses it.
-/// </summary>
-internal sealed class SceneView : OpenGlControlBase, ICustomHitTest
+/// <summary>The place of the 3D view, in the OpenGL of Avalonia. What is drawn there, and the mouse on it, belong to the <see cref="ViewerControl"/>.</summary>
+public sealed class SceneView : OpenGlControlBase, ICustomHitTest
 {
-    private readonly OrbitCamera _camera = new();
-    private ToolpathRenderer _renderer = new();
-    private LoadedProgram _program = LoadedProgram.Empty;
-    private CutStock? _stock;
-    private TimelinePosition? _tool;
-    private int _line = -1, _lastLine = -1;
-    private bool _fit = true, _moved, _lost; // _moved: turned or shifted by hand since the last fit
-    private Point _down, _last;
-    private bool _dragged;
-    private PointerUpdateKind _button = PointerUpdateKind.Other;
-
-    public SceneView() => (Focusable, ClipToBounds) = (true, true);
-
     /// <summary>The OpenGL this is drawn with, or null until it is known; empty when there is none.</summary>
     public string? Graphics { get; private set; }
 
-    /// <summary>How long the last picture took, in milliseconds.</summary>
-    public double PictureTime { get; private set; }
-
     public event Action? GraphicsKnown;
 
-    /// <summary>A click on a line of the path: the index of its move among those drawn, and its line in the program.</summary>
-    public event Action<int, int>? LinePicked;
+    /// <summary>This OpenGL ends: what is on the graphics card has to be taken off (false), or is gone already (true). Another one may follow.</summary>
+    public event Action<bool>? GraphicsEnds;
+
+    /// <summary>The next picture is about to be drawn: the time to place what lies over it, so that the window shows both together.</summary>
+    public event Action? Preparing;
+
+    public event Action? Drawing;
+
+    private bool _asked;
+
+    // Drawn here first, and copied into the picture of Avalonia when complete: see OnOpenGlRender.
+    private int _framebuffer, _colour, _depth;
+    private PixelSize _size;
 
     /// <summary>Only drawings of its own are hit by the mouse in Avalonia, and what OpenGL draws is none.</summary>
     public bool HitTest(Point point) => new Rect(Bounds.Size).Contains(point);
 
-    // ---------------------------------------------------------------- what is shown
-
-    public void Show(LoadedProgram program, bool fit)
+    /// <summary>
+    /// Asks for a new picture; many times before the next one are as good as once. Avalonia draws OpenGL after it has laid out and drawn the
+    /// controls: what is changed on them there is seen one picture later, or never while the view keeps turning. So they have their turn before.
+    /// </summary>
+    public void Draw()
     {
-        _program = program;
-        (_stock, _tool) = (null, null);
-        _renderer.ClearSimulation();
-        _renderer.SetToolpath(program.Toolpath);
-        ShowStock();
-        if (_camera.Lathe != program.Toolpath.IsTurning)
+        if (_asked || TopLevel.GetTopLevel(this) is not { } window)
+            return; // without a window: when it gets one
+        _asked = true;
+        window.RequestAnimationFrame(_ =>
         {
-            _camera.Lathe = program.Toolpath.IsTurning;
-            _camera.SetView(_camera.Lathe ? StandardView.Front : StandardView.Isometric);
-        }
-        if (fit)
-            Fit();
-        RequestNextFrameRendering();
+            _asked = false;
+            Preparing?.Invoke();
+            RequestNextFrameRendering();
+        });
     }
 
-    public void Show(CutStock? stock)
+    protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
     {
-        _stock = stock;
-        ShowStock();
-        RequestNextFrameRendering();
+        base.OnAttachedToVisualTree(e);
+        _asked = false; // a window that is gone does not answer any more
+        Draw();
     }
 
-    /// <summary>The tool at a moment of the program; null: the whole path, without a tool.</summary>
-    public void Show(TimelinePosition? tool)
+    protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {
-        _tool = tool;
-        ShowTool();
-        RequestNextFrameRendering();
+        base.OnPropertyChanged(change);
+        if (change.Property == BoundsProperty)
+            Draw();
     }
-
-    public void Highlight(int line, int last = -1)
-    {
-        (_line, _lastLine) = (line, last);
-        _renderer.SetHighlight(_program.Toolpath, line, last: last);
-        RequestNextFrameRendering();
-    }
-
-    public ColourMode Colouring
-    {
-        get => _renderer.Colouring;
-        set
-        {
-            _renderer.Colouring = value;
-            _renderer.SetToolpath(_program.Toolpath);
-            ShowTool();
-            Highlight(_line, _lastLine);
-        }
-    }
-
-    public Rgb ToolColour(int tool) => _renderer.ToolColour(tool);
-
-    public void Fit()
-    {
-        (_fit, _moved) = (true, false);
-        RequestNextFrameRendering();
-    }
-
-    /// <summary>Until it is moved by hand, the part keeps filling the view when that gets another size, such as in a panel made wider.</summary>
-    protected override void OnSizeChanged(SizeChangedEventArgs e)
-    {
-        base.OnSizeChanged(e);
-        _fit |= !_moved;
-    }
-
-    public void Turn(StandardView view)
-    {
-        _camera.SetView(view);
-        Fit();
-    }
-
-    private void ShowStock()
-    {
-        _renderer.SetStock(_stock?.Milled);
-        _renderer.SetTurned(_stock?.Turned, cutAway: true);
-        _renderer.Rest = _stock?.Rest;
-    }
-
-    private void ShowTool()
-    {
-        if (_tool is { } tool)
-            _renderer.SetSimulation(_program.Toolpath, tool);
-        else
-            _renderer.ClearSimulation();
-    }
-
-    // ---------------------------------------------------------------- drawing
 
     protected override void OnOpenGlInit(GlInterface gl)
     {
         GL.LoadBindings(new Bindings(gl));
         Graphics = $"OpenGL {GL.GetString(StringName.Version)}, {GL.GetString(StringName.Renderer)}";
-        if (_lost)
-        {
-            // Nothing of the old drawing is on the graphics card any more.
-            var mode = _renderer.Colouring;
-            _renderer = new ToolpathRenderer { Colouring = mode };
-            _renderer.SetToolpath(_program.Toolpath);
-            ShowStock();
-            ShowTool();
-            _renderer.SetHighlight(_program.Toolpath, _line, last: _lastLine);
-            _lost = false;
-        }
         GraphicsKnown?.Invoke();
     }
 
     protected override void OnOpenGlDeinit(GlInterface gl)
     {
-        _renderer.Dispose();
-        _lost = true;
+        GraphicsEnds?.Invoke(false);
+        DropPicture();
     }
 
-    protected override void OnOpenGlLost() => _lost = true;
+    protected override void OnOpenGlLost()
+    {
+        GraphicsEnds?.Invoke(true);
+        (_framebuffer, _colour, _depth, _size) = (0, 0, 0, default);
+    }
 
     /// <summary>Called when the window has had time to start and there is still no OpenGL.</summary>
     public void GiveUpWithoutGraphics()
@@ -171,90 +89,57 @@ internal sealed class SceneView : OpenGlControlBase, ICustomHitTest
         GraphicsKnown?.Invoke();
     }
 
+    /// <summary>
+    /// The window takes the picture with an OpenGL context of its own, and nothing makes that wait for this one: it may take a picture that the
+    /// graphics card has not finished, or that is being drawn over already. So the picture is drawn aside, copied in one piece, and
+    /// given away only when the card is done with it.
+    /// </summary>
     protected override void OnOpenGlRender(GlInterface gl, int framebuffer)
     {
-        long before = Stopwatch.GetTimestamp();
         double scale = TopLevel.GetTopLevel(this)?.RenderScaling ?? 1;
-        int width = Math.Max(1, (int)(Bounds.Width * scale)), height = Math.Max(1, (int)(Bounds.Height * scale));
-        float aspect = (float)width / height;
-        if (_fit)
-        {
-            _fit = false;
-            var (min, max) = _renderer.LocalBounds;
-            if (_program.Stock is { } stock)
-                (min, max) = (Vector3.ComponentMin(min, _renderer.ToLocal(stock.Min)), Vector3.ComponentMax(max, _renderer.ToLocal(stock.Max)));
-            _camera.Fit(min, max, aspect);
-        }
+        var size = new PixelSize(Math.Max(1, (int)(Bounds.Width * scale)), Math.Max(1, (int)(Bounds.Height * scale)));
+        MakePicture(size);
+        GL.BindFramebuffer(FramebufferTarget.Framebuffer, _framebuffer);
+        GL.Viewport(0, 0, size.Width, size.Height);
+        Drawing?.Invoke();
+        GL.BindFramebuffer(FramebufferTarget.ReadFramebuffer, _framebuffer);
+        GL.BindFramebuffer(FramebufferTarget.DrawFramebuffer, framebuffer);
+        GL.BlitFramebuffer(0, 0, size.Width, size.Height, 0, 0, size.Width, size.Height, ClearBufferMask.ColorBufferBit, BlitFramebufferFilter.Nearest);
         GL.BindFramebuffer(FramebufferTarget.Framebuffer, framebuffer);
-        GL.Viewport(0, 0, width, height);
-        _renderer.Render(_camera.ViewProjection(aspect), _camera.ViewHeight, -_camera.Forward);
-        PictureTime = Stopwatch.GetElapsedTime(before).TotalMilliseconds;
+        GL.Finish();
+    }
+
+    private void MakePicture(PixelSize size)
+    {
+        if (_framebuffer != 0 && size == _size)
+            return;
+        DropPicture();
+        _size = size;
+        _framebuffer = GL.GenFramebuffer();
+        GL.BindFramebuffer(FramebufferTarget.Framebuffer, _framebuffer);
+        _colour = GL.GenRenderbuffer();
+        GL.BindRenderbuffer(RenderbufferTarget.Renderbuffer, _colour);
+        GL.RenderbufferStorage(RenderbufferTarget.Renderbuffer, RenderbufferStorage.Rgba8, size.Width, size.Height);
+        GL.FramebufferRenderbuffer(FramebufferTarget.Framebuffer, FramebufferAttachment.ColorAttachment0, RenderbufferTarget.Renderbuffer, _colour);
+        _depth = GL.GenRenderbuffer();
+        GL.BindRenderbuffer(RenderbufferTarget.Renderbuffer, _depth);
+        GL.RenderbufferStorage(RenderbufferTarget.Renderbuffer, RenderbufferStorage.DepthComponent24, size.Width, size.Height);
+        GL.FramebufferRenderbuffer(FramebufferTarget.Framebuffer, FramebufferAttachment.DepthAttachment, RenderbufferTarget.Renderbuffer, _depth);
+        GL.BindRenderbuffer(RenderbufferTarget.Renderbuffer, 0);
+    }
+
+    private void DropPicture()
+    {
+        if (_framebuffer == 0)
+            return;
+        GL.DeleteFramebuffer(_framebuffer);
+        GL.DeleteRenderbuffer(_colour);
+        GL.DeleteRenderbuffer(_depth);
+        (_framebuffer, _colour, _depth, _size) = (0, 0, 0, default);
     }
 
     private sealed class Bindings(GlInterface gl) : OpenTK.IBindingsContext
     {
         public nint GetProcAddress(string name) => gl.GetProcAddress(name);
-    }
-
-    // ---------------------------------------------------------------- mouse
-
-    protected override void OnPointerPressed(PointerPressedEventArgs e)
-    {
-        base.OnPointerPressed(e);
-        Focus();
-        if (_button != PointerUpdateKind.Other)
-            return;
-        _down = _last = e.GetPosition(this);
-        _button = e.GetCurrentPoint(this).Properties.PointerUpdateKind;
-        _dragged = false;
-        e.Handled = true;
-    }
-
-    protected override void OnPointerMoved(PointerEventArgs e)
-    {
-        base.OnPointerMoved(e);
-        if (_button == PointerUpdateKind.Other)
-            return;
-        var at = e.GetPosition(this);
-        var by = at - _last;
-        _last = at;
-        _dragged |= Math.Abs(at.X - _down.X) + Math.Abs(at.Y - _down.Y) > 3;
-        if (!_dragged)
-            return;
-        if (_button == PointerUpdateKind.LeftButtonPressed && !e.KeyModifiers.HasFlag(KeyModifiers.Shift))
-            _camera.Orbit((float)by.X, (float)by.Y);
-        else
-            _camera.Pan((float)by.X, (float)by.Y, (float)Bounds.Height);
-        _moved = true;
-        RequestNextFrameRendering();
-    }
-
-    protected override void OnPointerReleased(PointerReleasedEventArgs e)
-    {
-        base.OnPointerReleased(e);
-        bool click = !_dragged && _button == PointerUpdateKind.LeftButtonPressed;
-        _button = PointerUpdateKind.Other;
-        if (!click)
-            return;
-        var at = e.GetPosition(this);
-        float width = (float)Bounds.Width, height = (float)Math.Max(1, Bounds.Height);
-        if (_renderer.Pick(_camera.ViewProjection(width / height), (float)at.X, (float)at.Y, width, height) is int index)
-            LinePicked?.Invoke(_program.Toolpath.LastMoveFor(_renderer.DrawnIndex(index)), _renderer.MoveAt(index).Line);
-    }
-
-    protected override void OnPointerCaptureLost(PointerCaptureLostEventArgs e)
-    {
-        base.OnPointerCaptureLost(e);
-        _button = PointerUpdateKind.Other;
-    }
-
-    protected override void OnPointerWheelChanged(PointerWheelEventArgs e)
-    {
-        base.OnPointerWheelChanged(e);
-        var at = e.GetPosition(this);
-        _camera.Zoom(MathF.Pow(1.2f, -(float)e.Delta.Y), (float)(at.X - Bounds.Width / 2), (float)(at.Y - Bounds.Height / 2), (float)Bounds.Height);
-        _moved = true;
-        RequestNextFrameRendering();
-        e.Handled = true;
     }
 }

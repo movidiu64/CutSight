@@ -1,0 +1,218 @@
+<ResourceDictionary xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:local="using:CutSight.Desktop">
+    <!-- The menus and drop-down cards of the bar: one look, in the colours of the bar.
+         Icons are outlines on a 16 × 16 field. -->
+    <StreamGeometry x:Key="IconOpen">M1.5,13 L1.5,3 L6,3 L7.5,5 L13.5,5 L13.5,7.5 M1.5,13 L4,7.5 L15.2,7.5 L12.8,13 Z</StreamGeometry>
+    <StreamGeometry x:Key="IconSave">M1.5,1.5 L11.5,1.5 L14.5,4.5 L14.5,14.5 L1.5,14.5 Z M4.5,1.5 L4.5,5.5 L10.5,5.5 L10.5,1.5 M4,14.5 L4,9 L12,9 L12,14.5</StreamGeometry>
+    <StreamGeometry x:Key="IconSheet">M3,1.5 L13,1.5 L13,14.5 L3,14.5 Z M5,4 L8,4 L8,7 L5,7 Z M10,4.5 L11,4.5 M10,6.5 L11,6.5 M5,9.5 L11,9.5 M5,12 L11,12</StreamGeometry>
+    <StreamGeometry x:Key="IconExport">M7,14.5 L2.5,14.5 L2.5,1.5 L8.5,1.5 L12.5,5.5 L12.5,8 M8.5,1.5 L8.5,5.5 L12.5,5.5 M7.5,11.5 L14.5,11.5 M12,9 L14.5,11.5 L12,14</StreamGeometry>
+    <StreamGeometry x:Key="IconNumber">M1.6,2.8 L3,1.8 L3,6.2 M1.5,10.6 C1.6,9.3 4.2,9.3 4.2,10.8 C4.2,11.9 1.7,12.8 1.5,14.2 L4.4,14.2 M7.5,4 L14.5,4 M7.5,12 L14.5,12</StreamGeometry>
+    <StreamGeometry x:Key="IconUnnumber">M1.5,2.4 L4.7,5.6 M4.7,2.4 L1.5,5.6 M1.5,10.4 L4.7,13.6 M4.7,10.4 L1.5,13.6 M7.5,4 L14.5,4 M7.5,12 L14.5,12</StreamGeometry>
+    <StreamGeometry x:Key="IconArcCentre">M1.5,13 A11,11 0 0 1 12.5,2 M10.2,12.7 L14.8,12.7 M12.5,10.4 L12.5,15</StreamGeometry>
+    <StreamGeometry x:Key="IconArcRadius">M1.5,13 A11,11 0 0 1 12.5,2 M12.5,13 L5,5.5 M5,8.7 L5,5.5 L8.2,5.5</StreamGeometry>
+    <StreamGeometry x:Key="IconShift">M2,7.5 L2,14 L8.5,14 M5.5,10.5 L13.5,2.5 M8.8,2.5 L13.5,2.5 L13.5,7.2</StreamGeometry>
+    <StreamGeometry x:Key="IconSpaces">M1.5,4 L1.5,12 M14.5,4 L14.5,12 M4.5,8 L11.5,8 M6.5,6 L4.5,8 L6.5,10 M9.5,6 L11.5,8 L9.5,10</StreamGeometry>
+    <StreamGeometry x:Key="IconDistances">M1.5,14.5 L1.5,10.5 M8,14.5 L8,10.5 M14.5,14.5 L14.5,10.5 M1.5,12.5 L14.5,12.5 M1.5,7 A3.3,4 0 0 1 8,7 A3.3,4 0 0 1 14.5,7</StreamGeometry>
+    <StreamGeometry x:Key="IconUnits">M1,5 L15,5 L15,11.5 L1,11.5 Z M4,5 L4,8 M6.8,5 L6.8,7 M9.5,5 L9.5,8 M12.3,5 L12.3,7</StreamGeometry>
+    <StreamGeometry x:Key="IconMirror">M8,1 L8,3.4 M8,5.2 L8,7.6 M8,9.4 L8,11.8 M8,13.6 L8,15 M5.5,3.5 L5.5,12.5 L1,12.5 Z M10.5,3.5 L10.5,12.5 L15,12.5 Z</StreamGeometry>
+    <StreamGeometry x:Key="IconRotate">M13.5,8 A5.5,5.5 0 1 1 8,2.5 L11.2,2.5 M8.8,0.2 L11.2,2.5 L8.8,4.8</StreamGeometry>
+    <StreamGeometry x:Key="IconScale">M1.5,8.5 L7.5,8.5 L7.5,14.5 L1.5,14.5 Z M1.5,5.5 L1.5,1.5 L14.5,1.5 L14.5,14.5 L10.5,14.5 M8.5,7.5 L12,4 M9.2,4 L12,4 L12,6.8</StreamGeometry>
+    <StreamGeometry x:Key="IconContour">M1.5,13 L5,13 L5,8 C5,5 6.5,3.5 9.5,3.5 L14.5,3.5</StreamGeometry>
+    <StreamGeometry x:Key="IconToolCentre">M12.5,8 A4.5,4.5 0 1 1 3.5,8 A4.5,4.5 0 1 1 12.5,8 M8,1 L8,15 M1,8 L15,8</StreamGeometry>
+    <StreamGeometry x:Key="IconFacesBoth">M4,2 L14.5,2 L12,6 L1.5,6 Z M4,10 L14.5,10 L12,14 L1.5,14 Z</StreamGeometry>
+    <StreamGeometry x:Key="IconFacesUpper">M4,2 L14.5,2 L12,6 L1.5,6 Z M1.5,13 L12,13</StreamGeometry>
+    <StreamGeometry x:Key="IconFacesLower">M4,3 L14.5,3 M4,10 L14.5,10 L12,14 L1.5,14 Z</StreamGeometry>
+    <StreamGeometry x:Key="IconFeed">M3.2,13 A6.5,6.5 0 1 1 12.8,13 M8,9 L11.2,5.2 M8,4.2 L8,2.2</StreamGeometry>
+    <StreamGeometry x:Key="IconHolder">M5,1 L11,1 L11,4.5 L13,4.5 L13,8 L10,10.5 L10,15 L6,15 L6,10.5 L3,8 L3,4.5 L5,4.5 Z M3,8 L13,8</StreamGeometry>
+    <StreamGeometry x:Key="IconSeeThrough">M5.5,1.5 L10.5,1.5 M5.5,1.5 L5.5,4 M10.5,1.5 L10.5,4 M5.5,6.5 L5.5,9.5 M10.5,6.5 L10.5,9.5 M5.5,12 L5.5,14.5 L10.5,14.5 L10.5,12 M1.5,8 L14.5,8</StreamGeometry>
+    <StreamGeometry x:Key="IconFind">M11,6.5 A4.5,4.5 0 1 1 2,6.5 A4.5,4.5 0 1 1 11,6.5 M9.8,9.8 L14.5,14.5</StreamGeometry>
+    <StreamGeometry x:Key="IconMill">M5.5,1 L10.5,1 L10.5,15 L5.5,15 Z M5.5,8 L10.5,5 M5.5,11.5 L10.5,8.5 M5.5,15 L10.5,12</StreamGeometry>
+    <StreamGeometry x:Key="IconLathe">M1.5,1.5 L1.5,14.5 L4.5,14.5 L4.5,1.5 Z M4.5,4 L10,4 L10,6 L14.5,6 L14.5,10 L10,10 L10,12 L4.5,12</StreamGeometry>
+    <StreamGeometry x:Key="IconWire">M8,1 L8,15 M5.5,1.5 L10.5,1.5 M5.5,14.5 L10.5,14.5 M1.5,5 L6,5 L6,11 L1.5,11 M14.5,5 L10,5 L10,11 L14.5,11</StreamGeometry>
+    <StreamGeometry x:Key="IconMachine">M1.5,14.5 L14.5,14.5 L14.5,11.5 L1.5,11.5 Z M3,11.5 L3,1.5 L9,1.5 L9,5 L7,5 L7,3.5 L5.5,3.5 L5.5,11.5 M6.5,5 L9.5,5 L9.5,7 L6.5,7 Z M8,7 L8,9 M10,9.5 L13,9.5 L13,11.5</StreamGeometry>
+    <StreamGeometry x:Key="IconTools">M1.5,1.5 L6,1.5 L6,9.5 L3.8,14.5 L1.5,9.5 Z M1.5,5 L6,3 M1.5,8.5 L6,6.5 M9,1.5 L14.5,1.5 L14.5,8.5 L11.5,8.5 L9,6 Z M8.6,14.5 L9.8,10.2 L14.2,9.8 L13,14.1 Z</StreamGeometry>
+    <StreamGeometry x:Key="IconVise">M1.5,14 L14.5,14 M1.5,14 L1.5,4 L4.5,4 L4.5,11 L11.5,11 L11.5,4 L14.5,4 L14.5,14 M6,8.5 L10,8.5 L10,5.5 L6,5.5 Z</StreamGeometry>
+    <StreamGeometry x:Key="IconSetup">M1.5,4.5 L8,4.5 M12,4.5 L14.5,4.5 M12,4.5 A2,2 0 1 1 8,4.5 A2,2 0 1 1 12,4.5 M1.5,11.5 L4,11.5 M8,11.5 L14.5,11.5 M8,11.5 A2,2 0 1 1 4,11.5 A2,2 0 1 1 8,11.5</StreamGeometry>
+    <StreamGeometry x:Key="IconGear">M6.8,1.5 L9.2,1.5 L9.6,3.4 L11,4.2 L12.9,3.6 L14.1,5.7 L12.6,7 L12.6,9 L14.1,10.3 L12.9,12.4 L11,11.8 L9.6,12.6 L9.2,14.5 L6.8,14.5 L6.4,12.6 L5,11.8 L3.1,12.4 L1.9,10.3 L3.4,9 L3.4,7 L1.9,5.7 L3.1,3.6 L5,4.2 L6.4,3.4 Z M10.2,8 A2.2,2.2 0 1 1 5.8,8 A2.2,2.2 0 1 1 10.2,8</StreamGeometry>
+    <StreamGeometry x:Key="IconPart">M8,1.5 L14.5,5 L14.5,11 L8,14.5 L1.5,11 L1.5,5 Z M1.5,5 L8,8.5 L14.5,5 M8,8.5 L8,14.5</StreamGeometry>
+    <StreamGeometry x:Key="IconTemplate">M5.5,1.5 L14,1.5 L14,11 L5.5,11 Z M5.5,4.5 L2.5,4.5 L2.5,14.5 L11,14.5 L11,11 M8,5 L11.5,5 M8,7.8 L11.5,7.8</StreamGeometry>
+    <StreamGeometry x:Key="IconProgram">M3,1.5 L9.5,1.5 L13,5 L13,14.5 L3,14.5 Z M9.5,1.5 L9.5,5 L13,5 M5.5,8 L10.5,8 M5.5,11 L9,11</StreamGeometry>
+
+    <!-- An icon outside a menu (titles of the cards). -->
+    <ControlTheme x:Key="CardIcon" TargetType="Path">
+        <Setter Property="Width" Value="16" />
+        <Setter Property="Height" Value="16" />
+        <Setter Property="Margin" Value="0,0,8,0" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+        <Setter Property="Stroke" Value="#8CC4FF" />
+        <Setter Property="StrokeThickness" Value="1.2" />
+        <Setter Property="StrokeJoin" Value="Round" />
+        <Setter Property="StrokeLineCap" Value="Round" />
+    </ControlTheme>
+
+    <!-- Drop-down cards with settings: Stock, Machine setup, Export DXF, the tool. -->
+    <ControlTheme x:Key="BarCard" TargetType="Border">
+        <Setter Property="Background" Value="#20252E" />
+        <Setter Property="BorderBrush" Value="#3DFFFFFF" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="CornerRadius" Value="9" />
+        <Setter Property="Padding" Value="14,12" />
+        <Setter Property="Margin" Value="0,5,0,0" />
+    </ControlTheme>
+
+    <ControlTheme x:Key="BarMenuStyle" TargetType="MenuFlyoutPresenter">
+        <Setter Property="Foreground" Value="#F2F2F2" />
+        <Setter Property="FontSize" Value="13" />
+        <Setter Property="MaxWidth" Value="480" />
+        <Setter Property="Template">
+            <ControlTemplate>
+                <LayoutTransformControl Margin="0,5,0,0" LayoutTransform="{DynamicResource InterfaceScale}">
+                    <Border CornerRadius="9" Background="#20252E" BorderBrush="#3DFFFFFF" BorderThickness="1" Padding="4,5">
+                        <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" MaxHeight="{TemplateBinding MaxHeight}">
+                            <ItemsPresenter x:Name="PART_ItemsPresenter" ItemsPanel="{TemplateBinding ItemsPanel}" MinWidth="212" />
+                        </ScrollViewer>
+                    </Border>
+                </LayoutTransformControl>
+            </ControlTemplate>
+        </Setter>
+    </ControlTheme>
+
+    <ControlTheme x:Key="BarMenuItem" TargetType="MenuItem">
+        <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="MenuItem">
+                    <Grid Margin="0,1">
+                        <Border x:Name="Bg" CornerRadius="6" Background="Transparent" />
+                        <Grid Margin="9,6,10,6">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="26" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <Path x:Name="Outline" Width="16" Height="16" HorizontalAlignment="Left" VerticalAlignment="Center"
+                                  Data="{TemplateBinding local:BarMenu.Icon}" Stroke="#C9D4E2" StrokeThickness="1.2" StrokeJoin="Round"
+                                  StrokeLineCap="Round" />
+                            <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                <ContentPresenter x:Name="PART_HeaderPresenter" Content="{TemplateBinding Header}" />
+                                <TextBlock x:Name="Detail" Text="{TemplateBinding local:BarMenu.Detail}" IsVisible="{TemplateBinding local:BarMenu.Detail, Converter={x:Static ObjectConverters.IsNotNull}}" FontSize="11" Foreground="#94A0B0"
+                                           Margin="0,1,0,0" />
+                            </StackPanel>
+                            <TextBlock x:Name="Gesture" Grid.Column="2" Text="{TemplateBinding local:BarMenu.Keys}" FontSize="11" Foreground="#94A0B0"
+                                       VerticalAlignment="Center" Margin="24,0,0,0" />
+                            <Grid x:Name="CheckField" Grid.Column="3" Width="13" Margin="18,0,2,0" IsVisible="False">
+                                <Path x:Name="Check" Data="M1,5 L4.5,8.5 L11.5,1.5" Stroke="#6DB8FF" StrokeThickness="1.8" StrokeJoin="Round"
+                                      StrokeLineCap="Round" VerticalAlignment="Center" IsVisible="False" />
+                            </Grid>
+                        </Grid>
+                    </Grid>
+                    </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+        <Style Selector="^[ToggleType=CheckBox] /template/ Grid#CheckField">
+            <Setter Property="IsVisible" Value="True" />
+        </Style>
+        <Style Selector="^:checked /template/ Grid#CheckField">
+            <Setter Property="IsVisible" Value="True" />
+        </Style>
+        <Style Selector="^:checked /template/ Path#Check">
+            <Setter Property="IsVisible" Value="True" />
+        </Style>
+        <Style Selector="^:checked /template/ Path#Outline">
+            <Setter Property="Stroke" Value="#6DB8FF" />
+        </Style>
+        <Style Selector="^:checked /template/ Border#Bg">
+            <Setter Property="Background" Value="#263A8EE6" />
+        </Style>
+        <Style Selector="^:selected /template/ Border#Bg">
+            <Setter Property="Background" Value="#24FFFFFF" />
+        </Style>
+        <Style Selector="^:checked:selected /template/ Border#Bg">
+            <Setter Property="Background" Value="#4D3A8EE6" />
+        </Style>
+        <Style Selector="^:disabled">
+            <Setter Property="Opacity" Value="0.4" />
+        </Style>
+    </ControlTheme>
+
+    <!-- The title of a group of items. -->
+    <ControlTheme x:Key="BarMenuHeader" TargetType="MenuItem">
+        <Setter Property="IsEnabled" Value="False" />
+        <Setter Property="Focusable" Value="False" />
+        <Setter Property="IsHitTestVisible" Value="False" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="MenuItem">
+                    <DockPanel Margin="10,6,11,3" TextElement.FontSize="11" TextElement.FontWeight="SemiBold" TextElement.Foreground="#7F8B9B">
+                        <TextBlock DockPanel.Dock="Right" Text="{TemplateBinding local:BarMenu.Keys}" FontWeight="Normal" />
+                        <ContentPresenter x:Name="PART_HeaderPresenter" Content="{TemplateBinding Header}" />
+                    </DockPanel>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </ControlTheme>
+
+    <ControlTheme x:Key="BarMenuSeparator" TargetType="Separator">
+        <Setter Property="IsHitTestVisible" Value="False" />
+        <Setter Property="Focusable" Value="False" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Separator">
+                    <Rectangle Height="1" Fill="#1FFFFFFF" Margin="10,5" />
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </ControlTheme>
+
+    <!-- One choice of a few, side by side in one frame: the kind of programs. -->
+    <ControlTheme x:Key="SegmentFrame" TargetType="Border">
+        <Setter Property="BorderBrush" Value="#30FFFFFF" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="CornerRadius" Value="7" />
+        <Setter Property="Padding" Value="2" />
+        <Setter Property="HorizontalAlignment" Value="Left" />
+    </ControlTheme>
+    <ControlTheme x:Key="Segment" TargetType="RadioButton">
+        <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="Foreground" Value="#C3CAD5" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="RadioButton">
+                    <Border x:Name="Bg" CornerRadius="5" Padding="14,3,14,4" Background="Transparent" BorderBrush="Transparent" BorderThickness="1">
+                        <ContentPresenter Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}"
+                                          x:Name="PART_ContentPresenter" />
+                    </Border>
+                    </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+        <Style Selector="^:pointerover /template/ Border#Bg">
+            <Setter Property="Background" Value="#1AFFFFFF" />
+        </Style>
+        <Style Selector="^:focus-visible /template/ Border#Bg">
+            <Setter Property="BorderBrush" Value="#8CC4FF" />
+        </Style>
+        <Style Selector="^:checked /template/ Border#Bg">
+            <Setter Property="Background" Value="#663A8EE6" />
+        </Style>
+        <Style Selector="^:checked">
+            <Setter Property="Foreground" Value="#FFFFFF" />
+        </Style>
+    </ControlTheme>
+
+    <!-- The name of a group of boxes, with a line to the end. -->
+    <ControlTheme x:Key="SectionHead" TargetType="HeaderedContentControl">
+        <Setter Property="Focusable" Value="False" />
+        <Setter Property="IsTabStop" Value="False" />
+        <Setter Property="Margin" Value="0,2,0,7" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="HeaderedContentControl">
+                    <DockPanel>
+                        <TextBlock DockPanel.Dock="Left" Text="{TemplateBinding Header}" FontSize="11.5" FontWeight="SemiBold" Foreground="#8CC4FF" />
+                        <Rectangle Height="1" Fill="#1FFFFFFF" Margin="8,1,0,0" VerticalAlignment="Center" />
+                    </DockPanel>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </ControlTheme>
+</ResourceDictionary>

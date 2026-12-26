@@ -485,6 +485,11 @@ msgstr "Interferență la compensarea razei: {0}{1}; scula nu încape aici."
 msgid " (Fanuc alarm PS0041)"
 msgstr " (alarma Fanuc PS0041)"
 
+# ---- Dialogs.cs
+
+msgid "OK"
+msgstr "OK"
+
 # ---- DisplayPage.cs
 
 msgid "Display"
@@ -848,6 +853,9 @@ msgstr "traseul a fost comparat mișcare cu mișcare: același, doar scalat"
 
 msgid "the path was compared move by move: the same"
 msgstr "traseul a fost comparat mișcare cu mișcare: este același"
+
+msgid "Changes these lines in the text; one Undo there takes it all back. The file is not saved."
+msgstr "Schimbă aceste linii în text; un singur Undo acolo anulează tot. Fișierul nu este salvat."
 
 # ---- Engraving.cs
 
@@ -2697,6 +2705,11 @@ msgstr "Numele dintre '<' și '>' este gol."
 msgid "The expression is nested too deep."
 msgstr "Expresia are prea multe niveluri."
 
+# ---- MachineCard.axaml
+
+msgid "Apply puts the values in a CUTSIGHT comment at the top of the program, or changes the one that is there. After that a number can be changed right in the text. Undo in the text takes it back. Off: the values are kept in the viewer, for every program without such a comment."
+msgstr "Aplică pune valorile într-un comentariu CUTSIGHT sus în program sau îl schimbă pe cel care există. După aceea ajunge să modifici un număr direct în text. Undo în text anulează schimbarea. Debifat: valorile rămân în CutSight, pentru toate programele fără un astfel de comentariu."
+
 # ---- MachineCard.xaml
 
 msgid "Wire EDM"
@@ -2950,22 +2963,6 @@ msgstr "Expresia se termină prea devreme."
 
 msgid "Unexpected '{0}' in an expression."
 msgstr "'{0}' neașteptat într-o expresie."
-
-# ---- MainView.axaml
-
-msgid "Colours: motion, feed, tool"
-msgstr "Culori: mișcare, avans, sculă"
-
-msgid "Trial of the new window: crashes are not checked here."
-msgstr "Probă a ferestrei noi: aici nu se verifică ciocnirile."
-
-# ---- MainView.axaml.cs
-
-msgid "Auto"
-msgstr "Automat"
-
-msgid "There is no 3D view: this computer has no OpenGL 3.3 for this window."
-msgstr "Nu există vedere 3D: calculatorul nu are OpenGL 3.3 pentru această fereastră."
 
 # ---- NextStep.cs
 
@@ -4610,6 +4607,9 @@ msgstr "Aplică pune valorile într-un comentariu CUTSIGHT sus în program sau �
 msgid "A CAM folder beside the program wins over what is kept in the viewer: what differs from it can only stand in the program."
 msgstr "Folderul CAM de lângă program contează înaintea celor ținute în vizualizator: ce este altfel decât în el poate sta doar în program."
 
+msgid "The program has these values in a CUTSIGHT comment, which wins over what is kept in the viewer: Apply changes them there."
+msgstr "Programul are aceste valori într-un comentariu CUTSIGHT, care contează înaintea celor ținute în vizualizator: Aplică le schimbă acolo."
+
 msgid "Where they are"
 msgstr "Unde sunt"
 
@@ -4942,6 +4942,9 @@ msgstr "Precizie"
 
 msgid "How fine the stock is cut: the size of its cells. Automatic takes it from the thinnest tool or the wire. Finer shows small details better but takes more memory and time."
 msgstr "Cât de fin se taie semifabricatul: mărimea celulelor lui. Automat o ia după cea mai subțire sculă sau după fir. Mai fin arată mai bine detaliile mici, dar cere mai multă memorie și timp."
+
+msgid "Apply puts the values in a CUTSIGHT comment at the top of the program, or changes the one that is there. After that a number can be changed right in the text. Undo in the text takes it back. Off: the stock and what holds it are kept in the viewer for this program alone; work offsets and a chuck for every program without such a comment."
+msgstr "Aplică pune valorile într-un comentariu CUTSIGHT sus în program sau îl schimbă pe cel care există. După aceea ajunge să modifici un număr direct în text. Undo în text anulează schimbarea. Debifat: semifabricatul și prinderea lui rămân în CutSight doar pentru acest program; originile și universalul, pentru toate programele fără un astfel de comentariu."
 
 # ---- SetupReview.cs
 
@@ -6572,14 +6575,17 @@ msgstr "Se verifică…"
 msgid "Nothing is chosen for the template."
 msgstr "Nu este ales nimic pentru template."
 
-msgid "This program has its own stock in a CUTSIGHT comment, which wins over what is kept in the viewer. Write it in the program to change it."
-msgstr "Programul are semifabricatul lui într-un comentariu CUTSIGHT, care contează înaintea celui ținut în vizualizator. Scrie în program ca să îl schimbi."
+msgid "This program has its own stock in a CUTSIGHT comment, which wins over what is kept in the viewer, and it cannot be written into now."
+msgstr "Programul are semifabricatul lui într-un comentariu CUTSIGHT, care contează înaintea celui ținut în vizualizator, iar acum nu se poate scrie în program."
 
-msgid "This program has its own fixture in CUTSIGHT comments, which win over what is kept in the viewer. Write it in the program to change it."
-msgstr "Programul are prinderea lui în comentarii CUTSIGHT, care contează înaintea celei ținute în vizualizator. Scrie în program ca să o schimbi."
+msgid "This program has its own fixture in CUTSIGHT comments, which win over what is kept in the viewer, and it cannot be written into now."
+msgstr "Programul are prinderea lui în comentarii CUTSIGHT, care contează înaintea celei ținute în vizualizator, iar acum nu se poate scrie în program."
 
 msgid "the template \"{0}\""
 msgstr "template-ul „{0}”"
+
+msgid "the CUTSIGHT comment of the program"
+msgstr "comentariul CUTSIGHT al programului"
 
 msgid "The program has these settings already."
 msgstr "Programul are deja aceste setări."
@@ -6598,6 +6604,9 @@ msgstr "Scris în program, în comentarii CUTSIGHT; Undo din Notepad++ anulează
 
 msgid "Notepad++ is not connected any more. Nothing was changed."
 msgstr "Notepad++ nu mai este conectat. Nu s-a schimbat nimic."
+
+msgid "Written in the program as CUTSIGHT comments; Undo in the text takes it back."
+msgstr "Scris în program ca un comentariu CUTSIGHT; Undo în text îl anulează."
 
 # ---- ViewerControl.Compare.cs
 
@@ -6794,6 +6803,9 @@ msgstr "{0} {1:linie|linii|de linii}"
 
 msgid "Save the changed program"
 msgstr "Salvează programul schimbat"
+
+msgid "{0} changed; Undo in the text takes it back."
+msgstr "Schimbat: {0}; Undo în text anulează schimbarea."
 
 # ---- ViewerControl.Fixture.cs
 
@@ -7318,6 +7330,32 @@ msgstr "Suprafața este a semifabricatului brut: nicio mișcare din program nu a
 msgid "This surface was cut by {0}."
 msgstr "Suprafață tăiată de {0}."
 
+# ---- ViewerControl.Text.cs
+
+msgid "The text was changed meanwhile. Nothing was changed by this."
+msgstr "Textul s-a schimbat între timp. Nu s-a modificat nimic."
+
+msgid "Save the program"
+msgstr "Salvează programul"
+
+msgid "{0} was changed by another program meanwhile. Replace it with the text shown here?"
+msgstr "{0} a fost schimbat între timp de alt program. Îl înlocuiești cu textul de aici?"
+
+msgid "The encoding of this file has no place for the letter {0}. Save it as UTF-8? A control that does not know UTF-8 shows such letters wrong."
+msgstr "Codarea acestui fișier nu are litera {0}. Îl salvezi ca UTF-8? O comandă care nu știe UTF-8 arată greșit asemenea litere."
+
+msgid "Saved: {0}"
+msgstr "Salvat: {0}"
+
+msgid "{0} has changes that are not saved."
+msgstr "{0} are modificări nesalvate."
+
+msgid "Do not save"
+msgstr "Nu salva"
+
+msgid "There is no 3D view: this computer has no OpenGL 3.3 for this window."
+msgstr "Nu există vedere 3D: calculatorul nu are OpenGL 3.3 pentru această fereastră."
+
 # ---- ViewerControl.Tools.cs
 
 msgid "Model of the tool"
@@ -7492,6 +7530,9 @@ msgstr "Actualizează și repornește"
 msgid "Look now"
 msgstr "Caută acum"
 
+msgid "This window is being tried and is not in a release yet. Its next build is downloaded by hand, with the test build."
+msgstr "Această fereastră este în probă și nu e încă într-o lansare. Versiunea următoare se descarcă manual, de la Test build."
+
 # ---- ViewerControl.Wire.cs
 
 msgid "Offsets ({0})"
@@ -7520,6 +7561,35 @@ msgstr "Da"
 
 msgid "No"
 msgstr "Nu"
+
+msgid "Value"
+msgstr "Valoare"
+
+msgid "Δ previous"
+msgstr "Δ anterior"
+
+msgid "Hole X"
+msgstr "Gaură X"
+
+msgid "Hole Y"
+msgstr "Gaură Y"
+
+msgid "Go to the first line in Notepad++"
+msgstr "Mergi la prima linie în Notepad++"
+
+# ---- ViewerControl.axaml
+
+msgid "The text beside the 3D view, into its file"
+msgstr "Textul de lângă vederea 3D, în fișierul lui"
+
+msgid "Into another file"
+msgstr "În alt fișier"
+
+msgid "Text of the program"
+msgstr "Textul programului"
+
+msgid "Beside the 3D view, without Notepad++"
+msgstr "Lângă vederea 3D, fără Notepad++"
 
 # ---- ViewerControl.xaml
 
@@ -7660,6 +7730,9 @@ msgstr "Editare"
 
 msgid "The control the program is read for: found from the program (Auto), or chosen here and kept for this file."
 msgstr "Comanda pentru care este citit programul: găsită din program (Auto) sau aleasă aici și păstrată pentru acest fișier."
+
+msgid "Auto"
+msgstr "Automat"
 
 msgid "Without a point, X1000 = 1 mm"
 msgstr "Fără punct, X1000 = 1 mm"
@@ -7891,21 +7964,6 @@ msgstr "Arată sau ascunde această trecere"
 
 msgid "Show the stock as it is after this pass"
 msgstr "Arată semifabricatul așa cum este după această trecere"
-
-msgid "Value"
-msgstr "Valoare"
-
-msgid "Δ previous"
-msgstr "Δ anterior"
-
-msgid "Go to the first line in Notepad++"
-msgstr "Mergi la prima linie în Notepad++"
-
-msgid "Hole X"
-msgstr "Gaură X"
-
-msgid "Hole Y"
-msgstr "Gaură Y"
 
 msgid "Hide the operations (O)"
 msgstr "Ascunde operațiile (O)"

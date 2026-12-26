@@ -33,7 +33,7 @@ internal sealed class ShaderProgram : IDisposable
 
     public void Set(string name, Vector3 value) => GL.Uniform3(GL.GetUniformLocation(_handle, name), value);
 
-    public void Dispose() => GL.DeleteProgram(_handle);
+    public void Dispose() => Graphics.DeleteProgram(_handle);
 
     private static int Compile(ShaderType type, string source)
     {

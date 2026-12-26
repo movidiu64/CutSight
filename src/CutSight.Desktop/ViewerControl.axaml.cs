@@ -1,0 +1,2186 @@
+using Avalonia.Styling;
+using System.ComponentModel;
+using System.Diagnostics;
+using System.Globalization;
+using System.IO;
+using Avalonia.Platform.Storage;
+using CutSight.App.Rendering;
+using CutSight.Core.Bridge;
+using CutSight.Core.Editing;
+using CutSight.Core.GCode;
+using CutSight.Core.Geometry;
+using CutSight.Core.Machining;
+using CutSight.Core.Parts;
+using CutSight.Core.Setup;
+using CutSight.Core.Toolpaths;
+using CutSight.Core.Wire;
+using OpenTK.Mathematics;
+
+namespace CutSight.Desktop;
+
+/// <summary>
+/// The whole viewer: toolbar, 3D view, program summary, messages and the Notepad++ link. Hosted
+/// by <see cref="MainWindow"/> (stand-alone) or by <see cref="DockHost"/> (inside Notepad++).
+/// </summary>
+public partial class ViewerControl : UserControl, IAsyncDisposable
+{
+    private readonly ToolpathRenderer _renderer = new();
+    private readonly OrbitCamera _camera = new();
+    private readonly ToolTable _toolTable = ToolTable.Load();
+    private InterpreterOptions _options = new();
+    private string? _text;
+    private bool _documentTooLarge;
+    private readonly BridgeServer _bridge = BridgeServer.ForCurrentSession();
+    private readonly ViewerSettings _settings;
+    private bool _initializing = true;
+    private Toolpath _toolpath = Toolpath.Empty;
+    private string? _path;
+    private CancellationTokenSource? _parseCancel;
+    private int _highlightLine = -1;
+    private int _selectedLast = -1;
+    private enum FitTarget { None, Toolpath, Stock }
+    private FitTarget _fitPending = FitTarget.Toolpath;
+
+    // Simulation: the tool runs along the path in (scaled) machine time.
+    private static readonly double[] SpeedStops = [0.1, 0.25, 0.5, 1, 2, 5, 10, 25, 50, 100, 250, 500, 1000, 2500, 5000, 10_000];
+    private readonly DispatcherTimer _saveTimer = new() { Interval = TimeSpan.FromMilliseconds(600) };
+    private ToolpathTimeline _timeline = new(Toolpath.Empty);
+    private readonly Stopwatch _clock = new();
+    private TimeSpan _lastFrame;
+    private double _simTime;
+    private double _speed = 10;
+    private bool _simActive;
+    private bool _playing;
+    private bool _settingSlider;
+    private int _simLine = -1;
+    private long _lastFollowTicks;
+    private bool _staysInEditor;
+
+    private Point _mouseDown;
+    private Point _mouseLast;
+    private MouseButton? _dragButton;
+    private bool _dragged;
+
+    /// <param name="text">The text of the program beside this view, for a window without Notepad++.</param>
+    internal ViewerControl(string? initialFile, ProgramText? text = null)
+        : this(initialFile, ViewerSettings.Load(), text)
+    {
+    }
+
+    /// <summary>With settings of its own: a check that leaves those of the user alone.</summary>
+    internal ViewerControl(string? initialFile, ViewerSettings settings, ProgramText? text = null)
+    {
+        _settings = settings;
+        CutSight.Core.Languages.Language.Use(_settings.Language); // before the first text is read
+        InitializeComponent();
+        SetUpSettings();
+        SetUpMachines();
+        SetUpTools();
+        SetUpProperties();
+        SetUpShop();
+        SetUpSetupPage();
+        SetUpSidePages();
+        SetUpComments();
+        SetUpText(text);
+        SetUpMenus();
+        if (!settings.Temporary)
+        {
+            View.Preparing += View_Prepare;
+            View.Drawing += View_Render;
+            KeepPicture();
+            SetUpGraphics();
+        }
+
+        _renderer.SetToolpath(_toolpath);
+        AddHandler(KeyDownEvent, OnKeyDown);
+        AttachedToVisualTree += (_, _) =>
+        {
+            // With nothing in focus, as after a click on the bar, keys go to the window itself.
+            if (TopLevel.GetTopLevel(this) is { } window)
+            {
+                window.KeyDown += (_, key) =>
+                {
+                    if (ReferenceEquals(key.Source, window) && !key.Handled)
+                        OnKeyDown(this, key);
+                };
+            }
+        };
+        Loaded += (_, _) => UpdateOnTopButton();
+        DragDrop.SetAllowDrop(this, true);
+        AddHandler(DragDrop.DragOverEvent, OnDragOver, RoutingStrategies.Tunnel);
+        AddHandler(DragDrop.DropEvent, OnDrop, RoutingStrategies.Tunnel);
+        Keyboard.Watch(this);
+        Body.SizeChanged += (_, _) => UpdateInfoSize();
+        CommandBar.SizeChanged += (_, _) => UpdateInfoSize();
+        InfoPanel.SizeChanged += (_, _) => UpdateInfoSize();
+        _saveTimer.Tick += (_, _) =>
+        {
+            _saveTimer.Stop();
+            SaveSettings();
+        };
+        UseSpeedOf(wire: false);
+        SetInfoFolded(_settings.InfoFolded);
+        SetOpsFolded(_settings.OpsFolded);
+        StockCheck.IsChecked = _settings.ShowStock;
+        ShowMessages();
+        FollowEditor.IsChecked = _settings.FollowEditor;
+        _renderer.Mode = _settings.PathMode;
+        _renderer.Colouring = _settings.ColourMode;
+        _renderer.ShowHolder = _settings.ShowHolder;
+        _renderer.SeeThroughTool = _settings.SeeThroughTool;
+        (_renderer.ShowGrid, _renderer.ShowAxes) = (_settings.ShowGrid, _settings.ShowAxes);
+        double opacity = double.IsFinite(_settings.StockOpacity) ? Math.Clamp(_settings.StockOpacity, 0.1, 1) : 1;
+        _renderer.StockOpacity = (float)opacity;
+        _setup.Opacity.Value = Math.Round(opacity * 100);
+        _initializing = false;
+        UpdateClock();
+
+        _bridge.ConnectionChanged += connected => Dispatcher.UIThread.Post(() =>
+        {
+            ShowBridge(connected ? "Notepad++: connected" : "Notepad++: not connected");
+            ChangeEditor(connected);
+        });
+        _bridge.Faulted += ex => Dispatcher.UIThread.Post(() =>
+            ShowBridge("Notepad++ link in use by another CutSight window; this one connects when it closes."));
+        _bridge.MessageReceived += message => Dispatcher.UIThread.Post(() => OnBridgeMessage(message));
+        if (!settings.Temporary)
+        {
+            _bridge.Start();
+            LookForUpdateAtStart();
+            _ = UpdateRemote();
+        }
+
+        if (initialFile is not null)
+            OpenFile(Path.GetFullPath(initialFile)); // what lies beside it is looked for by its place
+    }
+
+    /// <summary>"file.nc – CutSight", for the host window's title.</summary>
+    public event Action<string>? TitleChanged;
+
+    public async ValueTask DisposeAsync()
+    {
+        _parseCancel?.Cancel();
+        Pause();
+        if (_saveTimer.IsEnabled)
+        {
+            // A change made just before closing is still waiting for its save.
+            _saveTimer.Stop();
+            SaveSettings();
+        }
+        _shopWindow?.Close();
+        await EndUpdate();
+        await EndRemote();
+        await _bridge.DisposeAsync();
+    }
+
+    /// <summary>The floating panel takes at most about half of the view and never runs past its bottom.</summary>
+    private void UpdateInfoSize()
+    {
+        // Sizes inside a panel are before its scaling (the size of the texts, in the settings), margins after it.
+        double scale = InterfaceScale;
+        // The wire tables need more room than the other pages.
+        InfoPanel.Width = _side != SidePageKind.None && _page == PanelPage.Properties ? Math.Clamp(Body.Bounds.Width * 0.6 / scale, 260, 340)
+            : Math.Clamp(Body.Bounds.Width * 0.45 / scale, 200, _page == PanelPage.Wire ? 480 : 340);
+        OpsPanel.Width = Math.Clamp(Body.Bounds.Width * 0.35 / scale, 180, 260);
+
+        // The side panels go below the command bar where they would run into it.
+        CommandBar.MaxWidth = Math.Max(120, (Body.Bounds.Width - 20) / scale);
+        double barRight = BarPlace.Margin.Left + CommandBar.Bounds.Width * scale;
+        double barBottom = BarPlace.Margin.Top + CommandBar.Bounds.Height * scale + 8;
+        double leftTop = barBottom;
+        double rightTop = barRight > Body.Bounds.Width - InfoPanel.Width * scale - 20 ? barBottom : 10;
+        OpsPlace.Margin = new Thickness(10, leftTop, 10, 10);
+        InfoPlace.Margin = InfoPill.Margin = new Thickness(10, rightTop, 10, 10);
+        double room = Body.Bounds.Height - Math.Max(leftTop, rightTop) - 10;
+        OpsPanel.MaxHeight = Math.Max(80, room / scale);
+        // The cube stays free under the panel, unless too little is left to read.
+        double aboveCube = room - ViewCube.Height - 10;
+        bool side = _side != SidePageKind.None && _page == PanelPage.Properties;
+        InfoPanel.MaxHeight = Math.Max(80, (aboveCube >= 280 && !side ? aboveCube : room) / scale);
+        // A page with something to set gets all the height, and the cube goes beside it.
+        double beside = side && InfoPanel.IsVisible && InfoPanel.Bounds.Height * scale > aboveCube ? InfoPanel.Width * scale + 12 : 0;
+        ViewCube.Margin = new Thickness(6, 6, 6 + beside, 6);
+    }
+
+    // ---------------------------------------------------------------- operations
+
+    private void UpdateOperations()
+    {
+        var rows = new List<OperationRow>(_toolpath.Operations.Count);
+        foreach (var op in _toolpath.Operations)
+        {
+            var (start, end) = _timeline.SpanOf(op);
+            var tool = _toolpath.Tools.GetValueOrDefault(op.Tool);
+            if (tool is null && op.FirstMove >= 0)
+                tool = _toolpath.ToolFor(_toolpath.Moves[op.FirstMove]);
+            rows.Add(new OperationRow(op, tool, _renderer.ToolColour(op.Tool), end - start, _renderer.HiddenOperations.Contains(op.Number),
+                InToolTable(op.Tool) ? T("tool table") : InFileTools(op.Tool) ? T("set in the viewer") : null, _toolpath.InchUnits, _toolpath.WireRegister(op.Tool),
+                op.LastMove >= 0 && _toolpath.Moves[op.LastMove].Second is not null));
+        }
+        OperationsList.ItemsSource = rows;
+        MarkOperations([.. AllMessages()]);
+        TimeStrip.Show(rows.Select(r => (_timeline.SpanOf(r.Operation), (IBrush)r.Brush, r.Hidden)), TimeSlider);
+        int hidden = rows.Count(r => r.Hidden);
+        OpsHeader.Text = rows.Count == 0 ? T("Operations") : hidden > 0 ? T($"Operations ({rows.Count - hidden} of {rows.Count})") : T($"Operations ({rows.Count})");
+        OpsPillText.Text = rows.Count == 0 ? T("Operations") : T($"{rows.Count} {rows.Count:operation|operations}");
+        SelectCurrentOperation(force: true);
+    }
+
+    private int _currentOperation = -1;
+
+    /// <summary>The row of the operation the tool is in is selected; without a simulation, the one of the line picked here or in the editor.</summary>
+    private void SelectCurrentOperation(bool force = false)
+    {
+        int index = -1;
+        SelectCurrentPass(force);
+        if (_simActive && _timeline.MoveCount > 0)
+        {
+            int move = _timeline.Locate(_simTime).MoveIndex;
+            var ops = _toolpath.Operations;
+            for (int i = 0; i < ops.Count; i++)
+            {
+                if (move >= ops[i].FirstMove && move <= ops[i].LastMove)
+                {
+                    index = i;
+                    break;
+                }
+            }
+        }
+        else if (_highlightLine >= 0)
+        {
+            index = Operation.AtLine(_toolpath.Operations, _highlightLine, _toolpath.ProgrammedMoves);
+        }
+        if (index == _currentOperation && !force)
+            return;
+        // A line picked in the view or in the editor shows its operation; a program that is read again or that runs leaves the whole program where it is.
+        if (index >= 0 && !force && !_playing)
+            _wholeProgram = false;
+        _currentOperation = index;
+        OperationsList.SelectedIndex = index;
+        if (index >= 0)
+            OperationsList.ScrollIntoView(index);
+        UpdateProperties();
+        PublishOperation();
+    }
+
+    private OperationMessage? _lastOperation;
+
+    /// <summary>Marks the lines of the current operation in the editor.</summary>
+    private void PublishOperation()
+    {
+        if (_editorRevision is not long revision || _parseCancel is not null)
+            return;
+        var message = new OperationMessage(_path ?? "", -1, -1, 0, "", revision);
+        if (_currentOperation >= 0 && OperationsList.SelectedItem is OperationRow row)
+        {
+            var (first, last) = Operation.LinesOf(_toolpath.Operations, _currentOperation, _toolpath.ProgrammedMoves);
+            message = message with
+            {
+                First = first,
+                Last = last,
+                Colour = (row.Brush.Color.R << 16) | (row.Brush.Color.G << 8) | row.Brush.Color.B,
+                Text = T($"Operation {row.Operation.Number} of {_toolpath.Operations.Count}: {row.Title.Replace("  ", " ")}, {row.Time}"),
+            };
+        }
+        if (!HasEditor || message == _lastOperation)
+            return;
+        _lastOperation = message;
+        _ = SendToEditor(message);
+    }
+
+    /// <summary>The operation that was clicked; null for a button of its row, which handles its own click.</summary>
+    private static OperationRow? ClickedOperation(TappedEventArgs e) => IsInsideButton(e.Source) ? null : RowOf<OperationRow>(e.Source);
+
+    private void Operation_Click(object? sender, TappedEventArgs e)
+    {
+        if (ClickedOperation(e) is not { } row)
+            return;
+        Pause();
+        if (row.Operation.FirstMove >= 0)
+            JumpTo(_timeline.StartOf(row.Operation.FirstMove));
+        HighlightLine(row.Operation.StartLine, fromEditor: false);
+        ShowOperation();
+        ViewHost.Focus();
+    }
+
+    /// <summary>A double click leaves only the path of this operation; on the only one shown it brings the others back.</summary>
+    private void Operation_DoubleClick(object? sender, TappedEventArgs e)
+    {
+        if (ClickedOperation(e) is not { } row)
+            return;
+        var hidden = _renderer.HiddenOperations;
+        bool alone = !hidden.Contains(row.Operation.Number)
+            && _toolpath.Operations.All(o => o.Number == row.Operation.Number || hidden.Contains(o.Number));
+        ShowOnlyOperation(alone ? null : row.Operation.Number);
+    }
+
+    /// <summary>Leaves only the path of this operation, or shows them all.</summary>
+    private void ShowOnlyOperation(int? number)
+    {
+        _renderer.HiddenOperations.Clear();
+        if (number is int only)
+            _renderer.HiddenOperations.UnionWith(_toolpath.Operations.Select(o => o.Number).Where(n => n != only));
+        RebuildPath();
+    }
+
+    private static bool IsInsideButton(object? element) => (element as Visual)?.FindAncestorOfType<Button>(includeSelf: true) is not null;
+
+    /// <summary>What a row of a list shows, found from what was clicked in it.</summary>
+    private static T? RowOf<T>(object? element) where T : class => (element as Visual)?.FindAncestorOfType<ListBoxItem>(includeSelf: true)?.DataContext as T;
+
+    private void OperationEye_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is not Button { Tag: OperationRow row })
+            return;
+        if (!_renderer.HiddenOperations.Remove(row.Operation.Number))
+            _renderer.HiddenOperations.Add(row.Operation.Number);
+        RebuildPath();
+    }
+
+    // ---------------------------------------------------------------- measuring
+
+    private StockProbe? _probe;
+    private Heightmap? _probeMap;
+    private (int Moves, double Partial, double Swing) _probeAt;
+
+    private void MeasureButton_Click(object sender, RoutedEventArgs e)
+    {
+        bool on = MeasureButton.IsChecked == true; // the pieces taken out stay out: what is left gets measured
+        if (on)
+            PieceButton.IsChecked = false;
+        if (on)
+            OpenToolPage(PanelPage.Measure);
+        else
+            CloseToolPage(PanelPage.Measure);
+        UpdatePieceCard();
+        MeasureSource_Click(this, e);
+    }
+
+    // ---------------------------------------------------------------- pieces taken out
+
+    /// <summary>Where pieces were taken out (program X / Y): taken out again from every stock shown.</summary>
+    private readonly List<(double X, double Y)> _piecesOut = [];
+    private readonly HashSet<Heightmap> _piecesApplied = new(ReferenceEqualityComparer.Instance);
+    private readonly Stopwatch _pieceClock = Stopwatch.StartNew();
+
+    /// <summary>The Take out button: the next click on the stock takes a piece out. The pieces out stay out when it is off.</summary>
+    private void PieceButton_Click(object sender, RoutedEventArgs e)
+    {
+        bool on = PieceButton.IsChecked == true;
+        if (on && MeasureButton.IsChecked == true)
+        {
+            MeasureButton.IsChecked = false;
+            MeasureButton_Click(this, e);
+        }
+        if (on && StockCheck.IsChecked != true)
+        {
+            StockCheck.IsChecked = true; // pieces are taken out of the stock
+            StockCheck_Click(this, e);
+        }
+        UpdatePieceCard();
+    }
+
+    /// <summary>Clicks on the stock no longer take pieces out: they select path lines again.</summary>
+    private void StopTakingOut()
+    {
+        PieceButton.IsChecked = false;
+        UpdatePieceCard();
+    }
+
+    /// <summary>The Take out card: shown while a piece is being picked, and as long as pieces are out.</summary>
+    private void UpdatePieceCard()
+    {
+        bool picking = PieceButton.IsChecked == true;
+        int count = _piecesOut.Count;
+        PieceCard.IsVisible = picking || count > 0;
+        PieceActions.IsVisible = count > 0;
+        PieceMore.IsVisible = !picking;
+        PieceText.Text = picking ? T("Click a piece cut free to take it out.") : T($"{count} {count:piece is|pieces are} out.");
+        UpdateViewCursor();
+    }
+
+    private void PieceMore_Click(object sender, RoutedEventArgs e)
+    {
+        PieceButton.IsChecked = true;
+        PieceButton_Click(this, e);
+    }
+
+    private void PieceBack_Click(object sender, RoutedEventArgs e)
+    {
+        PutPiecesBack();
+        StopTakingOut();
+    }
+
+    private void PutPiecesBack()
+    {
+        if (_piecesOut.Count == 0)
+            return;
+        _piecesOut.Clear();
+        _piecesApplied.Clear();
+        RecomputeStock();
+    }
+
+    private void TakeOutAt(Point p)
+    {
+        var map = ReadyStock;
+        if (map is null)
+        {
+            PieceText.Text = _stock is null ? T("There is no stock.") : T("The stock is still being cut…");
+            return;
+        }
+        var (origin, direction) = RayAt(p);
+        if (map.Raycast(origin, direction) is not StockHit hit)
+            return;
+        int cells = map.RemovePiece(hit.I, hit.J);
+        if (cells == 0)
+        {
+            PieceText.Text = T("That piece is still joined to the rest of the stock (not cut free here yet).");
+            return;
+        }
+        _piecesOut.Add((map.CellX(hit.I), map.CellY(hit.J)));
+        WireTaperCut.Apply(map, _toolpath);
+        if (_finalStock is not null && !ReferenceEquals(_finalStock, map) && TakeOut(_finalStock, _piecesOut[^1]))
+            WireTaperCut.Apply(_finalStock, _toolpath);
+        TakeOutOfOther(_piecesOut[^1]);
+        _renderer.RefreshStock();
+        View.Draw();
+        // One piece at a time: the next click selects a path line again, and does not take out the rest.
+        StopTakingOut();
+        PieceText.Text = T($"Piece taken out ({cells * map.Cell * map.Cell:0.#} mm²), {_piecesOut.Count} out in all.");
+    }
+
+    private static bool TakeOut(Heightmap map, (double X, double Y) at) =>
+        map.CellAt(at.X, at.Y) is (int i, int j) && map.RemovePiece(i, j) > 0;
+
+    /// <summary>The pieces out taken out of a stock being shown (once for the finished part, now and then while simulating).</summary>
+    private void ApplyPiecesOut(Heightmap? shown, bool finished)
+    {
+        if (shown is null || _piecesOut.Count == 0)
+            return;
+        if (finished ? _piecesApplied.Contains(shown) : _playing && _pieceClock.ElapsedMilliseconds < 400)
+            return;
+        _pieceClock.Restart();
+        bool any = false;
+        foreach (var at in _piecesOut)
+            any |= TakeOut(shown, at);
+        if (any)
+            WireTaperCut.Apply(shown, _toolpath); // the walls lean where the wire did
+        if (finished)
+            _piecesApplied.Add(shown);
+        if (any && ReferenceEquals(shown, _renderer.StockMap))
+            _renderer.RefreshStock();
+    }
+
+    private void MeasureClose_Click(object sender, RoutedEventArgs e)
+    {
+        MeasureButton.IsChecked = false;
+        MeasureButton_Click(this, e);
+    }
+
+    private void MeasureClear_Click(object sender, RoutedEventArgs e) => ClearMeasure();
+
+    private void MeasureCopy_Click(object sender, RoutedEventArgs e) => _ = Dialogs.Copy(this, _kept.Count == 0 ? MeasureText.Text ?? ""
+        : _picks.Count + _stockPicks.Count == 0 ? KeptText() : MeasureText.Text + Environment.NewLine + Environment.NewLine + KeptText());
+
+    private void ClearMeasure()
+    {
+        _stockPicks.Clear();
+        _picks.Clear();
+        if (MeasuringProgram)
+        {
+            ShowProgramMeasure();
+        }
+        else
+        {
+            _measured = null;
+            UpdateMeasure();
+        }
+    }
+
+    /// <summary>The ray under the mouse, in program coordinates.</summary>
+    private (Vec3 Origin, Vec3 Direction) RayAt(Point p)
+    {
+        float w = (float)ViewHost.Bounds.Width, h = (float)ViewHost.Bounds.Height;
+        var inverse = Matrix4.Invert(_camera.ViewProjection(w / Math.Max(1, h)));
+        float x = (float)(2 * p.X / Math.Max(1, w) - 1), y = (float)(1 - 2 * p.Y / Math.Max(1, h));
+        Vector3 Unproject(float z)
+        {
+            var v = new Vector4(x, y, z, 1) * inverse;
+            return v.Xyz / v.W;
+        }
+        var near = Unproject(-1);
+        var far = Unproject(1);
+        var o = _renderer.Origin;
+        return (new Vec3(near.X + o.X, near.Y + o.Y, near.Z + o.Z), new Vec3(far.X - near.X, far.Y - near.Y, far.Z - near.Z));
+    }
+
+    /// <summary>The exact probe for the stock shown now (rebuilt when the cut moves on).</summary>
+    private StockProbe? ProbeFor(Heightmap map)
+    {
+        (int, double, double) at = (_toolpath.Moves.Count, 0, 1);
+        if (_simActive && ReferenceEquals(map, _material?.Current))
+        {
+            var position = _timeline.Locate(_simTime);
+            at = position.IsDone ? (position.MoveIndex + 1, 0, 1) : (position.MoveIndex, position.Fraction, position.Swing);
+        }
+        if (_probe is null || !ReferenceEquals(_probeMap, map) || _probeAt != at)
+        {
+            _probe = new StockProbe(_toolpath, map, at.Item1, at.Item2, at.Item3);
+            _probeMap = map;
+            _probeAt = at;
+        }
+        return _probe;
+    }
+
+    private void MeasureAt(Point p)
+    {
+        if (MeasuringProgram)
+        {
+            MeasureProgramAt(p);
+            return;
+        }
+        MeasureStockAt(p);
+    }
+
+    /// <summary>A length in the program's units (inch programs: inches with 4 decimals).</summary>
+    private string L(double mm) => _toolpath.InchUnits
+        ? (mm / 25.4).ToString("0.0000", CultureInfo.InvariantCulture)
+        : mm.ToString("0.000", CultureInfo.InvariantCulture);
+
+    private string UnitName => _toolpath.InchUnits ? "in" : "mm";
+
+    private string Describe(ProbeResult r, Heightmap? map)
+    {
+        var lines = new List<string>();
+        var p = r.Point;
+        double top = map?.Top ?? 0, bottom = map?.Bottom ?? p.Z;
+        switch (r.Kind)
+        {
+            case ProbeKind.Wall:
+                lines.Add(r.Normal.Y == 0 ? T($"Wall at X {L(p.X)}   (Y {L(p.Y)}, Z {L(p.Z)})")
+                    : r.Normal.X == 0 ? T($"Wall at Y {L(p.Y)}   (X {L(p.X)}, Z {L(p.Z)})")
+                    : T($"Wall at X {L(p.X)} Y {L(p.Y)} Z {L(p.Z)}"));
+                break;
+            case ProbeKind.Floor:
+                var px = r.Dimensions.FirstOrDefault(d => d.Axis == "X");
+                var py = r.Dimensions.FirstOrDefault(d => d.Axis == "Y");
+                if (px.Label is not null && py.Label is not null)
+                    lines.Add(T($"POCKET  {L(px.Span.Length)} × {L(py.Span.Length)}   depth {L(top - p.Z)} {UnitName}"));
+                lines.Add(T($"Floor Z {L(p.Z)}   depth {L(top - p.Z)}   left under it {L(p.Z - bottom)}"));
+                break;
+            default:
+                lines.Add(T($"Top Z {L(p.Z)}   stock height {L(p.Z - bottom)}"));
+                break;
+        }
+        foreach (var d in r.Dimensions)
+        {
+            var a = d.Span.A;
+            var b = d.Span.B;
+            string from = d.Axis switch
+            {
+                "X" => $"X {L(Math.Min(a.X, b.X))} → {L(Math.Max(a.X, b.X))}",
+                "Y" => $"Y {L(Math.Min(a.Y, b.Y))} → {L(Math.Max(a.Y, b.Y))}",
+                _ => "",
+            };
+            lines.Add(string.Format(CultureInfo.InvariantCulture, "{0,-9}{1,-3}{2,10}   {3}{4}", d.Label.Local, d.Axis.Length == 1 ? d.Axis : "",
+                L(d.Span.Length), from, r.Kind == ProbeKind.Floor ? "   " + T($"at Z {L(a.Z)}") : ""));
+        }
+        if (r.Dimensions.Count == 0 && r.Kind == ProbeKind.Floor)
+            lines.Add(T("Open on the sides: no pocket size here."));
+        return string.Join(Environment.NewLine, lines);
+    }
+
+    private string? _textPath;
+
+    private void ShowAllOps_Click(object sender, RoutedEventArgs e)
+    {
+        _renderer.HiddenOperations.Clear();
+        ShowPasses(_ => true);
+    }
+
+    private void FoldOps_Click(object sender, RoutedEventArgs e) => ToggleOps();
+
+    // A file dragged onto the viewer opens like Open (the first one, if several).
+    private static string? DroppedFile(DragEventArgs e) =>
+        e.DataTransfer.TryGetFiles()?.FirstOrDefault()?.TryGetLocalPath() is string path && File.Exists(path) ? path : null;
+
+    private static void OnDragOver(object? sender, DragEventArgs e)
+    {
+        e.DragEffects = DroppedFile(e) is not null ? DragDropEffects.Copy : DragDropEffects.None;
+        e.Handled = true;
+    }
+
+    private void OnDrop(object? sender, DragEventArgs e)
+    {
+        if (DroppedFile(e) is not string path)
+            return;
+        e.Handled = true;
+        if (ModelFile.IsModel(path))
+        {
+            Dialogs.Show(this, T("A model is a part, stock or fixture: load it with Compare, or in Setup."));
+            return;
+        }
+        OpenFile(path);
+    }
+
+    /// <summary>Always in front of other windows; only in a window of its own (not docked in Notepad++).</summary>
+    public bool AlwaysOnTop => _settings.AlwaysOnTop;
+
+    private void UpdateOnTopButton()
+    {
+        bool own = TopLevel.GetTopLevel(this) is MainWindow;
+        OnTopToggle.IsVisible = own;
+        OnTopToggle.IsChecked = own && _settings.AlwaysOnTop;
+    }
+
+    private void OnTop_Click(object sender, RoutedEventArgs e) => SetOnTop(OnTopToggle.IsChecked == true);
+
+    private void SetOnTop(bool on)
+    {
+        if (TopLevel.GetTopLevel(this) is not MainWindow window)
+            return;
+        window.Topmost = on;
+        OnTopToggle.IsChecked = on;
+        _settings.AlwaysOnTop = on;
+        _settings.Save();
+    }
+
+    private void ToggleOps()
+    {
+        SetOpsFolded(OpsPanel.IsVisible);
+        SaveSettings();
+    }
+
+    private void SetOpsFolded(bool folded)
+    {
+        OpsPanel.IsVisible = !folded;
+        OpsToggle.IsChecked = !folded;
+    }
+
+    private void FoldInfo_Click(object sender, RoutedEventArgs e) => ToggleInfo();
+
+    private void ToggleInfo()
+    {
+        SetInfoFolded(InfoPanel.IsVisible);
+        SaveSettings();
+    }
+
+    private void SetInfoFolded(bool folded)
+    {
+        InfoPanel.IsVisible = !folded;
+        InfoPill.IsVisible = folded;
+        InfoToggle.IsChecked = !folded;
+    }
+
+    // ---------------------------------------------------------------- stock
+
+    private StockBox? _stock;
+    private Heightmap? _finalStock;
+    private MaterialSimulation? _material;
+    private CancellationTokenSource? _stockCancel;
+    private IReadOnlyList<Diagnostic> _stockMessages = [];
+
+    private (string Path, DateTime Written, StockBox Stock)? _stlStock;
+
+    /// <summary>The stock from a model, read again only when the file changes.</summary>
+    private StockBox? StlStock(string? path)
+    {
+        if (string.IsNullOrEmpty(path) || !File.Exists(path))
+            return null;
+        try
+        {
+            var written = File.GetLastWriteTimeUtc(path);
+            if (_stlStock is { } cached && cached.Path == path && cached.Written == written)
+                return cached.Stock;
+            if (!ModelIsReady(path, out _))
+                return null;
+            var stock = StockBox.FromMesh(ModelFile.Load(path));
+            if (!stock.IsValid)
+                return null;
+            _stlStock = (path, written, stock);
+            return stock;
+        }
+        catch (Exception ex) when (ex is IOException or FormatException or UnauthorizedAccessException or ArgumentException)
+        {
+            return null;
+        }
+    }
+
+    private StockBox? ManualStock()
+    {
+        if (KeptStock is not { } kept)
+            return null;
+        if (kept.Source == StockSource.Mesh)
+            return StlStock(kept.Model);
+        if (kept.Source == StockSource.Round)
+        {
+            if (kept.Size is not { Length: 5 } c)
+                return null;
+            var bar = kept.Lying ? StockBox.Lying(c[0], c[1], c[2], c[3], c[4]) : StockBox.Cylinder(c[0], c[1], c[2], c[3], c[4]);
+            return bar.IsValid ? bar : null;
+        }
+        if (kept.Size is not { Length: 6 } b)
+            return null;
+        var box = new StockBox(new Vec3(b[0], b[1], b[2]), new Vec3(b[3], b[4], b[5]));
+        return box.IsValid ? box : null;
+    }
+
+    /// <summary>
+    /// After a new program or stock: the finished part and the rapids through material are
+    /// worked out in the background; the simulation's own copy starts again when needed.
+    /// </summary>
+    /// <summary>After an edit the stock seen until now stays in the view while the new one is cut, so that it does not blink at every pause in typing.</summary>
+    private bool _oldStockStays;
+
+    /// <summary>Only for a moment: stock that takes longer than this is not shown beside a path that is no longer its own.</summary>
+    private DispatcherTimer? _oldStockEnds;
+
+    /// <summary>The stock in the view to click on and to measure: none while that is still the one before an edit.</summary>
+    private Heightmap? ReadyStock => _oldStockStays ? null : _renderer.StockMap;
+
+    private TurnedStock? ReadyTurned => _oldStockStays ? null : _renderer.Turned;
+
+    /// <summary>The stock that is drawn, for the tests.</summary>
+    internal object? DrawnStock => (object?)_renderer.Turned ?? _renderer.StockMap;
+
+    internal StockBox? StockInUse => _stock;
+
+    internal StockRun? StockRunInUse => _lastStockRun?.IsOf(_toolpath) == true ? _lastStockRun : null;
+
+    private void KeepOldStock(bool keep)
+    {
+        _oldStockEnds?.Stop();
+        _oldStockStays = keep;
+        if (!keep)
+            return;
+        if (_oldStockEnds is null)
+        {
+            _oldStockEnds = new DispatcherTimer { Interval = TimeSpan.FromSeconds(3) };
+            _oldStockEnds.Tick += (_, _) =>
+            {
+                KeepOldStock(false);
+                UpdateStockView();
+            };
+        }
+        _oldStockEnds.Start();
+    }
+
+    /// <param name="edited">The same program after an edit.</param>
+    private void RecomputeStock(bool edited = false)
+    {
+        bool seen = _finalStock is not null || _turnedRun is not null || _oldStockStays;
+        _stockCancel?.Cancel();
+        _stockCancel = null;
+        _previousMaterial = _material ?? _previousMaterial; // its saved states still hold before the first change
+        _material = null;
+        _finalStock = null;
+        (_turnedRun, _turnedSimulation) = (null, null);
+        ForgetOtherPart();
+        _stockMessages = [];
+        _stockContacts = [];
+        ShowContacts();
+        _stock = StockIsManual ? _toolpath.IsTurning ? ManualBar() : ManualStock() : AutomaticStock();
+        KeepOldStock(edited && seen && !_simActive && _stock is not null && StockCheck.IsChecked == true);
+        RefreshSection();
+        if (StockIsManual && _stock is null && StockCheck.IsChecked == true)
+            _stockMessages = [new Diagnostic(0, DiagnosticSeverity.Error, "Manual stock unavailable. Check Setup. Material removal and stock collisions were not evaluated.")];
+        if (StockCheck.IsChecked == true && _stock is not null)
+        {
+            if (_toolpath.IsTurning)
+                RunTurned(_toolpath, _stock);
+            else
+                RunStock(_toolpath, _stock);
+        }
+        ShowMessages();
+        UpdateStockView();
+        if (HasFixture && _stock != _fixtureStock)
+            CheckFixture();
+    }
+
+    /// <summary>The stock set in the viewer holds, unless the program gives its own in a CUTSIGHT comment or CAM wrote one beside it.</summary>
+    private bool StockIsManual => KeptStock is not null && _toolpath.Settings?.Stock is null && CamStock is null;
+
+    /// <summary>The stock when none is set here; the whole blank of the program when that was asked for this file.</summary>
+    private StockBox? AutomaticStock() => CamStock ?? StockBox.Automatic(_toolpath, WholeBlank);
+
+    private bool WholeBlank => _path is not null && _settings.WholeBlankFiles?.Contains(ControlChoice.Key(_path)) == true;
+
+    /// <summary>The program's blank is far larger than the cuts, and the stock shown goes around the cuts instead.</summary>
+    private bool StockIsFitted => !StockIsManual && CamStock is null && !WholeBlank && StockBox.Fitted(_toolpath) is not null;
+
+    private int StockCells => _settings.StockCells > 0 ? Math.Clamp(_settings.StockCells, 200, StockGrid.VeryFine)
+        : _stock is null ? StockGrid.Normal : StockGrid.Automatic(_toolpath, _stock);
+
+    /// <summary>The last finished run of the stock, for the next one after an edit to start part of the way in.</summary>
+    private StockRun? _lastStockRun;
+
+    private readonly StockRuns _stockRuns = new();
+
+    /// <summary>The playback simulation before the last edit, until the next one is made from it.</summary>
+    private MaterialSimulation? _previousMaterial;
+
+    private async void RunStock(Toolpath toolpath, StockBox stock)
+    {
+        int cells = StockCells;
+        var cancel = new CancellationTokenSource();
+        _stockCancel = cancel;
+        try
+        {
+            // After an edit only the moves from the first change on are cut again (from a state saved before it).
+            string file = _path is null ? "" : ControlChoice.Key(_path);
+            var previous = _stockRuns.For(file) ?? _lastStockRun;
+            var run = await Task.Run(() => MaterialSimulation.Run(toolpath, stock, cells, cancel.Token, previous));
+            if (cancel.IsCancellationRequested || !ReferenceEquals(toolpath, _toolpath))
+                return;
+            _lastStockRun = run;
+            _stockRuns.Keep(file, run);
+            var (map, collisions) = (run.Result, run.Collisions);
+            _finalStock = map;
+            bool estimated = StockIsEstimated(toolpath);
+            List<Diagnostic> messages = [.. collisions.Select(DescribeCollision), .. run.RapidCollisions.Select(DescribeCollision), .. CutCheck.Find(run, estimated)];
+            if (estimated && !toolpath.IsWireEdm && run.AnyRapid is { } rapid)
+            {
+                messages.Insert(0, new Diagnostic(rapid.Line,
+                    DiagnosticSeverity.Info, $"Rapid checks use estimated stock with top Z{L(stock.Max.Z)} {UnitName}. Verify the actual blank in Setup."));
+            }
+            if (StockDoubt.BarBesideAxis(toolpath, stock) is { } beside)
+                messages.Insert(0, beside);
+            _stockMessages = messages;
+            ShowMessages();
+            UpdateStockView();
+
+            var contacts = await Task.Run(() => run.FindContacts(cancel.Token));
+            if (cancel.IsCancellationRequested || !ReferenceEquals(toolpath, _toolpath))
+                return;
+            _stockContacts = contacts;
+            ShowContacts();
+        }
+        catch (OperationCanceledException)
+        {
+        }
+    }
+
+    /// <summary>The stock is a guess from the path: neither the program, nor the folder of its CAM program, nor the user gives it.</summary>
+    private bool StockIsEstimated(Toolpath toolpath) => !StockIsManual && CamStock is null && (StockIsFitted || StockBox.FromProgram(toolpath) is null);
+
+    /// <summary>For what is only hit if the rapids of the machine are not straight lines.</summary>
+    private static LocalText OnlyIfEachAxis(LocalText message) =>
+        $"{message} That is if X, Y and Z rapid each at its own speed; in a straight line this move is clear. Machines tells CutSight how yours does it.";
+
+    private static LocalText NearerIfEachAxis(LocalText message) =>
+        $"{message} That is if X, Y and Z rapid each at its own speed. Machines tells CutSight how yours does it.";
+
+    private Diagnostic DescribeCollision(Collision c)
+    {
+        var hit = _toolpath.IsTurning ? DescribeInBar(c) : DescribeInStock(c);
+        return hit with { Text = StockDoubt.After(_toolpath, c, hit.Text) };
+    }
+
+    private Diagnostic DescribeInStock(Collision c)
+    {
+        var tool = _toolpath.Tools.GetValueOrDefault(c.Tool);
+        LocalText lengths = tool is null ? "" : tool.FluteLength > 0 && tool.StickOut > 0
+            ? (LocalText)$" (flute length {tool.EffectiveFluteLength:0.#}, stick-out {tool.EffectiveStickOut:0.#} mm; set the real ones with the tool's pencil)"
+            : $" (flute length {tool.EffectiveFluteLength:0.#}, stick-out {tool.EffectiveStickOut:0.#} mm, partly assumed; set the real ones with the tool's pencil)";
+        LocalText message = c.Kind switch
+        {
+            CollisionKind.Rapid => (LocalText)$"Rapid move cuts {c.Depth:0.##} mm into the stock.",
+            CollisionKind.Shank => (LocalText)$"T{c.Tool}: material stands {c.Depth:0.##} mm above the flutes, the shank rubs{lengths}.",
+            CollisionKind.Spindle => (LocalText)$"T{c.Tool}: the holder is clear, but the spindle above it would hit the material, {c.Depth:0.##} mm deep, with a nose of Ø{2 * (tool?.Nose?.Radius ?? 0):0.#} mm as is usual. How large yours is, is not known here.",
+            _ => (LocalText)$"T{c.Tool}: the holder hits the material, {c.Depth:0.##} mm deep{lengths}.",
+        };
+        // With lengths that are only assumed (no FL / SO for the tool) it is a warning: the real tool may well be longer.
+        bool assumed = IsAssumed(tool, c.Kind switch { CollisionKind.Shank => ToolPart.Shank, CollisionKind.Holder => ToolPart.Holder, _ => ToolPart.Cutter });
+        if (c.IfEachAxis)
+            return new Diagnostic(c.Line, DiagnosticSeverity.Warning, OnlyIfEachAxis(message));
+        return new Diagnostic(c.Line, assumed || c.Assumed ? DiagnosticSeverity.Warning : DiagnosticSeverity.Error, message);
+    }
+
+    /// <summary>Stock shown: cut up to the tool while simulating, otherwise the finished part.</summary>
+    private void UpdateStockView()
+    {
+        ForgetOldPicks();
+        if (KeepsDraft())
+            return;
+        if (_oldStockStays && !_simActive && _finalStock is null && _turnedRun is null)
+        {
+            View.Draw();
+            return;
+        }
+        if (_oldStockStays)
+            KeepOldStock(false);
+        if (_toolpath.IsTurning)
+        {
+            _renderer.SetStock(null);
+            UpdateTurnedView();
+            return;
+        }
+        _renderer.SetTurned(null, false);
+        (_renderer.Rest, _renderer.Places) = (null, default);
+        Heightmap? shown;
+        if (StockCheck.IsChecked != true || _stock is null)
+        {
+            shown = null;
+        }
+        else if (_simActive && _timeline.MoveCount > 0)
+        {
+            CutTo(_simTime, _stock);
+            shown = _material!.Current;
+        }
+        else
+        {
+            shown = _finalStock;
+        }
+        ApplyPiecesOut(shown, finished: ReferenceEquals(shown, _finalStock));
+        UpdateComparison(shown);
+        _renderer.SetStock(shown);
+        View.Draw();
+    }
+
+    private void StockCheck_Click(object sender, RoutedEventArgs e)
+    {
+        if (StockCheck.IsChecked != true)
+        {
+            _stockCancel?.Cancel();
+            _material = null;
+        }
+        RecomputeStock();
+        SaveSettings();
+        UpdateDisplay();
+    }
+
+    private static DateTime WrittenAt(string? path)
+    {
+        try
+        {
+            return string.IsNullOrEmpty(path) ? default : File.GetLastWriteTimeUtc(path);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
+        {
+            return default;
+        }
+    }
+
+    // ---------------------------------------------------------------- program
+
+    /// <summary>
+    /// Opens a program (Open, or a file dropped on the viewer): shown here at once, and opened in
+    /// Notepad++ too when it is connected, so the code is there to read and edit.
+    /// </summary>
+    private async void OpenFile(string path)
+    {
+        if (!await MayLeaveText())
+            return;
+        try
+        {
+            OpenProgram(path);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            Dialogs.Show(this, ex.Message);
+        }
+    }
+
+    internal void OpenProgram(string path)
+    {
+        var file = ProgramFile.Read(File.ReadAllBytes(path));
+        if (OwnTextInUse)
+        {
+            _own!.Open(Path.GetFullPath(path), file); // it sends the program from there, as Notepad++ does
+            return;
+        }
+        _editorRevision = null;
+        Load(file.Text, path);
+        if (_bridge.IsConnected)
+            _ = _bridge.SendAsync(new OpenMessage(Path.GetFullPath(path)));
+    }
+
+    /// <summary>Heidenhain point tables are asked for with their extension: NAME.PNT often stands beside NAME.H.</summary>
+    private const string PointTableExtension = ".pnt";
+
+    private static readonly string[] ProgramExtensions =
+        ["", ".nc", ".ngc", ".tap", ".cnc", ".gcode", ".mpf", ".spf", ".eia", ".iso", ".i", ".pm", ".prg", ".ptp", ".h", ".hc", ".txt"];
+
+    private static string ProgramFilter =>
+        $"G-code|{string.Join(';', ProgramExtensions.Where(e => e.Length > 0).Select(e => "*" + e))}|{T("All files")} (*.*)|*.*";
+
+    /// <summary>
+    /// Subprograms in files next to the program: O2001, O2001.nc, 2001.nc… (any case, the usual
+    /// extensions). Null when the program has no folder (an unsaved document).
+    /// </summary>
+    private static Func<int, (string Text, string Name)?>? SubprogramFiles(string? path) =>
+        HasFolder(path) ? number => ProgramBeside(path!, [$"O{number:0000}", $"O{number}", $"{number:0000}", $"{number}"]) : null;
+
+    /// <summary>Programs called by name in files next to this one: LinuxCNC's o&lt;name&gt; call reads name.ngc, Heidenhain's CALL PGM NAME.H reads name.h, SEL PATTERN name.pnt.</summary>
+    private static Func<string, (string Text, string Name)?>? NamedSubprogramFiles(string? path) =>
+        HasFolder(path) ? name => ProgramBeside(path!, [name]) : null;
+
+    private static bool HasFolder(string? path) => path is not null && Directory.Exists(Path.GetDirectoryName(path));
+
+    /// <summary>A program file with one of these names (without extension) in the folder of <paramref name="path"/>.</summary>
+    private static (string Text, string Name)? ProgramBeside(string path, string[] names)
+    {
+        try
+        {
+            // Several with this name (1.tap, 1.i): the one with the program's own extension first.
+            string own = Path.GetExtension(path);
+            foreach (string file in Directory.EnumerateFiles(Path.GetDirectoryName(path)!)
+                .OrderBy(f => Path.GetExtension(f).Equals(own, StringComparison.OrdinalIgnoreCase) ? 0 : 1))
+            {
+                string name = Path.GetFileName(file);
+                string ext = Path.GetExtension(name);
+                string stem = Path.GetFileNameWithoutExtension(name);
+                if (PointTableExtension.Equals(ext, StringComparison.OrdinalIgnoreCase))
+                {
+                    if (names.Contains(name, StringComparer.OrdinalIgnoreCase))
+                        return (File.ReadAllText(file), name);
+                    continue;
+                }
+                if (!ProgramExtensions.Contains(ext, StringComparer.OrdinalIgnoreCase))
+                    continue;
+                if (names.Any(n => string.Equals(n, stem, StringComparison.OrdinalIgnoreCase))
+                    && !string.Equals(file, path, StringComparison.OrdinalIgnoreCase))
+                    return (File.ReadAllText(file), name);
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+        }
+        return null;
+    }
+
+    /// <summary>How a program is read: its control, the tools, offsets and wire set in the viewer, and the tools that CAM wrote beside the program shown.</summary>
+    private InterpreterOptions OptionsFor(string? path, CancellationToken cancel) =>
+        _camRead is { } cam && SamePath(path, _camPath) ? cam.Job.Apply(OptionsWithoutCam(path, cancel)) : OptionsWithoutCam(path, cancel);
+
+    private InterpreterOptions OptionsWithoutCam(string? path, CancellationToken cancel) => ControlChoice.Apply(WithMachines(_options), ControlFor(path)) with
+    {
+        CancellationToken = cancel,
+        WireDiameter = _settings.WireDiameter,
+        WireGap = _settings.WireGap,
+        WireFeedRate = _settings.WireFeedRate,
+        WireFeedIsAverage = !_settings.WireFeedPerPass,
+        WireRates = _settings.WireRates ?? [],
+        Tools = _toolTable.Tools.Values.Concat(_toolTable.OfFile(path).Values).GroupBy(t => t.Number).ToDictionary(g => g.Key, g => g.Last()),
+        SetTools = _toolTable.OfFile(path).Keys.ToHashSet(),
+        SubprogramSource = SubprogramFiles(path),
+        NamedSubprogramSource = NamedSubprogramFiles(path),
+        TemplateSource = SettingsTemplates.Named,
+        OutsideCorners = _settings.StraightOutsideCorners ? OutsideCorners.Straight : OutsideCorners.Arc,
+        HaasDiameterOffsets = _settings.HaasDiameterOffsets,
+        WorkOffsets = (_settings.WorkOffsets ?? new())
+            .Where(kv => kv.Value is { Length: 3 })
+            .ToDictionary(kv => kv.Key, kv => new Vec3(kv.Value[0], kv.Value[1], kv.Value[2])),
+    };
+
+    private async void Load(string text, string? path, bool tooLarge = false)
+    {
+        _parseCancel?.Cancel();
+        ResetAnalysis();
+        using var cancel = new CancellationTokenSource();
+        _parseCancel = cancel;
+        UpdateDxfItem();
+        bool newFile = !string.Equals(path, _path, StringComparison.OrdinalIgnoreCase);
+        _text = tooLarge ? null : text;
+        _textPath = path; // Reload runs this text with its own path, even while it is still being read
+        var options = OptionsWithoutCam(path, cancel.Token);
+        var lastCam = _camRead;
+        CamRead? cam = null;
+        RememberProgram(path, tooLarge ? null : text);
+        Toolpath toolpath;
+        try
+        {
+            IReadOnlyDictionary<string, LocalText>? codes = null;
+            toolpath = tooLarge ? Toolpath.Empty : await Task.Run(() =>
+            {
+                var job = ReadCam(path, lastCam);
+                var result = Interpreter.Run(text, job?.Job.Apply(options) ?? options);
+                cam = job is null ? null : PlaceCam(job, result, lastCam);
+                // What the program's codes do on its control, for the tips in Notepad++.
+                codes = CodeReference.UsedIn(text.Split('\n'), result.Dialect, result.IsWireEdm);
+                return result;
+            }, cancel.Token);
+            _editorCodes = codes;
+        }
+        catch (OperationCanceledException) when (cancel.IsCancellationRequested)
+        {
+            return;
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            // A bug in the interpreter must not take the viewer down: show it as the program's error.
+            (toolpath, cam) = (Toolpath.Failed($"The program could not be read: {ex.Reason()}"), null);
+        }
+        finally
+        {
+            if (ReferenceEquals(_parseCancel, cancel))
+                _parseCancel = null;
+        }
+        if (cancel.IsCancellationRequested)
+            return;
+
+        _documentTooLarge = tooLarge;
+        // The time belongs to the moves: whatever looks for the current move from here on finds one of this program.
+        _toolpath = toolpath;
+        (_camRead, _camPath) = (cam, path);
+        (_fixtureHits, _fixturePasses, _fixtureMessages) = (null, [], []); // those of the program before
+        (_stockContacts, _fixtureContacts) = ([], []);
+        _stateLine = -1;
+        _timeline = new ToolpathTimeline(toolpath, toolpath.RapidFeedRate);
+        FollowKept(newFile || tooLarge);
+        _programHoles = null;
+        // Program picks are moves of the old path; stock points stay while editing the same file.
+        _picks.Clear();
+        _hover = null;
+        _stockHover = null;
+        _recentArcs.Clear();
+        if (MeasuringProgram)
+            ShowProgramMeasure();
+        UpdateDxfItem();
+        if (newFile || tooLarge)
+        {
+            _renderer.HiddenOperations.Clear();
+            _hiddenPasses.Clear();
+            _piecesOut.Clear(); // they were pieces of another part
+            UpdatePieceCard();
+            ClearMeasure(); // points picked on another part
+        }
+        _piecesApplied.Clear();
+        string? before = _path;
+        _path = path;
+        UpdateControlMenu();
+        FindPasses();
+        _renderer.SetToolpath(toolpath);
+        LegendList.ItemsSource = _renderer.Legend;
+        _settingSlider = true;
+        try
+        {
+            // A WPF slider throws on NaN or infinity (a feed too small to finish); the slider would stay locked.
+            double total = _timeline.TotalSeconds;
+            TimeSlider.Maximum = double.IsFinite(total) ? Math.Max(total, 1e-6) : double.MaxValue / 4;
+        }
+        finally
+        {
+            _settingSlider = false;
+        }
+        if (newFile || toolpath.IsWireEdm != _wireSpeed)
+            UseSpeedOf(toolpath.IsWireEdm);
+        AnalyzeButton.IsEnabled = !tooLarge && !string.IsNullOrWhiteSpace(text);
+        bool resume = !newFile && !tooLarge && _simActive;
+        if (newFile || tooLarge)
+            StopSimulation();
+        else if (_simActive)
+            _simTime = Math.Min(_simTime, _timeline.TotalSeconds);
+        UpdateClock();
+        if (newFile)
+        {
+            _fitPending = FitTarget.Toolpath;
+            _wholeProgram = true;
+        }
+        UseViewOf(toolpath);
+
+        FileTitle.Text = path is null ? T("Untitled") : Path.GetFileName(path);
+        ToolTip.SetTip(FileTitle, path);
+        TellTitle();
+        UpdateOperations();
+        UpdateWirePanel();
+        UpdateEdit();
+        FollowHelp();
+        RefreshShop();
+        // Only now, with the operations and passes of this program: these also tell the editor which lines are the current operation.
+        // A caret message can arrive while a new document is being interpreted.
+        // Refresh both the highlighted path and the readout from this same result.
+        HighlightLine(_highlightLine, fromEditor: true);
+        if (newFile || tooLarge)
+        {
+            if (_side == SidePageKind.Setup || tooLarge)
+                CloseSide();
+            Array.Clear(_sectionAt);
+        }
+        if (newFile)
+            SwitchComparison(before, path);
+        TakePartOfCam(newFile || tooLarge);
+        RecomputeStock(edited: !newFile && !tooLarge); // also shows the summary and messages
+        CheckFixture(); // the vise stands at the new stock
+        FollowSetup(newFile || tooLarge);
+        // Only now: before RecomputeStock the material simulation is still the previous program's.
+        if (resume)
+        {
+            // Other times, so perhaps another line: the caret stays where someone is typing.
+            _staysInEditor = true;
+            if (!_playing && _selectedLast < 0 && _highlightLine >= 0 && toolpath.MovesOnLine(_highlightLine) is { Count: > 0 } onLine)
+                _simTime = EndOf(onLine[^1]);
+            ApplySimulation();
+            _staysInEditor = false;
+        }
+        View.Draw();
+    }
+
+    /// <summary>
+    /// A lathe is seen as its operator sees it, straight on the plane of the moves. What only a mill or a wire machine has is off.
+    /// </summary>
+    private void UseViewOf(Toolpath toolpath)
+    {
+        PieceButton.IsEnabled = !toolpath.IsTurning;
+        if (_camera.Lathe == toolpath.IsTurning)
+            return;
+        SectionButton.IsChecked = toolpath.IsTurning; // a part is seen best with a quarter cut away
+        _camera.Lathe = toolpath.IsTurning;
+        SetView(toolpath.IsTurning ? StandardView.Front : StandardView.Isometric);
+    }
+
+    private long? _editorRevision;
+    private DiagnosticsMessage? _lastSent;
+    private IReadOnlyDictionary<string, LocalText>? _editorCodes, _sentCodes;
+
+    private void PublishDiagnostics(IReadOnlyList<Diagnostic> messages)
+    {
+        PublishOperation();
+        if (_editorRevision is not long revision || !HasEditor || _parseCancel is not null)
+            return;
+        var items = messages.Where(d => d.Line >= 0 && d.Severity != DiagnosticSeverity.Info)
+            .Select(d => new EditorDiagnostic(d.Line, d.Severity == DiagnosticSeverity.Error ? "error" : "warning", d.Text.Local))
+            .ToArray();
+        string path = _path ?? "";
+        if (_lastSent is { } last && last.Path == path && last.Revision == revision && items.SequenceEqual(last.Items)
+            && ReferenceEquals(_sentCodes, _editorCodes))
+            return;
+        _sentCodes = _editorCodes;
+        _lastSent = new DiagnosticsMessage(path, items, revision, _editorCodes?.ToDictionary(c => c.Key, c => c.Value.Local));
+        _ = SendToEditor(_lastSent);
+    }
+
+    /// <summary>Summary and messages: the program's, then what the material removal found.</summary>
+    private void ShowMessages()
+    {
+        var messages = AllMessages().ToList();
+        if (_documentTooLarge)
+            messages.Insert(0, new Diagnostic(0, DiagnosticSeverity.Error, "Notepad++ document exceeds the 64 MiB sync limit. No program simulated."));
+        PublishDiagnostics(messages);
+        string summary = Describe(_toolpath, messages);
+        if (_toolpath.Wire is { } wire)
+        {
+            var c = CultureInfo.InvariantCulture;
+            summary = T($"Wire EDM · {wire.Offsets.Count} {wire.Offsets.Count:offset register|offset registers} · TP {wire.TableToProgram?.ToString("0.###", c) ?? "—"} · TN {wire.TableToNext?.ToString("0.###", c) ?? "—"}")
+                + Environment.NewLine + summary;
+        }
+        if (_stock is { } stock && StockCheck.IsChecked == true)
+        {
+            summary += Environment.NewLine + StockSummary(stock);
+            if (!StockIsManual && !_toolpath.IsWireEdm && !_toolpath.Bounds.IsEmpty
+                && _toolpath.Bounds.Min.Z >= stock.Max.Z)
+                summary += Environment.NewLine + T($"Path at or above stock top Z{L(stock.Max.Z)} {UnitName}. No material removed.");
+        }
+        Summary.Text = summary;
+        UpdateChecks(messages);
+        RefreshMessages(messages);
+        int errors = messages.Count(d => d.Severity == DiagnosticSeverity.Error);
+        int warnings = messages.Count(d => d.Severity == DiagnosticSeverity.Warning);
+        ShowProblems(errors, warnings);
+        MarkOperations(messages);
+    }
+
+    private string StockSummary(StockBox stock)
+    {
+        var size = stock.Size;
+        LocalText from = CamStock is not null ? (LocalText)$"from {Cam!.Name}" : stock.Shape == StockShape.Mesh ? (LocalText)$"model {Path.GetFileName(KeptStock?.Model)}"
+            : StockIsManual ? "set" : StockBox.FromProgram(_toolpath) is null ? "auto" : StockIsFitted ? "around the cuts" : "from the program";
+        return (stock.IsRound ? T($"Stock Ø{stock.Diameter:0.###} × {stock.Length:0.###} mm ({from})")
+                : T($"Stock {size.X:0.###} × {size.Y:0.###} × {size.Z:0.###} mm ({from})"))
+            + (StockIsPending ? " · " + T("cutting…") : _finalStock is null ? "" : " · " + T($"cell {_finalStock.Cell:0.###} mm"));
+    }
+
+    private static string Describe(Toolpath t, IReadOnlyList<Diagnostic> messages)
+    {
+        var s = t.Statistics;
+        var size = t.Bounds.Size;
+        int errors = messages.Count(d => d.Severity == DiagnosticSeverity.Error);
+        int warnings = messages.Count(d => d.Severity == DiagnosticSeverity.Warning);
+        var c = CultureInfo.InvariantCulture;
+        double k = t.InchUnits ? 1 / 25.4 : 1;
+        string u = t.InchUnits ? "in" : "mm";
+        string f = t.InchUnits ? "0.####" : "0.###";
+        return string.Join(Environment.NewLine,
+            T($"{t.LineCount:N0} {t.LineCount:line|lines} · {t.Moves.Count:N0} {t.Moves.Count:move|moves}") + (t.InchUnits ? " · " + T("inch (G20)") : ""),
+            T($"Feed {s.FeedLength * k:0.#} {u} · rapid {s.RapidLength * k:0.#} {u}"),
+            T($"Estimated time {ToolpathTimeline.FormatDuration(s.EstimatedTime)} (no acceleration)"),
+            t.Bounds.IsEmpty ? T("No motion") : t.IsTurning ? T($"Size Ø {(2 * new[] { t.Bounds.Max.X, t.Bounds.Max.Y, -t.Bounds.Min.X, -t.Bounds.Min.Y }.Max() * k).ToString(f, c)} · Z {(size.Z * k).ToString(f, c)} {u}")
+                : T($"Size X {(size.X * k).ToString(f, c)} · Y {(size.Y * k).ToString(f, c)} · Z {(size.Z * k).ToString(f, c)} {u}"),
+            T($"{errors} {errors:error|errors} · {warnings} {warnings:warning|warnings}"))
+            + (DescribeMachine(t) is { } machine ? Environment.NewLine + machine : "");
+    }
+
+    private void HighlightLine(int line, bool fromEditor)
+    {
+        if (!fromEditor || line != _highlightLine)
+            _selectedLast = -1;
+        _highlightLine = line;
+        if (line != _stateLine)
+            _stateLine = -1;
+        SelectCurrentOperation();
+        _renderer.SetHighlight(_toolpath, line, last: _selectedLast);
+        View.Draw();
+
+        bool programmed = _renderer.Mode == PathMode.Programmed;
+        IReadOnlyList<int> moves = line < 0 ? []
+            : programmed ? _toolpath.ProgrammedMovesOnLine(line) : _toolpath.MovesOnLine(line);
+        ToolTip.SetTip(SelectionStatus, null);
+        if (_selectedLast > line)
+        {
+            SelectionStatus.Text = T($"Lines {line + 1}–{_selectedLast + 1}");
+            return;
+        }
+        if (line < 0)
+            SelectionStatus.Text = T("Click a move or a cut surface to find its line.");
+        else if (moves.Count == 0)
+            SelectionStatus.Text = T($"Line {line + 1}: no motion");
+        else
+        {
+            var m = (programmed ? _toolpath.ProgrammedMoves : _toolpath.Moves)[moves[0]];
+            if (!programmed && m.IsRapid && _toolpath.Rapids == RapidShape.EachAxis)
+            {
+                // A rapid with corners is one move of the program.
+                m = _toolpath.ProgrammedMoves[m.ProgramIndex];
+                moves = _toolpath.ProgrammedMovesOnLine(line);
+            }
+            string compensation = m.Compensation == CutterCompensation.Off || m.CompensationRadius <= 0
+                ? ""
+                : string.Format(CultureInfo.InvariantCulture, "  {0} R{1} {2}",
+                    m.Compensation == CutterCompensation.Left ? "G41" : "G42", L(m.CompensationRadius),
+                    programmed ? T("(programmed contour; the tool runs beside it)") : _toolpath.IsTurning ? T("(tool tip)") : T("(tool centre)"));
+            string P(Vec3 v, double part = 1) => m.Rotary?.OnMachine(v, part) is var (at, a) ? $"({L(at.X)}, {L(at.Y)}, {L(at.Z)}, A{a.ToString("0.###", CultureInfo.InvariantCulture)}°)" : m.Driven is not null ? $"(Ø{L(2 * Math.Sqrt(v.X * v.X + v.Y * v.Y))}, C{Lathe.AngleOf(v).ToString("0.###", CultureInfo.InvariantCulture)}°, Z{L(v.Z)})" : _toolpath.IsTurning ? $"(X{L(2 * v.X)}, Z{L(v.Z)})" : $"({L(v.X)}, {L(v.Y)}, {L(v.Z)})";
+            string tool = _toolpath.IsWireEdm ? _toolpath.WireRegister(m.Tool) : $"T{m.Tool}";
+            string speed = m.IsRapid ? "" : "  " + (_toolpath.IsTurning ? FeedOf(m) : FormattableString.Invariant($"F{(_toolpath.InchUnits ? m.Feed / 25.4 : m.Feed):0.###}"));
+            LocalText kind = m.Kind switch
+            {
+                MoveKind.Rapid => "Rapid",
+                MoveKind.Linear => "Linear",
+                MoveKind.ArcClockwise => "Arc, clockwise",
+                _ => "Arc, counter-clockwise",
+            };
+            string details = m.Slides > 0
+                ? $"{T($"Line {line + 1}")}: " + (m.Carried ? T("The tool goes over to the other spindle; the view stays with the part.") : T($"The second spindle goes {L(m.Slides)} {UnitName} along Z, the tool stands."))
+                : $"{T($"Line {line + 1}")}: {kind.Local} {P(m.Start, 0)} → {P(m.End)}{speed}  {tool}{compensation}";
+            string count = moves.Count > 1 ? " " + T($"(1 of {moves.Count})") : "";
+            if (m.IsArc)
+            {
+                string direction = m.Kind == MoveKind.ArcClockwise ? "G02" : "G03";
+                var (radius, endRadius) = ArcMath.Radii(m);
+                var (u, v, _) = ArcMath.InPlane(m.Center, m);
+                string axes = m.Plane.ToString();
+                string centre = m.Driven is not null || m.Rotary is not null ? P(m.Center) : _toolpath.IsTurning ? $"X{L(2 * m.Center.X)} Z{L(m.Center.Z)}" : $"{axes[0]}{L(u)} {axes[1]}{L(v)}";
+                double angle = Math.Abs(ArcMath.Sweep(m)) * 180 / Math.PI;
+                string sweep = angle.ToString("0.###", CultureInfo.InvariantCulture);
+                string geometry = $"{direction} {axes}  R{L(radius)}  Ø{L(2 * radius)}  {sweep}°  {T("Length")} {L(m.Length)} {UnitName}";
+                SelectionStatus.Text = $"{T($"Line {line + 1}")}{count}: {geometry}  {T("Centre")} {centre}{speed}  {tool}{compensation}";
+                ToolTip.SetTip(SelectionStatus, $"{details}\n{geometry}\n{T("Centre")} {centre} · {T("End radius")} {L(endRadius)} {UnitName}");
+            }
+            else
+            {
+                SelectionStatus.Text = details + count;
+                ToolTip.SetTip(SelectionStatus, $"{details}\n{T("Length")} {L(m.Length)} {UnitName}");
+            }
+        }
+
+        UpdateMachine();
+        if (!fromEditor)
+            _ = SendToEditor(new GotoMessage(line));
+    }
+
+    // ---------------------------------------------------------------- bridge
+
+    private LocalText _bridgeText = "Notepad++: not connected";
+
+    private void ShowBridge(LocalText text)
+    {
+        _bridgeText = text;
+        BridgeStatus.Text = text.Local;
+    }
+
+    private void OnBridgeMessage(BridgeMessage message)
+    {
+        switch (message)
+        {
+            case HelloMessage hello:
+                ShowBridge($"Notepad++: connected ({hello.Client})");
+                break;
+            case DocumentMessage document:
+                _selectedLast = -1;
+                _documentCame?.Invoke(document.Path);
+                _editorRevision = document.Revision;
+                _lastSent = null;
+                _lastOperation = null;
+                Load(document.Text, string.IsNullOrEmpty(document.Path) ? null : document.Path, document.TooLarge);
+                break;
+            case EditedMessage edited:
+                _editAnswered?.Invoke(edited);
+                break;
+            case SelectionMessage selection:
+                _highlightLine = selection.First;
+                _selectedLast = selection.Last;
+                HighlightLine(selection.First, fromEditor: true);
+                break;
+            case CaretMessage caret:
+                bool hadSelection = _selectedLast >= 0;
+                _selectedLast = -1;
+                if (caret.Line == _stateLine && !hadSelection)
+                    break; // the answer to a click in the readout: the tool stays where it is
+                if (_simActive && !_playing && _toolpath.MovesOnLine(caret.Line) is { Count: > 0 } onLine)
+                {
+                    // Paused simulation: put the tool at the end of the line the caret is on.
+                    _simTime = EndOf(onLine[^1]);
+                    _simLine = caret.Line;
+                    ApplySimulation();
+                    HighlightLine(caret.Line, fromEditor: true);
+                }
+                else if (hadSelection || caret.Line != _highlightLine)
+                {
+                    HighlightLine(caret.Line, fromEditor: true);
+                }
+                break;
+        }
+    }
+
+    // ---------------------------------------------------------------- rendering
+
+    private float ViewAspect => (float)(ViewHost.Bounds.Width / Math.Max(1, ViewHost.Bounds.Height));
+
+    /// <summary>What lies over the 3D view goes to its new place before the view is drawn.</summary>
+    internal void View_Prepare()
+    {
+        FitPending(ViewAspect);
+        DrawViewCube();
+        var viewProjection = _camera.ViewProjection(ViewAspect);
+        DrawMeasureOverlay(viewProjection, (float)ViewHost.Bounds.Width, (float)ViewHost.Bounds.Height);
+        DrawHandles(viewProjection, (float)ViewHost.Bounds.Width, (float)ViewHost.Bounds.Height);
+    }
+
+    private void View_Render()
+    {
+        FitPending(ViewAspect);
+        var viewProjection = _camera.ViewProjection(ViewAspect);
+        long before = Stopwatch.GetTimestamp();
+        _renderer.Render(viewProjection, _camera.ViewHeight, -_camera.Forward);
+        StockDrawn(Stopwatch.GetElapsedTime(before));
+        GiveFrame();
+    }
+
+    private void FitPending(float aspect)
+    {
+        if (_fitPending != FitTarget.None && ViewHost.Bounds.Width > 0 && ViewHost.Bounds.Height > 0)
+        {
+            var (min, max) = _renderer.LocalBounds;
+            if (_stock is { } stock && (_fitPending == FitTarget.Stock || StockCheck.IsChecked == true))
+            {
+                var bounds = new Bounds3(stock.Min, stock.Max);
+                if (_fitPending == FitTarget.Toolpath)
+                    bounds = bounds.Union(_toolpath.Bounds);
+                (min, max) = (_renderer.ToLocal(bounds.Min), _renderer.ToLocal(bounds.Max));
+            }
+            // Into what the panels leave free, unless that is too narrow.
+            double width = ViewHost.Bounds.Width, scale = InterfaceScale;
+            double left = OpsPanel.IsVisible ? OpsPanel.Bounds.Width * scale + 20 : 0, right = InfoPanel.IsVisible ? InfoPanel.Bounds.Width * scale + 20 : 0;
+            if (width - left - right < width * 0.4)
+                left = 0;
+            if (width - left - right < width * 0.4)
+                right = 0;
+            _camera.Fit(min, max, (float)(aspect * (width - left - right) / width));
+            if (SetupIsOpen)
+                _camera.ViewHeight *= 1.2f; // the sizes stand round the stock
+            _camera.Pan((float)((left - right) / 2), 0, (float)ViewHost.Bounds.Height);
+            _fitPending = FitTarget.None;
+        }
+    }
+
+    private void Fit(FitTarget target = FitTarget.Toolpath)
+    {
+        _fitPending = target;
+        View.Draw();
+    }
+
+    // ---------------------------------------------------------------- simulation
+
+    private double EndOf(int moveIndex) =>
+        Math.Max(_timeline.StartOf(moveIndex), _timeline.StartOf(moveIndex + 1) - 1e-9);
+
+    private void ApplySimulation(bool fromSlider = false)
+    {
+        if (!_simActive || _timeline.MoveCount == 0)
+        {
+            _renderer.ClearSimulation();
+            if (!_draftShown)
+                DrawFixture();
+            View.Draw();
+            return;
+        }
+
+        var position = _timeline.Locate(_simTime);
+        _renderer.SetSimulation(_toolpath, position);
+        if (!_draftShown && _toolpath.Stages.Count > 0)
+            DrawFixture();
+        SelectCurrentOperation();
+        if (!StockCanWait())
+            CutStock();
+        if (!fromSlider)
+        {
+            _settingSlider = true;
+            try
+            {
+                if (double.IsFinite(_simTime))
+                    TimeSlider.Value = _simTime;
+            }
+            finally
+            {
+                _settingSlider = false;
+            }
+        }
+        UpdateClock();
+
+        int line = position.MoveIndex >= 0 ? _toolpath.Moves[position.MoveIndex].Line : -1;
+        if (line != _simLine)
+        {
+            _simLine = line;
+            HighlightLine(line, fromEditor: true);
+            FollowInEditor(force: !_playing);
+        }
+        if (!_playing || Stopwatch.GetElapsedTime(_readoutAt).TotalMilliseconds >= 50) // more often than that nobody can read it
+        {
+            _readoutAt = Stopwatch.GetTimestamp();
+            UpdateMachine(position);
+        }
+        View.Draw();
+    }
+
+    /// <summary>Moves the Notepad++ caret with the tool, at most ten times a second while playing.</summary>
+    private void FollowInEditor(bool force)
+    {
+        if (_staysInEditor || FollowEditor.IsChecked != true || _simLine < 0)
+            return;
+        long now = Environment.TickCount64;
+        if (!force && now - _lastFollowTicks < 100)
+            return;
+        _lastFollowTicks = now;
+        _ = SendToEditor(new GotoMessage(_simLine, Follow: true));
+    }
+
+    private void UpdateClock() => SimClock.Text = $"{ClockText(_simActive ? _simTime : 0)} / {ClockText(_timeline.TotalSeconds)}";
+
+    private static string ClockText(double seconds)
+    {
+        var time = seconds >= TimeSpan.MaxValue.TotalSeconds ? TimeSpan.MaxValue : TimeSpan.FromSeconds(seconds);
+        return seconds >= 3600 ? ToolpathTimeline.FormatDuration(time) : time.ToString(@"mm\:ss\.f", CultureInfo.InvariantCulture);
+    }
+
+    private void Play()
+    {
+        if (_timeline.MoveCount == 0)
+            return;
+        if (!_simActive || _simTime >= _timeline.TotalSeconds - 1e-9)
+            _simTime = 0;
+        _simActive = true;
+        if (_playing)
+            return;
+        _playing = true;
+        StartPace();
+        PlayButton.Content = "\uE769";
+        _clock.Restart();
+        _lastFrame = TimeSpan.Zero;
+        TopLevel.GetTopLevel(this)?.RequestAnimationFrame(OnFrame);
+        ApplySimulation();
+    }
+
+    private void Pause()
+    {
+        if (!_playing)
+            return;
+        _playing = false;
+        PlayButton.Content = "\uE768";
+        FollowInEditor(force: true);
+        // What was left behind while playing: pieces taken out, the stock and the readout.
+        if (_piecesOut.Count > 0 || _stockWaited)
+            UpdateStockView();
+        _stockWaited = false;
+        if (_simActive && _timeline.MoveCount > 0)
+            UpdateMachine(_timeline.Locate(_simTime));
+    }
+
+    private void StopSimulation()
+    {
+        Pause();
+        _simActive = false;
+        _simTime = 0; // stepping after Stop starts from the beginning, as the clock shows
+        _simLine = -1;
+        _settingSlider = true;
+        TimeSlider.Value = 0;
+        _settingSlider = false;
+        _renderer.ClearSimulation();
+        if (!_draftShown)
+            DrawFixture();
+        UpdateStockView();
+        UpdateMachine();
+        UpdateClock();
+        View.Draw();
+    }
+
+    private void OnFrame(TimeSpan at)
+    {
+        if (!_playing)
+            return;
+        var now = _clock.Elapsed;
+        double dt = Math.Min((now - _lastFrame).TotalSeconds, 0.1);
+        _lastFrame = now;
+        _simTime = AsFarAsCut(_simTime, _simTime + dt * Pace);
+        if (_simTime >= _timeline.TotalSeconds)
+        {
+            _simTime = _timeline.TotalSeconds;
+            Pause();
+        }
+        ApplySimulation();
+        if (_playing)
+            TopLevel.GetTopLevel(this)?.RequestAnimationFrame(OnFrame);
+    }
+
+    private void JumpTo(double seconds)
+    {
+        _simActive = true;
+        _simTime = Math.Clamp(seconds, 0, _timeline.TotalSeconds);
+        ApplySimulation();
+    }
+
+    private void StepForward()
+    {
+        if (_timeline.MoveCount == 0)
+            return;
+        var p = _timeline.Locate(_simActive ? _simTime : 0);
+        int index = _simActive && p.Fraction >= 1 - 1e-6 && p.Swing >= 1 - 1e-6 ? p.MoveIndex + 1 : p.MoveIndex;
+        Pause();
+        JumpTo(EndOf(Math.Min(index, _timeline.MoveCount - 1)));
+    }
+
+    private void StepBack()
+    {
+        if (_timeline.MoveCount == 0)
+            return;
+        if (!_simActive)
+            return; // nothing before the start
+        var p = _timeline.Locate(_simTime);
+        Pause();
+        JumpTo(p.MoveIndex <= 0 ? 0 : EndOf(p.MoveIndex - 1));
+    }
+
+    private void SimPlay_Click(object sender, RoutedEventArgs e)
+    {
+        if (_playing) Pause();
+        else Play();
+    }
+
+    private void SimStart_Click(object sender, RoutedEventArgs e)
+    {
+        Pause();
+        JumpTo(0);
+    }
+
+    private void SimEnd_Click(object sender, RoutedEventArgs e)
+    {
+        Pause();
+        JumpTo(_timeline.TotalSeconds);
+    }
+
+    private void SimStepBack_Click(object sender, RoutedEventArgs e) => StepBack();
+
+    private void SimStepForward_Click(object sender, RoutedEventArgs e) => StepForward();
+
+    private void SimStop_Click(object sender, RoutedEventArgs e) => StopSimulation();
+
+    private void TimeSlider_ValueChanged(object sender, RangeBaseValueChangedEventArgs e)
+    {
+        if (_settingSlider || !IsLoaded)
+            return;
+        _simActive = true;
+        _simTime = e.NewValue;
+        ApplySimulation(fromSlider: true);
+    }
+
+    /// <summary>Over the time bar: the operation there, its tool and time, the moment and the line of the program.</summary>
+    private void TimeSlider_MouseMove(object? sender, PointerEventArgs e)
+    {
+        if (OperationStrip.TrackOf(TimeSlider) is not { } track || _toolpath.Moves.Count == 0)
+            return;
+        double seconds = Math.Clamp(track.ValueFromPoint(e.GetPosition(track)), 0, _timeline.TotalSeconds);
+        if (!double.IsFinite(seconds) || _timeline.OperationAt(seconds) is not { } operation
+            || OperationsList.Items.OfType<OperationRow>().FirstOrDefault(r => r.Operation == operation) is not { } row)
+            return;
+        int line = _toolpath.Moves[Math.Max(0, _timeline.Locate(seconds).MoveIndex)].Line + 1;
+        TimeTipText.Text = $"{row.Title}\n{row.Detail} · {row.Time}\n" + T($"Here: {ToolpathTimeline.FormatDuration(TimeSpan.FromSeconds(Math.Min(seconds, 1e9)))}, line {line}");
+        // Over the bar and in the middle of the mouse, but inside the view.
+        TimeTip.Measure(Size.Infinity);
+        double x = e.GetPosition(Body).X - TimeTip.DesiredSize.Width / 2;
+        TimeTip.Margin = new Thickness(Math.Clamp(x, 4, Math.Max(4, Body.Bounds.Width - TimeTip.DesiredSize.Width - 4)), 0, 0, 4);
+        TimeTip.IsVisible = true;
+    }
+
+    private void TimeSlider_MouseLeave(object? sender, PointerEventArgs e) => TimeTip.IsVisible = false;
+
+    private void SpeedSlider_ValueChanged(object sender, RangeBaseValueChangedEventArgs e)
+    {
+        if (SpeedText is null)
+            return; // during InitializeComponent
+        _speed = SnapSpeed(Math.Pow(10, e.NewValue));
+        SpeedText.Text = FormatSpeed(_speed);
+        if (!_initializing && !_settingSpeed)
+        {
+            if (_wireSpeed)
+                _settings.WireSpeed = _speed;
+            else
+                _settings.MillSpeed = _speed;
+            _saveTimer.Stop();
+            _saveTimer.Start();
+        }
+    }
+
+    private void SpeedSlider_MouseWheel(object sender, PointerWheelEventArgs e)
+    {
+        NudgeSpeed(Math.Sign(e.Delta.Y));
+        e.Handled = true;
+    }
+
+    /// <summary>Back to real time for a mill, to the speed that fits the program for a wire.</summary>
+    private void SpeedSlider_MouseDoubleClick(object sender, TappedEventArgs e)
+    {
+        if (!_wireSpeed)
+        {
+            SpeedSlider.Value = 0;
+            return;
+        }
+        _settings.WireSpeed = null;
+        UseSpeedOf(wire: true);
+        SaveSettings();
+    }
+
+    /// <summary>The slider is for a wire program: it has its own speed and range.</summary>
+    private bool _wireSpeed;
+
+    /// <summary>The slider is moved by the program, not by the user.</summary>
+    private bool _settingSpeed;
+
+    /// <summary>
+    /// Milling and wire EDM have each their own speed: at the one that shows a wire move, a mill is done before it is seen.
+    /// </summary>
+    private void UseSpeedOf(bool wire)
+    {
+        _wireSpeed = wire;
+        var (slowest, fastest) = wire ? (WirePace.Slowest, WirePace.Fastest) : (0.1, 500);
+        double speed = wire ? _settings.WireSpeed ?? WirePace.SpeedFor(_toolpath, _timeline.TotalSeconds) : _settings.MillSpeed;
+        speed = double.IsFinite(speed) ? Math.Clamp(speed, slowest, fastest) : wire ? 100 : 10;
+        _settingSpeed = true;
+        try
+        {
+            SpeedSlider.Minimum = Math.Log10(slowest);
+            SpeedSlider.Maximum = Math.Log10(fastest);
+            SpeedSlider.Value = Math.Log10(speed);
+        }
+        finally
+        {
+            _settingSpeed = false;
+        }
+        _speed = SnapSpeed(speed);
+        SpeedText.Text = FormatSpeed(_speed);
+    }
+
+    /// <summary>One step of the wheel or of + / −: a tenth of a decade, landing on the round values.</summary>
+    private void NudgeSpeed(int direction)
+    {
+        double value = Math.Round(SpeedSlider.Value * 10 + direction) / 10;
+        SpeedSlider.Value = Math.Clamp(value, SpeedSlider.Minimum, SpeedSlider.Maximum);
+    }
+
+    /// <summary>Close to a round value (1×, 2×, 5×, 10×…) it sticks there; otherwise two significant digits.</summary>
+    private static double SnapSpeed(double speed)
+    {
+        foreach (double stop in SpeedStops)
+        {
+            if (Math.Abs(Math.Log10(speed / stop)) < 0.03)
+                return stop;
+        }
+        double magnitude = Math.Pow(10, Math.Floor(Math.Log10(speed)) - 1);
+        return Math.Round(speed / magnitude) * magnitude;
+    }
+
+    private static string FormatSpeed(double speed) =>
+        speed.ToString(speed < 1 ? "0.0#" : "0.#", CultureInfo.InvariantCulture) + "×";
+
+    private void Follow_Changed(object sender, RoutedEventArgs e) => SaveSettings();
+
+    /// <summary>Opens what a menu item leads to once the menu is gone; opened at once, the closing menu would close it too.</summary>
+    private static void OpenFromMenu(Popup popup) => Dispatcher.UIThread.Post(() => popup.IsOpen = true, DispatcherPriority.Background);
+
+    /// <summary>The control chosen for this file, or Auto.</summary>
+    private string ControlFor(string? path)
+    {
+        if (path is null || _settings.ControlByFile is not { } map)
+            return ControlChoice.Auto;
+        return map.TryGetValue(ControlChoice.Key(path), out var id) && ControlChoice.IsKnown(id) ? id : ControlChoice.Auto;
+    }
+
+    private void ControlMenuItem_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is not MenuItem { Tag: string id } || _path is null)
+            return;
+        if (_toolpath.Settings?.Control is not null)
+        {
+            WriteSettings(id == ControlChoice.Auto ? [] : [SettingsComments.ForControl(id)], SettingsComments.Control);
+            return;
+        }
+        var map = _settings.ControlByFile ??= new Dictionary<string, string>();
+        string key = ControlChoice.Key(_path);
+        map.Remove(key);
+        if (id != ControlChoice.Auto)
+        {
+            map[key] = id; // added last: the oldest choices go first when there are many
+            while (map.Count > 300)
+                map.Remove(map.Keys.First());
+        }
+        SaveSettings();
+        UpdateControlMenu();
+        Reload();
+    }
+
+    private void UpdateControlMenu()
+    {
+        string? comment = _toolpath.Settings?.Control; // wins over the choice kept for the file
+        string id = comment ?? ControlFor(_path);
+        foreach (var item in ((MenuFlyout)ControlMenuButton.Flyout!).Items.OfType<MenuItem>().Where(i => i.Tag is string))
+        {
+            item.IsChecked = item.Tag as string == id;
+            item.IsEnabled = _path is not null && (comment is null || WritesInProgram);
+        }
+        string readAs = ControlChoice.ReadAs(_toolpath);
+        BarMenu.SetDetail(ControlAutoItem, id == ControlChoice.Auto && _path is not null ? T($"Found: {readAs}") : T("Found from the program"));
+        ControlCaption.Text = _path is null ? T("Control") : readAs;
+    }
+
+    private void SetColourMode(ColourMode mode)
+    {
+        _renderer.Colouring = mode;
+        if (!_initializing)
+            RebuildPath();
+    }
+
+    private void RebuildPath()
+    {
+        _renderer.SetToolpath(_toolpath);
+        if (MeasuringProgram)
+            ClearMeasure();
+        LegendList.ItemsSource = _renderer.Legend;
+        UpdateOperations();
+        if (_simActive)
+            ApplySimulation();
+        HighlightLine(_highlightLine, fromEditor: true);
+        View.Draw();
+        UpdateDisplay();
+        SaveSettings();
+    }
+
+    private void StockOpacity_Changed(object? sender, RangeBaseValueChangedEventArgs e)
+    {
+        if (_initializing)
+            return;
+        _renderer.StockOpacity = (float)(e.NewValue / 100);
+        View.Draw();
+        SaveSettings();
+    }
+
+    private void SaveSettings()
+    {
+        if (_initializing)
+            return;
+        _settings.PathMode = _pathBeforeMeasure ?? _renderer.Mode;
+        _settings.ColourMode = _renderer.Colouring;
+        _settings.ShowHolder = _renderer.ShowHolder;
+        _settings.SeeThroughTool = _renderer.SeeThroughTool;
+        (_settings.ShowGrid, _settings.ShowAxes) = (_renderer.ShowGrid, _renderer.ShowAxes);
+        _settings.FollowEditor = FollowEditor.IsChecked == true;
+        _settings.InfoFolded = !InfoPanel.IsVisible;
+        _settings.OpsFolded = !OpsPanel.IsVisible;
+        _settings.ShowStock = StockCheck.IsChecked == true;
+        _settings.StockOpacity = _renderer.StockOpacity;
+        _settings.Save();
+    }
+
+    // ---------------------------------------------------------------- input
+
+    private void View_MouseDown(object? sender, PointerPressedEventArgs e)
+    {
+        if (_dragButton is not null)
+            return;
+        _mouseDown = _mouseLast = e.GetPosition(ViewHost);
+        _dragButton = e.Properties.PointerUpdateKind.GetMouseButton();
+        _dragged = false;
+        e.Pointer.Capture(ViewHost);
+        ViewHost.Focus();
+        if (_dragButton == MouseButton.Left)
+            TakeHandle(_mouseDown);
+    }
+
+    /// <summary>A resource of this window, or of the whole viewer.</summary>
+    private T Found<T>(string name) => Resources.TryGetResource(name, null, out object? found) && found is T thing ? thing : PageParts.Resource<T>(name);
+
+    /// <summary>Moved more than a hand does in a click.</summary>
+    private static bool Far(Point a, Point b) => a.DistanceTo(b) > 3;
+
+    private void View_MouseMove(object sender, PointerEventArgs e)
+    {
+        if (_dragButton is null)
+        {
+            HoverHandle(e.GetPosition(ViewHost));
+            if (MeasuringProgram)
+                UpdateHover(e.GetPosition(ViewHost));
+            else if (MeasureButton.IsChecked == true)
+                UpdateStockHover(e.GetPosition(ViewHost));
+            return;
+        }
+        var p = e.GetPosition(ViewHost);
+        if (_pull is not null)
+        {
+            PullHandle(p);
+            return;
+        }
+        var d = p - _mouseLast;
+        _mouseLast = p;
+        if (Far(p, _mouseDown))
+            _dragged = true;
+        if (!_dragged)
+            return;
+
+        if (_dragButton == MouseButton.Left && Keyboard.Modifiers != KeyModifiers.Shift)
+            _camera.Orbit((float)d.X, (float)d.Y);
+        else
+            _camera.Pan((float)d.X, (float)d.Y, (float)ViewHost.Bounds.Height);
+        View.Draw();
+    }
+
+    private void View_MouseUp(object? sender, PointerReleasedEventArgs e)
+    {
+        if (_dragButton == e.InitialPressMouseButton)
+        {
+            e.Pointer.Capture(null);
+            if (_pull is not null)
+            {
+                _pull = null;
+                HoverHandle(e.GetPosition(ViewHost));
+                View.Draw();
+            }
+            else if (!_dragged && e.InitialPressMouseButton == MouseButton.Left)
+            {
+                if (ClickSetup(e.GetPosition(ViewHost)) || ClickSection(e.GetPosition(ViewHost)))
+                    View.Draw();
+                else if (MeasureButton.IsChecked == true)
+                    MeasureAt(e.GetPosition(ViewHost));
+                else if (PieceButton.IsChecked == true)
+                    TakeOutAt(e.GetPosition(ViewHost));
+                else
+                    PickAt(e.GetPosition(ViewHost));
+            }
+            else if (!_dragged && e.InitialPressMouseButton == MouseButton.Right)
+            {
+                CancelTool(); // as in CAD programs: right click leaves the tool (first it clears what was picked)
+            }
+            _dragButton = null;
+        }
+    }
+
+    private void View_MouseWheel(object sender, PointerWheelEventArgs e)
+    {
+        var p = e.GetPosition(ViewHost);
+        float factor = e.Delta.Y > 0 != _settings.ReverseWheel ? 1 / 1.2f : 1.2f;
+        _camera.Zoom(factor,
+            (float)(p.X - ViewHost.Bounds.Width / 2),
+            (float)(p.Y - ViewHost.Bounds.Height / 2),
+            (float)ViewHost.Bounds.Height);
+        View.Draw();
+    }
+
+    private void OnKeyDown(object? sender, KeyEventArgs e)
+    {
+        if (e.Source is TextBox)
+            return;
+        if (e.Key == Key.O && e.KeyModifiers == KeyModifiers.Control)
+        {
+            e.Handled = true;
+            OpenItem_Click(this, e);
+            return;
+        }
+        // Ctrl, Alt and Windows combinations belong to the system and Notepad++ (Ctrl+C is not "colour").
+        if ((Keyboard.Modifiers & (KeyModifiers.Control | KeyModifiers.Alt | KeyModifiers.Meta)) != 0)
+            return;
+        switch (e.Key)
+        {
+            case Key.F when Keyboard.Modifiers == KeyModifiers.Shift: Fit(FitTarget.Stock); break;
+            case Key.F when Keyboard.Modifiers == KeyModifiers.None: Fit(); break;
+            case Key.Space: SimPlay_Click(this, e); break;
+            case Key.Right: StepForward(); break;
+            case Key.Left: StepBack(); break;
+            case Key.Home: SimStart_Click(this, e); break;
+            case Key.End: SimEnd_Click(this, e); break;
+            case Key.Escape:
+                if (!CloseCard() && !CancelTool())
+                    StopSimulation();
+                break;
+            case Key.D:
+                MeasureButton.IsChecked = MeasureButton.IsChecked != true;
+                MeasureButton_Click(this, e);
+                break;
+            case Key.D1 or Key.NumPad1: SetView(StandardView.Isometric); break;
+            case Key.D2 or Key.NumPad2: SetView(StandardView.Top); break;
+            case Key.D3 or Key.NumPad3: SetView(StandardView.Front); break;
+            case Key.D4 or Key.NumPad4: SetView(StandardView.Right); break;
+            case Key.I: ToggleInfo(); break;
+            case Key.F8: NextError(); break;
+            case Key.F1: ToggleHelp(); break;
+            case Key.T when Keyboard.Modifiers == KeyModifiers.None: SetOnTop(!_settings.AlwaysOnTop); break;
+            case Key.M:
+                StockCheck.IsChecked = StockCheck.IsChecked != true;
+                StockCheck_Click(this, e);
+                break;
+            case Key.O when Keyboard.Modifiers == KeyModifiers.None: ToggleOps(); break;
+            case Key.C: SetColourMode((ColourMode)(((int)_renderer.Colouring + 1) % 3)); break;
+            case Key.OemPlus or Key.Add: NudgeSpeed(+1); break;
+            case Key.OemMinus or Key.Subtract: NudgeSpeed(-1); break;
+            default: return;
+        }
+        e.Handled = true;
+    }
+
+    private void SetView(StandardView view)
+    {
+        _camera.SetView(view);
+        Fit();
+    }
+
+    private void Fit_Click(object sender, RoutedEventArgs e) =>
+        Fit(Keyboard.Modifiers.HasFlag(KeyModifiers.Shift) ? FitTarget.Stock : FitTarget.Toolpath);
+
+    private async void OpenItem_Click(object? sender, RoutedEventArgs e)
+    {
+        if (await Dialogs.Open(this, T("Open a G-code program"), ProgramFilter) is string path)
+            OpenFile(path);
+    }
+
+    private void Diagnostics_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (DiagnosticsList.SelectedItem is DiagnosticRow row)
+            HighlightLine(row.Line, fromEditor: false);
+    }
+}
+
+/// <summary>A row of the operations list.</summary>
+internal sealed class OperationRow : INotifyPropertyChanged
+{
+    public OperationRow(Operation operation, ToolDefinition? tool, Rgb colour, double seconds, bool hidden, string? source, bool inch, string wireRegister, bool second = false)
+    {
+        // Sizes in the program's units: an inch program shows its tools in inches.
+        double k = inch ? 1 / 25.4 : 1;
+        string sizeFormat = inch ? "0.####" : "0.###";
+        string unit = inch ? "\"" : "";
+        Operation = operation;
+        Brush = PageParts.Brush(colour);
+        Hidden = hidden;
+
+        string number = $"T{operation.Tool}";
+        Title = tool is { Shape: ToolShape.Wire }
+            ? $"{wireRegister}  {T("offset")} {(tool.WireOffset is double offset ? (offset * k).ToString(inch ? "0.######" : "0.#####", CultureInfo.InvariantCulture) : "?")}{unit}"
+            : tool is null
+            ? (operation.Tool == 0 ? T("No tool set") : number)
+            : tool.Turning is { } insert ? $"{number}  {insert.Describe(inch).Local}"
+            : string.Format(CultureInfo.InvariantCulture, "{0}  Ø{1}{2} {3}{4}", number, (tool.Diameter * k).ToString(sizeFormat, CultureInfo.InvariantCulture), unit,
+                tool.ShapeName.Local,
+                tool.Shape == ToolShape.Drill ? string.Format(CultureInfo.InvariantCulture, " {0:0.#}°", tool.EffectivePointAngle)
+                : tool.Shape == ToolShape.Bull ? " R" + (tool.CornerRadius * k).ToString(sizeFormat, CultureInfo.InvariantCulture) + unit
+                : "");
+        string? comment = tool?.Description is { Length: > 0 } d && d != "assumed" ? d : null;
+        if (tool?.Description == "assumed" && source is null)
+            comment = T("Assumed");
+        if (tool is { Shape: ToolShape.Wire })
+            comment = comment is not null && comment.StartsWith('H') && comment.Length > 5 ? T($"pass {comment[5..].Trim()}") : null;
+        Detail = (second ? T("second spindle") + " · " : "") + (comment is null ? "" : comment + " · ") + (source is null ? "" : source + " · ") + T($"line {operation.StartLine + 1}");
+        var time = seconds >= TimeSpan.MaxValue.TotalSeconds ? TimeSpan.MaxValue : TimeSpan.FromSeconds(seconds);
+        Time = time.TotalHours >= 1 ? ToolpathTimeline.FormatDuration(time) : time.ToString(@"m\:ss", CultureInfo.InvariantCulture);
+        ToolTip = T($"Operation {operation.Number}: {Title}\nStarts at line {operation.StartLine + 1}\nFeed {operation.FeedLength:0.#} mm · rapid {operation.RapidLength:0.#} mm · {Time}\n"
+            + $"Click: go to the tool change\nDouble click: show only this operation, or all again");
+    }
+
+    public event PropertyChangedEventHandler? PropertyChanged;
+
+    /// <summary>The errors and warnings on the lines of the operation.</summary>
+    public Control? Problems { get; private set; }
+
+    private (int Errors, int Warnings) _problems;
+
+    public void Mark(int errors, int warnings)
+    {
+        if (_problems == (errors, warnings))
+            return;
+        _problems = (errors, warnings);
+        Problems = PageParts.Badges(errors, warnings);
+        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Problems)));
+    }
+
+    public Operation Operation { get; }
+
+    public IImmutableSolidColorBrush Brush { get; }
+
+    public bool Hidden { get; }
+
+    public string Title { get; }
+
+    public string Detail { get; }
+
+    public string Time { get; }
+
+    public string ToolTip { get; }
+
+    public string EyeGlyph => Hidden ? "\uED1A" : "\uE7B3";
+
+    public double EyeOpacity => Hidden ? 0.5 : 0.85;
+
+    public double TextOpacity => Hidden ? 0.45 : 1;
+}
+
+/// <summary>A row of the messages list.</summary>
+internal sealed record DiagnosticRow(int Line, string Icon, string Message, DiagnosticKind Kind, DiagnosticSeverity Severity)
+{
+    public DiagnosticRow(Diagnostic d)
+        : this(d.Line, d.Severity switch
+        {
+            DiagnosticSeverity.Error => "⛔",
+            DiagnosticSeverity.Warning => "⚠",
+            _ => "ℹ",
+        }, d.Text.Local, d.Kind, d.Severity)
+    {
+    }
+
+    public string Category => Kind switch
+    {
+        DiagnosticKind.Assumption => T("◇ Assumptions"),
+        DiagnosticKind.NotSimulated => T("⊘ Not simulated"),
+        DiagnosticKind.Check => T("⚑ Checks"),
+        _ => T("● General")
+    };
+
+    /// <summary>The title of a group instead of a message; null in a message.</summary>
+    public string? Title { get; private init; }
+
+    public bool IsMessage => Title is null;
+
+    public static DiagnosticRow TitleOf(string category) => new(-1, "", "", default, default) { Title = category };
+
+    public string Icons => $"{Icon} {Category[0]}";
+
+    private static readonly IBrush RedInk = PageParts.Brush(PageParts.Red), RedFill = PageParts.Brush("#33FF4D4D"),
+        AmberInk = PageParts.Brush(PageParts.Amber), AmberFill = PageParts.Brush("#24FFC04D"), Plain = PageParts.Brush("#B3F2F2F2");
+
+    public IBrush Ink => Severity switch { DiagnosticSeverity.Error => RedInk, DiagnosticSeverity.Warning => AmberInk, _ => Plain };
+    public IBrush Edge => Severity == DiagnosticSeverity.Info ? Brushes.Transparent : Ink;
+    public IBrush Fill => Severity switch { DiagnosticSeverity.Error => RedFill, DiagnosticSeverity.Warning => AmberFill, _ => Brushes.Transparent };
+    public int DisplayLine => Line + 1;
+}

@@ -32,7 +32,7 @@ public partial class ViewerControl
 
     private void SetUpSetupPage()
     {
-        _setup.Writes = step => HoldsInProgram(step) ? (CanWrite, false) : (WritesInProgram, CanWrite);
+        _setup.Writes = step => HoldsInProgram(step) ? (CanWrite, WriteChoice.OverCam) : OwnInProgram(step) ? (CanWrite, WriteChoice.OverComment) : (WritesInProgram, CanWrite ? WriteChoice.Free : WriteChoice.None);
         _setup.HoldsInstead = HeldByProgram;
         _setup.Lines = () => [.. SetupTexts(_setup.Step).Select(t => $"(CUTSIGHT {t.Text})")];
         _setup.Changed += pageOnly =>
@@ -379,9 +379,12 @@ public partial class ViewerControl
             _setup.Fail(T("This model could not be read as a stock."));
             return;
         }
-        if (!CanWrite && ((stockChanged && HoldsInProgram(SetupStep.Stock)) || (fixtureChanged && HoldsInProgram(SetupStep.Fixture))))
+        bool InProgram(SetupStep step) => HoldsInProgram(step) || OwnInProgram(step);
+        bool OwnOffset(int code) => _toolpath.Settings?.WorkOffsets.ContainsKey(code) == true;
+        bool stockHeld = stockChanged && InProgram(SetupStep.Stock);
+        if (!CanWrite && (stockHeld || (fixtureChanged && InProgram(SetupStep.Fixture)) || offsets.Any(OwnOffset)))
         {
-            _setup.Fail(T($"What differs from {HolderOf(stockChanged && HoldsInProgram(SetupStep.Stock) ? SetupStep.Stock : SetupStep.Fixture)} can only stand in the program, and it cannot be written into now."));
+            _setup.Fail(T($"What differs from {HolderOf(stockHeld ? SetupStep.Stock : fixtureChanged && InProgram(SetupStep.Fixture) ? SetupStep.Fixture : SetupStep.Zero)} can only stand in the program, and it cannot be written into now."));
             return;
         }
         if (stockChanged && draft.Source == StockSource.Automatic && _toolpath.Settings is { StockFromTemplate: true, Template: { } template })
@@ -393,8 +396,8 @@ public partial class ViewerControl
         var (texts, keys) = (new List<SettingText>(), new List<string>());
         if (stockChanged)
         {
-            // The stock of the CAM program wins over the settings of the viewer: another one can only go into the program.
-            bool cam = HoldsInProgram(SetupStep.Stock), write = writes || cam;
+            // The stock of the CAM program, and that of a comment, win over the settings of the viewer: another one can only go into the program.
+            bool cam = HoldsInProgram(SetupStep.Stock), write = writes || InProgram(SetupStep.Stock);
             var text = StockTexts(draft, inch);
             if (write)
             {
@@ -413,7 +416,7 @@ public partial class ViewerControl
             var fixture = draft.Fixture;
             if (fixture.Chuck is { AlongX: true } own)
                 _settings.TableChuck = own;
-            bool cam = HoldsInProgram(SetupStep.Fixture), write = writes || cam;
+            bool cam = HoldsInProgram(SetupStep.Fixture), write = writes || InProgram(SetupStep.Fixture);
             if (write)
             {
                 texts.AddRange(draft.FixtureTexts(inch, cam));
@@ -430,7 +433,7 @@ public partial class ViewerControl
         foreach (int code in offsets)
         {
             bool given = _setup.Offsets.TryGetValue(code, out var at);
-            if (writes || lathe)
+            if (writes || lathe || OwnOffset(code))
             {
                 keys.Add(SettingsComments.OffsetKey(code));
                 if (given)

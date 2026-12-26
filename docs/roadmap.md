@@ -180,7 +180,7 @@ wire leaning with taper in the stock, comparison with an STL part, error / warni
 
 ## Later
 
-- One window for Windows and Linux, with Avalonia, in place of the WPF one: a trial is in `src/CutSight.Desktop`. The windows move over one by one; the releases keep the WPF window until the new one does everything.
+- One window for Windows and Linux, with Avalonia, in place of the WPF one: it is in `src/CutSight.Desktop` and is tried step by step; the releases keep the WPF window until the new one does everything and is found good. Before that change, its text beside the 3D view becomes an editor for CNC programs: colours for each control, several programs in tabs, find and replace. Notepad++ stays as a choice on Windows.
 - Multi-axis milling (5-axis; 3+2 with the machine's own axes) with machine kinematics and a tri-dexel stock.
 - ✅ An installer with everything in it. Still to do: the listing in the Plugins Admin of Notepad++.
 - After everything else: CL data files from a CAM system (.ncl): tool types, diameters and lengths read from them, and the

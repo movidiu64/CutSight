@@ -26,7 +26,7 @@ public class TiltedStockTests
             {
                 int n = map.LayersOf(i, j, out var layer, out var all);
                 for (int k = 0; k < n; k++)
-                    sum += all is null ? layer.High - layer.Low : all[k].High - all[k].Low;
+                    sum += all.IsEmpty ? layer.High - layer.Low : all[k].High - all[k].Low;
             }
         }
         return sum * map.Cell * map.Cell;
@@ -48,7 +48,7 @@ public class TiltedStockTests
         Assert.True(map.HasLayers);
         var (i, j) = map.CellAt(40, 3)!.Value;
         Assert.Equal(2, map.LayersOf(i, j, out _, out var layers));
-        Assert.Equal((-40f, 0f), (layers![0].Low, layers[1].High));
+        Assert.Equal((-40f, 0f), (layers[0].Low, layers[1].High));
         Assert.Equal(-25, layers[0].High, 0.05);
         Assert.Equal(-15, layers[1].Low, 0.05);
         Assert.Equal((1, 1), (layers[0].HighBy, layers[1].LowBy)); // the hole has the colour of its operation
@@ -136,11 +136,11 @@ public class TiltedStockTests
         simulation.AdvanceTo(upright - 1, 1);
         var (i, j) = simulation.Current.CellAt(40, 0)!.Value;
         Assert.Equal(4, simulation.Current.LayersOf(i, j, out _, out var before));
-        Assert.Equal([-27f, -17f, -7f, 0f], before!.Select(l => MathF.Round(l.High, 1)));
+        Assert.Equal([-27f, -17f, -7f, 0f], before.ToArray().Select(l => MathF.Round(l.High, 1)));
 
         simulation.AdvanceTo(tp.Moves.Count, 1);
         Assert.Equal(2, simulation.Current.LayersOf(i, j, out _, out var after)); // down to Z-15, into the middle hole
-        Assert.Equal(-17, after![1].High, 0.05);
+        Assert.Equal(-17, after[1].High, 0.05);
         Assert.Equal(simulation.Current[i, j], after[1].High);
 
         // Back and forward again gives the same as the whole run at once.

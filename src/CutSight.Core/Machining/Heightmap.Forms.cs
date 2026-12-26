@@ -32,10 +32,10 @@ public sealed partial class Heightmap
         float floor = Math.Max((float)z, (float)Bottom);
         var xs = CellXs;
         Span<(double Low, double High)> stretches = stackalloc (double, double)[MostStretches];
-        int ci0 = int.MaxValue, cj0 = int.MaxValue, ci1 = -1, cj1 = -1;
         for (int j = j0; j <= j1; j++)
         {
             double py = CellY(j) - ay;
+            int from = int.MaxValue, to = -1; // of the row, that were cut
             for (int i = i0; i <= i1; i++)
             {
                 int c = j * Nx + i;
@@ -53,11 +53,11 @@ public sealed partial class Heightmap
                 if (taken <= 0)
                     continue;
                 deepest = Math.Max(deepest, taken);
-                (ci0, ci1, cj0, cj1) = (Math.Min(ci0, i), Math.Max(ci1, i), Math.Min(cj0, j), j);
+                (from, to) = (Math.Min(from, i), i);
             }
+            if (to >= 0)
+                MarkDirty(from, to, j);
         }
-        if (ci1 >= 0)
-            Dirty = Dirty is { } d ? (Math.Min(d.I0, ci0), Math.Min(d.J0, cj0), Math.Max(d.I1, ci1), Math.Max(d.J1, cj1)) : (ci0, cj0, ci1, cj1);
         return new CutResult(deepest, shank, holder);
     }
 
@@ -70,14 +70,14 @@ public sealed partial class Heightmap
             float from = Math.Max((float)(low + stretch.Low), (float)Bottom), to = (float)Math.Min(high + stretch.High, Top + 1);
             if (from >= _height[c])
                 break;
-            if (to >= _height[c] && _layers?[c] is null && _gapLow is null && _floor is null)
+            if (to >= _height[c] && Listed(c).IsEmpty && _gapLow is null && _floor is null)
             {
                 // Nothing stays above it: a plain column stays one.
                 most = Math.Max(most, _height[c] - from);
                 (_height[c], _cutBy[c]) = (from, operation);
                 break;
             }
-            _layers ??= new Layer[]?[_height.Length];
+            _layers ??= new LayerGrid(Nx, Ny);
             if (RemoveLayers(c, from, to, operation, out float a, out float b))
                 most = Math.Max(most, b - a);
         }
@@ -93,7 +93,7 @@ public sealed partial class Heightmap
         foreach (var (radius, bottom) in tool.Shank)
             shank = Math.Max(shank, Meets(TiltedSweep.Cylinder(from, to, frame, radius, bottom)));
 
-        _layers ??= new Layer[]?[_height.Length];
+        _layers ??= new LayerGrid(Nx, Ny);
         var form = tool.Form!;
         var way = new FormSweep(from, to, frame);
         var cut = Sweep(TiltedSweep.Cylinder(from, to, frame, tool.Radius, 0), (Heightmap map, int c, double x, double y, in TiltedSweep sweep, double _, byte by, RowCut row) =>

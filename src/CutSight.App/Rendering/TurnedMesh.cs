@@ -241,7 +241,7 @@ internal sealed class TurnedMesh(TurnedStock stock, Toolpath path, Vec3 origin, 
         _own.Clear();
         _free.Clear();
         if (_quadIndices != 0)
-            GL.DeleteBuffer(_quadIndices);
+            Graphics.DeleteBuffer(_quadIndices);
         (_quadIndices, _quads, _version, _milled) = (0, 0, -1, null);
     }
 
@@ -335,10 +335,10 @@ internal sealed class TurnedMesh(TurnedStock stock, Toolpath path, Vec3 origin, 
         {
             if (_vao == 0)
                 return;
-            GL.DeleteBuffer(_vbo);
+            Graphics.DeleteBuffer(_vbo);
             if (_ebo != 0)
-                GL.DeleteBuffer(_ebo);
-            GL.DeleteVertexArray(_vao);
+                Graphics.DeleteBuffer(_ebo);
+            Graphics.DeleteVertexArray(_vao);
             (_vao, _vbo, _ebo, _indexCount) = (0, 0, 0, 0);
         }
     }

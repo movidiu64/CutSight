@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using CutSight.Core.Geometry;
 
 namespace CutSight.Core.Machining;
@@ -20,6 +21,8 @@ public sealed class StockSurface
 
     private readonly Heightmap _map;
     private readonly int _i0, _j0, _i1, _j1, _width;
+    private readonly Work _work;
+    private readonly int _columns;
     private readonly int[] _first;              // where the faces of each column start
     private readonly List<float> _z;       // the faces of a column from the bottom up: down, up, down, up …
     private readonly List<byte> _cutBy;
@@ -27,16 +30,54 @@ public sealed class StockSurface
     private readonly StockContour _contour;     // where each column is drawn
     private readonly int[] _right, _left, _back, _front; // the face each one joins, towards +X, −X, +Y and −Y
 
+    /// <summary>
+    /// The lists and arrays of one tile, for the next one to use again. While a program plays, thousands are made in a second on all
+    /// processors; with new memory for each they would spend most of their time waiting for it.
+    /// </summary>
+    private sealed class Work
+    {
+        private static readonly ConcurrentBag<Work> Free = [];
+
+        public readonly List<float> Z = [];
+        public readonly List<byte> CutBy = [];
+        public readonly List<SurfacePoint> Points = [];
+        public readonly List<int> Triangles = [];
+        public readonly List<(int I, int J, int Size)> Planes = [];
+        public int[] First = [], Right = [], Left = [], Back = [], Front = [], PointOf = [];
+        public bool[] Level = [], InPlane = [];
+
+        public static Work Take() => Free.TryTake(out var work) ? work : new Work();
+
+        public void GiveBack()
+        {
+            Z.Clear();
+            CutBy.Clear();
+            Points.Clear();
+            Triangles.Clear();
+            Planes.Clear();
+            Free.Add(this);
+        }
+
+        /// <summary>An array with at least so many elements, all zero.</summary>
+        public static T[] Empty<T>(ref T[] array, int count)
+        {
+            if (array.Length < count) array = new T[count + count / 4];
+            else Array.Clear(array, 0, count);
+            return array;
+        }
+    }
+
     private StockSurface(Heightmap map, int i0, int j0, int i1, int j1)
     {
         (_map, _i0, _j0, _i1, _j1) = (map, i0 - 1, j0 - 1, i1 + 1, j1 + 1); // one more around for the slopes at the rim
         _width = _i1 - _i0 + 1;
         int columns = _width * (_j1 - _j0 + 1);
-        _first = new int[columns + 1];
+        (_work, _columns) = (Work.Take(), columns);
+        _first = Work.Empty(ref _work.First, columns + 1);
         _contour = new StockContour(map, _i0, _j0, _i1, _j1);
         _step = (float)(StockContour.WallStep * map.Cell);
-        (_z, _cutBy) = (new List<float>(2 * columns), new List<byte>(2 * columns));
-        (Points, Triangles) = (new List<SurfacePoint>(columns + columns / 4), new List<int>(7 * columns));
+        (_z, _cutBy, _planes) = (_work.Z, _work.CutBy, _work.Planes);
+        (Points, Triangles) = (_work.Points, _work.Triangles);
         Span<Layer> buffer = new Layer[2];
         for (int c = 0; c < columns; c++)
         {
@@ -53,7 +94,9 @@ public sealed class StockSurface
             }
         }
         _first[columns] = _z.Count;
-        (_right, _left, _back, _front) = (new int[_z.Count], new int[_z.Count], new int[_z.Count], new int[_z.Count]);
+        int faces = _z.Count;
+        (_right, _left) = (Work.Empty(ref _work.Right, faces), Work.Empty(ref _work.Left, faces));
+        (_back, _front) = (Work.Empty(ref _work.Back, faces), Work.Empty(ref _work.Front, faces));
         for (int c = 0; c < columns; c++)
         {
             if (c % _width < _width - 1) Join(c, c + 1, _right, _left);
@@ -66,13 +109,19 @@ public sealed class StockSurface
     /// <summary>Three for each triangle, counterclockwise seen from outside.</summary>
     public List<int> Triangles { get; }
 
+    /// <summary>Gives the memory to the next tile: <see cref="Points"/> and <see cref="Triangles"/> have been taken over and are not asked for again.</summary>
+    public void Release() => _work.GiveBack();
+
     /// <summary>
     /// The surface between the columns i0…i1 and j0…j1 (the middles of the cells). −1 and Nx (Ny) stand for the empty
     /// space beside the stock, so tiles from −1 to Nx together close it all round.
     /// </summary>
-    public static StockSurface Tile(Heightmap map, int i0, int j0, int i1, int j1)
+    /// <param name="everyCell">Four corners for each cell also where it is flat, for a colour of its own on each.</param>
+    public static StockSurface Tile(Heightmap map, int i0, int j0, int i1, int j1, bool everyCell = false)
     {
         var surface = new StockSurface(map, i0, j0, i1, j1);
+        if (!everyCell)
+            surface.FindPlanes(i0, j0, i1, j1);
         surface.Build(i0, j0, i1, j1);
         surface._contour.Release();
         return surface;
@@ -131,19 +180,124 @@ public sealed class StockSurface
         }
     }
 
+    /// <summary>The largest and the smallest square drawn as one, in cells.</summary>
+    private const int LargestPlane = 64, SmallestPlane = 4;
+
+    private bool[]? _inPlane;                                  // of each cell, by the column at its corner
+    private readonly List<(int I, int J, int Size)> _planes;
+
+    /// <summary>
+    /// Squares of cells that are level, on the bottom of the block and away from walls: most of a stock. Each is drawn from its middle to the
+    /// corners of the cells at its rim, so that it still meets what is beside it without a gap.
+    /// </summary>
+    private void FindPlanes(int i0, int j0, int i1, int j1)
+    {
+        // The corners that are like the eight around them: no slope, no wall and no contour that moves them.
+        var level = Work.Empty(ref _work.Level, _columns);
+        for (int j = Math.Max(j0, 1); j <= Math.Min(j1, _map.Ny - 2); j++)
+        {
+            for (int i = Math.Max(i0, 1), c = (j - _j0) * _width + i - _i0; i <= Math.Min(i1, _map.Nx - 2); i++, c++)
+                level[c] = IsLevel(c);
+        }
+        _inPlane = Work.Empty(ref _work.InPlane, _columns);
+        for (int j = j0; j < j1; j += LargestPlane)
+        {
+            for (int i = i0; i < i1; i += LargestPlane)
+                Divide(i, j, LargestPlane);
+        }
+
+        void Divide(int i, int j, int size)
+        {
+            if (i >= i1 || j >= j1)
+                return;
+            int corner = (j - _j0) * _width + i - _i0;
+            if (i + size <= i1 && j + size <= j1 && IsPlane(corner, size))
+            {
+                _planes.Add((i, j, size));
+                for (int row = 0; row < size; row++)
+                    Array.Fill(_inPlane, true, corner + row * _width, size);
+                return;
+            }
+            if (size == SmallestPlane)
+                return;
+            int half = size / 2;
+            Divide(i, j, half);
+            Divide(i + half, j, half);
+            Divide(i, j + half, half);
+            Divide(i + half, j + half, half);
+        }
+
+        // Of one operation too: the colour changes from corner to corner.
+        bool IsPlane(int corner, int size)
+        {
+            if (!level[corner])
+                return false;
+            float z = _z[_first[corner] + 1];
+            byte cutBy = _cutBy[_first[corner] + 1];
+            for (int row = 0; row <= size; row++)
+            {
+                for (int c = corner + row * _width; c <= corner + row * _width + size; c++)
+                {
+                    if (!level[c] || _z[_first[c] + 1] != z || _cutBy[_first[c] + 1] != cutBy)
+                        return false;
+                }
+            }
+            return true;
+        }
+    }
+
+    private bool IsLevel(int column)
+    {
+        if (Count(column) != 2)
+            return false;
+        float low = (float)_map.Bottom, high = _z[_first[column] + 1];
+        for (int row = -_width; row <= _width; row += _width)
+        {
+            for (int c = column + row - 1; c <= column + row + 1; c++)
+            {
+                if (Count(c) != 2 || _z[_first[c]] != low || _z[_first[c] + 1] != high)
+                    return false;
+            }
+        }
+        return true;
+    }
+
+    private void Plane(int[] points, int i, int j, int size)
+    {
+        int corner = (j - _j0) * _width + i - _i0, middle = Point(points, corner + size / 2 * _width + size / 2, 1);
+        int c = corner, from = Point(points, c, 1);
+        foreach (int step in (ReadOnlySpan<int>)[1, _width, -1, -_width]) // counterclockwise from above
+        {
+            for (int n = 0; n < size; n++)
+            {
+                c += step;
+                int to = Point(points, c, 1);
+                Triangle(middle, from, to);
+                from = to;
+            }
+        }
+    }
+
     private void Build(int i0, int j0, int i1, int j1)
     {
-        var points = new int[_z.Count]; // one for each face, made when first used
-        Array.Fill(points, -1);
+        var points = Work.Empty(ref _work.PointOf, _z.Count); // one for each face, made when first used
+        Array.Fill(points, -1, 0, _z.Count);
         var visited = new bool[4][];
         Span<int> corner = stackalloc int[4];
         var loop = new List<(int Corner, int Face)>();
+        foreach (var (i, j, size) in _planes)
+            Plane(points, i, j, size);
         for (int j = j0; j < j1; j++)
         {
             int flatFrom = -1; // a run of cells whose underside is the bottom of the block
             for (int i = i0; i < i1; i++)
             {
                 int c = (j - _j0) * _width + i - _i0;
+                if (_inPlane is not null && _inPlane[c])
+                {
+                    if (flatFrom < 0) flatFrom = i;
+                    continue;
+                }
                 (corner[0], corner[1], corner[2], corner[3]) = (c, c + 1, c + 1 + _width, c + _width); // counterclockwise from above
                 bool flat = IsBottom(corner);
                 bool alone = flat && (IsMoved(corner[0]) || IsMoved(corner[1]) || IsMoved(corner[2]) || IsMoved(corner[3]));

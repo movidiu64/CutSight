@@ -54,8 +54,7 @@ internal sealed class StockMesh(Heightmap map, Vec3 origin, Rgb stock, Rgb[] ope
     public void Draw()
     {
         var changed = !_made ? _tiles
-            : map.Dirty is not { } d ? []
-            : _tiles.Where(t => t.I0 <= d.I1 + Around && t.I1 >= d.I0 - Around && t.J0 <= d.J1 + Around && t.J1 >= d.J0 - Around).ToList();
+            : _tiles.Where(t => map.IsDirty(t.I0 - Around, t.J0 - Around, t.I1 + Around, t.J1 + Around)).ToList();
         _made = true;
         map.ClearDirty();
         Parallel.ForEach(changed, Make);
@@ -72,7 +71,7 @@ internal sealed class StockMesh(Heightmap map, Vec3 origin, Rgb stock, Rgb[] ope
 
     private void Make(Tile tile)
     {
-        var surface = StockSurface.Tile(map, tile.I0, tile.J0, tile.I1, tile.J1);
+        var surface = StockSurface.Tile(map, tile.I0, tile.J0, tile.I1, tile.J1, everyCell: _part is not null);
         // Borrowed until they are on the graphics card: new arrays for each picture would make the program stop to clean up.
         var data = ArrayPool<float>.Shared.Rent(surface.Points.Count * FloatsPerVertex);
         int k = 0;
@@ -93,6 +92,7 @@ internal sealed class StockMesh(Heightmap map, Vec3 origin, Rgb stock, Rgb[] ope
         tile.Indices = ArrayPool<int>.Shared.Rent(surface.Triangles.Count);
         surface.Triangles.CopyTo(tile.Indices);
         tile.IndexCount = surface.Triangles.Count;
+        surface.Release();
     }
 
     /// <summary>The colour of a face: of the operation that cut it, or on top how it compares with the part.</summary>
@@ -164,9 +164,9 @@ internal sealed class StockMesh(Heightmap map, Vec3 origin, Rgb stock, Rgb[] ope
     {
         foreach (var tile in _tiles.Where(t => t.Vao != 0))
         {
-            GL.DeleteBuffer(tile.Vbo);
-            GL.DeleteBuffer(tile.Ebo);
-            GL.DeleteVertexArray(tile.Vao);
+            Graphics.DeleteBuffer(tile.Vbo);
+            Graphics.DeleteBuffer(tile.Ebo);
+            Graphics.DeleteVertexArray(tile.Vao);
             tile.Vao = 0;
         }
         _made = false;

@@ -73,6 +73,28 @@ public class IncrementalStockTests
         var other = MaterialSimulation.Run(tp, Block with { Max = new Vec3(100, 100, 1) }, 300, previous: first);
         Assert.Equal(0, other.ReusedMoves);
     }
+
+    [Fact]
+    public void Going_back_to_a_program_needs_no_cutting()
+    {
+        var runs = new StockRuns();
+        var one = Interpreter.Run(Program(-3));
+        var two = Interpreter.Run(Program(-2));
+        var first = MaterialSimulation.Run(one, Block, 300);
+        runs.Keep("ONE", first);
+        runs.Keep("TWO", MaterialSimulation.Run(two, Block, 300, previous: runs.For("TWO")));
+
+        var again = MaterialSimulation.Run(Interpreter.Run(Program(-3)), Block, 300, previous: runs.For("ONE"));
+        Assert.Equal(one.Moves.Count, again.ReusedMoves);
+        SameStock(first.Result, again.Result);
+        Assert.Equal(first.Collisions, again.Collisions);
+        Assert.Equal(first.FindContacts().Count, again.FindContacts().Count);
+
+        // Changed in the meantime: cut again, as nothing on its way was kept.
+        var changed = Interpreter.Run(Program(-4));
+        var full = MaterialSimulation.Run(changed, Block, 300);
+        SameStock(full.Result, MaterialSimulation.Run(changed, Block, 300, previous: runs.For("ONE")).Result);
+    }
 }
 
 public class IncrementalPlaybackTests

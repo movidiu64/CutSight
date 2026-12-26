@@ -14,7 +14,7 @@ internal static class SettingsTemplates
 
     /// <summary>Another place for the pictures of the interface.</summary>
     public static string Folder { get; set; } =
-        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "CutSight", "Templates");
+        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData, Environment.SpecialFolderOption.DoNotVerify), "CutSight", "Templates");
 
     public static IReadOnlyList<string> Names()
     {

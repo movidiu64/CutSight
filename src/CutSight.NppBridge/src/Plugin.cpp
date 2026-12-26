@@ -929,6 +929,32 @@ bool EnsurePanel() {
     return false;
 }
 
+// Notepad++ gives a panel on the right 200 pixels, in which nothing of the viewer can be read. The first time it gets almost
+// half of the window, by the message that Notepad++'s own splitter sends when it is pulled; after that the width is the user's,
+// and Notepad++ keeps it.
+void WidenPanelOnce() {
+    if (GetPrivateProfileIntW(L"Viewer", L"Widened", 0, ConfigFilePath().c_str())) return;
+    HWND npp = g_npp._nppHandle, container = g_panel;
+    while (container && GetAncestor(container, GA_PARENT) != npp) container = GetAncestor(container, GA_PARENT);
+    HWND manager = FindWindowExW(npp, nullptr, L"dockingManager", nullptr);
+    RECT panel{}, window{};
+    if (!container || !manager || !IsWindowVisible(container) || !GetWindowRect(container, &panel) || !GetClientRect(npp, &window))
+        return;  // floating, or a Notepad++ that does this in another way
+
+    UINT dpi = GetDpiForWindow(npp);
+    int width = panel.right - panel.left, wanted = window.right * 45 / 100;
+    if (width < MulDiv(360, dpi ? static_cast<int>(dpi) : 96, 96) && width < wanted) {
+        HWND splitter = nullptr;
+        while ((splitter = FindWindowExW(npp, splitter, L"wedockspliter", nullptr)) != nullptr) {
+            RECT edge{};
+            if (IsWindowVisible(splitter) && GetWindowRect(splitter, &edge) && abs(edge.right - panel.left) <= 2) break;
+        }
+        if (!splitter) return;
+        SendMessageW(manager, DMM_MOVE_SPLITTER, static_cast<WPARAM>(wanted - width), reinterpret_cast<LPARAM>(splitter));
+    }
+    WritePrivateProfileStringW(L"Viewer", L"Widened", L"1", ConfigFilePath().c_str());
+}
+
 // Starts CutSight.exe with the given arguments; returns false (after telling the user) if it is not found.
 bool LaunchViewer(const std::wstring& arguments) {
     for (const auto& candidate : ViewerCandidates()) {
@@ -977,6 +1003,7 @@ void ShowViewer() {
         }
         SendMessageW(g_npp._nppHandle, NPPM_DMMSHOW, 0, reinterpret_cast<LPARAM>(g_panel));
         SetShowChecked(true);
+        WidenPanelOnce();
         if (ViewerChild() || RecentlyLaunched()) {
             FitViewerToPanel();
             if (g_bridge.IsConnected()) SendDocument();

@@ -104,6 +104,12 @@ internal sealed class ViewerSettings
 
     public bool FollowEditor { get; set; } = true;
 
+    /// <summary>In the new window, without Notepad++: the text of the program is shown beside the 3D view.</summary>
+    public bool ShowText { get; set; } = true;
+
+    /// <summary>The width of that text.</summary>
+    public double TextWidth { get; set; } = 380;
+
     /// <summary>The information panel is folded to the small pill.</summary>
     public bool InfoFolded { get; set; }
 
@@ -180,7 +186,7 @@ internal sealed class ViewerSettings
     public Chuck? SecondChuck { get; set; }
 
     private static string FilePath =>
-        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "CutSight", "viewer.json");
+        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData, Environment.SpecialFolderOption.DoNotVerify), "CutSight", "viewer.json");
 
     /// <summary>Not read from the file nor written to it (the pictures of the interface).</summary>
     [JsonIgnore]

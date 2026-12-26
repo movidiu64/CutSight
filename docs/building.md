@@ -4,7 +4,7 @@
 |---|---|
 | `src/CutSight.Core` | C# / .NET 10: interpreter, geometry, bridge protocol (no UI) |
 | `src/CutSight.App` | WPF + OpenTK (GLWpfControl), OpenGL 3.3 |
-| `src/CutSight.Desktop` | A trial of the next window: Avalonia + OpenTK, OpenGL 3.3, Windows and Linux |
+| `src/CutSight.Desktop` | The next window, not in the releases yet: Avalonia + OpenTK, OpenGL 3.3, Windows and Linux |
 | `src/CutSight.NppBridge` | C++17 Notepad++ plugin, CMake, no dependencies |
 | `src/CutSight.Step` | Rust: the converter for STEP files, with solidcore. [How it is built](../src/CutSight.Step/README.md); the rest works without it, but for STEP files |
 | `src/CutSight.Setup` | The installer, with Inno Setup. [How it works](../src/CutSight.Setup/README.md) |
@@ -16,7 +16,7 @@ Requirements: .NET 10 SDK, Visual Studio 2022 (17.12+) or newer with the C++ wor
 ```sh
 dotnet test tests/CutSight.Core.Tests
 dotnet run --project src/CutSight.App -- samples/mill-3axis-pocket-profile.nc
-dotnet run --project src/CutSight.Desktop -- samples/mill-3axis-pocket-profile.nc   # the trial, on Linux too
+dotnet run --project src/CutSight.Desktop -- samples/mill-3axis-pocket-profile.nc   # the next window, on Linux too
 
 cmake -S src/CutSight.NppBridge -B build-npp -A x64
 cmake --build build-npp --config Release

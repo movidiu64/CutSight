@@ -17,7 +17,7 @@ internal static class ToolLibrary
 
     /// <summary>Another place for the pictures of the interface.</summary>
     public static string FilePath { get; set; } =
-        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "CutSight", "tool-library.json");
+        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData, Environment.SpecialFolderOption.DoNotVerify), "CutSight", "tool-library.json");
 
     /// <summary>Read each time, as two viewers can be open.</summary>
     public static IReadOnlyList<SavedTool> Load()

@@ -42,7 +42,7 @@ public sealed class StepFile
     public static string Converter { get; set; } = Path.Combine(AppContext.BaseDirectory, OperatingSystem.IsWindows() ? "cutsight-step.exe" : "cutsight-step");
 
     /// <summary>Where the triangles are kept.</summary>
-    public static string Folder { get; set; } = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "CutSight", "step");
+    public static string Folder { get; set; } = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData, Environment.SpecialFolderOption.DoNotVerify), "CutSight", "step");
 
     public static bool IsStep(string? path) => Path.GetExtension(path)?.ToLowerInvariant() is ".step" or ".stp";
 
