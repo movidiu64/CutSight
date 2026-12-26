@@ -27,7 +27,7 @@ internal sealed class ToolTable
 
     private static string OfFilesPath => InFolder("tools-by-program.json");
 
-    private static string InFolder(string name) => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "CutSight", name);
+    private static string InFolder(string name) => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData, Environment.SpecialFolderOption.DoNotVerify), "CutSight", name);
 
     public IReadOnlyDictionary<int, ToolDefinition> Tools => _tools;
 

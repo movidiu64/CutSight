@@ -116,7 +116,7 @@ internal static class Program
     {
         try
         {
-            string file = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "CutSight", "viewer.json");
+            string file = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData, Environment.SpecialFolderOption.DoNotVerify), "CutSight", "viewer.json");
             using var settings = JsonDocument.Parse(System.IO.File.ReadAllBytes(file));
             return settings.RootElement.TryGetProperty("Language", out var value) ? value.GetString() : null;
         }

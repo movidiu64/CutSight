@@ -186,7 +186,7 @@ internal sealed class ViewerSettings
     public Chuck? SecondChuck { get; set; }
 
     private static string FilePath =>
-        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "CutSight", "viewer.json");
+        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData, Environment.SpecialFolderOption.DoNotVerify), "CutSight", "viewer.json");
 
     /// <summary>Not read from the file nor written to it (the pictures of the interface).</summary>
     [JsonIgnore]
