@@ -916,14 +916,8 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
         }
         else if (_simActive && _timeline.MoveCount > 0)
         {
-            if (_material is null)
-            {
-                _material = new MaterialSimulation(_toolpath, _stock, StockCells, _previousMaterial);
-                _previousMaterial = null;
-            }
-            var position = _timeline.Locate(_simTime);
-            _material.AdvanceTo(position.MoveIndex, position.Fraction, position.Swing);
-            shown = _material.Current;
+            CutTo(_simTime, _stock);
+            shown = _material!.Current;
         }
         else
         {
@@ -1579,6 +1573,7 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
         if (_playing)
             return;
         _playing = true;
+        StartPace();
         PlayButton.Content = "\uE769";
         _clock.Restart();
         _lastFrame = TimeSpan.Zero;
@@ -1626,7 +1621,7 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
         var now = _clock.Elapsed;
         double dt = Math.Min((now - _lastFrame).TotalSeconds, 0.1);
         _lastFrame = now;
-        _simTime += dt * _speed;
+        _simTime = AsFarAsCut(_simTime, _simTime + dt * Pace);
         if (_simTime >= _timeline.TotalSeconds)
         {
             _simTime = _timeline.TotalSeconds;

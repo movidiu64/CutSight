@@ -298,23 +298,12 @@ public sealed partial class Heightmap
         }
 
         var result = default(CutResult);
-        int ci0 = int.MaxValue, cj0 = int.MaxValue, ci1 = -1, cj1 = -1;
         for (int at = 0; at < rows.Length; at++)
         {
             var row = rows[at];
             result = result.Max(new CutResult(row.Deepest, row.Shank, row.Holder));
-            if (row.Last < 0)
-                continue;
-            ci0 = Math.Min(ci0, row.First);
-            ci1 = Math.Max(ci1, row.Last);
-            cj0 = Math.Min(cj0, j0 + at);
-            cj1 = j0 + at;
-        }
-        if (ci1 >= 0)
-        {
-            Dirty = Dirty is { } d
-                ? (Math.Min(d.I0, ci0), Math.Min(d.J0, cj0), Math.Max(d.I1, ci1), Math.Max(d.J1, cj1))
-                : (ci0, cj0, ci1, cj1);
+            if (row.Last >= 0)
+                MarkDirty(row.First, row.Last, j0 + at);
         }
         return result;
     }

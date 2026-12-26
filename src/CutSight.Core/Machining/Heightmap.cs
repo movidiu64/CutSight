@@ -156,9 +156,47 @@ public sealed partial class Heightmap
     /// <summary>Cells changed since <see cref="ClearDirty"/> (inclusive), or null.</summary>
     public (int I0, int J0, int I1, int J1)? Dirty { get; private set; }
 
-    public void ClearDirty() => Dirty = null;
+    /// <summary>The same in blocks of cells: a cut round a large circle leaves the middle of it as it was.</summary>
+    private bool[]? _dirtyBlocks;
 
-    public void MarkAllDirty() => Dirty = (0, 0, Nx - 1, Ny - 1);
+    private const int BlockBits = 4;
+
+    private int BlocksAcross => (Nx >> BlockBits) + 1;
+
+    public void ClearDirty()
+    {
+        Dirty = null;
+        if (_dirtyBlocks is not null)
+            Array.Clear(_dirtyBlocks);
+    }
+
+    public void MarkAllDirty()
+    {
+        Dirty = (0, 0, Nx - 1, Ny - 1);
+        _dirtyBlocks ??= new bool[BlocksAcross * ((Ny >> BlockBits) + 1)];
+        Array.Fill(_dirtyBlocks, true);
+    }
+
+    /// <summary>Whether something changed near or among these cells (inclusive; they may reach past the grid): to within a block.</summary>
+    public bool IsDirty(int i0, int j0, int i1, int j1)
+    {
+        if (Dirty is not { } d || i0 > d.I1 || i1 < d.I0 || j0 > d.J1 || j1 < d.J0)
+            return false;
+        int from = Math.Max(i0, d.I0) >> BlockBits, to = Math.Min(i1, d.I1) >> BlockBits;
+        for (int row = Math.Max(j0, d.J0) >> BlockBits; row <= Math.Min(j1, d.J1) >> BlockBits; row++)
+        {
+            if (_dirtyBlocks.AsSpan(row * BlocksAcross + from, to - from + 1).Contains(true))
+                return true;
+        }
+        return false;
+    }
+
+    /// <summary>Marks cells of one row as changed.</summary>
+    private void MarkDirty(int first, int last, int j)
+    {
+        Dirty = Dirty is { } d ? (Math.Min(d.I0, first), Math.Min(d.J0, j), Math.Max(d.I1, last), Math.Max(d.J1, j)) : (first, j, last, j);
+        _dirtyBlocks.AsSpan((j >> BlockBits) * BlocksAcross + (first >> BlockBits), (last >> BlockBits) - (first >> BlockBits) + 1).Fill(true);
+    }
 
     public Heightmap Clone() => new(this);
 
@@ -188,7 +226,6 @@ public sealed partial class Heightmap
     /// <summary>Marks as changed the cells that are not as in another heightmap.</summary>
     private void MarkDifferent(Heightmap other)
     {
-        int i0 = Nx, j0 = Ny, i1 = -1, j1 = -1;
         for (int j = 0; j < Ny; j++)
         {
             int row = j * Nx, first = 0, last = Nx - 1;
@@ -198,10 +235,8 @@ public sealed partial class Heightmap
                 continue;
             while (IsSame(row + last))
                 last--;
-            (i0, i1, j0, j1) = (Math.Min(i0, first), Math.Max(i1, last), Math.Min(j0, j), j);
+            MarkDirty(first, last, j);
         }
-        if (i1 >= 0)
-            Dirty = Dirty is { } d ? (Math.Min(d.I0, i0), Math.Min(d.J0, j0), Math.Max(d.I1, i1), Math.Max(d.J1, j1)) : (i0, j0, i1, j1);
 
         bool IsSame(int c) => _height[c] == other._height[c] && _cutBy[c] == other._cutBy[c]
             && (_outside?[c] ?? false) == (other._outside?[c] ?? false)
@@ -339,7 +374,6 @@ public sealed partial class Heightmap
         double low = Math.Min(tBottom, tTop), high = Math.Max(tBottom, tTop), plane = Math.Clamp(0, low, high);
         double kerf = KerfWidth(radius);
         double deepest = 0;
-        int ci0 = int.MaxValue, cj0 = int.MaxValue, ci1 = -1, cj1 = -1;
         Span<KerfSpan> spans = stackalloc KerfSpan[3];
         foreach (var piece in pieces)
         {
@@ -347,6 +381,7 @@ public sealed partial class Heightmap
             for (int j = j0; j <= j1; j++)
             {
                 double y = CellY(j);
+                int first = int.MaxValue, last = -1; // of the row, that were cut
                 for (int i = i0; i <= i1; i++)
                 {
                     int c = j * Nx + i;
@@ -372,18 +407,12 @@ public sealed partial class Heightmap
                     if (removed <= 0 && !touched)
                         continue;
                     deepest = Math.Max(deepest, removed);
-                    if (i < ci0) ci0 = i;
-                    if (i > ci1) ci1 = i;
-                    if (j < cj0) cj0 = j;
-                    if (j > cj1) cj1 = j;
+                    if (i < first) first = i;
+                    last = i;
                 }
+                if (last >= 0)
+                    MarkDirty(first, last, j);
             }
-        }
-        if (ci1 >= 0)
-        {
-            Dirty = Dirty is { } d
-                ? (Math.Min(d.I0, ci0), Math.Min(d.J0, cj0), Math.Max(d.I1, ci1), Math.Max(d.J1, cj1))
-                : (ci0, cj0, ci1, cj1);
         }
         return new CutResult(deepest, 0, 0);
     }
@@ -613,9 +642,10 @@ public sealed partial class Heightmap
     /// it reaches. Reports the deepest cut and whether material stood in the way of the shank
     /// (above the flutes) or of the holder.
     /// </summary>
-    public CutResult Cut(Move move, ToolDefinition tool, byte operation, double fraction = 1)
+    /// <param name="from">The part of the move before this one is cut already.</param>
+    public CutResult Cut(Move move, ToolDefinition tool, byte operation, double fraction = 1, double from = 0)
     {
-        if (fraction <= 0)
+        if (fraction <= from)
             return default;
         tool = tool.AtLeast(0.71 * Cell);
         var profile = new ToolProfile(tool);
@@ -624,11 +654,11 @@ public sealed partial class Heightmap
             // How deep a rapid goes into material is measured with the tool a hair thinner, so a
             // rapid that only grazes a finished wall (rounding in the program) is not a collision.
             var thinner = new ToolProfile(tool.Thinner(RapidSideTolerance));
-            var probe = CutPath(move, thinner, operation, fraction);
-            var full = CutPath(move, profile, operation, fraction);
+            var probe = CutPath(move, thinner, operation, from, fraction);
+            var full = CutPath(move, profile, operation, from, fraction);
             return new CutResult(probe.Deepest, Math.Max(probe.Shank, full.Shank), Math.Max(probe.Holder, full.Holder));
         }
-        return CutPath(move, profile, operation, fraction);
+        return CutPath(move, profile, operation, from, fraction);
     }
 
     /// <summary>What <see cref="Cut"/> would find along these moves of an upright tool, without taking anything away.</summary>
@@ -794,11 +824,11 @@ public sealed partial class Heightmap
         _gapHigh![c] = high > low ? high : 0;
     }
 
-    private CutResult CutPath(Move move, in ToolProfile profile, byte operation, double fraction)
+    private CutResult CutPath(Move move, in ToolProfile profile, byte operation, double from, double to)
     {
         var result = default(CutResult);
-        var previous = move.Start;
-        foreach (var point in Polyline(move, Math.Min(fraction, 1)))
+        var previous = from <= 0 ? move.Start : move.IsArc ? ArcMath.PointAt(move, from) : Vec3.Lerp(move.Start, move.End, from);
+        foreach (var point in Polyline(move, Math.Min(to, 1), from))
         {
             result = result.Max(move.Frame is { } frame ? CutTilted(previous, point, frame, profile, operation)
                 : CutSegment(previous, point, profile, operation));
@@ -807,7 +837,7 @@ public sealed partial class Heightmap
         return result;
     }
 
-    internal static IEnumerable<Vec3> Polyline(Move move, double fraction)
+    internal static IEnumerable<Vec3> Polyline(Move move, double fraction, double from = 0)
     {
         if (!move.IsArc)
         {
@@ -815,9 +845,9 @@ public sealed partial class Heightmap
             yield break;
         }
         int pieces = Math.Max(1, ArcMath.SegmentCount(move, 0.002));
-        int n = Math.Max(1, (int)Math.Ceiling(pieces * fraction));
+        int n = Math.Max(1, (int)Math.Ceiling(pieces * (fraction - from)));
         for (int k = 1; k <= n; k++)
-            yield return ArcMath.PointAt(move, fraction * k / n);
+            yield return ArcMath.PointAt(move, from + (fraction - from) * k / n);
     }
 
     /// <summary>
@@ -935,11 +965,11 @@ public sealed partial class Heightmap
         float floor = tool.IsWire ? (float)Bottom : Math.Max((float)z, (float)Bottom);
         bool flat = tool.IsFlat;
         var xs = CellXs;
-        int ci0 = int.MaxValue, cj0 = int.MaxValue, ci1 = -1, cj1 = -1;
         for (int j = j0; j <= j1; j++)
         {
             double py = CellY(j) - ay;
             int row = j * Nx;
+            int first = int.MaxValue, last = -1; // of the row, that were cut
             for (int i = i0; i <= i1; i++)
             {
                 int c = row + i;
@@ -958,10 +988,8 @@ public sealed partial class Heightmap
                 if (passed)
                 {
                     _cutBy[c] = operation;
-                    if (i < ci0) ci0 = i;
-                    if (i > ci1) ci1 = i;
-                    if (j < cj0) cj0 = j;
-                    if (j > cj1) cj1 = j;
+                    if (i < first) first = i;
+                    last = i;
                     continue;
                 }
                 float h = flat ? floor : Math.Max((float)(z + tool.HeightAt(Math.Sqrt(d2))), (float)Bottom);
@@ -974,10 +1002,8 @@ public sealed partial class Heightmap
                         shank = Math.Max(shank, _height[c] - shankLevel);
                     deepest = Math.Max(deepest, _height[c] - h);
                     RemoveLayers(c, h, float.PositiveInfinity, operation, out _, out _);
-                    if (i < ci0) ci0 = i;
-                    if (i > ci1) ci1 = i;
-                    if (j < cj0) cj0 = j;
-                    if (j > cj1) cj1 = j;
+                    if (i < first) first = i;
+                    last = i;
                     continue;
                 }
                 if (_height[c] > shankLevel && d2 <= shank2)
@@ -991,17 +1017,11 @@ public sealed partial class Heightmap
                     if (h > _gapLow[c]) _height[c] = _gapLow[c];
                     _gapLow[c] = _gapHigh[c] = 0;
                 }
-                if (i < ci0) ci0 = i;
-                if (i > ci1) ci1 = i;
-                if (j < cj0) cj0 = j;
-                if (j > cj1) cj1 = j;
+                if (i < first) first = i;
+                last = i;
             }
-        }
-        if (ci1 >= 0)
-        {
-            Dirty = Dirty is { } d
-                ? (Math.Min(d.I0, ci0), Math.Min(d.J0, cj0), Math.Max(d.I1, ci1), Math.Max(d.J1, cj1))
-                : (ci0, cj0, ci1, cj1);
+            if (last >= 0)
+                MarkDirty(first, last, j);
         }
         return new CutResult(deepest, shank, holder);
     }

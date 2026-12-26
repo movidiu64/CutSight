@@ -7,6 +7,8 @@
     <ApplicationIcon>..\CutSight.App\Assets\CutSight.ico</ApplicationIcon>
     <Description>The new window of CutSight, with Avalonia, for Windows and Linux.</Description>
     <AvaloniaUseCompiledBindingsByDefault>false</AvaloniaUseCompiledBindingsByDefault>
+    <!-- Translated ahead for the processor: the window is there in half the time when it is published for one system. -->
+    <PublishReadyToRun Condition="'$(RuntimeIdentifier)' != ''">true</PublishReadyToRun>
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="Avalonia" Version="12.1.1" />

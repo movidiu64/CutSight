@@ -210,6 +210,28 @@ public sealed class WindowTests : IDisposable
         window.Close();
     }
 
+    [AvaloniaFact]
+    public async Task Text_goes_along_with_the_simulation()
+    {
+        string file = Path.Combine(_folder, "rows.nc");
+        File.WriteAllText(file, "G21 G90\n(CUTSIGHT T1 D6)\nT1 M6\nG0 X0 Y0 Z5\n" + string.Concat(Enumerable.Range(1, 600).Select(i => $"G1 X{i % 2 * 20} Y{i * 0.1:0.0} F500\n")));
+        var (window, view, text) = await Open(file);
+        var lines = Editor(text).TextArea.TextView;
+        bool Seen(int line) => lines.GetVisualTopByDocumentLine(line) is var top && top >= lines.VerticalOffset && top < lines.VerticalOffset + lines.Bounds.Height;
+        Dispatcher.UIThread.RunJobs();
+        Assert.True(Seen(1) && !Seen(604));
+        view.ViewHost.Focus();
+        window.KeyPress(Key.End, RawInputModifiers.None, PhysicalKey.End, null);
+        Dispatcher.UIThread.RunJobs();
+        Assert.Equal(604, Editor(text).TextArea.Caret.Line);
+        Assert.True(Seen(604));
+        view.TimeSlider.Value = view.TimeSlider.Maximum / 2;
+        Dispatcher.UIThread.RunJobs();
+        Assert.InRange(Editor(text).TextArea.Caret.Line, 250, 350);
+        Assert.True(Seen(Editor(text).TextArea.Caret.Line));
+        window.Close();
+    }
+
     /// <summary>Every sample opens, runs to its end and closes: mills, lathes, wire.</summary>
     [AvaloniaTheory]
     [MemberData(nameof(Samples))]

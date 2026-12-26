@@ -256,6 +256,7 @@ public sealed class MilledVoid
     }
 
     private float[] _low = [], _high = [];
+    private (double Low, double High)[] _sameSpans = [];
 
     private Taken Along(TurnedStock stock, Vec3 from, Vec3 to, Vec3 axisFrom, Vec3 axisTo, IReadOnlyList<Slab> shape, int by, bool remove, double smallerBy)
     {
@@ -266,6 +267,17 @@ public sealed class MilledVoid
         if (Math.Abs(axisFrom.Z) < 1e-9 && Math.Min(from.X * axisFrom.X + from.Y * axisFrom.Y, to.X * axisTo.X + to.Y * axisTo.Y) + bottom >= Radius)
             return default;
         double way = Vec3.Distance(from, to);
+        // Along its own axis, as a drill goes, a tool that nowhere gets thinner upwards covers what it covers at the bottom of the way, only
+        // longer: one place is enough, and exact.
+        double along = (to.X - from.X) * axisFrom.X + (to.Y - from.Y) * axisFrom.Y + (to.Z - from.Z) * axisFrom.Z;
+        if (way > 1e-9 && axisFrom == axisTo && Vec3.Distance(to - from, axisFrom * along) < 1e-9 && shape.All(s => s.RadiusTop >= s.RadiusBottom))
+        {
+            var last = shape[^1];
+            shape = last.RadiusBottom == last.RadiusTop ? [.. shape.Take(shape.Count - 1), last with { Top = top + way }]
+                : [.. shape, new Slab(top, top + way, last.RadiusTop, last.RadiusTop)];
+            from = to = along < 0 ? to : from;
+            (top, way) = (top + way, 0);
+        }
         int stride = remove ? 1 : 3; // to find a crash it is enough to look every few tenths
         // Between two places the side of the tool runs straight; this close the error on the sides is under a hundredth.
         int stamps = way < 1e-9 ? 1 : (int)Math.Clamp(Math.Ceiling(way / (remove ? Math.Max(Math.Sqrt(8 * most * 0.004), 0.05) : Math.Max(most / 4, 0.2))), 1, 4000) + 1;
@@ -288,22 +300,36 @@ public sealed class MilledVoid
         Array.Fill(_low, float.PositiveInfinity, 0, slices * count);
         Array.Fill(_high, float.NegativeInfinity, 0, slices * count);
 
+        if (_sameSpans.Length < count)
+            _sameSpans = new (double, double)[count];
+        var side = shape[^1];
         for (int i = 0; i < stamps; i++)
         {
             var tip = stamps == 1 ? from : Vec3.Lerp(from, to, (double)i / (stamps - 1));
             var axis = stamps == 1 || axisFrom == axisTo ? axisFrom : Unit(Vec3.Lerp(axisFrom, axisTo, (double)i / (stamps - 1)));
+            bool known = false; // on the straight side of a tool along the spindle all slices have the same spans
             for (int j = first; j <= end; j += stride)
             {
-                double z = ZOf(j) - tip.Z;
+                double z = ZOf(j) - tip.Z, height = z * axis.Z;
+                bool onSide = tilt < 1e-9 && side.RadiusBottom == side.RadiusTop && height > side.Bottom + smallerBy + 1e-6 && height < side.Top;
                 for (int k = 0; k < count; k += stride)
                 {
                     int sector = (start + k) % Sectors;
-                    if (!Span(-tip.X, -tip.Y, z, _cos[sector], _sin[sector], axis, shape, smallerBy, out double low, out double high))
+                    double low, high;
+                    if (onSide && known)
+                        (low, high) = _sameSpans[k];
+                    else if (!Span(-tip.X, -tip.Y, z, _cos[sector], _sin[sector], axis, shape, smallerBy, out low, out high))
+                        (low, high) = (0, 0);
+                    if (onSide && !known)
+                        _sameSpans[k] = (low, high);
+                    if (high <= low)
                         continue;
                     int cell = (j - first) * count + k;
                     _low[cell] = Math.Min(_low[cell], (float)low);
                     _high[cell] = Math.Max(_high[cell], (float)high);
                 }
+                if (onSide && !known)
+                    known = true;
             }
         }
 

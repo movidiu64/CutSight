@@ -5,6 +5,9 @@ a new major version may need changes on your side, minor versions add features, 
 
 ## [Unreleased]
 
+### Changed
+- **The simulation runs without stops at a high speed.** Only what the tool has just cut is drawn anew, level ground takes few triangles, and a long move is not cut again from its start for every picture. Where even that is too much for one picture, as with 500× on a large surface, the program runs as fast as it can be shown in motion; the clock, the tool and the part stay together.
+
 ## [0.9.0] - 2026-12-26
 
 An installer for Windows, with everything in it. Every code in the manuals of Fanuc, Haas, Heidenhain and Philips is known, and more crashes are told.

@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using CutSight.Core.Machining;
 
 namespace CutSight.Desktop;
 
@@ -27,7 +28,8 @@ public partial class ViewerControl
     {
         long before = Stopwatch.GetTimestamp();
         UpdateStockView();
-        _stockCutting = Stopwatch.GetElapsedTime(before).TotalMilliseconds;
+        _stockCutting = Stopwatch.GetElapsedTime(before).TotalMilliseconds + _cutAhead;
+        _cutAhead = 0;
         (_stockToDraw, _stockWaited) = (true, false);
         _stockDone = Stopwatch.GetTimestamp();
     }
@@ -40,5 +42,72 @@ public partial class ViewerControl
         _stockToDraw = false;
         _stockCost = _stockCutting + drawing.TotalMilliseconds;
         _stockDone = Stopwatch.GetTimestamp();
+        if (_playing)
+            FollowCost();
+    }
+
+    // At a high speed there is so much to cut from one picture to the next that the view would jump from one still picture to another. The
+    // program then runs only as fast as it can be shown in motion; the clock and the tool stay with the stock.
+    private const double LongEnough = 40;   // ms for the stock in a picture; above that the program slows down
+    private const double StartingPace = 60; // times the real time, until it is known what a picture costs
+
+    private double _pace = double.PositiveInfinity; // the most that can be shown now
+
+    private double Pace => Math.Min(_speed, _pace);
+
+    /// <summary>The stock of the simulation, cut to a time of the program.</summary>
+    private void CutTo(double time, StockBox stock)
+    {
+        var position = _timeline.Locate(time);
+        if (_toolpath.IsTurning)
+        {
+            _turnedSimulation ??= new TurnedSimulation(_toolpath, stock);
+            _turnedSimulation.AdvanceTo(position.MoveIndex, position.Fraction);
+            return;
+        }
+        if (_material is null)
+        {
+            _material = new MaterialSimulation(_toolpath, stock, StockCells, _previousMaterial);
+            _previousMaterial = null;
+        }
+        _material.AdvanceTo(position.MoveIndex, position.Fraction, position.Swing);
+    }
+
+    private const double FirstPiece = 0.1; // seconds of the program
+
+    /// <summary>
+    /// How far the program gets in this picture. What a stretch of it costs is only known once it is cut, so a long one is cut in pieces: a
+    /// short one first, longer ones as long as they cost little. The picture is shown where it has got to when the time is up.
+    /// </summary>
+    private double AsFarAsCut(double from, double to)
+    {
+        double piece = FirstPiece;
+        if (to - from <= piece || StockCheck.IsChecked != true || _stock is not { } stock || _timeline.MoveCount == 0 || StockCanWait())
+            return to;
+        long start = Stopwatch.GetTimestamp();
+        for (double at = from + piece; at < to; at += piece)
+        {
+            CutTo(at, stock);
+            double before = _cutAhead;
+            _cutAhead = Stopwatch.GetElapsedTime(start).TotalMilliseconds;
+            if (_cutAhead > LongEnough / 2)
+                return at;
+            if (_cutAhead - before < LongEnough / 10)
+                piece *= 2;
+        }
+        return to;
+    }
+
+    private double _cutAhead; // ms, of the stock that is cut next
+
+    private void StartPace() => _pace = StartingPace;
+
+    private void FollowCost()
+    {
+        // Not ever slower: a part of the cost, as that of a large cutter, stays however short the way is.
+        if (_stockCost > LongEnough)
+            _pace = Math.Max(Pace * Math.Max(0.5, LongEnough / _stockCost), Math.Min(_speed, Math.Max(_speed / 4, 30)));
+        else if (_stockCost < LongEnough * 0.7)
+            _pace = Math.Min(_pace * 1.3, 1e6);
     }
 }

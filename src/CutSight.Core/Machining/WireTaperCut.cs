@@ -10,13 +10,14 @@ namespace CutSight.Core.Machining;
 public static class WireTaperCut
 {
     /// <summary>Cuts a move of a wire (or its first part, or all of it and a part of the swing after it) into the stock.</summary>
-    internal static CutResult Cut(Heightmap map, Toolpath toolpath, int index, byte operation, double fraction = 1, double swing = 1)
+    /// <param name="from">The part of the move before this one is cut already.</param>
+    internal static CutResult Cut(Heightmap map, Toolpath toolpath, int index, byte operation, double fraction = 1, double swing = 1, double from = 0)
     {
         var move = toolpath.Moves[index];
         var tool = toolpath.ToolFor(move);
         if (WireRuledCut.Applies(toolpath, index) && toolpath.Wire is { TableToProgram: double tp, TableToNext: double tn })
             return map.CutRuled(WireRuledCut.Pieces(toolpath, index, Math.Min(fraction, 1), map.Cell, swing: swing), tool.CuttingRadius, tp, tn, operation);
-        return map.Cut(move, tool, operation, fraction);
+        return map.Cut(move, tool, operation, fraction, from);
     }
 
     /// <summary>Puts the leaning walls into the stock after a piece was taken out; false when there are none.</summary>

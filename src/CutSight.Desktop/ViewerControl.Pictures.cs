@@ -1120,6 +1120,7 @@ public partial class ViewerControl
     {
         using var file = new MemoryStream();
         picture.Save(file, new PngBitmapEncoderOptions());
+        GC.KeepAlive(picture); // else its pixels may be given back to the system while they are still being written
         return file.ToArray();
     }
 }

@@ -115,7 +115,7 @@ public sealed class MaterialSimulation
 
         while (_done < moveIndex)
         {
-            CutMove(_done, 2);
+            CutMove(_done, 2, _partial);
             _done++;
             _partial = 0;
             if (_done % _checkpointEvery == 0 && !_saved.ContainsKey(_done) && _saved.Count <= _maxSaved * 2)
@@ -123,17 +123,17 @@ public sealed class MaterialSimulation
         }
         if (fraction > _partial && _done < moves.Count)
         {
-            CutMove(_done, fraction);
+            CutMove(_done, fraction, _partial);
             _partial = fraction;
         }
     }
 
-    private CutResult CutMove(int index, double fraction)
+    private CutResult CutMove(int index, double fraction, double from)
     {
         var move = _toolpath.Moves[index];
         if (move.NotCutting)
             return default;
-        return WireTaperCut.Cut(Current, _toolpath, index, _operation[index], Math.Min(fraction, 1), Math.Max(fraction - 1, 0));
+        return WireTaperCut.Cut(Current, _toolpath, index, _operation[index], Math.Min(fraction, 1), Math.Max(fraction - 1, 0), from);
     }
 
     /// <summary>The whole program at once: the finished part, and the rapids, shanks and holders that met material.</summary>

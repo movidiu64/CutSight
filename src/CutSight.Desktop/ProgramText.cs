@@ -198,7 +198,7 @@ internal sealed class ProgramText : Border
         var view = _text.TextArea.TextView;
         double top = view.GetVisualTopByDocumentLine(line + 1), height = view.DefaultLineHeight;
         if (top < view.VerticalOffset || top + height > view.VerticalOffset + view.Bounds.Height)
-            _text.ScrollToVerticalOffset(Math.Max(0, top - view.Bounds.Height / 3));
+            ((IScrollable)view).Offset = new Vector(view.HorizontalOffset, Math.Max(0, top - view.Bounds.Height / 3)); // ScrollToVerticalOffset of the editor does nothing
     }
 
     /// <summary>Changes the lines as one step to undo. Not done when the text is another one than the viewer has read.</summary>

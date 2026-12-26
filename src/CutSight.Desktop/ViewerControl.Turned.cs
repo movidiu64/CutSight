@@ -102,10 +102,8 @@ public partial class ViewerControl
         {
             if (_simActive && _timeline.MoveCount > 0)
             {
-                _turnedSimulation ??= new TurnedSimulation(_toolpath, _stock);
-                var position = _timeline.Locate(_simTime);
-                _turnedSimulation.AdvanceTo(position.MoveIndex, position.Fraction);
-                (shown, rest) = (_turnedSimulation.Current, _turnedSimulation.Rest);
+                CutTo(_simTime, _stock);
+                (shown, rest) = (_turnedSimulation!.Current, _turnedSimulation.Rest);
             }
             else
             {

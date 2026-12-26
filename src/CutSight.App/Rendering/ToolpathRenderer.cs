@@ -367,7 +367,8 @@ internal sealed partial class ToolpathRenderer : IDisposable
             colours[op.Number] = new Rgb(
                 StockColour.R * 0.45f + c.R * 0.55f, StockColour.G * 0.45f + c.G * 0.55f, StockColour.B * 0.45f + c.B * 0.55f);
         }
-        _operationColours = colours;
+        if (!colours.AsSpan().SequenceEqual(_operationColours))
+            _operationColours = colours;
     }
 
     /// <summary>The colours in use and what they mean, for the legend.</summary>
@@ -411,7 +412,7 @@ internal sealed partial class ToolpathRenderer : IDisposable
 
     public void SetToolpath(Toolpath toolpath, double chordTolerance = 0.005)
     {
-        var bounds = toolpath.Bounds;
+        var (bounds, origin) = (toolpath.Bounds, Origin);
         Origin = bounds.IsEmpty ? Vec3.Zero : bounds.Center;
         UpdatePlane();
         _faceDirty = true;
@@ -433,12 +434,15 @@ internal sealed partial class ToolpathRenderer : IDisposable
         if (!ReferenceEquals(toolpath, _contactsOf))
             (_contacts, _contactsOf) = (NoContacts, null); // they were of another program
         BuildColours(toolpath);
+        var colours = _operationColours;
         BuildOperationColours(toolpath);
-        var stock = _stockMap;
-        SetStock(null);
-        SetStock(stock); // new origin and colours
+        // Its surface is a lot of work: made again only for a new origin or other colours, not after every edit.
+        bool sameSurface = Origin == origin && ReferenceEquals(_operationColours, colours);
+        if (!sameSurface)
+            RefreshStock();
         (_moveOperations, _turnedPath) = toolpath.IsTurning ? (MaterialSimulation.OperationOfMoves(toolpath), toolpath) : ([], null);
-        MakeTurned();
+        if (!sameSurface || _turnedPath is null || Comparison is not null || TurnedComparison is not null)
+            MakeTurned();
         _path.Clear();
         _moveFirstVertex = new int[_drawn.Count + 1];
         var segments = new List<PickSegment>(_drawn.Count * 2);
