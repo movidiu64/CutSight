@@ -21,11 +21,12 @@ internal sealed class MainWindow : Window
         WindowStartupLocation = WindowStartupLocation.CenterScreen;
         Icon = new WindowIcon(AssetLoader.Open(new Uri("avares://CutSight.Desktop/Assets/CutSight.ico")));
         Grid.SetColumn(_splitter, 1);
-        Grid.SetColumn(text, 2);
+        Grid.SetColumn(viewer, 2);
         Content = new Grid
         {
-            ColumnDefinitions = { new ColumnDefinition(1, GridUnitType.Star) { MinWidth = 300 }, _between, _textPlace },
-            Children = { viewer, _splitter, text },
+            // The text on the left and the 3D view on the right, as with the panel in Notepad++.
+            ColumnDefinitions = { _textPlace, _between, new ColumnDefinition(1, GridUnitType.Star) { MinWidth = 300 } },
+            Children = { text, _splitter, viewer },
         };
         _splitter.DragCompleted += (_, _) => viewer.TextWidth = text.Bounds.Width;
         viewer.ShowsTextChanged += ShowText;
