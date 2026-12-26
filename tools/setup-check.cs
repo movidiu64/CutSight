@@ -76,8 +76,9 @@ try
     Check(!File.Exists(Path.Combine(plugin, "CutSight.dll")) && File.Exists(Path.Combine(alone, "viewer", "CutSight.exe")), "an update stays with only the viewer");
 
     Run(Path.Combine(alone, "unins000.exe"), "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /SETTINGS=delete", 0);
-    for (int i = 0; i < 20 && Directory.Exists(alone); i++)
-        Thread.Sleep(250); // the uninstaller deletes itself last
+    // The uninstaller that was started has ended, but a copy of it goes on: it deletes the folder, and after that the settings.
+    for (int i = 0; i < 40 && (Directory.Exists(alone) || Directory.Exists(settings) || Opens(".nc") != "Other.Program"); i++)
+        Thread.Sleep(250);
     if (Directory.Exists(alone))
     {
         Console.Error.WriteLine(File.ReadAllText(Path.Combine(Path.GetTempPath(), "cutsight-setup.log")));
