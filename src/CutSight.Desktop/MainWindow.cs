@@ -33,6 +33,7 @@ internal sealed class MainWindow : Window
         Topmost = viewer.AlwaysOnTop; // the "On top" setting, kept between runs
         viewer.TitleChanged += title => Title = title;
         AddHandler(KeyDownEvent, (_, e) => viewer.TextKey(e));
+        Activated += async (_, _) => await viewer.LookAtFiles();
         Closing += OnClosing;
         Closed += async (_, _) => await viewer.DisposeAsync();
     }

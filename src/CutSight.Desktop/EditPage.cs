@@ -7,7 +7,7 @@ using CutSight.Core.Setup;
 namespace CutSight.Desktop;
 
 /// <summary>The tools of the Edit menu.</summary>
-public enum EditTool { Number, RemoveNumbers, Spaces, ToCentres, ToRadius, Distances, Units, Shift, Mirror, Rotate, Scale }
+public enum EditTool { Number, RemoveNumbers, Spaces, ToCentres, ToRadius, Distances, Units, Percent, Shift, Mirror, Rotate, Scale }
 
 /// <summary>
 /// One editing tool: its settings, the lines it would change (as they are, as they would be) and why some stay.
@@ -23,7 +23,9 @@ internal sealed class EditPage : SidePage
     private readonly List<Action> _follow = [];
 
     private Vec3 _shift; // in the unit of the program
-    private double _angle, _factor = 1, _start = 10, _step = 10;
+    private double _angle, _factor = 1, _start = 10, _step = 10, _feed = 100, _speed = 100;
+    private int? _tool;
+    private IReadOnlyList<int> _tools = [];
     private bool _mirrorX = true, _onlyNumbered, _space = true, _blanks = true, _toDistances = true, _inches;
 
     public EditPage()
@@ -70,12 +72,25 @@ internal sealed class EditPage : SidePage
         Tool = tool;
         // A change of the path is not done twice by mistake.
         (_shift, _angle, _factor) = (default, 0, 1);
+        (_feed, _speed, _tool) = (100, 100, null);
         Build();
         Working();
     }
 
     /// <summary>As if they were written on the page, for the pictures of the interface.</summary>
     public void Set(double angle, double factor, Vec3 shift) => Change(() => (_angle, _factor, _shift) = (angle, factor, shift));
+
+    /// <summary>The tools of the program, to choose one of.</summary>
+    public void SetTools(IReadOnlyList<int> tools)
+    {
+        if (tools.SequenceEqual(_tools))
+            return;
+        _tools = tools;
+        if (_tool is { } tool && !tools.Contains(tool))
+            _tool = null;
+        if (Tool == EditTool.Percent)
+            Build();
+    }
 
     /// <summary>The language was changed: what the tool would change is worked out again by the viewer.</summary>
     public void Rebuild() => Build();
@@ -140,6 +155,16 @@ internal sealed class EditPage : SidePage
             case EditTool.Spaces:
                 _options.Children.Add(PageParts.Choice((T("One space between words"), _blanks, () => Pick(() => _blanks = true)), (T("No spaces"), !_blanks, () => Pick(() => _blanks = false))));
                 break;
+            case EditTool.Percent:
+                Chips(() => _feed, v => _feed = v, ("80%", 80), ("90%", 90), ("110%", 110), ("120%", 120));
+                Field(T("Feed"), () => _feed, v => _feed = v, 5, "%");
+                Field(T("Spindle speed"), () => _speed, v => _speed = v, 5, "%");
+                if (_tools.Count > 1)
+                {
+                    _options.Children.Add(PageParts.Chips([PageParts.Chip(T("All tools"), _tool is null, () => Pick(() => _tool = null)),
+                        .. _tools.Select(t => PageParts.Chip($"T{t}", _tool == t, () => Pick(() => _tool = t)))]));
+                }
+                break;
             case EditTool.Distances:
                 _options.Children.Add(PageParts.Choice((T("G90 to G91"), _toDistances, () => Pick(() => _toDistances = true)), (T("G91 to G90"), !_toDistances, () => Pick(() => _toDistances = false))));
                 break;
@@ -190,6 +215,7 @@ internal sealed class EditPage : SidePage
             EditTool.Spaces => "Tidy the spaces",
             EditTool.Distances => "Places and distances (G90 / G91)",
             EditTool.Units => "Millimetres and inches",
+            EditTool.Percent => "Feeds and speeds by percent",
             EditTool.Mirror => "Mirror the program",
             EditTool.Rotate => "Rotate the program",
             EditTool.Scale => "Scale the program",
@@ -204,6 +230,7 @@ internal sealed class EditPage : SidePage
             EditTool.Spaces => "Comments, macros and lines with a formula are left as they are.",
             EditTool.Distances => "Drilling cycles and lines after a tool change stay as they are; G90 and G91 are written where the way changes.",
             EditTool.Units => "G21 becomes G20, or back. Lengths, feeds and the tool sizes in comments follow. The offsets on the control are not touched.",
+            EditTool.Percent => "Every F and S written in the program, for one tool or for all. Where the feed belongs to a thread, both stay.",
             EditTool.Mirror => "About the zero of the program. Arcs run the other way and G41 becomes G42: climb milling becomes conventional.",
             EditTool.Rotate => "About the zero of the program, in X and Y. Depths, tools and feeds stay.",
             EditTool.Scale => "From the zero of the program, in X and Y only. Depths, tools and feeds stay.",
@@ -248,6 +275,11 @@ internal sealed class EditPage : SidePage
                 return _toDistances ? DistanceForm.ToIncremental : DistanceForm.ToAbsolute;
             case EditTool.Units:
                 return UnitForm.Swap;
+            case EditTool.Percent:
+                var (feed, speed, tool) = (_feed, _speed, _tool);
+                if (feed == 100 && speed == 100)
+                    return Wrong("Write how much of the feed and of the speed is to stay: 100% changes nothing.", Plain);
+                return (text, options) => FeedsByPercent.Run(text, feed, speed, tool, options);
             case EditTool.Mirror:
                 bool alongX = _mirrorX;
                 return (text, options) => PathTransform.Mirror(text, alongX, options);

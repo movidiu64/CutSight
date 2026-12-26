@@ -57,6 +57,7 @@ public partial class ViewerControl
         if (!EditIsOpen)
             return;
         _edit.SetTarget(EditsInEditor, _toolpath.InchUnits);
+        _edit.SetTools([.. _toolpath.Operations.Select(o => o.Tool).Where(t => t > 0).Distinct().Order()]);
         if (_text is not { } text || string.IsNullOrWhiteSpace(text))
         {
             ShowGhost(null);

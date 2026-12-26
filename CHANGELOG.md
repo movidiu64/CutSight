@@ -5,6 +5,9 @@ a new major version may need changes on your side, minor versions add features, 
 
 ## [Unreleased]
 
+### Added
+- **Feeds and speeds by percent** (Edit menu): every F and S of the program, or of one tool, raised or lowered. A tool that cuts a thread keeps both, since they belong together, and what comes from a variable stays; the list says so before anything is changed.
+
 ### Changed
 - **The simulation runs without stops at a high speed.** Only what the tool has just cut is drawn anew, level ground takes few triangles, and a long move is not cut again from its start for every picture. Where even that is too much for one picture, as with 500× on a large surface, the program runs as fast as it can be shown in motion; the clock, the tool and the part stay together.
 - **The stock of a program in 4 axes is there sooner**, and its simulation has no more short stops. Going back to a program that was open before shows its stock at once.

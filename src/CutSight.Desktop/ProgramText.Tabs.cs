@@ -1,0 +1,227 @@
+using AvaloniaEdit.Editing;
+using CutSight.Core.Editing;
+
+namespace CutSight.Desktop;
+
+/// <summary>The programs that are open, one tab for each.</summary>
+internal sealed partial class ProgramText
+{
+    private readonly List<CodeTab> _tabs = [];
+
+    public IReadOnlyList<CodeTab> Tabs => _tabs;
+
+    /// <summary>
+    /// Shows a program: in its tab when it is open already, else in a new one. A tab with changes keeps them; one without takes the text
+    /// of the file as it is now.
+    /// </summary>
+    public void Open(string? path, ProgramFile file)
+    {
+        var tab = path is null ? null : TabOf(path);
+        if (tab is { Unsaved: false } && tab.File.Text != file.Text)
+            Retake(tab, file);
+        if (tab is null)
+        {
+            tab = Add(path, path is null ? NextName() : System.IO.Path.GetFileName(path), file);
+            // The empty one that was there at the start gives its place.
+            if (Tab.IsBlank && _tabs.Count > 1)
+                _tabs.Remove(Tab);
+        }
+        Show(tab);
+        Tell();
+    }
+
+    /// <summary>The tab that shows a file, or null.</summary>
+    public CodeTab? TabOf(string path) =>
+        _tabs.Find(t => string.Equals(t.Path, path, OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal));
+
+    /// <summary>Writes a program into a file, which is its own from then on.</summary>
+    /// <exception cref="IOException"/>
+    /// <exception cref="UnauthorizedAccessException"/>
+    public void Save(CodeTab tab, string path)
+    {
+        bool other = path != tab.Path;
+        tab.Save(path);
+        ShowHeads();
+        if (tab == Tab && other)
+            Tell(); // what belongs to the file, its tools and what CAM wrote beside it, is that of the new one
+        ShowMarks();
+    }
+
+    private CodeTab NewTab() => Add(null, NextName(), ProgramFile.Read([]));
+
+    private string NextName()
+    {
+        for (int i = 1; ; i++)
+        {
+            string name = T($"new {i}");
+            if (!_tabs.Exists(t => t.Name == name))
+                return name;
+        }
+    }
+
+    private CodeTab Add(string? path, string name, ProgramFile file)
+    {
+        var tab = new CodeTab(path, name, file);
+        tab.UnsavedChanged += () =>
+        {
+            ShowHeads();
+            if (tab != Tab)
+                return;
+            ShowStatus();
+            UnsavedChanged?.Invoke();
+        };
+        // Beside the one in front, where it is looked for.
+        _tabs.Insert(_tabs.Count == 0 ? 0 : _tabs.IndexOf(Tab) + 1, tab);
+        return tab;
+    }
+
+    /// <summary>Puts a tab in front and tells the viewer.</summary>
+    public void Select(CodeTab tab)
+    {
+        if (tab == Tab)
+            return;
+        Show(tab);
+        Tell();
+        UnsavedChanged?.Invoke();
+    }
+
+    private void Show(CodeTab tab)
+    {
+        var area = Editor.TextArea;
+        CloseTips();
+        if (Tab is not null)
+            Tab.Place = (Editor.CaretOffset, Editor.SelectionStart, Editor.SelectionLength, area.TextView.ScrollOffset);
+        bool other = tab != Tab;
+        _typed.Stop();
+        _quiet = true;
+        Tab = tab;
+        // The lines that are folded belong to the text: they go before it and come after it.
+        _folds.FoldingManager = null;
+        Editor.Document = tab.Document;
+        tab.FindFolds();
+        _folds.FoldingManager = tab.Folds;
+        if (other)
+        {
+            var (caret, start, length, offset) = tab.Place;
+            area.Caret.Offset = Math.Min(caret, tab.Document.TextLength);
+            area.Selection = Selection.Create(area, Math.Min(start, tab.Document.TextLength), Math.Min(start + length, tab.Document.TextLength));
+            // Measured at once: a moment later the top of the text would be seen first.
+            Editor.UpdateLayout();
+            ((IScrollable)area.TextView).Offset = offset;
+        }
+        _quiet = false;
+        (_line, _first, _last) = (-1, -1, -1);
+        area.TextView.Redraw();
+        _margin.InvalidateMeasure();
+        ChooseWord();
+        TextWasSearched();
+        ShowHeads();
+        ShowStatus();
+        ShowMarks();
+        ShowList();
+        GoBar.IsVisible = false;
+    }
+
+    /// <summary>Takes a tab away; the last one leaves an empty one. Its changes are given up: ask before.</summary>
+    public void Close(CodeTab tab)
+    {
+        int at = _tabs.IndexOf(tab);
+        if (at < 0)
+            return;
+        if (_tabs.Count == 1)
+        {
+            var empty = NewTab();
+            _tabs.Remove(tab);
+            Show(empty);
+            Tell();
+            UnsavedChanged?.Invoke();
+            return;
+        }
+        _tabs.RemoveAt(at);
+        if (tab == Tab)
+            Select(_tabs[Math.Min(at, _tabs.Count - 1)]);
+        else
+            ShowHeads();
+    }
+
+    /// <summary>The text of the file again, in place of the one shown.</summary>
+    public void Retake(CodeTab tab, ProgramFile file)
+    {
+        var (line, scrolled) = (Editor.TextArea.Caret.Line, Editor.TextArea.TextView.ScrollOffset);
+        _quiet = true;
+        tab.Take(file);
+        if (tab == Tab) // the eyes and the caret stay at their line
+        {
+            Editor.TextArea.ClearSelection();
+            Editor.TextArea.Caret.Location = new AvaloniaEdit.Document.TextLocation(Math.Min(line, tab.Document.LineCount), 1);
+            Editor.UpdateLayout();
+            ((IScrollable)Editor.TextArea.TextView).Offset = scrolled;
+        }
+        _quiet = false;
+        if (tab == Tab)
+        {
+            TextWasChanged();
+            Tell();
+        }
+    }
+
+    /// <summary>Ctrl+Tab.</summary>
+    private void SelectNext(int step) => Select(_tabs[(_tabs.IndexOf(Tab) + step + _tabs.Count) % _tabs.Count]);
+
+    private void ShowHeads()
+    {
+        Heads.Children.Clear();
+        foreach (var tab in _tabs)
+            Heads.Children.Add(Head(tab));
+        if (Heads.Children.Count > 0 && _tabs.IndexOf(Tab) is >= 0 and var at)
+            Dispatcher.UIThread.Post(() => (Heads.Children.ElementAtOrDefault(at))?.BringIntoView(), DispatcherPriority.Loaded);
+    }
+
+    private Border Head(CodeTab tab)
+    {
+        bool front = tab == Tab;
+        var name = new TextBlock { Text = tab.Name, FontSize = 12.5, VerticalAlignment = VerticalAlignment.Center, MaxWidth = 190, TextTrimming = TextTrimming.CharacterEllipsis, Foreground = PageParts.Brush(front ? "#FFFFFF" : "#AEB7C4") };
+        var close = new Button { Theme = (Avalonia.Styling.ControlTheme)Resources["CodeButton"]!, Width = 20, Height = 20, Opacity = front ? 0.8 : 0.5, [ToolTip.TipProperty] = T("Close (Ctrl+W)") };
+        BarMenu.SetIcon(close, PageParts.Resource<Geometry>("IconClose"));
+        close.RenderTransform = new ScaleTransform(0.8, 0.8);
+        close.Click += (_, _) => Wished?.Invoke(new TextWish.Close(tab));
+        var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 5 };
+        if (tab.Unsaved)
+            row.Children.Add(new Avalonia.Controls.Shapes.Ellipse { Width = 7, Height = 7, Fill = PageParts.Brush("#FFA033"), VerticalAlignment = VerticalAlignment.Center });
+        row.Children.Add(name);
+        row.Children.Add(close);
+        var head = new Border
+        {
+            Background = PageParts.Brush(front ? "#1E222A" : "#181C23"), CornerRadius = new CornerRadius(7, 7, 0, 0), Padding = new Thickness(10, 3, 4, 3), Cursor = Cursors.Hand, Child = row,
+            BorderBrush = front ? PageParts.Brush("#4FC3F7") : Brushes.Transparent, BorderThickness = new Thickness(0, 2, 0, 0), [ToolTip.TipProperty] = tab.Path ?? T("Not saved yet"),
+        };
+        head.PointerPressed += (_, e) =>
+        {
+            var press = e.GetCurrentPoint(head).Properties;
+            if (press.IsMiddleButtonPressed)
+                Wished?.Invoke(new TextWish.Close(tab));
+            else if (press.IsLeftButtonPressed)
+                Select(tab);
+            else
+                return;
+            e.Handled = true;
+        };
+        return head;
+    }
+
+    private void New_Click(object? sender, RoutedEventArgs e) => New();
+
+    public void New()
+    {
+        Show(NewTab());
+        Tell();
+        UnsavedChanged?.Invoke();
+        FocusText();
+    }
+
+    private void Open_Click(object? sender, RoutedEventArgs e) => Wished?.Invoke(new TextWish.OpenFile());
+
+    private void Save_Click(object? sender, RoutedEventArgs e) => Wished?.Invoke(new TextWish.Save(Tab));
+
+    private void SaveAll_Click(object? sender, RoutedEventArgs e) => Wished?.Invoke(new TextWish.Save(null));
+}

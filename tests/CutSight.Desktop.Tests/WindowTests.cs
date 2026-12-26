@@ -301,9 +301,9 @@ public sealed class WindowTests : IDisposable
 
     public static TheoryData<string> Samples => [.. Directory.EnumerateFiles(Path.Combine(AppContext.BaseDirectory, "samples"), "*.nc").Select(f => Path.GetFileName(f)!).Order()];
 
-    private static string Sample(string name) => Path.Combine(AppContext.BaseDirectory, "samples", name);
+    internal static string Sample(string name) => Path.Combine(AppContext.BaseDirectory, "samples", name);
 
-    private static async Task<(MainWindow Window, ViewerControl View, ProgramText Text)> Open(string file, ViewerSettings? settings = null)
+    internal static async Task<(MainWindow Window, ViewerControl View, ProgramText Text)> Open(string file, ViewerSettings? settings = null)
     {
         var text = new ProgramText();
         var view = new ViewerControl(file, settings ?? new() { Temporary = true, Language = "en" }, text);
@@ -313,7 +313,7 @@ public sealed class WindowTests : IDisposable
         return (window, view, text);
     }
 
-    private static async Task Until(Func<bool> done)
+    internal static async Task Until(Func<bool> done)
     {
         var clock = Stopwatch.StartNew();
         while (!done())
@@ -324,9 +324,9 @@ public sealed class WindowTests : IDisposable
         Dispatcher.UIThread.RunJobs();
     }
 
-    private static TextEditor Editor(ProgramText text) => (TextEditor)text.Child!;
+    private static TextEditor Editor(ProgramText text) => text.Editor;
 
-    private static void Click(MainWindow window, Visual on)
+    internal static void Click(MainWindow window, Visual on)
     {
         Dispatcher.UIThread.RunJobs();
         var at = on.TranslatePoint(new Point(on.Bounds.Width / 2, on.Bounds.Height / 2), window)!.Value;

@@ -218,6 +218,7 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
                 op.LastMove >= 0 && _toolpath.Moves[op.LastMove].Second is not null));
         }
         OperationsList.ItemsSource = rows;
+        ShowInText(rows);
         MarkOperations([.. AllMessages()]);
         TimeStrip.Show(rows.Select(r => (_timeline.SpanOf(r.Operation), (IBrush)r.Brush, r.Hidden)), TimeSlider);
         int hidden = rows.Count(r => r.Hidden);
@@ -268,7 +269,7 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
     /// <summary>Marks the lines of the current operation in the editor.</summary>
     private void PublishOperation()
     {
-        if (_editorRevision is not long revision || _parseCancel is not null)
+        if (_editorRevision is not long revision || _parseCancel is not null || OwnTextInUse) // the own text shows all of them
             return;
         var message = new OperationMessage(_path ?? "", -1, -1, 0, "", revision);
         if (_currentOperation >= 0 && OperationsList.SelectedItem is OperationRow row)
@@ -967,10 +968,8 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
     /// Opens a program (Open, or a file dropped on the viewer): shown here at once, and opened in
     /// Notepad++ too when it is connected, so the code is there to read and edit.
     /// </summary>
-    private async void OpenFile(string path)
+    private void OpenFile(string path)
     {
-        if (!await MayLeaveText())
-            return;
         try
         {
             OpenProgram(path);
@@ -1238,6 +1237,11 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
         PublishOperation();
         if (_editorRevision is not long revision || !HasEditor || _parseCancel is not null)
             return;
+        if (OwnTextInUse)
+        {
+            _own!.Take([.. messages.Where(d => d.Line >= 0 && d.Severity != DiagnosticSeverity.Info)]);
+            return;
+        }
         var items = messages.Where(d => d.Line >= 0 && d.Severity != DiagnosticSeverity.Info)
             .Select(d => new EditorDiagnostic(d.Line, d.Severity == DiagnosticSeverity.Error ? "error" : "warning", d.Text.Local))
             .ToArray();

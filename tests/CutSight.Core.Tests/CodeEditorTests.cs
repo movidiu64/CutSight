@@ -209,6 +209,18 @@ public class CodeEditorTests
     }
 
     [Fact]
+    public void Each_code_in_the_list_has_its_own_name()
+    {
+        var mill = CodeReference.Names(Dialect.Haas, wire: false);
+        Assert.Equal(("Drilling", "Tapping", "Tool change", "Rapid move"), (mill["G81"].English, mill["G84"].English, mill["M6"].English, mill["G0"].English));
+        // On a lathe G90 is a turning cycle, or not there.
+        var lathe = CodeReference.Names(Dialect.Fanuc with { Turning = true, HaasRules = false }, wire: false);
+        Assert.NotEqual("Absolute positions", lathe["G90"].English);
+        Assert.Contains(CodeReference.Names(Dialect.Fanuc with { HaasRules = false }, wire: false), c => c.Key == "G81.1" && c.Value.English.EndsWith("(not simulated)", StringComparison.Ordinal));
+        Assert.DoesNotContain(mill, c => c.Value.English.Contains("CutSight:"));
+    }
+
+    [Fact]
     public void Settings_come_up_in_a_cutsight_comment()
     {
         var list = At("(CUTSIGHT ST")!;

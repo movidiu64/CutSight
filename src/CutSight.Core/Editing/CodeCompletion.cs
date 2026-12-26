@@ -64,7 +64,7 @@ public static partial class CodeCompletion
 
     /// <summary>All codes of the control, G before M, by their number.</summary>
     public static IReadOnlyList<Completion> Codes(Dialect dialect, bool wire) =>
-        [.. CodeReference.For(dialect, wire).OrderBy(c => c.Key[0]).ThenBy(c => double.Parse(c.Key[1..], System.Globalization.CultureInfo.InvariantCulture))
+        [.. CodeReference.Names(dialect, wire).OrderBy(c => c.Key[0]).ThenBy(c => double.Parse(c.Key[1..], System.Globalization.CultureInfo.InvariantCulture))
             .Select(c => new Completion(c.Key, c.Value.Local))];
 
     private static string Whole(string code) => code[1..].Split('.')[0];

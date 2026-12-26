@@ -13,6 +13,7 @@ namespace CutSight.Core.GCode;
 public static class CodeReference
 {
     private static readonly Dictionary<string, IReadOnlyDictionary<string, LocalText>> Tables = new();
+    private static readonly Dictionary<string, IReadOnlyDictionary<string, LocalText>> NamesOf = new();
     private static readonly Lock TablesLock = new();
 
     /// <summary>The same on every control we read (Fanuc, Haas, Heidenhain ISO, Philips, Sodick).</summary>
@@ -31,6 +32,17 @@ public static class CodeReference
     {
         ["G4"] = "Dwell", ["G20"] = "Inch", ["G21"] = "Millimetre", ["M6"] = "Tool change",
         ["M8"] = "Coolant on", ["M9"] = "Coolant off", ["M98"] = "Subprogram call", ["M99"] = "Subprogram end / return",
+    };
+
+    /// <summary>What the tables of Fanuc and Haas mills have in one row for several codes, each by its own name (same pages as there).</summary>
+    private static readonly Dictionary<string, LocalText> MillingNames = new()
+    {
+        ["G28"] = "Return to the machine's reference point", ["G43"] = "Tool length, plus", ["G44"] = "Tool length, minus", ["G49"] = "Tool length off",
+        ["G54"] = "Work offset 1", ["G55"] = "Work offset 2", ["G56"] = "Work offset 3", ["G57"] = "Work offset 4", ["G58"] = "Work offset 5", ["G59"] = "Work offset 6",
+        ["G73"] = "Peck drilling, only breaks the chip", ["G74"] = "Tapping, left-hand", ["G76"] = "Fine boring, the tool is moved off the wall before it goes up",
+        ["G80"] = "Cycle off", ["G81"] = "Drilling", ["G82"] = "Drilling, dwell at the bottom", ["G83"] = "Peck drilling, out of the hole each time",
+        ["G84"] = "Tapping", ["G85"] = "Boring, out at feed", ["G86"] = "Boring, spindle stops, out at rapid", ["G89"] = "Boring, dwell, out at feed",
+        ["G98"] = "Cycles go back up to the first height", ["G99"] = "Cycles go back up to R",
     };
 
     /// <summary>The file in docs/controls for a program: of its dialect, or of Sodick / Charmilles / Fanuc for a wire program.</summary>
@@ -62,6 +74,32 @@ public static class CodeReference
             }
             return table;
         }
+    }
+
+    /// <summary>What each code of a program's control is, in a few words, for a list to choose from; and whether CutSight leaves it out.</summary>
+    public static IReadOnlyDictionary<string, LocalText> Names(Dialect dialect, bool wire)
+    {
+        string name = TableName(dialect, wire);
+        lock (TablesLock)
+        {
+            if (NamesOf.TryGetValue(name, out var names))
+                return names;
+        }
+        var rows = ReadRows(name);
+        var result = new Dictionary<string, LocalText>();
+        foreach (var (code, tip) in For(dialect, wire))
+        {
+            // The name of its own first; then that of the table. On a lathe G90 is a cycle: there the table knows better.
+            var own = name is "haas-mill" or "fanuc-mill" ? MillingNames.GetValueOrDefault(code) ?? Milling.GetValueOrDefault(code) : null;
+            if (own is null && (name is "haas-mill" or "fanuc-mill" or "linuxcnc" or "heidenhain-iso" or "philips-432" || !rows.ContainsKey(code)))
+                own = Common.GetValueOrDefault(code);
+            var row = rows.GetValueOrDefault(code);
+            own ??= row is null ? tip : row.OnControl.English is "" or "—" ? tip : row.OnControl;
+            result[code] = row is { Simulated: false } ? $"{own} (not simulated)" : own;
+        }
+        lock (TablesLock)
+            NamesOf[name] = result;
+        return result;
     }
 
     /// <summary>The cells of the control tables that the tips are made of, for translating them.</summary>

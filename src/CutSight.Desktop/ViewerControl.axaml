@@ -124,13 +124,6 @@
             <Setter Property="HorizontalAlignment" Value="Center" />
         </ControlTheme>
         <!-- The small arrow after the caption of a button that opens a menu. -->
-        <ControlTheme x:Key="BarArrow" TargetType="TextBlock">
-            <Setter Property="Text" Value="" />
-            <Setter Property="FontFamily" Value="{StaticResource Icons}" />
-            <Setter Property="FontSize" Value="8" />
-            <Setter Property="Margin" Value="3,3,0,0" />
-            <Setter Property="Opacity" Value="0.7" />
-        </ControlTheme>
         <ControlTheme x:Key="BarDivider" TargetType="Rectangle">
             <Setter Property="Width" Value="1" />
             <Setter Property="Margin" Value="6,4" />
@@ -294,7 +287,7 @@
                                                   Click="SaveItem_Click" />
                                         <MenuItem x:Name="SaveAsItem" Theme="{StaticResource BarMenuItem}" Header="{l:T 'Save as…'}"
                                                   local:BarMenu.Icon="{StaticResource IconSave}"
-                                                  local:BarMenu.Detail="{l:T 'Into another file'}" local:BarMenu.Keys="Ctrl+Shift+S"
+                                                  local:BarMenu.Detail="{l:T 'Into another file'}" local:BarMenu.Keys="Ctrl+Alt+S"
                                                   Click="SaveAsItem_Click" />
                                         <MenuItem x:Name="TextItem" Theme="{StaticResource BarMenuItem}" Header="{l:T 'Text of the program'}"
                                                   local:BarMenu.Icon="{StaticResource IconProgram}"
@@ -318,7 +311,7 @@
                                 </StackPanel>
                             </Button>
                             <Button x:Name="EditMenuButton" Theme="{StaticResource BarButton}"
-                                    ToolTip.Tip="{l:T 'Change the program: numbers, spaces, arcs, G90 / G91, units, origin, mirror, rotate, scale. Every change is shown first, and its path is checked move by move.'}">
+                                    ToolTip.Tip="{l:T 'Change the program: numbers, spaces, arcs, G90 / G91, units, feeds, origin, mirror, rotate, scale. Every change is shown first, and its path is checked move by move.'}">
                                 <Button.Flyout>
                                     <MenuFlyout Placement="BottomEdgeAlignedLeft" FlyoutPresenterTheme="{StaticResource BarMenuStyle}">
                                         <MenuItem Theme="{StaticResource BarMenuHeader}" Header="{l:T 'Lines'}" />
@@ -345,6 +338,9 @@
                                         <MenuItem Theme="{StaticResource BarMenuItem}" Header="{l:T 'mm and inch'}"
                                                   local:BarMenu.Icon="{StaticResource IconUnits}" local:BarMenu.Detail="{l:T 'G21 to G20, or back'}"
                                                   Tag="Units" Click="EditItem_Click" />
+                                        <MenuItem Theme="{StaticResource BarMenuItem}" Header="{l:T 'Feeds and speeds by percent…'}"
+                                                  local:BarMenu.Icon="{StaticResource IconFeed}"
+                                                  local:BarMenu.Detail="{l:T 'For one tool or for all'}" Tag="Percent" Click="EditItem_Click" />
                                         <Separator Theme="{StaticResource BarMenuSeparator}" />
                                         <MenuItem Theme="{StaticResource BarMenuHeader}" Header="{l:T 'Position'}" />
                                         <MenuItem Theme="{StaticResource BarMenuItem}" Header="{l:T 'Shift the origin…'}"
