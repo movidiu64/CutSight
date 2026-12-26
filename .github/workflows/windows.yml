@@ -148,8 +148,9 @@ jobs:
 
       - uses: actions/download-artifact@v4
         with:
-          name: new-window
+          pattern: new-window*
           path: new-window
+          merge-multiple: true
 
       - name: Core tests
         timeout-minutes: 10
@@ -363,6 +364,7 @@ jobs:
           gh api -X DELETE "repos/${{ github.repository }}/git/refs/tags/test-build" *> $null # the tag stays behind a published one
           $global:LASTEXITCODE = 0
           $notes = "Branch ``${{ github.ref_name }}`` at ${{ github.sha }}. For testing only; the next test build replaces it."
+          Copy-Item new-window/*.png (New-Item -ItemType Directory -Force pictures/new-window)
           Compress-Archive -Path pictures/* -DestinationPath out/interface-pictures.zip
           Copy-Item new-window/CutSight-new-window-trial.zip out/
           gh release create "test-build" (Get-ChildItem out/*.zip, out/*.exe).FullName --prerelease --target "${{ github.sha }}" --title "Test build" --notes $notes
