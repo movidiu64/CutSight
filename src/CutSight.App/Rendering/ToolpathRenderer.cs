@@ -1176,6 +1176,21 @@ internal sealed partial class ToolpathRenderer : IDisposable
         return nice * exponent;
     }
 
+    /// <summary>The graphics card has lost all that was sent to it: nothing is taken away there, and the next picture sends it again.</summary>
+    public void Forget()
+    {
+        Graphics.Lost = true;
+        try
+        {
+            Dispose();
+        }
+        finally
+        {
+            Graphics.Lost = false;
+        }
+    }
+
+    /// <summary>Takes everything off the graphics card. A picture asked for after this sends it again.</summary>
     public void Dispose()
     {
         _sectionFace.Dispose();
@@ -1205,6 +1220,10 @@ internal sealed partial class ToolpathRenderer : IDisposable
         _measurePoints.Dispose();
         _contactLines.Dispose();
         _shader?.Dispose();
+        (_shader, _meshShader) = (null, null);
+        _retiredTurned.Clear();
+        _retiredFixtures.Clear();
+        _retiredStock.Clear();
     }
 
     private readonly record struct PickSegment(Vector3 A, Vector3 B, int Move);

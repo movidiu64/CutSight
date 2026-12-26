@@ -164,9 +164,9 @@ internal sealed class StockMesh(Heightmap map, Vec3 origin, Rgb stock, Rgb[] ope
     {
         foreach (var tile in _tiles.Where(t => t.Vao != 0))
         {
-            GL.DeleteBuffer(tile.Vbo);
-            GL.DeleteBuffer(tile.Ebo);
-            GL.DeleteVertexArray(tile.Vao);
+            Graphics.DeleteBuffer(tile.Vbo);
+            Graphics.DeleteBuffer(tile.Ebo);
+            Graphics.DeleteVertexArray(tile.Vao);
             tile.Vao = 0;
         }
         _made = false;

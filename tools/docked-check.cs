@@ -32,7 +32,6 @@ try
     viewer = Until("the viewer has started", () => Process.GetProcessesByName("CutSight").FirstOrDefault(), p => p is not null)!;
     nint docked = Until("it is in the panel", () => Win.ChildOf(main, viewer.Id), w => w != 0);
     var view = AutomationElement.FromHandle(docked);
-    var line = Find(view, "LineBox");
     Until("the program came over", () => Name(view, "FileTitle"), t => t == Path.GetFileName(program));
     Picture("started");
 
@@ -45,46 +44,53 @@ try
     Picture("wider");
     Check("there is a 3D view", !Seen(view, "NoGraphics"));
 
-    // Keys to a field of the docked window, and from there the caret of Notepad++.
-    Click(line);
-    Win.Type("34");
-    Until("a number is typed in the docked window", () => Value(line), v => v == "34");
+    // Keys to a field of the docked window.
+    Click(Find(view, "SectionButton"));
+    var field = Until("the page of the section opens", () => view.FindFirst(TreeScope.Descendants, new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.Edit)), f => f is not null)!;
+    Click(field);
+    Win.Press(0x41, control: true);
+    Win.Type("12.5");
+    Until("a number is typed in the docked window", () => Value(field), v => v == "12.5");
     Win.Press(0x0D);
-    Until("Enter takes Notepad++ to that line", () => (int)Win.SendMessageW(main, 0x0400 + 3000 + 8, 0, 0), l => l == 33);
-    Picture("line");
+    Picture("section");
+    Click(Find(view, "SectionButton"));
 
-    // A drop-down is a window of its own: it takes the keys too, and goes away with a click in Notepad++.
-    Click(Find(view, "StockButton"));
-    AutomationElement? Field(string id) => Popups(viewer.Id).Select(w => w.FindFirst(TreeScope.Descendants, new PropertyCondition(AutomationElement.AutomationIdProperty, id))).FirstOrDefault(e => e is not null);
-    Until("the drop-down opens", () => Field("FromX"), f => f is not null);
-    Thread.Sleep(300);
-    Win.Type("-70");
-    Win.Press(0x09);
-    Win.Type("65");
-    Until("typed in its first field", () => Field("FromX") is { } f ? Value(f) : "", v => v == "-70");
-    Until("Tab goes to the next one", () => Field("ToX") is { } f ? Value(f) : "", v => v == "65");
-    Picture("drop-down");
+    // A menu is a window of its own, and goes away with a click in Notepad++.
+    AutomationElement? Item() => Popups(viewer.Id).Select(w => w.FindFirst(TreeScope.Descendants, new PropertyCondition(AutomationElement.AutomationIdProperty, "SheetItem"))).FirstOrDefault(e => e is not null);
+    Click(Find(view, "FileMenuButton"));
+    Until("the menu opens", Item, f => f is not null);
+    Picture("menu");
     var text = Win.ChildOfClass(main, "Scintilla");
     Win.GetWindowRect(text, out var place);
+    string status = Name(view, "SelectionStatus");
     Win.Click((place.Left + place.Right) / 2, (place.Top + place.Bottom) / 2);
-    Until("a click in Notepad++ closes it", () => Field("FromX"), f => f is null);
+    Until("a click in Notepad++ closes it", Item, f => f is null);
+    Until("the line of the caret is shown in the view", () => Name(view, "SelectionStatus"), t => t != status);
 
     // Back to Notepad++: the keys are its own again, and what is typed is read by the viewer.
-    string before = Name(view, "MessagesHead");
+    string before = Name(view, "NextCaption");
     Win.Press(0x23); // End
     Win.Type(" G999"); // no control has it
-    Until("typed in Notepad++, read by the viewer", () => Name(view, "MessagesHead"), t => t != before);
+    Until("typed in Notepad++, read by the viewer", () => Name(view, "NextCaption"), t => t != before);
     Picture("typed");
 
     // Simulation with the keys, after a click in the 3D view.
     Win.GetWindowRect(docked, out var area);
-    Win.Click(area.Right - (area.Right - area.Left) / 4, (area.Top + area.Bottom) / 2);
-    string clock = Name(view, "Clock");
+    Win.Click(area.Left + (area.Right - area.Left) * 2 / 5, area.Top + (area.Bottom - area.Top) * 2 / 3);
+    string clock = Name(view, "SimClock");
     Win.Press(0x20);
-    Until("Space starts the simulation", () => Name(view, "Clock"), t => t != clock);
+    Until("Space starts the simulation", () => Name(view, "SimClock"), t => t != clock);
     Thread.Sleep(1500);
     Win.Press(0x20);
     Picture("simulation");
+
+    // The other window, over that of Notepad++.
+    Click(Find(view, "ToolsButton"));
+    Until("the window of the tools opens", () => Win.WindowsOf(viewer.Id).Count, n => n > 0);
+    Thread.Sleep(1000);
+    Picture("tools");
+    Win.Press(0x1B);
+    Until("Esc closes it", () => Win.WindowsOf(viewer.Id).Count, n => n == 0);
 
     editor.Kill();
     Until("without Notepad++ the viewer ends", () => viewer.HasExited, gone => gone);
@@ -243,22 +249,24 @@ static class Win
         Send(0x0004);
     }
 
-    /// <summary>Real keys, as the keyboard sends them: digits, capital letters, space and minus.</summary>
+    /// <summary>Real keys, as the keyboard sends them: digits, capital letters, space, minus and point.</summary>
     public static void Type(string text)
     {
         foreach (char c in text)
         {
-            Press(c == '-' ? (ushort)0xBD : c, shift: char.IsLetter(c));
+            Press(c switch { '-' => (ushort)0xBD, '.' => (ushort)0xBE, _ => c }, shift: char.IsLetter(c));
             Thread.Sleep(30);
         }
     }
 
-    public static void Press(ushort key, bool shift = false)
+    public static void Press(ushort key, bool shift = false, bool control = false)
     {
+        if (control) Send(0x11, up: false);
         if (shift) Send(0x10, up: false);
         Send(key, up: false);
         Send(key, up: true);
         if (shift) Send(0x10, up: true);
+        if (control) Send(0x11, up: true);
         Thread.Sleep(30);
     }
 

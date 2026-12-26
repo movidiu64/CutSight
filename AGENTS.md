@@ -6,13 +6,13 @@ G-code simulator for a CNC shop: a Notepad++ plugin with a 3D viewer, for 3-axis
 |---|---|
 | `src/CutSight.Core` | Reads and runs programs, material removal, measuring, checks. No UI: all of it is unit-tested, on any system |
 | `src/CutSight.App` | The WPF viewer (`ViewerControl.*.cs` by feature). Compiles on Linux, runs only on Windows |
-| `src/CutSight.Desktop` | A trial of the next window, with Avalonia, for Windows and Linux. It draws with the App's `Rendering` folder, which therefore has no WPF |
+| `src/CutSight.Desktop` | The next window, with Avalonia, for Windows and Linux; not released yet. It has the App's files under the same names, so a change in one goes into the other too. It draws with the App's `Rendering` folder, which therefore has no WPF |
 | `src/CutSight.NppBridge` | The C++ plugin of Notepad++, joined to the viewer by a named pipe |
 | `src/CutSight.Step` | The converter for STEP files, in Rust, with solidcore. Built only when it changes: [how](src/CutSight.Step/README.md) |
 | `src/CutSight.Setup` | The installer, with Inno Setup: [how](src/CutSight.Setup/README.md) |
 | `docs/controls` | What each code does on each control, from which source, and how sure it is. Also the text of the tips in Notepad++ |
 | `site` | The guide in English and Romanian, published on GitHub Pages: [how](site/README.md) |
-| `tools` | `check.sh` (what the CI checks, on Linux), `texts.cs` (are all texts translated), `inspect.cs` (a program read without the viewer), `viewer-process.cs` (Windows: `--mcp` and an update of a running viewer), `setup-check.cs` (Windows: the installer), `docked-check.cs` (Windows: the new window in Notepad++, with mouse and keys), `control_status.py` |
+| `tools` | `check.sh` (what the CI checks, on Linux), `texts.cs` (are all texts translated), `inspect.cs` (a program read without the viewer), `viewer-process.cs` (Windows: `--mcp` and an update of a running viewer), `setup-check.cs` (Windows: the installer), `docked-check.cs` (Windows: the new window in Notepad++, with mouse and keys), `icons-font.py` (the icons of the new window), `control_status.py` |
 
 More: [architecture](docs/architecture.md) (parts, data flow, units and axes), [roadmap](docs/roadmap.md) (what comes next).
 

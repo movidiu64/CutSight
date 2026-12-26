@@ -5,8 +5,8 @@
     <AssemblyName>CutSight.Desktop</AssemblyName>
     <RootNamespace>CutSight.Desktop</RootNamespace>
     <ApplicationIcon>..\CutSight.App\Assets\CutSight.ico</ApplicationIcon>
-    <Description>The new window of CutSight, with Avalonia: a trial, for Windows and Linux.</Description>
-    <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
+    <Description>The new window of CutSight, with Avalonia, for Windows and Linux.</Description>
+    <AvaloniaUseCompiledBindingsByDefault>false</AvaloniaUseCompiledBindingsByDefault>
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="Avalonia" Version="12.1.1" />
@@ -21,10 +21,23 @@
   </ItemGroup>
   <ItemGroup>
     <AvaloniaResource Include="..\CutSight.App\Assets\CutSight.ico" Link="Assets\CutSight.ico" />
-    <!-- The drawing in 3D is the same in both windows. -->
+    <AvaloniaResource Include="Assets\Icons.ttf" />
+    <None Include="Assets\Icons-LICENSE.txt" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" TargetPath="Icons-LICENSE.txt" />
+    <!-- The drawing in 3D, the settings, the tools and the machines are the same in both windows. -->
     <Compile Include="..\CutSight.App\Rendering\*.cs" Link="Rendering\%(Filename)%(Extension)" />
+    <Compile Include="..\CutSight.App\ViewerSettings.cs;..\CutSight.App\SettingsFile.cs;..\CutSight.App\SettingsTemplates.cs;..\CutSight.App\ToolTable.cs;..\CutSight.App\ToolLibrary.cs;..\CutSight.App\ControlChoice.cs" Link="Shared\%(Filename)%(Extension)" />
   </ItemGroup>
   <ItemGroup>
+    <Using Include="Avalonia" />
+    <Using Include="Avalonia.Controls" />
+    <Using Include="Avalonia.Controls.Primitives" />
+    <Using Include="Avalonia.Input" />
+    <Using Include="Avalonia.Interactivity" />
+    <Using Include="Avalonia.Layout" />
+    <Using Include="Avalonia.Media" />
+    <Using Include="Avalonia.Threading" />
+    <Using Include="Avalonia.VisualTree" />
+    <Using Include="CutSight.App" />
     <Using Include="CutSight.Core.Languages" />
     <Using Include="CutSight.Core.Languages.Language" Static="true" />
   </ItemGroup>

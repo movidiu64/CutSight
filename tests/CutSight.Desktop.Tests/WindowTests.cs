@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Text;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
@@ -6,6 +7,10 @@ using Avalonia.Headless.XUnit;
 using Avalonia.Input;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using AvaloniaEdit;
+using CutSight.App;
+using CutSight.Core.Bridge;
+using CutSight.Core.Editing;
 using CutSight.Desktop;
 using CutSight.Desktop.Tests;
 
@@ -20,71 +25,134 @@ public static class TestApp
 
 /// <summary>
 /// The window without a screen: the mouse and the keys go to it as from the system, and what it shows is read back. Runs on any system.
-/// There is no OpenGL here, so the 3D view itself is not drawn.
+/// There is no OpenGL here, so the 3D view itself is not drawn. The pages have their own check: CutSight.Desktop --pictures.
 /// </summary>
-public class WindowTests
+public sealed class WindowTests : IDisposable
 {
+    private readonly string _folder = Directory.CreateTempSubdirectory("cutsight").FullName;
+
+    public void Dispose() => Directory.Delete(_folder, recursive: true);
+
     [AvaloniaFact]
     public async Task Program_is_read_and_shown()
     {
-        var (window, view) = await Open("guide-plate.nc");
-        Assert.Equal(3, Find<ListBox>(view, "Operations").ItemCount);
-        Assert.StartsWith("O1100", Find<AvaloniaEdit.TextEditor>(view, "Editor").Text.Split('\n')[1]);
+        var (window, view, text) = await Open(Sample("guide-plate.nc"));
+        Assert.Equal(3, view.OperationsList.ItemCount);
+        Assert.StartsWith("O1100", text.Text.Split('\n')[1]);
         Assert.Equal("guide-plate.nc – CutSight", window.Title);
         window.Close();
     }
 
     [AvaloniaFact]
-    public async Task Line_typed_in_the_field_is_gone_to()
+    public async Task Line_of_the_caret_is_shown_in_the_view()
     {
-        var (window, view) = await Open("guide-plate.nc");
-        Click(window, Find<TextBox>(view, "LineBox"));
-        window.KeyTextInput("34");
-        window.KeyPress(Key.Enter, RawInputModifiers.None, PhysicalKey.Enter, null);
-        Assert.Equal(34, Find<AvaloniaEdit.TextEditor>(view, "Editor").TextArea.Caret.Line);
-        Assert.Equal(1, Find<ListBox>(view, "Operations").SelectedIndex);
+        var (window, view, text) = await Open(Sample("guide-plate.nc"));
+        Editor(text).TextArea.Caret.Line = 34;
+        Dispatcher.UIThread.RunJobs();
+        Assert.StartsWith("Line 34:", view.SelectionStatus.Text);
+        Assert.Equal(1, view.OperationsList.SelectedIndex);
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public async Task Operation_that_is_clicked_is_shown_in_the_text()
+    {
+        var (window, view, text) = await Open(Sample("guide-plate.nc"));
+        Click(window, view.OperationsList.ContainerFromIndex(1)!);
+        int line = Editor(text).TextArea.Caret.Line;
+        Assert.InRange(line, 2, text.Text.Split('\n').Length);
+        Assert.StartsWith($"Line {line}:", view.SelectionStatus.Text);
         window.Close();
     }
 
     [AvaloniaFact]
     public async Task Text_typed_in_the_program_is_read_again()
     {
-        var (window, view) = await Open("guide-plate.nc");
-        var editor = Find<AvaloniaEdit.TextEditor>(view, "Editor");
+        var (window, view, text) = await Open(Sample("guide-plate.nc"));
+        var editor = Editor(text);
         Click(window, editor.TextArea);
         editor.TextArea.Caret.Offset = editor.Text.IndexOf("G1 X44.", StringComparison.Ordinal);
-        int before = view.Program.Toolpath.Diagnostics.Count;
+        string before = view.Summary.Text!;
         window.KeyTextInput("Q");
-        await Until(() => view.Program.Text.Contains("QG1 X44."));
-        Assert.True(view.Program.Toolpath.Diagnostics.Count > before);
+        await Until(() => view.Summary.Text != before);
+        Assert.Contains("QG1 X44.", text.Text);
+        Assert.Equal("* guide-plate.nc – CutSight", window.Title);
+        window.Close();
+    }
+
+    /// <summary>A control reads the file next: nothing in it may change but what was typed.</summary>
+    [AvaloniaTheory]
+    [InlineData("utf-8", "\r\n")]
+    [InlineData("utf-8", "\n")]
+    [InlineData("latin1", "\r\n")]
+    [InlineData("utf-16", "\r\n")]
+    public async Task Saved_file_keeps_its_encoding_and_line_ends(string encoding, string end)
+    {
+        var form = Encoding.GetEncoding(encoding);
+        string start = string.Join(end, "%", "O7001 (PIÈCE)", "G21 G90", "G0 X0 Y0 Z5.", ""), rest = string.Join(end, "G1 Z-1. F200", "X20.", "M30", "%");
+        string file = Path.Combine(_folder, "O7001.nc");
+        File.WriteAllBytes(file, [.. form.GetPreamble(), .. form.GetBytes(start + rest)]);
+        var (window, _, text) = await Open(file);
+        var editor = Editor(text);
+        Click(window, editor.TextArea);
+        editor.TextArea.Caret.Offset = start.Length;
+        window.KeyTextInput("G0 X5.");
+        window.KeyPress(Key.Enter, RawInputModifiers.None, PhysicalKey.Enter, null);
+        window.KeyPress(Key.S, RawInputModifiers.Control, PhysicalKey.S, null);
+        await Until(() => !text.Unsaved);
+        Assert.Equal([.. form.GetPreamble(), .. form.GetBytes($"{start}G0 X5.{end}{rest}")], File.ReadAllBytes(file));
         window.Close();
     }
 
     [AvaloniaFact]
-    public async Task Stock_is_set_in_its_drop_down()
+    public async Task Window_with_changes_asks_before_it_closes()
     {
-        var (window, view) = await Open("guide-plate.nc");
-        Click(window, Find<Button>(view, "StockButton"));
-        window.KeyTextInput("-70"); // the first field has the keyboard, its number is selected
-        Assert.Equal("-70", Find<TextBox>(view, "FromX").Text);
-        Find<Button>(view, "StockApply").RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
-        await Until(() => view.Program.Stock!.Min.X == -70);
+        string file = Path.Combine(_folder, "plate.nc");
+        File.Copy(Sample("guide-plate.nc"), file);
+        var (window, _, text) = await Open(file);
+        Click(window, Editor(text).TextArea);
+        window.KeyTextInput("(A)");
         window.Close();
+        Dispatcher.UIThread.RunJobs();
+        Assert.True(window.IsVisible);
+        window.KeyPress(Key.Escape, RawInputModifiers.None, PhysicalKey.Escape, null);
+        Dispatcher.UIThread.RunJobs();
+        Assert.True(window.IsVisible && text.Unsaved);
+        window.Close();
+        Dispatcher.UIThread.RunJobs();
+        window.KeyPress(Key.Enter, RawInputModifiers.None, PhysicalKey.Enter, null); // Save has the focus
+        await Until(() => !window.IsVisible);
+        Assert.Contains("(A)", File.ReadAllText(file));
+    }
+
+    [AvaloniaFact]
+    public void Lines_changed_by_the_viewer_are_one_step_to_undo()
+    {
+        const string program = "%\r\nO1\r\nG0 X1.\r\nG0 X2.\r\nM30";
+        var text = new ProgramText();
+        long revision = 0;
+        text.Sent += m => revision = m is DocumentMessage d ? d.Revision : revision;
+        text.Open(null, ProgramFile.Read(Encoding.UTF8.GetBytes(program)));
+        Assert.True(text.Take(new EditMessage("", "1\tO1\r(CUTSIGHT STOCK)\n2\n3\tG0 X3.\n4\n", revision)));
+        Assert.Equal("%\r\nO1\r\n(CUTSIGHT STOCK)\r\nG0 X3.", text.Text);
+        Assert.False(text.Take(new EditMessage("", "0\tX\n", revision - 1))); // made for another text
+        Editor(text).Undo();
+        Assert.Equal(program, text.Text);
     }
 
     [AvaloniaFact]
     public async Task Simulation_steps_with_the_keys()
     {
-        var (window, view) = await Open("guide-plate.nc");
-        Click(window, Find<SceneView>(view, "Scene"));
+        var (window, view, _) = await Open(Sample("guide-plate.nc"));
+        view.ViewHost.Focus();
         window.KeyPress(Key.Right, RawInputModifiers.None, PhysicalKey.ArrowRight, null);
-        double first = view.Time;
+        double first = view.TimeSlider.Value;
         window.KeyPress(Key.Right, RawInputModifiers.None, PhysicalKey.ArrowRight, null);
-        Assert.True(first > 0 && view.Time > first);
+        Assert.True(first > 0 && view.TimeSlider.Value > first);
         window.KeyPress(Key.End, RawInputModifiers.None, PhysicalKey.End, null);
-        Assert.Equal(view.Program.Timeline.TotalSeconds, view.Time);
+        Assert.Equal(view.TimeSlider.Maximum, view.TimeSlider.Value);
         window.KeyPress(Key.Escape, RawInputModifiers.None, PhysicalKey.Escape, null);
-        Assert.Equal(0, view.Time);
+        Assert.Equal(0, view.TimeSlider.Value);
         window.Close();
     }
 
@@ -93,26 +161,26 @@ public class WindowTests
     [MemberData(nameof(Samples))]
     public async Task Sample_runs_to_its_end(string name)
     {
-        var (window, view) = await Open(name);
-        Assert.NotEmpty(view.Program.Toolpath.Moves);
-        Click(window, Find<SceneView>(view, "Scene"));
+        var (window, view, _) = await Open(Sample(name));
+        view.ViewHost.Focus();
         window.KeyPress(Key.End, RawInputModifiers.None, PhysicalKey.End, null);
-        Assert.Equal(view.Program.Timeline.TotalSeconds, view.Time);
+        Assert.True(view.TimeSlider.Value > 0);
+        Assert.Equal(view.TimeSlider.Maximum, view.TimeSlider.Value);
         window.Close();
     }
 
-    public static TheoryData<string> Samples => [.. Directory.EnumerateFiles(Folder, "*.nc").Select(f => Path.GetFileName(f)!).Order()];
+    public static TheoryData<string> Samples => [.. Directory.EnumerateFiles(Path.Combine(AppContext.BaseDirectory, "samples"), "*.nc").Select(f => Path.GetFileName(f)!).Order()];
 
-    private static string Folder => Path.Combine(AppContext.BaseDirectory, "samples");
+    private static string Sample(string name) => Path.Combine(AppContext.BaseDirectory, "samples", name);
 
-    private static async Task<(MainWindow Window, MainView View)> Open(string sample)
+    private static async Task<(MainWindow Window, ViewerControl View, ProgramText Text)> Open(string file)
     {
-        var view = new MainView();
-        var window = new MainWindow(view);
+        var text = new ProgramText();
+        var view = new ViewerControl(file, new ViewerSettings { Temporary = true, Language = "en" }, text);
+        var window = new MainWindow(view, text);
         window.Show();
-        view.Start(Path.Combine(Folder, sample), docked: false);
-        await Until(() => view.Program.Path is not null);
-        return (window, view);
+        await Until(() => view.FileTitle.Text == Path.GetFileName(file));
+        return (window, view, text);
     }
 
     private static async Task Until(Func<bool> done)
@@ -126,7 +194,7 @@ public class WindowTests
         Dispatcher.UIThread.RunJobs();
     }
 
-    private static T Find<T>(MainView view, string name) where T : Control => view.FindControl<T>(name) ?? throw new InvalidOperationException(name);
+    private static TextEditor Editor(ProgramText text) => (TextEditor)text.Child!;
 
     private static void Click(MainWindow window, Visual on)
     {

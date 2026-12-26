@@ -1,13 +1,13 @@
+using System.Diagnostics;
 using System.Globalization;
 using System.Text.Json;
-using Avalonia;
-using Avalonia.Controls;
 using Avalonia.OpenGL;
+using CutSight.Core.Remote;
 
 namespace CutSight.Desktop;
 
 /// <summary>
-/// CutSight.Desktop [file] [--dock HWND] [--language ro]. As the WPF viewer: with --dock it lives inside that window, the
+/// CutSight.Desktop [file] [--dock HWND] [--language ro] [--pictures folder], or --mcp. As the WPF viewer: with --dock it lives inside that window, the
 /// panel of Notepad++, and ends with it; otherwise it opens its own.
 /// </summary>
 internal static class Program
@@ -17,24 +17,48 @@ internal static class Program
     /// <summary>The panel to live in, or zero.</summary>
     public static nint Dock { get; private set; }
 
+    /// <summary>The folder for pictures of the interface (--pictures), which are made without anybody there; else null.</summary>
+    public static string? Pictures { get; private set; }
+
+    /// <summary>What --language says, or null.</summary>
+    public static string? ChosenLanguage { get; private set; }
+
+    /// <summary>Started by the version before this one: whether the plugin was exchanged too. Null when started by hand.</summary>
+    public static bool? Updated { get; private set; }
+
+    /// <summary>Started by an AI program, to pass its requests on to the viewer.</summary>
+    public const string ToolsArgument = "--mcp";
+
+    /// <summary>This program, to start it again.</summary>
+    public static string Own => Environment.ProcessPath ?? Path.Combine(AppContext.BaseDirectory, "CutSight.exe");
+
     [STAThread]
     private static int Main(string[] args)
     {
-        string? language = null;
+        if (args.Contains(ToolsArgument))
+            return ServeTools();
         for (int i = 0; i < args.Length; i++)
         {
             if (args[i] == "--dock" && i + 1 < args.Length)
                 Dock = ParseHandle(args[++i]);
             else if (args[i] == "--language" && i + 1 < args.Length)
-                language = args[++i];
+                ChosenLanguage = args[++i];
+            else if (args[i] == "--pictures" && i + 1 < args.Length)
+                Pictures = args[++i];
+            else if (args[i] is ViewerControl.Updated or ViewerControl.UpdatedPlugin)
+                Updated = args[i] == ViewerControl.UpdatedPlugin;
             else if (!args[i].StartsWith('-'))
                 File ??= args[i];
         }
         if (Dock != 0 && !(OperatingSystem.IsWindows() && DockedWindow.IsUsableParent(Dock)))
             return 0; // Notepad++ was closed meanwhile
-        Use(language ?? LanguageOfViewer());
+        Use(ChosenLanguage ?? LanguageOfViewer());
         return Build().StartWithClassicDesktopLifetime([], ShutdownMode.OnExplicitShutdown);
     }
+
+    /// <summary>The font of Windows. Some have it not (Wine), and without its default font the window shows no text.</summary>
+    private static bool HasSegoe() =>
+        OperatingSystem.IsWindows() && System.IO.File.Exists(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Fonts), "segoeui.ttf"));
 
     /// <summary>
     /// The 3D view needs desktop OpenGL 3.3, which Avalonia does not take by itself: on Windows it draws with Direct3D, on Linux
@@ -43,6 +67,11 @@ internal static class Program
     public static AppBuilder Build() => AppBuilder.Configure<App>()
         .UsePlatformDetect()
         .WithInterFont()
+        .With(new FontManagerOptions
+        {
+            DefaultFamilyName = HasSegoe() ? "Segoe UI" : "fonts:Inter#Inter",
+            FontFallbacks = [new FontFallback { FontFamily = new FontFamily("fonts:Inter#Inter") }],
+        })
         .With(new Win32PlatformOptions
         {
             RenderingMode = [Win32RenderingMode.Wgl, Win32RenderingMode.Software],
@@ -54,6 +83,26 @@ internal static class Program
             GlProfiles = [new GlVersion(GlProfileType.OpenGL, 4, 0), new GlVersion(GlProfileType.OpenGL, 3, 3)],
             GlxRendererBlacklist = [], // software OpenGL (llvmpipe) is slow, but it shows the part
         });
+
+    /// <summary>No window: the tools of an AI program on the standard input and output (see docs/ai-tools.md).</summary>
+    private static int ServeTools()
+    {
+        var host = new ToolHost(new RemoteClient(RemoteServer.PipeName), typeof(Program).Assembly.GetName().Version ?? new Version(0, 0, 0),
+            () => ViewerSettings.Load().AllowTools, StartViewer);
+        try
+        {
+            host.RunAsync(Console.OpenStandardInput(), Console.OpenStandardOutput()).GetAwaiter().GetResult();
+            return 0;
+        }
+        catch (Exception ex)
+        {
+            Console.Error.WriteLine(ex); // where AI programs look for what went wrong
+            return 1;
+        }
+
+        // Through the shell: the viewer must not hold the input and output of this process.
+        static void StartViewer() => Process.Start(new ProcessStartInfo(Own) { UseShellExecute = true })?.Dispose();
+    }
 
     private static void Use(string? language)
     {

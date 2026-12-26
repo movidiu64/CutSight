@@ -35,11 +35,12 @@ jobs:
           path: out/step/
           if-no-files-found: error
 
-  # The new window, with Avalonia (src/CutSight.Desktop): a trial. Its own tests, then in the panel of the real Notepad++ with the mouse and
+  # The new window, with Avalonia (src/CutSight.Desktop), not released yet. Its own tests, then in the panel of the real Notepad++ with the mouse and
   # the keys of Windows. Kept as a portable package beside the test build; nothing of it is in a release.
   new-window:
+    needs: step
     runs-on: windows-latest
-    timeout-minutes: 25
+    timeout-minutes: 35
     permissions:
       contents: read
     env:
@@ -54,6 +55,10 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with:
           global-json-file: global.json
+      - uses: actions/download-artifact@v4
+        with:
+          name: step-converter
+          path: step
       - name: Tests of the window
         run: dotnet test tests/CutSight.Desktop.Tests/CutSight.Desktop.Tests.csproj -c Release --logger "console;verbosity=normal"
       - name: Package
@@ -73,6 +78,7 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit 1 }
           # The plugin starts CutSight.exe in this folder.
           Rename-Item "$npp/plugins/CutSight/viewer/CutSight.Desktop.exe" CutSight.exe
+          Copy-Item step/* "$npp/plugins/CutSight/viewer/"
           cmake -S src/CutSight.NppBridge -B build-npp -A x64 -DCUTSIGHT_BUILD_TESTS=OFF
           if ($LASTEXITCODE -ne 0) { exit 1 }
           cmake --build build-npp --config Release
@@ -80,11 +86,15 @@ jobs:
           Copy-Item build-npp/Release/CutSight.dll, LICENSE "$npp/plugins/CutSight/"
           Copy-Item samples "trial/CutSight-new-window/samples" -Recurse
           @"
-          CutSight, trial of the new window (Avalonia). Source: https://github.com/movidiu64/CutSight, commit ${{ github.sha }}
-          Close Notepad++ first, then start Notepad++\notepad++.exe from this folder and click CutSight. Nothing is installed or saved.
+          CutSight with its new window (Avalonia), to be tried. Source: https://github.com/movidiu64/CutSight, commit ${{ github.sha }}
+          Close Notepad++ first, then start Notepad++\notepad++.exe from this folder and click CutSight. Nothing is installed.
+          Without Notepad++: Notepad++\plugins\CutSight\viewer\CutSight.exe, with the text of the program beside the 3D view.
+          It has the settings, machines and tools of the CutSight on this computer, and changes them too.
           CutSight: GNU GPL v3.0 (LICENSE in plugins\CutSight). Notepad++ is unchanged, with its own license files in its folder;
           its source: https://github.com/notepad-plus-plus/notepad-plus-plus/tree/$($rel.tag_name)
-          Avalonia and AvaloniaEdit: MIT license (https://github.com/AvaloniaUI).
+          Avalonia and AvaloniaEdit: MIT license (https://github.com/AvaloniaUI). Inter: SIL Open Font License 1.1 (https://github.com/rsms/inter).
+          Icons: Fluent UI System Icons, MIT license, Microsoft (Icons-LICENSE.txt in the viewer folder).
+          solidcore, in cutsight-step.exe: Apache License 2.0 (cutsight-step-licences.txt in the viewer folder).
           "@ | Set-Content -Encoding utf8 trial/CutSight-new-window/README.txt
           Compress-Archive trial/CutSight-new-window -DestinationPath CutSight-new-window-trial.zip
       # The server has no graphics card: Mesa draws with the processor. It is only for this check, the package does not have it.
@@ -100,6 +110,22 @@ jobs:
           Copy-Item samples/guide-plate.nc "$env:RUNNER_TEMP/plate.nc"
           dotnet run tools/docked-check.cs -- "trial/CutSight-new-window/Notepad++" "$env:RUNNER_TEMP/plate.nc" docked
           if ($LASTEXITCODE -ne 0) { exit 1 }
+      # As for the viewer of the releases below: every page with every kind of program, checked by the window itself.
+      - name: Pictures of the new window
+        timeout-minutes: 12
+        run: |
+          $exe = (Resolve-Path "trial/CutSight-new-window/Notepad++/plugins/CutSight/viewer/CutSight.exe").Path
+          $jobs = 'en mill-drilling-cycles', 'en guide-plate', 'ro guide-plate', 'ro mill-compensation-profile', 'ro wire-sodick-punch-die', 'ro turn-shaft-fanuc', 'ro turn-driven-tools-fanuc', 'ro mill-cam-folder', 'ro mill-4axis-bar-haas'
+          $bad = $jobs | ForEach-Object -ThrottleLimit 4 -Parallel {
+            $language, $name = $_ -split ' '
+            $folder = "$using:PWD/docked/$language-$name"
+            $viewer = Start-Process $using:exe -ArgumentList "samples/$name.nc", '--pictures', $folder, '--language', $language -PassThru
+            $null = $viewer.Handle # keeps the exit code readable
+            if (-not $viewer.WaitForExit(300000)) { $viewer.Kill(); "${_}: did not end"; return }
+            if ($viewer.ExitCode -ne 0) { "${_}: exit code $($viewer.ExitCode) $(Get-Content "$folder/error.txt" -Raw -ErrorAction Ignore)"; return }
+            Write-Host "${folder}: $((Get-ChildItem $folder/*.png).Count) pictures"
+          }
+          if ($bad) { throw ($bad -join "`n") }
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -364,7 +390,8 @@ jobs:
           gh api -X DELETE "repos/${{ github.repository }}/git/refs/tags/test-build" *> $null # the tag stays behind a published one
           $global:LASTEXITCODE = 0
           $notes = "Branch ``${{ github.ref_name }}`` at ${{ github.sha }}. For testing only; the next test build replaces it."
-          Copy-Item new-window/*.png (New-Item -ItemType Directory -Force pictures/new-window)
+          New-Item -ItemType Directory -Force pictures/new-window | Out-Null
+          Copy-Item new-window/* pictures/new-window -Recurse -Exclude *.zip
           Compress-Archive -Path pictures/* -DestinationPath out/interface-pictures.zip
           Copy-Item new-window/CutSight-new-window-trial.zip out/
           gh release create "test-build" (Get-ChildItem out/*.zip, out/*.exe).FullName --prerelease --target "${{ github.sha }}" --title "Test build" --notes $notes

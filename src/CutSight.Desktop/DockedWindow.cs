@@ -1,10 +1,6 @@
 using System.Runtime.InteropServices;
 using System.Runtime.Versioning;
-using Avalonia;
-using Avalonia.Controls;
 using Avalonia.Controls.Embedding;
-using Avalonia.Controls.Primitives;
-using Avalonia.Threading;
 
 namespace CutSight.Desktop;
 
@@ -15,20 +11,20 @@ namespace CutSight.Desktop;
 [SupportedOSPlatform("windows")]
 internal sealed class DockedWindow
 {
-    private const uint WM_KILLFOCUS = 0x0008, WM_WINDOWPOSCHANGING = 0x0046, WM_DPICHANGED = 0x02E0;
+    private const uint WM_KILLFOCUS = 0x0008, WM_SHOWWINDOW = 0x0018, WM_WINDOWPOSCHANGING = 0x0046, WM_WINDOWPOSCHANGED = 0x0047, WM_DPICHANGED = 0x02E0;
     private const uint SWP_NOSIZE = 0x0001, SWP_NOZORDER = 0x0004, SWP_NOACTIVATE = 0x0010, SWP_FRAMECHANGED = 0x0020, SWP_SHOWWINDOW = 0x0040;
     private const int GWL_STYLE = -16;
     private const nint WS_CHILD = 0x40000000, WS_CLIPCHILDREN = 0x02000000, WS_CLIPSIBLINGS = 0x04000000;
 
     private readonly nint _panel, _handle;
     private readonly EmbeddableControlRoot _root;
-    private readonly MainView _view;
+    private readonly ViewerControl _view;
     private readonly Action _ended;
     private readonly DispatcherTimer _watch = new() { Interval = TimeSpan.FromMilliseconds(500) };
     private readonly HashSet<Popup> _popups = [];
     private bool _over;
 
-    public DockedWindow(nint panel, MainView view, Action ended)
+    public DockedWindow(nint panel, ViewerControl view, Action ended)
     {
         (_panel, _view, _ended) = (panel, view, ended);
         _root = new EmbeddableControlRoot { Content = view };
@@ -106,6 +102,9 @@ internal sealed class DockedWindow
                     asked.Flags |= SWP_NOSIZE;
                     Marshal.StructureToPtr(asked, lParam, false);
                 }
+                break;
+            case WM_SHOWWINDOW or WM_WINDOWPOSCHANGED:
+                _view.Redraw(); // shown again or moved by the panel
                 break;
         }
         return 0;

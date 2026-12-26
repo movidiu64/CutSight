@@ -171,8 +171,8 @@ internal sealed class ToolMesh : IDisposable
     {
         if (_vao != 0)
         {
-            GL.DeleteBuffer(_vbo);
-            GL.DeleteVertexArray(_vao);
+            Graphics.DeleteBuffer(_vbo);
+            Graphics.DeleteVertexArray(_vao);
             _vao = _vbo = 0;
         }
     }

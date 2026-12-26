@@ -104,6 +104,12 @@ internal sealed class ViewerSettings
 
     public bool FollowEditor { get; set; } = true;
 
+    /// <summary>In the new window, without Notepad++: the text of the program is shown beside the 3D view.</summary>
+    public bool ShowText { get; set; } = true;
+
+    /// <summary>The width of that text.</summary>
+    public double TextWidth { get; set; } = 380;
+
     /// <summary>The information panel is folded to the small pill.</summary>
     public bool InfoFolded { get; set; }
 
