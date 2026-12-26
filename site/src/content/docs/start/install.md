@@ -1,11 +1,28 @@
 ---
 title: Install
-description: Which package to take and where to put it. No installer and no admin rights are needed for the portable one.
+description: The installer, step by step, and the packages for those who want no installation.
 ---
 
-CutSight runs on 64-bit Windows, with a graphics card that has OpenGL 3.3. All packages are ZIP files on the [releases page](https://github.com/movidiu64/CutSight/releases/latest).
+CutSight runs on 64-bit Windows, with a graphics card that has OpenGL 3.3. Everything is on the [releases page](https://github.com/movidiu64/CutSight/releases/latest).
 
-## Which package
+## The installer
+
+1. Download `CutSight-…-setup-win-x64.exe` and start it. Windows asks for admin rights.
+2. It finds your Notepad++ (64-bit) and puts the plugin in it. For a portable Notepad++, press **Browse** and show its folder. Without Notepad++, choose **Only the viewer**: it shows a program in 3D, but not its code, which you can only see and change in Notepad++. For the plugin later, start the installer again.
+3. If you want, tick that `.nc` and `.tap` files, or `.h` files too, open in CutSight by a double click.
+4. If Notepad++ is open, it asks you to save your work and close it.
+
+Everything needed is inside, .NET too. A `CutSight` folder that you copied into `plugins` by hand is replaced where it is; your settings, machines and tools stay.
+
+:::note
+The installer is not signed with a paid certificate, so Windows may say that it protected your PC from an unknown publisher. Choose **More info → Run anyway**, if you downloaded it from the page above.
+:::
+
+To remove CutSight: Windows **Settings → Apps → Installed apps**. It asks whether to keep your settings.
+
+## Without an installation
+
+These packages are ZIP files.
 
 | You have | Take | Size |
 |---|---|---|
@@ -20,7 +37,7 @@ CutSight runs on 64-bit Windows, with a graphics card that has OpenGL 3.3. All p
 
 Nothing is installed and no admin rights are needed. It does not touch a Notepad++ that you already have.
 
-## Into your own Notepad++
+## By hand, into your own Notepad++
 
 1. Close Notepad++.
 2. Copy the whole `CutSight` folder from the ZIP into the `plugins` folder of Notepad++, usually `C:\Program Files\Notepad++\plugins`. Windows asks for admin rights there.

@@ -1,4 +1,4 @@
-# Windows builds produce three ZIPs: a small plugin, a plugin with its own .NET runtime,
+# Windows builds produce an installer and three ZIPs: a small plugin, a plugin with its own .NET runtime,
 # and portable Notepad++ with that same self-contained plugin.
 # When main carries a version (Directory.Build.props) that
 # has its own section in CHANGELOG.md and no release yet, the build tags v<version> and publishes it.
@@ -181,6 +181,25 @@ jobs:
           dotnet run tools/viewer-process.cs -- "out/CutSight-${{ steps.ver.outputs.version }}-win-x64.zip"
           if ($LASTEXITCODE -ne 0) { exit 1 }
 
+      # The plugin and the self-contained viewer in one .exe. Inno Setup at a fixed version, checked against its SHA-256.
+      - name: Installer
+        run: |
+          $sha = "9c73c3bae7ed48d44112a0f48e66742c00090bdb5bef71d9d3c056c66e97b732"
+          Invoke-WebRequest "https://github.com/jrsoftware/issrc/releases/download/is-6_7_3/innosetup-6.7.3.exe" -OutFile innosetup.exe
+          if ((Get-FileHash innosetup.exe -Algorithm SHA256).Hash -ne $sha) { throw "SHA-256 of innosetup-6.7.3.exe does not match" }
+          $folder = "$env:RUNNER_TEMP\innosetup"
+          Start-Process ./innosetup.exe -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/CURRENTUSER', '/PORTABLE=1', "/DIR=$folder" -Wait
+          & "$folder\ISCC.exe" /Q "/DVersion=${{ steps.ver.outputs.version }}" "/DViewer=$PWD\out\viewer-sc" "/DPlugin=$PWD\build-npp\Release\CutSight.dll" "/O$PWD\out" src/CutSight.Setup/CutSight.iss
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          Get-ChildItem out/*.exe | Format-Table Name, Length
+
+      # Installed for real: over a copy made by hand, over a version that runs, in another place, and removed.
+      - name: Installer check
+        timeout-minutes: 10
+        run: |
+          dotnet run tools/setup-check.cs -- "out/CutSight-${{ steps.ver.outputs.version }}-setup-win-x64.exe"
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+
       # Notepad++ portable (the latest release, x64, checked against its published SHA-256) with the
       # plugin and the self-contained viewer in its plugins folder. Notepad++ is GPL-3.0 and is not
       # changed: its own license files stay in, and a note says where its source is.
@@ -265,7 +284,7 @@ jobs:
           $global:LASTEXITCODE = 0
           $notes = "Branch ``${{ github.ref_name }}`` at ${{ github.sha }}. For testing only; the next test build replaces it."
           Compress-Archive -Path pictures/* -DestinationPath out/interface-pictures.zip
-          gh release create "test-build" (Get-ChildItem out/*.zip).FullName --prerelease --target "${{ github.sha }}" --title "Test build" --notes $notes
+          gh release create "test-build" (Get-ChildItem out/*.zip, out/*.exe).FullName --prerelease --target "${{ github.sha }}" --title "Test build" --notes $notes
 
       - name: Release
         if: github.ref_type == 'tag' || github.ref == 'refs/heads/main'
@@ -279,8 +298,9 @@ jobs:
           if ($LASTEXITCODE -eq 0) { Write-Host "v$v is already released"; exit 0 }
           $global:LASTEXITCODE = 0
           $notes = $m.Groups[1].Value.Trim()
-          $notes += "`n`n**Install:** unzip ``CutSight-$v-win-x64.zip`` and copy the ``CutSight`` folder into Notepad++'s ``plugins`` folder. The viewer needs the [.NET 10 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/10.0)."
+          $notes += "`n`n**Install:** start ``CutSight-$v-setup-win-x64.exe``. It finds Notepad++ (x64), puts the plugin in it and brings all that is needed; without Notepad++ it installs the viewer alone. It is not signed, so Windows may warn about an unknown publisher."
+          $notes += "`n`n**By hand:** unzip ``CutSight-$v-win-x64.zip`` and copy the ``CutSight`` folder into Notepad++'s ``plugins`` folder. The viewer needs the [.NET 10 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/10.0)."
           $notes += "`n`n**Portable, no installation or admin rights:** unzip ``CutSight-$v-portable-win-x64.zip`` anywhere and start ``Notepad++\notepad++.exe``. It carries Notepad++ (portable, unchanged, GPL-3.0) and a viewer with its own .NET runtime; see ``PORTABLE.txt``."
           $notes += "`n`n**Plugin with .NET included** — copy the ``CutSight`` folder from ``CutSight-$v-plugin-portable-win-x64.zip`` into your existing Notepad++ x64 ``plugins`` folder and restart the editor."
           Set-Content notes.md $notes
-          gh release create "v$v" (Get-ChildItem out/*.zip).FullName --target "${{ github.sha }}" --title "CutSight $v" --notes-file notes.md
+          gh release create "v$v" (Get-ChildItem out/*.zip, out/*.exe).FullName --target "${{ github.sha }}" --title "CutSight $v" --notes-file notes.md

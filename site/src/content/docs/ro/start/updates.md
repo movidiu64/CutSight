@@ -9,6 +9,8 @@ description: Cum găsește CutSight o versiune mai nouă și o pune la loc, și 
 2. Apasă **Actualizează și repornește**. Versiunea nouă se descarcă, se verifică și ia locul celei vechi.
 3. Repornește Notepad++ când îți convine: de atunci folosește pluginul nou.
 
+Dacă ai folosit programul de instalare, Windows îți cere acordul la pasul 2. Dacă în folder nu se poate scrie, ca în `C:\Program Files` după o copiere de mână, folosește o dată [programul de instalare](../install/).
+
 O versiune mai veche de 0.4 se înlocuiește de mână, ca la [prima instalare](../install/).
 
 ## Versiuni finale sau de test

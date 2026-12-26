@@ -1,11 +1,28 @@
 ---
 title: Instalare
-description: Ce pachet alegi și unde îl pui. Cel portabil nu cere instalare și nici drepturi de administrator.
+description: Programul de instalare, pas cu pas, și pachetele pentru cine nu vrea să instaleze.
 ---
 
-CutSight merge pe Windows pe 64 de biți, cu o placă video care are OpenGL 3.3. Toate pachetele sunt fișiere ZIP, pe [pagina cu versiuni](https://github.com/movidiu64/CutSight/releases/latest).
+CutSight merge pe Windows pe 64 de biți, cu o placă video care are OpenGL 3.3. Totul este pe [pagina cu versiuni](https://github.com/movidiu64/CutSight/releases/latest).
 
-## Ce pachet alegi
+## Programul de instalare
+
+1. Descarcă `CutSight-…-setup-win-x64.exe` și pornește-l. Windows cere drepturi de administrator.
+2. Găsește Notepad++ (64 de biți) și pune pluginul în el. Pentru un Notepad++ portabil, apasă **Caută** și arată-i dosarul. Fără Notepad++, alege **Doar vizualizatorul**: arată programul în 3D, dar nu și codul, pe care îl vezi și îl schimbi doar în Notepad++. Pentru plugin mai târziu, pornești din nou instalarea.
+3. Dacă vrei, bifează ca fișierele `.nc` și `.tap`, sau și `.h`, să se deschidă în CutSight la dublu clic.
+4. Dacă Notepad++ este deschis, îți cere să salvezi și să îl închizi.
+
+Are înăuntru tot ce trebuie, și .NET. Un folder `CutSight` copiat de mână în `plugins` este înlocuit pe loc; setările, mașinile și sculele tale rămân.
+
+:::note
+Programul de instalare nu este semnat cu un certificat plătit, așa că Windows poate spune că ți-a protejat calculatorul de un editor necunoscut. Alege **Mai multe informații → Se execută oricum**, dacă l-ai descărcat de pe pagina de mai sus.
+:::
+
+Ca să scoți CutSight: în Windows, **Setări → Aplicații → Aplicații instalate**. Te întreabă dacă păstrezi setările.
+
+## Fără instalare
+
+Pachetele acestea sunt fișiere ZIP.
 
 | Ai | Ia | Mărime |
 |---|---|---|
@@ -20,7 +37,7 @@ CutSight merge pe Windows pe 64 de biți, cu o placă video care are OpenGL 3.3.
 
 Nu se instalează nimic și nu trebuie drepturi de administrator. Un Notepad++ pe care îl ai deja rămâne neatins.
 
-## În Notepad++ pe care îl ai
+## De mână, în Notepad++ pe care îl ai
 
 1. Închide Notepad++.
 2. Copiază tot folderul `CutSight` din ZIP în folderul `plugins` al Notepad++, de obicei `C:\Program Files\Notepad++\plugins`. Aici Windows cere drepturi de administrator.

@@ -6,6 +6,7 @@
 | `src/CutSight.App` | WPF + OpenTK (GLWpfControl), OpenGL 3.3 |
 | `src/CutSight.NppBridge` | C++17 Notepad++ plugin, CMake, no dependencies |
 | `src/CutSight.Step` | Rust: the converter for STEP files, with solidcore. [How it is built](../src/CutSight.Step/README.md); the rest works without it, but for STEP files |
+| `src/CutSight.Setup` | The installer, with Inno Setup. [How it works](../src/CutSight.Setup/README.md) |
 | `tests/CutSight.Core.Tests` | xUnit |
 
 Requirements: .NET 10 SDK, Visual Studio 2022 (17.12+) or newer with the C++ workload, CMake 3.20+.
@@ -23,7 +24,7 @@ To try the plugin, copy `build-npp/Release/CutSight.dll` to `plugins\CutSight\Cu
 
 ## Checks
 
-The [Windows workflow](../.github/workflows/windows.yml) builds and tests everything and makes the ZIPs. On Linux, `tools/check.sh` does all of it that Linux can: the core tests, the samples, the viewer (compiled only), the plugin with its tests and its DLL (mingw), and the translations.
+The [Windows workflow](../.github/workflows/windows.yml) builds and tests everything and makes the installer and the ZIPs. On Linux, `tools/check.sh` does all of it that Linux can: the core tests, the samples, the viewer (compiled only), the plugin with its tests and its DLL (mingw), and the translations.
 
 | Tool | What for |
 |---|---|

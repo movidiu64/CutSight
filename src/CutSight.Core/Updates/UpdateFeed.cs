@@ -82,9 +82,13 @@ public static class UpdateFeed
     /// The file of a release for an installation: with the .NET runtime inside or without it. The one with Notepad++
     /// inside is never taken; an update leaves the editor alone.
     /// </summary>
-    public static ReleaseFile? FileFor(Release release, bool selfContained) => release.Files.FirstOrDefault(f =>
+    public static ReleaseFile? PackageFor(Release release, bool selfContained) => release.Files.FirstOrDefault(f =>
         f.Name.EndsWith(selfContained ? "-plugin-portable-win-x64.zip" : "-win-x64.zip", StringComparison.OrdinalIgnoreCase) &&
         (selfContained || !f.Name.Contains("portable", StringComparison.OrdinalIgnoreCase)));
+
+    /// <summary>The installer of a release, which is also the update of what an installer has put there.</summary>
+    public static ReleaseFile? SetupOf(Release release) => release.Files.FirstOrDefault(f =>
+        f.Name.EndsWith("-setup-win-x64.exe", StringComparison.OrdinalIgnoreCase));
 
     private static bool TryVersion(string tag, out Version? version)
     {

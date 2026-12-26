@@ -6,6 +6,13 @@ a new major version may need changes on your side, minor versions add features, 
 ## [Unreleased]
 
 ### Added
+- **An installer for Windows**, `CutSight-…-setup-win-x64.exe`, with everything in it, .NET too.
+  - It finds Notepad++ and puts the plugin in it, and asks to close Notepad++ when it is open. Without Notepad++ it says so and can install only the viewer (3D, without the code); the plugin can be added later by starting it again. A portable Notepad++ can be shown to it.
+  - A CutSight folder copied into `plugins` by hand becomes the installed one: older files go, settings, machines and tools stay.
+  - CutSight is in the Start menu and under "Open with". If you want, a double click on `.nc` and `.tap` files opens them in CutSight, `.h` files too.
+  - Settings → Updates works as before; Windows asks for permission, since the folder belongs to the administrator.
+  - It is removed from the settings of Windows like any program, and asks whether your settings and tools stay.
+  - The ZIPs are still there. The installer is not signed with a paid certificate, so Windows may warn about an unknown publisher.
 - **Every code of the control is known.** The [control tables](docs/controls/README.md) now have all G and M codes from the manuals of Fanuc and Haas mills and lathes, Heidenhain and Philips. A code that the control does not have is an error and moves nothing, instead of getting the meaning it has on another control. A code that is not simulated says what it does, and an M code of the machine's builder gets a note.
 - Codes that were passed over without a word or read wrong are now simulated:
   - Haas: M16 (tool change), M199 and on lathes M299 (end of the program), G28 without an axis (all axes go home), G29; on lathes also G110–G129, G390 / G391, M321 / M322.
