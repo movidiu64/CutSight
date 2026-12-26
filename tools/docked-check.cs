@@ -70,7 +70,7 @@ try
     // Back to Notepad++: the keys are its own again, and what is typed is read by the viewer.
     string before = Name(view, "NextCaption");
     Win.Press(0x23); // End
-    Win.Type(" G999"); // no control has it
+    Win.Type(" X"); // without its number: an error, which the panel shows
     Until("typed in Notepad++, read by the viewer", () => Name(view, "NextCaption"), t => t != before);
     Picture("typed");
 
