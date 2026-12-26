@@ -4,6 +4,9 @@
 ;
 ; The files lie as in the ZIPs: CutSight.dll and the folder viewer, in plugins\CutSight of Notepad++; or without
 ; the plugin in Program Files\CutSight. A folder copied there by hand becomes the installed one.
+;
+; /DNewWindow: the viewer is the new window (src/CutSight.Desktop), which has its own editor. Not in a release yet; when it is, the texts for it stay
+; and those of "only the viewer" go.
 
 #ifndef Version
   #error Version is not given
@@ -20,7 +23,11 @@ AppSupportURL=https://github.com/movidiu64/CutSight/issues
 AppUpdatesURL=https://github.com/movidiu64/CutSight/releases
 AppCopyright=© 2026 Ovidiu (movidiu64)
 VersionInfoVersion={#Version}
+#ifdef NewWindow
+OutputBaseFilename=CutSight-new-window-trial-setup
+#else
 OutputBaseFilename=CutSight-{#Version}-setup-win-x64
+#endif
 SetupIconFile=..\CutSight.App\Assets\CutSight.ico
 UninstallDisplayIcon={app}\viewer\CutSight.exe
 WizardStyle=modern dynamic
@@ -57,18 +64,46 @@ Name: "en"; MessagesFile: "compiler:Default.isl"
 Name: "ro"; MessagesFile: "Romanian.isl"
 
 [CustomMessages]
+#ifdef NewWindow
+en.PlaceTitle=CutSight and its editor
+en.PlaceText=Where do you want to write the programs?
+en.InNotepad=In &Notepad++, with the CutSight plugin
+en.OnlyViewer=In CutSight, with its own &editor
+en.OnlyViewerNote=The code and the 3D view side by side in one window, without Notepad++: colours for each control, codes explained, find and replace, several programs open. The plugin can be added later: start this installer again.
+en.NotFound=Notepad++ (64-bit) was not found on this computer. CutSight does not need it: it has its own editor. If you have a portable Notepad++, show its folder.
+en.Not64=This Notepad++ is not the 64-bit (x64) one, and CutSight cannot work in it:%n%n%1%n%nInstall Notepad++ x64, or choose CutSight with its own editor.
+en.ReadyViewer=CutSight with its own editor:
+ro.PlaceTitle=CutSight și editorul lui
+ro.PlaceText=Unde vrei să scrii programele?
+ro.InNotepad=În &Notepad++, cu pluginul CutSight
+ro.OnlyViewer=În CutSight, cu &editorul lui
+ro.OnlyViewerNote=Codul și vederea 3D una lângă alta într-o singură fereastră, fără Notepad++: culori pentru fiecare comandă, coduri explicate, căutare și înlocuire, mai multe programe deschise. Pluginul se poate adăuga mai târziu, pornind din nou instalarea.
+ro.NotFound=Notepad++ (64 de biți) nu a fost găsit pe calculator. CutSight nu are nevoie de el: are editorul lui. Dacă ai un Notepad++ portabil, arată dosarul lui.
+ro.Not64=Acest Notepad++ nu este cel pe 64 de biți (x64), iar CutSight nu poate lucra în el:%n%n%1%n%nInstalează Notepad++ x64 sau alege CutSight cu editorul lui.
+ro.ReadyViewer=CutSight cu editorul lui:
+#else
 en.PlaceTitle=Notepad++
 en.PlaceText=Where do you want to use CutSight?
 en.InNotepad=In &Notepad++ (recommended): the code and the 3D view side by side
-en.NotepadFolder=The folder of Notepad++:
 en.OnlyViewer=Only the &viewer, without Notepad++
 en.OnlyViewerNote=Only to look at a program in 3D: the code is not shown and cannot be changed there. For that, Notepad++ is needed. It can be added later: start this installer again.
 en.NotFound=Notepad++ (64-bit) was not found on this computer. You can get it from notepad-plus-plus.org and start this installer again, or show its folder if you have a portable one.
+en.Not64=This Notepad++ is not the 64-bit (x64) one, and CutSight cannot work in it:%n%n%1%n%nInstall Notepad++ x64, or choose only the viewer.
+en.ReadyViewer=Only the viewer:
+ro.PlaceTitle=Notepad++
+ro.PlaceText=Unde vrei să folosești CutSight?
+ro.InNotepad=În &Notepad++ (recomandat): codul și vederea 3D una lângă alta
+ro.OnlyViewer=Doar &vizualizatorul, fără Notepad++
+ro.OnlyViewerNote=Doar ca să te uiți la un program în 3D: codul nu se vede și nu se poate schimba acolo. Pentru asta trebuie Notepad++. Îl poți adăuga mai târziu, pornind din nou instalarea.
+ro.NotFound=Notepad++ (64 de biți) nu a fost găsit pe calculator. Îl poți lua de pe notepad-plus-plus.org și pornești din nou această instalare, sau arăți dosarul lui dacă ai unul portabil.
+ro.Not64=Acest Notepad++ nu este cel pe 64 de biți (x64), iar CutSight nu poate lucra în el:%n%n%1%n%nInstalează Notepad++ x64 sau alege doar vizualizatorul.
+ro.ReadyViewer=Doar vizualizatorul:
+#endif
+en.NotepadFolder=The folder of Notepad++:
 en.Found=Notepad++ was found here.
 en.HandCopy=CutSight is there already. It is replaced by this version; your settings, machines and tools stay.
 en.BrowseNotepad=Choose the folder with notepad++.exe
 en.NoNotepad=There is no notepad++.exe in this folder:%n%n%1
-en.Not64=This Notepad++ is not the 64-bit (x64) one, and CutSight cannot work in it:%n%n%1%n%nInstall Notepad++ x64, or choose only the viewer.
 en.CloseFirst=Save your work, then close:
 en.Closed=&Closed, go on
 en.Open=Files
@@ -78,24 +113,16 @@ en.ProgramType=NC program
 en.StartNotepad=Start Notepad++ (then the CutSight button on its toolbar)
 en.StartViewer=Start CutSight
 en.ReadyNotepad=Notepad++ with the CutSight plugin:
-en.ReadyViewer=Only the viewer:
 en.OldNotRemoved=The CutSight installed before could not be removed from:%n%n%1
 en.SettingsTitle=Keep your settings?
 en.SettingsText=Your machines, tools, templates and options of CutSight. If you keep them, they are there again when you install CutSight later.
 en.SettingsKeep=&Keep them
 en.SettingsDelete=&Delete them
-ro.PlaceTitle=Notepad++
-ro.PlaceText=Unde vrei să folosești CutSight?
-ro.InNotepad=În &Notepad++ (recomandat): codul și vederea 3D una lângă alta
 ro.NotepadFolder=Dosarul Notepad++:
-ro.OnlyViewer=Doar &vizualizatorul, fără Notepad++
-ro.OnlyViewerNote=Doar ca să te uiți la un program în 3D: codul nu se vede și nu se poate schimba acolo. Pentru asta trebuie Notepad++. Îl poți adăuga mai târziu, pornind din nou instalarea.
-ro.NotFound=Notepad++ (64 de biți) nu a fost găsit pe calculator. Îl poți lua de pe notepad-plus-plus.org și pornești din nou această instalare, sau arăți dosarul lui dacă ai unul portabil.
 ro.Found=Notepad++ a fost găsit aici.
 ro.HandCopy=CutSight este deja acolo. Va fi înlocuit cu această versiune; setările, mașinile și sculele tale rămân.
 ro.BrowseNotepad=Alege dosarul în care este notepad++.exe
 ro.NoNotepad=În acest dosar nu este notepad++.exe:%n%n%1
-ro.Not64=Acest Notepad++ nu este cel pe 64 de biți (x64), iar CutSight nu poate lucra în el:%n%n%1%n%nInstalează Notepad++ x64 sau alege doar vizualizatorul.
 ro.CloseFirst=Salvează ce ai de salvat, apoi închide:
 ro.Closed=&Am închis, continuă
 ro.Open=Fișiere
@@ -105,7 +132,6 @@ ro.ProgramType=Program NC
 ro.StartNotepad=Pornește Notepad++ (apoi butonul CutSight din bara lui)
 ro.StartViewer=Pornește CutSight
 ro.ReadyNotepad=Notepad++ cu pluginul CutSight:
-ro.ReadyViewer=Doar vizualizatorul:
 ro.OldNotRemoved=CutSight instalat înainte nu a putut fi scos din:%n%n%1
 ro.SettingsTitle=Păstrezi setările tale?
 ro.SettingsText=Mașinile, sculele, șabloanele și opțiunile CutSight. Dacă le păstrezi, le găsești la loc când instalezi CutSight din nou.

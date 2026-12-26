@@ -8,7 +8,8 @@ dotnet publish src/CutSight.App/CutSight.App.csproj -c Release -r win-x64 --self
 ISCC src\CutSight.Setup\CutSight.iss /DVersion=0.8.0 /DViewer=%CD%\out\viewer-sc /DPlugin=%CD%\build-npp\Release\CutSight.dll /O%CD%\out
 ```
 
-`/DFast` makes a larger one in seconds, to try a change. Both the compiler and the installer run under Wine too (with its 32-bit part).
+`/DFast` makes a larger one in seconds, to try a change. `/DNewWindow` makes `CutSight-new-window-trial-setup.exe` from the published `CutSight.Desktop` (its
+`CutSight.Desktop.exe` renamed to `CutSight.exe`): in place of "only the viewer" one chooses CutSight with its own editor. `compiler.ps1` fetches the compiler. Both the compiler and the installer run under Wine too (with its 32-bit part).
 
 ## How it works
 
