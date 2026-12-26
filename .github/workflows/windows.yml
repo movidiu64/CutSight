@@ -35,8 +35,83 @@ jobs:
           path: out/step/
           if-no-files-found: error
 
+  # The new window, with Avalonia (src/CutSight.Desktop): a trial. Its own tests, then in the panel of the real Notepad++ with the mouse and
+  # the keys of Windows. Kept as a portable package beside the test build; nothing of it is in a release.
+  new-window:
+    runs-on: windows-latest
+    timeout-minutes: 25
+    permissions:
+      contents: read
+    env:
+      DOTNET_NOLOGO: "1"
+      DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+      GH_TOKEN: ${{ github.token }}
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+      - name: Tests of the window
+        run: dotnet test tests/CutSight.Desktop.Tests/CutSight.Desktop.Tests.csproj -c Release --logger "console;verbosity=normal"
+      - name: Package
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $npp = "trial/CutSight-new-window/Notepad++"
+          New-Item -ItemType Directory -Force "$npp/plugins/CutSight/viewer" | Out-Null
+          $rel = gh api repos/notepad-plus-plus/notepad-plus-plus/releases/latest | ConvertFrom-Json
+          $zip = $rel.assets | Where-Object { $_.name -match '^npp\.[\d.]+\.portable\.x64\.zip$' } | Select-Object -First 1
+          $sums = $rel.assets | Where-Object { $_.name -match 'checksums\.sha256$' } | Select-Object -First 1
+          Invoke-WebRequest $zip.browser_download_url -OutFile npp.zip
+          Invoke-WebRequest $sums.browser_download_url -OutFile npp.sha256
+          $expected = (Select-String -Path npp.sha256 -Pattern ([regex]::Escape($zip.name)) | Select-Object -First 1).Line.Split(' ', [StringSplitOptions]::RemoveEmptyEntries)[0]
+          if (-not $expected -or (Get-FileHash npp.zip -Algorithm SHA256).Hash -ne $expected) { throw "SHA-256 of $($zip.name) does not match" }
+          Expand-Archive npp.zip -DestinationPath $npp
+          dotnet publish src/CutSight.Desktop/CutSight.Desktop.csproj -c Release -r win-x64 --self-contained true -p:SatelliteResourceLanguages=en -p:DebugType=none -o "$npp/plugins/CutSight/viewer"
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          # The plugin starts CutSight.exe in this folder.
+          Rename-Item "$npp/plugins/CutSight/viewer/CutSight.Desktop.exe" CutSight.exe
+          cmake -S src/CutSight.NppBridge -B build-npp -A x64 -DCUTSIGHT_BUILD_TESTS=OFF
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          cmake --build build-npp --config Release
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          Copy-Item build-npp/Release/CutSight.dll, LICENSE "$npp/plugins/CutSight/"
+          Copy-Item samples "trial/CutSight-new-window/samples" -Recurse
+          @"
+          CutSight, trial of the new window (Avalonia). Source: https://github.com/movidiu64/CutSight, commit ${{ github.sha }}
+          Close Notepad++ first, then start Notepad++\notepad++.exe from this folder and click CutSight. Nothing is installed or saved.
+          CutSight: GNU GPL v3.0 (LICENSE in plugins\CutSight). Notepad++ is unchanged, with its own license files in its folder;
+          its source: https://github.com/notepad-plus-plus/notepad-plus-plus/tree/$($rel.tag_name)
+          Avalonia and AvaloniaEdit: MIT license (https://github.com/AvaloniaUI).
+          "@ | Set-Content -Encoding utf8 trial/CutSight-new-window/README.txt
+          Compress-Archive trial/CutSight-new-window -DestinationPath CutSight-new-window-trial.zip
+      # The server has no graphics card: Mesa draws with the processor. It is only for this check, the package does not have it.
+      - name: In the panel of Notepad++
+        timeout-minutes: 8
+        run: |
+          $sha = "f9b13c94fc80e2ceeca8325441d0ea3859af4ad36182993e1fa96fe9740edf80"
+          Invoke-WebRequest "https://github.com/pal1000/mesa-dist-win/releases/download/25.3.1/mesa3d-25.3.1-release-msvc.7z" -OutFile mesa.7z
+          if ((Get-FileHash mesa.7z -Algorithm SHA256).Hash -ne $sha) { throw "SHA-256 of Mesa does not match" }
+          7z x mesa.7z -omesa x64/opengl32.dll x64/libgallium_wgl.dll | Out-Null
+          Copy-Item mesa/x64/*.dll "trial/CutSight-new-window/Notepad++/plugins/CutSight/viewer/"
+          $env:GALLIUM_DRIVER = "llvmpipe"
+          Copy-Item samples/guide-plate.nc "$env:RUNNER_TEMP/plate.nc"
+          dotnet run tools/docked-check.cs -- "trial/CutSight-new-window/Notepad++" "$env:RUNNER_TEMP/plate.nc" docked
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: new-window-pictures
+          path: docked/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: new-window
+          path: CutSight-new-window-trial.zip
+
   build:
-    needs: step
+    needs: [step, new-window]
     runs-on: windows-latest
     timeout-minutes: 30
     permissions:
@@ -70,6 +145,11 @@ jobs:
         with:
           name: step-converter
           path: step
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: new-window
+          path: new-window
 
       - name: Core tests
         timeout-minutes: 10
@@ -284,6 +364,7 @@ jobs:
           $global:LASTEXITCODE = 0
           $notes = "Branch ``${{ github.ref_name }}`` at ${{ github.sha }}. For testing only; the next test build replaces it."
           Compress-Archive -Path pictures/* -DestinationPath out/interface-pictures.zip
+          Copy-Item new-window/CutSight-new-window-trial.zip out/
           gh release create "test-build" (Get-ChildItem out/*.zip, out/*.exe).FullName --prerelease --target "${{ github.sha }}" --title "Test build" --notes $notes
 
       - name: Release

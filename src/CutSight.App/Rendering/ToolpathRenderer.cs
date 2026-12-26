@@ -41,17 +41,7 @@ internal enum ColourMode
 }
 
 /// <summary>One entry of the colour legend.</summary>
-internal sealed record LegendEntry(Rgb Colour, string Label, bool Dashed = false)
-{
-    public System.Windows.Media.Brush Brush { get; } = Freeze(new System.Windows.Media.SolidColorBrush(
-        System.Windows.Media.Color.FromScRgb(1, Colour.R, Colour.G, Colour.B)));
-
-    private static System.Windows.Media.Brush Freeze(System.Windows.Media.SolidColorBrush b)
-    {
-        b.Freeze();
-        return b;
-    }
-}
+internal sealed partial record LegendEntry(Rgb Colour, string Label, bool Dashed = false);
 
 /// <summary>
 /// Draws the toolpath as lines (backplot), the grid, the program origin and the highlighted
