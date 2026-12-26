@@ -113,16 +113,18 @@ jobs:
       # As for the viewer of the releases below: every page with every kind of program, checked by the window itself.
       - name: Pictures of the new window
         timeout-minutes: 12
+        env:
+          GALLIUM_DRIVER: llvmpipe # Mesa of the step before is still beside the window
         run: |
           $exe = (Resolve-Path "trial/CutSight-new-window/Notepad++/plugins/CutSight/viewer/CutSight.exe").Path
           $jobs = 'en mill-drilling-cycles', 'en guide-plate', 'ro guide-plate', 'ro mill-compensation-profile', 'ro wire-sodick-punch-die', 'ro turn-shaft-fanuc', 'ro turn-driven-tools-fanuc', 'ro mill-cam-folder', 'ro mill-4axis-bar-haas'
           $bad = $jobs | ForEach-Object -ThrottleLimit 4 -Parallel {
             $language, $name = $_ -split ' '
             $folder = "$using:PWD/docked/$language-$name"
-            $viewer = Start-Process $using:exe -ArgumentList "samples/$name.nc", '--pictures', $folder, '--language', $language -PassThru
+            $viewer = Start-Process $using:exe -ArgumentList "samples/$name.nc", '--pictures', $folder, '--language', $language -PassThru -RedirectStandardError "$name-$language.log"
             $null = $viewer.Handle # keeps the exit code readable
             if (-not $viewer.WaitForExit(300000)) { $viewer.Kill(); "${_}: did not end"; return }
-            if ($viewer.ExitCode -ne 0) { "${_}: exit code $($viewer.ExitCode) $(Get-Content "$folder/error.txt" -Raw -ErrorAction Ignore)"; return }
+            if ($viewer.ExitCode -ne 0) { "${_}: exit code $($viewer.ExitCode) $(Get-Content "$folder/error.txt", "$name-$language.log" -Raw -ErrorAction Ignore)"; return }
             Write-Host "${folder}: $((Get-ChildItem $folder/*.png).Count) pictures"
           }
           if ($bad) { throw ($bad -join "`n") }
