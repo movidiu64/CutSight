@@ -5,6 +5,11 @@ a new major version may need changes on your side, minor versions add features, 
 
 ## [Unreleased]
 
+## [0.9.0] - 2026-12-26
+
+An installer for Windows, with everything in it. Every code in the manuals of Fanuc, Haas, Heidenhain and Philips is known, and more crashes are told.
+A second spindle on lathes, and custom tools from a STEP model.
+
 ### Added
 - **An installer for Windows**, `CutSight-…-setup-win-x64.exe`, with everything in it, .NET too.
   - It finds Notepad++ and puts the plugin in it, and asks to close Notepad++ when it is open. Without Notepad++ it says so and can install only the viewer (3D, without the code); the plugin can be added later by starting it again. A portable Notepad++ can be shown to it.
