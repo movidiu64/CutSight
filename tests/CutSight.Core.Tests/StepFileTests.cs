@@ -61,7 +61,21 @@ public sealed class StepFileTests : IDisposable
             File.WriteAllText(kept, "{");
         StepFile.Load(Part);
         Assert.Equal(3, Runs);
-        Assert.Empty(Directory.GetFiles(StepFile.Folder, "*.tmp"));
+        Assert.Equal(4, Directory.GetFiles(StepFile.Folder).Length); // both parts, with their triangles
+    }
+
+    [Fact]
+    public void A_model_that_cannot_be_kept_now_is_shown_all_the_same()
+    {
+        Answer("""{"bodies":[{"name":"A","triangles":1,"closed":true,"missing":0}],"problems":[]}""", 1);
+        StepFile.Load(Part);
+        // In the place of a file that another CutSight holds: nothing can be written there.
+        string kept = Assert.Single(Directory.GetFiles(StepFile.Folder, "*.json"));
+        File.Delete(kept);
+        Directory.CreateDirectory(Path.Combine(kept, "held"));
+        Assert.Equal(1, StepFile.Load(Part).Bodies);
+        Assert.Equal(2, Runs);
+        Assert.Single(Directory.GetFiles(StepFile.Folder)); // nothing of its own stays behind
     }
 
     [Fact]
