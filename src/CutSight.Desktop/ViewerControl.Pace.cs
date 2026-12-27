@@ -71,6 +71,8 @@ public partial class ViewerControl
         {
             _material = new MaterialSimulation(_toolpath, stock, StockCells, _previousMaterial);
             _previousMaterial = null;
+            if (StockRunInUse is { } run)
+                _material.UseStatesOf(run);
         }
         _material.AdvanceTo(position.MoveIndex, position.Fraction, position.Swing);
         _movesCut += Math.Max(0, position.MoveIndex - _cutTo);

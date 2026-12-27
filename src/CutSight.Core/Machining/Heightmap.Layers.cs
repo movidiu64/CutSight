@@ -136,6 +136,9 @@ public sealed partial class Heightmap
     /// <summary>Cells to look at in a sweep from which on it is worth spreading its rows over several threads.</summary>
     private const int ParallelCells = 4_000;
 
+    /// <summary>One processor stays free for everything else on the computer; more than a few threads for the rows of one sweep mostly wait for each other.</summary>
+    private static readonly ParallelOptions Threads = new() { MaxDegreeOfParallelism = Math.Clamp(Environment.ProcessorCount - 1, 1, 4) };
+
     /// <summary>A straight sweep of a tool that stands along <paramref name="frame"/>'s Z.</summary>
     private CutResult CutTilted(Vec3 a, Vec3 b, PlaneFrame frame, in ToolProfile tool, byte operation)
     {
@@ -356,7 +359,7 @@ public sealed partial class Heightmap
         }
         if (count << (2 * BlockBits) >= ParallelCells && Environment.ProcessorCount > 1)
         {
-            Parallel.For(0, rows.Length, Row);
+            Parallel.For(0, rows.Length, Threads, Row);
         }
         else
         {

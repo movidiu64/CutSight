@@ -115,7 +115,11 @@ public sealed class StockSurface
     public void Release() => _work.GiveBack();
 
     /// <summary>Lets the memory go that waits for the next tiles.</summary>
-    public static void ForgetSpares() => Work.Forget();
+    public static void ForgetSpares()
+    {
+        Work.Forget();
+        SpareArrays<ContourPoint?>.Forget();
+    }
 
     /// <summary>
     /// The surface between the columns i0…i1 and j0…j1 (the middles of the cells). −1 and Nx (Ny) stand for the empty

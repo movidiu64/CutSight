@@ -1,4 +1,3 @@
-using System.Buffers;
 
 namespace CutSight.Core.Machining;
 
@@ -58,7 +57,7 @@ public sealed class StockContour
     {
         (_map, _i0, _j0, _width) = (map, i0 - Along, j0 - Along, i1 - i0 + 1 + 2 * Along);
         int columns = _width * (j1 - j0 + 1 + 2 * Along);
-        (_found, _even) = (ArrayPool<ContourPoint?>.Shared.Rent(columns), ArrayPool<ContourPoint?>.Shared.Rent(columns));
+        (_found, _even) = (SpareArrays<ContourPoint?>.Rent(columns), SpareArrays<ContourPoint?>.Rent(columns));
         Array.Clear(_found, 0, columns);
         Array.Clear(_even, 0, columns);
     }
@@ -66,8 +65,8 @@ public sealed class StockContour
     /// <summary>Gives its memory to the next one, when nothing is asked of it any more: while a program plays, many are made for each picture.</summary>
     internal void Release()
     {
-        ArrayPool<ContourPoint?>.Shared.Return(_found);
-        ArrayPool<ContourPoint?>.Shared.Return(_even);
+        SpareArrays<ContourPoint?>.Return(_found);
+        SpareArrays<ContourPoint?>.Return(_even);
         (_found, _even) = ([], []);
     }
 

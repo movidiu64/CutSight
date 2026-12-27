@@ -863,6 +863,8 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
             _stockRuns.Keep(file, run);
             var (map, collisions) = (run.Result, run.Collisions);
             _finalStock = map;
+            _material?.UseStatesOf(run);
+            TidyMemory();
             bool estimated = StockIsEstimated(toolpath);
             List<Diagnostic> messages = [.. collisions.Select(DescribeCollision), .. run.RapidCollisions.Select(DescribeCollision), .. CutCheck.Find(run, estimated)];
             if (estimated && !toolpath.IsWireEdm && run.AnyRapid is { } rapid)
@@ -1690,6 +1692,7 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
         _simActive = true;
         _simTime = Math.Clamp(seconds, 0, _timeline.TotalSeconds);
         ApplySimulation();
+        TidyMemory();
     }
 
     private void StepForward()

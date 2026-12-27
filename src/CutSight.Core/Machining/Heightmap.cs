@@ -40,10 +40,8 @@ public sealed partial class Heightmap
         if (!stock.IsValid)
             throw new ArgumentException("The stock has no volume.", nameof(stock));
         Stock = stock;
-        var size = stock.Size;
         Cell = StockGrid.CellSize(stock, maxCellsPerSide);
-        Nx = Math.Max(1, (int)Math.Ceiling(size.X / Cell));
-        Ny = Math.Max(1, (int)Math.Ceiling(size.Y / Cell));
+        (Nx, Ny) = Columns(stock, Cell);
         _height = new float[Nx * Ny];
         _cutBy = new byte[Nx * Ny];
         Array.Fill(_height, (float)stock.Max.Z);
@@ -86,6 +84,9 @@ public sealed partial class Heightmap
         }
         MarkAllDirty();
     }
+
+    private static (int Nx, int Ny) Columns(StockBox stock, double cell) =>
+        (Math.Max(1, (int)Math.Ceiling(stock.Size.X / cell)), Math.Max(1, (int)Math.Ceiling(stock.Size.Y / cell)));
 
     private Heightmap(Heightmap other)
     {
@@ -212,12 +213,28 @@ public sealed partial class Heightmap
     internal bool OnlyCuts { get; init; }
 
     /// <summary>About how much memory the grid takes (heights, marks, the outline of a round or mesh stock, layers).</summary>
-    public long Bytes => BytesBeside(null);
-
-    /// <summary>The same, without what it shares with a copy of the same grid.</summary>
-    internal long BytesBeside(Heightmap? other) => (long)Nx * Ny * (sizeof(float) + sizeof(byte) + (_outside is null ? 0 : sizeof(bool))
+    public long Bytes => (long)Nx * Ny * (sizeof(float) + sizeof(byte) + (_outside is null ? 0 : sizeof(bool))
         + (_floor is null ? 0 : sizeof(float)) + (_gapLow is null ? 0 : 2 * sizeof(float)) + (_kerf is null ? 0 : sizeof(bool)) + (_wireBy is null ? 0 : sizeof(byte)))
-        + (_layers?.BytesBeside(other?._layers) ?? 0);
+        + (_layers?.Bytes ?? 0);
+
+    /// <summary>All that a state of the stock consists of.</summary>
+    internal readonly record struct Content(float[] Height, byte[] CutBy, bool[]? Outside, float[]? Floor, float[]? GapLow, float[]? GapHigh,
+        bool[]? Kerf, byte[]? WireBy, LayerGrid? Layers, bool PiecesOut);
+
+    /// <summary>The state it is in, to be kept.</summary>
+    /// <param name="before">The one kept before it, with which it shares what is the same.</param>
+    internal StockState Save(StockState? before) =>
+        new(new Content(_height, _cutBy, _outside, _floor, _gapLow, _gapHigh, _kerf, _wireBy, _layers, PiecesOut), Nx, before);
+
+    /// <summary>A grid in a state that was kept of one with the same stock and number of cells.</summary>
+    internal Heightmap(StockBox stock, int maxCellsPerSide, StockState state)
+    {
+        (Stock, Cell) = (stock, StockGrid.CellSize(stock, maxCellsPerSide));
+        (Nx, Ny) = Columns(stock, Cell);
+        var content = state.Content;
+        (_height, _cutBy, _outside, _floor, _gapLow, _gapHigh, _kerf, _wireBy, _layers, PiecesOut) = content;
+        MarkAllDirty();
+    }
 
     /// <summary>Takes the content of another heightmap of the same grid.</summary>
     public void CopyFrom(Heightmap other)

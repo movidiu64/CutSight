@@ -27,7 +27,7 @@ public class StockMemoryTests
         var run = MaterialSimulation.Run(Slots(10), Block, 1500);
         var empty = new Heightmap(Block, 1500);
         Assert.True(run.Result.Bytes > 1.5 * empty.Bytes, "no layers");
-        long states = SavedStates.Bytes(run.Saved.Values.Select(s => s.Map));
+        long states = SavedStates.Bytes(run.Saved.Values.Select(s => s.State));
         Assert.InRange(states, 1, SavedStates.Most);
         Assert.True(run.Saved.Count >= 2);
     }

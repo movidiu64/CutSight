@@ -1,4 +1,3 @@
-using System.Buffers;
 using CutSight.Core.Geometry;
 using CutSight.Core.Machining;
 using CutSight.Core.Parts;
@@ -82,7 +81,7 @@ internal sealed class StockMesh(Heightmap map, Vec3 origin, Rgb stock, Rgb[] ope
     {
         var surface = StockSurface.Tile(map, tile.I0, tile.J0, tile.I1, tile.J1, everyCell: _part is not null);
         // Borrowed until they are on the graphics card: new arrays for each picture would make the program stop to clean up.
-        var data = ArrayPool<StockVertex>.Shared.Rent(surface.Points.Count);
+        var data = SpareArrays<StockVertex>.Rent(surface.Points.Count);
         int k = 0;
         foreach (var p in surface.Points)
             data[k++] = new StockVertex((float)(p.X - origin.X), (float)(p.Y - origin.Y), (float)(p.Z - origin.Z), p.NormalX, p.NormalY, p.NormalZ, Colour(p));
@@ -90,12 +89,12 @@ internal sealed class StockMesh(Heightmap map, Vec3 origin, Rgb stock, Rgb[] ope
         (tile.IndexCount, tile.IsLong) = (surface.Triangles.Count, k > ushort.MaxValue);
         if (tile.IsLong)
         {
-            tile.LongIndices = ArrayPool<int>.Shared.Rent(tile.IndexCount);
+            tile.LongIndices = SpareArrays<int>.Rent(tile.IndexCount);
             surface.Triangles.CopyTo(tile.LongIndices);
         }
         else
         {
-            tile.Indices = ArrayPool<ushort>.Shared.Rent(tile.IndexCount);
+            tile.Indices = SpareArrays<ushort>.Rent(tile.IndexCount);
             k = 0;
             foreach (int index in surface.Triangles)
                 tile.Indices[k++] = (ushort)index;
@@ -159,10 +158,19 @@ internal sealed class StockMesh(Heightmap map, Vec3 origin, Rgb stock, Rgb[] ope
                 StockVertex.Describe();
             GL.BindVertexArray(0);
         }
-        ArrayPool<StockVertex>.Shared.Return(tile.Vertices); // the GPU has them now
-        ArrayPool<ushort>.Shared.Return(tile.Indices);
-        ArrayPool<int>.Shared.Return(tile.LongIndices);
+        SpareArrays<StockVertex>.Return(tile.Vertices); // the GPU has them now
+        SpareArrays<ushort>.Return(tile.Indices);
+        SpareArrays<int>.Return(tile.LongIndices);
         (tile.Vertices, tile.Indices, tile.LongIndices) = ([], [], []);
+    }
+
+    /// <summary>Lets the memory go that waits for the next changes.</summary>
+    public static void ForgetSpares()
+    {
+        StockSurface.ForgetSpares();
+        SpareArrays<StockVertex>.Forget();
+        SpareArrays<ushort>.Forget();
+        SpareArrays<int>.Forget();
     }
 
     public void Dispose()

@@ -7022,6 +7022,9 @@ msgstr "Fișierul descărcat nu este cel al versiunii."
 
 # ---- UpdateInstaller.cs
 
+msgid "Another window of CutSight is being updated. Try again in a moment."
+msgstr "O altă fereastră CutSight se actualizează acum. Încearcă din nou peste o clipă."
+
 msgid "The package is far larger than CutSight."
 msgstr "Pachetul este mult mai mare decât CutSight."
 

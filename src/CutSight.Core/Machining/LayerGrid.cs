@@ -16,7 +16,7 @@ internal sealed class LayerGrid
         public Layer[] Data;
         public int Used;
 
-        public Row(int columns) => (Start, Count, Data) = (new int[columns], new ushort[columns], new Layer[columns]);
+        public Row(int columns, int room = 64) => (Start, Count, Data) = (new int[columns], new ushort[columns], new Layer[room]);
 
         /// <summary>The same lists, without the room that was given up between them.</summary>
         public Row(Row other)
@@ -62,16 +62,105 @@ internal sealed class LayerGrid
 
     public LayerGrid Clone() => new(this);
 
-    /// <summary>The memory of the rows, without those that another grid has as well (a copy shares them until they are changed).</summary>
-    public long BytesBeside(LayerGrid? other)
+    /// <summary>The memory of the rows.</summary>
+    public long Bytes => 9L * _rows.Length + _rows.Sum(row => row?.Bytes ?? 0);
+
+    /// <summary>The lists as they are now, to be kept: in short pieces of rows, shared with an earlier state where nothing has changed.</summary>
+    public sealed class Saved
     {
-        long bytes = 9L * _rows.Length;
-        for (int j = 0; j < _rows.Length; j++)
+        private const int Length = 64; // columns
+
+        /// <summary>The lists of some columns that lie side by side; none is changed once it is made.</summary>
+        private sealed record Piece(ushort[] Count, Layer[] Data)
         {
-            if (_rows[j] is { } row && !ReferenceEquals(row, other?._rows[j]))
-                bytes += row.Bytes;
+            public long Bytes => 96 + 2L * Count.Length + (long)Unsafe.SizeOf<Layer>() * Data.Length;
         }
-        return bytes;
+
+        private readonly int _columns, _across;
+        private readonly Piece?[]?[] _rows;
+
+        public Saved(LayerGrid grid, Saved? before)
+        {
+            (_columns, _across, _rows) = (grid._columns, (grid._columns + Length - 1) / Length, new Piece?[]?[grid._rows.Length]);
+            Parallel.For(0, _rows.Length, j =>
+            {
+                if (grid._rows[j] is not { } row)
+                    return;
+                var pieces = new Piece?[_across];
+                bool shared = before?._rows[j] is not null;
+                for (int k = 0; k < _across; k++)
+                {
+                    pieces[k] = Of(row, k, before?._rows[j]?[k]);
+                    shared &= ReferenceEquals(pieces[k], before?._rows[j]?[k]);
+                }
+                _rows[j] = shared ? before!._rows[j] : pieces;
+            });
+        }
+
+        private Piece? Of(Row row, int k, Piece? before)
+        {
+            int from = k * Length, count = Math.Min(Length, _columns - from), all = 0;
+            var counts = row.Count.AsSpan(from, count);
+            foreach (ushort one in counts)
+                all += one;
+            if (all == 0)
+                return null;
+            if (before is not null && before.Data.Length == all && counts.SequenceEqual(before.Count))
+            {
+                int at = 0;
+                bool same = true;
+                for (int i = 0; same && i < count; at += counts[i++])
+                    same = counts[i] == 0 || row.Data.AsSpan(row.Start[from + i], counts[i]).SequenceEqual(before.Data.AsSpan(at, counts[i]));
+                if (same)
+                    return before;
+            }
+            var data = new Layer[all];
+            for (int i = 0, at = 0; i < count; at += counts[i++])
+                row.Data.AsSpan(row.Start[from + i], counts[i]).CopyTo(data.AsSpan(at));
+            return new Piece(counts.ToArray(), data);
+        }
+
+        public LayerGrid Grid()
+        {
+            var grid = new LayerGrid(_columns, _rows.Length);
+            Parallel.For(0, _rows.Length, j =>
+            {
+                if (_rows[j] is not { } pieces)
+                    return;
+                var row = new Row(_columns, pieces.Sum(p => p?.Data.Length ?? 0) + 64);
+                for (int k = 0; k < _across; k++)
+                {
+                    if (pieces[k] is not { } piece)
+                        continue;
+                    piece.Data.CopyTo(row.Data.AsSpan(row.Used));
+                    for (int i = 0; i < piece.Count.Length; i++)
+                    {
+                        (row.Start[k * Length + i], row.Count[k * Length + i]) = (row.Used, piece.Count[i]);
+                        row.Used += piece.Count[i];
+                    }
+                }
+                (grid._rows[j], grid._own[j]) = (row, true);
+            });
+            return grid;
+        }
+
+        /// <summary>The memory it takes beside another one.</summary>
+        public long BytesBeside(Saved? other)
+        {
+            long bytes = 8L * _rows.Length;
+            for (int j = 0; j < _rows.Length; j++)
+            {
+                if (_rows[j] is not { } pieces || ReferenceEquals(pieces, other?._rows[j]))
+                    continue;
+                bytes += 24 + 8L * pieces.Length;
+                for (int k = 0; k < pieces.Length; k++)
+                {
+                    if (pieces[k] is { } piece && !ReferenceEquals(piece, other?._rows[j]?[k]))
+                        bytes += piece.Bytes;
+                }
+            }
+            return bytes;
+        }
     }
 
     /// <summary>The layers of a column from the bottom up, only good until its row is changed; empty when it has no list.</summary>

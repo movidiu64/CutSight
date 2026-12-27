@@ -1,6 +1,5 @@
 using System.Diagnostics;
 using System.Globalization;
-using CutSight.Core.Machining;
 
 namespace CutSight.Desktop;
 
@@ -52,7 +51,10 @@ public partial class ViewerControl
                 if (_playing || _dragButton is not null)
                     return; // at the next tick
                 _tidying.Stop();
-                StockSurface.ForgetSpares();
+                Rendering.StockMesh.ForgetSpares();
+                _material?.ForgetSpares();
+                if (!_simActive)
+                    _material = null; // made again from the states of the run
                 Task.Run(GiveBack);
             };
         }
