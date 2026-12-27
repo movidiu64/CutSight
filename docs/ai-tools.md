@@ -29,7 +29,7 @@ An AI program on the same computer, such as Claude Desktop or Claude Code, can u
 | Tool | What it does |
 |---|---|
 | `status` | The open program, how it was read, sizes, time, number of messages, what was checked and what was not, the stock, where the simulation is; whether the text is the one of Notepad++, and whether the file on the disk is the same |
-| `open_program` | Opens an NC program of this computer, and starts CutSight if it is not open. With Notepad++, it answers for the text in its tab, also when the file was changed since |
+| `open_program` | Opens an NC program of this computer, and starts CutSight if it is not open (linked to Notepad++ when that runs). With two windows of CutSight open, the one opened first answers. With Notepad++, it answers for the text in its tab, also when the file was changed since |
 | `messages` | Errors, warnings, assumptions and codes not simulated, with their lines |
 | `program_lines` | The text of the program, also what is not saved yet in Notepad++ |
 | `settings_help` | The [`CUTSIGHT` comments](settings-in-comments.md) for stock, vise, tools and so on, with their letters, units and examples; all, or one such as `VISE` |

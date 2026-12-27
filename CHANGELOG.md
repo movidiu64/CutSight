@@ -11,7 +11,7 @@ a new major version may need changes on your side, minor versions add features, 
   - the codes that fit come up while you type, with what they do, and the `CUTSIGHT` comments too; Tab writes one and goes from number to number;
   - the mouse over a code says what it does; what is wrong is underlined, with a button that puts it right where that is clear;
   - several programs in tabs, with arrows, the mouse wheel and a list to reach them all when there are many; files dragged onto the window, find and replace, bookmarks, the keys of Notepad++;
-  - the programs that were open come back at the next start, each at its line (Settings → At the start turns it off), and File → Recent programs… has the ones before them. Ctrl+Shift+T opens the one closed last. With Notepad++ connected, which remembers its own files, CutSight does neither;
+  - the programs that were open come back at the next start, each at its line (Settings → At the start turns it off), and File → Recent programs… has the ones before them. Ctrl+Shift+T opens the one closed last. The viewer in Notepad++ does neither: Notepad++ remembers its own files;
   - a file is saved with the encoding and the line ends that it had, and is read again when another program writes it anew.
 - **Five axes on mills**, for Fanuc, Haas and Heidenhain programs with A or B, and C, as tables under the part or heads that hold the tool:
   - tool centre point control: G43.4 and G43.5, Haas G234, Heidenhain M128 and FUNCTION TCPM, LN with TX TY TZ;
@@ -28,6 +28,7 @@ a new major version may need changes on your side, minor versions add features, 
   - `CutSight-…-linux-x64.AppImage` for the other distributions: one file that needs no installation, and updates itself.
 
 ### Changed
+- **A CutSight that you open by itself has nothing to do with Notepad++**: it keeps its text and its files, whether Notepad++ runs or not. Only the viewer opened from Notepad++, in its panel or in a window, shows the program there. Both can be open at once, and neither takes back a stock, a tool or a setting made in the other. If you close Notepad++ and go on writing in the window that came from it, that window is yours from then on.
 - **The window of CutSight is made anew**, with the same buttons and pages as before. An update brings it as always; settings, machines and tools stay.
 - The small package, `CutSight-…-win-x64.zip`, needs the .NET 10 Runtime; the larger Desktop Runtime, which you may have for the version before, is as good.
 - The packages for Windows have no parts for other systems, and none that CutSight does not use.
@@ -37,13 +38,23 @@ a new major version may need changes on your side, minor versions add features, 
 - **In Notepad++ the viewer starts almost half as wide as the window**, no longer in the narrow strip that Notepad++ gives a new panel. This is done once; after that the width is the one you pull it to.
 
 ### Fixed
+- **A tool that runs into a clamp by a few hundredths of a millimetre is told as that.** Up to about 0.2 mm at the side, the cutter, the shank or the holder in a clamp or a jaw was only a warning that it touches it. How much was seen even depended on what else stood on the table: a clamp far away could turn the error of another one into a warning. Tools are now held against the shape of the fixture itself, no longer against a grid of cells. A tool that only goes along a jaw is still no error.
+- **A leaning wire is held against a clamp at the height where the clamp is.** Before, only its two places on the faces of the part counted: a clamp between, above or below them could be cut without a message, and one beside the wire could be an error that is none. It also counts now how the wire swings round a corner, and its spark gap.
+- The wire has a warning when it passes a clamp nearer than 1 mm, as tools do. When its lean is not known without TP and TN, the list of checks says so.
+- **Two leaning cuts of a wire close to each other stay open both** in the simulation. Where one lay above the other in the stock, one of them was filled again without a message.
+- Contacts with the fixture are looked for to the end of the program, also after 200 lines with one. Messages names the first 200 and says how many more there are.
 - **AI programs get their answer at once while the stock is hidden.** They waited for a minute and a half, and were then told that the program was still being read.
+- **A new speed counts at once while a program plays.** On a computer that needs long for each picture, as one without a graphics card, the program could stay slow whatever the speed, until pause and play.
 - A program without tools no longer has a green tick at Tools, with "0, all their sizes are given". It says "none".
 - Analyze no longer says of a Klartext program that subprograms with M99 (a cycle call there) or numbered comments after the end are never run.
+- **Slopes are cut exactly as the tool goes**, no longer in small steps. The steps took up to half a cell too much, so that a rapid a tenth of a millimetre into a ramp could stay without a message.
+- **The stock is the same however the program got there.** While it played, slopes and arcs were cut in other pieces than in the check of the whole program, which gave differences of a few hundredths of a millimetre, and here and there a cell more or less at the edge of an arc.
+- A bull nose that leans took too little away in rare places: single thin spikes stayed on the part.
+- A T-slot cutter or a dovetail that leans and goes down along its own axis takes out what is on its way, not only what is at the end of it.
 - With a leaning tool, looking whether a rapid hits when each axis runs at its own speed could take material away that was still there.
 - **No more long stops while a program with many short moves plays**, such as one where the tool leans round a dome. Where the stock cannot be cut as fast as the speed asks for, the program runs a little slower instead.
 - While a program plays in a large window, a graphics card that needs long for each picture gets a short rest between them, so that the other programs stay quick. After an update the older viewer always ends.
-- **Memory no longer grows with each program that is opened and played.** What was kept for the simulation of a program is let go when another one comes in front or its tab is closed, the memory for going back to earlier programs has a limit, and what is free is given back to Windows. A fine stock also takes about half as much on the graphics card. A program that is open takes much less too: the states of the stock along the program are kept in small pieces, each only once as long as nothing in it changes. Going back in a long program is quicker with it.
+- **Memory no longer grows with each program that is opened and played.** What was kept for the simulation of a program is let go when another one comes in front or its tab is closed, the memory for going back to earlier programs has a limit, and what is free is given back to Windows. A fine stock also takes about half as much on the graphics card. A program that is open takes much less too: the states of the stock along the program are kept in small pieces, each only once as long as nothing in it changes. Going back in a long program is quicker with it, and playing forward no longer copies the whole stock each time it comes past one of these states. On Linux, what the graphics driver has freed is given back too.
 - While the finished stock is worked out after opening a program, one processor stays free for the other programs, and no more than four work on it at a time.
 - An update from inside CutSight could fail with "Could not find file" when another CutSight had just started from the same folder. They now wait for each other.
 - A Heidenhain, Philips or LinuxCNC program goes straight at rapid when a Haas is chosen in Machines too. It was drawn with the corners of a Haas, and could tell a rapid through the material that is none.

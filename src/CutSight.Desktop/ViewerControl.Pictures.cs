@@ -1,6 +1,7 @@
 using System.IO;
 using System.Text.RegularExpressions;
 using Avalonia.Media.Imaging;
+using CutSight.Core.Bridge;
 using CutSight.Core.Editing;
 using CutSight.Core.GCode;
 using CutSight.Core.Geometry;
@@ -26,7 +27,8 @@ public partial class ViewerControl
         {
             Directory.CreateDirectory(folder);
             file = file is null ? null : Path.GetFullPath(file);
-            var viewer = new ViewerControl(file, new ViewerSettings { Temporary = true, Language = language, ShowStock = true, LightTheme = Program.White });
+            var viewer = new ViewerControl(file, new ViewerSettings { Temporary = true, Language = language, ShowStock = true, LightTheme = Program.White },
+                link: OperatingSystem.IsWindows() ? BridgeServer.ForCurrentSession() : null); // not started: it looks as in Notepad++
             ((Panel)viewer.View.Parent!).Children.Remove(viewer.View); // nothing is drawn in it here
             var window = new Window { Width = 1500, Height = 900, Content = viewer, WindowStartupLocation = WindowStartupLocation.CenterScreen };
             window.Show();

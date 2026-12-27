@@ -305,6 +305,13 @@ public static class ProgramChecks
             return new(name, Drawn(hits.Where(h => h.Assumed).Select(h => h.Tool), hits.Select(h => h.Line)));
         if (hits.Count > 0)
             return new(name, toolpath.IsTurning ? new Finding(CheckState.Warning, "contact if each axis rapids at its own speed", hits.Select(h => h.Line)) : IfEachAxis([.. hits.Select(h => h.Line)]));
+        if (toolpath.IsWireEdm && toolpath.TaperPath is null && toolpath.Moves.FirstOrDefault(m => m is { Taper: not 0, NotCutting: false }) is { } leans)
+            return new(name, new Finding(CheckState.Limited, "no contact of the wire as it is drawn, upright: how it leans is not known without the heights of the faces (TP, TN)", [leans.Line]));
+        if (toolpath.IsWireEdm && FixtureClearance.TightPasses(input.FixturePasses, hits).MinBy(p => p.Distance) is { } near)
+        {
+            double distance = toolpath.InchUnits ? near.Distance / 25.4 : near.Distance;
+            return new(name, new Finding(CheckState.Warning, $"no contact, but the wire passes only {distance:0.0##} {(toolpath.InchUnits ? "in" : "mm")} from the fixture on line {near.Line + 1}", [near.Line]));
+        }
         if (toolpath.IsWireEdm)
             return new(name, CheckState.Limited, "no contact of the wire; its two heads are not checked, their size is not known");
         if (toolpath.IsTurning)

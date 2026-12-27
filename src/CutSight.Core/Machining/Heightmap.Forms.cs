@@ -85,7 +85,7 @@ public sealed partial class Heightmap
     }
 
     /// <summary>A straight sweep of a custom shape that stands along <paramref name="frame"/>'s Z. Each of its pieces has no hollows, so it takes one stretch out of a column.</summary>
-    private CutResult CutTiltedForm(Vec3 from, Vec3 to, PlaneFrame frame, in ToolProfile tool, byte operation)
+    private CutResult CutTiltedForm(Vec3 from, Vec3 to, PlaneFrame frame, in ToolProfile tool, byte operation, double? rise)
     {
         double holder = 0, shank = 0;
         foreach (var (radius, bottom) in OnlyCuts ? [] : tool.Holder)
@@ -95,22 +95,31 @@ public sealed partial class Heightmap
 
         _layers ??= new LayerGrid(Nx, Ny);
         var form = tool.Form!;
-        var way = new FormSweep(from, to, frame);
-        var cut = Sweep(TiltedSweep.Cylinder(from, to, frame, tool.Radius, 0), (Heightmap map, int c, double x, double y, in TiltedSweep sweep, double _, byte by, RowCut row) =>
-        {
-            // Within the cylinder round the whole tool first: that leaves out most cells.
-            if (!sweep.Reach(x, y, map.Bottom, map._height[c], out double low, out double high))
-                return row;
-            Span<(double Low, double High)> stretches = stackalloc (double, double)[MostStretches];
-            double taken = map.TakeOut(c, stretches[..way.StretchesAt(form, x, y, low, high, stretches)], 0, 0, by);
-            if (taken <= 0)
-                return row;
-            row.Deepest = Math.Max(row.Deepest, taken);
-            int i = c % map.Nx;
-            (row.First, row.Last) = (Math.Min(row.First, i), Math.Max(row.Last, i));
-            return row;
-        }, 0, operation);
+        var cut = Level(from, to, tool);
+        // What it leaves over it, it still takes where the higher end of the step is.
+        double first = frame.ToPlane(from).Z, last = frame.ToPlane(to).Z, highest = rise is { } more ? Math.Min(first, last) + more : Math.Max(first, last);
+        if (form.CutsUnder && highest - Math.Min(first, last) > 1e-9)
+            cut = cut.Max(Level(from + frame.Z * (highest - first), to + frame.Z * (highest - last), tool));
         return cut with { Holder = holder, Shank = shank };
+
+        CutResult Level(Vec3 from, Vec3 to, in ToolProfile tool)
+        {
+            var way = new FormSweep(from, to, frame);
+            return Sweep(TiltedSweep.Cylinder(from, to, frame, tool.Radius, 0), (Heightmap map, int c, double x, double y, in TiltedSweep sweep, double _, byte by, RowCut row) =>
+            {
+                // Within the cylinder round the whole tool first: that leaves out most cells.
+                if (!sweep.Reach(x, y, map.Bottom, map._height[c], out double low, out double high))
+                    return row;
+                Span<(double Low, double High)> stretches = stackalloc (double, double)[MostStretches];
+                double taken = map.TakeOut(c, stretches[..way.StretchesAt(form, x, y, low, high, stretches)], 0, 0, by);
+                if (taken <= 0)
+                    return row;
+                row.Deepest = Math.Max(row.Deepest, taken);
+                int i = c % map.Nx;
+                (row.First, row.Last) = (Math.Min(row.First, i), Math.Max(row.Last, i));
+                return row;
+            }, 0, operation);
+        }
     }
 }
 
