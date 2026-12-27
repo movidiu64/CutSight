@@ -122,10 +122,9 @@ public sealed class MaterialSimulation
             fraction = 0;
         }
 
-        // Behind what is already cut, or a saved state ahead of it (taken over from before an edit):
-        // go to the nearest saved state before the target.
+        // Behind what is already cut, or far enough before a saved state: go to the nearest one before the target.
         var (at, saved) = _saved.Last(kv => kv.Key <= moveIndex);
-        if (moveIndex < _done || (moveIndex == _done && fraction < _partial) || at > _done)
+        if (moveIndex < _done || (moveIndex == _done && fraction < _partial) || SavesTime(at))
         {
             if (_restored is not { } last || !ReferenceEquals(last.Of, saved))
                 _restored = last = (saved, new Heightmap(_stock, _cells, saved));
@@ -150,6 +149,18 @@ public sealed class MaterialSimulation
             CutMove(_done, fraction, _partial);
             _partial = fraction;
         }
+    }
+
+    /// <summary>
+    /// Whether to go on from a state ahead. A state is a copy of the whole stock: while a program plays, the few moves up to the next one are cut
+    /// sooner than that is made. The stock is the same either way.
+    /// </summary>
+    private bool SavesTime(int at)
+    {
+        if (at <= _done + 4)
+            return false;
+        int before = _saved.Last(kv => kv.Key < at).Key;
+        return at - _done > (at - before) / 2;
     }
 
     private CutResult CutMove(int index, double fraction, double from)
