@@ -77,7 +77,7 @@ internal static class Log
                 using (other)
                 {
                     if (other.Id != own.Id)
-                        Write(string.Create(CultureInfo.InvariantCulture, $"Another CutSight runs {when}: [{other.Id}], since {other.StartTime:HH:mm:ss}, memory {Megabytes(other.WorkingSet64)}"));
+                        Write(string.Create(CultureInfo.InvariantCulture, $"Another CutSight runs {when}{(OperatingSystem.IsWindows() && other.MainWindowHandle == 0 ? ", without a window (for an AI program, or in Notepad++)" : "")}: [{other.Id}], since {other.StartTime:HH:mm:ss}, memory {Megabytes(other.WorkingSet64)}"));
                 }
             }
         }

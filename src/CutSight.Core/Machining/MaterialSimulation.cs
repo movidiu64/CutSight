@@ -40,7 +40,7 @@ public sealed class MaterialSimulation
 
     private readonly Toolpath _toolpath;
     private readonly byte[] _operation;
-    private readonly int _checkpointEvery;
+    private int _checkpointEvery;
     private readonly SortedDictionary<int, Heightmap> _saved = new();
     private int _done;              // moves cut completely
     private double _partial;        // fraction of move _done already cut; over 1, also of the swing after it
@@ -51,8 +51,8 @@ public sealed class MaterialSimulation
         _toolpath = toolpath;
         Current = new Heightmap(stock, maxCellsPerSide) { OnlyCuts = true };
         _operation = OperationOfMoves(toolpath);
-        // As many saved states as fit the memory (a 2000 × 2000 grid takes 20 MB a state).
-        _maxSaved = (int)Math.Clamp(SavedBytes / Math.Max(1, Current.Bytes), 2, Checkpoints);
+        // As many saved states as fit the memory (a 2000 × 2000 grid takes 20 MB a state, more with layers).
+        _maxSaved = (int)Math.Clamp(SavedStates.Most / Math.Max(1, Current.Bytes), 2, Checkpoints);
         _checkpointEvery = Math.Max(1, toolpath.Moves.Count / _maxSaved);
         _saved[0] = Current.Clone();
         _stock = stock;
@@ -68,6 +68,7 @@ public sealed class MaterialSimulation
                 if (at > 0 && at <= same && _saved.Count <= _maxSaved)
                     _saved[at] = map;
             }
+            SavedStates.Thin(_saved, s => s, ref _checkpointEvery);
             ReusedStates = _saved.Count - 1;
         }
     }
@@ -119,7 +120,10 @@ public sealed class MaterialSimulation
             _done++;
             _partial = 0;
             if (_done % _checkpointEvery == 0 && !_saved.ContainsKey(_done) && _saved.Count <= _maxSaved * 2)
+            {
                 _saved[_done] = Current.Clone();
+                SavedStates.Thin(_saved, s => s, ref _checkpointEvery);
+            }
         }
         if (fraction > _partial && _done < moves.Count)
         {
@@ -144,9 +148,6 @@ public sealed class MaterialSimulation
         var run = Run(toolpath, stock, maxCellsPerSide, cancel);
         return (run.Result, run.Collisions);
     }
-
-    /// <summary>Memory for the states saved along a run, so that an edit is cut again only from where it changes.</summary>
-    public const long SavedBytes = 160L * 1024 * 1024;
 
     /// <summary>
     /// The whole program at once, as <see cref="RunAll"/>. With the run of the program before an edit, the
@@ -197,7 +198,7 @@ public sealed class MaterialSimulation
 
         // As many saved states as fit the memory, spread over the program.
         long bytes = Math.Max(1, map.Bytes);
-        int count = (int)Math.Clamp(SavedBytes / bytes, 2, 24);
+        int count = (int)Math.Clamp(SavedStates.Most / bytes, 2, 24);
         int every = Math.Max(1, toolpath.Moves.Count / count);
 
         void Report(int index, Move move, CollisionKind kind, double depth, bool ifEachAxis = false, bool assumed = false)
@@ -224,7 +225,10 @@ public sealed class MaterialSimulation
             if ((i & 63) == 0)
                 cancel.ThrowIfCancellationRequested();
             if (i > start && i % every == 0 && saved.Count < count + 2)
+            {
                 saved[i] = (map.Clone(), collisions.Count);
+                SavedStates.Thin(saved, s => s.Map, ref every);
+            }
             var move = toolpath.Moves[i];
             if (move.NotCutting)
                 continue;
@@ -315,9 +319,12 @@ public sealed class StockRun
         ReusedMoves = reusedMoves;
     }
 
-    /// <summary>The same without the states along the way.</summary>
-    internal StockRun OnlyItsEnd() => Saved.Count < 2 ? this
-        : new(Result, AllCollisions, Cuts, Toolpath, Operations, Stock, Cells, new() { [Saved.Keys[^1]] = Saved.Values[^1] }, ReusedMoves, HitMoves);
+    /// <summary>What its states take in memory.</summary>
+    internal long Bytes => SavedStates.Bytes(Saved.Values.Select(s => s.Map)) + (Saved.Count > 0 && ReferenceEquals(Saved.Values[^1].Map, Result) ? 0 : Result.Bytes);
+
+    /// <summary>The same without the states along the way, for a program that is not shown: one grid is its end and its result.</summary>
+    internal StockRun OnlyItsEnd() => Saved.Count == 0 || (Saved.Count == 1 && ReferenceEquals(Saved.Values[0].Map, Result)) ? this
+        : new(Saved.Values[^1].Map, AllCollisions, Cuts, Toolpath, Operations, Stock, Cells, new() { [Saved.Keys[^1]] = Saved.Values[^1] }, ReusedMoves, HitMoves);
 
     public Heightmap Result { get; }
 

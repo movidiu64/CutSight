@@ -795,6 +795,7 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
         _stockCancel = null;
         _previousMaterial = _material ?? _previousMaterial; // its saved states still hold before the first change
         _material = null;
+        LeaveStockOfOthers();
         _finalStock = null;
         (_turnedRun, _turnedSimulation) = (null, null);
         ForgetOtherPart();
@@ -849,7 +850,7 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
         try
         {
             // After an edit only the moves from the first change on are cut again (from a state saved before it).
-            string file = _path is null ? "" : ControlChoice.Key(_path);
+            string file = StockKey(_path);
             var previous = _stockRuns.For(file) ?? _lastStockRun;
             var run = await Task.Run(() => MaterialSimulation.Run(toolpath, stock, cells, cancel.Token, previous));
             if (cancel.IsCancellationRequested || !ReferenceEquals(toolpath, _toolpath))
@@ -1628,6 +1629,7 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
         LogPause();
         PlayButton.Content = "\uE768";
         FollowInEditor(force: true);
+        TidyMemory();
         // What was left behind while playing: pieces taken out, the stock and the readout.
         if (_piecesOut.Count > 0 || _stockWaited)
             UpdateStockView();

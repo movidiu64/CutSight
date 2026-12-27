@@ -169,7 +169,11 @@ public partial class ViewerControl
                 break;
             case TextWish.Close close:
                 if (await MayLeaveText(close.Tab))
+                {
+                    string? closed = close.Tab.Path;
                     _own!.Close(close.Tab);
+                    ForgetProgram(closed);
+                }
                 break;
             case TextWish.Edit edit:
                 OpenEdit(edit.Tool);

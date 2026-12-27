@@ -36,6 +36,7 @@ a new major version may need changes on your side, minor versions add features, 
 - With a leaning tool, looking whether a rapid hits when each axis runs at its own speed could take material away that was still there.
 - **No more long stops while a program with many short moves plays**, such as one where the tool leans round a dome. Where the stock cannot be cut as fast as the speed asks for, the program runs a little slower instead.
 - While a program plays in a large window, a graphics card that needs long for each picture gets a short rest between them, so that the other programs stay quick. After an update the older viewer always ends.
+- **Memory no longer grows with each program that is opened and played.** What was kept for the simulation of a program is let go when another one comes in front or its tab is closed, the memory for going back to earlier programs has a limit, and what is free is given back to Windows. A fine stock also takes about half as much on the graphics card.
 - A Heidenhain, Philips or LinuxCNC program goes straight at rapid when a Haas is chosen in Machines too. It was drawn with the corners of a Haas, and could tell a rapid through the material that is none.
 - A clear tool that stands before the stock is seen in full, no longer as if it were behind it.
 - A line that a loop runs many times is marked in the view by its path, no longer by a cloud of points.

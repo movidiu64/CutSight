@@ -211,10 +211,13 @@ public sealed partial class Heightmap
     /// </summary>
     internal bool OnlyCuts { get; init; }
 
-    /// <summary>About how much memory the grid takes (heights, marks, the outline of a round or mesh stock).</summary>
-    public long Bytes => (long)Nx * Ny * (sizeof(float) + sizeof(byte) + (_outside is null ? 0 : sizeof(bool))
-        + (_floor is null ? 0 : sizeof(float)) + (_gapLow is null ? 0 : 2 * sizeof(float)) + (_kerf is null ? 0 : sizeof(bool)) + (_wireBy is null ? 0 : sizeof(byte))
-        + (_layers is null ? 0 : 24));
+    /// <summary>About how much memory the grid takes (heights, marks, the outline of a round or mesh stock, layers).</summary>
+    public long Bytes => BytesBeside(null);
+
+    /// <summary>The same, without what it shares with a copy of the same grid.</summary>
+    internal long BytesBeside(Heightmap? other) => (long)Nx * Ny * (sizeof(float) + sizeof(byte) + (_outside is null ? 0 : sizeof(bool))
+        + (_floor is null ? 0 : sizeof(float)) + (_gapLow is null ? 0 : 2 * sizeof(float)) + (_kerf is null ? 0 : sizeof(bool)) + (_wireBy is null ? 0 : sizeof(byte)))
+        + (_layers?.BytesBeside(other?._layers) ?? 0);
 
     /// <summary>Takes the content of another heightmap of the same grid.</summary>
     public void CopyFrom(Heightmap other)

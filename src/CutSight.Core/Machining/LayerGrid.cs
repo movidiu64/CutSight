@@ -1,3 +1,5 @@
+using System.Runtime.CompilerServices;
+
 namespace CutSight.Core.Machining;
 
 /// <summary>
@@ -31,6 +33,8 @@ internal sealed class LayerGrid
             }
         }
 
+        public long Bytes => 64 + 6L * Start.Length + (long)Unsafe.SizeOf<Layer>() * Data.Length;
+
         public int Live
         {
             get
@@ -57,6 +61,18 @@ internal sealed class LayerGrid
     }
 
     public LayerGrid Clone() => new(this);
+
+    /// <summary>The memory of the rows, without those that another grid has as well (a copy shares them until they are changed).</summary>
+    public long BytesBeside(LayerGrid? other)
+    {
+        long bytes = 9L * _rows.Length;
+        for (int j = 0; j < _rows.Length; j++)
+        {
+            if (_rows[j] is { } row && !ReferenceEquals(row, other?._rows[j]))
+                bytes += row.Bytes;
+        }
+        return bytes;
+    }
 
     /// <summary>The layers of a column from the bottom up, only good until its row is changed; empty when it has no list.</summary>
     public ReadOnlySpan<Layer> this[int column] => _rows[column / _columns] is { } row && column % _columns is var i && row.Count[i] > 0 ? row.Data.AsSpan(row.Start[i], row.Count[i]) : default;

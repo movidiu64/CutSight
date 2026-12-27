@@ -46,6 +46,8 @@ public sealed class StockSurface
         public int[] First = [], Right = [], Left = [], Back = [], Front = [], PointOf = [];
         public bool[] Level = [], InPlane = [];
 
+        public static void Forget() => Free.Clear();
+
         public static Work Take() => Free.TryTake(out var work) ? work : new Work();
 
         public void GiveBack()
@@ -111,6 +113,9 @@ public sealed class StockSurface
 
     /// <summary>Gives the memory to the next tile: <see cref="Points"/> and <see cref="Triangles"/> have been taken over and are not asked for again.</summary>
     public void Release() => _work.GiveBack();
+
+    /// <summary>Lets the memory go that waits for the next tiles.</summary>
+    public static void ForgetSpares() => Work.Forget();
 
     /// <summary>
     /// The surface between the columns i0…i1 and j0…j1 (the middles of the cells). −1 and Nx (Ny) stand for the empty

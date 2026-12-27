@@ -9,7 +9,7 @@ namespace CutSight.Desktop.Rendering;
 /// <summary>
 /// The stock in the 3D view: its whole surface (<see cref="StockSurface"/>), with smooth walls, holes and undercuts.
 /// It is kept in tiles; only those a cut changed are made and sent to the GPU again.
-/// Vertex layout as <see cref="ToolMesh"/>: position, normal, colour.
+/// Its corners are <see cref="StockVertex"/>.
 /// </summary>
 /// <param name="origin">Program coordinates of the renderer's local zero.</param>
 /// <param name="operationColours">Colour of the surface cut by each operation number.</param>
@@ -17,7 +17,9 @@ internal sealed class StockMesh(Heightmap map, Vec3 origin, Rgb stock, Rgb[] ope
     : IDisposable
 {
     private const int TileCells = 64;
-    private const int FloatsPerVertex = 9;
+
+    /// <summary>Made at the same time and sent before the next ones: the whole surface at once would take as much memory again.</summary>
+    private static readonly int AtOnce = 4 * Environment.ProcessorCount;
 
     /// <summary>How far round a changed cell the surface may look different: the places of its walls and its slopes.</summary>
     private const int Around = StockContour.Reach + 1;
@@ -32,9 +34,11 @@ internal sealed class StockMesh(Heightmap map, Vec3 origin, Rgb stock, Rgb[] ope
     private sealed class Tile
     {
         public int I0, J0, I1, J1;
-        public int Vao, Vbo, Ebo, FloatCount, IndexCount;
-        public float[] Vertices = [];
-        public int[] Indices = [];
+        public int Vao, Vbo, Ebo, VertexCount, IndexCount;
+        public StockVertex[] Vertices = [];
+        public ushort[] Indices = [];     // while there are few enough corners, which is nearly always
+        public int[] LongIndices = [];
+        public bool IsLong;
     }
 
     private readonly List<Tile> _tiles = Tiles(map);
@@ -59,15 +63,18 @@ internal sealed class StockMesh(Heightmap map, Vec3 origin, Rgb stock, Rgb[] ope
             : _tiles.Where(t => map.IsDirty(t.I0 - Around, t.J0 - Around, t.I1 + Around, t.J1 + Around)).ToList();
         _made = true;
         map.ClearDirty();
-        Parallel.ForEach(changed, Make);
-        foreach (var tile in changed)
-            Upload(tile);
+        foreach (var some in changed.Chunk(AtOnce))
+        {
+            Parallel.ForEach(some, Make);
+            foreach (var tile in some)
+                Upload(tile);
+        }
         foreach (var tile in _tiles)
         {
             if (tile.IndexCount == 0)
                 continue;
             GL.BindVertexArray(tile.Vao);
-            GL.DrawElements(PrimitiveType.Triangles, tile.IndexCount, DrawElementsType.UnsignedInt, 0);
+            GL.DrawElements(PrimitiveType.Triangles, tile.IndexCount, tile.IsLong ? DrawElementsType.UnsignedInt : DrawElementsType.UnsignedShort, 0);
         }
     }
 
@@ -75,25 +82,24 @@ internal sealed class StockMesh(Heightmap map, Vec3 origin, Rgb stock, Rgb[] ope
     {
         var surface = StockSurface.Tile(map, tile.I0, tile.J0, tile.I1, tile.J1, everyCell: _part is not null);
         // Borrowed until they are on the graphics card: new arrays for each picture would make the program stop to clean up.
-        var data = ArrayPool<float>.Shared.Rent(surface.Points.Count * FloatsPerVertex);
+        var data = ArrayPool<StockVertex>.Shared.Rent(surface.Points.Count);
         int k = 0;
         foreach (var p in surface.Points)
+            data[k++] = new StockVertex((float)(p.X - origin.X), (float)(p.Y - origin.Y), (float)(p.Z - origin.Z), p.NormalX, p.NormalY, p.NormalZ, Colour(p));
+        (tile.Vertices, tile.VertexCount) = (data, k);
+        (tile.IndexCount, tile.IsLong) = (surface.Triangles.Count, k > ushort.MaxValue);
+        if (tile.IsLong)
         {
-            var c = Colour(p);
-            data[k++] = (float)(p.X - origin.X);
-            data[k++] = (float)(p.Y - origin.Y);
-            data[k++] = (float)(p.Z - origin.Z);
-            data[k++] = p.NormalX;
-            data[k++] = p.NormalY;
-            data[k++] = p.NormalZ;
-            data[k++] = c.R;
-            data[k++] = c.G;
-            data[k++] = c.B;
+            tile.LongIndices = ArrayPool<int>.Shared.Rent(tile.IndexCount);
+            surface.Triangles.CopyTo(tile.LongIndices);
         }
-        (tile.Vertices, tile.FloatCount) = (data, k);
-        tile.Indices = ArrayPool<int>.Shared.Rent(surface.Triangles.Count);
-        surface.Triangles.CopyTo(tile.Indices);
-        tile.IndexCount = surface.Triangles.Count;
+        else
+        {
+            tile.Indices = ArrayPool<ushort>.Shared.Rent(tile.IndexCount);
+            k = 0;
+            foreach (int index in surface.Triangles)
+                tile.Indices[k++] = (ushort)index;
+        }
         surface.Release();
     }
 
@@ -143,23 +149,20 @@ internal sealed class StockMesh(Heightmap map, Vec3 origin, Rgb stock, Rgb[] ope
             }
             GL.BindVertexArray(tile.Vao);
             GL.BindBuffer(BufferTarget.ArrayBuffer, tile.Vbo);
-            GL.BufferData(BufferTarget.ArrayBuffer, tile.FloatCount * sizeof(float), tile.Vertices, BufferUsageHint.DynamicDraw);
+            GL.BufferData(BufferTarget.ArrayBuffer, tile.VertexCount * StockVertex.Size, tile.Vertices, BufferUsageHint.StaticDraw);
             GL.BindBuffer(BufferTarget.ElementArrayBuffer, tile.Ebo);
-            GL.BufferData(BufferTarget.ElementArrayBuffer, tile.IndexCount * sizeof(int), tile.Indices, BufferUsageHint.DynamicDraw);
+            if (tile.IsLong)
+                GL.BufferData(BufferTarget.ElementArrayBuffer, tile.IndexCount * sizeof(int), tile.LongIndices, BufferUsageHint.StaticDraw);
+            else
+                GL.BufferData(BufferTarget.ElementArrayBuffer, tile.IndexCount * sizeof(ushort), tile.Indices, BufferUsageHint.StaticDraw);
             if (isNew)
-            {
-                const int stride = FloatsPerVertex * sizeof(float);
-                for (int i = 0; i < 3; i++)
-                {
-                    GL.VertexAttribPointer(i, 3, VertexAttribPointerType.Float, false, stride, 3 * i * sizeof(float));
-                    GL.EnableVertexAttribArray(i);
-                }
-            }
+                StockVertex.Describe();
             GL.BindVertexArray(0);
         }
-        ArrayPool<float>.Shared.Return(tile.Vertices); // the GPU has them now
-        ArrayPool<int>.Shared.Return(tile.Indices);
-        (tile.Vertices, tile.Indices) = ([], []);
+        ArrayPool<StockVertex>.Shared.Return(tile.Vertices); // the GPU has them now
+        ArrayPool<ushort>.Shared.Return(tile.Indices);
+        ArrayPool<int>.Shared.Return(tile.LongIndices);
+        (tile.Vertices, tile.Indices, tile.LongIndices) = ([], [], []);
     }
 
     public void Dispose()
