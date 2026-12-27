@@ -1,3 +1,4 @@
+using System.Globalization;
 using CutSight.Core.GCode;
 using CutSight.Core.Geometry;
 using CutSight.Core.Machining;
@@ -60,7 +61,7 @@ public class StockSurfaceTests
     /// The edges that are not gone along as often one way as the other: a gap in the surface. Not those down on the bottom, which is drawn in
     /// long strips with nothing but corners of walls between their ends.
     /// </summary>
-    private static int Gaps(List<(Vec3 A, Vec3 B, Vec3 C)> triangles)
+    private static int Gaps(List<(Vec3 A, Vec3 B, Vec3 C)> triangles, double? bottom = null)
     {
         var edges = new Dictionary<(Vec3, Vec3), int>();
         foreach (var (a, b, c) in triangles)
@@ -71,7 +72,7 @@ public class StockSurfaceTests
                 edges[(to, from)] = edges.GetValueOrDefault((to, from)) - 1;
             }
         }
-        return edges.Count(e => e.Value != 0 && (e.Key.Item1.Z > Block.Min.Z || e.Key.Item2.Z > Block.Min.Z));
+        return edges.Count(e => e.Value != 0 && (e.Key.Item1.Z > (bottom ?? Block.Min.Z) || e.Key.Item2.Z > (bottom ?? Block.Min.Z)));
     }
 
     [Theory]
@@ -94,6 +95,55 @@ public class StockSurfaceTests
         var planes = Triangles(new Heightmap(Block, 300), 64, everyCell: false);
         Assert.Equal(0, Gaps(planes));
         Assert.Equal(60 * 60 * 10, VolumeIn(planes), 1);
+    }
+
+    /// <summary>
+    /// A cone cut with a leaning wire has smooth edges on both faces of the stock, not the steps of the grid: with all in, with
+    /// the slug out and with the frame out. R20 on the upper face, wire 0.3 inside it.
+    /// </summary>
+    [Theory]
+    [InlineData(2, 400, null)]
+    [InlineData(2, 700, null)]
+    [InlineData(15, 400, null)]
+    [InlineData(-15, 400, null)]
+    [InlineData(2, 400, 5.0)]
+    [InlineData(15, 700, 5.0)]
+    [InlineData(-15, 400, 5.0)]
+    [InlineData(2, 400, 28.0)]
+    [InlineData(15, 400, 28.0)]
+    [InlineData(-15, 700, 28.0)]
+    public void The_edges_of_a_leaning_cut_are_smooth(double angle, int cells, double? taken)
+    {
+        var path = Path(string.Create(CultureInfo.InvariantCulture,
+            $"H001 = 0.3;\nTP 20.;\nTN 0.;\nG92 X0 Y0;\nG41 H001;\n{(angle > 0 ? "G51" : "G52")} A0;\nG01 X0 Y-20.;\nA{Math.Abs(angle)}.;\nG03 X0 Y20. J20.;\nX0 Y-20. J-20.;\nG50 A0;\nG40 G01 X0 Y0;\nM02;"));
+        var map = MaterialSimulation.RunAll(path, new StockBox(new Vec3(-30, -30, 0), new Vec3(30, 30, 20)), cells).Result;
+        if (taken is double x)
+        {
+            var at = map.CellAt(x, x / 2)!.Value;
+            Assert.True(map.RemovePiece(at.I, at.J) > 0);
+            Assert.True(WireTaperCut.Apply(map, path));
+        }
+        var triangles = Triangles(map, 64, everyCell: false);
+        Assert.Equal(0, Gaps(triangles, 0));
+
+        // Where the surface comes to a face of the stock from the wall, away from the way in from the middle.
+        double wide = 0.3, lean = 20 * Math.Tan(angle * Math.PI / 180);
+        foreach (var (z, middle) in new[] { (20.0, 19.7), (0.0, 19.7 + lean) })
+        {
+            var edge = new List<double>();
+            foreach (var (a, b, c) in triangles)
+            {
+                var corners = new[] { a, b, c };
+                if (corners.All(p => Math.Abs(p.Z - z) < 1e-4))
+                    continue;
+                edge.AddRange(corners.Where(p => Math.Abs(p.Z - z) < 1e-4 && (p.Y > 0 || Math.Abs(p.X) > 10)).Select(p => Math.Sqrt(p.X * p.X + p.Y * p.Y)).Where(r => r is > 12 and < 29));
+            }
+            var (inside, outside) = (edge.Where(r => r < middle).ToList(), edge.Where(r => r > middle).ToList());
+            Assert.Equal(taken is not 5, inside.Count > 200);
+            Assert.Equal(taken is not 28, outside.Count > 200);
+            Assert.All(inside, r => Assert.Equal(middle - wide, r, 0.12 * map.Cell));
+            Assert.All(outside, r => Assert.Equal(middle + wide, r, 0.12 * map.Cell));
+        }
     }
 
     [Fact]

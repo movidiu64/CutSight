@@ -135,8 +135,10 @@ public sealed class StockContour
             for (int u = -1; u <= 1; u++)
             {
                 float h = Field(map, i + u, j + v);
-                if (h < z - step) below = Math.Max(below, h);
-                else if (h > z + step) above = Math.Min(above, h);
+                if (Math.Abs(h - z) <= step || (map.HasLeaningKerf && IsOnWall(map, i + u, j + v)))
+                    continue;
+                if (h < z) below = Math.Max(below, h);
+                else above = Math.Min(above, h);
             }
         }
         // A slope that only gets steeper here is not a wall: a wall is much higher than what the surface does behind it.
@@ -145,7 +147,7 @@ public sealed class StockContour
             float behind = Field(map, i - (int)Math.Round(line.X), j - (int)Math.Round(line.Y)) - z;
             return behind * (z - height) > 0 && Math.Abs(behind) * WallOverSlope > Math.Abs(z - height);
         }
-        if (map.HasSeveralLayers(i, j))
+        if (map.HasSeveralLayers(i, j) || (map.HasLeaningKerf && IsOnWall(map, i, j)))
             (below, above) = (float.NegativeInfinity, float.PositiveInfinity); // its walls are not those of its top
         if (!float.IsInfinity(below)) Fit(map, i, j, (z + below) / 2, true, lines, ref count);
         if (count == outside + 1 && IsSlope(lines[outside], below)) count--;
@@ -177,6 +179,29 @@ public sealed class StockContour
             return new ContourPoint((float)(x + dx * cell), (float)(y + dy * cell), wall.X, wall.Y, other.X, other.Y, outside > 0);
         }
         return new ContourPoint((float)(x + dx * cell), (float)(y + dy * cell), first.Wall.X, first.Wall.Y, IsFixed: outside > 0);
+    }
+
+    /// <summary>
+    /// Whether the upper or the lower end of a column is on the wall of a leaning wire: it goes on by the same step to the
+    /// next two. The wall is right as it is, and <see cref="StockSurface"/> finds its edges.
+    /// </summary>
+    private static bool IsOnWall(Heightmap map, int i, int j)
+    {
+        if (i < 0 || j < 0 || i >= map.Nx || j >= map.Ny || map.IsOutside(i, j))
+            return false;
+        float high = map[i, j], low = map.Floor(i, j);
+        foreach (var (u, v) in (ReadOnlySpan<(int, int)>)[(1, 0), (0, 1), (-1, 0), (0, -1)])
+        {
+            int i2 = i + 2 * u, j2 = j + 2 * v;
+            if (i2 < 0 || j2 < 0 || i2 >= map.Nx || j2 >= map.Ny || map.IsOutside(i + u, j + v) || map.IsOutside(i2, j2))
+                continue;
+            if (GoesOn(high, map[i + u, j + v], map[i2, j2]) || (low > map.Bottom && GoesOn(low, map.Floor(i + u, j + v), map.Floor(i2, j2))))
+                return true;
+        }
+        return false;
+
+        bool GoesOn(float here, float next, float after) =>
+            Math.Abs(next - here) > 0.5 * map.Cell && Math.Abs(after - 2 * next + here) < 0.25 * Math.Abs(next - here);
     }
 
     /// <summary>A straight piece of a contour beside a cell: its direction from the cell and its distance, in cells.</summary>
