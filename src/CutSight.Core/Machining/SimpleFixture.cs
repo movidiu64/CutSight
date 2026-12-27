@@ -66,7 +66,8 @@ public sealed record Vise(bool AlongX, double Top, double Width, double Thicknes
 /// </summary>
 public sealed record SimpleFixture(Vise? Vise, IReadOnlyList<StockBox> Clamps)
 {
-    private const int Sides = 48;
+    /// <summary>The corners of a round piece: at least so many, and more where the flats between them would lie over 0.01 mm inside the circle.</summary>
+    private static int Sides(double radius) => (int)Math.Clamp(Math.Ceiling(Math.PI / Math.Acos(1 - Math.Min(0.01 / radius, 0.5))), 48, 720);
 
     public static SimpleFixture None { get; } = new(null, []);
 
@@ -147,8 +148,9 @@ public sealed record SimpleFixture(Vise? Vise, IReadOnlyList<StockBox> Clamps)
     private static IEnumerable<(Vec3, Vec3, Vec3)> Triangles(StockBox piece)
     {
         double z0 = piece.Min.Z, z1 = piece.Max.Z;
+        int sides = Sides(Math.Max(piece.Diameter / 2, 0.01));
         var outline = piece.Shape == StockShape.Cylinder
-            ? Enumerable.Range(0, Sides).Select(k => Math.Tau * k / Sides)
+            ? Enumerable.Range(0, sides).Select(k => Math.Tau * k / sides)
                 .Select(a => (X: piece.CentreX + piece.Diameter / 2 * Math.Cos(a), Y: piece.CentreY + piece.Diameter / 2 * Math.Sin(a))).ToArray()
             : [(X: piece.Min.X, Y: piece.Min.Y), (piece.Max.X, piece.Min.Y), (piece.Max.X, piece.Max.Y), (piece.Min.X, piece.Max.Y)];
         for (int k = 0; k < outline.Length; k++)
