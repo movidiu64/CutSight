@@ -86,19 +86,19 @@ public sealed class StepFile
                 return meanwhile;
             string kept = KeptAs(path);
             Directory.CreateDirectory(Folder);
-            string triangles = $"{kept}.{Guid.NewGuid():N}.tmp";
+            string own = $"{kept}.{Guid.NewGuid():N}";
             try
             {
-                string report = Convert(path, triangles, cancel);
-                File.Move(triangles, kept + ".stl", overwrite: true);
-                File.WriteAllText(kept + ".json", report);
+                File.WriteAllText(own + ".json", Convert(path, own + ".stl", cancel));
+                var made = Read(own);
+                Keep(own, kept);
+                return made;
             }
             finally
             {
-                File.Delete(triangles);
+                File.Delete(own + ".stl");
+                File.Delete(own + ".json");
             }
-            DropOld();
-            return Read(kept);
         }
         catch (Exception ex) when (ex is JsonException or InvalidOperationException or KeyNotFoundException)
         {
@@ -108,6 +108,21 @@ public sealed class StepFile
         {
             OneAtATime.Release();
         }
+    }
+
+    /// <summary>Another CutSight may be reading or keeping the same model just now: then it is kept by that one, or made again the next time.</summary>
+    private static void Keep(string own, string kept)
+    {
+        try
+        {
+            File.Move(own + ".stl", kept + ".stl", overwrite: true);
+            File.Move(own + ".json", kept + ".json", overwrite: true);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return;
+        }
+        DropOld();
     }
 
     /// <summary>Changes with the file and with the converter.</summary>

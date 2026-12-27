@@ -47,6 +47,7 @@ a new major version may need changes on your side, minor versions add features, 
 - Contacts with the fixture are looked for to the end of the program, also after 200 lines with one. Messages names the first 200 and says how many more there are.
 - **AI programs get their answer at once while the stock is hidden.** They waited for a minute and a half, and were then told that the program was still being read.
 - **A new speed counts at once while a program plays.** On a computer that needs long for each picture, as one without a graphics card, the program could stay slow whatever the speed, until pause and play.
+- Two CutSights that open the same STEP file at the same moment both show it. One of them could say that the file is used by another process.
 - A program without tools no longer has a green tick at Tools, with "0, all their sizes are given". It says "none".
 - Analyze no longer says of a Klartext program that subprograms with M99 (a cycle call there) or numbered comments after the end are never run.
 - **Slopes are cut exactly as the tool goes**, no longer in small steps. The steps took up to half a cell too much, so that a rapid a tenth of a millimetre into a ramp could stay without a message.
