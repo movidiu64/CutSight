@@ -1,3 +1,4 @@
+using System.Globalization;
 using CutSight.Core.Export;
 using CutSight.Core.GCode;
 using CutSight.Core.Measure;
@@ -97,6 +98,41 @@ public class WireGeometryTests
 
         var cone = WireGeometry.Profiles(Run(Round("X7.;", "G02 X10. Y7. I0. J-3.;", "G01 Y-10.;", "X-10.;", "Y10.;", "X0.;")))!;
         Assert.Contains(cone.Upper.Contours[0].Moves, m => m.IsArc && Math.Abs(ArcMath.Radii(m).Item1 - (half - 7)) < 1e-5);
+    }
+
+    [Theory]
+    [InlineData("G51", 2, 0.1)]
+    [InlineData("G51", 2, 0.5)]
+    [InlineData("G51", 0.3, 0.5)]
+    [InlineData("G52", 2, 0.1)]
+    public void Where_two_arcs_meet_at_a_bend_the_leaning_wire_does_not_run_back(string taper, double lean, double offset)
+    {
+        // A lens of two arcs R25, the wire outside, its tips at X-15 Y15 and X-15 Y-15. Inwards the wire has a sharp corner above.
+        double angle = Math.Atan(lean / 10) * 180 / Math.PI;
+        var path = Run(string.Create(CultureInfo.InvariantCulture, $"H001 = {offset:0.0###};"), "TP 0.;", "TN 10.;", "G92 X0 Y0;", "T91;", "G42 H001;", $"{taper} A0.;", "G01 X-10.;",
+            string.Create(CultureInfo.InvariantCulture, $"A{angle:0.##########};"), "G03 X-15. Y15. I-25. J0.;", "Y-15. I20. J-15.;", "X-10. Y0. I-20. J15.;", "G50 A0.;", "G40 H000;", "G01 X0.;", "T90;", "M02;");
+        var other = path.TaperPath!.Where(m => m.IsArc).ToList();
+        for (int i = 1; i < other.Count; i++)
+            Assert.True(other[i].Start.ApproximatelyEquals(other[i - 1].End, 1e-6));
+
+        double radius = 25 + offset + (taper == "G51" ? -lean : lean);
+        var sides = other.Where(m => !path.Moves[m.SourceIndex].IsCorner).ToList();
+        Assert.Equal(3, sides.Count);
+        Assert.All(sides, m => Assert.Equal(radius, ArcMath.Radii(m).Item1, 6));
+        if (taper == "G51" && lean > offset)
+        {
+            Assert.Equal(3, other.Count); // nothing goes round the tips
+            Assert.Equal(Math.Sqrt(radius * radius - 400), sides[0].End.Y, 6);
+            Assert.Equal(-15, sides[0].End.X, 6);
+            // While this end of the wire goes round the tip, the other one stands there.
+            var tip = path.Moves.First(m => m.Source == MoveSource.CornerArc);
+            Assert.True(path.OtherEnd(tip.Index, 0.5)!.Value.ApproximatelyEquals(sides[0].End, 1e-6));
+        }
+        else
+        {
+            Assert.All(other.Except(sides), m => Assert.Equal(Math.Abs(radius - 25), ArcMath.Radii(m).Item1, 6));
+            Assert.Equal(5, other.Count);
+        }
     }
 
     [Fact]

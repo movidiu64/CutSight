@@ -14,7 +14,7 @@ public readonly record struct SurfacePoint(float X, float Y, float Z, float Norm
 /// layer or the gap between two ends, so the surface has no holes. It is made in tiles, each on its own, so that
 /// only what a cut changed is made again.
 /// </summary>
-public sealed class StockSurface
+public sealed partial class StockSurface
 {
     /// <summary>Joins to a face of the column itself (a wall) are kept as negative numbers.</summary>
     private static int Wall(int face) => -1 - face;
@@ -43,7 +43,7 @@ public sealed class StockSurface
         public readonly List<SurfacePoint> Points = [];
         public readonly List<int> Triangles = [];
         public readonly List<(int I, int J, int Size)> Planes = [];
-        public int[] First = [], Right = [], Left = [], Back = [], Front = [], PointOf = [];
+        public int[] First = [], Right = [], Left = [], Back = [], Front = [], PointOf = [], CreaseOf = [];
         public bool[] Level = [], InPlane = [];
 
         public static void Forget() => Free.Clear();
@@ -71,7 +71,9 @@ public sealed class StockSurface
 
     private StockSurface(Heightmap map, int i0, int j0, int i1, int j1)
     {
-        (_map, _i0, _j0, _i1, _j1) = (map, i0 - 1, j0 - 1, i1 + 1, j1 + 1); // one more around for the slopes at the rim
+        _hasCreases = map.HasLeaningKerf;
+        int around = _hasCreases ? CreaseReach : 1; // for the slopes at the rim
+        (_map, _i0, _j0, _i1, _j1) = (map, i0 - around, j0 - around, i1 + around, j1 + around);
         _width = _i1 - _i0 + 1;
         int columns = _width * (_j1 - _j0 + 1);
         (_work, _columns) = (Work.Take(), columns);
@@ -99,6 +101,8 @@ public sealed class StockSurface
         int faces = _z.Count;
         (_right, _left) = (Work.Empty(ref _work.Right, faces), Work.Empty(ref _work.Left, faces));
         (_back, _front) = (Work.Empty(ref _work.Back, faces), Work.Empty(ref _work.Front, faces));
+        if (_hasCreases)
+            _creaseOf = Work.Empty(ref _work.CreaseOf, faces);
         for (int c = 0; c < columns; c++)
         {
             if (c % _width < _width - 1) Join(c, c + 1, _right, _left);
@@ -143,7 +147,7 @@ public sealed class StockSurface
     private void Join(int a, int b, int[] ahead, int[] behind)
     {
         int fa = _first[a], fb = _first[b], n = _first[a + 1] - fa, m = _first[b + 1] - fb;
-        if (n == 2 && m == 2)
+        if (n == 2 && m == 2 && _z[fa] < _z[fb + 1] && _z[fb] < _z[fa + 1]) // one beside the other; else one ends above the other
         {
             (ahead[fa], ahead[fa + 1], behind[fb], behind[fb + 1]) = (0, 1, 0, 1);
             return;
@@ -515,6 +519,8 @@ public sealed class StockSurface
         {
             at = Points.Count;
             Points.Add(Make(column, face));
+            if (CreaseAt(column, face) is { } crease)
+                _creased.Add(at, crease);
         }
         return at;
     }
@@ -524,6 +530,8 @@ public sealed class StockSurface
 
     private bool IsMoved(int column)
     {
+        if (Count(column) > 0 && CreaseAt(column, 0) is not null)
+            return true;
         var place = Place(column);
         return place.X != (float)_map.CellX(_i0 + column % _width) || place.Y != (float)_map.CellY(_j0 + column / _width);
     }
@@ -532,6 +540,11 @@ public sealed class StockSurface
     private SurfacePoint Make(int column, int face)
     {
         int at = _first[column] + face, i = _i0 + column % _width, j = _j0 + column / _width;
+        if (CreaseAt(column, face) is { } crease)
+        {
+            var normal = crease.IsOnWall ? crease.Wall : new Vec3(0, 0, (face & 1) == 1 ? 1 : -1);
+            return new SurfacePoint(crease.X, crease.Y, crease.Level, (float)normal.X, (float)normal.Y, (float)normal.Z, _cutBy[at], i, j, face == Count(column) - 1);
+        }
         float gx = Slope(_left[at], column - 1, _right[at], column + 1), gy = Slope(_front[at], column - _width, _back[at], column + _width);
         float up = (face & 1) == 1 ? 1 : -1, length = MathF.Sqrt(gx * gx + gy * gy + 1);
         var place = Place(column);
@@ -547,6 +560,9 @@ public sealed class StockSurface
             float a = before >= 0 ? _z[at] - _z[_first[columnBefore] + before] : float.NaN;
             float b = after >= 0 ? _z[_first[columnAfter] + after] - _z[at] : float.NaN;
             float cell = (float)_map.Cell;
+            // The last step to an edge of the wall is only a part of one.
+            if (before >= 0 && after >= 0 && _hasCreases && CreaseAt(columnBefore, before) is null != CreaseAt(columnAfter, after) is null)
+                return (CreaseAt(columnBefore, before) is null ? a : b) / cell;
             bool wallA = !(Math.Abs(a) <= _step), wallB = !(Math.Abs(b) <= _step);
             if (wallA && wallB)
             {
@@ -578,6 +594,8 @@ public sealed class StockSurface
     private void Face(int a, int b, int c)
     {
         var (pa, pb, pc) = (Points[a], Points[b], Points[c]);
+        if (_creased.Count > 0 && OnWall(a, b, c))
+            return;
         var (low, high) = (pa, pa);
         foreach (var p in (ReadOnlySpan<SurfacePoint>)[pb, pc])
         {
@@ -646,8 +664,10 @@ public sealed class StockSurface
         int start = Points.Count;
         foreach (var (i, row) in new[] { (from, j), (from, j + 1), (to, j + 1), (to, j) })
         {
-            var place = Place((row - _j0) * _width + i - _i0);
-            Points.Add(new SurfacePoint(place.X, place.Y, (float)_map.Bottom, 0, 0, -1, 0, i, row, false));
+            int column = (row - _j0) * _width + i - _i0;
+            var place = Place(column);
+            var (x, y) = CreaseAt(column, 0) is { } crease ? (crease.X, crease.Y) : (place.X, place.Y);
+            Points.Add(new SurfacePoint(x, y, (float)_map.Bottom, 0, 0, -1, 0, i, row, false));
         }
         Triangle(start, start + 1, start + 2);
         Triangle(start, start + 2, start + 3);
