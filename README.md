@@ -30,13 +30,13 @@ CutSight shows what a CNC program will do while you edit it. Write G-code in Not
 
 ## Quick start
 
-Take `CutSight-<version>-setup-win-x64.exe` from [Releases](https://github.com/movidiu64/CutSight/releases) and start it. It finds your Notepad++ (x64) and puts the plugin in it, or installs CutSight with its own editor, the code and the 3D view in one window. Everything needed is inside, .NET too. A CutSight folder that you copied there by hand is replaced; your settings stay. The installer is not signed with a paid certificate, so Windows may warn about an unknown publisher: **More info → Run anyway**.
+Take `CutSight-<version>-setup-win-x64.exe` from [Releases](https://github.com/movidiu64/CutSight/releases) and start it. It finds your Notepad++ (x64) and puts the plugin in it, or installs CutSight with its own editor, the code and the 3D view in one window (from version 0.10 on, not released yet; until then only the 3D view). Everything needed is inside, .NET too. A CutSight folder that you copied there by hand is replaced; your settings stay. The installer is not signed with a paid certificate, so Windows may warn about an unknown publisher: **More info → Run anyway**.
 
 Without an installation, choose one of the ZIPs:
 
 | Package | What you need |
 |---|---|
-| `CutSight-<version>-win-x64.zip` | Notepad++ x64 and the [.NET 10 Runtime](https://dotnet.microsoft.com/download/dotnet/10.0). Smallest download. |
+| `CutSight-<version>-win-x64.zip` | Notepad++ x64 and the [.NET 10 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/10.0). Smallest download. |
 | `CutSight-<version>-plugin-portable-win-x64.zip` | Notepad++ x64. Includes the same viewer and .NET runtime as the full portable package. |
 | `CutSight-<version>-portable-win-x64.zip` | Includes portable Notepad++ x64, the plugin, viewer and .NET runtime. |
 
@@ -72,7 +72,7 @@ CutSight speaks English and Romanian. It follows the language of Windows; **Sett
 
 - 🎨 **G-code colouring in Notepad++**: G0/G1/G2-G3/G40-G49, M-codes, axes, arc centres, feed/speed, tools, comments and macros each in their own colour; editable in the Style Configurator.
 - 🔗 **Live Notepad++ link**: the viewer follows the active document and the caret; a click on a move in 3D moves the caret to its line, and the lines of the current operation are marked in the margin.
-- 📝 **An editor of its own**, for who does not use Notepad++: colours of each control, several programs in tabs, codes and `CUTSIGHT` comments that come up while you type, codes explained under the mouse, find and replace, operations folded and in their colours, and what is wrong underlined, with a button that puts it right where that is clear. A file keeps its encoding and line ends.
+- 📝 **An editor of its own** (from version 0.10 on), for who does not use Notepad++: colours of each control, several programs in tabs, codes and `CUTSIGHT` comments that come up while you type, codes explained under the mouse, find and replace, operations folded and in their colours, and what is wrong underlined, with a button that puts it right where that is clear. A file keeps its encoding and line ends.
 - ✏️ **Editing tools**: number the lines or remove the numbers (jumps follow), spaces between words, arcs R ↔ I J K, G90 ↔ G91, mm ↔ inch, feeds and speeds by percent, shift of the origin, mirror, rotate and scale. The changes are shown first, the path is checked move by move, and one Undo takes them back.
 - 🎬 **Tool simulation**: a 3D tool and holder run along the path at a chosen speed; step move by move, scrub the whole program on a bar that shows its operations, and let the Notepad++ caret follow the tool. Holders of your own (`D32 L50 D50 L30`), checked against stock and fixture, with every hit in red on the path, the clamp, the tool and the time bar; a double click on an operation shows only its path.
 - 🧱 **Setup**: stock, fixture and zero points in three steps beside the 3D view. Click where you took the zero, pull the arrows, put a clamp on an edge. What the tool would run into is said at once, with a button that moves the clamp to where it is free.
