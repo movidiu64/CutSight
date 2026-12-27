@@ -63,13 +63,14 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
 
     /// <param name="text">The text of the program beside this view, for a window without Notepad++.</param>
     internal ViewerControl(string? initialFile, ProgramText? text = null)
-        : this(initialFile, ViewerSettings.Load(), text)
+        : this(initialFile, ViewerSettings.Load(), text, text is null ? null : KeptPrograms.OfUser())
     {
     }
 
     /// <summary>With settings of its own: a check that leaves those of the user alone.</summary>
-    internal ViewerControl(string? initialFile, ViewerSettings settings, ProgramText? text = null)
+    internal ViewerControl(string? initialFile, ViewerSettings settings, ProgramText? text = null, KeptPrograms? kept = null)
     {
+        _history = kept;
         _settings = settings;
         CutSight.Core.Languages.Language.Use(_settings.Language); // before the first text is read
         Palette.Use(_settings.LightTheme);
@@ -83,6 +84,7 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
         SetUpSidePages();
         SetUpComments();
         SetUpText(text);
+        SetUpPrograms();
         SetUpMenus();
         if (!settings.Temporary)
         {
@@ -160,6 +162,8 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
 
     public async ValueTask DisposeAsync()
     {
+        KeepLast();
+        _history?.Dispose();
         _parseCancel?.Cancel();
         Pause();
         if (_saveTimer.IsEnabled)
@@ -1007,7 +1011,9 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
         var file = ProgramFile.Read(File.ReadAllBytes(path));
         if (OwnTextInUse)
         {
-            _own!.Open(Path.GetFullPath(path), file); // it sends the program from there, as Notepad++ does
+            path = Path.GetFullPath(path);
+            _own!.Open(path, file); // it sends the program from there, as Notepad++ does
+            Remember(path);
             return;
         }
         _editorRevision = null;

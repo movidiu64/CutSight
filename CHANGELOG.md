@@ -11,6 +11,7 @@ a new major version may need changes on your side, minor versions add features, 
   - the codes that fit come up while you type, with what they do, and the `CUTSIGHT` comments too; Tab writes one and goes from number to number;
   - the mouse over a code says what it does; what is wrong is underlined, with a button that puts it right where that is clear;
   - several programs in tabs, with arrows, the mouse wheel and a list to reach them all when there are many; files dragged onto the window, find and replace, bookmarks, the keys of Notepad++;
+  - the programs that were open come back at the next start, each at its line (Settings → At the start turns it off), and File → Recent programs… has the ones before them. Ctrl+Shift+T opens the one closed last. With Notepad++ connected, which remembers its own files, CutSight does neither;
   - a file is saved with the encoding and the line ends that it had, and is read again when another program writes it anew.
 - **Five axes on mills**, for Fanuc, Haas and Heidenhain programs with A or B, and C, as tables under the part or heads that hold the tool:
   - tool centre point control: G43.4 and G43.5, Haas G234, Heidenhain M128 and FUNCTION TCPM, LN with TX TY TZ;

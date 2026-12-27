@@ -335,13 +335,14 @@ public sealed class WindowTests : IDisposable
 
     internal static string Sample(string name) => Path.Combine(AppContext.BaseDirectory, "samples", name);
 
-    internal static async Task<(MainWindow Window, ViewerControl View, ProgramText Text)> Open(string file, ViewerSettings? settings = null)
+    internal static async Task<(MainWindow Window, ViewerControl View, ProgramText Text)> Open(string? file, ViewerSettings? settings = null, KeptPrograms? kept = null)
     {
         var text = new ProgramText();
-        var view = new ViewerControl(file, settings ?? new() { Temporary = true, Language = "en" }, text);
+        var view = new ViewerControl(file, settings ?? new() { Temporary = true, Language = "en" }, text, kept);
         var window = new MainWindow(view);
         window.Show();
-        await Until(() => view.FileTitle.Text == Path.GetFileName(file));
+        if (file is not null)
+            await Until(() => view.FileTitle.Text == Path.GetFileName(file));
         return (window, view, text);
     }
 

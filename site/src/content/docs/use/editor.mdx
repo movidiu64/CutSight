@@ -31,6 +31,10 @@ Several programs are open at the same time, each in its tab. When there is no ro
 
 A program is saved with the encoding and the line ends that it had, so that the control reads it as before. When another program writes the file anew, as a CAM system does, it is read again by itself; if you have changes of your own that are not saved, CutSight asks.
 
+**The programs that were open come back** when you start CutSight again, each at the line where you left it. **Settings → At the start** turns this off. The ones from before are under **File → Recent programs…**, and <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>T</kbd> opens the one you closed last. If you open CutSight a second time, the new window shows only the program you start it with; the others stay in the first one.
+
+Next to Notepad++ it is Notepad++ that remembers the files: CutSight then shows the program in front there and opens nothing of its own.
+
 ## Changing a program
 
 The menu **Program**, over the text, and **Edit**, on the bar, have the [editing tools](../notepad/#editing-tools): number the lines, spaces, arcs, G90 and G91, mm and inch, feeds and speeds by percent, shift, mirror, rotate. All of them show the lines before and after, and check the path.
@@ -52,6 +56,7 @@ The menu **Program**, over the text, and **Edit**, on the bar, have the [editing
 | <kbd>Ctrl</kbd> + <kbd>F2</kbd>, <kbd>F2</kbd> | Set a bookmark, go to the next one |
 | <kbd>Alt</kbd> + <kbd>0</kbd>, <kbd>Alt</kbd> + <kbd>Shift</kbd> + <kbd>0</kbd> | Fold all the tools, unfold them |
 | <kbd>Ctrl</kbd> + <kbd>Tab</kbd> | The next program |
+| <kbd>Ctrl</kbd> + <kbd>W</kbd>, <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>T</kbd> | Close the program, open the one closed last |
 | <kbd>Ctrl</kbd> + wheel | Size of the letters |
 
 They are the same as in Notepad++ where it has them.

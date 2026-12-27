@@ -128,6 +128,7 @@ public partial class ViewerControl
     private void ShowTextItems()
     {
         SaveItem.IsEnabled = SaveAsItem.IsEnabled = TextItem.IsEnabled = OwnTextInUse;
+        ShowRecentItem();
         TextItem.IsChecked = ShowsText;
         UpdateOnTopButton();
     }
@@ -170,10 +171,13 @@ public partial class ViewerControl
             case TextWish.Close close:
                 if (await MayLeaveText(close.Tab))
                 {
-                    string? closed = close.Tab.Path;
                     _own!.Close(close.Tab);
-                    ForgetProgram(closed);
+                    Remember(close.Tab.Path);
+                    ForgetProgram(close.Tab.Path);
                 }
+                break;
+            case TextWish.OpenClosed:
+                OpenLastClosed();
                 break;
             case TextWish.Edit edit:
                 OpenEdit(edit.Tool);
@@ -247,7 +251,10 @@ public partial class ViewerControl
                     return false;
                 tab.UseUtf8();
             }
+            bool elsewhere = path != tab.Path;
             _own!.Save(tab, path);
+            if (elsewhere)
+                Remember(path);
             SelectionStatus.Text = T($"Saved: {path}");
             ToolTip.SetTip(SelectionStatus, path);
             return true;

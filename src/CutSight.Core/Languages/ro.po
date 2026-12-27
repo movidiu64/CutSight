@@ -7543,6 +7543,23 @@ msgstr "Alege al doilea punct, linie sau arc ca să măsori între ele (⊥ se p
 msgid "Click again to start a new measurement. Right click or Esc clears."
 msgstr "Clic din nou pentru altă măsurătoare. Clic dreapta sau Esc șterge."
 
+# ---- ViewerControl.Programs.cs
+
+msgid "{0} could not be opened: {1}"
+msgstr "{0} nu a putut fi deschis: {1}"
+
+msgid "Recent programs"
+msgstr "Programe recente"
+
+msgid "Clear this list"
+msgstr "Golește lista"
+
+msgid "The files stay where they are"
+msgstr "Fișierele rămân la locul lor"
+
+msgid "{0} is not there now: it was moved or deleted, or its drive is not connected. Take it out of the list?"
+msgstr "{0} nu este acolo acum: a fost mutat sau șters, sau discul lui nu este conectat. Îl scoți din listă?"
+
 # ---- ViewerControl.Properties.cs
 
 msgid "not chosen"
@@ -8134,6 +8151,12 @@ msgstr "Deschide…"
 msgid "A program, also opened in Notepad++"
 msgstr "Un program, deschis și în Notepad++"
 
+msgid "Recent programs…"
+msgstr "Programe recente…"
+
+msgid "The ones opened and closed last"
+msgstr "Cele deschise și închise ultima dată"
+
 msgid "The text beside the 3D view, into its file"
 msgstr "Textul de lângă vederea 3D, în fișierul lui"
 
@@ -8322,6 +8345,15 @@ msgstr "Mărimea textelor și a butoanelor"
 
 msgid "Zoom the other way with the wheel"
 msgstr "Rotița apropie și depărtează invers"
+
+msgid "At the start"
+msgstr "La pornire"
+
+msgid "Only in the editor of CutSight: Notepad++ remembers its own files."
+msgstr "Doar în editorul din CutSight: Notepad++ își ține minte singur fișierele."
+
+msgid "Open the programs of the last time again"
+msgstr "Redeschide programele de data trecută"
 
 msgid "Updates"
 msgstr "Actualizări"

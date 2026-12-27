@@ -17,7 +17,9 @@ internal sealed partial class ProgramText
     public void Open(string? path, ProgramFile file)
     {
         var tab = path is null ? null : TabOf(path);
-        if (tab is { Unsaved: false } && tab.File.Text != file.Text)
+        if (tab is { Waits: true })
+            tab.Fill(file);
+        else if (tab is { Unsaved: false } && tab.File.Text != file.Text)
             Retake(tab, file);
         if (tab is null)
         {
@@ -30,9 +32,45 @@ internal sealed partial class ProgramText
         Tell();
     }
 
+    /// <summary>
+    /// The programs of the last time, before what is open already. One of them comes in front, unless a program is there: that one was asked for.
+    /// </summary>
+    public void OpenBehind(IReadOnlyList<LastProgram> programs, int front)
+    {
+        var tabs = programs.Where(p => TabOf(p.Path) is null).Select(p => Watched(new CodeTab(p))).ToList();
+        if (tabs.Count == 0)
+            return;
+        var chosen = tabs.Find(t => ProgramHistory.Same(t.Path, programs[front].Path)) ?? tabs[0];
+        _tabs.InsertRange(0, tabs);
+        if (Tab.IsBlank)
+            Close(Tab, next: chosen);
+        else
+            ShowHeads();
+    }
+
+    /// <summary>The line of the caret in a tab (zero-based).</summary>
+    public int LineOf(CodeTab tab) => tab == Tab ? Editor.TextArea.Caret.Line - 1 : tab.Line;
+
+    /// <summary>Reads the file of a tab that waits for it. False when it cannot be read any more.</summary>
+    private bool IsRead(CodeTab tab)
+    {
+        if (!tab.Waits)
+            return true;
+        try
+        {
+            tab.Fill(ProgramFile.Read(System.IO.File.ReadAllBytes(tab.Path!)));
+            return true;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            Unreadable?.Invoke(tab, ex.Reason());
+            return false;
+        }
+    }
+
     /// <summary>The tab that shows a file, or null.</summary>
     public CodeTab? TabOf(string path) =>
-        _tabs.Find(t => string.Equals(t.Path, path, OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal));
+        _tabs.Find(t => ProgramHistory.Same(t.Path, path));
 
     /// <summary>Writes a program into a file, which is its own from then on.</summary>
     /// <exception cref="IOException"/>
@@ -61,7 +99,14 @@ internal sealed partial class ProgramText
 
     private CodeTab Add(string? path, string name, ProgramFile file)
     {
-        var tab = new CodeTab(path, name, file);
+        var tab = Watched(new CodeTab(path, name, file));
+        // Beside the one in front, where it is looked for.
+        _tabs.Insert(_tabs.Count == 0 ? 0 : _tabs.IndexOf(Tab) + 1, tab);
+        return tab;
+    }
+
+    private CodeTab Watched(CodeTab tab)
+    {
         tab.UnsavedChanged += () =>
         {
             ShowHeads();
@@ -70,8 +115,6 @@ internal sealed partial class ProgramText
             ShowStatus();
             UnsavedChanged?.Invoke();
         };
-        // Beside the one in front, where it is looked for.
-        _tabs.Insert(_tabs.Count == 0 ? 0 : _tabs.IndexOf(Tab) + 1, tab);
         return tab;
     }
 
@@ -80,6 +123,11 @@ internal sealed partial class ProgramText
     {
         if (tab == Tab)
             return;
+        if (!IsRead(tab))
+        {
+            Close(tab);
+            return;
+        }
         Show(tab);
         Tell();
         UnsavedChanged?.Invoke();
@@ -108,6 +156,8 @@ internal sealed partial class ProgramText
             // Measured at once: a moment later the top of the text would be seen first.
             Editor.UpdateLayout();
             ((IScrollable)area.TextView).Offset = offset;
+            if (offset == default && caret > 0)
+                Editor.ScrollToLine(area.Caret.Line);
         }
         _quiet = false;
         (_line, _first, _last) = (-1, -1, -1);
@@ -123,25 +173,33 @@ internal sealed partial class ProgramText
     }
 
     /// <summary>Takes a tab away; the last one leaves an empty one. Its changes are given up: ask before.</summary>
-    public void Close(CodeTab tab)
+    /// <param name="next">What comes in front then; the one beside it when nothing is said.</param>
+    public void Close(CodeTab tab, CodeTab? next = null)
     {
         int at = _tabs.IndexOf(tab);
         if (at < 0)
             return;
-        if (_tabs.Count == 1)
+        _tabs.RemoveAt(at);
+        if (tab != Tab)
         {
-            var empty = NewTab();
-            _tabs.Remove(tab);
-            Show(empty);
-            Tell();
-            UnsavedChanged?.Invoke();
+            ShowHeads();
             return;
         }
-        _tabs.RemoveAt(at);
-        if (tab == Tab)
-            Select(_tabs[Math.Min(at, _tabs.Count - 1)]);
-        else
-            ShowHeads();
+        // One whose file is gone meanwhile gives way to the one after it.
+        for (; _tabs.Count > 0; next = null)
+        {
+            next ??= _tabs[Math.Min(at, _tabs.Count - 1)];
+            if (IsRead(next))
+            {
+                Select(next);
+                return;
+            }
+            at = _tabs.IndexOf(next);
+            _tabs.Remove(next);
+        }
+        Show(NewTab());
+        Tell();
+        UnsavedChanged?.Invoke();
     }
 
     /// <summary>The text of the file again, in place of the one shown.</summary>
@@ -175,6 +233,7 @@ internal sealed partial class ProgramText
             Heads.Children.Add(Head(tab));
         if (Heads.Children.Count > 0 && _tabs.IndexOf(Tab) is >= 0 and var at)
             Dispatcher.UIThread.Post(() => ShowHead(at), DispatcherPriority.Loaded);
+        TabsChanged?.Invoke();
     }
 
     /// <summary>The head of a tab, with a bit of the next one on each side: a click there goes on.</summary>
