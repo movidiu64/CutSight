@@ -61,6 +61,47 @@ internal readonly struct ToolProfile
         ? Math.Min(0, Radius * (cos * _coneSlope - sin))
         : _corner * (cos - 1) - sin * (Radius - _corner);
 
+    /// <summary>
+    /// The lowest that the tool's surface comes over a point while the tip goes a straight way, over the height of the tip where the way starts.
+    /// Not for wires and custom shapes.
+    /// </summary>
+    /// <param name="past">How far along the way the point is, seen along the axis.</param>
+    /// <param name="beside2">The square of its distance from the line of the way. Somewhere on the way the point is within the radius.</param>
+    /// <param name="slope">How much the tip goes up per mm of the way.</param>
+    public double LowestAt(double past, double beside2, double length, double slope)
+    {
+        // Down is the same way backwards.
+        if (slope < 0)
+            return slope * length + LowestAt(length - past, beside2, length, -slope);
+        // The farther the tip still has to go to the point, the lower it is, but the higher is the surface at that distance.
+        double farthest = Math.Sqrt(Math.Max(0, Radius * Radius - beside2)), ahead;
+        if (_shape == ToolShape.Drill)
+            ahead = _coneSlope > slope ? Math.Min(farthest, slope * Math.Sqrt(beside2 / (_coneSlope * _coneSlope - slope * slope))) : farthest;
+        else if (_corner <= 0)
+            ahead = farthest;
+        else if (_corner >= Radius)
+            ahead = slope * farthest / Math.Sqrt(1 + slope * slope);
+        else
+            ahead = AheadOnCorner(beside2, farthest, slope);
+        ahead = Math.Clamp(ahead, past - length, Math.Max(past, past - length));
+        return slope * (past - ahead) + HeightAt(Math.Min(Radius, Math.Sqrt(beside2 + ahead * ahead)));
+    }
+
+    /// <summary>Where the rounded corner rises as steeply as the way does: there the surface is lowest over the point.</summary>
+    private double AheadOnCorner(double beside2, double farthest, double slope)
+    {
+        double flat = Radius - _corner, near = Math.Sqrt(Math.Max(0, flat * flat - beside2)), far = farthest;
+        for (int k = 0; k < 26; k++)
+        {
+            double u = (near + far) / 2, d = Math.Sqrt(beside2 + u * u), x = d - flat, y2 = _corner * _corner - x * x;
+            if (x > 0 && (y2 <= 0 || x * u > slope * d * Math.Sqrt(y2)))
+                far = u;
+            else
+                near = u;
+        }
+        return near;
+    }
+
     public double HeightAt(double d)
     {
         if (_shape == ToolShape.Wire)

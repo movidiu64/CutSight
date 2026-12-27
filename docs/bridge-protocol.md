@@ -8,6 +8,8 @@ Notepad++ and the viewer talk over a Windows named pipe:
 
 `<session id>` is the Windows session of the two processes, so that users on the same machine do not see each other's viewer. The viewer is the server (one editor at a time, restricted to the current user); the plugin is the client and reconnects every second while the viewer is not there.
 
+Only a viewer that the plugin starts opens the pipe: `CutSight.exe --dock <panel HWND>` in the panel, `CutSight.exe --notepad` in a window of its own. One that was started by itself has no link. A window with `--notepad` that stays open after Notepad++ and is edited in closes the pipe, so that the next Notepad++ starts another viewer.
+
 ## Framing
 
 - UTF-8 without BOM, one JSON object per line, lines end with `\n`.

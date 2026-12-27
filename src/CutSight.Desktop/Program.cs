@@ -9,8 +9,8 @@ using CutSight.Core.Updates;
 namespace CutSight.Desktop;
 
 /// <summary>
-/// CutSight.exe [file] [--dock HWND] [--language ro] [--pictures folder [--white]], or --mcp. With --dock it lives inside that window, the
-/// panel of Notepad++, and ends with it; otherwise it opens its own.
+/// CutSight.exe [file] [--dock HWND | --notepad] [--language ro] [--pictures folder [--white]], or --mcp. With --dock it lives inside that window, the
+/// panel of Notepad++, and ends with it; otherwise it opens its own. Only with --dock or --notepad, which the plugin gives, it is linked to Notepad++.
 /// </summary>
 internal static class Program
 {
@@ -18,6 +18,14 @@ internal static class Program
 
     /// <summary>The panel to live in, or zero.</summary>
     public static nint Dock { get; private set; }
+
+    /// <summary>
+    /// Opened from Notepad++, so linked to it: shows the program that is in front there. A viewer that was opened by itself has its own text
+    /// and its own files, whether Notepad++ runs or not.
+    /// </summary>
+    public static bool Linked { get; private set; }
+
+    public const string LinkedArgument = "--notepad";
 
     /// <summary>The folder for pictures of the interface (--pictures), which are made without anybody there; else null.</summary>
     public static string? Pictures { get; private set; }
@@ -46,6 +54,8 @@ internal static class Program
         {
             if (args[i] == "--dock" && i + 1 < args.Length)
                 Dock = ParseHandle(args[++i]);
+            else if (args[i] == LinkedArgument)
+                Linked = true;
             else if (args[i] == "--language" && i + 1 < args.Length)
                 ChosenLanguage = args[++i];
             else if (args[i] == "--pictures" && i + 1 < args.Length)
@@ -59,6 +69,7 @@ internal static class Program
         }
         if (Dock != 0 && !(OperatingSystem.IsWindows() && DockedWindow.IsUsableParent(Dock)))
             return 0; // Notepad++ was closed meanwhile
+        Linked = OperatingSystem.IsWindows() && (Linked || Dock != 0);
         Use(ChosenLanguage ?? LanguageOfViewer());
         try
         {
@@ -149,9 +160,10 @@ internal static class Program
             return 1;
         }
 
-        // Through the shell: the viewer must not hold the input and output of this process.
+        // Through the shell: the viewer must not hold the input and output of this process. While somebody works in Notepad++, the program
+        // that is asked about is the one there.
         static void StartViewer() => Process.Start(OperatingSystem.IsWindows()
-            ? new ProcessStartInfo(Own) { UseShellExecute = true }
+            ? new ProcessStartInfo(Own, ViewerControl.NotepadRuns() ? LinkedArgument : "") { UseShellExecute = true }
             : new ProcessStartInfo("/bin/sh", ["-c", "\"$0\" < /dev/null > /dev/null 2>&1 &", Own]))?.Dispose();
     }
 

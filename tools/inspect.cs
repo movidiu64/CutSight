@@ -10,14 +10,15 @@
 //   --control ID       read it for this control (ids as in a CUTSIGHT CONTROL comment)
 //   --radius D=R       the cutter radius of offset D (or of tool D), mm, as set on the machine; again for each
 //   --check            also run Messages -> Analyze
-//   --stock            also cut the stock, as the viewer does, and say what is hit
+//   --stock            also cut the stock, as the viewer does, hold the tools against the fixture and say what is hit
 //   --moves [A-B]      the moves of the tool centre, of all lines or of lines A to B (as shown in the editor)
 //   --programmed       with --moves: the path as programmed, before compensation
 //   --csv FILE         all moves as a table, arcs as arcs (centre and plane): as programmed, of the tool centre, of the other face
 //   --json FILE        the same with the messages; - instead of FILE prints only that
 //   --png FILE         a picture of the path; --view top (default), front, right, iso or lathe (Z to the right, X up; the default for a lathe)
 //
-// The exit code is 1 when the program has errors, 2 when it could not be read.
+// The exit code is 1 when an error is printed (or, with - as the file, when the program has one), 2 when it could not be read.
+// Without --stock nothing is said about collisions: the line "checked" tells what was looked at.
 
 using System.Globalization;
 using System.IO.Compression;
@@ -124,12 +125,44 @@ foreach (var op in path.Operations)
     Console.WriteLine($"operation    {op.Number}: T{op.Tool} from line {op.StartLine + 1}, feed {op.FeedLength:0.0} mm, rapid {op.RapidLength:0.0} mm");
 
 var messages = check ? ProgramAnalyzer.Analyze(path, text.ReplaceLineEndings("\n").Split('\n')).All : path.Diagnostics;
-if (stock && StockBox.Automatic(path) is { } piece && !path.IsWireEdm)
-    messages = [.. messages, .. Cut(piece)];
+var done = new List<string> { "the path" };
+var left = new List<string>();
+(check ? done : left).Add("the messages of Analyze (--check)");
+if (!stock)
+{
+    left.Add("the stock and the fixture (--stock)");
+}
+else
+{
+    var piece = StockBox.Automatic(path);
+    if (piece is null)
+        left.Add("the stock (there is none)");
+    else if (path.IsWireEdm)
+        left.Add("the stock (a wire cannot run into it)");
+    else
+    {
+        messages = [.. messages, .. Cut(piece)];
+        done.Add("the stock");
+    }
+    var placed = cam?.At(path.WorkPlaces.GetValueOrDefault(cam.WorkCode)).Fixture;
+    if (path.Settings?.Fixture is { IsEmpty: false } || path.TableDisc is not null || placed is not null)
+    {
+        messages = [.. messages, .. Fixture(path.Settings?.Fixture ?? SimpleFixture.None, piece, placed)];
+        done.Add("the fixture");
+    }
+    else
+    {
+        left.Add("the fixture (none in the CUTSIGHT comments)");
+    }
+}
 if (cam is not null)
     messages = [.. cam.At(path.WorkPlaces.GetValueOrDefault(cam.WorkCode)).Check(path), .. messages];
 foreach (var same in messages.GroupBy(d => (d.Severity, d.Kind, d.Message)))
     Console.WriteLine($"{same.Key.Severity.ToString().ToLowerInvariant(),-12} line {same.First().Line + 1}{(same.Count() > 1 ? $" and {same.Count() - 1} more" : "")} [{same.Key.Kind}]: {same.Key.Message}");
+
+Console.WriteLine($"checked      {string.Join(", ", done)}");
+if (left.Count > 0)
+    Console.WriteLine($"not checked  {string.Join(", ", left)}");
 
 if (moves)
 {
@@ -159,7 +192,7 @@ if (png is not null)
     Draw(png);
     Console.WriteLine($"picture      {png} ({view}; feed blue, arcs green, rapids light, programmed contour orange, other face of a wire violet)");
 }
-return path.Diagnostics.Any(d => d.Severity == DiagnosticSeverity.Error) ? 1 : 0;
+return messages.Any(d => d.Severity == DiagnosticSeverity.Error) ? 1 : 0;
 
 // What the viewer finds once the stock is cut: rapids, shanks and holders in the material, and what CutCheck / TurningCheck say.
 IEnumerable<Diagnostic> Cut(StockBox piece)
@@ -175,6 +208,24 @@ IEnumerable<Diagnostic> Cut(StockBox piece)
     }
     foreach (var found in turned is not null ? TurningCheck.Find(turned) : CutCheck.Find(milled!, StockBox.FromProgram(path) is null))
         yield return found;
+}
+
+// What runs into the vise, the clamps, the chuck or the table, and what passes them closely.
+IEnumerable<Diagnostic> Fixture(SimpleFixture fixture, StockBox? piece, StlMesh? placed)
+{
+    var hits = (path.IsTurning ? LatheFixtureCheck.Run(path, fixture, piece) : FixtureCheck.Run(path, fixture, piece, placed)).Hits;
+    string Tool(int number) => path.IsWireEdm ? "The wire" : $"T{number}";
+    foreach (var hit in hits)
+    {
+        string what = hit.Table ? "table" : hit.Tailstock ? "tailstock" : hit.SecondChuck ? "chuck of the second spindle" : hit.Chuck || path.IsTurning ? "chuck" : "fixture";
+        yield return new Diagnostic(hit.Line, hit.IfEachAxis || hit.Assumed ? DiagnosticSeverity.Warning : DiagnosticSeverity.Error,
+            path.IsWireEdm ? $"The wire runs through the {what}." : $"T{hit.Tool}: {hit.Part} {hit.Depth:0.##} mm in the {what}{(hit.IfEachAxis ? ", if each axis rapids at its own speed" : "")}{(hit.Assumed ? ", with a size that is assumed" : "")}.", DiagnosticKind.Check);
+    }
+    if (!path.IsTurning)
+    {
+        foreach (var pass in FixtureClearance.TightPasses(FixtureClearance.Find(path, fixture, piece, placed), hits))
+            yield return new Diagnostic(pass.Line, DiagnosticSeverity.Warning, $"{Tool(pass.Tool)} passes only {pass.Distance:0.0#} mm from the fixture ({pass.Part}).", DiagnosticKind.Check);
+    }
 }
 
 static int Fail(string message)

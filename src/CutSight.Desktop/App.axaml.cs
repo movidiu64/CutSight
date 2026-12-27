@@ -1,5 +1,6 @@
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
+using CutSight.Core.Bridge;
 
 namespace CutSight.Desktop;
 
@@ -41,7 +42,9 @@ public partial class App : Application
     {
         bool docked = Program.Dock != 0 && OperatingSystem.IsWindows();
         var text = docked ? null : new ProgramText();
-        var viewer = new ViewerControl(Program.File, text);
+        var link = Program.Linked ? BridgeServer.ForCurrentSession() : null;
+        var viewer = new ViewerControl(Program.File, text, link);
+        link?.Start();
         _viewer = viewer;
         if (Program.Updated is { } plugin)
             viewer.ShowUpdated(plugin);

@@ -18,7 +18,7 @@ internal sealed class StockMesh(Heightmap map, Vec3 origin, Rgb stock, Rgb[] ope
     private const int TileCells = 64;
 
     /// <summary>Made at the same time and sent before the next ones: the whole surface at once would take as much memory again.</summary>
-    private static readonly int AtOnce = 4 * Environment.ProcessorCount;
+    private static readonly int AtOnce = Math.Clamp(Environment.ProcessorCount, 2, 8);
 
     /// <summary>How far round a changed cell the surface may look different: the places of its walls and its slopes.</summary>
     private const int Around = StockContour.Reach + 1;

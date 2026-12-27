@@ -6,7 +6,8 @@
 //
 // By default the viewer runs docked: the plugin registers a Notepad++ panel (right side) and
 // starts CutSight.exe with --dock <panel HWND>; the viewer creates its window as a child of
-// the panel, and the panel keeps the child sized to its client area.
+// the panel, and the panel keeps the child sized to its client area. A window of its own is
+// started with --notepad: only a viewer started from here is linked to Notepad++.
 
 #include <windows.h>
 #include <shellapi.h>
@@ -1022,7 +1023,7 @@ void ShowViewer() {
         SendDocument();
         return;
     }
-    if (!RecentlyLaunched()) LaunchViewer(L"");
+    if (!RecentlyLaunched()) LaunchViewer(L"--notepad");
 }
 
 void ToggleDocked() {

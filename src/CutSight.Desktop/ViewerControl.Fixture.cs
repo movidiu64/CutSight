@@ -189,7 +189,7 @@ public partial class ViewerControl
             ShowFixture(run.Struck);
             ShowContacts();
             _fixturePasses = passes;
-            _fixtureMessages = [.. notes, .. run.Hits.Select(Describe), .. FixtureClearance.TightPasses(passes, run.Hits).Select(Near)];
+            _fixtureMessages = [.. notes, .. Told(run.Hits), .. FixtureClearance.TightPasses(passes, run.Hits).Select(Near)];
             ShowMessages();
             UpdateChanges();
         }
@@ -197,17 +197,32 @@ public partial class ViewerControl
         {
         }
 
-        static Diagnostic Near(FixturePass p)
+        // Of a clamp in a wrong place every line can tell: the first ones, the errors by themselves, and how many more there are.
+        IEnumerable<Diagnostic> Told(IReadOnlyList<FixtureHit> hits)
+        {
+            foreach (var same in hits.Select(Describe).GroupBy(d => d.Severity).OrderBy(g => g.Key == DiagnosticSeverity.Error ? 0 : 1))
+            {
+                var all = same.ToList();
+                foreach (var one in all.Take(MostTold))
+                    yield return one;
+                if (all.Count > MostTold)
+                    yield return new Diagnostic(all[MostTold].Line, same.Key, $"{all.Count - MostTold} more {all.Count - MostTold:line|lines} with a contact, the last one is line {all.Max(d => d.Line) + 1}.");
+            }
+        }
+
+        Diagnostic Near(FixturePass p)
         {
             LocalText message = p.Distance < 0.05
                 ? p.Part switch
                 {
+                    _ when toolpath.IsWireEdm => (LocalText)$"The wire touches the fixture.",
                     ToolPart.Cutter => (LocalText)$"T{p.Tool}: the cutter touches the fixture.",
                     ToolPart.Shank => (LocalText)$"T{p.Tool}: the shank touches the fixture.",
                     _ => (LocalText)$"T{p.Tool}: the holder touches the fixture.",
                 }
                 : p.Part switch
                 {
+                    _ when toolpath.IsWireEdm => (LocalText)$"The wire passes only {p.Distance:0.0#} mm from the fixture.",
                     ToolPart.Cutter => (LocalText)$"T{p.Tool}: the cutter passes only {p.Distance:0.0#} mm from the fixture.",
                     ToolPart.Shank => (LocalText)$"T{p.Tool}: the shank passes only {p.Distance:0.0#} mm from the fixture.",
                     _ => (LocalText)$"T{p.Tool}: the holder passes only {p.Distance:0.0#} mm from the fixture.",
@@ -235,6 +250,9 @@ public partial class ViewerControl
                 : new Diagnostic(h.Line, h.Assumed ? DiagnosticSeverity.Warning : DiagnosticSeverity.Error, message);
         }
     }
+
+    /// <summary>Messages about contacts with the fixture, errors and warnings each; a last one says how many more there are.</summary>
+    private const int MostTold = 200;
 
     /// <summary>Reads the STL again when another file is chosen or the file was saved again (as for an STL stock).</summary>
     private void LoadFixtureStl(string? path)

@@ -46,7 +46,9 @@ On **Linux** see [below](#linux). Without an installation, choose one of the ZIP
 
 Open a program and click **CutSight** in the toolbar or **CutSight → CutSight viewer** in the menu. The viewer opens next to the text. Click the same button to hide it.
 
-Prefer a separate window (a second monitor, say)? Untick **CutSight → Dock viewer next to the text**. In its own window, **On top** (or T) keeps the viewer in front of every other window. With Notepad++ connected, a file opened in the viewer opens in Notepad++ too.
+Prefer a separate window (a second monitor, say)? Untick **CutSight → Dock viewer next to the text**. In its own window, **On top** (or T) keeps the viewer in front of every other window. A file opened in the viewer opens in Notepad++ too.
+
+A CutSight that you start by itself is apart from Notepad++, also while that is open: it has its own editor and its own files.
 
 **Without Notepad++** start CutSight and open a file (Ctrl+O), or drag one onto it. The program is beside the 3D view, in an editor for CNC programs.
 

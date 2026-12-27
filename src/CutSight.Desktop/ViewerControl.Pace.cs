@@ -55,7 +55,9 @@ public partial class ViewerControl
     private double _pace = double.PositiveInfinity; // the most that can be shown now
     private int _cutTo, _movesCut; // the move the stock is cut to, and how many were done since the last drawing
 
-    private double Pace => Math.Min(_speed, _pace);
+    internal double Pace => Math.Min(_speed, _pace);
+
+    internal void LimitPace(double pace) => _pace = pace; // for the tests: as after pictures that took long
 
     /// <summary>The stock of the simulation, cut to a time of the program.</summary>
     private void CutTo(double time, StockBox stock)
@@ -120,12 +122,14 @@ public partial class ViewerControl
     {
         if (cost < LongEnough * 0.7)
             return Math.Min(pace * 1.3, 1e6);
-        if (cost <= LongEnough)
-            return pace;
         // A picture with part of a move or two costs what the size of the cutter does, however short the way is: slower still would not
         // help. One with many moves, such as the short ones of a tool that turns over, costs less when there are fewer. If the program
         // ran on, the stock would stay further and further behind and then be cut in one long stop.
-        double now = Math.Min(speed, pace), least = moves > 2 ? speed / 10 : Math.Max(speed / 4, 30);
-        return Math.Max(now * Math.Max(0.5, LongEnough / cost), Math.Min(now, least));
+        double now = Math.Min(speed, pace), least = Math.Min(speed, moves > 2 ? speed / 10 : Math.Max(speed / 4, 30));
+        // Where every picture takes long, as without a graphics card, the time never says that it may go faster again: it goes back to
+        // the least by itself, else it would stay for good at the lowest it ever had, whatever the speed that is asked for.
+        if (now < least)
+            return Math.Min(least, now * 1.3);
+        return cost <= LongEnough ? pace : Math.Max(now * Math.Max(0.5, LongEnough / cost), least);
     }
 }

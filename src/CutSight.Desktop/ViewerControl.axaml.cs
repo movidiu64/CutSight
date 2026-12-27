@@ -30,7 +30,8 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
     private InterpreterOptions _options = new();
     private string? _text;
     private bool _documentTooLarge;
-    private readonly BridgeServer _bridge = BridgeServer.ForCurrentSession();
+    /// <summary>The link with Notepad++; null in a viewer that was not opened from there.</summary>
+    private BridgeServer? _bridge;
     private readonly ViewerSettings _settings;
     private bool _initializing = true;
     private Toolpath _toolpath = Toolpath.Empty;
@@ -62,15 +63,16 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
     private bool _dragged;
 
     /// <param name="text">The text of the program beside this view, for a window without Notepad++.</param>
-    internal ViewerControl(string? initialFile, ProgramText? text = null)
-        : this(initialFile, ViewerSettings.Load(), text, text is null ? null : KeptPrograms.OfUser())
+    /// <param name="link">The link with Notepad++, for a viewer opened from there. Start it afterwards.</param>
+    internal ViewerControl(string? initialFile, ProgramText? text = null, BridgeServer? link = null)
+        : this(initialFile, ViewerSettings.Load(), text, text is null ? null : KeptPrograms.OfUser(), link)
     {
     }
 
     /// <summary>With settings of its own: a check that leaves those of the user alone.</summary>
-    internal ViewerControl(string? initialFile, ViewerSettings settings, ProgramText? text = null, KeptPrograms? kept = null)
+    internal ViewerControl(string? initialFile, ViewerSettings settings, ProgramText? text = null, KeptPrograms? kept = null, BridgeServer? link = null)
     {
-        _history = kept;
+        (_history, _bridge) = (kept, link);
         _settings = settings;
         CutSight.Core.Languages.Language.Use(_settings.Language); // before the first text is read
         Palette.Use(_settings.LightTheme);
@@ -138,26 +140,17 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
         _initializing = false;
         UpdateClock();
 
-        _bridge.ConnectionChanged += connected => Dispatcher.UIThread.Post(() =>
-        {
-            ShowBridge(connected ? "Notepad++: connected" : "Notepad++: not connected");
-            ChangeEditor(connected);
-        });
-        _bridge.Faulted += ex => Dispatcher.UIThread.Post(() =>
-            ShowBridge("Notepad++ link in use by another CutSight window; this one connects when it closes."));
-        _bridge.MessageReceived += message => Dispatcher.UIThread.Post(() => OnBridgeMessage(message));
+        if (link is null)
+            ShowNoLink();
+        else
+            TakeLink(link);
         if (!OperatingSystem.IsWindows()) // Notepad++ and its plugin are not there
         {
-            BridgeStatus.IsVisible = BridgeLine.IsVisible = AllowToolEditsCheck.IsVisible = AllowToolEditsText.IsVisible = false;
-            OpenItem[!BarMenu.DetailProperty] = TExtension.Bind("A program from this computer");
-            TextItem[!BarMenu.DetailProperty] = TExtension.Bind("Beside the 3D view");
+            AllowToolEditsCheck.IsVisible = AllowToolEditsText.IsVisible = false;
             LanguageText[!TextBlock.TextProperty] = TExtension.Bind("Also for the setup sheet. Automatic: the language of the system.");
-            FollowEditor[!ToolTip.TipProperty] = TExtension.Bind("The line of the tool is chosen in the text while it moves");
         }
         if (!settings.Temporary)
         {
-            if (OperatingSystem.IsWindows())
-                _bridge.Start();
             LookForUpdateAtStart();
             _ = UpdateRemote();
         }
@@ -184,7 +177,8 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
         _shopWindow?.Close();
         await EndUpdate();
         await EndRemote();
-        await _bridge.DisposeAsync();
+        if (_bridge is not null)
+            await _bridge.DisposeAsync();
     }
 
     /// <summary>The floating panel takes at most about half of the view and never runs past its bottom.</summary>
@@ -1022,6 +1016,7 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
         var file = ProgramFile.Read(File.ReadAllBytes(path));
         if (OwnTextInUse)
         {
+            LeaveNotepad();
             path = Path.GetFullPath(path);
             _own!.Open(path, file); // it sends the program from there, as Notepad++ does
             Remember(path);
@@ -1029,7 +1024,7 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
         }
         _editorRevision = null;
         Load(file.Text, path);
-        if (_bridge.IsConnected)
+        if (_bridge is { IsConnected: true })
             _ = _bridge.SendAsync(new OpenMessage(Path.GetFullPath(path)));
     }
 
@@ -1783,6 +1778,7 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
         if (SpeedText is null)
             return; // during InitializeComponent
         _speed = SnapSpeed(Math.Pow(10, e.NewValue));
+        StartPace(); // what the speed before could show says little about this one
         SpeedText.Text = FormatSpeed(_speed);
         if (!_initializing && !_settingSpeed)
         {

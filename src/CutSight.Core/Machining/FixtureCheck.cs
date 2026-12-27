@@ -21,14 +21,17 @@ public sealed record FixtureHit(int MoveIndex, int Line, int Tool, double Depth,
 public sealed record FixtureRun(IReadOnlyList<FixtureHit> Hits, IReadOnlyList<Contact> Contacts, IReadOnlySet<int> Struck);
 
 /// <summary>
-/// The fixture (vise, clamps, plate) from an STL, seen from above as a height per cell, against
-/// the tool and holder revolved profile along every move. The fixture is taken as solid from its
-/// lowest point up to its top over each cell, which suits jaws and clamps.
+/// The fixture (vise, clamps, plate), from sizes or an STL, against the revolved profile of tool and holder along every move. For a tool
+/// the fixture is taken as solid from its lowest point up to its top, which suits jaws and clamps; a wire is held against its real
+/// shape, at the height where it passes it.
 /// </summary>
 public static class FixtureCheck
 {
-    /// <summary>Lines with a contact, past which nobody reads on.</summary>
-    private const int MostHits = 200;
+    /// <summary>How far a tool goes on along something it stands in, mm: only how deep it is changes there.</summary>
+    private const double Inside = 0.25;
+
+    /// <summary>The same beside something it touches: a corner that it cuts off within less than this is not seen.</summary>
+    private const double Beside = 0.05;
 
     public static IReadOnlyList<FixtureHit> Check(Toolpath toolpath, StlMesh fixture, CancellationToken cancel = default) =>
         Run(toolpath, fixture, cancel).Hits;
@@ -64,45 +67,52 @@ public static class FixtureCheck
         if (fixture.Triangles.Count == 0 || fixture.Bounds.IsEmpty)
             return new FixtureRun(hits, contacts, new HashSet<int>());
 
+        var solid = new FixtureSolid(fixture);
         var bounds = fixture.Bounds;
-        var (grid, top) = Lay(fixture);
-        double cell = grid.Cell;
         double fixtureTop = bounds.Max.Z;
-        var profiles = new Dictionary<(ToolDefinition, bool), Reach>();
-        var met = new bool[top.Heights.Length]; // the cells the tool stands in
+        var profiles = new Dictionary<(ToolDefinition, bool), ToolReach>();
+        var met = new HashSet<int>(); // the triangles that a tool stands in
         var places = new List<(double At, ToolPart? Part)>();
+        var known = new Dictionary<(int Line, int Tool, bool IfEachAxis, bool Assumed), int>();
+        LeaningCheck? leaning = null;
+        // How far the tool can still go before it could be nearer to the fixture than touching it.
+        double free = 0;
+        (ToolReach? Reach, Vec3 At) before = default;
 
         foreach (var move in toolpath.Moves)
         {
             cancel.ThrowIfCancellationRequested();
             if (move.NotCutting)
                 continue;
-            if (hits.Count >= MostHits)
-                break;
             if (toolpath.IsWireEdm)
             {
                 Wire(move);
                 continue;
             }
-            var tool = toolpath.ToolFor(move).AtLeast(0.71 * cell);
-            // The wide nose of the spindle is only looked at where it comes down that far.
-            bool nose = tool.Nose is var (_, bottom) && ArcMath.Bounds(move).Min.Z + bottom < fixtureTop;
-            if (!profiles.TryGetValue((tool, nose), out var reach))
-                profiles[(tool, nose)] = reach = new Reach(tool, nose);
-
-            if (move.Frame is { } frame)
+            var tool = toolpath.ToolFor(move);
+            if (move.Frame is { } frame && !IsUpright(frame))
             {
                 places.Clear();
-                if (Tilted(grid, top, move, frame, tool, met, places) is var (deep, part))
+                leaning ??= new LeaningCheck(fixture, solid);
+                if (leaning.Along(move, frame, tool.AtLeast(0.71 * leaning.Cell), met, places) is var (deep, part))
                 {
                     Report(new FixtureHit(move.Index, move.Line, tool.Number, deep, part, Assumed: part == ToolPart.Spindle));
                     contacts.AddRange(Contact.Along(move.Index, places));
                 }
+                before = default;
                 continue;
             }
 
+            // The wide nose of the spindle is only looked at where it comes down that far.
+            bool nose = tool.Nose is var (_, bottom) && ArcMath.Bounds(move).Min.Z + bottom < fixtureTop;
+            if (!profiles.TryGetValue((tool, nose), out var reach))
+                profiles[(tool, nose)] = reach = new ToolReach(tool, nose);
+            if (!ReferenceEquals(before.Reach, reach) || !before.At.ApproximatelyEquals(move.Start))
+                free = 0;
+            before = (reach, move.End);
+
             places.Clear();
-            var worst = Worst(move, reach, met);
+            var worst = Worst(move, reach, met, ref free);
             if (worst is not null)
                 contacts.AddRange(Contact.Along(move.Index, places));
             // Clear on the straight line: the other way the rapid may take.
@@ -111,7 +121,8 @@ public static class FixtureCheck
                 foreach (var piece in pieces)
                 {
                     places.Clear();
-                    if (Worst(piece, reach, null) is not { } other)
+                    double none = 0;
+                    if (Worst(piece, reach, null, ref none) is not { } other)
                         continue;
                     if (worst is null || other.Depth > worst.Depth)
                         worst = other with { IfEachAxis = true };
@@ -122,276 +133,91 @@ public static class FixtureCheck
             if (worst is not null)
                 Report(worst);
         }
-        return new FixtureRun(hits, contacts, Struck(fixture, grid, top, met));
+        return new FixtureRun(hits, contacts, Struck());
 
         // A cycle has many moves on its line: the deepest one stands for them.
         void Report(FixtureHit hit)
         {
-            int same = hits.FindLastIndex(h => h.Line == hit.Line && h.Tool == hit.Tool && h.IfEachAxis == hit.IfEachAxis && h.Assumed == hit.Assumed);
-            if (same < 0)
+            var key = (hit.Line, hit.Tool, hit.IfEachAxis, hit.Assumed);
+            if (known.TryAdd(key, hits.Count))
                 hits.Add(hit);
-            else if (hit.Depth > hits[same].Depth)
+            else if (known[key] is var same && hit.Depth > hits[same].Depth)
                 hits[same] = hit;
         }
 
-        // A wire stands in all that is over or under its way, at any height: seen from above the fixture must stay clear of it.
+        // All triangles of the pieces that were met.
+        HashSet<int> Struck()
+        {
+            var pieces = met.Select(t => fixture.Pieces[t]).ToHashSet();
+            return pieces.Count == 0 ? [] : Enumerable.Range(0, fixture.Triangles.Count).Where(t => pieces.Contains(fixture.Pieces[t])).ToHashSet();
+        }
+
         void Wire(Move move)
         {
-            double radius = Math.Max(toolpath.ToolFor(move).Diameter / 2, 0.71 * cell);
-            double most = 0;
-            foreach (var way in toolpath.TaperPath is null ? [move] : toolpath.OtherMoves(move.Index).Where(m => m.Length > 1e-9).Prepend(move))
+            var wire = new WireLine(toolpath, move.Index, bounds);
+            double radius = Math.Max(wire.Radius - Math.Min(MaterialSimulation.CollisionTolerance, wire.Radius / 4), 1e-3);
+            var through = new HashSet<int>();
+            places.Clear();
+            bool swung = false;
+            foreach (var (swing, at, away) in wire.Places(Beside, Inside, (from, to) => solid.AwayFromLine(from, to, radius, through) - radius))
             {
-                places.Clear();
-                int steps = Math.Max(1, (int)Math.Ceiling(way.Length / (cell / 2)));
-                for (int s = 0; s <= steps; s++)
-                {
-                    var p = ToolpathTimeline.PointAt(way, (double)s / steps);
-                    double height = Over(p, radius);
-                    places.Add(((double)s / steps, height > 0 ? ToolPart.Cutter : null));
-                    most = Math.Max(most, height);
-                }
-                if (ReferenceEquals(way, move) || places.Exists(p => p.Part is not null) && !contacts.Exists(c => c.MoveIndex == move.Index))
-                    contacts.AddRange(Contact.Along(move.Index, places));
+                if (swing)
+                    swung |= away < 0;
+                else
+                    places.Add((at, away < 0 ? ToolPart.Cutter : null));
             }
-            if (most > 0)
-                Report(new FixtureHit(move.Index, move.Line, move.Tool, most, ToolPart.Cutter));
+            if (swung)
+                places.Add((1, ToolPart.Cutter));
+            if (through.Count == 0)
+                return;
+            met.UnionWith(through);
+            contacts.AddRange(Contact.Along(move.Index, places));
+            double height = through.Max(t => Math.Max(fixture.Triangles[t].A.Z, Math.Max(fixture.Triangles[t].B.Z, fixture.Triangles[t].C.Z))) - bounds.Min.Z;
+            Report(new FixtureHit(move.Index, move.Line, move.Tool, Math.Max(height, 0.01), ToolPart.Cutter));
         }
 
-        // How high the fixture stands where the wire goes through it.
-        double Over(Vec3 at, double radius)
+        FixtureHit? Worst(Move move, ToolReach reach, HashSet<int>? struck, ref double free)
         {
-            double most = 0;
-            for (int j = Math.Max(0, (int)Math.Floor((at.Y - radius - grid.Stock.Min.Y) / cell)); j <= Math.Min(grid.Ny - 1, (int)((at.Y + radius - grid.Stock.Min.Y) / cell)); j++)
+            double length = move.Length;
+            if (free > length)
             {
-                for (int i = Math.Max(0, (int)Math.Floor((at.X - radius - grid.Stock.Min.X) / cell)); i <= Math.Min(grid.Nx - 1, (int)((at.X + radius - grid.Stock.Min.X) / cell)); i++)
-                {
-                    double dx = grid.CellX(i) - at.X, dy = grid.CellY(j) - at.Y;
-                    if (float.IsNaN(top.Heights[j * grid.Nx + i]) || dx * dx + dy * dy > radius * radius)
-                        continue;
-                    met[j * grid.Nx + i] = true;
-                    most = Math.Max(most, Math.Max(top.Heights[j * grid.Nx + i] - bounds.Min.Z, 0.01));
-                }
+                free -= length;
+                return null;
             }
-            return most;
-        }
-
-        FixtureHit? Worst(Move move, Reach reach, bool[]? cells)
-        {
             // Moves wholly above the fixture or away from it in XY cannot touch it.
             var moveBounds = ArcMath.Bounds(move);
             if (moveBounds.Min.Z >= fixtureTop
                 || moveBounds.Max.X < bounds.Min.X - reach.MaxRadius || moveBounds.Min.X > bounds.Max.X + reach.MaxRadius
                 || moveBounds.Max.Y < bounds.Min.Y - reach.MaxRadius || moveBounds.Min.Y > bounds.Max.Y + reach.MaxRadius)
+            {
+                free = 0;
                 return null;
+            }
 
             FixtureHit? worst = null;
-            var points = ArcMath.Tessellate(move, Math.Max(cell / 4, 0.01));
-            for (int k = 1; k < points.Count; k++)
+            double at = 0;
+            while (true)
             {
-                var a = points[k - 1];
-                var b = points[k];
-                int steps = Math.Max(1, (int)Math.Ceiling(Distance(a, b) / cell));
-                for (int s = k == 1 ? 0 : 1; s <= steps; s++)
+                var tip = length > 0 ? ToolpathTimeline.PointAt(move, at / length) : move.End;
+                double away = solid.Away(reach, tip).Distance - FixtureSolid.Fine, next = Math.Max(away, Beside);
+                var deepest = away > 0 ? null : solid.Deepest(reach, tip, struck);
+                if (deepest is var (depth, part))
                 {
-                    double along = (double)s / steps;
-                    var p = a + (b - a) * along;
-                    var deepest = p.Z >= fixtureTop ? null : Deepest(grid, top, reach, p, cells);
-                    places.Add(((k - 1 + along) / (points.Count - 1), deepest?.Part));
-                    if (deepest is (double depth, ToolPart part) && (worst is null || depth > worst.Depth))
+                    next = Inside;
+                    if (worst is null || depth > worst.Depth)
                         worst = new FixtureHit(move.Index, move.Line, move.Tool, depth, part, Assumed: part == ToolPart.Spindle);
                 }
-            }
-            return worst;
-        }
-    }
-
-    /// <summary>The triangles of the pieces that stand in the cells the tool met.</summary>
-    private static HashSet<int> Struck(StlMesh fixture, Heightmap grid, PartTop top, bool[] met)
-    {
-        var struck = new HashSet<int>();
-        if (!met.Contains(true))
-            return struck;
-        var pieces = Enumerable.Range(0, fixture.Triangles.Count).GroupBy(t => fixture.Pieces[t]).Select(g => g.ToArray()).ToList();
-        var bounds = pieces.Select(p => p.Aggregate(Bounds3.Empty, (b, t) =>
-            b.Include(fixture.Triangles[t].A).Include(fixture.Triangles[t].B).Include(fixture.Triangles[t].C))).ToList();
-        var known = new bool[pieces.Count];
-        for (int c = 0; c < met.Length && known.Contains(false); c++)
-        {
-            if (!met[c])
-                continue;
-            double x = grid.CellX(c % grid.Nx), y = grid.CellY(c / grid.Nx), z = top.Heights[c], margin = grid.Cell;
-            var here = Enumerable.Range(0, pieces.Count).Where(p => bounds[p].Max.Z >= z - margin
-                && x >= bounds[p].Min.X - margin && x <= bounds[p].Max.X + margin
-                && y >= bounds[p].Min.Y - margin && y <= bounds[p].Max.Y + margin).ToList();
-            if (here.Count == 0 || here.All(p => known[p]))
-                continue;
-            // Where the boxes of several pieces overlap, the one whose surface is the top of this cell.
-            int nearest = here.Count == 1 ? here[0] : here.MinBy(p => pieces[p].Min(t => Off(fixture.Triangles[t], x, y, z)));
-            if (known[nearest])
-                continue;
-            known[nearest] = true;
-            struck.UnionWith(pieces[nearest]);
-        }
-        return struck;
-
-        // How far a triangle is from being the top at a place; infinite when it is not over it.
-        static double Off((Vec3 A, Vec3 B, Vec3 C) t, double x, double y, double z)
-        {
-            double area = (t.B.X - t.A.X) * (t.C.Y - t.A.Y) - (t.C.X - t.A.X) * (t.B.Y - t.A.Y);
-            if (Math.Abs(area) < 1e-12)
-                return double.PositiveInfinity;
-            double v = ((x - t.A.X) * (t.C.Y - t.A.Y) - (t.C.X - t.A.X) * (y - t.A.Y)) / area;
-            double w = ((t.B.X - t.A.X) * (y - t.A.Y) - (x - t.A.X) * (t.B.Y - t.A.Y)) / area;
-            return v < -1e-6 || w < -1e-6 || v + w > 1 + 1e-6 ? double.PositiveInfinity
-                : Math.Abs(t.A.Z + v * (t.B.Z - t.A.Z) + w * (t.C.Z - t.A.Z) - z);
-        }
-    }
-
-    /// <summary>The fixture from above: a grid over it, and its height in each cell.</summary>
-    internal static (Heightmap Grid, PartTop Top) Lay(StlMesh fixture)
-    {
-        var bounds = fixture.Bounds;
-        double longest = Math.Max(bounds.Max.X - bounds.Min.X, bounds.Max.Y - bounds.Min.Y);
-        int cells = (int)Math.Clamp(longest / 0.5, 50, 1200); // about 0.5 mm, at most 1200 along the long side
-        var grid = new Heightmap(new StockBox(bounds.Min, bounds.Max with { Z = Math.Max(bounds.Max.Z, bounds.Min.Z + 1e-3) }), cells);
-        return (grid, PartTop.Build(fixture, grid));
-    }
-
-    /// <summary>The same for a tilted tool: how deep the fixture stands in it along its axis.</summary>
-    private static (double Depth, ToolPart Part)? Tilted(Heightmap grid, PartTop top, Move move, PlaneFrame frame, ToolDefinition tool,
-        bool[] met, List<(double At, ToolPart? Part)> places)
-    {
-        var profile = new ToolProfile(tool);
-        double bottom = grid.Bottom;
-        (double Depth, ToolPart Part)? worst = null, here = null;
-        var previous = move.Start;
-        var points = Heightmap.Polyline(move, 1).ToList();
-        for (int k = 0; k < points.Count; k++)
-        {
-            var point = points[k];
-            int steps = TiltedSweep.Steps(previous, point, frame, grid.Cell);
-            var from = previous;
-            for (int s = 1; s <= steps; s++)
-            {
-                var to = Vec3.Lerp(previous, point, (double)s / steps);
-                if (profile.Form is { } form)
+                places.Add((length > 0 ? at / length : 1, deepest?.Part));
+                if (at >= length)
                 {
-                    foreach (var (radius, height) in form.Cutter)
-                        Check(TiltedSweep.Cylinder(from, to, frame, radius, height), ToolPart.Cutter);
+                    free = Math.Max(0, away);
+                    return worst;
                 }
-                else
-                {
-                    Check(TiltedSweep.Cutter(from, to, frame, profile), ToolPart.Cutter);
-                }
-                if (profile.ShankRadius > profile.Radius + 1e-6)
-                    Check(TiltedSweep.Cylinder(from, to, frame, profile.ShankRadius, profile.FluteLength), ToolPart.Shank);
-                foreach (var (radius, height) in profile.Shank)
-                    Check(TiltedSweep.Cylinder(from, to, frame, radius, height), ToolPart.Shank);
-                foreach (var (radius, height) in profile.Holder)
-                    Check(TiltedSweep.Cylinder(from, to, frame, radius, height), ToolPart.Holder);
-                if (here is null && tool.Nose is var (nose, above))
-                    Check(TiltedSweep.Cylinder(from, to, frame, nose, above), ToolPart.Spindle);
-                places.Add(((k + (s - 0.5) / steps) / points.Count, here?.Part));
-                if (here is { } now && (worst is null || now.Depth > worst.Value.Depth))
-                    worst = now;
-                here = null;
-                from = to;
-            }
-            previous = point;
-        }
-        return worst;
-
-        void Check(in TiltedSweep sweep, ToolPart part)
-        {
-            if (grid.CellsUnder(sweep) is not var (row, ranges, _))
-                return;
-            for (int k = 0; k < ranges.Length; k++)
-            {
-                double y = grid.CellY(row + k);
-                for (int i = ranges[k].I0; i <= ranges[k].I1; i++)
-                {
-                    double h = top.Heights[(row + k) * grid.Nx + i], x = grid.CellX(i);
-                    if (double.IsNaN(h) || !sweep.Reach(x, y, bottom, h, out double low, out double high) || high - low < 0.01)
-                        continue;
-                    double depth = Math.Max(sweep.Above(x, y, low), sweep.Above(x, y, high));
-                    if (depth <= 0.01)
-                        continue;
-                    met[(row + k) * grid.Nx + i] = true;
-                    if (here is null || depth > here.Value.Depth)
-                        here = (depth, part);
-                }
+                at = Math.Min(length, at + next);
             }
         }
     }
 
-    private static double Distance(Vec3 a, Vec3 b)
-    {
-        var d = b - a;
-        return Math.Sqrt(d.X * d.X + d.Y * d.Y + d.Z * d.Z);
-    }
-
-    /// <summary>How far the fixture stands into the tool at a tip position, and which part it meets; marks the cells it stands in.</summary>
-    private static (double Depth, ToolPart Part)? Deepest(Heightmap grid, PartTop top, Reach reach, Vec3 tip, bool[]? met)
-    {
-        double r = reach.MaxRadius, cell = grid.Cell;
-        int i0 = Math.Max(0, (int)Math.Floor((tip.X - r - grid.Stock.Min.X) / cell));
-        int i1 = Math.Min(grid.Nx - 1, (int)Math.Ceiling((tip.X + r - grid.Stock.Min.X) / cell));
-        int j0 = Math.Max(0, (int)Math.Floor((tip.Y - r - grid.Stock.Min.Y) / cell));
-        int j1 = Math.Min(grid.Ny - 1, (int)Math.Ceiling((tip.Y + r - grid.Stock.Min.Y) / cell));
-        (double Depth, ToolPart Part)? best = null;
-        for (int j = j0; j <= j1; j++)
-        {
-            double dy = grid.CellY(j) - tip.Y;
-            for (int i = i0; i <= i1; i++)
-            {
-                float h = top.Heights[j * grid.Nx + i];
-                if (float.IsNaN(h) || h <= tip.Z + 0.01)
-                    continue;
-                double dx = grid.CellX(i) - tip.X;
-                double d = Math.Sqrt(dx * dx + dy * dy);
-                if (reach.LowestAt(d) is not (double z, ToolPart part))
-                    continue;
-                double depth = h - (tip.Z + z);
-                if (depth <= 0.01)
-                    continue;
-                if (met is not null)
-                    met[j * grid.Nx + i] = true;
-                if (best is null || depth > best.Value.Depth)
-                    best = (depth, part);
-            }
-        }
-        return best;
-    }
-
-    /// <summary>The tool and holder from the side: for a distance from the axis, the lowest height above the tip they reach out that far.</summary>
-    private sealed class Reach
-    {
-        private readonly List<ProfilePoint> _profile;
-
-        public Reach(ToolDefinition tool, bool nose)
-        {
-            _profile = tool.Profile().OrderBy(p => p.Z).ToList();
-            if (nose && tool.Nose is var (radius, bottom))
-                _profile.AddRange([new(0, bottom, ToolPart.Spindle), new(radius, bottom, ToolPart.Spindle), new(radius, bottom + 100, ToolPart.Spindle)]);
-            MaxRadius = _profile.Count == 0 ? tool.Diameter / 2 : _profile.Max(p => p.Radius);
-        }
-
-        public double MaxRadius { get; }
-
-        public (double Z, ToolPart Part)? LowestAt(double distance)
-        {
-            for (int k = 0; k < _profile.Count; k++)
-            {
-                var b = _profile[k];
-                if (b.Radius < distance - 1e-9)
-                    continue;
-                if (k == 0)
-                    return (b.Z, b.Part);
-                var a = _profile[k - 1];
-                double t = b.Radius - a.Radius > 1e-12 ? Math.Clamp((distance - a.Radius) / (b.Radius - a.Radius), 0, 1) : 0;
-                return (a.Z + t * (b.Z - a.Z), b.Part);
-            }
-            return null;
-        }
-    }
+    /// <summary>The tool stands upright on the part, though the program has turned its axes or its plane.</summary>
+    internal static bool IsUpright(PlaneFrame frame) => frame.Z.Z > 0 && Math.Abs(frame.Z.X) < 1e-9 && Math.Abs(frame.Z.Y) < 1e-9;
 }
