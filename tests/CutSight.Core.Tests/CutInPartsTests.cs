@@ -117,6 +117,72 @@ public class CutInPartsTests
         }
     }
 
+    /// <summary>One move cut in two halves, on coarse and fine grids: the edges of an arc fall on other cells each time.</summary>
+    [Theory]
+    [InlineData("G1 X50. Y20. Z-1.")]
+    [InlineData("G1 X50. Y20. Z-7.02")]
+    [InlineData("G1 X41.3 Y33.7 Z-7.02")]
+    [InlineData("G3 X45. Y20. Z-1. I15. J0.")]
+    [InlineData("G3 X45. Y20. Z-7.02 I15. J0.")]
+    public void Two_halves_are_a_whole(string move)
+    {
+        foreach (string tool in new[] { "D6", "BALL D6", "D6 R1", "DRILL D6 A118" })
+        {
+            var path = Interpreter.Run($"%\nO1\n(CUTSIGHT T1 {tool} FL20 SO50)\nG21 G17 G90 G54\nT1 M6\nS3000 M3\nG0 X15. Y20. Z5.\nG1 Z-1. F300\n{move}\nM30\n%");
+            var stock = new StockBox(new Vec3(0, 0, -40), new Vec3(60, 40, 0));
+            int last = path.Moves.Count - 1;
+            foreach (int cells in new[] { 240, 480, 800 })
+            {
+                var (whole, parts) = (new MaterialSimulation(path, stock, cells), new MaterialSimulation(path, stock, cells));
+                whole.AdvanceTo(last, 1);
+                parts.AdvanceTo(last, 0.5);
+                parts.AdvanceTo(last, 1);
+                Assert.True(Difference(whole.Current, parts.Current) is not { } bad, $"{tool}, {cells} cells: {Difference(whole.Current, parts.Current)}");
+            }
+        }
+    }
+
+    /// <summary>
+    /// Rapids down onto a slope that was just cut: as far as the slope nothing is told, 0.1 mm farther it is a rapid into material. With too much
+    /// taken off the slope, some of these would stay hidden.
+    /// </summary>
+    [Theory]
+    [InlineData("D6")]
+    [InlineData("BALL D6")]
+    [InlineData("D6 R1")]
+    public void A_rapid_just_into_a_slope_is_told(string tool)
+    {
+        foreach (string plane in new[] { "", "G68.2 X30. Y20. Z0. I0. J30. K0.\nG53.1" })
+        {
+            foreach (var (under, told) in new[] { (0.0, false), (0.1, true) })
+            {
+                foreach (double x in new[] { -10, -7.3, -4.6, -1.9, 0.8, 3.5, 6.2, 8.9 })
+                {
+                    var path = Interpreter.Run(FormattableString.Invariant($"""
+                        %
+                        O1
+                        (CUTSIGHT T1 {tool} FL30 SO50)
+                        G21 G17 G90 G54 G80 G40 G49
+                        T1 M6
+                        S3000 M3
+                        {plane}
+                        G0 X-12. Y0. Z60.
+                        G1 Z-16. F300
+                        X12. Z-18.4
+                        Z60.
+                        G0 X{x:0.0##}
+                        Z{-17.2 - 0.1 * x - under:0.0###}
+                        G0 Z60.
+                        M30
+                        %
+                        """));
+                    var run = MaterialSimulation.Run(path, new StockBox(new Vec3(-30, -30, -40), new Vec3(60, 60, 0)), 200);
+                    Assert.True(told == run.Collisions.Any(c => c.Kind == CollisionKind.Rapid), $"X{x}, {under} mm under the slope{(plane == "" ? "" : ", leaning")}: {string.Join(", ", run.Collisions)}");
+                }
+            }
+        }
+    }
+
     [Theory]
     [InlineData("turn-shaft-fanuc.nc")]
     [InlineData("turn-two-spindles-fanuc.nc")]

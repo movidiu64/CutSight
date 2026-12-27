@@ -44,7 +44,7 @@ internal readonly struct TiltedSweep
         double x = _bx - _ax, y = _by - _ay;
         _length = Math.Sqrt(x * x + y * y);
         (_ux, _uy) = _length > 1e-12 ? (x / _length, y / _length) : (1, 0);
-        _slope = slopes && _length > 1e-9 ? (pb.Z - pa.Z) / _length : 0;
+        _slope = slopes && _length > 1e-9 && Math.Abs(pb.Z - pa.Z) > 1e-7 ? (pb.Z - pa.Z) / _length : 0;
         _start = _slope == 0 ? Level : pa.Z + lift;
         (_a, _b) = (a + frame.Z * (_start - pa.Z), b + frame.Z * (_start + _slope * _length - pb.Z));
         (_dx, _dy, _dz) = (frame.X.Z, frame.Y.Z, frame.Z.Z);
@@ -162,13 +162,16 @@ internal readonly struct TiltedSweep
         }
         if (high <= low)
             return false;
-        if (_ball && _slope == 0)
-            return Ball(p, ref low, ref high) && Within(bottom, top, ref low, ref high);
         // Above its end along the axis.
         if (!Clip(p.Z, _dz, Level, double.PositiveInfinity, ref low, ref high) || Math.Max(low, bottom) >= Math.Min(high, top))
             return false;
         // The ends are searched for between places that do not depend on what is left of the stock: the same tool always finds the same ones.
-        return ((_flat && _slope == 0) || (Within(bottom, highest ?? top, ref low, ref high) && Shape(p, ref low, ref high))) && Within(bottom, top, ref low, ref high);
+        if (!_flat || _slope != 0)
+        {
+            if (!Within(bottom, highest ?? top, ref low, ref high) || !(_ball ? Ball(p, ref low, ref high) : _flat ? Slope(p, ref low, ref high) : Shape(p, ref low, ref high)))
+                return false;
+        }
+        return Within(bottom, top, ref low, ref high);
     }
 
     private static bool Within(double bottom, double top, ref double low, ref double high)
@@ -178,31 +181,69 @@ internal readonly struct TiltedSweep
         return high > low;
     }
 
-    /// <summary>A ball end: the cylinder above the ball's centre together with the ball swept along the way.</summary>
+    /// <summary>A ball end. An end of the stretch that is not on the side of the tool is on the ball swept along the way.</summary>
     private bool Ball(Vec3 p, ref double low, ref double high)
     {
-        double centre = Level + _radius;
-        if (!Clip(p.Z, _dz, centre, double.PositiveInfinity, ref low, ref high))
-            (low, high) = (double.PositiveInfinity, double.NegativeInfinity);
-        double px = p.X - _ax, py = p.Y - _ay, pz = p.Z - centre;
-        Sphere(px, py, pz, ref low, ref high);
+        bool lowIsSide = Depth(p, low) >= 0, highIsSide = Depth(p, high) >= 0;
+        if (lowIsSide && highIsSide)
+            return true;
+        double px = p.X - _ax, py = p.Y - _ay, pz = p.Z - _start - _radius, from = double.PositiveInfinity, to = double.NegativeInfinity;
+        Sphere(px, py, pz, ref from, ref to);
         if (_length > 1e-9)
         {
-            Sphere(p.X - _bx, p.Y - _by, pz, ref low, ref high);
-            // The round bar between them: across the way and up, within the radius.
-            double v = py * _ux - px * _uy, dv = _dy * _ux - _dx * _uy;
-            double a = dv * dv + _dz * _dz, b = v * dv + pz * _dz, d = b * b - a * (v * v + pz * pz - _radius * _radius);
+            double rise = _slope * _length;
+            Sphere(p.X - _bx, p.Y - _by, pz - rise, ref from, ref to);
+            // The round bar between them: farther from its middle line than the radius is outside.
+            double part = 1 / Math.Sqrt(1 + _slope * _slope);
+            double u = px * _ux + py * _uy, du = _dx * _ux + _dy * _uy, v = py * _ux - px * _uy, dv = _dy * _ux - _dx * _uy;
+            double over = (pz - _slope * u) * part, dOver = (_dz - _slope * du) * part;
+            double a = dv * dv + dOver * dOver, b = v * dv + over * dOver, d = b * b - a * (v * v + over * over - _radius * _radius);
             if (a > 1e-12 && d > 0)
             {
-                double root = Math.Sqrt(d), from = (-b - root) / a, to = (-b + root) / a;
-                if (Clip(px * _ux + py * _uy, _dx * _ux + _dy * _uy, 0, _length, ref from, ref to))
-                {
-                    low = Math.Min(low, from);
-                    high = Math.Max(high, to);
-                }
+                double root = Math.Sqrt(d), enter = (-b - root) / a, leave = (-b + root) / a;
+                if (Clip((u + _slope * pz) * part, (du + _slope * _dz) * part, 0, _length / part, ref enter, ref leave))
+                    (from, to) = (Math.Min(from, enter), Math.Max(to, leave));
             }
         }
+        return Ends(lowIsSide, highIsSide, from, to, ref low, ref high);
+    }
+
+    /// <summary>A flat end on a slope. An end of the stretch that is not on the side of the tool is on its flat end, somewhere on the way.</summary>
+    private bool Slope(Vec3 p, ref double low, ref double high)
+    {
+        bool lowIsSide = Depth(p, low) >= 0, highIsSide = Depth(p, high) >= 0;
+        if (lowIsSide && highIsSide)
+            return true;
+        double px = p.X - _ax, py = p.Y - _ay, pz = p.Z - _start, rise = _slope * _length, from = double.PositiveInfinity, to = double.NegativeInfinity;
+        Standing(px, py, pz, ref from, ref to);
+        Standing(p.X - _bx, p.Y - _by, pz - rise, ref from, ref to);
+        // Between them the round end goes along the slope: at the height of the point it is this far from it.
+        double u = _slope * (px * _ux + py * _uy) - pz, du = _slope * (_dx * _ux + _dy * _uy) - _dz;
+        double v = _slope * (py * _ux - px * _uy), dv = _slope * (_dy * _ux - _dx * _uy);
+        double a = du * du + dv * dv, b = u * du + v * dv, d = b * b - a * (u * u + v * v - _slope * _slope * _radius * _radius);
+        if (a > 1e-24 && d > 0)
+        {
+            double root = Math.Sqrt(d), enter = (-b - root) / a, leave = (-b + root) / a;
+            if (Clip(pz, _dz, Math.Min(0, rise), Math.Max(0, rise), ref enter, ref leave))
+                (from, to) = (Math.Min(from, enter), Math.Max(to, leave));
+        }
+        return Ends(lowIsSide, highIsSide, from, to, ref low, ref high);
+    }
+
+    private static bool Ends(bool lowStays, bool highStays, double from, double to, ref double low, ref double high)
+    {
+        low = lowStays ? low : from;
+        high = highStays ? high : to;
         return high > low;
+    }
+
+    /// <summary>The tool standing at one place, above its flat end.</summary>
+    private void Standing(double px, double py, double pz, ref double low, ref double high)
+    {
+        double from = double.PositiveInfinity, to = double.NegativeInfinity;
+        Round(px, py, ref from, ref to);
+        if (to > from && Clip(pz, _dz, 0, double.PositiveInfinity, ref from, ref to))
+            (low, high) = (Math.Min(low, from), Math.Max(high, to));
     }
 
     private void Sphere(double px, double py, double pz, ref double low, ref double high)
