@@ -12,6 +12,50 @@ public class TiltedSweepTests
     private static ToolDefinition Tool(string name) =>
         new(1, name switch { "ball" => ToolShape.Ball, "bull" => ToolShape.Bull, "drill" => ToolShape.Drill, _ => ToolShape.Flat }, 10, name == "bull" ? 2 : 0, 40, 60);
 
+    /// <summary>The lowest that the tool's surface comes over a point while the tip goes from 0 to <paramref name="way"/>: looked for from place to place.</summary>
+    private static double Lowest(in ToolProfile profile, Vec3 p, Vec3 way)
+    {
+        double w2 = way.X * way.X + way.Y * way.Y, past = (p.X * way.X + p.Y * way.Y) / w2, beside2 = Math.Pow(p.X * way.Y - p.Y * way.X, 2) / w2;
+        if (beside2 > profile.Radius * profile.Radius)
+            return double.PositiveInfinity;
+        double half = Math.Sqrt((profile.Radius * profile.Radius - beside2) / w2), from = Math.Max(0, past - half), to = Math.Min(1, past + half);
+        if (from > to)
+            return double.PositiveInfinity;
+        double At(in ToolProfile profile, double t) =>
+            t * way.Z + profile.HeightAt(Math.Min(profile.Radius, Math.Sqrt(beside2 + (t - past) * (t - past) * w2)));
+        for (int k = 0; k < 50 && way.Z != 0; k++)
+        {
+            double a = from + (to - from) / 3, b = to - (to - from) / 3;
+            if (At(profile, a) < At(profile, b)) to = b;
+            else from = a;
+        }
+        return way.Z != 0 ? Math.Min(At(profile, from), At(profile, to)) : At(profile, Math.Clamp(past, 0, 1));
+    }
+
+    /// <summary>An upright tool down and up slopes, gentle and steep: each column is as high as calculated.</summary>
+    [Theory]
+    [MemberData(nameof(Tools))]
+    public void A_slope_is_cut_as_it_is(string name)
+    {
+        var profile = new ToolProfile(Tool(name));
+        foreach (var way in new Vec3[] { new(20, 5, -1), new(14, -9, 6), new(-3, 12, -12), new(0.8, 0.5, -11), new(0.3, 0.2, 0.1), new(-25, 0, 3) })
+        {
+            var map = new Heightmap(new StockBox(new Vec3(0, 0, -20), new Vec3(60, 50, 0)), 120);
+            var a = new Vec3(30.03, 24.98, way.Z > 0 ? -1 - way.Z : -1);
+            map.Cut(new Move(0, 0, MoveKind.Linear, a, a + way, default, default, 500, 1, 1000, default), Tool(name), 1);
+            double worst = 0;
+            for (int j = 0; j < map.Ny; j++)
+            {
+                for (int i = 0; i < map.Nx; i++)
+                {
+                    double height = Math.Min(0, a.Z + Lowest(profile, new Vec3(map.CellX(i), map.CellY(j), 0) - a, way));
+                    worst = Math.Max(worst, Math.Abs(height - map[i, j]));
+                }
+            }
+            Assert.True(worst < 2e-5, $"{worst} mm off on the way {way}");
+        }
+    }
+
     [Theory]
     [MemberData(nameof(Tools))]
     public void A_line_loses_what_is_inside_the_tool_on_its_way(string name)
@@ -33,14 +77,16 @@ public class TiltedSweepTests
             var way = frame.X * Next(8) + frame.Y * Next(8);
             if (k % 3 == 0)
                 way *= 0.01;
+            bool slopes = k % 5 == 0;
+            if (slopes)
+                way += frame.Z * Next(k % 2 == 0 ? 8 : 0.1);
+            var w = frame.ToPlane(way) with { Z = slopes ? frame.ToPlane(way).Z : 0 };
             var sweep = TiltedSweep.Cutter(a, a + way, frame, profile);
             double x = Next(15), y = Next(15);
             bool Inside(double z)
             {
                 var p = frame.ToPlane(new Vec3(x, y, z) - a);
-                var w = frame.ToPlane(way);
-                double t = Math.Clamp((p.X * w.X + p.Y * w.Y) / (w.X * w.X + w.Y * w.Y), 0, 1), d = Math.Sqrt((p.X - t * w.X) * (p.X - t * w.X) + (p.Y - t * w.Y) * (p.Y - t * w.Y));
-                return d <= profile.Radius && p.Z >= profile.HeightAt(d);
+                return p.Z >= Lowest(profile, p, w);
             }
             const double bottom = -20, top = 20;
             double low = double.NaN, high = double.NaN;
