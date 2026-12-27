@@ -70,6 +70,35 @@ public sealed class WindowTests : IDisposable
         Assert.Equal(10, ViewerControl.PaceAfter(10, 10, 90, moves: 1));
     }
 
+    /// <summary>Without a graphics card every picture takes long, however little of the program is in it.</summary>
+    [Theory]
+    [InlineData(35)]
+    [InlineData(90)]
+    public void Playing_gets_faster_again_where_every_picture_takes_long(double cost)
+    {
+        double pace = 60;
+        for (int picture = 0; picture < 20; picture++)
+            pace = ViewerControl.PaceAfter(pace, 0.1, cost, moves: 1); // as slow as the slider goes
+        for (int picture = 0; picture < 5; picture++)
+            pace = ViewerControl.PaceAfter(pace, 10, 90, moves: 20);
+        for (int picture = 0; picture < 20; picture++)
+            pace = ViewerControl.PaceAfter(pace, 10, cost, moves: 1);
+        Assert.True(pace >= 10, $"{pace:0.0}");
+    }
+
+    [AvaloniaFact]
+    public async Task Speed_that_is_chosen_while_the_program_plays_counts_at_once()
+    {
+        var (window, view, _) = await Open(Sample("guide-plate.nc"));
+        view.SpeedSlider.Value = 1;
+        view.PlayButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        view.LimitPace(0.1);
+        Assert.Equal(0.1, view.Pace);
+        view.SpeedSlider.Value = Math.Log10(50);
+        Assert.Equal(50, view.Pace, 6);
+        window.Close();
+    }
+
     [AvaloniaFact]
     public async Task Program_is_read_and_shown()
     {

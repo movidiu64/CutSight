@@ -31,7 +31,7 @@ public sealed partial class Heightmap
     private readonly byte[] _cutBy;
     private bool[]? _outside; // cells with no material at all (round stock, pieces taken out); null for a whole block
     private float[]? _floor;  // lowest material of a cell when above the bottom (a tapered wire wall); null: all on the bottom
-    private float[]? _gapLow, _gapHigh; // a leaning wire's kerf through a column: no material between them; null: none
+    private float[]? _gapLow, _gapHigh; // a leaning wire's kerf through a column: no material between them; null: none (a column with several has layers)
     private bool[]? _kerf;    // cells a leaning wire went through at the program plane: pieces part there
     private byte[]? _wireBy;  // the operation of the leaning wire that cut the column, for the faces inside it
 
@@ -314,6 +314,7 @@ public sealed partial class Heightmap
     {
         if (_gapLow is not null) _gapLow[k] = _gapHigh![k] = 0;
         if (_kerf is not null) _kerf[k] = false;
+        _layers?.Set(k, default);
     }
 
     private bool HasMaterial(int k) =>
@@ -360,8 +361,7 @@ public sealed partial class Heightmap
     }
 
     /// <summary>
-    /// Sets a cell's material to these stretches, from the bottom up, or none. Between them one gap is kept, the
-    /// biggest; a smaller one is left filled.
+    /// Sets a cell's material to these stretches, from the bottom up, or none.
     /// </summary>
     /// <param name="operation">The one whose wire left it so.</param>
     internal void SetColumn(int i, int j, IReadOnlyList<(float Low, float High)> material, byte operation)
@@ -376,14 +376,17 @@ public sealed partial class Heightmap
         SetColumn(i, j, material[0].Low, material[^1].High, empty: material[^1].High <= material[0].Low + 1e-4f);
         if (_height[c] < Top - 1e-4)
             _cutBy[c] = operation;
-        int gap = 0;
-        for (int k = 1; k + 1 < material.Count; k++)
+        if (material.Count == 2)
         {
-            if (material[k + 1].Low - material[k].High > material[gap + 1].Low - material[gap].High)
-                gap = k;
+            SetGap(c, material[0].High, material[1].Low);
         }
-        if (material.Count > 1)
-            SetGap(c, material[gap].High, material[gap + 1].Low);
+        else if (material.Count > 2)
+        {
+            Span<float> ends = stackalloc float[2 * material.Count];
+            for (int k = 0; k < material.Count; k++)
+                (ends[2 * k], ends[2 * k + 1]) = material[k];
+            SetLayers(c, ends, operation);
+        }
     }
 
     /// <summary>The cells within a distance of a rectangle, cut off at the edges of the grid (none when the first is past the last).</summary>
@@ -497,7 +500,6 @@ public sealed partial class Heightmap
             _outside[k] = true;
             _height[k] = (float)Bottom;
             ClearGap(k);
-            _layers?.Set(k, default);
         }
         PiecesOut = true;
         RemoveCrumbs();
@@ -679,17 +681,15 @@ public sealed partial class Heightmap
         if (fraction <= from)
             return default;
         tool = tool.AtLeast(0.71 * Cell);
-        var profile = new ToolProfile(tool);
-        if (move.IsRapid && !profile.IsWire && tool.Diameter > 4 * RapidSideTolerance)
+        if (move.IsRapid && tool.Shape != ToolShape.Wire && tool.Diameter > 4 * RapidSideTolerance)
         {
             // How deep a rapid goes into material is measured with the tool a hair thinner, so a
             // rapid that only grazes a finished wall (rounding in the program) is not a collision.
-            var thinner = new ToolProfile(tool.Thinner(RapidSideTolerance));
-            var probe = CutPath(move, thinner, operation, from, fraction);
-            var full = CutPath(move, profile, operation, from, fraction);
+            var probe = CutPath(move, tool.Thinner(RapidSideTolerance), operation, from, fraction);
+            var full = CutPath(move, tool, operation, from, fraction);
             return new CutResult(probe.Deepest, Math.Max(probe.Shank, full.Shank), Math.Max(probe.Holder, full.Holder));
         }
-        return CutPath(move, profile, operation, from, fraction);
+        return CutPath(move, tool, operation, from, fraction);
     }
 
     /// <summary>What <see cref="Cut"/> would find along these moves of a tool, without taking anything away.</summary>
@@ -749,6 +749,27 @@ public sealed partial class Heightmap
     {
         const float near = 1e-3f;
         bool Reaches(float z) => z >= low - near && z <= high + near;
+        if (Listed(c) is { IsEmpty: false } listed)
+        {
+            Span<Layer> now = listed.Length <= 16 ? stackalloc Layer[listed.Length] : new Layer[listed.Length];
+            bool any = false;
+            for (int k = 0; k < now.Length; k++)
+            {
+                var layer = listed[k];
+                now[k] = layer with
+                {
+                    LowBy = layer.Low > (float)Bottom + near && Reaches(layer.Low) ? operation : layer.LowBy,
+                    HighBy = layer.High < Top - near && Reaches(layer.High) ? operation : layer.HighBy,
+                };
+                any |= now[k] != layer;
+            }
+            if (any)
+            {
+                _layers!.Set(c, now);
+                _cutBy[c] = now[^1].HighBy;
+            }
+            return any;
+        }
         float floor = _floor is null ? (float)Bottom : _floor[c];
         bool empty = _height[c] <= floor + 1e-5f;
         bool top = empty || (_height[c] < Top - near && Reaches(_height[c]));
@@ -761,12 +782,20 @@ public sealed partial class Heightmap
     }
 
     /// <summary>
-    /// Takes the heights <paramref name="low"/>–<paramref name="high"/> out of a column. The
-    /// column keeps at most one gap: where a second one would open, the smaller is left filled.
+    /// Takes the heights <paramref name="low"/>–<paramref name="high"/> out of a column, for a leaning wire. One gap in a column
+    /// is kept beside its height; where a second one opens, the column gets a list of its layers.
     /// Returns how much material was taken.
     /// </summary>
     private double RemoveInterval(int c, float low, float high, byte operation)
     {
+        if (!Listed(c).IsEmpty)
+        {
+            double all = Thickness(c);
+            if (!RemoveLayers(c, low, high, operation, out _, out _))
+                return 0;
+            (_wireBy ??= new byte[_height.Length])[c] = operation;
+            return all - (Listed(c).IsEmpty ? _height[c] - (float)Bottom : Thickness(c));
+        }
         float floor = _floor is null ? (float)Bottom : _floor[c];
         float top = _height[c];
         if (top <= floor + 1e-5f || high <= floor || low >= top || high <= low)
@@ -824,11 +853,33 @@ public sealed partial class Heightmap
             SetGap(c, 0, 0);
         else if (m == 2)
             SetGap(c, after[1], after[2]);
-        else if (after[2] - after[1] >= after[4] - after[3])
-            SetGap(c, after[1], after[2]); // three pieces: the bigger gap stays open
         else
-            SetGap(c, after[3], after[4]);
+            SetLayers(c, after, operation);
         return removed;
+    }
+
+    /// <summary>Gives a column a list of its layers, for more than one gap.</summary>
+    /// <param name="ends">The lower and the upper end of each, from the bottom up.</param>
+    private void SetLayers(int c, ReadOnlySpan<float> ends, byte operation)
+    {
+        int n = ends.Length / 2;
+        Span<Layer> layers = stackalloc Layer[n];
+        for (int k = 0; k < n; k++)
+        {
+            layers[k] = new Layer(ends[2 * k], ends[2 * k + 1], k == 0 && ends[0] <= (float)Bottom ? (byte)0 : operation,
+                k == n - 1 ? _cutBy[c] : operation);
+        }
+        SetFloor(c, (float)Bottom);
+        SetGap(c, 0, 0);
+        (_layers ??= new LayerGrid(Nx, Ny)).Set(c, layers);
+    }
+
+    private double Thickness(int c)
+    {
+        double all = 0;
+        foreach (var layer in Listed(c))
+            all += layer.High - layer.Low;
+        return all;
     }
 
     private void SetFloor(int c, float floor)
@@ -861,18 +912,90 @@ public sealed partial class Heightmap
         _gapHigh![c] = high > low ? high : 0;
     }
 
-    private CutResult CutPath(Move move, in ToolProfile profile, byte operation, double from, double to)
+    /// <summary>
+    /// A move, or a part of it, in the pieces that the whole move is cut in: chords of an arc, steps of a slope. A piece that is not
+    /// finished yet is cut as far as the tool has come, by a hair less than it takes; once the tool is through, the whole piece is cut. So
+    /// the stock after a move is the same to the last bit, in however many parts it was cut.
+    /// </summary>
+    private CutResult CutPath(Move move, ToolDefinition tool, byte operation, double from, double to)
     {
+        var profile = new ToolProfile(tool);
         var result = default(CutResult);
-        var previous = from <= 0 ? move.Start : move.IsArc ? ArcMath.PointAt(move, from) : Vec3.Lerp(move.Start, move.End, from);
-        foreach (var point in Polyline(move, Math.Min(to, 1), from))
+        var a = move.Start;
+        int chords = move.IsArc ? Math.Max(1, ArcMath.SegmentCount(move, 0.002)) : 1;
+        for (int k = 1; k <= chords; k++)
         {
-            result = result.Max(move.Frame is { } frame ? CutTilted(previous, point, frame, profile, operation)
-                : CutSegment(previous, point, profile, operation));
-            previous = point;
+            double start = (double)(k - 1) / chords, end = (double)k / chords;
+            if (start >= to)
+                break;
+            var b = move.IsArc ? ArcMath.PointAt(move, end) : move.End;
+            if (end > from)
+                result = result.Max(CutStraight(a, b, move.Frame, tool, profile, operation, (from - start) * chords, end <= to ? 1 : (to - start) * chords));
+            a = b;
         }
         return result;
     }
+
+    /// <summary>How much thinner and higher a tool is where it is still on its way: more than the rounding of a cut, less than anybody sees, mm.</summary>
+    private const double Hair = 1e-5;
+
+    /// <summary>A straight piece of a move between two parts of it; <paramref name="from"/> and before is cut already.</summary>
+    private CutResult CutStraight(Vec3 a, Vec3 b, PlaneFrame? frame, ToolDefinition tool, in ToolProfile profile, byte operation, double from, double to)
+    {
+        if (frame is null && Math.Min(a.Z, b.Z) >= Top && !profile.IsWire)
+            return default; // above the stock: nothing to touch
+        int steps = StepsOf(a, b, frame, profile);
+        var result = default(CutResult);
+        for (int k = Math.Max(1, (int)(from * steps)); k <= steps; k++)
+        {
+            double start = (double)(k - 1) / steps, end = (double)k / steps;
+            if (start >= to)
+                break;
+            if (end <= from)
+                continue;
+            var (p, q) = (k == 1 ? a : Vec3.Lerp(a, b, start), k == steps ? b : Vec3.Lerp(a, b, end));
+            result = result.Max(end <= to ? CutStep(p, q, frame, profile, operation)
+                : CutPartOfStep(p, q, frame, new ToolProfile(tool.Thinner(Hair)), operation, Math.Max(0, from * steps - k + 1), to * steps - k + 1));
+        }
+        return result;
+    }
+
+    /// <summary>A part of a step: where the tool is. A custom shape cuts it at the height that all of the step is cut at, except straight down.</summary>
+    private CutResult CutPartOfStep(Vec3 a, Vec3 b, PlaneFrame? frame, in ToolProfile thinner, byte operation, double from, double to)
+    {
+        var axis = frame?.Z ?? new Vec3(0, 0, 1);
+        double Height(Vec3 p) => axis.X * (p.X - a.X) + axis.Y * (p.Y - a.Y) + axis.Z * (p.Z - a.Z);
+        double way = Height(b), rise = Math.Abs(way);
+        var (p, q) = (Vec3.Lerp(a, b, from), Vec3.Lerp(a, b, to));
+        if (thinner.Form is null)
+            return CutStep(p + axis * Hair, q + axis * Hair, frame, thinner, operation);
+        if ((b - a - axis * way).Length < 1e-9 && (frame is null || !thinner.Form.CutsUnder))
+            rise *= to - from;
+        else
+            (p, q) = (p + axis * (Math.Min(way, 0) - Height(p)), q + axis * (Math.Min(way, 0) - Height(q)));
+        // What a tool leaves over it has an upper end too: that one is not moved.
+        var up = thinner.Form.CutsUnder ? default : axis * Hair;
+        return CutStep(p + up, q + up, frame, thinner, operation, rise);
+    }
+
+    /// <summary>
+    /// The steps to cut a straight sweep in. One that is level or upright is one step; a slope is cut in steps no more than half a cell high, so
+    /// that the shank and the holder meet what the cutter has left up to there. The usual tools cut each step as it slopes, a custom shape
+    /// cuts it level, at its lower end.
+    /// </summary>
+    private int StepsOf(Vec3 a, Vec3 b, PlaneFrame? frame, in ToolProfile tool)
+    {
+        if (frame is { } tilted)
+            return TiltedSweep.Steps(a, b, tilted, Cell * 0.5, plunges: tool.Form is { CutsUnder: true });
+        double dz = Math.Abs(b.Z - a.Z), dxy = Math.Sqrt((b.X - a.X) * (b.X - a.X) + (b.Y - a.Y) * (b.Y - a.Y));
+        return dxy < 1e-9 || dz < 1e-9 ? 1 : (int)Math.Clamp(Math.Ceiling(dz / (Cell * 0.5)), 1, 20_000);
+    }
+
+    /// <param name="rise">How much higher than the lower end the tool also was, when the two ends do not tell.</param>
+    private CutResult CutStep(Vec3 a, Vec3 b, PlaneFrame? frame, in ToolProfile tool, byte operation, double? rise = null) =>
+        frame is { } tilted ? CutTilted(a, b, tilted, tool, operation, rise)
+        : tool.Form is { CutsUnder: true } ? CutLevelUnder(a.X, a.Y, b.X, b.Y, Math.Min(a.Z, b.Z), rise ?? Math.Abs(b.Z - a.Z), tool, operation)
+        : CutUpright(a, b, tool, operation);
 
     internal static IEnumerable<Vec3> Polyline(Move move, double fraction, double from = 0)
     {
@@ -885,36 +1008,6 @@ public sealed partial class Heightmap
         int n = Math.Max(1, (int)Math.Ceiling(pieces * (fraction - from)));
         for (int k = 1; k <= n; k++)
             yield return ArcMath.PointAt(move, from + (fraction - from) * k / n);
-    }
-
-    /// <summary>
-    /// A straight sweep. Level pieces are exact: every cell within the tool radius of the line
-    /// in XY drops to the tool's lower surface there. A sloped segment is cut as level steps
-    /// no more than half a cell high, each at its lower end.
-    /// </summary>
-    private CutResult CutSegment(Vec3 a, Vec3 b, in ToolProfile tool, byte operation)
-    {
-        double dz = Math.Abs(b.Z - a.Z);
-        double dxy = Math.Sqrt((b.X - a.X) * (b.X - a.X) + (b.Y - a.Y) * (b.Y - a.Y));
-        if (Math.Min(a.Z, b.Z) >= Top && !tool.IsWire)
-            return default; // above the stock: nothing to touch
-        bool under = tool.Form is { CutsUnder: true };
-        if (dxy < 1e-9 && under)
-            return CutLevelUnder(a.X, a.Y, b.X, b.Y, Math.Min(a.Z, b.Z), dz, tool, operation);
-        if (dxy < 1e-9 || dz < 1e-9)
-            return under ? CutLevelUnder(a.X, a.Y, b.X, b.Y, Math.Min(a.Z, b.Z), 0, tool, operation) : CutLevel(a.X, a.Y, b.X, b.Y, Math.Min(a.Z, b.Z), tool, operation);
-
-        int steps = (int)Math.Clamp(Math.Ceiling(dz / (Cell * 0.5)), 1, 20_000);
-        var result = default(CutResult);
-        var from = a;
-        for (int k = 1; k <= steps; k++)
-        {
-            var to = Vec3.Lerp(a, b, (double)k / steps);
-            result = result.Max(under ? CutLevelUnder(from.X, from.Y, to.X, to.Y, Math.Min(from.Z, to.Z), dz / steps, tool, operation)
-                : CutLevel(from.X, from.Y, to.X, to.Y, Math.Min(from.Z, to.Z), tool, operation));
-            from = to;
-        }
-        return result;
     }
 
     /// <summary>How far material stands above the lower face of a cylinder about the axis of a tool, along a move; nothing is taken away.</summary>
@@ -971,8 +1064,10 @@ public sealed partial class Heightmap
         return highest;
     }
 
-    private CutResult CutLevel(double ax, double ay, double bx, double by, double z, in ToolProfile tool, byte operation)
+    /// <summary>A step of an upright tool that cuts from above. The shank and the holder are taken level, at its lower end.</summary>
+    private CutResult CutUpright(Vec3 a, Vec3 b, in ToolProfile tool, byte operation)
     {
+        double ax = a.X, ay = a.Y, bx = b.X, by = b.Y, z = Math.Min(a.Z, b.Z);
         if (z >= Top && !tool.IsWire)
             return default;
         // The holder first, against the material as it is before this cut.
@@ -1001,6 +1096,7 @@ public sealed partial class Heightmap
         // below that is skipped before any arithmetic: most cells of a finishing or second pass.
         float floor = tool.IsWire ? (float)Bottom : Math.Max((float)z, (float)Bottom);
         bool flat = tool.IsFlat;
+        double length = Math.Sqrt(len2), slope = length < 1e-9 || tool.IsWire || tool.Form is not null ? 0 : (b.Z - a.Z) / length;
         var xs = CellXs;
         for (int j = j0; j <= j1; j++)
         {
@@ -1029,7 +1125,16 @@ public sealed partial class Heightmap
                     last = i;
                     continue;
                 }
-                float h = flat ? floor : Math.Max((float)(z + tool.HeightAt(Math.Sqrt(d2))), (float)Bottom);
+                float h;
+                if (slope != 0)
+                {
+                    double beside = px * uy - py * ux;
+                    h = Math.Max((float)(a.Z + tool.LowestAt((px * ux + py * uy) / length, beside * beside * inverse, length, slope)), (float)Bottom);
+                }
+                else
+                {
+                    h = flat ? floor : Math.Max((float)(z + tool.HeightAt(Math.Sqrt(d2))), (float)Bottom);
+                }
                 if (h >= _height[c])
                     continue;
                 if (!Listed(c).IsEmpty)

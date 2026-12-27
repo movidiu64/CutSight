@@ -109,7 +109,7 @@ public sealed class TurnedSimulation
             return default;
         }
         double radial = 0, axial = 0;
-        foreach (var part in TurnedStock.CuttersOf(tool).SelectMany(shape => move.Turning is { IsThread: true } ? Stamps(index, shape, from, to) : Sweeps(move, shape, from, to)))
+        foreach (var part in TurnedStock.CuttersOf(tool).SelectMany(shape => move.Turning is { IsThread: true } ? Stamps(index, shape, from, to) : Chords(move, shape, from, to)))
         {
             var cut = Current.Cut(part, index, tool.Turning is null);
             (radial, axial) = (Math.Max(radial, cut.Radial), axial + cut.Axial);
@@ -129,6 +129,26 @@ public sealed class TurnedSimulation
         {
             var at = move.Start + (move.End - move.Start) * Math.Clamp(move.Turning.WayAfter(k - before) / way, 0, 1);
             yield return TurnedStock.Sweep(shape, at, at);
+        }
+    }
+
+    /// <summary>
+    /// The sweeps to cut a part of a move with. An arc is cut in the chords of the whole move, and one that the tool gets through is cut whole:
+    /// the part comes out the same in however many parts the move was cut.
+    /// </summary>
+    private static IEnumerable<IReadOnlyList<TurnPoint>> Chords(Move move, IReadOnlyList<TurnPoint> shape, double from, double to)
+    {
+        int chords = move.IsArc ? Math.Max(1, ArcMath.Tessellate(move).Count - 1) : 1;
+        var a = move.Start;
+        for (int k = 1; k <= chords; k++)
+        {
+            double start = (double)(k - 1) / chords, end = (double)k / chords;
+            if (start >= to)
+                yield break;
+            var b = ToolpathTimeline.PointAt(move, end);
+            if (end > from)
+                yield return end <= to ? TurnedStock.Sweep(shape, a, b) : TurnedStock.Sweep(shape, Vec3.Lerp(a, b, Math.Max(0, (from - start) * chords)), Vec3.Lerp(a, b, (to - start) * chords));
+            a = b;
         }
     }
 

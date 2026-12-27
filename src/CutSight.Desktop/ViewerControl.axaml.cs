@@ -1778,6 +1778,7 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
         if (SpeedText is null)
             return; // during InitializeComponent
         _speed = SnapSpeed(Math.Pow(10, e.NewValue));
+        StartPace(); // what the speed before could show says little about this one
         SpeedText.Text = FormatSpeed(_speed);
         if (!_initializing && !_settingSpeed)
         {

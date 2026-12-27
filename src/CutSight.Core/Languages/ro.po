@@ -4151,6 +4151,12 @@ msgstr "niciun dispozitiv ales (Pregătire)"
 msgid "the fixture could not be used: see Messages"
 msgstr "dispozitivul nu a putut fi folosit: vezi Mesaje"
 
+msgid "no contact of the wire as it is drawn, upright: how it leans is not known without the heights of the faces (TP, TN)"
+msgstr "firul nu atinge nimic așa cum e desenat, drept: cum se înclină nu se știe fără înălțimile fețelor (TP, TN)"
+
+msgid "no contact, but the wire passes only {0:0.0##} {1} from the fixture on line {2}"
+msgstr "fără contact, dar firul trece la numai {0:0.0##} {1} de dispozitiv pe linia {2}"
+
 msgid "no contact of the wire; its two heads are not checked, their size is not known"
 msgstr "firul nu atinge; cele două capete nu se verifică, mărimea lor nu se cunoaște"
 
@@ -7328,6 +7334,12 @@ msgstr "Semifabricatul intră {0:0.##} mm în prindere: unul dintre ele are măr
 msgid "The stock stands {0:0.##} mm in the table: the height of the table (Z after C TABLE in the CUTSIGHT AXES comment) or of the stock is wrong."
 msgstr "Semifabricatul intră cu {0:0.##} mm în masă: înălțimea mesei (Z după C TABLE în comentariul CUTSIGHT AXES) sau a semifabricatului este greșită."
 
+msgid "{0} more {1:line|lines} with a contact, the last one is line {2}."
+msgstr "Încă {0} {1:linie|linii|de linii} cu contact, ultima este linia {2}."
+
+msgid "The wire touches the fixture."
+msgstr "Firul atinge dispozitivul."
+
 msgid "T{0}: the cutter touches the fixture."
 msgstr "T{0}: tăișul sculei atinge dispozitivul."
 
@@ -7336,6 +7348,9 @@ msgstr "T{0}: coada sculei atinge dispozitivul."
 
 msgid "T{0}: the holder touches the fixture."
 msgstr "T{0}: suportul sculei atinge dispozitivul."
+
+msgid "The wire passes only {0:0.0#} mm from the fixture."
+msgstr "Firul trece la numai {0:0.0#} mm de dispozitiv."
 
 msgid "T{0}: the cutter passes only {1:0.0#} mm from the fixture."
 msgstr "T{0}: tăișul sculei trece la numai {1:0.0#} mm de dispozitiv."

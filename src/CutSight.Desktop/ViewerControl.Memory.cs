@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Globalization;
+using System.Runtime.InteropServices;
 
 namespace CutSight.Desktop;
 
@@ -62,10 +63,28 @@ public partial class ViewerControl
         _tidying.Start();
     }
 
+    /// <summary>On Linux the C library keeps what others have freed, above all the graphics driver the surface of the stock. Windows does not.</summary>
+    private static void TrimHeap()
+    {
+        try
+        {
+            malloc_trim(0);
+        }
+        catch (Exception e) when (e is EntryPointNotFoundException or DllNotFoundException)
+        {
+            // Another C library than the usual one: then it keeps it.
+        }
+    }
+
+    [DllImport("libc")]
+    private static extern int malloc_trim(nint pad);
+
     private static void GiveBack()
     {
         long before = Environment.WorkingSet, start = Stopwatch.GetTimestamp();
         GC.Collect(GC.MaxGeneration, GCCollectionMode.Aggressive, blocking: true, compacting: true);
+        if (OperatingSystem.IsLinux())
+            TrimHeap();
         double took = Stopwatch.GetElapsedTime(start).TotalMilliseconds;
         Log.Write(string.Create(CultureInfo.InvariantCulture, $"Memory given back in {took:0} ms: from {Log.Megabytes(before)} to {Log.Megabytes(Environment.WorkingSet)}"));
     }

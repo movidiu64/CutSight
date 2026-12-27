@@ -7,7 +7,7 @@ description: See what CutSight makes of an NC program without the viewer - contr
 
 ```bash
 dotnet run tools/inspect.cs -- program.nc --check                  # summary, messages, Analyze
-dotnet run tools/inspect.cs -- program.nc --stock                  # also cuts the stock: rapids, shanks, holders in the material
+dotnet run tools/inspect.cs -- program.nc --stock                  # also cuts the stock and looks at the fixture: what runs into what
 dotnet run tools/inspect.cs -- program.nc --moves 40-55            # the moves of those lines (tool centre)
 dotnet run tools/inspect.cs -- program.nc --moves 40-55 --programmed   # before compensation
 dotnet run tools/inspect.cs -- program.nc --csv moves.csv --json moves.json   # all moves, arcs as arcs

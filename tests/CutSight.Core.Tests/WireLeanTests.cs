@@ -54,6 +54,59 @@ public class WireLeanTests
     }
 
     [Theory]
+    [InlineData(51)]
+    [InlineData(52)]
+    public void Two_leaning_kerfs_through_one_column_both_stay_open(int side)
+    {
+        // Two cuts along X, 2 mm apart, each 30·tan 8° = 4.2 mm over from the top of the part to its bottom.
+        int way = side == 51 ? -1 : 1;
+        double slope = way * Math.Tan(8 * Math.PI / 180);
+        string[] cuts =
+        [
+            "(CUTSIGHT CONTROL sodick-wire)", "(CUTSIGHT WIRE D0.25 G0)", "H000 = +000000.000000;", "TP 30.;", "TN 0.;", "G92 X0 Y0;",
+            $"G{side} A0.;", "G01 X5.;", "A8.;", "G01 X55.;", "G50 A0.;", "G01 X58.;", $"Y{-way * 9}.;", "X5.;", $"Y{-way * 2}.;",
+            $"G{side} A8.;", "G01 X55.;", "G50 A0.;", "G01 X58.;", "M02;",
+        ];
+        var path = Interpreter.Run(string.Join("\n", cuts), new InterpreterOptions { Dialect = ControlCatalog.All[ControlCatalog.Auto].Dialect });
+        var stock = new StockBox(new Vec3(0, -12, 0), new Vec3(60, 12, 30));
+        foreach (int cells in new[] { 200, 600 })
+        {
+            var simulation = new MaterialSimulation(path, stock, cells);
+            simulation.AdvanceTo(path.Moves.Count - 1, 1);
+            var map = simulation.Current;
+            int both = 0;
+            for (int j = 0; j < map.Ny; j++)
+            {
+                int i = map.CellAt(30, 0)!.Value.I;
+                double y = map.CellY(j), first = 30 - y / slope, second = 30 - (y + way * 2) / slope;
+                // The wire lies at an angle to the column: its kerf is that much higher than wide.
+                foreach (double at in new[] { first, second })
+                {
+                    if (at is > 1 and < 29)
+                        Assert.False(map.SolidAt(i, j, at), $"Y{y:0.###} is not open at Z{at:0.###}, {cells} cells");
+                }
+                if (first is > 1 and < 29 && second is > 1 and < 29)
+                {
+                    both++;
+                    Assert.True(map.SolidAt(i, j, (first + second) / 2));
+                    Assert.True(map.SolidAt(i, j, 0.01) && map.SolidAt(i, j, 29.99));
+                    Assert.Equal(3, map.LayersOf(i, j, out _, out var layers));
+                    Assert.Equal(0.25 / Math.Abs(slope), layers[1].Low - layers[0].High, 0.01);
+                }
+            }
+            Assert.True(both > 5);
+            // The same stock when it is played in steps, and when it goes back to a state that was kept.
+            var played = new MaterialSimulation(path, stock, cells);
+            for (int k = 0; k < path.Moves.Count; k++)
+                played.AdvanceTo(k, 1);
+            played.AdvanceTo(2, 1);
+            played.AdvanceTo(path.Moves.Count - 1, 1);
+            for (int j = 0; j < map.Ny; j++)
+                Assert.True(map.Solid(map.Nx / 2, j, new Layer[2]).SequenceEqual(played.Current.Solid(map.Nx / 2, j, new Layer[2])));
+        }
+    }
+
+    [Theory]
     [InlineData("")]
     [InlineData("A3.;")]
     public void A_wall_has_the_colour_of_the_last_pass_along_it(string taper)
