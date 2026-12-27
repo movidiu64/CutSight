@@ -153,9 +153,9 @@ public sealed partial class Heightmap
             }
             // The holder first, against the material as it is before this cut.
             double holder = 0;
-            foreach (var (radius, bottom) in tool.Holder)
+            foreach (var (radius, bottom) in OnlyCuts ? [] : tool.Holder)
                 holder = Math.Max(holder, Meets(TiltedSweep.Cylinder(from, to, frame, radius, bottom)));
-            double shank = tool.ShankRadius > tool.Radius + 1e-6 ? Meets(TiltedSweep.Cylinder(from, to, frame, tool.ShankRadius, tool.FluteLength)) : 0;
+            double shank = !OnlyCuts && tool.ShankRadius > tool.Radius + 1e-6 ? Meets(TiltedSweep.Cylinder(from, to, frame, tool.ShankRadius, tool.FluteLength)) : 0;
             var cut = Remove(TiltedSweep.Cutter(from, to, frame, tool), tool.FluteLength, operation);
             result = result.Max(cut with { Holder = holder, Shank = Math.Max(cut.Shank, shank) });
             from = to;

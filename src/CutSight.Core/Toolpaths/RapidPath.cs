@@ -30,6 +30,17 @@ public static class RapidPath
         dialect.LinuxCnc || dialect.HeidenhainCycles || dialect.PhilipsCycles ? RapidShape.Straight : RapidShape.NotKnown;
 
     /// <summary>
+    /// What a machine does with the programs of a control. The machine wins, but for one with another control: where the manual of the
+    /// program's control has a straight line, a Haas that is chosen in Machines does not put corners in it.
+    /// </summary>
+    public static RapidShape Of(Dialect dialect, Machines.MachineProfile? machine)
+    {
+        var own = Of(dialect);
+        bool isOther = own == RapidShape.Straight && machine?.Control is { } control && ControlCatalog.All.TryGetValue(control, out var its) && Of(its.Dialect) != own;
+        return isOther ? own : machine?.Rapids ?? own;
+    }
+
+    /// <summary>
     /// The places a rapid goes through after its start, the last one its end, each with the time it is there in minutes;
     /// null when it is a straight line (one axis, or axes that arrive together).
     /// </summary>

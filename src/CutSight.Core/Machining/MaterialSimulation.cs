@@ -49,7 +49,7 @@ public sealed class MaterialSimulation
         MaterialSimulation? previous = null)
     {
         _toolpath = toolpath;
-        Current = new Heightmap(stock, maxCellsPerSide);
+        Current = new Heightmap(stock, maxCellsPerSide) { OnlyCuts = true };
         _operation = OperationOfMoves(toolpath);
         // As many saved states as fit the memory (a 2000 × 2000 grid takes 20 MB a state).
         _maxSaved = (int)Math.Clamp(SavedBytes / Math.Max(1, Current.Bytes), 2, Checkpoints);

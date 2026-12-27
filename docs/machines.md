@@ -11,6 +11,7 @@ machine in a program. A new template needs a page of the maker, noted here and i
 A rapid (G0) with more than one axis is not a straight line on every machine. The Haas templates run each axis at its own
 speed, as the operator's manuals say (mill: G00, p. 322; lathe: G00, p. 321), so their rapids are drawn with corners; with Setting 335 on a straight
 line, choose that in the card. For the others nothing is given: the rapids are drawn straight and checked both ways. The
+control counts too: Heidenhain and LinuxCNC run a rapid in a straight line, so a Haas that is chosen while such a program is open puts no corners in it. The
 corners depend on the rapid of X / Y and of Z; without them the same speed is assumed, with a message. Acceleration is
 left out.
 

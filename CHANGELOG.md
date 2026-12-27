@@ -33,6 +33,8 @@ a new major version may need changes on your side, minor versions add features, 
 ### Fixed
 - Analyze no longer says of a Klartext program that subprograms with M99 (a cycle call there) or numbered comments after the end are never run.
 - With a leaning tool, looking whether a rapid hits when each axis runs at its own speed could take material away that was still there.
+- **No more long stops while a program with many short moves plays**, such as one where the tool leans round a dome. Where the stock cannot be cut as fast as the speed asks for, the program runs a little slower instead.
+- A Heidenhain, Philips or LinuxCNC program goes straight at rapid when a Haas is chosen in Machines too. It was drawn with the corners of a Haas, and could tell a rapid through the material that is none.
 - A line that a loop runs many times is marked in the view by its path, no longer by a cloud of points.
 - **Setup keeps everything that was changed before Apply.** With "Write it in the program" off, a stock, a fixture or a work offset that the program has in its own `CUTSIGHT` comment went back to the old value, because the comment wins. Apply now changes the comment then, and the box says so. The same for a tool.
 

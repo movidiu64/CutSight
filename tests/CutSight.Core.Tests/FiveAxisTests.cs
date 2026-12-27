@@ -393,4 +393,30 @@ public class FiveAxisTests
         Assert.All(run.Struck, t => Assert.Equal(1, mesh.Pieces[t]));
         Assert.NotEmpty(run.Struck);
     }
+
+    /// <summary>The simulation that plays does not look what the shank and the holder meet; what it cuts is the same to the last bit.</summary>
+    [Theory]
+    [InlineData("mill-5axis-table-haas.nc")]
+    [InlineData("mill-5axis-table-fanuc.nc")]
+    [InlineData("mill-5axis-head-heidenhain.nc")]
+    public void Playing_cuts_the_same_as_the_run_that_checks(string sample)
+    {
+        var (dialect, machine) = ControlCatalog.All[ControlCatalog.Auto];
+        var path = Interpreter.Run(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "samples", sample)), new InterpreterOptions { Dialect = dialect, Machine = machine });
+        var stock = StockBox.Automatic(path, false)!;
+        var whole = MaterialSimulation.Run(path, stock, 200).Result;
+        var played = new MaterialSimulation(path, stock, 200);
+        for (int i = 0; i < path.Moves.Count; i += 7)
+            played.AdvanceTo(i, 1);
+        played.AdvanceTo(path.Moves.Count, 1);
+        for (int j = 0; j < whole.Ny; j++)
+        {
+            for (int i = 0; i < whole.Nx; i++)
+            {
+                Assert.Equal(whole.LayersOf(i, j, out var one, out var all), played.Current.LayersOf(i, j, out var other, out var others));
+                Assert.Equal(one, other);
+                Assert.True(all.SequenceEqual(others));
+            }
+        }
+    }
 }

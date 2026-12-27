@@ -205,6 +205,12 @@ public sealed partial class Heightmap
 
     public Heightmap Clone() => new(this);
 
+    /// <summary>
+    /// Only the material counts, not what the shank and the holder meet: for a program that plays, where nobody asks, and where these
+    /// looks take as long as the cut. What is left of the stock is the same.
+    /// </summary>
+    internal bool OnlyCuts { get; init; }
+
     /// <summary>About how much memory the grid takes (heights, marks, the outline of a round or mesh stock).</summary>
     public long Bytes => (long)Nx * Ny * (sizeof(float) + sizeof(byte) + (_outside is null ? 0 : sizeof(bool))
         + (_floor is null ? 0 : sizeof(float)) + (_gapLow is null ? 0 : 2 * sizeof(float)) + (_kerf is null ? 0 : sizeof(bool)) + (_wireBy is null ? 0 : sizeof(byte))
@@ -951,12 +957,12 @@ public sealed partial class Heightmap
             return default;
         // The holder first, against the material as it is before this cut.
         double holder = 0;
-        foreach (var (radius, bottom) in tool.Holder)
+        foreach (var (radius, bottom) in OnlyCuts ? [] : tool.Holder)
             holder = Math.Max(holder, Above(ax, ay, bx, by, radius, z + bottom));
         double shankLevel = z + tool.FluteLength;
         double r = tool.Radius;
-        double shank = tool.ShankRadius > r + 1e-6 ? Above(ax, ay, bx, by, tool.ShankRadius, shankLevel) : 0;
-        foreach (var (radius, bottom) in tool.Shank)
+        double shank = !OnlyCuts && tool.ShankRadius > r + 1e-6 ? Above(ax, ay, bx, by, tool.ShankRadius, shankLevel) : 0;
+        foreach (var (radius, bottom) in OnlyCuts ? [] : tool.Shank)
             shank = Math.Max(shank, Above(ax, ay, bx, by, radius, z + bottom));
         double shank2 = (tool.ShankRadius + 1e-6) * (tool.ShankRadius + 1e-6);
         int i0 = Math.Max(0, (int)Math.Floor((Math.Min(ax, bx) - r - Stock.Min.X) / Cell));

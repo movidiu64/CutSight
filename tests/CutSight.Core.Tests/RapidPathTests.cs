@@ -90,6 +90,12 @@ public class RapidPathTests
         Assert.Equal(RapidShape.Straight, Run("G0 X1", dialect: Dialect.HeidenhainIso).Rapids);
         Assert.Equal(RapidShape.Straight, Run("G0 X1", dialect: Dialect.LinuxCncNgc).Rapids);
         Assert.Equal(RapidShape.EachAxis, Run("G0 X1", RapidShape.EachAxis, dialect: Dialect.LinuxCncNgc).Rapids);
+        // A Haas that is chosen in Machines says nothing about how a Heidenhain runs its rapids: straight (TNC 640 ISO 9/2016, p. 257).
+        var haas = MachineTemplates.All.First(m => m.Name == "Haas VF-2");
+        RapidShape On(Dialect dialect) => Interpreter.Run("G0 X1", new InterpreterOptions { MillingMachine = haas, Dialect = dialect }).Rapids;
+        Assert.Equal(RapidShape.Straight, On(Dialect.HeidenhainIso));
+        Assert.Equal(RapidShape.EachAxis, On(Dialect.Haas));
+        Assert.Equal(RapidShape.EachAxis, On(Dialect.Generic));
         // The Haas manual: "Generally, rapid motion will not be in a single straight line."
         Assert.All(MachineTemplates.All, m => Assert.Equal(m.Control is "haas" or "haas-lathe" ? RapidShape.EachAxis : null, m.Rapids));
     }

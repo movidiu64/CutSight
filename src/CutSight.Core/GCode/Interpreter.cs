@@ -870,7 +870,7 @@ public sealed partial class Interpreter
         var machine = state.IsWire ? _options.WireEdmMachine : _dialect.Turning ? _options.TurningMachine : _options.MillingMachine;
         double rapid = machine?.Rapid ?? _options.RapidFeedRate;
         var rapidSpeeds = new Vec3(rapid, rapid, machine?.RapidZ ?? rapid);
-        var rapids = state.IsWire ? RapidShape.Straight : machine?.Rapids ?? RapidPath.Of(_dialect);
+        var rapids = state.IsWire ? RapidShape.Straight : RapidPath.Of(_dialect, machine);
         if (rapids == RapidShape.EachAxis && rapid > 0)
             toolCentre = BendRapids(toolCentre, state, machine!, rapidSpeeds);
         var taperPath = state.Wire is { TableToProgram: double tpz, TableToNext: double tnz }
