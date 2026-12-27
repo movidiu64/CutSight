@@ -4368,6 +4368,9 @@ msgstr "un strung nu are astfel de axe"
 msgid "it says how a mill with five axes is built: A or B, and C, each as TABLE or HEAD, with a point of its axis in the coordinates of G54, e.g. AXES A TABLE Y0 Z-50 FROM -30 TO 120 C TABLE X0 Y0 Z-80 D400; a table C lies on the one that tilts, a head C carries the one that tilts"
 msgstr "spune cum este construită o freză în 5 axe: A sau B, și C, fiecare ca TABLE (masă) sau HEAD (cap), cu un punct al axei ei în coordonatele lui G54, de exemplu AXES A TABLE Y0 Z-50 FROM -30 TO 120 C TABLE X0 Y0 Z-80 D400; o masă C stă pe cea care înclină, un cap C o poartă pe cea care înclină"
 
+msgid "From the {0} comment: {1}."
+msgstr "Din comentariul {0}: {1}."
+
 msgid "it only says that there is none: FIXTURE NONE. What there is has CHUCK and TAILSTOCK"
 msgstr "spune doar că nu este niciunul: FIXTURE NONE. Pentru ce există sunt CHUCK și TAILSTOCK"
 
@@ -4494,9 +4497,6 @@ msgstr "{0} la X{1:0.###} Y{2:0.###} Z{3:0.###} mm"
 msgid "{0} comment: {1} is given more than once; the last one counts."
 msgstr "Comentariu {0}: {1} apare de mai multe ori; se ia ultimul."
 
-msgid "From the {0} comment: {1}."
-msgstr "Din comentariul {0}: {1}."
-
 msgid "{0} comment \"{1}\" is not read: {2}."
 msgstr "Comentariul {0} „{1}” nu se citește: {2}."
 
@@ -4551,11 +4551,14 @@ msgstr "Explică linia"
 msgid "new {0}"
 msgstr "nou {0}"
 
-msgid "Close (Ctrl+W)"
-msgstr "Închide (Ctrl+W)"
+msgid "Open programs"
+msgstr "Programe deschise"
 
 msgid "Not saved yet"
 msgstr "Nesalvat încă"
+
+msgid "Close (Ctrl+W)"
+msgstr "Închide (Ctrl+W)"
 
 # ---- ProgramText.Tips.cs
 
@@ -4575,6 +4578,15 @@ msgstr "În linia aceasta nu este niciun cod G sau M; rămâne valabil ce s-a da
 
 msgid "New program (Ctrl+N)"
 msgstr "Program nou (Ctrl+N)"
+
+msgid "All the programs that are open"
+msgstr "Toate programele deschise"
+
+msgid "The tabs further right (or the wheel over the tabs)"
+msgstr "Filele din dreapta (sau rotița mouse-ului peste file)"
+
+msgid "The tabs further left (or the wheel over the tabs)"
+msgstr "Filele din stânga (sau rotița mouse-ului peste file)"
 
 msgid "Open… (Ctrl+O)"
 msgstr "Deschide… (Ctrl+O)"

@@ -69,6 +69,7 @@ internal sealed partial class ProgramText : UserControl
         SetUpFind();
         SetUpTips();
         SetUpMenus();
+        SetUpTabs();
         Core.Languages.Language.Changed += ShowTexts;
         Show(NewTab());
         ShowSettings();

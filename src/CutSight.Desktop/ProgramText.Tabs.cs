@@ -174,7 +174,70 @@ internal sealed partial class ProgramText
         foreach (var tab in _tabs)
             Heads.Children.Add(Head(tab));
         if (Heads.Children.Count > 0 && _tabs.IndexOf(Tab) is >= 0 and var at)
-            Dispatcher.UIThread.Post(() => (Heads.Children.ElementAtOrDefault(at))?.BringIntoView(), DispatcherPriority.Loaded);
+            Dispatcher.UIThread.Post(() => ShowHead(at), DispatcherPriority.Loaded);
+    }
+
+    /// <summary>The head of a tab, with a bit of the next one on each side: a click there goes on.</summary>
+    private void ShowHead(int at)
+    {
+        if (Heads.Children.ElementAtOrDefault(at) is not { } head)
+            return;
+        const double beside = 36;
+        double left = head.Bounds.Left - beside, right = head.Bounds.Right + beside, x = TabScroll.Offset.X, room = TabScroll.Viewport.Width;
+        ScrollHeads(left < x || right - left > room ? left : right > x + room ? right - room : x);
+    }
+
+    private void ScrollHeads(double x) => TabScroll.Offset = new Vector(Math.Clamp(x, 0, Math.Max(TabScroll.Extent.Width - TabScroll.Viewport.Width, 0)), 0);
+
+    /// <summary>More tabs than there is room for: the arrows, the wheel and the list go to all of them.</summary>
+    private void SetUpTabs()
+    {
+        TabsLeftButton.Click += (_, _) => ScrollHeads(TabScroll.Offset.X - Step());
+        TabsRightButton.Click += (_, _) => ScrollHeads(TabScroll.Offset.X + Step());
+        TabRow.AddHandler(PointerWheelChangedEvent, (_, e) =>
+        {
+            ScrollHeads(TabScroll.Offset.X - (e.Delta.Y != 0 ? e.Delta.Y : e.Delta.X) * 60);
+            e.Handled = true;
+        }, RoutingStrategies.Tunnel);
+        TabScroll.ScrollChanged += (_, _) => ShowTabButtons();
+        TabRow.SizeChanged += (_, _) => ShowTabButtons();
+
+        var list = new MenuFlyout { Placement = PlacementMode.BottomEdgeAlignedRight, FlyoutPresenterTheme = PageParts.Style("BarMenuStyle"), OverlayDismissEventPassThrough = true };
+        list.Opening += (_, _) => FillTabList(list);
+        FillTabList(list); // an empty one would not open
+        TabListButton.Flyout = list;
+        BarMenu.CloseByButton(TabListButton, () => list.IsOpen);
+
+        double Step() => Math.Max(TabScroll.Viewport.Width * 0.7, 60);
+    }
+
+    private void ShowTabButtons()
+    {
+        // Against the room without the buttons: else they would come and go by themselves.
+        bool more = TabScroll.Extent.Width > TabRow.Bounds.Width - NewTabButton.Bounds.Width - NewTabButton.Margin.Left - NewTabButton.Margin.Right + 0.5;
+        TabsLeftButton.IsVisible = TabsRightButton.IsVisible = TabListButton.IsVisible = more;
+        TabsLeftButton.IsEnabled = TabScroll.Offset.X > 0.5;
+        TabsRightButton.IsEnabled = TabScroll.Offset.X < TabScroll.Extent.Width - TabScroll.Viewport.Width - 0.5;
+    }
+
+    private void FillTabList(MenuFlyout list)
+    {
+        list.Items.Clear();
+        list.Items.Add(new MenuItem { Theme = PageParts.Style("BarMenuHeader"), Header = T("Open programs") });
+        foreach (var tab in _tabs)
+        {
+            var item = new MenuItem
+            {
+                Theme = PageParts.Style("BarMenuItem"), Header = new TextBlock { Text = tab.Unsaved ? "* " + tab.Name : tab.Name }, // a name may have a _
+                ToggleType = MenuItemToggleType.CheckBox, IsChecked = tab == Tab, [ToolTip.TipProperty] = tab.Path ?? T("Not saved yet"),
+            };
+            item.Click += (_, _) =>
+            {
+                Select(tab);
+                FocusText();
+            };
+            list.Items.Add(item);
+        }
     }
 
     private Border Head(CodeTab tab)

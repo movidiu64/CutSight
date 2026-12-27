@@ -132,9 +132,16 @@
             <LayoutTransformControl DockPanel.Dock="Top" LayoutTransform="{DynamicResource InterfaceScale}">
                 <StackPanel>
                     <!-- The programs that are open. -->
-                    <DockPanel Background="{DynamicResource CodeHead}" Height="33">
+                    <DockPanel x:Name="TabRow" Background="{DynamicResource CodeHead}" Height="33">
                         <Button x:Name="NewTabButton" DockPanel.Dock="Right" Theme="{StaticResource CodeButton}" local:BarMenu.Icon="{StaticResource IconPlus}" Margin="2,3,6,0"
                                 ToolTip.Tip="{l:T 'New program (Ctrl+N)'}" Click="New_Click" />
+                        <!-- Only while the tabs have no room beside each other. -->
+                        <Button x:Name="TabListButton" DockPanel.Dock="Right" Theme="{StaticResource CodeButton}" Width="24" local:BarMenu.Icon="{StaticResource IconDown}" Margin="0,3,0,0"
+                                IsVisible="False" ToolTip.Tip="{l:T 'All the programs that are open'}" />
+                        <Button x:Name="TabsRightButton" DockPanel.Dock="Right" Theme="{StaticResource CodeButton}" Width="24" local:BarMenu.Icon="{StaticResource IconRight}" Margin="0,3,0,0"
+                                IsVisible="False" ToolTip.Tip="{l:T 'The tabs further right (or the wheel over the tabs)'}" />
+                        <Button x:Name="TabsLeftButton" DockPanel.Dock="Left" Theme="{StaticResource CodeButton}" Width="24" local:BarMenu.Icon="{StaticResource IconLeft}" Margin="3,3,0,0"
+                                IsVisible="False" ToolTip.Tip="{l:T 'The tabs further left (or the wheel over the tabs)'}" />
                         <ScrollViewer x:Name="TabScroll" HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Disabled">
                             <StackPanel x:Name="Heads" Orientation="Horizontal" Margin="4,4,0,0" Spacing="2" />
                         </ScrollViewer>
