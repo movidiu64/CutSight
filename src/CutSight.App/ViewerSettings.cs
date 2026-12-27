@@ -133,6 +133,9 @@ internal sealed class ViewerSettings
     /// <summary>In its own window: kept in front of all other windows.</summary>
     public bool AlwaysOnTop { get; set; }
 
+    /// <summary>The same for the new window while it has its own text beside the view: then it is where the work is done, not something beside it.</summary>
+    public bool TextOnTop { get; set; }
+
     /// <summary>The control chosen for a file (its full path, upper case) when it is not found from the program.</summary>
     public Dictionary<string, string>? ControlByFile { get; set; }
 

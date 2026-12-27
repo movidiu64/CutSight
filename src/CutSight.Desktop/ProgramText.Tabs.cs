@@ -180,7 +180,7 @@ internal sealed partial class ProgramText
     private Border Head(CodeTab tab)
     {
         bool front = tab == Tab;
-        var name = new TextBlock { Text = tab.Name, FontSize = 12.5, VerticalAlignment = VerticalAlignment.Center, MaxWidth = 190, TextTrimming = TextTrimming.CharacterEllipsis, Foreground = PageParts.Brush(front ? "#FFFFFF" : "#AEB7C4") };
+        var name = Painted(new TextBlock { Text = tab.Name, FontSize = 12.5, VerticalAlignment = VerticalAlignment.Center, MaxWidth = 190, TextTrimming = TextTrimming.CharacterEllipsis }, TextBlock.ForegroundProperty, front ? "CodeInk" : "CodeTabInk");
         var close = new Button { Theme = (Avalonia.Styling.ControlTheme)Resources["CodeButton"]!, Width = 20, Height = 20, Opacity = front ? 0.8 : 0.5, [ToolTip.TipProperty] = T("Close (Ctrl+W)") };
         BarMenu.SetIcon(close, PageParts.Resource<Geometry>("IconClose"));
         close.RenderTransform = new ScaleTransform(0.8, 0.8);
@@ -190,11 +190,13 @@ internal sealed partial class ProgramText
             row.Children.Add(new Avalonia.Controls.Shapes.Ellipse { Width = 7, Height = 7, Fill = PageParts.Brush("#FFA033"), VerticalAlignment = VerticalAlignment.Center });
         row.Children.Add(name);
         row.Children.Add(close);
-        var head = new Border
+        var head = Painted(new Border
         {
-            Background = PageParts.Brush(front ? "#1E222A" : "#181C23"), CornerRadius = new CornerRadius(7, 7, 0, 0), Padding = new Thickness(10, 3, 4, 3), Cursor = Cursors.Hand, Child = row,
-            BorderBrush = front ? PageParts.Brush("#4FC3F7") : Brushes.Transparent, BorderThickness = new Thickness(0, 2, 0, 0), [ToolTip.TipProperty] = tab.Path ?? T("Not saved yet"),
-        };
+            CornerRadius = new CornerRadius(7, 7, 0, 0), Padding = new Thickness(10, 3, 4, 3), Cursor = Cursors.Hand, Child = row,
+            BorderThickness = new Thickness(0, 2, 0, 0), [ToolTip.TipProperty] = tab.Path ?? T("Not saved yet"),
+        }, Border.BackgroundProperty, front ? "CodeBar" : "CodeTabBehind");
+        if (front)
+            Painted(head, Border.BorderBrushProperty, "CodeTabEdge");
         head.PointerPressed += (_, e) =>
         {
             var press = e.GetCurrentPoint(head).Properties;

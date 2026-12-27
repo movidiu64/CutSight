@@ -4441,6 +4441,12 @@ msgstr "Nesalvat încă"
 
 # ---- ProgramText.Tips.cs
 
+msgid "Tab writes it, then goes from number to number"
+msgstr "Tab îl scrie, apoi trece de la un număr la altul"
+
+msgid "Tab writes it, arrows choose, Esc closes"
+msgstr "Tab scrie, săgețile aleg, Esc închide"
+
 msgid "not in the table of this control"
 msgstr "nu este în tabelul acestei comenzi"
 
@@ -4491,6 +4497,12 @@ msgstr "Arată spațiile, taburile și capetele de linie"
 msgid "The whole program"
 msgstr "Tot programul"
 
+msgid "Write a CUTSIGHT comment…"
+msgstr "Scrie un comentariu CUTSIGHT…"
+
+msgid "Stock, clamping, tools and more, from a list"
+msgstr "Semifabricat, prindere, scule și altele, dintr-o listă"
+
 msgid "The lines chosen"
 msgstr "Liniile alese"
 
@@ -4512,17 +4524,17 @@ msgstr "Semne de carte"
 msgid "Next error"
 msgstr "Următoarea greșeală"
 
-msgid "Those of CutSight"
-msgstr "Cele din CutSight"
+msgid "Dark"
+msgstr "Închisă"
 
-msgid "Light letters on dark"
-msgstr "Litere deschise pe fond închis"
+msgid "The colours of CutSight"
+msgstr "Culorile din CutSight"
 
-msgid "Those of Notepad++"
-msgstr "Cele din Notepad++"
+msgid "White"
+msgstr "Albă"
 
-msgid "Black on white, as with the plugin"
-msgstr "Negru pe alb, ca la plugin"
+msgid "The colours of Notepad++"
+msgstr "Culorile din Notepad++"
 
 msgid "Colours"
 msgstr "Culori"
@@ -4580,9 +4592,6 @@ msgstr "Codarea fișierului; se salvează cum a fost"
 
 msgid "The control the program is read for: the colours, the list and the explanations of the codes are its own"
 msgstr "Comanda pentru care este citit programul: culorile, lista și explicațiile codurilor sunt ale ei"
-
-msgid "Tab writes it, arrows choose, Esc closes"
-msgstr "Tab scrie, săgețile aleg, Esc închide"
 
 # ---- ProgramText.axaml.cs
 

@@ -254,7 +254,14 @@
                 </Border>
             </LayoutTransformControl>
 
-            <Grid x:Name="Body">
+            <!-- In a window of its own the text of the program has its place on the left (SetUpText). The other columns are empty otherwise. -->
+            <Grid x:Name="Middle">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="0" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition />
+                </Grid.ColumnDefinitions>
+            <Grid x:Name="Body" Grid.Column="2">
                 <Border x:Name="ViewHost" Background="#1E222A" ClipToBounds="True" Focusable="True" PointerPressed="View_MouseDown"
                         PointerMoved="View_MouseMove" PointerReleased="View_MouseUp" PointerWheelChanged="View_MouseWheel"
                         PointerExited="View_MouseLeave">
@@ -1112,15 +1119,15 @@
 
                 <!-- Comparing with the part: bottom centre over the view. -->
 
-                <!-- Over the time bar: what is there. -->
-                <Border x:Name="TimeTip" HorizontalAlignment="Left" VerticalAlignment="Bottom" IsVisible="False" IsHitTestVisible="False"
-                        CornerRadius="6" Background="#F2181C24" BorderBrush="#40FFFFFF" BorderThickness="1" Padding="9,5,9,6">
-                    <TextBlock x:Name="TimeTipText" FontSize="12" />
-                </Border>
                 <Canvas x:Name="ViewCube" Width="128" Height="128" Background="Transparent" Margin="6" HorizontalAlignment="Right"
                         VerticalAlignment="Bottom" PointerPressed="ViewCube_MouseDown" PointerMoved="ViewCube_MouseMove"
                         PointerReleased="ViewCube_MouseUp" />
-
+            </Grid>
+                <!-- Over the time bar: what is there. -->
+                <Border x:Name="TimeTip" Grid.ColumnSpan="3" HorizontalAlignment="Left" VerticalAlignment="Bottom" IsVisible="False" IsHitTestVisible="False"
+                        CornerRadius="6" Background="#F2181C24" BorderBrush="#40FFFFFF" BorderThickness="1" Padding="9,5,9,6">
+                    <TextBlock x:Name="TimeTipText" FontSize="12" />
+                </Border>
             </Grid>
         </DockPanel>
     </DockPanel>

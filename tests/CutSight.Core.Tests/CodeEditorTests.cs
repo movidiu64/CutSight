@@ -225,6 +225,7 @@ public class CodeEditorTests
     {
         var list = At("(CUTSIGHT ST")!;
         Assert.Equal(10, list.Start);
+        Assert.True(list.Settings);
         Assert.All(list.Items, c => Assert.StartsWith("STOCK", c.Word));
         Assert.All(list.Items, c => Assert.EndsWith(")", c.Word));
         Assert.All(At("(CUTSIGHT ST)", caret: 12)!.Items, c => Assert.False(c.Word.EndsWith(')')));
@@ -235,6 +236,66 @@ public class CodeEditorTests
         Assert.Null(CodeCompletion.SettingAt("G1 (CUTSIGHT STOCK D60 L40)", 1, help));
         Assert.Null(CodeCompletion.SettingAt("(STOCK)", 2, help));
     }
+
+    [Theory]
+    [InlineData("(c", "CUTSIGHT STOCK X0 Y0 Z-20 X100 Y80 Z0)")] // from the first letter in a comment on
+    [InlineData("(CUTS", "CUTSIGHT STOCK X0 Y0 Z-20 X100 Y80 Z0)")]
+    [InlineData("; cutsight", "CUTSIGHT STOCK X0 Y0 Z-20 X100 Y80 Z0")]
+    [InlineData("cut", "(CUTSIGHT STOCK X0 Y0 Z-20 X100 Y80 Z0)")] // its bracket is written too
+    [InlineData("  CUTSIGHT vi", "(CUTSIGHT VISE Y Z-12 W150 T40)")]
+    [InlineData("(CUTSIGHT ", "STOCK X0 Y0 Z-20 X100 Y80 Z0)")]
+    [InlineData("(CUTSIGHT STOCK X-5 Y", "STOCK X-5 Y0 Z-20 X100 Y80 Z0)")] // the numbers that are there stay
+    [InlineData("(CUTSIGHT STOCK D80 ", "STOCK D80 L40)")]
+    [InlineData("(CUTSIGHT T7", "T7 D10 R1 FL30 SO45)")]
+    [InlineData("(CUTSIGHT T7 D12 FL", "T7 D12 FL22 SO35 HOLDER BT40-ER32-70)")]
+    [InlineData("(CUTSIGHT T7 D12 FL9 SO35 HOLDER BT40-E", "T7 D12 FL9 SO35 HOLDER BT40-ER32-70)")]
+    [InlineData("(CUTSIGHT G5", "G55 X100 Y0 Z0)")]
+    [InlineData("(CUTSIGHT G57 ", "G57 X100 Y0 Z0)")]
+    [InlineData("(CUTSIGHT CHU", "CHUCK D160 X-110 L30 J110)")]
+    public void A_setting_is_offered_from_its_first_letters_to_its_last_number(string line, string first)
+    {
+        var list = At(line)!;
+        Assert.Equal(first, list.Items[0].Word);
+        Assert.Equal(line.Length, list.Start + list.Length);
+        Assert.True(list.Settings);
+    }
+
+    [Theory]
+    [InlineData("(")]
+    [InlineData("(CO")] // any other comment
+    [InlineData("C")] // an axis
+    [InlineData("G1 CU")]
+    [InlineData("(CUTSIGHT STOCK D60 L40")] // nothing is left to write
+    [InlineData("(CUTSIGHT STOCK Q")]
+    [InlineData("(CUTSIGHT CHUCK3")]
+    [InlineData("(CUTSIGHT STOCK D60) ")]
+    public void No_setting_is_offered_elsewhere(string line) => Assert.Null(At(line));
+
+    [Fact]
+    public void Settings_are_those_of_the_kind_of_program()
+    {
+        var help = HelpBook.In(Language.English);
+        Assert.Null(At("(CUTSIGHT STOCK X0 Y0", caret: 17)); // in the middle of a comment
+        Assert.Contains(At("(", asked: true)!.Items, c => c.Shown == "STOCK D60 L40");
+        Assert.Contains(At("", asked: true)!.Items, c => c.Word == "(CUTSIGHT STOCK D60 L40)");
+        var mill = CodeCompletion.Settings(Dialect.Haas, wire: false, help).Select(c => c.Word).ToList();
+        var lathe = CodeCompletion.Settings(Dialect.Fanuc with { Turning = true }, wire: false, help).Select(c => c.Word).ToList();
+        var wire = CodeCompletion.Settings(Dialect.Fanuc, wire: true, help).Select(c => c.Word).ToList();
+        Assert.True(mill.Contains("(CUTSIGHT VISE Y Z-12 W150 T40)") && !mill.Contains("(CUTSIGHT SPINDLE 2)"));
+        Assert.True(lathe.Contains("(CUTSIGHT SPINDLE 2)") && !lathe.Contains("(CUTSIGHT VISE Y Z-12 W150 T40)"));
+        Assert.True(wire.Exists(c => c.StartsWith("(CUTSIGHT WIRE", StringComparison.Ordinal)) && !mill.Exists(c => c.StartsWith("(CUTSIGHT WIRE", StringComparison.Ordinal)));
+        Assert.Equal("; CUTSIGHT STOCK D60 L40", CodeCompletion.Settings(Dialect.Fanuc with { HeidenhainCycles = true }, wire: false, help).Single(c => c.Label == "STOCK D60 L40").Word);
+    }
+
+    [Theory]
+    [InlineData("(CUTSIGHT STOCK X0 Y-5.5 Z100)", "0 -5.5 100")]
+    [InlineData("(CUTSIGHT CHUCK2 D160 Z-25)", "160 -25")]
+    [InlineData("(CUTSIGHT T1 D10 FL22 SO35 HOLDER BT40-ER32-70)", "1 10 22 35")]
+    [InlineData("; CUTSIGHT T5 FORM D12/16 L2", "5 12 16 2")]
+    [InlineData("(CUTSIGHT SPINDLE 2) (X5)", "2")]
+    [InlineData("(STOCK X0)", "")]
+    public void The_numbers_of_a_setting(string line, string numbers) =>
+        Assert.Equal(numbers, string.Join(' ', CodeCompletion.NumbersOf(line).Select(n => line.Substring(n.Start, n.Length))));
 
     // ------------------------------------------------------------ what puts a line right
 

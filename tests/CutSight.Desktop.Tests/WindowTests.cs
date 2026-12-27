@@ -307,7 +307,7 @@ public sealed class WindowTests : IDisposable
     {
         var text = new ProgramText();
         var view = new ViewerControl(file, settings ?? new() { Temporary = true, Language = "en" }, text);
-        var window = new MainWindow(view, text);
+        var window = new MainWindow(view);
         window.Show();
         await Until(() => view.FileTitle.Text == Path.GetFileName(file));
         return (window, view, text);

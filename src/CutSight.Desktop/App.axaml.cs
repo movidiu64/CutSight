@@ -52,7 +52,7 @@ public partial class App : Application
         else
         {
             desktop.ShutdownMode = ShutdownMode.OnMainWindowClose;
-            desktop.MainWindow = new MainWindow(viewer, text!);
+            desktop.MainWindow = new MainWindow(viewer);
         }
     }
 

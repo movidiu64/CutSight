@@ -52,10 +52,37 @@ public partial class ViewerControl
             _saveTimer.Start();
         };
         text.Wished += TakeWish;
-        DragDrop.SetAllowDrop(text, true);
-        text.AddHandler(DragDrop.DragOverEvent, OnDragOver, RoutingStrategies.Tunnel);
-        text.AddHandler(DragDrop.DropEvent, OnDrop, RoutingStrategies.Tunnel);
+        PutTextBesideView(text);
         ShowTextItems();
+    }
+
+    /// <summary>
+    /// A window of its own: the text lies on the left as a card, like the panels over the view. The floating bar starts over it, at the left
+    /// end of the window, and the bar with the time goes below both.
+    /// </summary>
+    private void PutTextBesideView(ProgramText text)
+    {
+        var splitter = new GridSplitter { Width = 6, Background = Brushes.Transparent, ResizeDirection = GridResizeDirection.Columns };
+        Grid.SetColumn(splitter, 1);
+        Middle.Background = ViewHost.Background; // the same behind the text as behind the part
+        Middle.Children.Insert(0, text);
+        Middle.Children.Insert(1, splitter);
+        Body.Children.Remove(BarPlace);
+        Grid.SetColumnSpan(BarPlace, 3);
+        Middle.Children.Insert(Middle.Children.IndexOf(Body) + 1, BarPlace);
+        var place = Middle.ColumnDefinitions[0];
+        Middle.ColumnDefinitions[2].MinWidth = 300;
+        splitter.DragCompleted += (_, _) => TextWidth = place.ActualWidth;
+        ShowsTextChanged += Show;
+        Show();
+
+        void Show()
+        {
+            bool show = ShowsText;
+            splitter.IsVisible = text.IsVisible = show;
+            place.MinWidth = show ? 120 : 0;
+            place.Width = new GridLength(show ? Math.Clamp(TextWidth, 120, 2000) : 0);
+        }
     }
 
     private async Task<bool> SendToEditor(BridgeMessage message)
@@ -101,6 +128,7 @@ public partial class ViewerControl
     {
         SaveItem.IsEnabled = SaveAsItem.IsEnabled = TextItem.IsEnabled = OwnTextInUse;
         TextItem.IsChecked = ShowsText;
+        UpdateOnTopButton();
     }
 
     private void ShowText(bool show)

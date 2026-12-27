@@ -25,7 +25,7 @@ internal sealed partial class ProgramText
     private void OnKey(object? sender, KeyEventArgs e)
     {
         bool inText = Editor.TextArea.IsKeyboardFocusWithin;
-        if (inText && (KeyInList(e) || KeyInCard(e)))
+        if (inText && (KeyInList(e) || KeyInCard(e) || KeyInNumbers(e)))
         {
             e.Handled = true;
             return;

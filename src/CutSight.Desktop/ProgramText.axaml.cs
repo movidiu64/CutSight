@@ -121,7 +121,7 @@ internal sealed partial class ProgramText : UserControl
         (Editor.Background, Editor.Foreground, area.SelectionBrush, area.CaretBrush) = (colours.Paper, colours.Ink, colours.Selected, colours.Ink);
         area.TextView.CurrentLineBackground = colours.CurrentLine;
         area.TextView.NonPrintableCharacterBrush = colours.Signs;
-        // The bars for scrolling are of the light theme over white.
+        // Black on white has its bars and lists in light colours too.
         Paper.RequestedThemeVariant = _settings.TextOnWhite ? Avalonia.Styling.ThemeVariant.Light : null;
         WrapButton.Classes.Set("on", _settings.TextWrap);
         SignsButton.Classes.Set("on", _settings.TextSigns);
@@ -136,6 +136,13 @@ internal sealed partial class ProgramText : UserControl
         setting();
         ShowSettings();
         SettingsChanged?.Invoke();
+    }
+
+    /// <summary>One of the colours of ProgramText.axaml, which goes along when the text turns to black on white.</summary>
+    private static T Painted<T>(T control, AvaloniaProperty property, string colour) where T : Control
+    {
+        control[!property] = new Avalonia.Markup.Xaml.MarkupExtensions.DynamicResourceExtension(colour);
+        return control;
     }
 
     /// <summary>In another language.</summary>

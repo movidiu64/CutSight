@@ -154,7 +154,7 @@ internal sealed partial class ProgramText
     {
         var options = new SearchOptions(CaseButton.Classes.Contains("on"), WordButton.Classes.Contains("on"), RegexButton.Classes.Contains("on"));
         (_search, var problem) = TextSearch.For(FindBox.Written(), options);
-        FindCount.Foreground = PageParts.Brush(problem is null ? "#9AA4B3" : PageParts.Red);
+        Painted(FindCount, TextBlock.ForegroundProperty, problem is null ? "CodeSoft" : "CodeCardError");
         Look();
         if (problem is not null)
         {
@@ -330,7 +330,7 @@ internal sealed partial class ProgramText
             if (first.IsDeleted || last.IsDeleted || (written.Length > 0 && !char.IsDigit(written[0]) && !operation.Title.Contains(written, StringComparison.CurrentCultureIgnoreCase)))
                 continue;
             var row = new Border { CornerRadius = new CornerRadius(4), Background = Brushes.Transparent, Padding = new Thickness(4, 3), Cursor = Cursors.Hand };
-            var lines = new TextBlock { Text = T($"lines {first.LineNumber}–{last.LineNumber}"), FontSize = 11, Foreground = PageParts.Brush("#8D97A6"), VerticalAlignment = VerticalAlignment.Center };
+            var lines = Painted(new TextBlock { Text = T($"lines {first.LineNumber}–{last.LineNumber}"), FontSize = 11, VerticalAlignment = VerticalAlignment.Center }, TextBlock.ForegroundProperty, "CodeSoft");
             DockPanel.SetDock(lines, Dock.Right);
             row.Child = new DockPanel
             {
@@ -340,7 +340,7 @@ internal sealed partial class ProgramText
                     lines, new TextBlock { Text = operation.Title, TextTrimming = TextTrimming.CharacterEllipsis },
                 },
             };
-            row.PointerEntered += (_, _) => row.Background = PageParts.Brush("#1AFFFFFF");
+            row.PointerEntered += (_, _) => Painted(row, Border.BackgroundProperty, "CodeHover");
             row.PointerExited += (_, _) => row.Background = Brushes.Transparent;
             row.PointerPressed += (_, e) =>
             {

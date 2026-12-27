@@ -1,10 +1,15 @@
 using System.Text;
+using Avalonia;
+using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
+using Avalonia.Input.Raw;
 using Avalonia.Interactivity;
+using Avalonia.Platform.Storage;
 using Avalonia.Threading;
 using AvaloniaEdit;
+using CutSight.App;
 using CutSight.Core.Editing;
 using static CutSight.Desktop.Tests.WindowTests;
 
@@ -47,6 +52,88 @@ public sealed class EditorTests : IDisposable
         editor.TextArea.ClearSelection();
         editor.CaretOffset = editor.Text.IndexOf(before, StringComparison.Ordinal) + before.Length;
         Dispatcher.UIThread.RunJobs();
+    }
+
+    [AvaloniaFact]
+    public async Task A_cutsight_comment_comes_from_the_list_and_tab_goes_through_its_numbers()
+    {
+        var (window, _, text, editor) = await OpenProgram();
+        Caret(editor, "O1 (PLATE)");
+        Type(window, "\n(c");
+        Assert.True(text.CodesPopup.IsOpen);
+        Type(window, "utsight stock");
+        Press(window, Key.Tab);
+        Assert.Equal("(cutsight STOCK X0 Y0 Z-20 X100 Y80 Z0)", Line(3));
+        Assert.Equal("0", editor.SelectedText);
+        Type(window, "-5");
+        Assert.False(text.CodesPopup.IsOpen); // the numbers are written, not another comment
+        Press(window, Key.Tab);
+        Press(window, Key.Tab);
+        Assert.Equal("-20", editor.SelectedText);
+        Press(window, Key.Tab, RawInputModifiers.Shift);
+        Type(window, "7.5");
+        foreach (string _ in new[] { "Z", "X", "Y", "Z", "end" })
+            Press(window, Key.Tab);
+        Assert.Equal("(cutsight STOCK X-5 Y7.5 Z-20 X100 Y80 Z0)", Line(3));
+        Assert.Equal(editor.Document.GetLineByNumber(3).EndOffset, editor.CaretOffset);
+        Press(window, Key.Enter);
+        Type(window, "G8");
+        Assert.True(text.CodesPopup.IsOpen); // and then codes come up again
+        window.Close();
+
+        string Line(int number) => editor.Document.GetText(editor.Document.GetLineByNumber(number));
+    }
+
+    [AvaloniaFact]
+    public async Task Files_dragged_onto_the_window_open_in_tabs()
+    {
+        var (window, view, text, _) = await OpenProgram();
+        var files = new DataTransfer();
+        foreach (string name in new[] { "O2.nc", "O3.nc" })
+        {
+            string path = Path.Combine(_folder, name);
+            File.WriteAllText(path, "G21 G0 X1.\nM30");
+            files.Add(DataTransferItem.CreateFile((await window.StorageProvider.TryGetFileFromPathAsync(new Uri(path)))!));
+        }
+        foreach (var on in new Control[] { text.Editor, view.ViewHost })
+        {
+            var at = on.TranslatePoint(new Point(on.Bounds.Width / 2, on.Bounds.Height / 2), window)!.Value;
+            window.DragDrop(at, RawDragEventType.DragEnter, files, DragDropEffects.Copy);
+            window.DragDrop(at, RawDragEventType.DragOver, files, DragDropEffects.Copy);
+            window.DragDrop(at, RawDragEventType.Drop, files, DragDropEffects.Copy);
+            Dispatcher.UIThread.RunJobs();
+            Assert.Equal(["O1.nc", "O2.nc", "O3.nc"], text.Tabs.Select(t => t.Name));
+            foreach (var tab in text.Tabs.Skip(1).ToList())
+                text.Close(tab);
+        }
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public async Task With_the_text_the_window_is_in_front_only_when_asked()
+    {
+        string file = Path.Combine(_folder, "O1.nc");
+        File.WriteAllText(file, Program);
+        // As the viewer beside Notepad++ left it.
+        var settings = new ViewerSettings { Temporary = true, Language = "en", AlwaysOnTop = true };
+        var (window, view, _) = await Open(file, settings);
+        Assert.False(window.Topmost || view.OnTopToggle.IsChecked == true);
+        Click(window, view.OnTopToggle);
+        Assert.True(window.Topmost && settings.TextOnTop && settings.AlwaysOnTop);
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public async Task Letters_typed_into_the_text_are_not_keys_of_the_view()
+    {
+        var (window, view, _, editor) = await OpenProgram();
+        Caret(editor, "O1 (PLATE)");
+        Press(window, Key.T); // on top
+        Press(window, Key.End); // the end of the simulation
+        Press(window, Key.Right);
+        Assert.False(window.Topmost);
+        Assert.Equal(0, view.TimeSlider.Value);
+        window.Close();
     }
 
     [AvaloniaFact]
