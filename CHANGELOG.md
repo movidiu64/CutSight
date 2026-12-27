@@ -37,6 +37,7 @@ a new major version may need changes on your side, minor versions add features, 
 - **In Notepad++ the viewer starts almost half as wide as the window**, no longer in the narrow strip that Notepad++ gives a new panel. This is done once; after that the width is the one you pull it to.
 
 ### Fixed
+- A STEP model that two CutSights open for the first time at the same moment is read in both. One of them could say that the file is used by another process.
 - **AI programs get their answer at once while the stock is hidden.** They waited for a minute and a half, and were then told that the program was still being read.
 - A program without tools no longer has a green tick at Tools, with "0, all their sizes are given". It says "none".
 - Analyze no longer says of a Klartext program that subprograms with M99 (a cycle call there) or numbered comments after the end are never run.

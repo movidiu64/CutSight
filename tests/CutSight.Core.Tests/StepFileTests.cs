@@ -65,6 +65,35 @@ public sealed class StepFileTests : IDisposable
     }
 
     [Fact]
+    public void Two_CutSights_can_make_the_same_model_at_once()
+    {
+        Answer("""{"bodies":[{"name":"A","triangles":1,"closed":true,"missing":0}],"problems":[]}""", 1);
+        var other = StepFile.Load(Part);
+        // A folder in the place of the report: it cannot be put there, as when the other one reads it.
+        string kept = Path.Combine(_root, "held"), triangles = kept + ".1.tmp", report = kept + ".2.tmp";
+        Directory.CreateDirectory(kept + ".json");
+        Write();
+        Assert.Same(other, StepFile.Keep(triangles, report, kept, () => other));
+
+        // The other one is not ready, and goes away after a while.
+        Write();
+        int asked = 0;
+        Assert.Null(StepFile.Keep(triangles, report, kept, () =>
+        {
+            if (++asked == 2)
+                Directory.Delete(kept + ".json");
+            return null;
+        }));
+        Assert.Equal((2, "report", "triangles"), (asked, File.ReadAllText(kept + ".json"), File.ReadAllText(kept + ".stl")));
+
+        void Write()
+        {
+            File.WriteAllText(triangles, "triangles");
+            File.WriteAllText(report, "report");
+        }
+    }
+
+    [Fact]
     public void What_is_missing_is_told()
     {
         Answer("""

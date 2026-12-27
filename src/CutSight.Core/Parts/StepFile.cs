@@ -86,16 +86,17 @@ public sealed class StepFile
                 return meanwhile;
             string kept = KeptAs(path);
             Directory.CreateDirectory(Folder);
-            string triangles = $"{kept}.{Guid.NewGuid():N}.tmp";
+            string own = $"{kept}.{Guid.NewGuid():N}", triangles = own + ".tmp", report = own + ".report.tmp";
             try
             {
-                string report = Convert(path, triangles, cancel);
-                File.Move(triangles, kept + ".stl", overwrite: true);
-                File.WriteAllText(kept + ".json", report);
+                File.WriteAllText(report, Convert(path, triangles, cancel));
+                if (Keep(triangles, report, kept, () => Find(path), cancel) is { } others)
+                    return others;
             }
             finally
             {
                 File.Delete(triangles);
+                File.Delete(report);
             }
             DropOld();
             return Read(kept);
@@ -107,6 +108,32 @@ public sealed class StepFile
         finally
         {
             OneAtATime.Release();
+        }
+    }
+
+    /// <summary>
+    /// Puts what was made in its place. Another CutSight may have made the same model at the same time and hold the files just then: its
+    /// model is as good.
+    /// </summary>
+    /// <returns>The model of the other one; null when this one was kept.</returns>
+    internal static StepFile? Keep(string triangles, string report, string kept, Func<StepFile?> find, CancellationToken cancel = default)
+    {
+        for (int tries = 0; ; tries++)
+        {
+            try
+            {
+                if (File.Exists(triangles))
+                    File.Move(triangles, kept + ".stl", overwrite: true);
+                File.Move(report, kept + ".json", overwrite: true); // the last one, and whole: with it the model is there
+                return null;
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException && tries < 40)
+            {
+                if (find() is { } others)
+                    return others;
+                cancel.WaitHandle.WaitOne(50);
+                cancel.ThrowIfCancellationRequested();
+            }
         }
     }
 
