@@ -1816,6 +1816,12 @@ msgstr "Păpușă"
 msgid "X with G12.1"
 msgstr "X cu G12.1"
 
+msgid "Rotary table"
+msgstr "Masă rotativă"
+
+msgid "Rotary axes"
+msgstr "Axe rotative"
+
 msgid "Wire guides"
 msgstr "Ghidajele firului"
 
