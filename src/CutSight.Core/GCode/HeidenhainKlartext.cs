@@ -21,6 +21,9 @@ internal sealed class KlartextNotes
     /// <summary>QC n = formula.</summary>
     public Dictionary<int, (int Designator, ContourFormula Formula)> Formulas { get; } = new();
 
+    /// <summary>LN … TX TY TZ: the direction of the tool at the end of the line.</summary>
+    public Dictionary<int, IReadOnlyList<QValue>> Vectors { get; } = new();
+
     /// <summary>PLANE: the tilted working plane from this line on.</summary>
     public Dictionary<int, PlaneFunction> Planes { get; } = new();
 
@@ -56,7 +59,7 @@ public static class HeidenhainKlartext
     private static readonly Regex Number = new(@"^\s*(/?)\s*\d+(?=\s|$)\s*(/?)", Options);
     private static readonly Regex QLine = new(@"^\s*Q\s*\d+\s*=", Options);
     private static readonly Regex QTool = new(@"\bQS\s*(\d+)\s*=\s*""([^""]*)""", Options);
-    private static readonly Regex Statement = new(@"^(BEGIN\s+PGM|END\s+PGM|BLK\s+FORM|TOOL\s+CALL|TOOL\s+DEF|CYCL\s+DEF|CYCL\s+CALL|CALL\s+LBL|CALL\s+PGM|SEL\s+PGM|CALL\s+SELECTED\s+PGM|SEL\s+CONTOUR|DECLARE\s+CONTOUR|CONTOUR\s+DEF|PATTERN\s+DEF|SEL\s+PATTERN|QC|LBL|FN|PLANE|APPR|DEP|RND|CHF|CC|CP|CR|CTP|CT|LP|LN|L|C|STOP|M|Q)(?![A-Z])\s*", Options);
+    private static readonly Regex Statement = new(@"^(BEGIN\s+PGM|END\s+PGM|BLK\s+FORM|TOOL\s+CALL|TOOL\s+DEF|CYCL\s+DEF|CYCL\s+CALL|CALL\s+LBL|CALL\s+PGM|SEL\s+PGM|CALL\s+SELECTED\s+PGM|SEL\s+CONTOUR|DECLARE\s+CONTOUR|CONTOUR\s+DEF|PATTERN\s+DEF|SEL\s+PATTERN|QC|LBL|FN|FUNCTION|PLANE|APPR|DEP|RND|CHF|CC|CP|CR|CTP|CT|LP|LN|L|C|STOP|M|Q)(?![A-Z])\s*", Options);
 
     /// <summary>One word of a path block; what does not fit any of them is not read.</summary>
     private static readonly Regex PathWord = new(
@@ -64,6 +67,7 @@ public static class HeidenhainKlartext
         + @"|M\s*(?<m>\d+)|(?<limit>MB)\s*(?<mb>MAX|" + Value + ")"
         + @"|(?<name>IPR|IPA|PR|PA|LEN|CCA|LA|FU|FZ|FT|I[XYZABC]|[XYZABCFRST])\s*(?<value>" + Value + "))", Options);
 
+    private static readonly Regex SpaceVector = new(@"(?<![A-Z])(?<kind>[NT])(?<axis>[XYZ])\s*(?<value>" + Value + ")", Options);
     private static readonly Regex Label = new(@"^\s*(?:(\d+)|""([^""]*)"")", Options);
     private static readonly Regex Repeat = new(@"\bREP\s*(\d+)", Options);
     private static readonly Regex Cycle = new(@"^(\d+)(?:\.(\d+))?\s*", Options);
@@ -352,6 +356,30 @@ public static class HeidenhainKlartext
                     if (iso is null)
                         why = "This FN function is not simulated: the line is left out.";
                     break;
+                case "FUNCTION" when Regex.IsMatch(rest, @"^(?:RESET\s+)?TCPM\b", Options):
+                    iso = code; // read with the ISO programs, which have it too
+                    break;
+                case "LN":
+                {
+                    // The normal of the surface (NX NY NZ) is for the compensation in space; the direction of the tool is TX TY TZ.
+                    var direction = new Dictionary<char, QValue>();
+                    bool normal = false;
+                    string words = SpaceVector.Replace(rest, m =>
+                    {
+                        if (m.Groups["kind"].Value is "N" or "n")
+                            normal = true;
+                        else if (QValue.Read(Tight(m.Groups["value"].Value)) is { } value)
+                            direction[char.ToUpperInvariant(m.Groups["axis"].Value[0])] = value;
+                        return " ";
+                    });
+                    iso = Path("L", words, i, ref why);
+                    if (direction.Count > 0)
+                        notes.Vectors[i] = [direction.GetValueOrDefault('X'), direction.GetValueOrDefault('Y'), direction.GetValueOrDefault('Z')];
+                    if (normal && Regex.IsMatch(rest, @"(?<![A-Z])R[LR](?![A-Z])", Options))
+                        why ??= "Compensation in space (LN with RL or RR) is not simulated: the path is drawn as programmed.";
+                    lastPathLine = i;
+                    break;
+                }
                 case "PLANE":
                     if (PlaneFunction.Read("PLANE " + WithNextLines(rest, i)) is { } plane)
                     {
@@ -518,7 +546,7 @@ public static class HeidenhainKlartext
                             words.Append(' ').Append(axis).Append(value);
                             if (step)
                                 increments += axis;
-                            moves |= axis is 'X' or 'Y' or 'Z';
+                            moves |= axis is 'X' or 'Y' or 'Z' or 'A' or 'B' or 'C';
                             break;
                         }
                     }

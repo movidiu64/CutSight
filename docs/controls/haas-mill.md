@@ -59,11 +59,11 @@ row does not exist on the control: it is an error in the program, and its block 
 | G167 | Changes a setting of the control: P which, Q its value (2025 manual p. 412) | Not simulated: the settings are not known here | ❌ |
 | G174 / G184 | Rigid tapping at an angle to the Z axis, left / right (p. 394) | Not simulated | ❌ |
 | G187 | Smoothness (p. 395) | Accepted | ✅ |
-| G234 | Tool centre point control for 5 axes (p. 395) | Not simulated: X, Y, Z are drawn as programmed | ❌ |
-| G253 | Turns the spindle at right angles to the plane of G268 (2025 manual p. 419) | Not simulated | ❌ |
-| G254 / G255 | Dynamic work offset for 5 axes on / off (2025 manual p. 419–423) | Not simulated: X, Y, Z are drawn as programmed | ❌ |
+| G234 | Tool centre point control for 5 axes: X, Y, Z are the tip on the part, whose coordinates turn with the table. H in its block; G49, G43 and G44 end it. The tip is not held on rapids that turn an axis, and not together with G254 (2025 manual p. 414–419) | Simulated, as G43.4 on [Fanuc](fanuc-mill.md); a rapid that turns an axis gets a warning | ✅ |
+| G253 | Turns the spindle at right angles to the plane of G268 (2025 manual p. 419) | Simulated; of the two ways to stand the one nearer to where the axes are is taken, as on Fanuc (an assumption: the manual does not say which) | ⚠️ |
+| G254 / G255 | Dynamic work offset on / off: the zero goes round with the part, X, Y and Z stay along the axes of the machine; for work with the rotary axes standing still (2025 manual p. 419–423) | Simulated: where the tool is on the part does not depend on the place of the rotary axes | ✅ |
 | G266 | Rapid of one axis to a machine position at a part of the speed: P which axis, I where, E per cent (2025 manual p. 424) | Not simulated | ❌ |
-| G268 / G269 | Tilted plane on / off (2025 manual p. 424) | Not simulated | ❌ |
+| G268 / G269 | Tilted plane on / off: origin X Y Z, angles I J K about X, Y, Z in the order Q (123 when left out); without angles the plane the spindle stands square on (2025 manual p. 424–427) | Simulated: moves, arcs and cycles are drawn on the part. A cut with the tool not square to the plane is an error in programs with rotary axes | ✅ |
 | G280 / G281 | Safe run off / on (2025 manual p. 426) | Nothing to show | ✅ |
 
 ## Rotary table (A)
@@ -76,7 +76,7 @@ row does not exist on the control: it is an error in the program, and its block 
 | G10 L2 / L20 with A | Zero of A in a work offset | Simulated: the difference to the A of G54 counts | 🔸 |
 | G52 / G92 with A | Shift of the zero of A for all work offsets; G92 gives the table's place the angle A and ends a G52 A (2025 manual p. 358, 385) | Simulated | ✅ |
 | M10 / M11 | Brake of the table on / off | Accepted | 🔸 |
-| B, C | A second or another rotary axis | Not simulated, with a message | ❌ |
+| B, C, A with C | Two rotary axes, as on a UMC (B and C) or with a trunnion (A and C), or one that is not A | Simulated for A or B with C: `(CUTSIGHT AXES B TABLE X0 Z-50 C TABLE X0 Y0)` says where they are. Without it two tables through the zero of G54 are assumed, C on the one that tilts, with a note; cuts in the coordinates of the machine (without G234, G254 or G268) depend on it and get a warning. A and B together are not simulated | ⚠️ |
 
 ## Cutter compensation (p. 199–200)
 

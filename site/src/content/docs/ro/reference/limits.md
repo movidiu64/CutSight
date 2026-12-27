@@ -8,11 +8,11 @@ O simulare fără erori nu dovedește că un program este sigur. Verifică-l la 
 :::
 
 - **Mașina însăși nu se simulează**: nici axe, nici limite de cursă, nici schimbător de scule, nici masă. Imaginea este în coordonatele programului.
-- **Neverificate la ciocnire**: carcasa arborelui de deasupra nasului, masa însăși, celelalte scule ale capului revolver și cele două capete ale mașinii cu fir. Mărimile lor nu se cunosc. Nasul arborelui se ia cât este obișnuit la conul lui.
+- **Neverificate la ciocnire**: carcasa arborelui de deasupra nasului, masa însăși (în afară de una C căreia îi dai mărimea în `AXES`), celelalte scule ale capului revolver și cele două capete ale mașinii cu fir. Mărimile lor nu se cunosc. Nasul arborelui se ia cât este obișnuit la conul lui.
 - **Lungimile sculelor (H) nu se folosesc.** Traseul se arată la vârful programat al sculei, deci un H greșit nu se vede.
 - **Corecțiile ținute în mașină nu se cunosc.** Originile se pot da în **Setări mașină** sau în program; contează doar diferențele dintre ele.
 - **Timpii nu au accelerări** și nici durata schimbării sculei pe mașina ta.
-- **Încă fără 5 axe**; o [masă rotativă pe A](../../use/simulation/#masă-rotativă-4-axe) și planurile înclinate (3+2) merg. La strung, al doilea cap revolver este lăsat deoparte.
+- **[Cinci axe](../../use/simulation/#cinci-axe)** înseamnă A sau B împreună cu C, la frezele Fanuc, Haas și Heidenhain. Compensarea în spațiu este lăsată deoparte, la fel U, V și W. La strung, al doilea cap revolver este lăsat deoparte.
 - **Compararea și semifabricatul dintr-un model** văd o piesă frezată doar de sus, și când a rotit-o o masă rotativă. O piesă strunjită se compară peste tot, în afară de filete.
 - **Nu orice fișier STEP se citește întreg.** Fețele stricate în fișier sau corpurile făcute doar din suprafețe pot lipsi; CutSight o spune lângă rezultat.
 - **Unele coduri sunt lăsate deoparte sau simplificate.** Fiecare primește un mesaj în program, iar [tabelul comenzii](../../controls/) spune ce se face cu el.

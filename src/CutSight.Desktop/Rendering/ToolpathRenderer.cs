@@ -841,6 +841,9 @@ internal sealed partial class ToolpathRenderer : IDisposable
         }
     }
 
+    /// <summary>The most ends of moves that are marked with a point.</summary>
+    private const int MostEnds = 60;
+
     /// <summary>Highlights the moves produced by one source line; -1 clears.</summary>
     public void SetHighlight(Toolpath toolpath, int line, double chordTolerance = 0.005, int last = -1)
     {
@@ -850,27 +853,34 @@ internal sealed partial class ToolpathRenderer : IDisposable
             return;
 
         // Bound the walk by the actual moves, even for an out-of-date line range.
-        IEnumerable<int> indexes = last > line
-            ? _drawn.Where(m => m.Line >= line && m.Line <= last).Select(m => m.Index)
-            : Mode == PathMode.Programmed ? toolpath.ProgrammedMovesOnLine(line) : toolpath.MovesOnLine(line);
+        List<int> indexes = last > line
+            ? [.. _drawn.Where(m => m.Line >= line && m.Line <= last).Select(m => m.Index)]
+            : [.. Mode == PathMode.Programmed ? toolpath.ProgrammedMovesOnLine(line) : toolpath.MovesOnLine(line)];
+        // A line that a loop runs hundreds of times would only be a cloud of points.
+        bool points = indexes.Count(EndsBlock) <= MostEnds;
         foreach (int index in indexes)
         {
             if (_moveFirstVertex[index] == _moveFirstVertex[index + 1])
                 continue;
             if (ShowsProgramFace || !Cuts(_drawn[index]))
-                Add(_drawn[index]);
+                Add(_drawn[index], points && EndsBlock(index));
             if (ShowsOtherFace)
             {
                 foreach (var move in _otherOf[index])
-                    Add(move);
+                    Add(move, points);
             }
         }
 
-        void Add(Move move)
+        // A move that turns the rotary axes is cut in many short pieces: only the last one ends where the program says.
+        bool EndsBlock(int index) => _drawn[index] is { Axes: null, Rotary: null } || index + 1 >= _drawn.Count || _drawn[index + 1].ProgramIndex != _drawn[index].ProgramIndex;
+
+        void Add(Move move, bool marked)
         {
-            var points = toolpath.RapidWay(move) ?? ArcMath.Tessellate(move, chordTolerance);
-            for (int i = 1; i < points.Count; i++)
-                _highlight.AddLine(ToLocal(points[i - 1]), ToLocal(points[i]), HighlightColor);
+            var way = toolpath.RapidWay(move) ?? ArcMath.Tessellate(move, chordTolerance);
+            for (int i = 1; i < way.Count; i++)
+                _highlight.AddLine(ToLocal(way[i - 1]), ToLocal(way[i]), HighlightColor);
+            if (!marked)
+                return;
             var end = ToLocal(move.End);
             _highlightPoints.AddVertex(end.X, end.Y, end.Z, HighlightColor);
         }

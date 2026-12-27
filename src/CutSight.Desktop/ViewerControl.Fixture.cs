@@ -133,7 +133,8 @@ public partial class ViewerControl
         _fixtureStock = _stock;
         LoadFixtureStl(FixtureStlPath);
         var clamping = Clamping;
-        _fixture = CamFixture ?? clamping.On(_toolpath, _stock).Mesh(_stock, _fixtureStl, _toolpath.TurnedTable);
+        var held = CamFixture ?? clamping.On(_toolpath, _stock).Mesh(_stock, _fixtureStl, _toolpath.TurnedTable);
+        _fixture = SimpleFixture.OnDisc(held, _toolpath.TableDisc);
         ShowFixture(null);
         View.Draw();
 
@@ -157,12 +158,14 @@ public partial class ViewerControl
                 notes.Add(new Diagnostic(0, DiagnosticSeverity.Warning, "The tools are not checked against the chuck where they are tilted towards X."));
         }
         // The jaws of a chuck are opened to what they hold.
-        var beside = clamping.Chuck is null ? _fixture : (clamping with { Chuck = null }).Mesh(_stock, _fixtureStl);
+        var beside = clamping.Chuck is null ? held : (clamping with { Chuck = null }).Mesh(_stock, _fixtureStl);
         if (beside is not null && _stock is not null && !_toolpath.IsTurning && !_toolpath.IsWireEdm && !StockIsEstimated(_toolpath)
             && FixtureFit.Overlap(beside, _stock) is > SetupReview.Touching and var deep)
         {
             notes.Add(new Diagnostic(0, DiagnosticSeverity.Warning, $"The stock stands {deep:0.##} mm in the fixture: one of them has a wrong size or place."));
         }
+        if (_toolpath.TableDisc is { } disc && _stock is not null && !StockIsEstimated(_toolpath) && disc.Max.Z - _stock.Min.Z is > SetupReview.Touching and var under)
+            notes.Add(new Diagnostic(0, DiagnosticSeverity.Warning, $"The stock stands {under:0.##} mm in the table: the height of the table (Z after C TABLE in the CUTSIGHT AXES comment) or of the stock is wrong."));
         _fixtureMessages = notes;
         ShowMessages();
         if (_fixture is null)
@@ -218,6 +221,10 @@ public partial class ViewerControl
                 return DescribeInChuck(h);
             LocalText message = h.Part switch
             {
+                ToolPart.Spindle when h.Table => (LocalText)$"T{h.Tool}: the holder is clear, but the spindle above it would hit the table, {h.Depth:0.##} mm deep, with a nose of Ø{2 * (_toolpath.Tools.GetValueOrDefault(h.Tool)?.Nose?.Radius ?? 0):0.#} mm as is usual. How large yours is, is not known here.",
+                ToolPart.Cutter when h.Table => (LocalText)$"T{h.Tool}: the cutter runs into the table, {h.Depth:0.##} mm deep.",
+                ToolPart.Shank when h.Table => (LocalText)$"T{h.Tool}: the shank runs into the table, {h.Depth:0.##} mm deep.",
+                _ when h.Table => (LocalText)$"T{h.Tool}: the holder runs into the table, {h.Depth:0.##} mm deep.",
                 _ when _toolpath.IsWireEdm => (LocalText)$"The wire runs through the fixture.",
                 ToolPart.Spindle => (LocalText)$"T{h.Tool}: the holder is clear, but the spindle above it would hit the fixture, {h.Depth:0.##} mm deep, with a nose of Ø{2 * (_toolpath.Tools.GetValueOrDefault(h.Tool)?.Nose?.Radius ?? 0):0.#} mm as is usual. How large yours is, is not known here.",
                 ToolPart.Cutter => (LocalText)$"T{h.Tool}: the cutter runs into the fixture, {h.Depth:0.##} mm deep.",

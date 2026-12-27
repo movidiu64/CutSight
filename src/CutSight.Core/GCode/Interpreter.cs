@@ -146,7 +146,7 @@ public sealed partial class Interpreter
     /// bolt patterns G70–G72, back bore G77, mirror G100 / G101, G103, G110–G129, G150, G154, G187.
     /// </summary>
     private static bool IsHaasOnly(int g) =>
-        g is 120 or 130 or 470 or 700 or 710 or 720 or 770 or 1000 or 1010 or 1030 or 1500 or 1540 or 1870
+        g is 120 or 130 or 470 or 700 or 710 or 720 or 770 or 1000 or 1010 or 1030 or 1500 or 1540 or 1870 or 2340 or 2530 or 2540 or 2550 or 2680 or 2690
         || (g is >= 1100 and <= 1290 && g % 10 == 0);
 
     // G-codes that are understood and need nothing else here (code × 10).
@@ -156,6 +156,7 @@ public sealed partial class Interpreter
         610, 611, 640, 800, 900, 910, 901, 911, 940, 980, 990, 40, 100, 280, 300, 530, 920, 150, 160,
         500, 510, 520, 680, 690, 650, 660, 670, 950, 620, 630, 921,
         41, 50, 51, 54, 80, 90, 110, 220, 230, 250, 260, 270, 290, 310, 318, 1030, 1870, 930, 1540, 531, 544, 682, 2800, 2810,
+        434, 435, 536, 683, 684, 2340, 2530, 2540, 2550, 2680, 2690,
     ];
 
     private readonly InterpreterOptions _given;
@@ -339,6 +340,7 @@ public sealed partial class Interpreter
             if (_options.InitialPosition is null)
                 state.Position = state.Position with { Z = state.SafeZ - state.Shift.Z };
         }
+        StartAxes(lines, state);
         _codes = ControlCodes.For(_dialect, state.IsWire);
         state.BrakeCodes = _dialect.HaasRules == true;
         Block Lex(string text, int line, ICollection<Diagnostic> found) =>
@@ -864,6 +866,7 @@ public sealed partial class Interpreter
         }
         CheckMapping(state);
         toolCentre = PlaceRotary(toolCentre, state);
+        toolCentre = PlaceAxes(toolCentre, state);
         var machine = state.IsWire ? _options.WireEdmMachine : _dialect.Turning ? _options.TurningMachine : _options.MillingMachine;
         double rapid = machine?.Rapid ?? _options.RapidFeedRate;
         var rapidSpeeds = new Vec3(rapid, rapid, machine?.RapidZ ?? rapid);
@@ -1017,7 +1020,7 @@ public sealed partial class Interpreter
                     : (LocalText)$"The rapids are drawn as {machine.Name} runs them, each axis at its own speed. The rapid of Z is not set in Machines: it is assumed to be that of X and Y.");
             }
         }
-        if (moves.FirstOrDefault(m => m.IsRapid && m.Frame is not null && m.Rotary is null) is { } tilted)
+        if (moves.FirstOrDefault(m => m.IsRapid && m.Frame is not null && m.Rotary is null && m.Axes is null) is { } tilted)
             state.Info(tilted.Line, $"In a tilted working plane straight rapids are assumed: how the axes of {machine.Name} run there is not known.");
         return bent;
     }
@@ -1263,6 +1266,9 @@ public sealed partial class Interpreter
         bool engraving = _dialect.HaasRules != false && FanucOrHaas(s) && gCodes.Contains(470); // its D is the smoothness, not an offset
         bool generalPocket = false;
 
+        if (s.Axes is { } fiveAxes)
+            AxesCodes(gCodes, mCodes, line, s, fiveAxes);
+
         // Order of execution follows Fanuc: settings first, then motion, then program end.
         foreach (int g in gCodes)
         {
@@ -1384,8 +1390,12 @@ public sealed partial class Interpreter
                     if (s.Plane != Plane.XY)
                         s.WarnOnce("g16-plane", line, "Polar coordinates (G16) are simulated in the G17 (XY) plane only.");
                     break;
-                case 690:
+                case 690 or 2690:
                     s.Untilt(line);
+                    if (s.Axes is { } flat)
+                        flat.HasPlane = false;
+                    if (g == 2690)
+                        break;
                     s.RotationDegrees = 0;
                     s.UpdateTransform();
                     break;
@@ -1477,6 +1487,11 @@ public sealed partial class Interpreter
                 s.WarnOnce($"axis{axis}", line, $"{axis} (upper guide shift) is simulated with G74 only (4-axis cutting, with TP and TN in the program): the wire is drawn upright.");
                 continue;
             }
+            if (axis is 'A' or 'B' or 'C' && s.Axes is { } rotaryAxes)
+            {
+                turnsTable |= AxisWord(axis, aw, gCodes, line, s, rotaryAxes);
+                continue;
+            }
             if (axis is 'A' or 'B' or 'C' && s.HasTilted)
                 continue; // the rotary axes go where the tilted plane needs them
             if (axis == 'A' && HasRotary(s))
@@ -1486,6 +1501,8 @@ public sealed partial class Interpreter
             }
             s.WarnOnce($"axis{axis}", line, $"Axis {axis} is not simulated yet.");
         }
+        if (s.Axes is { } mill)
+            turnsTable = TurnAxes(words, gCodes, turnsTable, line, s, mill);
 
         if (_dialect.PhilipsCycles && (mCodes.Contains(66) || mCodes.Contains(67)))
         {
@@ -1636,6 +1653,7 @@ public sealed partial class Interpreter
             s.G92Shift = Vec3.Zero;
             if (s.Rotary is { } table)
                 table.G92Shift = 0;
+            s.Axes?.Shifted.Clear();
             s.UpdateShift();
             hasAxes = cycleBlock = false;
         }
@@ -1676,13 +1694,14 @@ public sealed partial class Interpreter
                 var (via, p) = (s.ReferenceVia ?? s.Position, s.Position);
                 s.ReferenceVia = new Vec3(words.ContainsKey('X') ? p.X : via.X, words.ContainsKey('Y') ? p.Y : via.Y, words.ContainsKey('Z') ? p.Z : via.Z);
             }
-            else if (!words.ContainsKey('A') && FanucOrHaas(s))
+            else if (!words.ContainsKey('A') && !(s.Axes is not null && (words.ContainsKey('B') || words.ContainsKey('C'))) && FanucOrHaas(s))
             {
                 if (_dialect.HaasRules == true)
                 {
                     s.InfoOnce("g28-all", line, "G28 without an axis: Haas sends all axes to the machine zero at once. Z is shown going up; the place of X and Y is not known.");
                     GoHomeZ(line, s);
-                    words['A'] = new Word('A', 0, true, 0);
+                    foreach (char letter in s.Axes is null ? "A" : "ABC")
+                        words[letter] = new Word(letter, 0, true, 0);
                 }
                 else
                 {
@@ -1754,6 +1773,7 @@ public sealed partial class Interpreter
             }
         }
 
+        SettleAxes(s);
         if (s.PolarPending is { } polar)
         {
             (s.PolarOrigin, s.PolarRadius, s.PolarAngle) = polar;
@@ -2037,6 +2057,9 @@ public sealed partial class Interpreter
             }
             else
                 s.Untilt(line);
+            // The cycle only works out the angles; the axes are turned with Q120 to Q122 (cycle manual 10/2017, cycle 19).
+            if (s.Axes is { } tilting && SquareToPlane(line, s, tilting) is { } square)
+                s.SetTiltAngles(square);
             skip = true;
         }
         if (gCodes.Remove(280))
@@ -3037,6 +3060,8 @@ public sealed partial class Interpreter
                 PutPolar(words, step.Radius, step.Angle, s); // each repeat goes on by the angle, round the circle
             if (n > 0 && s.Rotary is { } rotary && words.ContainsKey('A'))
                 rotary.Target += rotary.Step;
+            if (n > 0 && s.Axes is { } axes && "ABC".Any(words.ContainsKey))
+                axes.Target = new AxisAngles(axes.At.Tilt + axes.Step.Tilt, axes.At.Turn + axes.Step.Turn);
             var hole = Target(words, s); // X / Y only (Z is the depth); polar coordinates too
             DrillHole(hole.X, hole.Y, rLevel, bottom, line, s);
         }
@@ -3317,6 +3342,16 @@ public sealed partial class Interpreter
                 if (!"XYZ".Any(words.ContainsKey))
                     return;
             }
+            if (s.Axes is { } mill)
+            {
+                foreach (char letter in "ABC")
+                {
+                    if (words.TryGetValue(letter, out var angle))
+                        mill.Work[(code, letter)] = Angle(angle) + (s.Absolute ? 0 : mill.Work.GetValueOrDefault((code, letter)));
+                }
+                if (!"XYZ".Any(words.ContainsKey))
+                    return;
+            }
             var old = s.WorkTable.GetValueOrDefault(code);
             double Axis(char a, double current) => words.TryGetValue(a, out var w)
                 ? (s.Absolute ? Length(w, s) : current + Length(w, s))
@@ -3444,24 +3479,8 @@ public sealed partial class Interpreter
             return new Vec3(At('X', p.X), At('Y', p.Y), At('Z', p.Z));
         }
 
-        if (gCodes.Contains(682))
-        {
-            // Fanuc G68.2 X Y Z (origin) I J K (Euler angles): the tilted working plane of 3+2
-            // machining. Programs have it with zeros too, for operations along Z.
-            double W(char letter) => words.TryGetValue(letter, out var w) ? w.Value : 0;
-            if (words.ContainsKey('P') || words.ContainsKey('Q') || words.ContainsKey('R'))
-                s.WarnOnce("g68.2", line, "G68.2 with P, Q or R (angles of another kind, points, vectors) is read as if it had the Euler angles I J K.");
-            if ("XYZIJK".Any(letter => Math.Abs(W(letter)) > 1e-9))
-            {
-                var origin = new Vec3(W('X'), W('Y'), W('Z')) * (s.Inch ? 25.4 : 1);
-                s.TiltBy(Euler(W('I'), W('J'), W('K')) with { T = origin }, line);
-            }
-            else
-            {
-                s.Untilt(line);
-            }
+        if (PlaneCodes(gCodes, words, line, s))
             return true;
-        }
         if (gCodes.Contains(544) && words.TryGetValue('P', out var p544) && Math.Abs(p544.Value) > 1e-9)
         {
             s.WarnOnce("g54.4", line, "G54.4 (workpiece setting error compensation) is not simulated: the measured error is not known.");
@@ -3539,6 +3558,11 @@ public sealed partial class Interpreter
     /// <summary>The head goes up to its home: a rapid in Z to above the highest Z of the program.</summary>
     private static void GoHomeZ(int line, State s)
     {
+        if (s.Axes is not null)
+        {
+            s.GoHomeOnMachine(line);
+            return;
+        }
         double z = s.SafeZ - s.Shift.Z; // program coordinates of the safe height
         if (s.Moves.Count == 0)
         {
@@ -4541,6 +4565,7 @@ public sealed partial class Interpreter
         /// <summary>Works out the shift again; the machine stays where it is, so the position in program coordinates moves the other way.</summary>
         public void UpdateShift()
         {
+            Vec3? carried = Axes is { CarriesZero: true } && Tilt is null ? OnPart() : null;
             var g54 = _drawnG54 ?? WorkTable.GetValueOrDefault(54);
             var external = WorkTable.GetValueOrDefault(0);
             var work = WorkTable.TryGetValue(WorkCode, out var w) ? w - g54 : Vec3.Zero;
@@ -4549,6 +4574,8 @@ public sealed partial class Interpreter
                 shift = two.Active ? LocalShift + G92Shift : shift + new Vec3(0, 0, two.MainMoved); // a side of its own: its zero is found when all is read
             Position = Transform.IsIdentity ? Position - (shift - Shift) : _inverse.Apply(Transform.Apply(Position) - (shift - Shift));
             Shift = shift;
+            if (carried is { } onPart)
+                StandAt(onPart);
         }
 
         /// <summary>Set by M98 in the block just executed: the subprogram and how many times.</summary>
@@ -4660,13 +4687,7 @@ public sealed partial class Interpreter
                 move = move with { LookAhead = HhLookAhead, Corner = HhCorner is { } corner && corner.Line == move.Line ? corner.Corner : CompensationCorner.Round };
             if (Lathe is { Second: { } two } lathe)
                 move = OnItsSide(lathe, two, move);
-            Moves.Add(Tilt is null ? move : move with { Tilt = Tilt });
-            MoveShifts.Add(Shift);
-            NoteStates();
-            var mode = new ModalState(!Absolute, WorkCode, Cycle, ActiveD, Condition, Turn,
-                LengthOn && LengthRegister != 0 && !IsWire ? LengthRegister : null) { SetAt = SetAtOf(move), TailstockBack = TailstockBack,
-                SpindleCode = Lathe?.Second is { Active: true, Codes: var codes } ? codes.Turn ?? (Turn == SpindleTurn.Stopped ? null : 3) : 3 };
-            Modes.Add(Modes.Count > 0 && Modes[^1] == mode ? Modes[^1] : mode); // the same instance while nothing changes
+            Store(Tilt is null ? move : move with { Tilt = Tilt }, Shift);
             return move;
         }
 
@@ -4747,10 +4768,10 @@ public sealed partial class Interpreter
         public void Warning(int line, LocalText message) => Diagnostics.Add(Diagnostic.Create(line, DiagnosticSeverity.Warning, message));
 
         /// <summary>Reports a limitation once per program, on the first line where it appears.</summary>
-        public void WarnOnce(string key, int line, LocalText message)
+        public void WarnOnce(string key, int line, LocalText message, DiagnosticSeverity severity = DiagnosticSeverity.Warning)
         {
             if (_warned.Add(key))
-                Warning(line, message);
+                Diagnostics.Add(Diagnostic.Create(line, severity, message));
         }
     }
 }

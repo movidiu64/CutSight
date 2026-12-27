@@ -161,6 +161,9 @@ public sealed partial class Heightmap
 
     private const int BlockBits = 4;
 
+    /// <summary>The highest material in each block of cells, for the sweeps of a tool that leans; NaN where it has to be looked for again, null before the first one.</summary>
+    private float[]? _blockTops;
+
     private int BlocksAcross => (Nx >> BlockBits) + 1;
 
     public void ClearDirty()
@@ -175,6 +178,7 @@ public sealed partial class Heightmap
         Dirty = (0, 0, Nx - 1, Ny - 1);
         _dirtyBlocks ??= new bool[BlocksAcross * ((Ny >> BlockBits) + 1)];
         Array.Fill(_dirtyBlocks, true);
+        _blockTops = null;
     }
 
     /// <summary>Whether something changed near or among these cells (inclusive; they may reach past the grid): to within a block.</summary>
@@ -195,6 +199,7 @@ public sealed partial class Heightmap
     private void MarkDirty(int first, int last, int j)
     {
         Dirty = Dirty is { } d ? (Math.Min(d.I0, first), Math.Min(d.J0, j), Math.Max(d.I1, last), Math.Max(d.J1, j)) : (first, j, last, j);
+        _blockTops?.AsSpan((j >> BlockBits) * BlocksAcross + (first >> BlockBits), (last >> BlockBits) - (first >> BlockBits) + 1).Fill(float.NaN);
         _dirtyBlocks.AsSpan((j >> BlockBits) * BlocksAcross + (first >> BlockBits), (last >> BlockBits) - (first >> BlockBits) + 1).Fill(true);
     }
 
@@ -661,14 +666,16 @@ public sealed partial class Heightmap
         return CutPath(move, profile, operation, from, fraction);
     }
 
-    /// <summary>What <see cref="Cut"/> would find along these moves of an upright tool, without taking anything away.</summary>
+    /// <summary>What <see cref="Cut"/> would find along these moves of a tool, without taking anything away.</summary>
     internal CutResult Probe(IReadOnlyList<Move> moves, ToolDefinition tool)
     {
-        if (moves.All(m => Math.Min(m.Start.Z, m.End.Z) >= Top))
+        bool upright = moves.All(m => m.Frame is null);
+        if (upright && moves.All(m => Math.Min(m.Start.Z, m.End.Z) >= Top))
             return default;
-        // The cells that the cutter can reach are kept and put back.
+        // The cells that the cutter can reach are kept and put back: with a tool that leans, all of them.
         var bounds = moves.Aggregate(Bounds3.Empty, (b, m) => b.Union(ArcMath.Bounds(m)));
-        var (i0, j0, i1, j1) = CellsIn((bounds.Min.X, bounds.Min.Y, bounds.Max.X, bounds.Max.Y), new ToolProfile(tool.AtLeast(0.71 * Cell)).Radius + Cell);
+        var (i0, j0, i1, j1) = !upright ? (0, 0, Nx - 1, Ny - 1)
+            : CellsIn((bounds.Min.X, bounds.Min.Y, bounds.Max.X, bounds.Max.Y), new ToolProfile(tool.AtLeast(0.71 * Cell)).Radius + Cell);
         int width = Math.Max(0, i1 - i0 + 1), rows = width == 0 ? 0 : Math.Max(0, j1 - j0 + 1);
         var kept = (Heights: Keep(_height), CutBy: Keep(_cutBy), GapLow: Keep(_gapLow), GapHigh: Keep(_gapHigh), Layers: rows == 0 ? null : _layers?.Keep(j0, rows), Dirty);
 
@@ -685,6 +692,7 @@ public sealed partial class Heightmap
         else if (rows > 0)
             _layers = null; // a custom shape has made it
         Dirty = kept.Dirty;
+        _blockTops = null;
         return result;
 
         T[]? Keep<T>(T[]? cells)

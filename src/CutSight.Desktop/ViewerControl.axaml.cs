@@ -1372,7 +1372,12 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
                 : string.Format(CultureInfo.InvariantCulture, "  {0} R{1} {2}",
                     m.Compensation == CutterCompensation.Left ? "G41" : "G42", L(m.CompensationRadius),
                     programmed ? T("(programmed contour; the tool runs beside it)") : _toolpath.IsTurning ? T("(tool tip)") : T("(tool centre)"));
-            string P(Vec3 v, double part = 1) => m.Rotary?.OnMachine(v, part) is var (at, a) ? $"({L(at.X)}, {L(at.Y)}, {L(at.Z)}, A{a.ToString("0.###", CultureInfo.InvariantCulture)}°)" : m.Driven is not null ? $"(Ø{L(2 * Math.Sqrt(v.X * v.X + v.Y * v.Y))}, C{Lathe.AngleOf(v).ToString("0.###", CultureInfo.InvariantCulture)}°, Z{L(v.Z)})" : _toolpath.IsTurning ? $"(X{L(2 * v.X)}, Z{L(v.Z)})" : $"({L(v.X)}, {L(v.Y)}, {L(v.Z)})";
+            string P(Vec3 v, double part = 1) => m.Axes is { } axes ? OnAxes(axes, axes.OnMachine(v, part), v) : m.Rotary?.OnMachine(v, part) is var (at, a) ? $"({L(at.X)}, {L(at.Y)}, {L(at.Z)}, A{a.ToString("0.###", CultureInfo.InvariantCulture)}°)" : m.Driven is not null ? $"(Ø{L(2 * Math.Sqrt(v.X * v.X + v.Y * v.Y))}, C{Lathe.AngleOf(v).ToString("0.###", CultureInfo.InvariantCulture)}°, Z{L(v.Z)})" : _toolpath.IsTurning ? $"(X{L(2 * v.X)}, Z{L(v.Z)})" : $"({L(v.X)}, {L(v.Y)}, {L(v.Z)})";
+            string OnAxes(AxesMotion motion, (Vec3 Point, AxisAngles At) there, Vec3 onPart)
+            {
+                var p = motion.TipHeld ? onPart : there.Point;
+                return $"({L(p.X)}, {L(p.Y)}, {L(p.Z)}, {Angles(motion.Axes, there.At)})";
+            }
             string tool = _toolpath.IsWireEdm ? _toolpath.WireRegister(m.Tool) : $"T{m.Tool}";
             string speed = m.IsRapid ? "" : "  " + (_toolpath.IsTurning ? FeedOf(m) : FormattableString.Invariant($"F{(_toolpath.InchUnits ? m.Feed / 25.4 : m.Feed):0.###}"));
             LocalText kind = m.Kind switch
@@ -1391,11 +1396,11 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
                 string direction = m.Kind == MoveKind.ArcClockwise ? "G02" : "G03";
                 var (radius, endRadius) = ArcMath.Radii(m);
                 var (u, v, _) = ArcMath.InPlane(m.Center, m);
-                string axes = m.Plane.ToString();
-                string centre = m.Driven is not null || m.Rotary is not null ? P(m.Center) : _toolpath.IsTurning ? $"X{L(2 * m.Center.X)} Z{L(m.Center.Z)}" : $"{axes[0]}{L(u)} {axes[1]}{L(v)}";
+                string plane = m.Plane.ToString();
+                string centre = m.Driven is not null || m.Rotary is not null || m.Axes is not null ? P(m.Center) : _toolpath.IsTurning ? $"X{L(2 * m.Center.X)} Z{L(m.Center.Z)}" : $"{plane[0]}{L(u)} {plane[1]}{L(v)}";
                 double angle = Math.Abs(ArcMath.Sweep(m)) * 180 / Math.PI;
                 string sweep = angle.ToString("0.###", CultureInfo.InvariantCulture);
-                string geometry = $"{direction} {axes}  R{L(radius)}  Ø{L(2 * radius)}  {sweep}°  {T("Length")} {L(m.Length)} {UnitName}";
+                string geometry = $"{direction} {plane}  R{L(radius)}  Ø{L(2 * radius)}  {sweep}°  {T("Length")} {L(m.Length)} {UnitName}";
                 SelectionStatus.Text = $"{T($"Line {line + 1}")}{count}: {geometry}  {T("Centre")} {centre}{speed}  {tool}{compensation}";
                 ToolTip.SetTip(SelectionStatus, $"{details}\n{geometry}\n{T("Centre")} {centre} · {T("End radius")} {L(endRadius)} {UnitName}");
             }

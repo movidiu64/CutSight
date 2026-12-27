@@ -43,11 +43,13 @@ public sealed partial class Interpreter
         public RotaryState? Rotary { get; set; }
 
         /// <summary>The next move turns the table.</summary>
-        public bool TurnsTable => Rotary is { Turns: true };
+        public bool TurnsTable => Rotary is { Turns: true } || Axes is { Turns: true };
 
         /// <summary>A move with where the table is during it.</summary>
         private Move Turned(Move move)
         {
+            if (Axes is { } axes)
+                return OnAxes(move, axes);
             if (Rotary is not { } rotary || Tilt is not null)
                 return move;
             if (rotary.Wrap is { } wrap)
@@ -81,7 +83,7 @@ public sealed partial class Interpreter
 
     /// <summary>The controls whose A is simulated.</summary>
     private bool HasRotary(State s) =>
-        !s.IsWire && !_dialect.Turning && !_dialect.HeidenhainCycles && !_dialect.PhilipsCycles && !_dialect.LinuxCnc && !s.HasTilted;
+        !s.IsWire && !_dialect.Turning && !_dialect.HeidenhainCycles && !_dialect.PhilipsCycles && !_dialect.LinuxCnc && !s.HasTilted && s.Axes is null;
 
     /// <summary>
     /// The A of a block. True when it is a place to go to with the moves of the block; what G28, G53 and G10 do with it is done where they are.
@@ -193,6 +195,8 @@ public sealed partial class Interpreter
     /// <summary>G28 and G53 with A: the table goes to its own zero, or to a place counted from it.</summary>
     private void RotaryHome(Dictionary<char, Word> words, bool toPlace, int line, State s)
     {
+        if (s.Axes is { } axes)
+            AxesHome(words, toPlace, line, s, axes);
         if (!words.TryGetValue('A', out var word) || s.Rotary is not { } rotary)
             return;
         if (rotary.Wrap is not null)
@@ -211,6 +215,17 @@ public sealed partial class Interpreter
             s.Rotary!.A = s.Rotary.Target;
         else
             AddLinear(MoveKind.Rapid, s.Position, line, s);
+    }
+
+    /// <summary>The same for a mill with five axes.</summary>
+    private static IReadOnlyList<Move> PlaceAxes(IReadOnlyList<Move> path, State s)
+    {
+        if (!s.Moves.Exists(m => m.Step is not null))
+            return path;
+        var placed = AxesPath.Place(path);
+        for (int i = 0; i < s.Moves.Count; i++)
+            s.Moves[i] = AxesPath.PlaceWhole(s.Moves[i]);
+        return placed;
     }
 
     /// <summary>The moves of a program with a rotary table where they are on the part; the programmed ones too.</summary>

@@ -173,8 +173,8 @@ public sealed record Dialect
     private static readonly Regex TaperT = new(@"(?<![A-Z])G\s*0*5[12](?![\d.]).*(?<![A-Z])T\s*[-+]?(?:\d+\.|\.\d|\d)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
     private static readonly Regex MillOnly = new(@"(?<![A-Z])(?:Z\s*[-+.\d#\[]|M\s*0*6(?![\d.]))", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
 
-    /// <summary>Codes only Haas has: G154, G187, G47, G150, G110–G129, M97.</summary>
-    private static readonly Regex HaasOnly = new(@"(?<![A-Z])(?:G\s*0*(?:154|187|47|150|1[12]\d)|M\s*0*97)(?![\d.])", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+    /// <summary>Codes only Haas has: G154, G187, G47, G150, G110–G129, G234, G253–G255, G268, G269, M97.</summary>
+    private static readonly Regex HaasOnly = new(@"(?<![A-Z])(?:G\s*0*(?:154|187|47|150|1[12]\d|234|25[345]|26[89])|M\s*0*97)(?![\d.])", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
 
     // A lathe: a limit for G96, a home of one axis with U or W, a cycle with a figure from P to Q, a thread cycle with P Q R, or a tool with its
     // offset (T0101) in a program without Y and without a tool change M06.

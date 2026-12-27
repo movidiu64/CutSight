@@ -9,10 +9,11 @@ namespace CutSight.Core.Machining;
 /// <param name="Tailstock">On a lathe: the tailstock, not the chuck.</param>
 /// <param name="SecondChuck">On a lathe: the chuck of the second spindle.</param>
 /// <param name="Chuck">On a mill: the chuck of the rotary table, not a vise or a clamp.</param>
+/// <param name="Table">On a mill with five axes: the disc of the table C.</param>
 /// <param name="Assumed">
 /// Only with a size that is not given: on a lathe the shank (<see cref="TurnedStock.AssumedPartsOf"/>), on a mill the nose of the spindle (<see cref="ToolDefinition.Nose"/>).
 /// </param>
-public sealed record FixtureHit(int MoveIndex, int Line, int Tool, double Depth, ToolPart Part, bool IfEachAxis = false, bool Tailstock = false, bool Chuck = false, bool SecondChuck = false, bool Assumed = false);
+public sealed record FixtureHit(int MoveIndex, int Line, int Tool, double Depth, ToolPart Part, bool IfEachAxis = false, bool Tailstock = false, bool Chuck = false, bool SecondChuck = false, bool Assumed = false, bool Table = false);
 
 /// <summary>What <see cref="FixtureCheck.Run"/> found.</summary>
 /// <param name="Contacts">Where along the path the tool stands in the fixture.</param>
@@ -34,17 +35,25 @@ public static class FixtureCheck
 
     /// <summary>All that holds the part on a mill. A chuck is round and turns with the part, so it is not seen from above but as it is.</summary>
     /// <param name="more">The shape of an STL, or what CAM wrote.</param>
-    /// <returns>The pieces that are hit are those of <see cref="SimpleFixture.Mesh"/>.</returns>
+    /// <returns>The pieces that are hit are those of <see cref="SimpleFixture.Mesh"/>, with the table as <see cref="SimpleFixture.OnDisc"/> puts it.</returns>
     public static FixtureRun Run(Toolpath toolpath, SimpleFixture fixture, StockBox? stock, StlMesh? more = null, CancellationToken cancel = default)
     {
         var flat = fixture.OnTable.Mesh(stock, more);
         var run = flat is null ? new FixtureRun([], [], new HashSet<int>()) : Run(toolpath, flat, cancel);
-        if (fixture.Chuck is not { AlongX: true } chuck)
-            return run;
-        var held = TableChuck.Run(toolpath, chuck, stock, cancel);
         int before = flat?.Triangles.Count ?? 0;
-        return new FixtureRun([.. run.Hits.Concat(held.Hits).OrderBy(h => h.MoveIndex)], [.. run.Contacts.Concat(held.Contacts).OrderBy(c => c.MoveIndex)],
-            run.Struck.Concat(held.Struck.Select(t => t + before)).ToHashSet());
+        if (fixture.Chuck is { AlongX: true } chuck)
+        {
+            run = With(run, TableChuck.Run(toolpath, chuck, stock, cancel), before);
+            before = fixture.Mesh(stock, more, toolpath.TurnedTable)?.Triangles.Count ?? before;
+        }
+        // The table by itself: what stands on it reaches down to it, but it does not reach up to that.
+        if (SimpleFixture.DiscMesh(toolpath.TableDisc) is { } disc && Run(toolpath, disc, cancel) is var under)
+            run = With(run, under with { Hits = [.. under.Hits.Select(h => h with { Table = true })] }, before);
+        return run;
+
+        static FixtureRun With(FixtureRun run, FixtureRun more, int before) =>
+            new([.. run.Hits.Concat(more.Hits).OrderBy(h => h.MoveIndex)], [.. run.Contacts.Concat(more.Contacts).OrderBy(c => c.MoveIndex)],
+                run.Struck.Concat(more.Struck.Select(t => t + before)).ToHashSet());
     }
 
     /// <summary>The moves that run into the fixture, where along them, and the pieces of the fixture they hit.</summary>
