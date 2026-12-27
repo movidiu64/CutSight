@@ -7,6 +7,7 @@
 | `src/CutSight.NppBridge` | C++17 Notepad++ plugin, CMake, no dependencies |
 | `src/CutSight.Step` | Rust: the converter for STEP files, with solidcore. [How it is built](../src/CutSight.Step/README.md); the rest works without it, but for STEP files |
 | `src/CutSight.Setup` | The installer, with Inno Setup. [How it works](../src/CutSight.Setup/README.md) |
+| `src/CutSight.Linux` | The `.deb` and the AppImage. [How they are made](../src/CutSight.Linux/README.md) |
 | `tests/CutSight.Core.Tests` | xUnit |
 | `tests/CutSight.Desktop.Tests` | xUnit with Avalonia.Headless |
 
@@ -25,7 +26,7 @@ To try the plugin, copy `build-npp/Release/CutSight.dll` to `plugins\CutSight\Cu
 
 ## Checks
 
-The [Windows workflow](../.github/workflows/windows.yml) builds and tests everything and makes the installer and the ZIPs. On Linux, `tools/check.sh` does all of it that Linux can: the core tests, the samples, the viewer with its tests (without a screen), the plugin with its tests and its DLL (mingw), and the translations.
+The [Windows workflow](../.github/workflows/windows.yml) builds and tests everything and makes the installer and the ZIPs for Windows, and the packages for Linux, which are tried on Ubuntu. On Linux, `tools/check.sh` does all of it that Linux can: the core tests, the samples, the viewer with its tests (without a screen), the plugin with its tests and its DLL (mingw), and the translations.
 
 | Tool | What for |
 |---|---|

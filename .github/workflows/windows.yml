@@ -1,5 +1,5 @@
-# Windows builds produce an installer and three ZIPs: a small plugin, a plugin with its own .NET runtime,
-# and portable Notepad++ with that same self-contained plugin.
+# Every build produces, for Windows, an installer and three ZIPs: a small plugin, a plugin with its own .NET runtime, and portable
+# Notepad++ with that same self-contained plugin; and for Linux a .deb and an AppImage.
 # When main carries a version (Directory.Build.props) that
 # has its own section in CHANGELOG.md and no release yet, the build tags v<version> and publishes it.
 name: Windows
@@ -14,6 +14,9 @@ on:
 jobs:
   # The converter for STEP files. It takes 20 minutes or more, so it is kept until its folder changes.
   step:
+    strategy:
+      matrix:
+        system: [windows, linux]
     runs-on: ubuntu-latest
     timeout-minutes: 90
     permissions:
@@ -24,16 +27,68 @@ jobs:
         id: kept
         with:
           path: out/step
-          key: step-converter-${{ hashFiles('src/CutSight.Step/**', '!src/CutSight.Step/README.md') }}
+          key: step-converter-${{ matrix.system }}-${{ hashFiles('src/CutSight.Step/**', '!src/CutSight.Step/README.md') }}
       - name: Build
         if: steps.kept.outputs.cache-hit != 'true'
-        run: src/CutSight.Step/build.sh out/step
+        run: src/CutSight.Step/build.sh ${{ matrix.system }} out/step
       - run: ls -l out/step
       - uses: actions/upload-artifact@v4
         with:
-          name: step-converter
+          name: step-converter-${{ matrix.system }}
           path: out/step/
           if-no-files-found: error
+
+  # The packages for Linux, made and then tried as they are: installed, started, with a STEP file.
+  linux:
+    needs: step
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    env:
+      DOTNET_NOLOGO: "1"
+      DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+      - uses: actions/download-artifact@v4
+        with:
+          name: step-converter-linux
+          path: step
+      - name: Tools
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq squashfs-tools xvfb desktop-file-utils libgl1-mesa-dri
+      - name: Core tests
+        timeout-minutes: 10
+        run: |
+          chmod +x step/cutsight-step
+          CUTSIGHT_STEP="$PWD/step/cutsight-step" dotnet test tests/CutSight.Core.Tests/CutSight.Core.Tests.csproj -c Release --filter "FullyQualifiedName~StepFile|FullyQualifiedName~Update|FullyQualifiedName~Language"
+      - name: Packages
+        run: |
+          version=$(sed -n 's:.*<Version>\(.*\)</Version>.*:\1:p' Directory.Build.props)
+          dotnet publish src/CutSight.Desktop/CutSight.Desktop.csproj -c Release -r linux-x64 --self-contained true -p:SatelliteResourceLanguages=en -p:DebugType=none -o out/viewer
+          src/CutSight.Linux/package.sh "$version" out/viewer step out/packages
+      - name: Installed and started
+        timeout-minutes: 12
+        run: tools/linux-check.sh out/packages/*.deb out/packages/*.AppImage pictures
+      # The oldest system that the guide names, with nothing but what the .deb asks for.
+      - name: The same on Ubuntu 20.04
+        timeout-minutes: 12
+        run: |
+          docker run --rm -v "$PWD:/cutsight" -w /cutsight -e APPIMAGE_EXTRACT_AND_RUN=1 ubuntu:20.04 bash -c '
+            apt-get update -qq && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends xvfb xauth binutils python3 desktop-file-utils > /dev/null &&
+            tools/linux-check.sh out/packages/*.deb out/packages/*.AppImage pictures/ubuntu-20.04'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux-packages
+          path: out/packages/
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: linux-pictures
+          path: pictures/
 
   # The viewer (src/CutSight.Desktop): its own tests, then in the panel of the real Notepad++ with the mouse and the keys of Windows, then pictures
   # of all its pages. The packages are made below, from the same source.
@@ -57,7 +112,7 @@ jobs:
           global-json-file: global.json
       - uses: actions/download-artifact@v4
         with:
-          name: step-converter
+          name: step-converter-windows
           path: step
       - name: Tests of the viewer
         run: dotnet test tests/CutSight.Desktop.Tests/CutSight.Desktop.Tests.csproj -c Release --logger "console;verbosity=normal"
@@ -120,7 +175,7 @@ jobs:
           path: docked/
 
   build:
-    needs: [step, window]
+    needs: [step, window, linux]
     runs-on: windows-latest
     timeout-minutes: 30
     permissions:
@@ -152,13 +207,18 @@ jobs:
 
       - uses: actions/download-artifact@v4
         with:
-          name: step-converter
+          name: step-converter-windows
           path: step
 
       - uses: actions/download-artifact@v4
         with:
           name: interface-pictures
           path: pictures
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: linux-packages
+          path: linux
 
       - name: Core tests
         timeout-minutes: 10
@@ -299,6 +359,9 @@ jobs:
           $archive = [System.IO.Compression.ZipFile]::OpenRead((Resolve-Path $pluginZip).Path)
           try {
             $paths = $archive.Entries.FullName.Replace('\', '/')
+            foreach ($file in 'Avalonia.X11.dll', 'Avalonia.Native.dll', 'av_libglesv2.dll') {
+              if ("CutSight/viewer/$file" -in $paths) { throw "Not for Windows, or not used: $file" }
+            }
             foreach ($file in 'CutSight.dll', 'viewer/CutSight.exe', 'viewer/coreclr.dll', 'viewer/cutsight-step.exe', 'viewer/cutsight-step-licences.txt', 'viewer/viewer-licences.txt', 'LICENSE') {
               if ("CutSight/$file" -notin $paths) { throw "Plugin archive missing $file" }
             }
@@ -348,7 +411,7 @@ jobs:
           $global:LASTEXITCODE = 0
           $notes = "Branch ``${{ github.ref_name }}`` at ${{ github.sha }}. For testing only; the next test build replaces it."
           Compress-Archive -Path pictures/* -DestinationPath out/interface-pictures.zip
-          gh release create "test-build" (Get-ChildItem out/*.zip, out/*.exe).FullName --prerelease --target "${{ github.sha }}" --title "Test build" --notes $notes
+          gh release create "test-build" (Get-ChildItem out/*.zip, out/*.exe, linux/*).FullName --prerelease --target "${{ github.sha }}" --title "Test build" --notes $notes
 
       - name: Release
         if: github.ref_type == 'tag' || github.ref == 'refs/heads/main'
@@ -366,5 +429,6 @@ jobs:
           $notes += "`n`n**By hand:** unzip ``CutSight-$v-win-x64.zip`` and copy the ``CutSight`` folder into Notepad++'s ``plugins`` folder. The viewer needs the [.NET 10 Runtime](https://dotnet.microsoft.com/download/dotnet/10.0)."
           $notes += "`n`n**Portable, no installation or admin rights:** unzip ``CutSight-$v-portable-win-x64.zip`` anywhere and start ``Notepad++\notepad++.exe``. It carries Notepad++ (portable, unchanged, GPL-3.0) and a viewer with its own .NET runtime; see ``PORTABLE.txt``."
           $notes += "`n`n**Plugin with .NET included** — copy the ``CutSight`` folder from ``CutSight-$v-plugin-portable-win-x64.zip`` into your existing Notepad++ x64 ``plugins`` folder and restart the editor."
+          $notes += "`n`n**Linux (64-bit):** on Debian, Ubuntu and Mint install ``CutSight-$v-linux-x64.deb``. Elsewhere take ``CutSight-$v-linux-x64.AppImage``, allow it to run (``chmod +x``) and start it; it updates itself."
           Set-Content notes.md $notes
-          gh release create "v$v" (Get-ChildItem out/*.zip, out/*.exe).FullName --target "${{ github.sha }}" --title "CutSight $v" --notes-file notes.md
+          gh release create "v$v" (Get-ChildItem out/*.zip, out/*.exe, linux/*).FullName --target "${{ github.sha }}" --title "CutSight $v" --notes-file notes.md

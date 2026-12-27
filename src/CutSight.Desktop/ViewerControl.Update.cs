@@ -3,6 +3,7 @@ using System.Globalization;
 using System.IO;
 using System.Net.Http;
 using System.Reflection;
+using System.Runtime.InteropServices;
 using CutSight.Core.Updates;
 
 namespace CutSight.Desktop;
@@ -15,8 +16,11 @@ public partial class ViewerControl
     private static readonly RunningBuild Running = ReadRunning();
     private static readonly HttpClient Http = new() { Timeout = TimeSpan.FromMinutes(10) };
 
-    /// <summary>The releases have packages for Windows only.</summary>
-    private static readonly bool InReleases = OperatingSystem.IsWindows();
+    /// <summary>Installed on Linux from the package: only the package manager replaces it, with the rights of the administrator.</summary>
+    private static readonly bool ByPackage = OperatingSystem.IsLinux() && AppContext.BaseDirectory.TrimEnd('/') == "/usr/lib/cutsight";
+
+    /// <summary>It is from a release, and not built from the source on Linux.</summary>
+    private static readonly bool InReleases = OperatingSystem.IsWindows() || AppImage.Running is not null || ByPackage;
 
     private readonly UpdateClient _updates = new(Http);
     private Release? _update;
@@ -42,11 +46,14 @@ public partial class ViewerControl
 
     private async void LookForUpdateAtStart()
     {
-        var installer = new UpdateInstaller(AppContext.BaseDirectory);
-        // The files of the version before, which may still be ending.
-        await Task.Run(installer.RemoveOldWindow);
-        for (int i = 0; i < 5 && (await Task.Run(installer.CleanUp)).Count > 0; i++)
-            await Task.Delay(TimeSpan.FromSeconds(2));
+        if (OperatingSystem.IsWindows())
+        {
+            var installer = new UpdateInstaller(AppContext.BaseDirectory);
+            // The files of the version before, which may still be ending.
+            await Task.Run(installer.RemoveOldWindow);
+            for (int i = 0; i < 5 && (await Task.Run(installer.CleanUp)).Count > 0; i++)
+                await Task.Delay(TimeSpan.FromSeconds(2));
+        }
         if (!InReleases || !_settings.FindUpdates || DateTimeOffset.Now - _settings.UpdatesAsked < TimeSpan.FromDays(1))
             return;
         await FindUpdate(quiet: true);
@@ -57,6 +64,13 @@ public partial class ViewerControl
     {
         if (_updateCancel is not null)
             return;
+        if (!HasOpenSsl())
+        {
+            if (!quiet)
+                Fail("CutSight needs OpenSSL (libssl) to ask GitHub, and this system does not have it.");
+            ShowUpdate();
+            return;
+        }
         using var cancel = _updateCancel = new CancellationTokenSource();
         var channel = _settings.UpdateChannel;
         if (!quiet)
@@ -96,6 +110,22 @@ public partial class ViewerControl
         }
     }
 
+    /// <summary>On Linux .NET ends the whole program at the first secure connection when there is no OpenSSL.</summary>
+    private static bool HasOpenSsl()
+    {
+        if (!OperatingSystem.IsLinux())
+            return true;
+        foreach (string name in new[] { "libssl.so.3", "libssl.so.1.1" })
+        {
+            if (NativeLibrary.TryLoad(name, out nint library))
+            {
+                NativeLibrary.Free(library);
+                return true;
+            }
+        }
+        return false;
+    }
+
     private async void Update_Click(object sender, RoutedEventArgs e)
     {
         if (_updateCancel is { } running)
@@ -105,13 +135,18 @@ public partial class ViewerControl
         }
         if (!InReleases)
         {
-            _updateText = "CutSight updates itself on Windows only. Here a newer version is taken from the list of versions.";
+            _updateText = "This CutSight was built from its source, and does not update itself. The list of versions has the packages.";
             ShowUpdate();
             return;
         }
         if (_update is null)
         {
             await FindUpdate(quiet: false);
+            return;
+        }
+        if (ByPackage)
+        {
+            Browse(UpdateClient.Page);
             return;
         }
         if (await MayLeaveText()) // the viewer starts again
@@ -121,7 +156,8 @@ public partial class ViewerControl
     private async Task InstallUpdate(Release release)
     {
         var installer = new UpdateInstaller(AppContext.BaseDirectory);
-        if ((installer.BySetup ? UpdateFeed.SetupOf(release) : UpdateFeed.PackageFor(release, installer.SelfContained)) is not { } file)
+        string? image = AppImage.Running;
+        if ((image is not null ? UpdateFeed.AppImageOf(release) : installer.BySetup ? UpdateFeed.SetupOf(release) : UpdateFeed.PackageFor(release, installer.SelfContained)) is not { } file)
         {
             Fail("This version has no file for this installation.");
             ShowUpdate();
@@ -141,7 +177,13 @@ public partial class ViewerControl
                 await _updates.DownloadAsync(file, download, new Progress<double>(done => UpdateProgress.Value = done), cancel.Token);
                 if (!installer.BySetup)
                 {
-                    _installing = Task.Run(() => installer.Install(download), CancellationToken.None);
+                    _installing = Task.Run(() =>
+                    {
+                        if (image is null)
+                            return installer.Install(download);
+                        AppImage.Replace(download, image);
+                        return false;
+                    }, CancellationToken.None);
                     Say("Putting the new version in place…");
                     await _installing;
                 }
@@ -165,7 +207,9 @@ public partial class ViewerControl
         }
         catch (UnauthorizedAccessException)
         {
-            Fail("The folder of CutSight cannot be written without administrator rights. Download the installer from the page of the versions: it replaces this one, and later updates ask for the rights themselves.");
+            Fail(image is not null
+                ? "The folder of CutSight cannot be written. Move the AppImage into a folder of yours, start it there and try again."
+                : "The folder of CutSight cannot be written without administrator rights. Download the installer from the page of the versions: it replaces this one, and later updates ask for the rights themselves.");
         }
         catch (Exception ex) when (ex is UpdateException or HttpRequestException or IOException or OperationCanceledException or InvalidDataException
             or System.ComponentModel.Win32Exception)
@@ -233,7 +277,7 @@ public partial class ViewerControl
     /// <summary>Starts the new version where this one is, with the same program, and ends this one.</summary>
     private async Task Restart(bool plugin)
     {
-        var start = new ProcessStartInfo(Path.Combine(AppContext.BaseDirectory, Program.Own)) { UseShellExecute = false };
+        var start = new ProcessStartInfo(Program.Own) { UseShellExecute = false };
         if (Program.Dock != 0)
         {
             start.ArgumentList.Add("--dock");
@@ -299,7 +343,7 @@ public partial class ViewerControl
         UpdateText.IsVisible = _updateText is not null;
         UpdateProgress.IsVisible = busy && _update is not null;
         UpdateButton.IsEnabled = _installing is null;
-        UpdateButton.Content = busy ? T("Cancel") : _update is not null ? T("Update and restart") : T("Look now");
+        UpdateButton.Content = busy ? T("Cancel") : _update is not null ? ByPackage ? T("Download the package…") : T("Update and restart") : T("Look now");
         UpdateDot.IsVisible = _update is not null;
     }
 
@@ -325,5 +369,17 @@ public partial class ViewerControl
     }
 
     private void Versions_Click(object sender, RoutedEventArgs e) =>
-        Process.Start(new ProcessStartInfo(UpdateClient.Page) { UseShellExecute = true })?.Dispose();
+        Browse(UpdateClient.Page);
+
+    /// <summary>Shows a page or a file with the program that the system has for it. Without one nothing happens.</summary>
+    private static void Browse(string address)
+    {
+        try
+        {
+            Process.Start(new ProcessStartInfo(address) { UseShellExecute = true })?.Dispose();
+        }
+        catch (System.ComponentModel.Win32Exception)
+        {
+        }
+    }
 }

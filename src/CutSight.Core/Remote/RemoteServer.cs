@@ -24,11 +24,13 @@ public sealed class RemoteServer : IAsyncDisposable
         _loop = Task.Run(() => RunAsync(_cancel.Token));
     }
 
-    /// <summary>The pipe of the current Windows session.</summary>
+    /// <summary>The pipe of the current Windows session. On Linux that of the user: there each terminal is a session, and an AI program is in another than the viewer.</summary>
     public static string PipeName
     {
         get
         {
+            if (!OperatingSystem.IsWindows())
+                return $"CutSight.Remote.v1.{Environment.UserName}";
             using var process = Process.GetCurrentProcess();
             return $"CutSight.Remote.v1.{process.SessionId}";
         }

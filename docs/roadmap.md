@@ -182,7 +182,7 @@ wire leaning with taper in the stock, comparison with an STL part, error / warni
 
 ## Later
 
-- ✅ One window for Windows and Linux, with Avalonia, dark or white, with an editor for CNC programs of its own for who does not use Notepad++. Still to do: packages for Linux in the releases; in the editor own colours, two programs compared line by line, changes by AI programs.
+- ✅ One window for Windows and Linux, with Avalonia, dark or white, with an editor for CNC programs of its own for who does not use Notepad++. ✅ Packages for Linux, a `.deb` and an AppImage. Still to do in the editor: own colours, two programs compared line by line, changes by AI programs.
 - 5 axes: compensation in space, a head with its length (so without tool centre point control too), the housing of the spindle, machines saved with their rotary axes, a stock that is as fine from the side as from above (tri-dexel).
 - ✅ An installer with everything in it. Still to do: the listing in the Plugins Admin of Notepad++.
 - After everything else: CL data files from a CAM system (.ncl): tool types, diameters and lengths read from them, and the

@@ -11,14 +11,31 @@
     <!-- Translated ahead for the processor: the window is there in half the time when it is published for one system. -->
     <PublishReadyToRun Condition="'$(RuntimeIdentifier)' != ''">true</PublishReadyToRun>
   </PropertyGroup>
+  <!-- A package has only the parts of its own system; built without a system (dotnet run, the tests) it has them all. -->
+  <PropertyGroup Condition="$(RuntimeIdentifier.StartsWith('win'))">
+    <OnlyFor>windows</OnlyFor>
+    <DefineConstants>$(DefineConstants);ONLY_WINDOWS</DefineConstants>
+  </PropertyGroup>
+  <PropertyGroup Condition="$(RuntimeIdentifier.StartsWith('linux'))">
+    <OnlyFor>linux</OnlyFor>
+    <DefineConstants>$(DefineConstants);ONLY_LINUX</DefineConstants>
+    <!-- Without ICU, which each distribution has in another version: .NET would not start where it finds none. -->
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <PredefinedCulturesOnly>false</PredefinedCulturesOnly>
+  </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="Avalonia" Version="12.1.1" />
-    <PackageReference Include="Avalonia.Desktop" Version="12.1.1" />
+    <PackageReference Include="Avalonia.Win32" Version="12.1.1" Condition="'$(OnlyFor)' != 'linux'" />
+    <PackageReference Include="Avalonia.X11" Version="12.1.1" Condition="'$(OnlyFor)' != 'windows'" />
+    <PackageReference Include="Avalonia.Skia" Version="12.1.1" />
+    <PackageReference Include="Avalonia.HarfBuzz" Version="12.1.1" />
     <PackageReference Include="Avalonia.Themes.Fluent" Version="12.1.1" />
     <PackageReference Include="Avalonia.Fonts.Inter" Version="12.1.1" />
     <PackageReference Include="Avalonia.AvaloniaEdit" Version="12.0.0" />
     <!-- Comes with Avalonia and sends data about each build to its makers: left out. -->
     <PackageReference Include="Avalonia.BuildServices" Version="11.3.2" ExcludeAssets="all" />
+    <!-- Direct3D for Avalonia, 5 MB. The window draws with the OpenGL of Windows (Program.Build). -->
+    <PackageReference Include="Avalonia.Angle.Windows.Natives" Version="2.1.27548.20260419" ExcludeAssets="all" Condition="'$(OnlyFor)' != 'linux'" />
     <PackageReference Include="OpenTK.Graphics" Version="4.9.4" />
     <PackageReference Include="OpenTK.Mathematics" Version="4.9.4" />
   </ItemGroup>

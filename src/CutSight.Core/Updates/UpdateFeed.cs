@@ -90,6 +90,10 @@ public static class UpdateFeed
     public static ReleaseFile? SetupOf(Release release) =>
         release.Files.FirstOrDefault(f => f.Name.EndsWith("-setup-win-x64.exe", StringComparison.OrdinalIgnoreCase));
 
+    /// <summary>The AppImage of a release, for Linux.</summary>
+    public static ReleaseFile? AppImageOf(Release release) =>
+        release.Files.FirstOrDefault(f => f.Name.EndsWith("-linux-x64.AppImage", StringComparison.OrdinalIgnoreCase));
+
     private static bool TryVersion(string tag, out Version? version)
     {
         version = null;

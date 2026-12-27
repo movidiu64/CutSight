@@ -13,6 +13,9 @@ public sealed class TExtension(string text)
 
     public static ReflectionBinding Of(string text) => new(nameof(Shown.Text)) { Source = Shown.Of(text), Mode = BindingMode.OneWay };
 
+    /// <summary>For a text that is put in the place of the one of the XAML.</summary>
+    public static ReflectionBinding Bind(LocalText text) => Of(text.English);
+
     private sealed class Shown : INotifyPropertyChanged
     {
         private static readonly Dictionary<string, Shown> All = new(StringComparer.Ordinal);

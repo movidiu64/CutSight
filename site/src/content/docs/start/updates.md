@@ -11,6 +11,8 @@ description: How CutSight finds a newer version and puts it in place, and how to
 
 If you used the installer, Windows asks for permission before step 2 is finished. If the folder cannot be written, as in `C:\Program Files` after a copy made by hand, use the [installer](../install/) once.
 
+On Linux the AppImage is replaced in the same way. For the `.deb`, **Download the package…** opens the page with the new one: install it over the old one.
+
 An older version than 0.4 is replaced by hand, as at the [first installation](../install/).
 
 ## Finished versions or test builds

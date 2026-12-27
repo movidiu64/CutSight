@@ -32,7 +32,7 @@ CutSight shows what a CNC program will do while you edit it. Write G-code in Not
 
 Take `CutSight-<version>-setup-win-x64.exe` from [Releases](https://github.com/movidiu64/CutSight/releases) and start it. It finds your Notepad++ (x64) and puts the plugin in it, or installs CutSight with its own editor, the code and the 3D view in one window (from version 0.10 on, not released yet; until then only the 3D view). Everything needed is inside, .NET too. A CutSight folder that you copied there by hand is replaced; your settings stay. The installer is not signed with a paid certificate, so Windows may warn about an unknown publisher: **More info → Run anyway**.
 
-Without an installation, choose one of the ZIPs:
+On **Linux** see [below](#linux). Without an installation, choose one of the ZIPs:
 
 | Package | What you need |
 |---|---|
@@ -48,11 +48,20 @@ Open a program and click **CutSight** in the toolbar or **CutSight → CutSight 
 
 Prefer a separate window (a second monitor, say)? Untick **CutSight → Dock viewer next to the text**. In its own window, **On top** (or T) keeps the viewer in front of every other window. With Notepad++ connected, a file opened in the viewer opens in Notepad++ too.
 
-**Without Notepad++** start `CutSight.exe` and open a file (Ctrl+O), or drag one onto it. The program is beside the 3D view, in an editor for CNC programs.
+**Without Notepad++** start CutSight and open a file (Ctrl+O), or drag one onto it. The program is beside the 3D view, in an editor for CNC programs.
 
-CutSight speaks English and Romanian. It follows the language of Windows; **Settings** (the gear on the bar) has the choice, with a dark or a white window, the size of the texts and the direction of the mouse wheel.
+### Linux
 
-**Updates** are in the same card. Once a day at most, CutSight asks GitHub for the list of versions, and a dot on the gear says that there is a newer one; **Update and restart** downloads it, checks it and puts it in place of the old one, with the plugin of Notepad++ too (which is used after Notepad++ is started again). A CutSight that was installed is updated by the new installer, so Windows asks for permission. *Finished versions* or *Test builds* says which ones are offered. Nothing about you or your programs is sent, and the look at the start can be turned off.
+From version 0.10 on, not released yet. It is CutSight with its own editor; Notepad++ is not there. For 64-bit PCs, with a graphics card that has OpenGL 3.3 and a system from 2020 or newer:
+
+| Package | For |
+|---|---|
+| `CutSight-<version>-linux-x64.deb` | Debian, Ubuntu, Mint and others made from them: `sudo apt install ./CutSight-<version>-linux-x64.deb`. CutSight is then in the menu, and `cutsight part.nc` starts it in a terminal. |
+| `CutSight-<version>-linux-x64.AppImage` | Every other distribution. One file, nothing is installed: allow it to run (`chmod +x`, or in its properties) and start it. |
+
+CutSight speaks English and Romanian. It follows the language of the system; **Settings** (the gear on the bar) has the choice, with a dark or a white window, the size of the texts and the direction of the mouse wheel.
+
+**Updates** are in the same card. Once a day at most, CutSight asks GitHub for the list of versions, and a dot on the gear says that there is a newer one; **Update and restart** downloads it, checks it and puts it in place of the old one, with the plugin of Notepad++ too (which is used after Notepad++ is started again). A CutSight that was installed is updated by the new installer, so Windows asks for permission. On Linux the AppImage updates itself; for the `.deb` the page with the new one is opened. *Finished versions* or *Test builds* says which ones are offered. Nothing about you or your programs is sent, and the look at the start can be turned off.
 
 **Claude and other AI programs** on the same computer can use the open window, if you allow it in Settings: open a program, read its messages, measure the program and the stock, move the simulation and take pictures of it. With a second setting, off at first, they may also change its lines in Notepad++, where one Undo takes a change back and saving stays with you. See [docs/ai-tools.md](docs/ai-tools.md).
 

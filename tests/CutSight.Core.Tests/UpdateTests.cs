@@ -18,6 +18,8 @@ public sealed class UpdateTests : IDisposable
           { "name": "CutSight-1-portable-win-x64.zip", "url": "u/2", "size": 4, "state": "uploaded", "created_at": "{{made}}" },
           { "name": "CutSight-1-win-x64.zip", "url": "u/3", "size": 5, "state": "uploaded", "digest": "sha256:bb", "created_at": "{{made}}" },
           { "name": "CutSight-1-setup-win-x64.exe", "url": "u/5", "size": 7, "state": "uploaded", "digest": "sha256:cc", "created_at": "{{made}}" },
+          { "name": "CutSight-1-linux-x64.deb", "url": "u/6", "size": 8, "state": "uploaded", "digest": "sha256:dd", "created_at": "{{made}}" },
+          { "name": "CutSight-1-linux-x64.AppImage", "url": "u/7", "size": 9, "state": "uploaded", "digest": "sha256:ee", "created_at": "{{made}}" },
           { "name": "interface-pictures.zip", "url": "u/4", "size": 6, "state": "uploaded", "created_at": "{{made}}" } ] }
         """;
 
@@ -51,6 +53,58 @@ public sealed class UpdateTests : IDisposable
         Assert.NotNull(UpdateFeed.Newer(releases, UpdateChannel.Test, new RunningBuild(new Version(1, 10, 0, 0), null, null)));
     }
 
+    [Theory]
+    [InlineData("/home/a/CutSight.AppImage", "/tmp/.mount_Cut1", "/tmp/.mount_Cut1/usr/lib/cutsight/", true)]
+    [InlineData("/home/a/Editor.AppImage", "/tmp/.mount_Edi1", "/usr/lib/cutsight/", false)] // started by another AppImage
+    [InlineData("/home/a/Editor.AppImage", "/tmp/.mount_Edi", "/tmp/.mount_Edi2/usr/lib/cutsight/", false)]
+    [InlineData(null, null, "/usr/lib/cutsight/", false)]
+    public void An_AppImage_is_known_by_the_folder_it_runs_from(string? file, string? folder, string program, bool expected)
+    {
+        if (OperatingSystem.IsWindows())
+            return;
+        Assert.Equal(expected ? file : null, AppImage.Find(file, folder, program));
+    }
+
+    [Fact]
+    public void A_new_AppImage_takes_the_place_of_the_old_one_and_can_be_started()
+    {
+        string file = Path.Combine(_folder, "CutSight.AppImage");
+        File.WriteAllText(file, "old");
+        AppImage.Replace(new MemoryStream(Encoding.UTF8.GetBytes("new")), file);
+        Assert.Equal("new", File.ReadAllText(file));
+        Assert.Equal([file], Directory.GetFiles(_folder));
+        if (!OperatingSystem.IsWindows())
+            Assert.True(File.GetUnixFileMode(file).HasFlag(UnixFileMode.UserExecute));
+    }
+
+    [Fact]
+    public void A_link_to_the_AppImage_stays_a_link()
+    {
+        if (OperatingSystem.IsWindows())
+            return; // links need rights there
+        string file = Path.Combine(_folder, "CutSight-1.AppImage"), link = Path.Combine(_folder, "cutsight");
+        File.WriteAllText(file, "old");
+        File.CreateSymbolicLink(link, file);
+        AppImage.Replace(new MemoryStream(Encoding.UTF8.GetBytes("new")), link);
+        Assert.Equal(file, File.ResolveLinkTarget(link, returnFinalTarget: true)?.FullName);
+        Assert.Equal("new", File.ReadAllText(file));
+    }
+
+    [Fact]
+    public void An_AppImage_stays_when_the_new_one_does_not_come_whole()
+    {
+        string file = Path.Combine(_folder, "CutSight.AppImage");
+        File.WriteAllText(file, "old");
+        Assert.Throws<IOException>(() => AppImage.Replace(new Broken(), file));
+        Assert.Equal("old", File.ReadAllText(file));
+        Assert.Equal([file], Directory.GetFiles(_folder));
+    }
+
+    private sealed class Broken : MemoryStream
+    {
+        public override void CopyTo(Stream destination, int bufferSize) => throw new IOException("gone");
+    }
+
     [Fact]
     public void The_file_is_the_one_of_the_installation()
     {
@@ -58,6 +112,7 @@ public sealed class UpdateTests : IDisposable
         Assert.Equal(("u/1", "aa"), (UpdateFeed.PackageFor(release, selfContained: true)!.Url, UpdateFeed.PackageFor(release, selfContained: true)!.Sha256));
         Assert.Equal("u/3", UpdateFeed.PackageFor(release, selfContained: false)!.Url);
         Assert.Equal("u/5", UpdateFeed.SetupOf(release)!.Url);
+        Assert.Equal(("u/7", "ee"), (UpdateFeed.AppImageOf(release)!.Url, UpdateFeed.AppImageOf(release)!.Sha256));
         Assert.Empty(UpdateFeed.Read("""{ "message": "Not Found" }"""));
     }
 

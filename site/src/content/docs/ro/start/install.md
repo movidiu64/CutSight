@@ -1,9 +1,9 @@
 ---
 title: Instalare
-description: Programul de instalare, pas cu pas, și pachetele pentru cine nu vrea să instaleze.
+description: Programul de instalare pentru Windows, pas cu pas, pachetele pentru cine nu vrea să instaleze, și Linux.
 ---
 
-CutSight merge pe Windows pe 64 de biți, cu o placă video care are OpenGL 3.3. Totul este pe [pagina cu versiuni](https://github.com/movidiu64/CutSight/releases/latest).
+CutSight merge pe Windows pe 64 de biți și, de la versiunea 0.10, pe [Linux](#linux), cu o placă video care are OpenGL 3.3. Totul este pe [pagina cu versiuni](https://github.com/movidiu64/CutSight/releases/latest).
 
 ## Programul de instalare
 
@@ -63,5 +63,27 @@ Pentru al doilea monitor, debifează **CutSight → Fereastra lângă text**: Cu
 ## Fără Notepad++
 
 Pornește **CutSight** din meniul Start și deschide un fișier cu <kbd>Ctrl</kbd> + <kbd>O</kbd>, sau trage unul peste fereastră. De la versiunea 0.10, programul este lângă vederea 3D, în [editorul lui CutSight](../../use/editor/).
+
+## Linux
+
+:::note
+Pachetele pentru Linux vin cu versiunea 0.10, care nu este lansată încă.
+:::
+
+Este CutSight cu [editorul lui](../../use/editor/), pentru calculatoare pe 64 de biți și sisteme din 2020 sau mai noi. Are înăuntru tot ce trebuie, și .NET.
+
+**Debian, Ubuntu, Mint** și cele făcute din ele: descarcă `CutSight-…-linux-x64.deb` și deschide-l cu programul de instalare al sistemului, sau într-un terminal:
+
+```sh
+sudo apt install ./CutSight-…-linux-x64.deb
+```
+
+CutSight apare în meniu, iar un dublu clic pe un fișier `.nc`, `.ngc`, `.tap`, `.cnc` sau `.mpf` îl deschide. Ca să îl scoți: `sudo apt remove cutsight`. Setările tale rămân în `~/.config/CutSight`.
+
+**Toate celelalte distribuții**: descarcă `CutSight-…-linux-x64.AppImage`. Este un singur fișier și nu se instalează nimic.
+
+1. Pune-l într-un dosar al tău, de exemplu `~/Applications`.
+2. Dă-i voie să ruleze: din proprietățile fișierului, sau cu `chmod +x CutSight-…-linux-x64.AppImage`.
+3. Pornește-l cu dublu clic.
 
 Mai departe: [primul program](../first-program/).

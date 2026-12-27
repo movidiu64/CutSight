@@ -38,16 +38,32 @@ public sealed class Language
 
     public IReadOnlyDictionary<string, string> Texts => _texts;
 
-    /// <summary>Chooses a language by its code; without one, or with one there is no file for, that of Windows or else English.</summary>
+    /// <summary>Chooses a language by its code; without one, or with one there is no file for, that of the system or else English.</summary>
     public static void Use(string? code)
     {
-        var chosen = Known(code) ?? Known(CultureInfo.CurrentUICulture.TwoLetterISOLanguageName) ?? English;
+        var chosen = Known(code) ?? Known(OfSystem()) ?? English;
         if (chosen == Current)
             return;
         Current = chosen;
         Changed?.Invoke();
 
+        static string OfSystem() => OperatingSystem.IsLinux()
+            ? OfLinux(Environment.GetEnvironmentVariable)
+            : CultureInfo.CurrentUICulture.TwoLetterISOLanguageName;
+
         static Language? Known(string? code) => All.FirstOrDefault(l => l.Code == code);
+    }
+
+    /// <summary>The language of the messages on Linux, "ro" for ro_RO.UTF-8. The package for it is without ICU, and .NET then does not read it.</summary>
+    internal static string OfLinux(Func<string, string?> variable)
+    {
+        string locale = new[] { "LC_ALL", "LC_MESSAGES", "LANG" }.Select(variable).FirstOrDefault(v => !string.IsNullOrEmpty(v)) ?? "";
+        // LANGUAGE is a list of choices, and is not looked at where the locale is C.
+        if (locale is not ("" or "C" or "POSIX") && !locale.StartsWith("C.", StringComparison.Ordinal) && variable("LANGUAGE") is { Length: > 0 } wished)
+            locale = wished.Split(':').FirstOrDefault(w => All.Any(l => l.Code == Code(w))) ?? locale;
+        return Code(locale);
+
+        static string Code(string locale) => locale.Split('_', '.', '@', '-')[0].ToLowerInvariant();
     }
 
     /// <summary>A text in the language chosen.</summary>

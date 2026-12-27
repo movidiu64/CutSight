@@ -8,6 +8,16 @@ public class LanguageTests
 {
     private static LocalText Same(LocalText text) => text;
 
+    [Theory]
+    [InlineData("ro", null, null, "ro_RO.UTF-8", null)]
+    [InlineData("ro", null, "ro_RO", "en_US.UTF-8", null)] // the messages in another language than the rest
+    [InlineData("en", "en_GB.UTF-8", "ro_RO", "ro_RO.UTF-8", null)]
+    [InlineData("ro", null, null, "de_DE.UTF-8", "de:ro:en")] // the first of the list that CutSight has
+    [InlineData("c", null, null, "C.UTF-8", "ro")]
+    [InlineData("", "", null, null, null)]
+    public void The_language_of_Linux_is_that_of_its_messages(string expected, string? all, string? messages, string? lang, string? list) =>
+        Assert.Equal(expected, Language.OfLinux(name => name switch { "LC_ALL" => all, "LC_MESSAGES" => messages, "LANG" => lang, "LANGUAGE" => list, _ => null }));
+
     [Fact]
     public void An_interpolated_string_keeps_its_pattern_and_values()
     {

@@ -1,9 +1,9 @@
 ---
 title: Install
-description: The installer, step by step, and the packages for those who want no installation.
+description: The installer for Windows, step by step, the packages for those who want no installation, and Linux.
 ---
 
-CutSight runs on 64-bit Windows, with a graphics card that has OpenGL 3.3. Everything is on the [releases page](https://github.com/movidiu64/CutSight/releases/latest).
+CutSight runs on 64-bit Windows and, from version 0.10 on, on [Linux](#linux), with a graphics card that has OpenGL 3.3. Everything is on the [releases page](https://github.com/movidiu64/CutSight/releases/latest).
 
 ## The installer
 
@@ -63,5 +63,27 @@ For a second monitor, untick **CutSight → Dock viewer next to the text**: the 
 ## Without Notepad++
 
 Start **CutSight** from the Start menu and open a file with <kbd>Ctrl</kbd> + <kbd>O</kbd>, or drop one on the window. From version 0.10 on the program is beside the 3D view, in [an editor of its own](../../use/editor/).
+
+## Linux
+
+:::note
+The packages for Linux come with version 0.10, which is not released yet.
+:::
+
+It is CutSight with [its own editor](../../use/editor/), for 64-bit PCs and systems from 2020 or newer. Everything needed is inside, .NET too.
+
+**Debian, Ubuntu, Mint** and others made from them: download `CutSight-…-linux-x64.deb` and open it with the software centre, or in a terminal:
+
+```sh
+sudo apt install ./CutSight-…-linux-x64.deb
+```
+
+CutSight is then in the menu, and a double click on a `.nc`, `.ngc`, `.tap`, `.cnc` or `.mpf` file opens it. To remove it: `sudo apt remove cutsight`. Your settings stay in `~/.config/CutSight`.
+
+**Every other distribution**: download `CutSight-…-linux-x64.AppImage`. It is one file, and nothing is installed.
+
+1. Put it in a folder of yours, such as `~/Applications`.
+2. Allow it to run: in the properties of the file, or with `chmod +x CutSight-…-linux-x64.AppImage`.
+3. Start it with a double click.
 
 Next: [your first program](../first-program/).

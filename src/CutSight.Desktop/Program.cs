@@ -4,6 +4,7 @@ using System.Runtime.InteropServices;
 using System.Text.Json;
 using Avalonia.OpenGL;
 using CutSight.Core.Remote;
+using CutSight.Core.Updates;
 
 namespace CutSight.Desktop;
 
@@ -33,8 +34,8 @@ internal static class Program
     /// <summary>Started by an AI program, to pass its requests on to the viewer.</summary>
     public const string ToolsArgument = "--mcp";
 
-    /// <summary>This program, to start it again.</summary>
-    public static string Own => Environment.ProcessPath ?? Path.Combine(AppContext.BaseDirectory, "CutSight.exe");
+    /// <summary>This program, to start it again: the AppImage where it is one, since the folder it runs from goes away with it.</summary>
+    public static string Own => AppImage.Running ?? Environment.ProcessPath ?? Path.Combine(AppContext.BaseDirectory, OperatingSystem.IsWindows() ? "CutSight.exe" : "CutSight");
 
     [STAThread]
     private static int Main(string[] args)
@@ -97,25 +98,40 @@ internal static class Program
     /// The 3D view needs desktop OpenGL 3.3, which Avalonia does not take by itself: on Windows it draws with Direct3D, on Linux
     /// it may choose OpenGL ES. Without OpenGL the window still opens, and says so in the place of the 3D view.
     /// </summary>
-    public static AppBuilder Build() => AppBuilder.Configure<App>()
-        .UsePlatformDetect()
+    public static AppBuilder Build() => ForSystem(AppBuilder.Configure<App>())
+        .UseSkia()
+        .UseHarfBuzz()
         .WithInterFont()
         .With(new FontManagerOptions
         {
             DefaultFamilyName = HasSegoe() ? "Segoe UI" : "fonts:Inter#Inter",
             FontFallbacks = [new FontFallback { FontFamily = new FontFamily("fonts:Inter#Inter") }],
-        })
-        .With(new Win32PlatformOptions
-        {
-            RenderingMode = [Win32RenderingMode.Wgl, Win32RenderingMode.Software],
-            WglProfiles = [new GlVersion(GlProfileType.OpenGL, 4, 0), new GlVersion(GlProfileType.OpenGL, 3, 3)],
-        })
-        .With(new X11PlatformOptions
-        {
-            RenderingMode = [X11RenderingMode.Glx, X11RenderingMode.Software],
-            GlProfiles = [new GlVersion(GlProfileType.OpenGL, 4, 0), new GlVersion(GlProfileType.OpenGL, 3, 3)],
-            GlxRendererBlacklist = [], // software OpenGL (llvmpipe) is slow, but it shows the part
         });
+
+    /// <summary>The windows of this system. A package has only the library of its own (CutSight.Desktop.csproj).</summary>
+    private static AppBuilder ForSystem(AppBuilder builder)
+    {
+#if !ONLY_LINUX
+        if (OperatingSystem.IsWindows())
+            return builder.UseWin32()
+                .With(new Win32PlatformOptions
+                {
+                    RenderingMode = [Win32RenderingMode.Wgl, Win32RenderingMode.Software],
+                    WglProfiles = [new GlVersion(GlProfileType.OpenGL, 4, 0), new GlVersion(GlProfileType.OpenGL, 3, 3)],
+                });
+#endif
+#if !ONLY_WINDOWS
+        if (OperatingSystem.IsLinux())
+            return builder.UseX11()
+                .With(new X11PlatformOptions
+                {
+                    RenderingMode = [X11RenderingMode.Glx, X11RenderingMode.Software],
+                    GlProfiles = [new GlVersion(GlProfileType.OpenGL, 4, 0), new GlVersion(GlProfileType.OpenGL, 3, 3)],
+                    GlxRendererBlacklist = [], // software OpenGL (llvmpipe) is slow, but it shows the part
+                });
+#endif
+        throw new PlatformNotSupportedException();
+    }
 
     /// <summary>No window: the tools of an AI program on the standard input and output (see docs/ai-tools.md).</summary>
     private static int ServeTools()
@@ -134,7 +150,9 @@ internal static class Program
         }
 
         // Through the shell: the viewer must not hold the input and output of this process.
-        static void StartViewer() => Process.Start(new ProcessStartInfo(Own) { UseShellExecute = true })?.Dispose();
+        static void StartViewer() => Process.Start(OperatingSystem.IsWindows()
+            ? new ProcessStartInfo(Own) { UseShellExecute = true }
+            : new ProcessStartInfo("/bin/sh", ["-c", "\"$0\" < /dev/null > /dev/null 2>&1 &", Own]))?.Dispose();
     }
 
     private static void Use(string? language)

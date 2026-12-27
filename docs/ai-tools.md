@@ -18,6 +18,8 @@ An AI program on the same computer, such as Claude Desktop or Claude Code, can u
    }
    ```
 
+   On Linux the command is `/usr/lib/cutsight/CutSight`, or the AppImage file.
+
    If the file has an `mcpServers` part already, add only the `"cutsight"` entry to it.
 3. Start the AI program again.
 4. Only if you want the AI to change programs too: **Let them also change the program in Notepad++**, under the first setting. It is off until you tick it, and works at once.
@@ -48,7 +50,7 @@ Lines are counted from 1 and lengths are millimetres, also for inch programs.
 - It cannot write a file, nor save one. That stays with you, in Notepad++.
 - It cannot change a program unless you allow it. Then `edit_lines` changes lines in the Notepad++ tab that is in front, and one Undo takes back the whole change. It has to name the old text of the lines too. When that is not what they say, when you typed something meanwhile, when the file is read-only or when Notepad++ is not there, nothing changes and the AI is told why.
 - `open_program` takes only files that are NC programs by their name (`.nc`, `.iso`, `.h`, …, or a number such as `O1001`), on a drive of this computer. `compare` takes `.step`, `.stp` and `.stl` files too. With the [folder of the CAM program](cam-folder.md) beside the program, `compare` without a path takes its part.
-- Nothing listens on the network. The AI program starts `CutSight.exe --mcp` itself and talks to it directly; that process reaches the window through a named pipe that only programs of the same Windows user can open.
+- Nothing listens on the network. The AI program starts `CutSight.exe --mcp` itself and talks to it directly; that process reaches the window through a named pipe that only programs of the same user can open.
 
 **What it reads leaves the computer if the AI does.** CutSight sends nothing by itself, but an AI program passes messages, lines and pictures on to its service. Leave this off for programs that must not get there.
 
@@ -58,4 +60,4 @@ A simulation is not a proof. What an AI says about a program needs the same chec
 
 ## For developers
 
-`CutSight.exe --mcp` → `ToolHost` (the protocol, with the official C# SDK) → `RemoteClient` ══ pipe `CutSight.Remote.v1.<session id>` ══ `RemoteServer` in the viewer → `ViewerControl.Remote.cs`. The tools are described in `ViewerTools`. `settings_help` is answered by `ToolHost` itself, with the text of [settings-in-comments.md](settings-in-comments.md) (`SettingsHelp`). On the pipe there is one connection for each tool, with one line of JSON each way: `{"tool":"simulate","arguments":{"line":12}}`, answered by `{"text":"…","picture":"<PNG, base64>","failed":true}`, the last two only when they apply. With several viewers open, the first one answers.
+`CutSight.exe --mcp` → `ToolHost` (the protocol, with the official C# SDK) → `RemoteClient` ══ pipe `CutSight.Remote.v1.<session id>` (on Linux the name of the user) ══ `RemoteServer` in the viewer → `ViewerControl.Remote.cs`. The tools are described in `ViewerTools`. `settings_help` is answered by `ToolHost` itself, with the text of [settings-in-comments.md](settings-in-comments.md) (`SettingsHelp`). On the pipe there is one connection for each tool, with one line of JSON each way: `{"tool":"simulate","arguments":{"line":12}}`, answered by `{"text":"…","picture":"<PNG, base64>","failed":true}`, the last two only when they apply. With several viewers open, the first one answers.
