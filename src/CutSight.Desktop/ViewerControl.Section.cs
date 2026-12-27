@@ -1,5 +1,5 @@
 using Avalonia.Controls.Shapes;
-using CutSight.App.Rendering;
+using CutSight.Desktop.Rendering;
 using CutSight.Core.Geometry;
 using CutSight.Core.Measure;
 using OpenTK.Mathematics;

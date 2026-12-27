@@ -1,4 +1,4 @@
-using CutSight.App.Rendering;
+using CutSight.Desktop.Rendering;
 
 namespace CutSight.Desktop;
 

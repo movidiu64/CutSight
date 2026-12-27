@@ -16,7 +16,7 @@ internal sealed class MainWindow : Window
         (Width, Height, MinWidth, MinHeight) = (Math.Clamp(1280 + (viewer.ShowsText ? viewer.TextWidth : 0), 480, Math.Max(room, 480)), 800, 480, 360);
         Title = "CutSight";
         WindowStartupLocation = WindowStartupLocation.CenterScreen;
-        Icon = new WindowIcon(AssetLoader.Open(new Uri("avares://CutSight.Desktop/Assets/CutSight.ico")));
+        Icon = new WindowIcon(AssetLoader.Open(new Uri("avares://CutSight/Assets/CutSight.ico")));
         Content = viewer;
         viewer.ShowsTextChanged += KeepOnTop;
         KeepOnTop();

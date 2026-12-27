@@ -1,4 +1,4 @@
-using CutSight.App.Rendering;
+using CutSight.Desktop.Rendering;
 using CutSight.Core.Geometry;
 using CutSight.Core.Machining;
 

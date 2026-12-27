@@ -10,7 +10,6 @@ using Avalonia.Media;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using AvaloniaEdit;
-using CutSight.App;
 using CutSight.Core.Bridge;
 using CutSight.Core.Editing;
 using CutSight.Core.Geometry;

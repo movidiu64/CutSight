@@ -11,7 +11,6 @@ using Avalonia.Platform.Storage;
 using Avalonia.Styling;
 using Avalonia.Threading;
 using AvaloniaEdit;
-using CutSight.App;
 using CutSight.Core.Editing;
 using static CutSight.Desktop.Tests.WindowTests;
 

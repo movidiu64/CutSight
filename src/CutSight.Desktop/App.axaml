@@ -5,8 +5,8 @@
              RequestedThemeVariant="Dark">
   <Application.Resources>
     <ResourceDictionary>
-      <!-- The icons that WPF took from the font of Windows, at the same places: see tools/icons-font.py. -->
-      <FontFamily x:Key="Icons">avares://CutSight.Desktop/Assets/Icons.ttf#CutSight Icons</FontFamily>
+      <!-- The icons, at the places that they have in the icon font of Windows: see tools/icons-font.py. -->
+      <FontFamily x:Key="Icons">avares://CutSight/Assets/Icons.ttf#CutSight Icons</FontFamily>
       <!-- The theme writes with Inter; this is the font chosen in Program.cs, on Windows its own. -->
       <FontFamily x:Key="ContentControlThemeFontFamily">$Default</FontFamily>
       <FontFamily x:Key="Mono">Consolas, DejaVu Sans Mono, Liberation Mono, Menlo, monospace</FontFamily>

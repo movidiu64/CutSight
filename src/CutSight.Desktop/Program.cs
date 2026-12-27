@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Globalization;
+using System.Runtime.InteropServices;
 using System.Text.Json;
 using Avalonia.OpenGL;
 using CutSight.Core.Remote;
@@ -7,7 +8,7 @@ using CutSight.Core.Remote;
 namespace CutSight.Desktop;
 
 /// <summary>
-/// CutSight.Desktop [file] [--dock HWND] [--language ro] [--pictures folder [--white]], or --mcp. As the WPF viewer: with --dock it lives inside that window, the
+/// CutSight.exe [file] [--dock HWND] [--language ro] [--pictures folder [--white]], or --mcp. With --dock it lives inside that window, the
 /// panel of Notepad++, and ends with it; otherwise it opens its own.
 /// </summary>
 internal static class Program
@@ -58,8 +59,29 @@ internal static class Program
         if (Dock != 0 && !(OperatingSystem.IsWindows() && DockedWindow.IsUsableParent(Dock)))
             return 0; // Notepad++ was closed meanwhile
         Use(ChosenLanguage ?? LanguageOfViewer());
-        return Build().StartWithClassicDesktopLifetime([], ShutdownMode.OnExplicitShutdown);
+        try
+        {
+            return Build().StartWithClassicDesktopLifetime([], ShutdownMode.OnExplicitShutdown);
+        }
+        catch (Exception ex)
+        {
+            if (Dock != 0 && !(OperatingSystem.IsWindows() && DockedWindow.IsUsableParent(Dock)))
+                return 0; // Notepad++ was closed while the viewer was moving into its panel
+            Tell(T($"CutSight could not start.\n\n{ex.Reason()}"));
+            return 1;
+        }
     }
+
+    /// <summary>A message without a window of ours: there is none, or it does not work.</summary>
+    private static void Tell(string text)
+    {
+        Console.Error.WriteLine(text);
+        if (OperatingSystem.IsWindows() && Pictures is null)
+            MessageBoxW(0, text, "CutSight", 0x10);
+    }
+
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+    private static extern int MessageBoxW(nint owner, string text, string caption, uint type);
 
     /// <summary>The font of Windows. Some have it not (Wine), and without its default font the window shows no text.</summary>
     private static bool HasSegoe() =>
@@ -116,7 +138,7 @@ internal static class Program
         CultureInfo.CurrentCulture = CultureInfo.DefaultThreadCurrentCulture = CultureInfo.InvariantCulture;
     }
 
-    /// <summary>The language chosen in the WPF viewer. Its settings are only read here.</summary>
+    /// <summary>The language chosen before, read ahead of everything else.</summary>
     private static string? LanguageOfViewer()
     {
         try

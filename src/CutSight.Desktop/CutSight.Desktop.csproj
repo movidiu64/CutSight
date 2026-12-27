@@ -2,10 +2,11 @@
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
     <TargetFramework>net10.0</TargetFramework>
-    <AssemblyName>CutSight.Desktop</AssemblyName>
+    <!-- The plugin, the installer and the AI programs start CutSight.exe. -->
+    <AssemblyName>CutSight</AssemblyName>
     <RootNamespace>CutSight.Desktop</RootNamespace>
-    <ApplicationIcon>..\CutSight.App\Assets\CutSight.ico</ApplicationIcon>
-    <Description>The new window of CutSight, with Avalonia, for Windows and Linux.</Description>
+    <ApplicationIcon>Assets\CutSight.ico</ApplicationIcon>
+    <Description>CutSight viewer: 3D toolpath view with its own editor, or linked to Notepad++.</Description>
     <AvaloniaUseCompiledBindingsByDefault>false</AvaloniaUseCompiledBindingsByDefault>
     <!-- Translated ahead for the processor: the window is there in half the time when it is published for one system. -->
     <PublishReadyToRun Condition="'$(RuntimeIdentifier)' != ''">true</PublishReadyToRun>
@@ -22,12 +23,9 @@
     <PackageReference Include="OpenTK.Mathematics" Version="4.9.4" />
   </ItemGroup>
   <ItemGroup>
-    <AvaloniaResource Include="..\CutSight.App\Assets\CutSight.ico" Link="Assets\CutSight.ico" />
+    <AvaloniaResource Include="Assets\CutSight.ico" />
     <AvaloniaResource Include="Assets\Icons.ttf" />
-    <None Include="Assets\Icons-LICENSE.txt" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" TargetPath="Icons-LICENSE.txt" />
-    <!-- The drawing in 3D, the settings, the tools and the machines are the same in both windows. -->
-    <Compile Include="..\CutSight.App\Rendering\*.cs" Link="Rendering\%(Filename)%(Extension)" />
-    <Compile Include="..\CutSight.App\ViewerSettings.cs;..\CutSight.App\SettingsFile.cs;..\CutSight.App\SettingsTemplates.cs;..\CutSight.App\ToolTable.cs;..\CutSight.App\ToolLibrary.cs;..\CutSight.App\ControlChoice.cs" Link="Shared\%(Filename)%(Extension)" />
+    <None Include="Assets\viewer-licences.txt" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" TargetPath="viewer-licences.txt" />
   </ItemGroup>
   <ItemGroup>
     <Using Include="Avalonia" />
@@ -39,12 +37,21 @@
     <Using Include="Avalonia.Media" />
     <Using Include="Avalonia.Threading" />
     <Using Include="Avalonia.VisualTree" />
-    <Using Include="CutSight.App" />
     <Using Include="CutSight.Core.Languages" />
     <Using Include="CutSight.Core.Languages.Language" Static="true" />
+  </ItemGroup>
+  <!-- When the build of the CI was made: the update tells newer test builds from older ones by it. -->
+  <ItemGroup Condition="'$(GITHUB_ACTIONS)' == 'true'">
+    <AssemblyMetadata Include="Made" Value="$([System.DateTime]::UtcNow.ToString('yyyy-MM-ddTHH:mm:ssZ'))" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\CutSight.Core\CutSight.Core.csproj" />
     <InternalsVisibleTo Include="CutSight.Desktop.Tests" />
   </ItemGroup>
+  <!-- The debugging files of Skia and HarfBuzz: 100 MB that nobody needs. -->
+  <Target Name="LeaveNativeSymbolsOut" AfterTargets="ComputeResolvedFilesToPublishList">
+    <ItemGroup>
+      <ResolvedFileToPublish Remove="@(ResolvedFileToPublish)" Condition="'%(Extension)' == '.pdb' and $([System.String]::new('%(Filename)').StartsWith('lib'))" />
+    </ItemGroup>
+  </Target>
 </Project>

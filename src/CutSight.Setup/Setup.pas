@@ -296,7 +296,7 @@ begin
   PlaceNote.Anchors := [akLeft, akTop, akRight];
   ViewerNote.Anchors := [akLeft, akTop, akRight];
 
-  // /NOTEPAD=folder, or /NOTEPAD=none for only the viewer. Else the Notepad++ that is found, also when it was only the viewer until
+  // /NOTEPAD=folder, or /NOTEPAD=none for CutSight with its own editor. Else the Notepad++ that is found, also when it was without the plugin until
   // now: who starts the installer again may want the plugin. An update from the viewer changes nothing.
   Asked := ExpandConstant('{param:NOTEPAD}');
   if Asked = '' then
@@ -526,7 +526,7 @@ begin
     Result := TakePlace; // the page was not shown
   if Result <> '' then
     Exit;
-  // Installed in another place before: Notepad++ was moved, or it was only the viewer.
+  // Installed in another place before: Notepad++ was moved, or it was without the plugin.
   Old := InstalledFolder;
   if (Old <> '') and (CompareText(Old, ExpandConstant('{app}')) <> 0) and FileExists(Old + '\unins000.exe') then
     if not Exec(Old + '\unins000.exe', '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART', '', SW_HIDE, ewWaitUntilTerminated, Code) or (Code <> 0) then

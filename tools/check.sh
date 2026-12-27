@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# What the Windows CI checks, as far as Linux can: core tests, viewer (compiled only), the new
-# window (its tests), plugin (its tests, and the
+# What the Windows CI checks, as far as Linux can: core tests, viewer (its
+# tests, without a screen), plugin (its tests, and the
 # DLL with mingw), the samples, the README table, and the commits and files of the branch.
 #
 #   tools/check.sh            everything, about a minute
@@ -30,7 +30,7 @@ branch() {
   [ -z "$bad" ] || fail "commit messages with Claude lines:"$'\n'"$bad"
   # Only the kinds of files the project is made of. New programs belong in samples/, tests/programs/ or tests/crashes/.
   bad=$({ git diff --name-only --diff-filter=AR "$base"; git ls-files --others --exclude-standard; } | sort -u \
-    | grep -vE '\.(cs|cpp|h|rc|xaml|axaml|csproj|sln|props|json|rs|toml|lock|po|md|txt|yml|sh|py|svg|ico|png|ttf|iss|isl|pas|ps1)$|(^|/)(LICENSE|CMakeLists\.txt|\.git[a-z]+)$|^samples/|^tests/(programs|crashes)/|^site/.*\.(mdx|astro|css|ts|mjs|webp)$')
+    | grep -vE '\.(cs|cpp|h|rc|axaml|csproj|sln|props|json|rs|toml|lock|po|md|txt|yml|sh|py|svg|ico|png|ttf|iss|isl|pas|ps1)$|(^|/)(LICENSE|CMakeLists\.txt|\.git[a-z]+)$|^samples/|^tests/(programs|crashes)/|^site/.*\.(mdx|astro|css|ts|mjs|webp)$')
   [ -z "$bad" ] || fail "files that do not belong in the repository:"$'\n'"$bad"
   bad=$({ git diff --name-only --diff-filter=AR "$base"; git ls-files --others --exclude-standard; } | sort -u | grep -E '^(samples|tests/(programs|crashes))/' | grep -vE '\.(txt|md)$')
   [ -z "$bad" ] || say look "new programs: is their geometry invented?"$'\n'"$bad"
@@ -74,11 +74,10 @@ samples() {
     dotnet run --no-cache tools/inspect.cs -- "$s" --check || return 1
   done
 }
-viewer() {
-  dotnet build src/CutSight.App/CutSight.App.csproj -c Release --no-dependencies || return 1
+texts() {
   dotnet run --no-cache tools/texts.cs # every text that people see is translated; it reads the build of the viewer
 }
-window() {
+viewer() {
   dotnet test tests/CutSight.Desktop.Tests/CutSight.Desktop.Tests.csproj -c Release --logger "console;verbosity=minimal"
 }
 plugin_tests() {
@@ -95,25 +94,25 @@ plugin_dll() {
   done
 }
 
-# Core first: the tests, the viewer and the samples all use it.
+# Core first: all the others use it.
 if ! dotnet build tests/CutSight.Core.Tests/CutSight.Core.Tests.csproj -c Release > "$logs/core.log" 2>&1; then
   fail "core does not build:"
   grep -E 'error' "$logs/core.log" | sort -u | head -20
   exit 1
 fi
-# The new window reads the renderer's source, not its build, but builds Core once more: so before the others, not beside them.
-if window > "$logs/window.log" 2>&1; then
-  say ok window
+# It builds Core once more: so before the others, not beside them.
+if viewer > "$logs/viewer.log" 2>&1; then
+  say ok viewer
 else
-  fail "window ($logs/window.log)"
-  grep -E '\[FAIL\]|error' "$logs/window.log" | sort -u | head -20
+  fail "viewer ($logs/viewer.log)"
+  grep -E '\[FAIL\]|error' "$logs/viewer.log" | sort -u | head -20
 fi
 declare -A pid
-for step in tests samples viewer plugin_tests plugin_dll; do
+for step in tests samples texts plugin_tests plugin_dll; do
   $step > "$logs/$step.log" 2>&1 &
   pid[$step]=$!
 done
-for step in tests samples viewer plugin_tests plugin_dll; do
+for step in tests samples texts plugin_tests plugin_dll; do
   if wait "${pid[$step]}"; then
     say ok "$step"
   elif [ $step = tests ] && [ "$(grep -c '\[FAIL\]' "$logs/tests.log")" = 1 ] \
@@ -124,8 +123,8 @@ for step in tests samples viewer plugin_tests plugin_dll; do
     grep -E '\[FAIL\]|error|FAILED|Failed|missing|translated' "$logs/$step.log" | sort -u | head -20
   fi
 done
-grep -hE '^(Passed|Failed)!' "$logs/tests.log" "$logs/window.log"
-grep -hE 'warning (CS|CA|MC)[0-9]+' "$logs/core.log" "$logs/viewer.log" "$logs/window.log" | sort -u | head
+grep -hE '^(Passed|Failed)!' "$logs/tests.log" "$logs/viewer.log"
+grep -hE 'warning (CS|CA|MC)[0-9]+' "$logs/core.log" "$logs/viewer.log" | sort -u | head
 branch
 [ $failed = 0 ] && say ok "all that Linux can check"
 exit $failed

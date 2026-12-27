@@ -69,11 +69,11 @@ try
     Check(Opens(".nc") == "CutSight.Program", "the choice of files is kept");
 
     Run(setup, "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /NOTEPAD=none", 0);
-    Check(File.Exists(Path.Combine(alone, "viewer", "CutSight.exe")) && !File.Exists(Path.Combine(alone, "CutSight.dll")), "only the viewer, in Program Files");
+    Check(File.Exists(Path.Combine(alone, "viewer", "CutSight.exe")) && !File.Exists(Path.Combine(alone, "CutSight.dll")), "CutSight with its own editor, in Program Files");
     Check(Directory.EnumerateFiles(plugin, "*", SearchOption.AllDirectories).Select(Path.GetFileName).SequenceEqual(["mine.nc"]), "nothing of it stays in Notepad++");
     Check(File.Exists(Path.Combine(settings, "viewer.json")), "the settings are still there");
     Run(setup, "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /UPDATE=1", 0);
-    Check(!File.Exists(Path.Combine(plugin, "CutSight.dll")) && File.Exists(Path.Combine(alone, "viewer", "CutSight.exe")), "an update stays with only the viewer");
+    Check(!File.Exists(Path.Combine(plugin, "CutSight.dll")) && File.Exists(Path.Combine(alone, "viewer", "CutSight.exe")), "an update stays without the plugin");
 
     Run(Path.Combine(alone, "unins000.exe"), "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /SETTINGS=delete", 0);
     // The uninstaller that was started has ended, but a copy of it goes on: it deletes the folder, and after that the settings.

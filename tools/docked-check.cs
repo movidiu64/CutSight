@@ -2,7 +2,7 @@
 #:property UseWPF=true
 #:property UseWindowsForms=true
 #:property PublishAot=false
-// Checks on Windows what no unit test can: the new window (src/CutSight.Desktop) in the panel of the real Notepad++. The mouse and the
+// Checks on Windows what no unit test can: the viewer in the panel of the real Notepad++. The mouse and the
 // keys are those of Windows, and what the window shows is read through UI Automation, as a screen reader does. Pictures of each step
 // go into a folder.
 //

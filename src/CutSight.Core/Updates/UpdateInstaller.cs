@@ -125,6 +125,30 @@ public sealed class UpdateInstaller
         static bool IsLeft(string file) => file.EndsWith(New, StringComparison.Ordinal) || Path.GetExtension(file).StartsWith(Old, StringComparison.Ordinal);
     }
 
+    /// <summary>
+    /// The libraries of the window that CutSight had until 0.9.0 (WPF, 80 MB in a viewer with its own .NET). An update by ZIP writes the new
+    /// files and leaves those; they are deleted when the viewer that runs does not name them among its own.
+    /// </summary>
+    public void RemoveOldWindow() => Try(() =>
+    {
+        string list = Path.Combine(_viewer, "CutSight.deps.json");
+        if (BySetup || !File.Exists(list)) // the installer removes them itself
+            return;
+        string own = File.ReadAllText(list);
+        foreach (string file in OldWindow.SelectMany(name => Directory.EnumerateFiles(_viewer, name)).ToList())
+        {
+            if (!own.Contains($"{Path.GetFileName(file)}\"", StringComparison.OrdinalIgnoreCase))
+                Try(() => File.Delete(file));
+        }
+    });
+
+    private static readonly string[] OldWindow =
+    [
+        "GLWpfControl.dll", "OpenTK.Compute.dll", "OpenTK.Audio.OpenAL.dll", "OpenTK.Input.dll", "glfw3.dll", "Presentation*.dll", "ReachFramework.dll", "UIAutomation*.dll", "WindowsFormsIntegration.dll",
+        "DirectWriteForwarder.dll", "System.Xaml.dll", "System.Printing.dll", "System.Windows.*.dll", "System.Private.Windows.*.dll", "Microsoft.VisualBasic.Forms.dll", "Accessibility.dll",
+        "wpfgfx_cor3.dll", "PenImc_cor3.dll", "D3DCompiler_47_cor3.dll", "vcruntime140_cor3.dll",
+    ];
+
     /// <summary>The files of the package and where each goes; the package has one folder, CutSight, as in the plugins folder.</summary>
     private List<(ZipArchiveEntry Entry, string Target)> Plan(ZipArchive zip)
     {
