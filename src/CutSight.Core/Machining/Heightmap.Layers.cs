@@ -139,31 +139,18 @@ public sealed partial class Heightmap
     /// <summary>One processor stays free for everything else on the computer; more than a few threads for the rows of one sweep mostly wait for each other.</summary>
     private static readonly ParallelOptions Threads = new() { MaxDegreeOfParallelism = Math.Clamp(Environment.ProcessorCount - 1, 1, 4) };
 
-    /// <summary>A straight sweep of a tool that stands along <paramref name="frame"/>'s Z.</summary>
-    private CutResult CutTilted(Vec3 a, Vec3 b, PlaneFrame frame, in ToolProfile tool, byte operation)
+    /// <summary>A step of the sweep of a tool that stands along <paramref name="frame"/>'s Z, level at the lower of its two ends.</summary>
+    private CutResult CutTilted(Vec3 a, Vec3 b, PlaneFrame frame, in ToolProfile tool, byte operation, double? rise)
     {
-        var result = default(CutResult);
-        int steps = TiltedSweep.Steps(a, b, frame, Cell * 0.5);
-        var from = a;
-        for (int k = 1; k <= steps; k++)
-        {
-            var to = k == steps ? b : Vec3.Lerp(a, b, (double)k / steps);
-            if (tool.Form is not null)
-            {
-                result = result.Max(CutTiltedForm(from, to, frame, tool, operation));
-                from = to;
-                continue;
-            }
-            // The holder first, against the material as it is before this cut.
-            double holder = 0;
-            foreach (var (radius, bottom) in OnlyCuts ? [] : tool.Holder)
-                holder = Math.Max(holder, Meets(TiltedSweep.Cylinder(from, to, frame, radius, bottom)));
-            double shank = !OnlyCuts && tool.ShankRadius > tool.Radius + 1e-6 ? Meets(TiltedSweep.Cylinder(from, to, frame, tool.ShankRadius, tool.FluteLength)) : 0;
-            var cut = Remove(TiltedSweep.Cutter(from, to, frame, tool), tool.FluteLength, operation);
-            result = result.Max(cut with { Holder = holder, Shank = Math.Max(cut.Shank, shank) });
-            from = to;
-        }
-        return result;
+        if (tool.Form is not null)
+            return CutTiltedForm(a, b, frame, tool, operation, rise);
+        // The holder first, against the material as it is before this cut.
+        double holder = 0;
+        foreach (var (radius, bottom) in OnlyCuts ? [] : tool.Holder)
+            holder = Math.Max(holder, Meets(TiltedSweep.Cylinder(a, b, frame, radius, bottom)));
+        double shank = !OnlyCuts && tool.ShankRadius > tool.Radius + 1e-6 ? Meets(TiltedSweep.Cylinder(a, b, frame, tool.ShankRadius, tool.FluteLength)) : 0;
+        var cut = Remove(TiltedSweep.Cutter(a, b, frame, tool), tool.FluteLength, operation);
+        return cut with { Holder = holder, Shank = Math.Max(cut.Shank, shank) };
     }
 
     /// <summary>The highest corner of the stock along a tilted tool's axis: a part of the tool above it is clear of everything.</summary>
@@ -199,7 +186,7 @@ public sealed partial class Heightmap
         _layers ??= new LayerGrid(Nx, Ny);
         return Sweep(sweep, static (Heightmap map, int c, double x, double y, in TiltedSweep sweep, double fluteLength, byte operation, RowCut row) =>
         {
-            if (!sweep.Reach(x, y, map.Bottom, map._height[c], out double low, out double high)
+            if (!sweep.Reach(x, y, map.Bottom, map._height[c], out double low, out double high, map.Top)
                 || !map.RemoveLayers(c, (float)low, (float)high, operation, out float from, out float to))
                 return row;
             row.Deepest = Math.Max(row.Deepest, Math.Max(sweep.Above(x, y, from), sweep.Above(x, y, to)));
