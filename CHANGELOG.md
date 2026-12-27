@@ -37,6 +37,11 @@ a new major version may need changes on your side, minor versions add features, 
 - **In Notepad++ the viewer starts almost half as wide as the window**, no longer in the narrow strip that Notepad++ gives a new panel. This is done once; after that the width is the one you pull it to.
 
 ### Fixed
+- **A tool that runs into a clamp by a few hundredths of a millimetre is told as that.** Up to about 0.2 mm at the side, the cutter, the shank or the holder in a clamp or a jaw was only a warning that it touches it. How much was seen even depended on what else stood on the table: a clamp far away could turn the error of another one into a warning. Tools are now held against the shape of the fixture itself, no longer against a grid of cells. A tool that only goes along a jaw is still no error.
+- **A leaning wire is held against a clamp at the height where the clamp is.** Before, only its two places on the faces of the part counted: a clamp between, above or below them could be cut without a message, and one beside the wire could be an error that is none. It also counts now how the wire swings round a corner, and its spark gap.
+- The wire has a warning when it passes a clamp nearer than 1 mm, as tools do. When its lean is not known without TP and TN, the list of checks says so.
+- **Two leaning cuts of a wire close to each other stay open both** in the simulation. Where one lay above the other in the stock, one of them was filled again without a message.
+- Contacts with the fixture are looked for to the end of the program, also after 200 lines with one. Messages names the first 200 and says how many more there are.
 - **AI programs get their answer at once while the stock is hidden.** They waited for a minute and a half, and were then told that the program was still being read.
 - A program without tools no longer has a green tick at Tools, with "0, all their sizes are given". It says "none".
 - Analyze no longer says of a Klartext program that subprograms with M99 (a cycle call there) or numbered comments after the end are never run.

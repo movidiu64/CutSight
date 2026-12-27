@@ -61,13 +61,14 @@ public static class TableChuck
         var hits = new List<FixtureHit>();
         var contacts = new List<Contact>();
         var met = new HashSet<int>();
+        var known = new Dictionary<(int, int, bool, bool), int>();
         var rounds = Rounds(chuck, stock);
         var axis = Axis(stock, toolpath.TurnedTable);
         var tools = new Dictionary<ToolDefinition, Outline>();
         var places = new List<(double At, ToolPart? Part)>();
         if (toolpath.IsWireEdm || toolpath.IsTurning || rounds.Count == 0)
             return new FixtureRun(hits, contacts, new HashSet<int>());
-        for (int i = 0; i < toolpath.Moves.Count && hits.Count < 200; i++)
+        for (int i = 0; i < toolpath.Moves.Count; i++)
         {
             cancel.ThrowIfCancellationRequested();
             var move = toolpath.Moves[i];
@@ -97,10 +98,10 @@ public static class TableChuck
         // A move that turns the table is many short ones, and a cycle has many on its line: the deepest one stands for them.
         void Report(FixtureHit hit)
         {
-            int same = hits.FindIndex(h => h.Line == hit.Line && h.Tool == hit.Tool && h.IfEachAxis == hit.IfEachAxis && h.Assumed == hit.Assumed);
-            if (same < 0)
+            var key = (hit.Line, hit.Tool, hit.IfEachAxis, hit.Assumed);
+            if (known.TryAdd(key, hits.Count))
                 hits.Add(hit);
-            else if (hit.Depth > hits[same].Depth)
+            else if (known[key] is var same && hit.Depth > hits[same].Depth)
                 hits[same] = hit;
         }
 

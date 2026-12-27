@@ -31,7 +31,7 @@ public sealed partial class Heightmap
     private readonly byte[] _cutBy;
     private bool[]? _outside; // cells with no material at all (round stock, pieces taken out); null for a whole block
     private float[]? _floor;  // lowest material of a cell when above the bottom (a tapered wire wall); null: all on the bottom
-    private float[]? _gapLow, _gapHigh; // a leaning wire's kerf through a column: no material between them; null: none
+    private float[]? _gapLow, _gapHigh; // a leaning wire's kerf through a column: no material between them; null: none (a column with several has layers)
     private bool[]? _kerf;    // cells a leaning wire went through at the program plane: pieces part there
     private byte[]? _wireBy;  // the operation of the leaning wire that cut the column, for the faces inside it
 
@@ -314,6 +314,7 @@ public sealed partial class Heightmap
     {
         if (_gapLow is not null) _gapLow[k] = _gapHigh![k] = 0;
         if (_kerf is not null) _kerf[k] = false;
+        _layers?.Set(k, default);
     }
 
     private bool HasMaterial(int k) =>
@@ -360,8 +361,7 @@ public sealed partial class Heightmap
     }
 
     /// <summary>
-    /// Sets a cell's material to these stretches, from the bottom up, or none. Between them one gap is kept, the
-    /// biggest; a smaller one is left filled.
+    /// Sets a cell's material to these stretches, from the bottom up, or none.
     /// </summary>
     /// <param name="operation">The one whose wire left it so.</param>
     internal void SetColumn(int i, int j, IReadOnlyList<(float Low, float High)> material, byte operation)
@@ -376,14 +376,17 @@ public sealed partial class Heightmap
         SetColumn(i, j, material[0].Low, material[^1].High, empty: material[^1].High <= material[0].Low + 1e-4f);
         if (_height[c] < Top - 1e-4)
             _cutBy[c] = operation;
-        int gap = 0;
-        for (int k = 1; k + 1 < material.Count; k++)
+        if (material.Count == 2)
         {
-            if (material[k + 1].Low - material[k].High > material[gap + 1].Low - material[gap].High)
-                gap = k;
+            SetGap(c, material[0].High, material[1].Low);
         }
-        if (material.Count > 1)
-            SetGap(c, material[gap].High, material[gap + 1].Low);
+        else if (material.Count > 2)
+        {
+            Span<float> ends = stackalloc float[2 * material.Count];
+            for (int k = 0; k < material.Count; k++)
+                (ends[2 * k], ends[2 * k + 1]) = material[k];
+            SetLayers(c, ends, operation);
+        }
     }
 
     /// <summary>The cells within a distance of a rectangle, cut off at the edges of the grid (none when the first is past the last).</summary>
@@ -497,7 +500,6 @@ public sealed partial class Heightmap
             _outside[k] = true;
             _height[k] = (float)Bottom;
             ClearGap(k);
-            _layers?.Set(k, default);
         }
         PiecesOut = true;
         RemoveCrumbs();
@@ -749,6 +751,27 @@ public sealed partial class Heightmap
     {
         const float near = 1e-3f;
         bool Reaches(float z) => z >= low - near && z <= high + near;
+        if (Listed(c) is { IsEmpty: false } listed)
+        {
+            Span<Layer> now = listed.Length <= 16 ? stackalloc Layer[listed.Length] : new Layer[listed.Length];
+            bool any = false;
+            for (int k = 0; k < now.Length; k++)
+            {
+                var layer = listed[k];
+                now[k] = layer with
+                {
+                    LowBy = layer.Low > (float)Bottom + near && Reaches(layer.Low) ? operation : layer.LowBy,
+                    HighBy = layer.High < Top - near && Reaches(layer.High) ? operation : layer.HighBy,
+                };
+                any |= now[k] != layer;
+            }
+            if (any)
+            {
+                _layers!.Set(c, now);
+                _cutBy[c] = now[^1].HighBy;
+            }
+            return any;
+        }
         float floor = _floor is null ? (float)Bottom : _floor[c];
         bool empty = _height[c] <= floor + 1e-5f;
         bool top = empty || (_height[c] < Top - near && Reaches(_height[c]));
@@ -761,12 +784,20 @@ public sealed partial class Heightmap
     }
 
     /// <summary>
-    /// Takes the heights <paramref name="low"/>–<paramref name="high"/> out of a column. The
-    /// column keeps at most one gap: where a second one would open, the smaller is left filled.
+    /// Takes the heights <paramref name="low"/>–<paramref name="high"/> out of a column, for a leaning wire. One gap in a column
+    /// is kept beside its height; where a second one opens, the column gets a list of its layers.
     /// Returns how much material was taken.
     /// </summary>
     private double RemoveInterval(int c, float low, float high, byte operation)
     {
+        if (!Listed(c).IsEmpty)
+        {
+            double all = Thickness(c);
+            if (!RemoveLayers(c, low, high, operation, out _, out _))
+                return 0;
+            (_wireBy ??= new byte[_height.Length])[c] = operation;
+            return all - (Listed(c).IsEmpty ? _height[c] - (float)Bottom : Thickness(c));
+        }
         float floor = _floor is null ? (float)Bottom : _floor[c];
         float top = _height[c];
         if (top <= floor + 1e-5f || high <= floor || low >= top || high <= low)
@@ -824,11 +855,33 @@ public sealed partial class Heightmap
             SetGap(c, 0, 0);
         else if (m == 2)
             SetGap(c, after[1], after[2]);
-        else if (after[2] - after[1] >= after[4] - after[3])
-            SetGap(c, after[1], after[2]); // three pieces: the bigger gap stays open
         else
-            SetGap(c, after[3], after[4]);
+            SetLayers(c, after, operation);
         return removed;
+    }
+
+    /// <summary>Gives a column a list of its layers, for more than one gap.</summary>
+    /// <param name="ends">The lower and the upper end of each, from the bottom up.</param>
+    private void SetLayers(int c, ReadOnlySpan<float> ends, byte operation)
+    {
+        int n = ends.Length / 2;
+        Span<Layer> layers = stackalloc Layer[n];
+        for (int k = 0; k < n; k++)
+        {
+            layers[k] = new Layer(ends[2 * k], ends[2 * k + 1], k == 0 && ends[0] <= (float)Bottom ? (byte)0 : operation,
+                k == n - 1 ? _cutBy[c] : operation);
+        }
+        SetFloor(c, (float)Bottom);
+        SetGap(c, 0, 0);
+        (_layers ??= new LayerGrid(Nx, Ny)).Set(c, layers);
+    }
+
+    private double Thickness(int c)
+    {
+        double all = 0;
+        foreach (var layer in Listed(c))
+            all += layer.High - layer.Low;
+        return all;
     }
 
     private void SetFloor(int c, float floor)
