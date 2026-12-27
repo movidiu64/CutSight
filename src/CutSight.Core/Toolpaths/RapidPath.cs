@@ -30,6 +30,17 @@ public static class RapidPath
         dialect.LinuxCnc || dialect.HeidenhainCycles || dialect.PhilipsCycles ? RapidShape.Straight : RapidShape.NotKnown;
 
     /// <summary>
+    /// What a machine does with the programs of a control. The machine wins, but for one with another control: where the manual of the
+    /// program's control has a straight line, a Haas that is chosen in Machines does not put corners in it.
+    /// </summary>
+    public static RapidShape Of(Dialect dialect, Machines.MachineProfile? machine)
+    {
+        var own = Of(dialect);
+        bool isOther = own == RapidShape.Straight && machine?.Control is { } control && ControlCatalog.All.TryGetValue(control, out var its) && Of(its.Dialect) != own;
+        return isOther ? own : machine?.Rapids ?? own;
+    }
+
+    /// <summary>
     /// The places a rapid goes through after its start, the last one its end, each with the time it is there in minutes;
     /// null when it is a straight line (one axis, or axes that arrive together).
     /// </summary>
@@ -68,13 +79,14 @@ public static class RapidPath
     /// <summary>The same as moves in place of the rapid, each with its speed along the path; null when it is a straight line.</summary>
     internal static IReadOnlyList<Move>? Pieces(Move move, Vec3 speeds)
     {
-        // A rotary table or a C axis that stands still only turns the axes; how the slides run while it turns is not known.
+        // Rotary axes that stand still only turn the axes; how the slides run while they turn is not known.
         var table = move.Rotary is { Turns: false } ? move.Rotary : null;
+        var axes = move.Axes is { Turns: false } ? move.Axes : null;
         var spindle = move.Driven is { } driven && driven.StartC == driven.EndC ? driven : null;
-        if (!move.IsRapid || move.Carried || (move.NotCutting && move.Turning is null) || (move.Frame is not null && table is null && spindle is null) || (move.Driven is not null && spindle is null) || move.Rotary is { Turns: true })
+        if (!move.IsRapid || move.Carried || (move.NotCutting && move.Turning is null) || (move.Frame is not null && table is null && spindle is null && axes is null) || (move.Driven is not null && spindle is null) || move.Rotary is { Turns: true } || move.Axes is { Turns: true })
             return null;
-        Vec3 OnMachine(Vec3 p) => table?.OnMachine(p, 1).Point ?? spindle?.OnMachine(p, 1).Point ?? p;
-        Vec3 OnPart(Vec3 p) => table?.Table.OnPart(p, table.EndA) ?? (spindle is null ? p : Lathe.Turned(p, spindle.EndC));
+        Vec3 OnMachine(Vec3 p) => table?.OnMachine(p, 1).Point ?? axes?.OnMachine(p, 1).Point ?? spindle?.OnMachine(p, 1).Point ?? p;
+        Vec3 OnPart(Vec3 p) => table?.Table.OnPart(p, table.EndA) ?? axes?.Axes.OnPart(p, axes.End) ?? (spindle is null ? p : Lathe.Turned(p, spindle.EndC));
         var (start, end) = (OnMachine(move.Start), OnMachine(move.End));
         if (Corners(start, end, speeds) is not { } corners)
             return null;

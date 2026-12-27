@@ -50,10 +50,10 @@ public partial class ViewerControl
             Core.Geometry.Plane.YZ => "G19",
             _ => "G17",
         };
-        if (m.Frame is not null && m.Driven is null && m.Rotary is null)
+        if (m.Frame is not null && m.Driven is null && m.Rotary is null && m.Axes is null)
             plane += " " + T("tilted");
         string position = m.Driven is { } driven ? OnMachine(driven, p with { Z = OnSide(m, p.Z) }, playing ? playback!.Value.Fraction : 1)
-            : m.Rotary is { } table ? OnMachine(table, p, playing ? playback!.Value.Fraction : 1) : m.Turning is not null ? $"X{L(2 * p.X),9} Z{L(OnSide(m, p.Z)),9}"
+            : m.Axes is { } axes ? OnMachine(axes, p, playing ? playback!.Value.Fraction : 1) : m.Rotary is { } table ? OnMachine(table, p, playing ? playback!.Value.Fraction : 1) : m.Turning is not null ? $"X{L(2 * p.X),9} Z{L(OnSide(m, p.Z)),9}"
             : $"X{L(p.X),9} Y{L(p.Y),9}" + (_toolpath.IsWireEdm ? "" : $" Z{L(p.Z),9}");
         string feed = m.IsRapid ? "F " + T("rapid") : FeedOf(m);
         if (_toolpath.Wire is { } heights && (heights.TableToProgram ?? heights.TableToNext) is not null)
@@ -122,7 +122,10 @@ public partial class ViewerControl
                 + (m.Driven is null ? "" : Environment.NewLine + T("A driven tool: X, Y and Z as the machine has them, C is how far the spindle is turned; the letter is the axis the tool stands along.")))
             + (m.Second is null ? "" : Environment.NewLine + T("The part is in the second spindle: Z is from the zero of that side, as the program has it. In the view the part stands still and the tool works from its other end."))
             + (m.Rotary is null ? "" : Environment.NewLine + T("X, Y and Z are where the machine is, A is how far the rotary table is turned. In the view the part stands still and the tool goes round it."))
-            + (m.Frame is null || m.Driven is not null || m.Rotary is not null ? "" : Environment.NewLine + T("Tilted plane: the position is on the part, not in the coordinates of the plane."));
+            + (m.Axes is not { } swung ? "" : Environment.NewLine + (swung.TipHeld
+                ? T("X, Y and Z are the place of the tip on the part, as the program has it with tool centre point control or in a tilted plane, from the zero of G54. A, B and C are where the rotary axes are.")
+                : T("X, Y and Z are where the machine is, A, B and C where its rotary axes are. In the view the part stands still and the tool goes round it.")))
+            + (m.Frame is null || m.Driven is not null || m.Rotary is not null || m.Axes is not null ? "" : Environment.NewLine + T("Tilted plane: the position is on the part, not in the coordinates of the plane."));
         ToolTip.SetTip(MachineReadout, readoutTip);
     }
 
@@ -143,6 +146,18 @@ public partial class ViewerControl
         var (p, a) = table.OnMachine(onPart, fraction);
         return $"X{L(p.X),9} Y{L(p.Y),9} Z{L(p.Z),9} A{a.ToString("0.###", CultureInfo.InvariantCulture),8}°";
     }
+
+    /// <summary>Where the rotary axes of a mill with five axes are, and the slides, or the tip on the part where the control keeps it there.</summary>
+    private string OnMachine(AxesMotion axes, Core.Geometry.Vec3 onPart, double fraction)
+    {
+        var (p, at) = axes.OnMachine(onPart, fraction);
+        if (axes.TipHeld)
+            p = onPart;
+        return $"X{L(p.X),9} Y{L(p.Y),9} Z{L(p.Z),9} " + Angles(axes.Axes, at, 8);
+    }
+
+    private static string Angles(MachineAxes axes, AxisAngles at, int width = 0) => string.Join(' ', axes.All.Reverse().Select(a =>
+        a.Letter + (Math.Round(axes.AngleOf(a.Letter, at), 3) + 0.0).ToString("0.###", CultureInfo.InvariantCulture).PadLeft(width) + "°"));
 
     /// <summary>The feed as the program writes it: on a lathe usually per turn.</summary>
     private string FeedOf(Move m)

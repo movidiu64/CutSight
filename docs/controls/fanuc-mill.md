@@ -63,7 +63,9 @@ the 15 levels.
 | G40.1 / G41.1 / G42.1 | A rotary axis keeps the tool at right angles to the path (p. 231) | The path is drawn, the turning of the tool is not simulated | ❌ |
 | G41.2–G41.6, G42.2, G42.4–G42.6 | Compensation in space, for 5 axes (30i) | Not simulated: drawn on the programmed path | ❌ |
 | G43 / G44, G49 | Tool length + / −, off (p. 127) | Path at the programmed tip; a warning for a tool that comes down without a length or with the H of another tool; the lengths of the control are not known | ⚠️ |
-| G43.1, G43.3–G43.5 | Tool length along a tilted tool, tool centre point control for 5 axes (30i) | Not simulated: the moves in X, Y, Z are drawn as programmed | ❌ |
+| G43.1, G43.3 | Tool length along a tilted tool, for 5 axes (30i) | Not simulated: the moves in X, Y, Z are drawn as programmed | ❌ |
+| G43.4 | Tool centre point control: X, Y, Z are the tip on the part, whose coordinates turn with the table; A, B, C the angles at the end of the block; F the speed on the part. The move of its own block is made with the tool length alone. G49 ends it (30i, B-64484EN/05, 22.1, p. 746–793) | Simulated. The coordinates are taken as those of the part with the tables at 0 (19696#5 = 0, 19754#5 = 1), with a note when it starts at other angles. How far an axis turns is taken as written, with a warning over 180° in one cutting move | ✅ |
+| G43.5 | The same with the direction of the tool as I J K, seen from the part (type 2, p. 752) | Simulated, with the choice of the angles as for G53.1; Q (an inclination) is left out, an arc needs R | ✅ |
 | G43.7, G44.1, G44.9, G49.9 | Offsets of a turret, of a spindle unit | Not simulated | ❌ |
 | G45–G48 | The move is longer / shorter by the offset D, or by twice the offset (p. 143–147) | Simulated for straight moves; on an arc they are left out with a warning | ⚠️ |
 | G50 / G51 | Scaling off / on: P (or I / J / K) without a point in 0.001 or 0.00001 steps (No. 5400 SCR), the centre the position when left out (§6.11) | Simulated: P from 10 to 99999 in 0.001, from 100000 in 0.00001, with a note; a point gets a warning | ✅ |
@@ -71,8 +73,8 @@ the 15 levels.
 | G50.2, G51.2, G50.4–G50.6, G51.4–G51.6 | Polygon turning, axes that move together | Not simulated | ❌ |
 | G52 | A local system in all of G54–G59, G52 IP0 cancels (common §7.3) | Simulated | ✅ |
 | G53 | Machine coordinates, this block (common p. 101) | Z as a move home, X / Y left out | ⚠️ |
-| G53.1 | Turns the tool along the axis of the tilted plane (p. 118) | Accepted: the tool is drawn tilted; how the axes turn is not simulated | ⚠️ |
-| G53.6 | The same with the tip staying where it is | Not simulated | ❌ |
+| G53.1 | Turns the rotary axes until the tool stands square on the tilted plane; the slides stand still. Of the two ways the one with the smaller turn of the axis that carries the other, then of the other (B-64484EN/05, 22.6.3) | Simulated in programs with B or C, or with tool centre point control, or with the `AXES` comment; in others the tool is drawn tilted and how the axes turn is not known | ✅ |
+| G53.6 | The same with the tip staying on its place of the part, or a point R above it; X Y Z are where the tip ends (22.6.3.2, p. 905–909) | Simulated | ✅ |
 | G54–G59, G54.1 | Work offsets, G54 P = G54.1 P (common p. 104–112) | Simulated | ✅ |
 | G54.2 | The offset of the part turns with the rotary table (30i) | Not simulated | ❌ |
 | G54.4 | Workpiece setting error compensation | P0 accepted; P1… not simulated, with a message | ❌ |
@@ -81,8 +83,9 @@ the 15 levels.
 | G66 / G67 | Macro after every block that moves / off (common p. 328) | Simulated | ✅ |
 | G66.1 | Macro in place of every block that follows (common p. 331) | Not simulated: the blocks after it are drawn as they are written | ❌ |
 | G68 / G69 | Rotation: R in G91 added (RIN), the centre the position when left out, no plane change under G68; under G51 the centre is scaled too (§6.12) | Simulated; a plane change under G68 gets a warning | ✅ |
-| G68.2 | Tilted working plane (3+2) | Simulated: origin X Y Z, Euler angles I J K, G69 ends it; the moves, arcs, compensation and cycles are drawn on the part with the tool tilted. The stock is cut from the tilted side; how the axes turn is not simulated. The other ways to give the plane (P words) are not read | ⚠️ |
-| G68.3, G68.4 | Tilted plane from the direction of the tool; more than one, one on the other | Not simulated | ❌ |
+| G68.2 | Tilted working plane: origin X Y Z and Euler angles I J K; P1 angles about X, Y, Z in the order Q; P2 three points Q1–Q3, a shift Q0 and a turn R; P3 the directions of X (Q1) and Z (Q2); P4 projected angles (B-64484EN/05, 22.6.1, p. 854–874) | Simulated: moves, arcs, compensation and cycles are drawn on the part, G69 ends it. The stock is cut from the tilted side. A cut with the tool not square to the plane is an error in programs with rotary axes | ✅ |
+| G68.3 | The plane the tool stands square on, with the origin X Y Z or where the tool is, turned by R; P1 with the axes of the head (22.6.1.7, p. 875–883) | Simulated, with the X of the plane at right angles to the Z of the machine (12321 and 19697 for a tool along Z), and a note that says so | ⚠️ |
+| G68.4 | A tilted plane counted from the one in force, written as G68.2 (22.6.2.2, p. 886) | Simulated | ✅ |
 | G70.7, G71.7, G72.7, G73.7, G74.7, G75.7, G76.7 | The turning cycles on a mill that turns (30i) | Not simulated | ❌ |
 | G72.1 / G72.2 | A subprogram repeated round a centre / along a line (p. 120–123) | Not simulated | ❌ |
 | G73, G83 | Pecking by Q; G73 goes back by d of No. 5114 (p. 42, 51) | Simulated; d is 0.5 mm | ⚠️ |
@@ -125,6 +128,7 @@ are in the second row. One that is not here gets a note once: CutSight does not 
 | ,C / ,R at the end of a G01, G02 or G03 block | Chamfer / corner round between two lines, two arcs or a line and an arc (p. 89–91) | Simulated in G17 (,R also next to arcs); a chamfer next to an arc, or a corner in G18 / G19, stays sharp with a message | ⚠️ |
 | GOTO n | Searched from the block on to the end of the program, then from its start (common p. 313) | Simulated | ✅ |
 | A of a rotary table | Turns the part about X, indexed or while it is cut: as on [Haas](haas-mill.md#rotary-table-a), with `(CUTSIGHT ROTARY Y0 Z-25)` for the place of its axis | In F a degree counts as 1 mm, or 1 inch in an inch program; G93 gives the time | 🔸 |
+| B, C, A with C | Rotary axes of a mill with five axes, or one that is not a table A; positive as the tool goes round the part with the right hand (ISO 841, and the figures of B-64484EN/05, 22.1) | Simulated for A or B with C, as tables or heads: `(CUTSIGHT AXES A TABLE Y0 Z-50 C TABLE X0 Y0)`. Without the comment two tables through the zero of G54 are assumed, C on the one that tilts, with a note; moves in the coordinates of the machine depend on it and get a warning. A and B together are not simulated | ⚠️ |
 | Look-ahead of G41 / G42, interference checks (PS0033 / PS0041) | Direction check: a compensated path whose direction differs by 90° or more from the programmed one is an interference, also when nothing is overcut (a step smaller than the radius); circular angle check on arcs; up to No. 19625 blocks ahead; CAV (No. 19607) avoids instead of stopping (§6.7.6) | Each move's direction against its offset (an error); a reversal of a hair from CAM rounding is joined as tangent with a warning; blocks further apart are not compared | ⚠️ |
 | Outside corners | Linear or circular connection of the vectors, bit 2 (CCC) of No. 19607 (p. 217); the linear type: intersection at an obtuse angle, extra vectors at an acute one (p. 221–) | Option in the machine setup: straight or arc | ✅ |
 | Order of mirror, scaling, rotation | Mirror, then scaling, then rotation (common §15.1) | Simulated in that order | ✅ |

@@ -1,5 +1,6 @@
 using System.IO.Compression;
 using System.Security.Cryptography;
+using System.Text;
 
 namespace CutSight.Core.Updates;
 
@@ -54,6 +55,14 @@ public sealed class UpdateInstaller
     {
         using var zip = new ZipArchive(package, ZipArchiveMode.Read, leaveOpen: true);
         var files = Plan(zip);
+        bool plugin = false;
+        if (!Alone(TimeSpan.FromSeconds(10), () => plugin = Exchange(files)))
+            throw new UpdateException("Another window of CutSight is being updated. Try again in a moment.");
+        return plugin;
+    }
+
+    private bool Exchange(List<(ZipArchiveEntry Entry, string Target)> files)
+    {
         var written = new List<string>();
         var done = new List<(string File, string? Aside)>();
         bool plugin = false;
@@ -101,17 +110,21 @@ public sealed class UpdateInstaller
 
     /// <summary>
     /// Deletes what an update left behind, except files that are still in use, and returns those. The viewer before this one
-    /// takes a moment to end; the plugin stays in use until Notepad++ is closed.
+    /// takes a moment to end; the plugin stays in use until Notepad++ is closed. While an update is being put in place nothing is deleted:
+    /// its new files and the old ones that have stepped aside have the same names.
     /// </summary>
     public IReadOnlyList<string> CleanUp()
     {
-        Try(() =>
+        List<string> still = [];
+        Try(() => still = Left());
+        if (still.Count == 0)
+            return still;
+        Alone(TimeSpan.Zero, () => Try(() =>
         {
             foreach (string file in Left())
                 Try(() => File.Delete(file));
-        });
-        List<string> still = [];
-        Try(() => still = Left());
+            still = Left();
+        }));
         return still;
 
         List<string> Left()
@@ -179,6 +192,32 @@ public sealed class UpdateInstaller
         if (!path.StartsWith(folder + Path.DirectorySeparatorChar, StringComparison.Ordinal))
             throw new UpdateException("The package is not one of CutSight.");
         return path;
+    }
+
+    /// <summary>Does something while no other CutSight changes the files of this folder.</summary>
+    /// <returns>False when another one still did after <paramref name="patience"/>; then nothing is done.</returns>
+    private bool Alone(TimeSpan patience, Action action)
+    {
+        string folder = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(_viewer.ToUpperInvariant())));
+        using var turn = new Mutex(false, @"Local\CutSight.Update." + folder[..16]);
+        try
+        {
+            if (!turn.WaitOne(patience))
+                return false;
+        }
+        catch (AbandonedMutexException)
+        {
+            // The other one has ended in the middle of it: it is this one's turn all the same.
+        }
+        try
+        {
+            action();
+        }
+        finally
+        {
+            turn.ReleaseMutex();
+        }
+        return true;
     }
 
     private static string FreeName(string file)

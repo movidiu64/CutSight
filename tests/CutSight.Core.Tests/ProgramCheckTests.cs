@@ -86,6 +86,9 @@ public class ProgramCheckTests
         var (_, report) = Check("%P1 G71", "N10 G00 G90 X+0 Y+0 Z+5", "N20 L1,0", "N30 M30", "N40 G98 L1", "N50 G00 X+5",
             "N60 G98 L0", "N99999999 %P1 G71");
         Assert.DoesNotContain(report.Findings, d => d.Message.Contains("never run"));
+        // M99 calls a cycle there, and a comment has a number too.
+        (_, report) = Check("0 BEGIN PGM A MM", "1 CALL LBL 1", "2 L Z+50 FMAX M30", "3 ; HOLES", "4 LBL 1", "5 L X+5 FMAX M99", "6 L X+9 FMAX", "7 LBL 0", "8 END PGM A MM");
+        Assert.DoesNotContain(report.Findings, d => d.Message.Contains("never run"));
     }
 
     [Fact]

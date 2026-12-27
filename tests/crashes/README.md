@@ -18,6 +18,7 @@ After `!` stands all that is told on the first line with a contact:
 | `rapid` | A rapid through the stock |
 | `shank`, `holder`, `spindle` | What is above the flutes, the holder, or the nose of the spindle, into the stock |
 | `fixture`, `chuck`, `chuck2`, `tailstock` | The tool or its holder into what holds the part |
+| `table` | The tool or its holder into the table C of a mill with five axes |
 | `wire` | The wire through a clamp |
 | `below` | A tool far under the part |
 | `change` | The turret turns right beside the bar |

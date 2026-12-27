@@ -54,7 +54,9 @@ public static class MachineCheck
         {
             // The head or the table is tilted: X, Y and Z of the part are not those of the machine.
             messages.Add(new Diagnostic(toolpath.Moves.First(IsTilted).Line, DiagnosticSeverity.Info,
-                $"The travels of {machine.Name} are not checked: the program tilts its working plane.", DiagnosticKind.NotSimulated));
+                toolpath.Moves.First(IsTilted).Axes is not { } turned ? $"The travels of {machine.Name} are not checked: the program tilts its working plane."
+                    : turned.Axes.Assumed ? $"The travels of {machine.Name} are not checked: where its rotary axes are is not given. Write it, such as (CUTSIGHT AXES A TABLE Y0 Z-50 C TABLE X0 Y0)."
+                    : (LocalText)$"The travels of {machine.Name} are not checked: with the head tilted they depend on its length and that of the tools.", DiagnosticKind.NotSimulated));
         }
         else
         {
@@ -140,7 +142,7 @@ public static class MachineCheck
     }
 
     /// <summary>The head or the table is turned. A driven tool of a lathe that stands across the axis and a part on a rotary table are not that.</summary>
-    private static bool IsTilted(Move move) => move.Frame is not null && move.Driven is null && move.Rotary is null;
+    private static bool IsTilted(Move move) => move.Axes is { } axes ? !axes.SlidesKnown : move.Frame is not null && move.Driven is null && move.Rotary is null;
 
     /// <summary>The places a tool goes through as the machine has them when the part turns: with C or A where it is by then.</summary>
     private static IEnumerable<Vec3> OnMachine(Move move)
@@ -149,7 +151,7 @@ public static class MachineCheck
         return Enumerable.Range(0, parts + 1).Select(i =>
         {
             var (at, part) = (ToolpathTimeline.PointAt(move, (double)i / parts), (double)i / parts);
-            return move.Rotary is { } rotary ? rotary.OnMachine(at, part).Point : move.Driven!.OnMachine(at, part).Point;
+            return move.Axes is { } axes ? axes.OnMachine(at, part).Point : move.Rotary is { } rotary ? rotary.OnMachine(at, part).Point : move.Driven!.OnMachine(at, part).Point;
         });
     }
 
@@ -166,7 +168,7 @@ public static class MachineCheck
         foreach (var move in moves.Append(null))
         {
             // A rapid that turns the part is cut in pieces: the slides go straight to its end.
-            if (before is { IsRapid: true } && (before.Driven is not null || before.Rotary is { Turns: true }) && move is { IsRapid: true } && move.ProgramIndex == before.ProgramIndex)
+            if (before is { IsRapid: true } && (before.Driven is not null || before.Rotary is { Turns: true } || before.Axes is { Turns: true }) && move is { IsRapid: true } && move.ProgramIndex == before.ProgramIndex)
             {
                 before = move;
                 continue;
@@ -179,7 +181,7 @@ public static class MachineCheck
 
         void Take(Move move)
         {
-            if (move.Driven is not null || move.Rotary is not null)
+            if (move.Driven is not null || move.Rotary is not null || move.Axes is not null)
             {
                 foreach (var at in OnMachine(move).Skip(move.IsRapid ? 1 : 0))
                     Add(at, move.Line);

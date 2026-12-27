@@ -224,7 +224,7 @@ public sealed record StockBox(Vec3 Min, Vec3 Max, StockShape Shape = StockShape.
             // Where the cutting is: moves that go sideways. A plunge or ramp starts above the material.
             double dx = move.End.X - move.Start.X, dy = move.End.Y - move.Start.Y;
             bool sideways = move.IsArc || dx * dx + dy * dy > 1e-12;
-            if (!sideways)
+            if (!sideways || move is { Axes: not null, Frame: not null }) // with the tool leaning, its tip does not tell the height of a face
                 continue;
             if (Math.Abs(move.End.Z - move.Start.Z) < 1e-6)
                 levelTop = Math.Max(levelTop, move.End.Z);

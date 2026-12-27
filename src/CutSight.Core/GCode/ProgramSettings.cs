@@ -23,7 +23,7 @@ public sealed class ProgramSettings
 
     private static readonly Regex HasForm = new(@"\bFORM\b", Options);
 
-    internal static readonly Regex Entry = new(@"^(?<key>STOCK|FIXTURE|VISE|CLAMP|CHUCK2|CHUCK|TAILSTOCK|SPINDLE|POLAR|ROTARY|CONTROL|MACHINE|TEMPLATE|WIRE|GUIDES|RATE|G\s*(?:5[4-9]|154|54\.1)\s*(?:P\s*(?<p>\d+))?|T\s*(?<t>\d+))(?![\w.])\s*[:=]?\s*(?<rest>.*)$", Options);
+    internal static readonly Regex Entry = new(@"^(?<key>STOCK|FIXTURE|VISE|CLAMP|CHUCK2|CHUCK|TAILSTOCK|SPINDLE|POLAR|ROTARY|AXES|CONTROL|MACHINE|TEMPLATE|WIRE|GUIDES|RATE|G\s*(?:5[4-9]|154|54\.1)\s*(?:P\s*(?<p>\d+))?|T\s*(?<t>\d+))(?![\w.])\s*[:=]?\s*(?<rest>.*)$", Options);
     private static readonly Regex Word = new(@"\G\s*(?<letter>[A-Z])\s*=?\s*(?<value>[+-]?(?:\d+(?:[.,]\d*)?|[.,]\d+))", Options);
 
     private readonly Dictionary<int, Vec3> _workOffsets = [];
@@ -76,6 +76,9 @@ public sealed class ProgramSettings
     /// <summary>A mill: the rotary table that A turns; null when it is not said.</summary>
     public RotaryTable? Rotary { get; private set; }
 
+    /// <summary>A mill with five axes: how its rotary axes are built; null when it is not said.</summary>
+    public MachineAxes? Axes { get; private set; }
+
     /// <summary>Wire diameter, radial gap and part height, mm.</summary>
     public double? WireDiameter { get; private set; }
     public double? WireGap { get; private set; }
@@ -127,7 +130,7 @@ public sealed class ProgramSettings
         {
             var entry = Entry.Match(text);
             if (!entry.Success)
-                settings.Refuse(line, text, "it starts with none of STOCK, FIXTURE, VISE, CLAMP, CHUCK, CHUCK2, TAILSTOCK, SPINDLE, POLAR, ROTARY, T1, G54 … G59, G54.1 P1, WIRE, GUIDES, RATE, MACHINE, CONTROL, TEMPLATE");
+                settings.Refuse(line, text, "it starts with none of STOCK, FIXTURE, VISE, CLAMP, CHUCK, CHUCK2, TAILSTOCK, SPINDLE, POLAR, ROTARY, AXES, T1, G54 … G59, G54.1 P1, WIRE, GUIDES, RATE, MACHINE, CONTROL, TEMPLATE");
             else if (entry.Groups["key"].Value.Equals("CONTROL", StringComparison.OrdinalIgnoreCase))
                 settings.ReadControl(line, text, entry.Groups["rest"].Value);
             else if (entry.Groups["key"].Value.Equals("MACHINE", StringComparison.OrdinalIgnoreCase))
@@ -197,6 +200,7 @@ public sealed class ProgramSettings
             (Fixture, NoFixture, FixtureFromTemplate) = (template.Fixture, template.NoFixture, true);
         PolarRadius ??= template.PolarRadius;
         Rotary ??= template.Rotary;
+        Axes ??= template.Axes;
         (WireDiameter, WireGap, PartHeight, WireFeed) = (WireDiameter ?? template.WireDiameter, WireGap ?? template.WireGap, PartHeight ?? template.PartHeight, WireFeed ?? template.WireFeed);
         WireMachine = WireMachine.Or(template.WireMachine);
         foreach (var (condition, rate) in template._wireRates)
@@ -407,6 +411,20 @@ public sealed class ProgramSettings
             double Place(char letter) => places.FirstOrDefault(w => w.Letter == letter).Value * scale;
             Rotary = new RotaryTable(Place('Y'), Place('Z'), m.Groups["reversed"].Success);
             Used(line, Rotary.Reversed ? (LocalText)$"rotary table A about Y{Rotary.Y:0.###} Z{Rotary.Z:0.###}, turning the other way" : $"rotary table A about Y{Rotary.Y:0.###} Z{Rotary.Z:0.###}");
+            return;
+        }
+
+        if (key == "AXES")
+        {
+            if (_lathe || ReadAxes(rest, scale) is not { IsPossible: true } axes)
+            {
+                Refuse(line, text, _lathe ? "a lathe has no such axes" : (LocalText)"it says how a mill with five axes is built: A or B, and C, each as TABLE or HEAD, with a point of its axis in the coordinates of G54, e.g. AXES A TABLE Y0 Z-50 FROM -30 TO 120 C TABLE X0 Y0 Z-80 D400; a table C lies on the one that tilts, a head C carries the one that tilts");
+                return;
+            }
+            Given(line, key);
+            Axes = axes;
+            string told = string.Join(", ", axes.All.Reverse().Select(Told));
+            Messages.Add(new Diagnostic(line, DiagnosticSeverity.Info, $"From the {Keyword} comment: {told}.", DiagnosticKind.Assumption));
             return;
         }
 
@@ -637,6 +655,45 @@ public sealed class ProgramSettings
         }
         return text[at..].Trim().Length == 0 ? words : null;
     }
+
+    private static readonly Regex AxisOf = new(@"\G\s*(?<letter>[ABC])\s+(?<kind>TABLE|HEAD)\b(?<places>(?:\s*[XYZD]\s*=?\s*[+-]?[\d.,]+)*)(?<more>(?:\s*(?:FROM\s*[+-]?[\d.,]+|TO\s*[+-]?[\d.,]+|REVERSED?))*)\s*,?", Options);
+    private static readonly Regex Limit = new(@"(?<which>FROM|TO)\s*(?<value>[+-]?[\d.,]+)", Options);
+
+    /// <summary>The axes of a mill with five of them: A TABLE Y0 Z-50 FROM -30 TO 120 C TABLE X0 Y0 Z-80 D400. Null when it is not one tilting axis and C, or either.</summary>
+    private static MachineAxes? ReadAxes(string text, double scale)
+    {
+        RotaryAxis? tilt = null, turn = null;
+        int at = 0;
+        while (AxisOf.Match(text, at) is { Success: true } m)
+        {
+            char letter = char.ToUpperInvariant(m.Groups["letter"].Value[0]);
+            if (Words(m.Groups["places"].Value) is not { } places || places.DistinctBy(w => w.Letter).Count() != places.Count)
+                return null;
+            double Place(char axis) => places.FirstOrDefault(w => w.Letter == axis).Value * scale;
+            double? min = null, max = null;
+            foreach (Match limit in Limit.Matches(m.Groups["more"].Value))
+            {
+                if (!double.TryParse(limit.Groups["value"].Value.Replace(',', '.'), NumberStyles.Float, CultureInfo.InvariantCulture, out double value))
+                    return null;
+                if (limit.Groups["which"].Value.Equals("TO", StringComparison.OrdinalIgnoreCase))
+                    max = value;
+                else
+                    min = value;
+            }
+            bool head = m.Groups["kind"].Value.Equals("HEAD", StringComparison.OrdinalIgnoreCase);
+            var axis = new RotaryAxis(letter, head, new Vec3(Place('X'), Place('Y'), Place('Z')), m.Groups["more"].Value.Contains("REVERSE", StringComparison.OrdinalIgnoreCase), min, max) { Diameter = Place('D') };
+            if (min > max || axis.Diameter < 0 || axis.Diameter > 0 && (head || letter != 'C') || (letter == 'C' ? turn : tilt) is not null)
+                return null;
+            if (letter == 'C')
+                turn = axis;
+            else
+                tilt = axis;
+            at = m.Index + m.Length;
+        }
+        return text[at..].Trim().Length == 0 ? new MachineAxes(tilt, turn) : null;
+    }
+
+    private static string Told(RotaryAxis axis) => Editing.SettingsComments.Text(axis, false);
 
     private void Given(int line, string what)
     {

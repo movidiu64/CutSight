@@ -40,8 +40,10 @@ public sealed class MaterialSimulation
 
     private readonly Toolpath _toolpath;
     private readonly byte[] _operation;
-    private readonly int _checkpointEvery;
-    private readonly SortedDictionary<int, Heightmap> _saved = new();
+    private int _checkpointEvery;
+    private SortedDictionary<int, StockState> _saved = new();
+    private (StockState Of, Heightmap Map)? _restored; // the last one gone back to: moved back slowly, it is the same for a while
+    private bool _saves = true;
     private int _done;              // moves cut completely
     private double _partial;        // fraction of move _done already cut; over 1, also of the swing after it
 
@@ -49,12 +51,10 @@ public sealed class MaterialSimulation
         MaterialSimulation? previous = null)
     {
         _toolpath = toolpath;
-        Current = new Heightmap(stock, maxCellsPerSide);
+        Current = new Heightmap(stock, maxCellsPerSide) { OnlyCuts = true };
         _operation = OperationOfMoves(toolpath);
-        // As many saved states as fit the memory (a 2000 × 2000 grid takes 20 MB a state).
-        _maxSaved = (int)Math.Clamp(SavedBytes / Math.Max(1, Current.Bytes), 2, Checkpoints);
-        _checkpointEvery = Math.Max(1, toolpath.Moves.Count / _maxSaved);
-        _saved[0] = Current.Clone();
+        _checkpointEvery = Math.Max(1, toolpath.Moves.Count / Checkpoints);
+        _saved[0] = Current.Save(null);
         _stock = stock;
         _cells = maxCellsPerSide;
 
@@ -63,23 +63,42 @@ public sealed class MaterialSimulation
         if (previous is not null && previous._stock == stock && previous._cells == maxCellsPerSide)
         {
             int same = FirstDifference(previous._toolpath, previous._operation, toolpath, _operation);
-            foreach (var (at, map) in previous._saved)
+            foreach (var (at, state) in previous._saved)
             {
-                if (at > 0 && at <= same && _saved.Count <= _maxSaved)
-                    _saved[at] = map;
+                if (at > 0 && at <= same && _saved.Count <= Checkpoints)
+                    _saved[at] = state;
             }
+            SavedStates.Thin(_saved, s => s, ref _checkpointEvery);
             ReusedStates = _saved.Count - 1;
         }
     }
 
     private readonly StockBox _stock;
     private readonly int _cells;
-    private readonly int _maxSaved;
+
+    /// <summary>What is only there to be quicker at the same place again.</summary>
+    public void ForgetSpares() => _restored = null;
 
     /// <summary>How many saved states came from the simulation before the edit.</summary>
     public int ReusedStates { get; }
 
     public Heightmap Current { get; }
+
+    /// <summary>
+    /// The run that checked the program has kept states all along: they serve here too, and no others are kept. Going on gives the same stock
+    /// from either.
+    /// </summary>
+    public void UseStatesOf(StockRun run)
+    {
+        if (!_saves || !run.IsOf(_toolpath) || run.Stock != _stock || run.Cells != _cells || run.Saved.Count == 0)
+            return;
+        _saves = false;
+        var blank = _saved[0];
+        _saved = new() { [0] = blank };
+        foreach (var (at, state) in run.Saved)
+            _saved[at] = state.State;
+        _restored = null;
+    }
 
     /// <summary>Cuts everything up to a move and a fraction of it (the simulation's position).</summary>
     /// <param name="swing">Once the move is done: how much of the wire's swing after it is cut (<see cref="TimelinePosition.Swing"/>).</param>
@@ -108,7 +127,9 @@ public sealed class MaterialSimulation
         var (at, saved) = _saved.Last(kv => kv.Key <= moveIndex);
         if (moveIndex < _done || (moveIndex == _done && fraction < _partial) || at > _done)
         {
-            Current.CopyFrom(saved);
+            if (_restored is not { } last || !ReferenceEquals(last.Of, saved))
+                _restored = last = (saved, new Heightmap(_stock, _cells, saved));
+            Current.CopyFrom(last.Map);
             _done = at;
             _partial = 0;
         }
@@ -118,8 +139,11 @@ public sealed class MaterialSimulation
             CutMove(_done, 2, _partial);
             _done++;
             _partial = 0;
-            if (_done % _checkpointEvery == 0 && !_saved.ContainsKey(_done) && _saved.Count <= _maxSaved * 2)
-                _saved[_done] = Current.Clone();
+            if (_saves && _done % _checkpointEvery == 0 && !_saved.ContainsKey(_done) && _saved.Count <= 2 * Checkpoints)
+            {
+                _saved[_done] = Current.Save(_saved.LastOrDefault(s => s.Key < _done).Value);
+                SavedStates.Thin(_saved, s => s, ref _checkpointEvery);
+            }
         }
         if (fraction > _partial && _done < moves.Count)
         {
@@ -145,9 +169,6 @@ public sealed class MaterialSimulation
         return (run.Result, run.Collisions);
     }
 
-    /// <summary>Memory for the states saved along a run, so that an edit is cut again only from where it changes.</summary>
-    public const long SavedBytes = 160L * 1024 * 1024;
-
     /// <summary>
     /// The whole program at once, as <see cref="RunAll"/>. With the run of the program before an edit, the
     /// moves up to the first one that changed are not cut again: the run goes on from the last state saved
@@ -158,7 +179,7 @@ public sealed class MaterialSimulation
     {
         var operation = OperationOfMoves(toolpath);
         var collisions = new List<Collision>();
-        var saved = new SortedList<int, (Heightmap Map, int Collisions)>();
+        var saved = new SortedList<int, (StockState State, int Collisions)>();
         var cuts = new bool[toolpath.Moves.Count];
         var hits = new List<(int Move, bool IfEachAxis)>();
         Heightmap? map = null;
@@ -178,7 +199,7 @@ public sealed class MaterialSimulation
             }
             if (start > 0)
             {
-                map = saved[start].Map.Clone();
+                map = new Heightmap(stock, maxCellsPerSide, saved[start].State);
                 Array.Copy(previous.Cuts, cuts, start);
                 // Collisions before it stay, with the line numbers of the program as it is now.
                 for (int k = 0; k < saved[start].Collisions; k++)
@@ -195,9 +216,8 @@ public sealed class MaterialSimulation
         }
         map ??= new Heightmap(stock, maxCellsPerSide);
 
-        // As many saved states as fit the memory, spread over the program.
-        long bytes = Math.Max(1, map.Bytes);
-        int count = (int)Math.Clamp(SavedBytes / bytes, 2, 24);
+        // Spread over the program; fewer if they do not fit their memory.
+        const int count = 24;
         int every = Math.Max(1, toolpath.Moves.Count / count);
 
         void Report(int index, Move move, CollisionKind kind, double depth, bool ifEachAxis = false, bool assumed = false)
@@ -224,7 +244,10 @@ public sealed class MaterialSimulation
             if ((i & 63) == 0)
                 cancel.ThrowIfCancellationRequested();
             if (i > start && i % every == 0 && saved.Count < count + 2)
-                saved[i] = (map.Clone(), collisions.Count);
+            {
+                saved[i] = (map.Save(saved.Count > 0 ? saved.Values[^1].State : null), collisions.Count);
+                SavedStates.Thin(saved, s => s.State, ref every);
+            }
             var move = toolpath.Moves[i];
             if (move.NotCutting)
                 continue;
@@ -249,7 +272,7 @@ public sealed class MaterialSimulation
         }
         // Its end too: the same program again needs no cutting at all.
         if (start < toolpath.Moves.Count)
-            saved[toolpath.Moves.Count] = (map.Clone(), collisions.Count);
+            saved[toolpath.Moves.Count] = (map.Save(saved.Count > 0 ? saved.Values[^1].State : null), collisions.Count);
         return new StockRun(map, collisions, cuts, toolpath, operation, stock, maxCellsPerSide, saved, start, hits);
     }
 
@@ -297,12 +320,12 @@ public sealed class MaterialSimulation
 /// </summary>
 public sealed class StockRun
 {
-    internal StockRun(Heightmap result, IReadOnlyList<Collision> collisions, bool[] cuts, Toolpath toolpath, byte[] operations,
-        StockBox stock, int cells, SortedList<int, (Heightmap Map, int Collisions)> saved, int reusedMoves,
+    internal StockRun(Heightmap? result, IReadOnlyList<Collision> collisions, bool[] cuts, Toolpath toolpath, byte[] operations,
+        StockBox stock, int cells, SortedList<int, (StockState State, int Collisions)> saved, int reusedMoves,
         IReadOnlyList<(int Move, bool IfEachAxis)> hitMoves)
     {
         HitMoves = hitMoves;
-        Result = result;
+        _result = result;
         AllCollisions = collisions;
         Collisions = [.. collisions.Where(c => !c.IfEachAxis)];
         RapidCollisions = [.. collisions.Where(c => c.IfEachAxis)];
@@ -315,11 +338,20 @@ public sealed class StockRun
         ReusedMoves = reusedMoves;
     }
 
-    /// <summary>The same without the states along the way.</summary>
-    internal StockRun OnlyItsEnd() => Saved.Count < 2 ? this
-        : new(Result, AllCollisions, Cuts, Toolpath, Operations, Stock, Cells, new() { [Saved.Keys[^1]] = Saved.Values[^1] }, ReusedMoves, HitMoves);
+    /// <summary>What it takes in memory.</summary>
+    internal long Bytes => SavedStates.Bytes(Saved.Values.Select(s => s.State)) + (_result?.Bytes ?? 0);
 
-    public Heightmap Result { get; }
+    /// <summary>The same with only the state at the end, for a program that is not shown.</summary>
+    internal StockRun OnlyItsEnd() => Saved.Count == 0 || (Saved.Count == 1 && _result is null) ? this
+        : new(null, AllCollisions, Cuts, Toolpath, Operations, Stock, Cells, new() { [Saved.Keys[^1]] = Saved.Values[^1] }, ReusedMoves, HitMoves);
+
+    private Heightmap? _result;
+
+    /// <summary>The finished stock.</summary>
+    public Heightmap Result => _result ??= At(Saved.Values[^1].State);
+
+    /// <summary>The stock in one of the states it kept.</summary>
+    internal Heightmap At(StockState state) => new(Stock, Cells, state);
 
     public IReadOnlyList<Collision> Collisions { get; }
 
@@ -348,7 +380,7 @@ public sealed class StockRun
     internal byte[] Operations { get; }
     internal StockBox Stock { get; }
     internal int Cells { get; }
-    internal SortedList<int, (Heightmap Map, int Collisions)> Saved { get; }
+    internal SortedList<int, (StockState State, int Collisions)> Saved { get; }
 
     /// <summary>Every move that ran into material, in order; <see cref="AllCollisions"/> has one for each line and kind.</summary>
     internal IReadOnlyList<(int Move, bool IfEachAxis)> HitMoves { get; }
@@ -382,7 +414,7 @@ public sealed class StockRun
             }
             var (saved, state) = Saved.LastOrDefault(s => s.Key <= index);
             if (map is null || saved > at)
-                (map, at) = state.Map is null ? (new Heightmap(Stock, Cells), 0) : (state.Map.Clone(), saved);
+                (map, at) = state.State is null ? (new Heightmap(Stock, Cells), 0) : (At(state.State), saved);
             for (; at < index; at++)
             {
                 if ((at & 63) == 0)

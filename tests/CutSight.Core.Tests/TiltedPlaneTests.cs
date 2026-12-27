@@ -26,9 +26,9 @@ public class TiltedPlaneTests
     public void Moves_in_the_plane_are_shown_on_the_part_about_the_datum_in_force()
     {
         var tp = Klartext("CYCL DEF 7.0 DATUM SHIFT", "CYCL DEF 7.1 X+100", "CYCL DEF 7.2 Z-20", "PLANE SPATIAL SPA+0 SPB+90 SPC+0 STAY",
-            "L B+Q121 C+Q122 R0 FMAX", "L X+10 Y+5 R0 FMAX", "L Z+2 FMAX", "L Z-3 F AUTO", "PLANE RESET STAY", "CYCL DEF 7.0", "CYCL DEF 7.1 X+0", "CYCL DEF 7.2 Z+0",
+            "L B+Q121 C+Q122 R0 FMAX", "L X+10 Y+5 R0 FMAX", "L Z+2 FMAX", "L Z-3 F AUTO", "PLANE RESET STAY", "L B+0 C+0 R0 FMAX", "CYCL DEF 7.0", "CYCL DEF 7.1 X+0", "CYCL DEF 7.2 Z+0",
             "L Z+60 R0 FMAX", "L X+1 Y+2 R0 FMAX M30");
-        OnlyTheTiltIsSaid(tp);
+        Assert.DoesNotContain(tp.Diagnostics, d => d.Severity != DiagnosticSeverity.Info);
         // B+90: the plane's X points down, its Z (the tool) along the part's X.
         var down = tp.Moves.Single(m => m.Kind == MoveKind.Linear);
         Near(102, 5, -30, down.Start);

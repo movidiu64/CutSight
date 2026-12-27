@@ -123,7 +123,10 @@ Klartext: HEIDENHAIN TNC 640 User's Manual, HEIDENHAIN Conversational Programmin
 | DEPTH of a subcontour | A pocket's own depth, or how far below the surface an island's top is; 0: the depth of cycle 20, or an island up to the surface (p. 234) | Simulated in layers, each to its floor; in a formula, a contour that is taken away is read as an island | ✅ |
 | CALL PGM | Runs another program, with the same Q parameters | Simulated for Klartext files next to the program; its moves are shown on the line of the call | ✅ |
 | CYCL DEF 7, 8, 9, 10, 11 | Datum shift, mirror, dwell, rotation, scaling | Simulated; a shift from the datum table is left out | ✅ |
-| CYCL DEF 19, PLANE | Tilted working plane (9/2016 manual, 12.2, p. 459–482): SPATIAL, EULER, VECTOR, POINTS, RELATIV, AXIAL, RESET, with MB | Simulated: moves, arcs, compensation, cycles, datum shifts and patterns in the tilted plane are drawn on the part, with the tool tilted. The stock is cut from the tilted side and collisions are checked; the tool is taken to stand no lower after the turn than before it. PROJECTED and incremental AXIAL angles are left out with a message; the turning of the axes themselves (TURN, MOVE) is not drawn. AXIAL with several axes supposes the C axis nearest to the workpiece (not checked against the manual) | ⚠️ |
+| CYCL DEF 19, PLANE | Tilted working plane (9/2016 manual, 12.2, p. 459–482): SPATIAL, EULER, VECTOR, POINTS, RELATIV, AXIAL, RESET, with MB | Simulated: moves, arcs, compensation, cycles, datum shifts and patterns in the tilted plane are drawn on the part, with the tool tilted. The stock is cut from the tilted side and collisions are checked. PROJECTED and incremental AXIAL angles are left out with a message. AXIAL with several axes supposes the C axis nearest to the workpiece (not checked against the manual) | ⚠️ |
+| MOVE, TURN, STAY, DIST, SEQ of PLANE | MOVE turns the axes and keeps the tip, or a point DIST above it, on its place of the part; TURN only turns them; STAY sets Q120–Q122. SEQ+ / SEQ- choose the sign of the tilting axis, else the shorter way counts (p. 476–481) | Simulated in programs with A, B or C, or M128, or with the `AXES` comment; in others the tool is taken to stand no lower after the turn than before it. TABLE ROT and COORD ROT give the same part | ✅ |
+| A, B, C | Rotary axes; without M128 and without a tilted plane X, Y, Z are those of the machine | Simulated for A or B with C: `(CUTSIGHT AXES A TABLE Y0 Z-50 C TABLE X0 Y0)` says where they are. Without it two tables through the datum are assumed, C on the one that tilts, with a note | ⚠️ |
+| LN | Straight line with the normal of the surface NX NY NZ and the direction of the tool TX TY TZ (p. 125, 498–505) | Simulated with TX TY TZ; compensation in space by the normal is not, with a message where RL or RR asks for it | ⚠️ |
 | PATTERN DEF, CYCL CALL PAT | Points for the cycle before (3/2014 cycles manual, 2.3, p. 60–66): POS, ROW, PAT, FRAME, CIRC, PITCHCIRC | Simulated, also for the SL cycles 21–24. Not checked against the manual: the order of the points of PAT (to and fro) and FRAME (round the edge), and PITCHCIRC with an end angle | ✅ |
 | SEL PATTERN | Point table .PNT next to the program (3/2014 cycles manual, 2.4, p. 67–69), points hidden with FADE | Simulated | ✅ |
 | SEL PGM, CALL SELECTED PGM | A program selected before, called later (p. 318 of the 9/2016 ISO manual: %:PGM: and %<>%) | Simulated as CALL PGM; a call with nothing selected is an error | ✅ |
@@ -142,20 +145,22 @@ Klartext: HEIDENHAIN TNC 640 User's Manual, HEIDENHAIN Conversational Programmin
 | M97 | Small contour steps (this block): goes over the crossing of the offsets, outside the corner too (9/2016, p. 396) | Simulated | ✅ |
 | M98 | Open contour corners (this block): both sides of an inside corner are cut to their end (9/2016, p. 397) | Simulated: on to beside the end of the block, then straight to the end of the next one, with a message; the manual shows that only in a picture | ⚠️ |
 | M99 | Cycle call, this block | Simulated | ✅ |
-| M94 | A rotary axis shown as less than 360° (9/2016, p. 751) | Nothing to show | ✅ |
+| M94 | A rotary axis shown as less than 360° (9/2016, p. 486, 751) | Simulated: the angle in force is brought under 360° | ✅ |
 | M90, M112, M113, M124, M134, M135 | Corners passed at a speed, a filter for contours; of older controls (9/2016, p. 733) | Nothing to show: the path is drawn exactly | ✅ |
 | M101, M102, M107, M108 | A sister tool when the life is over; oversize of a sister tool (p. 220) | Nothing to show | ✅ |
 | M103 | The feed down into the part is F per cent of the feed (9/2016, p. 398) | Its F is not taken for the feed; the slower way down is left out of the time | ⚠️ |
 | M104, M142, M143 | The last datum again; clears data; clears the basic rotation | Not simulated: the datum and the rotation are on the machine | ❌ |
 | M105, M106 | Factor for the speed control of the axes, of older controls | Nothing to show | ✅ |
 | M109, M110, M111 | The feed holds at the edge of the tool on arcs / off (9/2016, p. 400) | The path is the same; left out of the time | ⚠️ |
-| M114, M115, M128, M129, M144, M145 | The tip of the tool stays where it is while axes tilt, on / off (9/2016, p. 487–491) | Not simulated: X, Y, Z are drawn as programmed | ❌ |
-| M116, M117, M126, M127 | Rotary axes: feed in mm/min, the shorter way (9/2016, p. 484) | Nothing to show for X, Y, Z | ✅ |
+| M128 / M129, FUNCTION TCPM / FUNCTION RESET TCPM | The tip keeps its place on the part while the rotary axes turn; X, Y, Z are those of the part. From the start of its block, off at the end of the block with M129; F of M128 is the feed of the compensation (9/2016, p. 487–488). AXIS SPAT: A, B, C are angles of the plane the tool stands square on (p. 492–496) | Simulated; the F of M128 is left out of the time | ✅ |
+| M114, M115, M144, M145 | Correction for the axes of the machine while axes tilt, of older controls; the machine's own geometry in the display (9/2016, p. 491) | Not simulated: X, Y, Z are drawn as programmed | ❌ |
+| M116, M117 | Rotary axes: feed in mm/min (9/2016, p. 484) | The path is the same; a degree counts as 1 mm in the time | ✅ |
+| M126 / M127 | Rotary axes go the shorter way round / as written (9/2016, p. 485) | Simulated | ✅ |
 | M118 | Handwheel during the program, up to X Y Z (9/2016, p. 403) | Its X Y Z are limits, not a move | ✅ |
 | M120 | Looks ahead for steps smaller than the radius, LA blocks, until G40 (9/2016, p. 401) | Simulated: what the tool does not fit into within LA blocks is left out, with a message; where nothing can be left out so, the error of the compensation stays | ⚠️ |
 | M130 | Straight lines of this block count in the plane that is not tilted (9/2016, p. 395) | Not simulated | ❌ |
 | M136 / M137 | F in mm per revolution / per minute again (9/2016, p. 399) | Simulated | ✅ |
-| M138 | Which axes tilt (9/2016, p. 490) | Nothing to show: how the axes turn is not simulated | ✅ |
+| M138 | Which axes tilt (9/2016, p. 490) | Left out: the axes of the program, or of the `AXES` comment, tilt | ⚠️ |
 | M141, M148, M149, M150 | Probe not watched; retract at a stop; limit switches | Nothing to show | ✅ |
 | M197 | Smaller arc round an outside corner with the length DL (9/2016, p. 410) | Not simulated: the corner is drawn as an arc | ❌ |
 | M200–M204 | Laser | Not simulated | ❌ |

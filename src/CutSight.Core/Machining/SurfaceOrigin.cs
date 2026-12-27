@@ -22,17 +22,21 @@ public sealed record SurfaceOrigin(int MoveIndex, double Fraction)
         if (shown.Nx != run.Result.Nx || shown.Ny != run.Result.Ny || InFront(run, shown, hit, direction) is not var (i, j, z))
             return null;
 
-        // Material only goes away, so the saved states tell between which two of them it went.
+        // Material only goes away, so the saved states tell between which two of them it went: halved each time.
         var states = run.Saved;
         Heightmap? map = null;
         int at = 0;
-        foreach (var (index, state) in states)
+        for (int first = 0, last = states.Count - 1; first <= last;)
         {
-            if (!state.Map.SolidAt(i, j, z))
-                break;
-            (map, at) = (state.Map, index);
+            cancel.ThrowIfCancellationRequested();
+            int middle = (first + last) / 2;
+            var state = run.At(states.Values[middle].State);
+            if (state.SolidAt(i, j, z))
+                (map, at, first) = (state, states.Keys[middle], middle + 1);
+            else
+                last = middle - 1;
         }
-        map = map is null ? new Heightmap(run.Stock, run.Cells) : map.Clone();
+        map ??= new Heightmap(run.Stock, run.Cells);
         if (!map.SolidAt(i, j, z))
             return null; // there was never material: the outside of the blank
 

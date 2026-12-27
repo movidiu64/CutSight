@@ -63,13 +63,14 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
 
     /// <param name="text">The text of the program beside this view, for a window without Notepad++.</param>
     internal ViewerControl(string? initialFile, ProgramText? text = null)
-        : this(initialFile, ViewerSettings.Load(), text)
+        : this(initialFile, ViewerSettings.Load(), text, text is null ? null : KeptPrograms.OfUser())
     {
     }
 
     /// <summary>With settings of its own: a check that leaves those of the user alone.</summary>
-    internal ViewerControl(string? initialFile, ViewerSettings settings, ProgramText? text = null)
+    internal ViewerControl(string? initialFile, ViewerSettings settings, ProgramText? text = null, KeptPrograms? kept = null)
     {
+        _history = kept;
         _settings = settings;
         CutSight.Core.Languages.Language.Use(_settings.Language); // before the first text is read
         Palette.Use(_settings.LightTheme);
@@ -83,6 +84,7 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
         SetUpSidePages();
         SetUpComments();
         SetUpText(text);
+        SetUpPrograms();
         SetUpMenus();
         if (!settings.Temporary)
         {
@@ -90,6 +92,7 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
             View.Drawing += View_Render;
             KeepPicture();
             SetUpGraphics();
+            SetUpLog();
         }
 
         _renderer.SetToolpath(_toolpath);
@@ -159,6 +162,8 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
 
     public async ValueTask DisposeAsync()
     {
+        KeepLast();
+        _history?.Dispose();
         _parseCancel?.Cancel();
         Pause();
         if (_saveTimer.IsEnabled)
@@ -794,6 +799,7 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
         _stockCancel = null;
         _previousMaterial = _material ?? _previousMaterial; // its saved states still hold before the first change
         _material = null;
+        LeaveStockOfOthers();
         _finalStock = null;
         (_turnedRun, _turnedSimulation) = (null, null);
         ForgetOtherPart();
@@ -848,7 +854,7 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
         try
         {
             // After an edit only the moves from the first change on are cut again (from a state saved before it).
-            string file = _path is null ? "" : ControlChoice.Key(_path);
+            string file = StockKey(_path);
             var previous = _stockRuns.For(file) ?? _lastStockRun;
             var run = await Task.Run(() => MaterialSimulation.Run(toolpath, stock, cells, cancel.Token, previous));
             if (cancel.IsCancellationRequested || !ReferenceEquals(toolpath, _toolpath))
@@ -857,6 +863,8 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
             _stockRuns.Keep(file, run);
             var (map, collisions) = (run.Result, run.Collisions);
             _finalStock = map;
+            _material?.UseStatesOf(run);
+            TidyMemory();
             bool estimated = StockIsEstimated(toolpath);
             List<Diagnostic> messages = [.. collisions.Select(DescribeCollision), .. run.RapidCollisions.Select(DescribeCollision), .. CutCheck.Find(run, estimated)];
             if (estimated && !toolpath.IsWireEdm && run.AnyRapid is { } rapid)
@@ -1005,7 +1013,9 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
         var file = ProgramFile.Read(File.ReadAllBytes(path));
         if (OwnTextInUse)
         {
-            _own!.Open(Path.GetFullPath(path), file); // it sends the program from there, as Notepad++ does
+            path = Path.GetFullPath(path);
+            _own!.Open(path, file); // it sends the program from there, as Notepad++ does
+            Remember(path);
             return;
         }
         _editorRevision = null;
@@ -1372,7 +1382,12 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
                 : string.Format(CultureInfo.InvariantCulture, "  {0} R{1} {2}",
                     m.Compensation == CutterCompensation.Left ? "G41" : "G42", L(m.CompensationRadius),
                     programmed ? T("(programmed contour; the tool runs beside it)") : _toolpath.IsTurning ? T("(tool tip)") : T("(tool centre)"));
-            string P(Vec3 v, double part = 1) => m.Rotary?.OnMachine(v, part) is var (at, a) ? $"({L(at.X)}, {L(at.Y)}, {L(at.Z)}, A{a.ToString("0.###", CultureInfo.InvariantCulture)}°)" : m.Driven is not null ? $"(Ø{L(2 * Math.Sqrt(v.X * v.X + v.Y * v.Y))}, C{Lathe.AngleOf(v).ToString("0.###", CultureInfo.InvariantCulture)}°, Z{L(v.Z)})" : _toolpath.IsTurning ? $"(X{L(2 * v.X)}, Z{L(v.Z)})" : $"({L(v.X)}, {L(v.Y)}, {L(v.Z)})";
+            string P(Vec3 v, double part = 1) => m.Axes is { } axes ? OnAxes(axes, axes.OnMachine(v, part), v) : m.Rotary?.OnMachine(v, part) is var (at, a) ? $"({L(at.X)}, {L(at.Y)}, {L(at.Z)}, A{a.ToString("0.###", CultureInfo.InvariantCulture)}°)" : m.Driven is not null ? $"(Ø{L(2 * Math.Sqrt(v.X * v.X + v.Y * v.Y))}, C{Lathe.AngleOf(v).ToString("0.###", CultureInfo.InvariantCulture)}°, Z{L(v.Z)})" : _toolpath.IsTurning ? $"(X{L(2 * v.X)}, Z{L(v.Z)})" : $"({L(v.X)}, {L(v.Y)}, {L(v.Z)})";
+            string OnAxes(AxesMotion motion, (Vec3 Point, AxisAngles At) there, Vec3 onPart)
+            {
+                var p = motion.TipHeld ? onPart : there.Point;
+                return $"({L(p.X)}, {L(p.Y)}, {L(p.Z)}, {Angles(motion.Axes, there.At)})";
+            }
             string tool = _toolpath.IsWireEdm ? _toolpath.WireRegister(m.Tool) : $"T{m.Tool}";
             string speed = m.IsRapid ? "" : "  " + (_toolpath.IsTurning ? FeedOf(m) : FormattableString.Invariant($"F{(_toolpath.InchUnits ? m.Feed / 25.4 : m.Feed):0.###}"));
             LocalText kind = m.Kind switch
@@ -1391,11 +1406,11 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
                 string direction = m.Kind == MoveKind.ArcClockwise ? "G02" : "G03";
                 var (radius, endRadius) = ArcMath.Radii(m);
                 var (u, v, _) = ArcMath.InPlane(m.Center, m);
-                string axes = m.Plane.ToString();
-                string centre = m.Driven is not null || m.Rotary is not null ? P(m.Center) : _toolpath.IsTurning ? $"X{L(2 * m.Center.X)} Z{L(m.Center.Z)}" : $"{axes[0]}{L(u)} {axes[1]}{L(v)}";
+                string plane = m.Plane.ToString();
+                string centre = m.Driven is not null || m.Rotary is not null || m.Axes is not null ? P(m.Center) : _toolpath.IsTurning ? $"X{L(2 * m.Center.X)} Z{L(m.Center.Z)}" : $"{plane[0]}{L(u)} {plane[1]}{L(v)}";
                 double angle = Math.Abs(ArcMath.Sweep(m)) * 180 / Math.PI;
                 string sweep = angle.ToString("0.###", CultureInfo.InvariantCulture);
-                string geometry = $"{direction} {axes}  R{L(radius)}  Ø{L(2 * radius)}  {sweep}°  {T("Length")} {L(m.Length)} {UnitName}";
+                string geometry = $"{direction} {plane}  R{L(radius)}  Ø{L(2 * radius)}  {sweep}°  {T("Length")} {L(m.Length)} {UnitName}";
                 SelectionStatus.Text = $"{T($"Line {line + 1}")}{count}: {geometry}  {T("Centre")} {centre}{speed}  {tool}{compensation}";
                 ToolTip.SetTip(SelectionStatus, $"{details}\n{geometry}\n{T("Centre")} {centre} · {T("End radius")} {L(endRadius)} {UnitName}");
             }
@@ -1605,6 +1620,7 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
         if (_playing)
             return;
         _playing = true;
+        LogPlay();
         StartPace();
         PlayButton.Content = "\uE769";
         _clock.Restart();
@@ -1618,8 +1634,10 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
         if (!_playing)
             return;
         _playing = false;
+        LogPause();
         PlayButton.Content = "\uE768";
         FollowInEditor(force: true);
+        TidyMemory();
         // What was left behind while playing: pieces taken out, the stock and the readout.
         if (_piecesOut.Count > 0 || _stockWaited)
             UpdateStockView();
@@ -1650,6 +1668,11 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
     {
         if (!_playing)
             return;
+        if (View.Rests)
+        {
+            TopLevel.GetTopLevel(this)?.RequestAnimationFrame(OnFrame);
+            return;
+        }
         var now = _clock.Elapsed;
         double dt = Math.Min((now - _lastFrame).TotalSeconds, 0.1);
         _lastFrame = now;
@@ -1669,6 +1692,7 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
         _simActive = true;
         _simTime = Math.Clamp(seconds, 0, _timeline.TotalSeconds);
         ApplySimulation();
+        TidyMemory();
     }
 
     private void StepForward()

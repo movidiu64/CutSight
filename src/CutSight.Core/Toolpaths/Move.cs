@@ -128,6 +128,15 @@ public sealed record Move(
     /// <summary>While a program is read: where the rotary table stands, until <see cref="RotaryPath.Place"/>.</summary>
     internal RotaryAngle? Turn { get; init; }
 
+    /// <summary>A mill with five axes: where its rotary axes are; null without them, and on one with only a table A (<see cref="Rotary"/>).</summary>
+    public AxesMotion? Axes { get; init; }
+
+    /// <summary>While a program is read: where the rotary axes stand and what the points are counted from, until <see cref="AxesPath.Place"/>.</summary>
+    internal AxesStep? Step { get; init; }
+
+    /// <summary>How far the rotary axes turn on a move whose tip stays where it is, degrees: its time comes from that. 0 on all other moves.</summary>
+    internal double Swings { get; init; }
+
     /// <summary>
     /// While a program is read: a move that switches compensation on goes to where its own offset meets that of the next one, and one that
     /// switches it off begins where the offsets of both meet (Philips); without it, at right angles to the contour.
@@ -163,7 +172,7 @@ public sealed record Move(
     public bool IsRapid => Kind == MoveKind.Rapid;
 
     /// <summary>The way that its time comes from.</summary>
-    internal double Paced => Math.Max(Length, Slides);
+    internal double Paced => Math.Max(Length, Math.Max(Slides, Swings));
 
     /// <summary>Path length in mm (arc length for arcs, including the helical component).</summary>
     public double Length => IsArc ? ArcMath.PathLength(this) : Vec3.Distance(Start, End);

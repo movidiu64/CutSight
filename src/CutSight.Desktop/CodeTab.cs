@@ -41,6 +41,26 @@ internal sealed class CodeTab
         KeepStamp();
     }
 
+    /// <summary>A program of the last time: its file is read when the tab is chosen, and costs nothing until then.</summary>
+    public CodeTab(LastProgram last) : this(last.Path, System.IO.Path.GetFileName(last.Path), ProgramFile.Read([])) => (Waits, _line) = (true, last.Line);
+
+    private readonly int _line;
+
+    /// <summary>The file was not read yet.</summary>
+    public bool Waits { get; private set; }
+
+    /// <summary>The line of the caret when the tab is not in front (zero-based).</summary>
+    public int Line => Waits ? _line : Document.GetLineByOffset(Math.Min(Place.Caret, Document.TextLength)).LineNumber - 1;
+
+    /// <summary>The text of a tab that waited for it, as if it was opened now.</summary>
+    public void Fill(ProgramFile file)
+    {
+        Take(file);
+        Document.UndoStack.ClearAll();
+        int caret = Document.GetLineByNumber(Math.Clamp(_line + 1, 1, Document.LineCount)).Offset;
+        (Waits, Place) = (false, (caret, caret, 0, default));
+    }
+
     public event Action? UnsavedChanged;
 
     /// <summary>The file it came from, or null.</summary>
@@ -169,7 +189,7 @@ internal sealed class CodeTab
     /// </summary>
     public ProgramFile? WrittenByOthers()
     {
-        if (Path is null || StampOf(Path) is not { } now || now == _stamp)
+        if (Path is null || Waits || StampOf(Path) is not { } now || now == _stamp)
             return null;
         _stamp = now;
         var file = ProgramFile.Read(System.IO.File.ReadAllBytes(Path));

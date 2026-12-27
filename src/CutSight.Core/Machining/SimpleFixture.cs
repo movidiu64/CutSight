@@ -110,6 +110,11 @@ public sealed record SimpleFixture(Vise? Vise, IReadOnlyList<StockBox> Clamps)
     /// <summary>What of it stands on the table by itself: all but the chuck.</summary>
     internal SimpleFixture OnTable => this with { Chuck = null };
 
+    /// <summary>What holds the part, with the disc of a table C under it as the last piece.</summary>
+    public static StlMesh? OnDisc(StlMesh? fixture, StockBox? disc) => Join(fixture, DiscMesh(disc));
+
+    internal static StlMesh? DiscMesh(StockBox? disc) => disc is null ? null : new SimpleFixture(null, [disc]).Mesh(null);
+
     private static StlMesh? Join(StlMesh? first, StlMesh? second)
     {
         if (first is null || second is null)

@@ -27,5 +27,5 @@ body:
   - type: textarea
     id: more
     attributes:
-      label: Error message, pictures
+      label: Error message, pictures, log (Settings → Log)
       description: An issue is public. Leave out private programs, paths and names.

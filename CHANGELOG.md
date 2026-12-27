@@ -10,10 +10,18 @@ a new major version may need changes on your side, minor versions add features, 
   - the colours of each control, and each operation with its colour beside its lines, folded with a click;
   - the codes that fit come up while you type, with what they do, and the `CUTSIGHT` comments too; Tab writes one and goes from number to number;
   - the mouse over a code says what it does; what is wrong is underlined, with a button that puts it right where that is clear;
-  - several programs in tabs, files dragged onto the window, find and replace, bookmarks, the keys of Notepad++;
+  - several programs in tabs, with arrows, the mouse wheel and a list to reach them all when there are many; files dragged onto the window, find and replace, bookmarks, the keys of Notepad++;
+  - the programs that were open come back at the next start, each at its line (Settings → At the start turns it off), and File → Recent programs… has the ones before them. Ctrl+Shift+T opens the one closed last. With Notepad++ connected, which remembers its own files, CutSight does neither;
   - a file is saved with the encoding and the line ends that it had, and is read again when another program writes it anew.
+- **Five axes on mills**, for Fanuc, Haas and Heidenhain programs with A or B, and C, as tables under the part or heads that hold the tool:
+  - tool centre point control: G43.4 and G43.5, Haas G234, Heidenhain M128 and FUNCTION TCPM, LN with TX TY TZ;
+  - tilted planes with the axes that turn to them: G68.2 in all its ways (P0–P4), G68.3, G68.4, G53.1, G53.6, Haas G268 and G253, PLANE with MOVE, TURN, STAY and SEQ. A cut with the tool not square to the plane is an error;
+  - Haas G254, with the zero carried round, and programs in the coordinates of the machine, as CAM systems write them;
+  - `(CUTSIGHT AXES A TABLE Y0 Z-50 C TABLE X0 Y0 Z-60 D400)` says how the machine is built, its travel (`FROM -30 TO 120`) and the size of its table, which is drawn and checked for contact. Without it a message says what is assumed;
+  - the stock is cut by the tool as it leans, tools and holders are checked at every angle, and so are the travels of the machine. Three samples show it: `mill-5axis-…`.
 - **The installer asks where you write your programs**: in Notepad++, with the plugin, or in CutSight, with its own editor. This is in the place of "only the viewer", which showed no code.
 - **A white window**, the 3D view too, in Notepad++ and without it: Settings → Colours.
+- **A small log** (Settings → Log) for finding out what went wrong: errors, starts and updates, the graphics card, memory, and how long the pictures of the simulation take. It stays on your computer, never takes more than 1 MB, and holds nothing of your programs, not even their names.
 - **Feeds and speeds by percent** (Edit menu): every F and S of the program, or of one tool, raised or lowered. A tool that cuts a thread keeps both, since they belong together, and what comes from a variable stays; the list says so before anything is changed.
 
 ### Changed
@@ -21,9 +29,20 @@ a new major version may need changes on your side, minor versions add features, 
 - The small package, `CutSight-…-win-x64.zip`, needs the .NET 10 Runtime; the larger Desktop Runtime, which you may have for the version before, is as good.
 - **The simulation runs without stops at a high speed.** Only what the tool has just cut is drawn anew, level ground takes few triangles, and a long move is not cut again from its start for every picture. Where even that is too much for one picture, as with 500× on a large surface, the program runs as fast as it can be shown in motion; the clock, the tool and the part stay together.
 - **The stock of a program in 4 axes is there sooner**, and its simulation has no more short stops. Going back to a program that was open before shows its stock at once.
+- The stock of a program with a leaning tool is cut up to three times as fast.
 - **In Notepad++ the viewer starts almost half as wide as the window**, no longer in the narrow strip that Notepad++ gives a new panel. This is done once; after that the width is the one you pull it to.
 
 ### Fixed
+- Analyze no longer says of a Klartext program that subprograms with M99 (a cycle call there) or numbered comments after the end are never run.
+- With a leaning tool, looking whether a rapid hits when each axis runs at its own speed could take material away that was still there.
+- **No more long stops while a program with many short moves plays**, such as one where the tool leans round a dome. Where the stock cannot be cut as fast as the speed asks for, the program runs a little slower instead.
+- While a program plays in a large window, a graphics card that needs long for each picture gets a short rest between them, so that the other programs stay quick. After an update the older viewer always ends.
+- **Memory no longer grows with each program that is opened and played.** What was kept for the simulation of a program is let go when another one comes in front or its tab is closed, the memory for going back to earlier programs has a limit, and what is free is given back to Windows. A fine stock also takes about half as much on the graphics card. A program that is open takes much less too: the states of the stock along the program are kept in small pieces, each only once as long as nothing in it changes. Going back in a long program is quicker with it.
+- While the finished stock is worked out after opening a program, one processor stays free for the other programs, and no more than four work on it at a time.
+- An update from inside CutSight could fail with "Could not find file" when another CutSight had just started from the same folder. They now wait for each other.
+- A Heidenhain, Philips or LinuxCNC program goes straight at rapid when a Haas is chosen in Machines too. It was drawn with the corners of a Haas, and could tell a rapid through the material that is none.
+- A clear tool that stands before the stock is seen in full, no longer as if it were behind it.
+- A line that a loop runs many times is marked in the view by its path, no longer by a cloud of points.
 - **Setup keeps everything that was changed before Apply.** With "Write it in the program" off, a stock, a fixture or a work offset that the program has in its own `CUTSIGHT` comment went back to the old value, because the comment wins. Apply now changes the comment then, and the box says so. The same for a tool.
 
 ## [0.9.0] - 2026-12-26

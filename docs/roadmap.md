@@ -29,7 +29,8 @@ Order: 3-axis milling first, then wire EDM in 2 and 4 axes, then turning. Small 
   ✅ Heidenhain face milling G232 / G233 and the deep-hole cycles.
   ✅ Heidenhain point patterns and point tables.
   ✅ Tilted planes (3+2): Heidenhain PLANE and cycle 19, Fanuc G68.2; the stock is cut from the tilted side.
-- ✅ 4 axes on Haas and Fanuc: a rotary table on A, indexed or turning while it cuts; a block or a bar is cut from all sides, and the tools are checked against the chuck of the table. Still to do: cylindrical interpolation on Fanuc mills (G07.1; Haas G107 is there), B and C, a tailstock beside the table.
+- ✅ 4 axes on Haas and Fanuc: a rotary table on A, indexed or turning while it cuts; a block or a bar is cut from all sides, and the tools are checked against the chuck of the table. Still to do: cylindrical interpolation on Fanuc mills (G07.1; Haas G107 is there), a tailstock beside the table.
+- ✅ 5 axes on Fanuc, Haas and Heidenhain: A or B with C, as tables or heads, turned to an angle or while the tool cuts, with tool centre point control (G43.4, G43.5, G234, M128, TCPM), G254 and the tilted planes with the axes that turn to them. The disc of the table is drawn and checked.
 
 ## F2 – 3D view
 
@@ -164,7 +165,7 @@ wire leaning with taper in the stock, comparison with an STL part, error / warni
 - ✅ The operations on the time slider: a piece in the colour of each, tool changes marked, name, tool and time under the mouse.
 - ✅ A warning for cutting with the spindle stopped, counter-clockwise (M04) or without S, and for an operation that stays above the material.
 - ✅ Machines saved by name and templates of known ones (travel of X / Y / Z, spindle, feed, control, guides of the wire, largest diameter of a lathe): a program that does not fit is named with its line.
-- · Travel in 3+2 programs, whose working plane is tilted.
+- ✅ Travel in programs with 5 axes, when the place of the tables is given. · In 3+2 programs that do not say how the machine is built.
 - ✅ A short list of what was checked for a program (rapids, holder, fixture, spindle, travel): in order, with problems, or not checked and why.
 - ✅ [Programs that crash](../tests/crashes/README.md), each with a safe twin, and crashes made at random: what is not told is the worst fault here.
 - ✅ A warning for a tool without its length (no G43) or with the H of another tool.
@@ -181,8 +182,8 @@ wire leaning with taper in the stock, comparison with an STL part, error / warni
 
 ## Later
 
-- ✅ One window for Windows and Linux, with Avalonia, dark or white, with an editor for CNC programs of its own for who does not use Notepad++. Still to do: packages for Linux in the releases; in the editor own colours, two programs compared line by line, the open tabs kept for the next start, changes by AI programs.
-- Multi-axis milling (5-axis; 3+2 with the machine's own axes) with machine kinematics and a tri-dexel stock.
+- ✅ One window for Windows and Linux, with Avalonia, dark or white, with an editor for CNC programs of its own for who does not use Notepad++. Still to do: packages for Linux in the releases; in the editor own colours, two programs compared line by line, changes by AI programs.
+- 5 axes: compensation in space, a head with its length (so without tool centre point control too), the housing of the spindle, machines saved with their rotary axes, a stock that is as fine from the side as from above (tri-dexel).
 - ✅ An installer with everything in it. Still to do: the listing in the Plugins Admin of Notepad++.
 - After everything else: CL data files from a CAM system (.ncl): tool types, diameters and lengths read from them, and the
   CAM path compared with the G-code that came out of it.

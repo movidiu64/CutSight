@@ -239,6 +239,9 @@ internal sealed partial class ToolpathRenderer : IDisposable
 
     private static readonly Rgb StockColour = new(0.60f, 0.62f, 0.66f);
     private StockMesh? _stockMesh;
+
+    /// <summary>How fine the surface of the stock is that is shown.</summary>
+    public int StockTriangles => _stockMesh?.Triangles ?? 0;
     private Heightmap? _stockMap;
     private readonly List<StockMesh> _retiredStock = new();
     private Rgb[] _operationColours = new Rgb[256];
@@ -841,6 +844,9 @@ internal sealed partial class ToolpathRenderer : IDisposable
         }
     }
 
+    /// <summary>The most ends of moves that are marked with a point.</summary>
+    private const int MostEnds = 60;
+
     /// <summary>Highlights the moves produced by one source line; -1 clears.</summary>
     public void SetHighlight(Toolpath toolpath, int line, double chordTolerance = 0.005, int last = -1)
     {
@@ -850,27 +856,34 @@ internal sealed partial class ToolpathRenderer : IDisposable
             return;
 
         // Bound the walk by the actual moves, even for an out-of-date line range.
-        IEnumerable<int> indexes = last > line
-            ? _drawn.Where(m => m.Line >= line && m.Line <= last).Select(m => m.Index)
-            : Mode == PathMode.Programmed ? toolpath.ProgrammedMovesOnLine(line) : toolpath.MovesOnLine(line);
+        List<int> indexes = last > line
+            ? [.. _drawn.Where(m => m.Line >= line && m.Line <= last).Select(m => m.Index)]
+            : [.. Mode == PathMode.Programmed ? toolpath.ProgrammedMovesOnLine(line) : toolpath.MovesOnLine(line)];
+        // A line that a loop runs hundreds of times would only be a cloud of points.
+        bool points = indexes.Count(EndsBlock) <= MostEnds;
         foreach (int index in indexes)
         {
             if (_moveFirstVertex[index] == _moveFirstVertex[index + 1])
                 continue;
             if (ShowsProgramFace || !Cuts(_drawn[index]))
-                Add(_drawn[index]);
+                Add(_drawn[index], points && EndsBlock(index));
             if (ShowsOtherFace)
             {
                 foreach (var move in _otherOf[index])
-                    Add(move);
+                    Add(move, points);
             }
         }
 
-        void Add(Move move)
+        // A move that turns the rotary axes is cut in many short pieces: only the last one ends where the program says.
+        bool EndsBlock(int index) => _drawn[index] is { Axes: null, Rotary: null } || index + 1 >= _drawn.Count || _drawn[index + 1].ProgramIndex != _drawn[index].ProgramIndex;
+
+        void Add(Move move, bool marked)
         {
-            var points = toolpath.RapidWay(move) ?? ArcMath.Tessellate(move, chordTolerance);
-            for (int i = 1; i < points.Count; i++)
-                _highlight.AddLine(ToLocal(points[i - 1]), ToLocal(points[i]), HighlightColor);
+            var way = toolpath.RapidWay(move) ?? ArcMath.Tessellate(move, chordTolerance);
+            for (int i = 1; i < way.Count; i++)
+                _highlight.AddLine(ToLocal(way[i - 1]), ToLocal(way[i]), HighlightColor);
+            if (!marked)
+                return;
             var end = ToLocal(move.End);
             _highlightPoints.AddVertex(end.X, end.Y, end.Z, HighlightColor);
         }
@@ -883,7 +896,7 @@ internal sealed partial class ToolpathRenderer : IDisposable
 
         var background = OnLight ? PaperColours.Light : PaperColours.Dark;
         GL.ClearColor(background.R, background.G, background.B, 1f);
-        GL.Clear(ClearBufferMask.ColorBufferBit | ClearBufferMask.DepthBufferBit);
+        GL.Clear(ClearBufferMask.ColorBufferBit | ClearBufferMask.DepthBufferBit | ClearBufferMask.StencilBufferBit);
         GL.Enable(EnableCap.Blend);
         // The picture itself stays opaque: what is behind it in the window would shine through its lines.
         GL.BlendFuncSeparate(BlendingFactorSrc.SrcAlpha, BlendingFactorDest.OneMinusSrcAlpha, BlendingFactorSrc.One, BlendingFactorDest.OneMinusSrcAlpha);
@@ -946,26 +959,29 @@ internal sealed partial class ToolpathRenderer : IDisposable
         _contour.Draw(PrimitiveType.Lines);
         _shader.Set("uAlpha", 1f);
 
-        if (_simTool is not null)
-        {
-            _meshShader.Use();
-            _meshShader.Set("uMvp", viewProjection);
-            _meshShader.Set("uOffset", _simPosition);
-            Turn(_meshShader, _simFrame);
-            _meshShader.Set("uLight", towardsViewer.Normalized());
-            _meshShader.Set("uAlpha", SeeThroughTool ? 0.55f : 1f);
-            if (SeeThroughTool)
-                GL.DepthMask(false); // the path behind and under the tool stays visible
-            _simTool.Draw();
-            GL.DepthMask(true);
-            _shader.Use();
-        }
-
+        DrawTool(viewProjection, towardsViewer);
         DrawFixture(viewProjection, towardsViewer, struck: true);
 
         // A clear stock goes last, over the path and tool already drawn.
         if (clearStock)
+        {
+            // But where a clear tool stands before it, such as one that leans towards the viewer, the tool comes once more.
+            bool again = _simTool is not null && SeeThroughTool;
+            if (again)
+            {
+                GL.Enable(EnableCap.StencilTest);
+                GL.StencilFunc(StencilFunction.Always, 1, 0xFF);
+                GL.StencilOp(StencilOp.Keep, StencilOp.Keep, StencilOp.Replace);
+            }
             DrawStock(viewProjection, towardsViewer, stockAlpha);
+            if (again)
+            {
+                GL.StencilFunc(StencilFunction.Equal, 1, 0xFF);
+                GL.StencilOp(StencilOp.Keep, StencilOp.Keep, StencilOp.Keep);
+                DrawTool(viewProjection, towardsViewer);
+                GL.Disable(EnableCap.StencilTest);
+            }
+        }
 
         if (_sectionFace.VertexCount > 0)
         {
@@ -987,6 +1003,23 @@ internal sealed partial class ToolpathRenderer : IDisposable
         _measureLines.Draw(PrimitiveType.Lines);
         _shader.Set("uPointSize", 10f);
         _measurePoints.Draw(PrimitiveType.Points);
+    }
+
+    private void DrawTool(Matrix4 viewProjection, Vector3 towardsViewer)
+    {
+        if (_simTool is null || _meshShader is null || _shader is null)
+            return;
+        _meshShader.Use();
+        _meshShader.Set("uMvp", viewProjection);
+        _meshShader.Set("uOffset", _simPosition);
+        Turn(_meshShader, _simFrame);
+        _meshShader.Set("uLight", towardsViewer.Normalized());
+        _meshShader.Set("uAlpha", SeeThroughTool ? 0.55f : 1f);
+        if (SeeThroughTool)
+            GL.DepthMask(false); // the path behind and under the tool stays visible
+        _simTool.Draw();
+        GL.DepthMask(true);
+        _shader.Use();
     }
 
     /// <summary>The axes a mesh is drawn along: the part's, or those of the tilted plane the tool stands in.</summary>

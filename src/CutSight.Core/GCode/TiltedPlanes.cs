@@ -4,14 +4,33 @@ using CutSight.Core.Toolpaths;
 
 namespace CutSight.Core.GCode;
 
+/// <summary>What a PLANE function does with the rotary axes: STAY nothing, TURN turns them, MOVE too while the tip keeps its place on the part.</summary>
+internal enum PlaneWay { Stay, Turn, Move }
+
 /// <summary>A Heidenhain PLANE function as written: SPATIAL, EULER, VECTOR…, its values, and MB (how far the tool goes back first; infinity for MB MAX).</summary>
 internal sealed record PlaneFunction(string Kind, IReadOnlyDictionary<string, QValue> Values, QValue? Retract)
 {
+    public PlaneWay Way { get; private init; }
+
+    /// <summary>MOVE … DIST: how far above the tip the point is that the tool turns about.</summary>
+    public QValue? Distance { get; private init; }
+
+    /// <summary>MOVE at a feed (F1000), not at rapid.</summary>
+    public bool Feeds { get; private init; }
+
+    /// <summary>SEQ+ or SEQ-: the sign of the tilting axis.</summary>
+    public TiltSign Sign { get; private init; }
+
     private const RegexOptions Options = RegexOptions.IgnoreCase | RegexOptions.CultureInvariant;
     private const string Value = @"[+-]?\s*(?:Q\s*\d+|\d+\.?\d*|\.\d+)";
     private static readonly Regex Line = new(@"^\s*(?:N\s*\d+\s*)?PLANE\s+(?<kind>SPATIAL|PROJECTED|EULER|VECTOR|POINTS|RELATIVE?|AXIAL|RESET)\b(?<rest>.*)$", Options);
     private static readonly Regex Word = new(@"(?<![A-Z])(?<name>SP[ABC]|EULPR|EULNUT?|EULROT|[BN][XYZ]|P[123][XYZ]|I?[ABC])\s*(?<value>" + Value + ")", Options);
     private static readonly Regex Back = new(@"(?<![A-Z])MB\s*(?<value>MAX|" + Value + ")", Options);
+
+    private static readonly Regex Positioning = new(@"(?<![A-Z])(?:MOVE|TURN|STAY)(?![A-Z])", Options);
+    private static readonly Regex Dist = new(@"(?<![A-Z])DIST\s*(?<value>" + Value + ")", Options);
+    private static readonly Regex FeedValue = new(@"(?<![A-Z])F\s*[\d.Q]", Options);
+    private static readonly Regex Sequence = new(@"(?<![A-Z])(?:SEQ|SYM)\s*(?<sign>[+-])", Options);
 
     /// <summary>Reads a block without its comment; null when it is not a PLANE function.</summary>
     public static PlaneFunction? Read(string code)
@@ -29,7 +48,16 @@ internal sealed record PlaneFunction(string Kind, IReadOnlyDictionary<string, QV
         QValue? retract = !back.Success ? null
             : back.Groups["value"].Value.Equals("MAX", StringComparison.OrdinalIgnoreCase) ? new QValue(double.PositiveInfinity)
             : QValue.Read(Regex.Replace(back.Groups["value"].Value, @"\s+", ""));
-        return new PlaneFunction(m.Groups["kind"].Value.ToUpperInvariant(), values, retract);
+        var way = Positioning.Match(m.Groups["rest"].Value);
+        var distance = Dist.Match(m.Groups["rest"].Value);
+        var sign = Sequence.Match(m.Groups["rest"].Value);
+        return new PlaneFunction(m.Groups["kind"].Value.ToUpperInvariant(), values, retract)
+        {
+            Way = way.Value.ToUpperInvariant() switch { "MOVE" => PlaneWay.Move, "TURN" => PlaneWay.Turn, _ => PlaneWay.Stay },
+            Distance = distance.Success ? QValue.Read(Regex.Replace(distance.Groups["value"].Value, @"\s+", "")) : null,
+            Feeds = FeedValue.IsMatch(m.Groups["rest"].Value),
+            Sign = !sign.Success ? TiltSign.Any : sign.Groups["sign"].Value == "+" ? TiltSign.Positive : TiltSign.Negative,
+        };
     }
 }
 
@@ -62,12 +90,10 @@ public sealed partial class Interpreter
         z *= 1 / z.Length;
         y *= 1 / y.Length;
         x = Cross(y, z);
-        return new Affine3(x.X, y.X, z.X, x.Y, y.Y, z.Y, x.Z, y.Z, z.Z, Vec3.Zero);
-
-        static Vec3 Cross(Vec3 a, Vec3 b) => new(a.Y * b.Z - a.Z * b.Y, a.Z * b.X - a.X * b.Z, a.X * b.Y - a.Y * b.X);
+        return Of(x, y, z);
     }
 
-    private static void TiltPlane(PlaneFunction plane, int line, State s)
+    private void TiltPlane(PlaneFunction plane, int line, State s)
     {
         if (plane.Retract is { } retract && s.Moves.Count > 0)
         {
@@ -83,6 +109,11 @@ public sealed partial class Interpreter
         {
             case "RESET":
                 s.Untilt(line);
+                if (s.Axes is { } mill)
+                {
+                    PositionForPlane(plane, line, s);
+                    mill.HasPlane = false;
+                }
                 return;
             case "SPATIAL" or "RELATIV" or "RELATIVE":
                 turn = Spatial(V("SPA"), V("SPB"), V("SPC"));
@@ -115,6 +146,7 @@ public sealed partial class Interpreter
             return;
         }
         s.TiltBy(tilt, line, isRelative: plane.Kind.StartsWith("RELATIV", StringComparison.Ordinal));
+        PositionForPlane(plane, line, s);
     }
 
     /// <summary>A mirror from before the tilt mirrors the plane too, but not one of cycle 19 or PLANE AXIAL (9/2016, p. 459): that is said. Always true.</summary>
@@ -155,7 +187,10 @@ public sealed partial class Interpreter
             UpdateShift();
             Tilt = new TiltedPlane(Moved(Shift * -1).Then(plane));
             HasTilted = true;
+            SettledTilts++;
             StandAt(here);
+            if (Axes is not null)
+                return; // how the axes turn into it is simulated
             KeepHeight(axis, height, line);
             if (!Tilt.IsUpright)
                 InfoOnce("tilt", line, TiltNote);
@@ -171,7 +206,8 @@ public sealed partial class Interpreter
             _untilted?.Invoke();
             (_untilted, Tilt) = (null, null);
             StandAt(here);
-            KeepHeight(axis, height, line);
+            if (Axes is null)
+                KeepHeight(axis, height, line);
         }
 
         /// <summary>The way the tool stands on the part.</summary>
@@ -210,16 +246,12 @@ public sealed partial class Interpreter
 
         private static Affine3 Moved(Vec3 by) => Affine3.Identity with { T = by };
 
-        private Vec3 OnPart()
-        {
-            var shown = Transform.Apply(Position) + Shift;
-            return Tilt is null ? shown : Tilt.Map.Apply(shown);
-        }
+        private Vec3 OnPart() => ShownOnPart(Transform.Apply(Position) + Shift);
 
         private void StandAt(Vec3 onPart)
         {
             if (Moves.Count > 0) // before the first move the tool is not anywhere known yet
-                Position = ToProgram((Tilt is null ? onPart : Tilt.Map.Inverse().Apply(onPart)) - Shift);
+                Position = ToProgram(PartAsShown(onPart) - Shift);
         }
     }
 }

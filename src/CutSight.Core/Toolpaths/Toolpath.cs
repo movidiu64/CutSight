@@ -1,5 +1,6 @@
 using CutSight.Core.GCode;
 using CutSight.Core.Geometry;
+using CutSight.Core.Machining;
 using CutSight.Core.Machines;
 using CutSight.Core.Wire;
 
@@ -95,6 +96,16 @@ public sealed class Toolpath
 
     /// <summary>The rotary table of a mill, when the program turns it away from A0; null when it stands still there all the time, or there is none.</summary>
     public RotaryTable? TurnedTable => (_turnedTable ??= new(() => Moves.FirstOrDefault(m => m.Rotary is { } table && (table.Turns || m.Frame is not null))?.Rotary!.Table)).Value;
+
+    /// <summary>The disc of the table C of a mill with five axes, as it lies under the part; null when its size is not given, or there is none.</summary>
+    public StockBox? TableDisc => Moves.FirstOrDefault(m => m.Axes is not null)?.Axes!.Axes.Turn is { Head: false, Diameter: > 0 } c
+        ? StockBox.Cylinder(c.Centre.X, c.Centre.Y, c.Diameter, c.Centre.Z - DiscThickness, c.Centre.Z) : null;
+
+    /// <summary>How thick the disc of a table is drawn and checked, mm.</summary>
+    private const double DiscThickness = 40;
+
+    /// <summary>The program turns the part, or the tool, away from where it stands at A0, B0 and C0.</summary>
+    public bool TurnsAxes => TurnedTable is not null || Moves.Any(m => m.Axes is { } axes && !(axes.Start.IsNear(default) && axes.End.IsNear(default)));
 
     /// <summary>A wire offset register as the control names it: H001 on Sodick, D1 on Fanuc.</summary>
     public string WireRegister(int number) => Dialect.FanucWire || Dialect.CharmillesWire ? FormattableString.Invariant($"D{number}") : FormattableString.Invariant($"H{number:000}");
