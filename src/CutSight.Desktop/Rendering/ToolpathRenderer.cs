@@ -893,7 +893,7 @@ internal sealed partial class ToolpathRenderer : IDisposable
 
         var background = OnLight ? PaperColours.Light : PaperColours.Dark;
         GL.ClearColor(background.R, background.G, background.B, 1f);
-        GL.Clear(ClearBufferMask.ColorBufferBit | ClearBufferMask.DepthBufferBit);
+        GL.Clear(ClearBufferMask.ColorBufferBit | ClearBufferMask.DepthBufferBit | ClearBufferMask.StencilBufferBit);
         GL.Enable(EnableCap.Blend);
         // The picture itself stays opaque: what is behind it in the window would shine through its lines.
         GL.BlendFuncSeparate(BlendingFactorSrc.SrcAlpha, BlendingFactorDest.OneMinusSrcAlpha, BlendingFactorSrc.One, BlendingFactorDest.OneMinusSrcAlpha);
@@ -956,26 +956,29 @@ internal sealed partial class ToolpathRenderer : IDisposable
         _contour.Draw(PrimitiveType.Lines);
         _shader.Set("uAlpha", 1f);
 
-        if (_simTool is not null)
-        {
-            _meshShader.Use();
-            _meshShader.Set("uMvp", viewProjection);
-            _meshShader.Set("uOffset", _simPosition);
-            Turn(_meshShader, _simFrame);
-            _meshShader.Set("uLight", towardsViewer.Normalized());
-            _meshShader.Set("uAlpha", SeeThroughTool ? 0.55f : 1f);
-            if (SeeThroughTool)
-                GL.DepthMask(false); // the path behind and under the tool stays visible
-            _simTool.Draw();
-            GL.DepthMask(true);
-            _shader.Use();
-        }
-
+        DrawTool(viewProjection, towardsViewer);
         DrawFixture(viewProjection, towardsViewer, struck: true);
 
         // A clear stock goes last, over the path and tool already drawn.
         if (clearStock)
+        {
+            // But where a clear tool stands before it, such as one that leans towards the viewer, the tool comes once more.
+            bool again = _simTool is not null && SeeThroughTool;
+            if (again)
+            {
+                GL.Enable(EnableCap.StencilTest);
+                GL.StencilFunc(StencilFunction.Always, 1, 0xFF);
+                GL.StencilOp(StencilOp.Keep, StencilOp.Keep, StencilOp.Replace);
+            }
             DrawStock(viewProjection, towardsViewer, stockAlpha);
+            if (again)
+            {
+                GL.StencilFunc(StencilFunction.Equal, 1, 0xFF);
+                GL.StencilOp(StencilOp.Keep, StencilOp.Keep, StencilOp.Keep);
+                DrawTool(viewProjection, towardsViewer);
+                GL.Disable(EnableCap.StencilTest);
+            }
+        }
 
         if (_sectionFace.VertexCount > 0)
         {
@@ -997,6 +1000,23 @@ internal sealed partial class ToolpathRenderer : IDisposable
         _measureLines.Draw(PrimitiveType.Lines);
         _shader.Set("uPointSize", 10f);
         _measurePoints.Draw(PrimitiveType.Points);
+    }
+
+    private void DrawTool(Matrix4 viewProjection, Vector3 towardsViewer)
+    {
+        if (_simTool is null || _meshShader is null || _shader is null)
+            return;
+        _meshShader.Use();
+        _meshShader.Set("uMvp", viewProjection);
+        _meshShader.Set("uOffset", _simPosition);
+        Turn(_meshShader, _simFrame);
+        _meshShader.Set("uLight", towardsViewer.Normalized());
+        _meshShader.Set("uAlpha", SeeThroughTool ? 0.55f : 1f);
+        if (SeeThroughTool)
+            GL.DepthMask(false); // the path behind and under the tool stays visible
+        _simTool.Draw();
+        GL.DepthMask(true);
+        _shader.Use();
     }
 
     /// <summary>The axes a mesh is drawn along: the part's, or those of the tilted plane the tool stands in.</summary>
