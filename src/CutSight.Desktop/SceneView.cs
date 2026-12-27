@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using Avalonia.OpenGL;
 using Avalonia.OpenGL.Controls;
 using Avalonia.Rendering;
@@ -20,6 +21,23 @@ public sealed class SceneView : OpenGlControlBase, ICustomHitTest
     public event Action? Preparing;
 
     public event Action? Drawing;
+
+    /// <summary>A picture is done: what it took in all, and of that the wait for the graphics card, in milliseconds.</summary>
+    public event Action<double, double>? Drawn;
+
+    /// <summary>In pixels of the screen.</summary>
+    public PixelSize PictureSize => _size;
+
+    private long _done;
+    private double _cardTook;
+
+    /// <summary>
+    /// The graphics card has just had a long picture (a large window with a fine stock): the next one waits a little, so that Windows and the
+    /// other programs, which draw with the same card, have their turn too.
+    /// </summary>
+    public bool Rests => _cardTook > LongForCard && Stopwatch.GetElapsedTime(_done).TotalMilliseconds < Math.Min(_cardTook / 2, LongestRest);
+
+    private const double LongForCard = 12, LongestRest = 50; // ms
 
     private bool _asked;
 
@@ -98,6 +116,7 @@ public sealed class SceneView : OpenGlControlBase, ICustomHitTest
     {
         double scale = TopLevel.GetTopLevel(this)?.RenderScaling ?? 1;
         var size = new PixelSize(Math.Max(1, (int)(Bounds.Width * scale)), Math.Max(1, (int)(Bounds.Height * scale)));
+        long start = Stopwatch.GetTimestamp();
         MakePicture(size);
         GL.BindFramebuffer(FramebufferTarget.Framebuffer, _framebuffer);
         GL.Viewport(0, 0, size.Width, size.Height);
@@ -106,7 +125,33 @@ public sealed class SceneView : OpenGlControlBase, ICustomHitTest
         GL.BindFramebuffer(FramebufferTarget.DrawFramebuffer, framebuffer);
         GL.BlitFramebuffer(0, 0, size.Width, size.Height, 0, 0, size.Width, size.Height, ClearBufferMask.ColorBufferBit, BlitFramebufferFilter.Nearest);
         GL.BindFramebuffer(FramebufferTarget.Framebuffer, framebuffer);
+        long sent = Stopwatch.GetTimestamp();
         GL.Finish();
+        _done = Stopwatch.GetTimestamp();
+        _cardTook = Stopwatch.GetElapsedTime(sent, _done).TotalMilliseconds;
+        if (GL.GetError() is var error && error != OpenTK.Graphics.OpenGL4.ErrorCode.NoError)
+            Log.WriteOnce($"OpenGL error while drawing: {error}");
+        Drawn?.Invoke(Stopwatch.GetElapsedTime(start, _done).TotalMilliseconds, _cardTook);
+    }
+
+    /// <summary>What the graphics card has and what is free of it, where its driver tells (NVIDIA and AMD); else empty. Only while its OpenGL is current.</summary>
+    public string VideoMemory()
+    {
+        const int total = 0x9048, free = 0x9049; // GL_NVX_gpu_memory_info, in kB
+        const int freeForTextures = 0x87FC;      // GL_ATI_meminfo, four numbers in kB
+        for (int i = GL.GetInteger(GetPName.NumExtensions) - 1; i >= 0; i--)
+        {
+            string name = GL.GetString(StringNameIndexed.Extensions, i);
+            if (name == "GL_NVX_gpu_memory_info")
+                return $", video memory {Log.Megabytes(1024L * GL.GetInteger((GetPName)free))} free of {Log.Megabytes(1024L * GL.GetInteger((GetPName)total))}";
+            if (name == "GL_ATI_meminfo")
+            {
+                int[] numbers = new int[4];
+                GL.GetInteger((GetPName)freeForTextures, numbers);
+                return $", video memory {Log.Megabytes(1024L * numbers[0])} free";
+            }
+        }
+        return "";
     }
 
     private void MakePicture(PixelSize size)

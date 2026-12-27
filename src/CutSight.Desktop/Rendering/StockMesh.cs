@@ -51,6 +51,8 @@ internal sealed class StockMesh(Heightmap map, Vec3 origin, Rgb stock, Rgb[] ope
         return tiles;
     }
 
+    public int Triangles => _tiles.Sum(t => t.IndexCount) / 3;
+
     public void Draw()
     {
         var changed = !_made ? _tiles

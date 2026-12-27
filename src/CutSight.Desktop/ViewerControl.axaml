@@ -621,6 +621,11 @@
                                 <Button x:Name="CopyToolsButton" Content="{l:T 'Copy the connection'}" Click="CopyTools_Click" HorizontalAlignment="Left"
                                         Padding="8,3" ToolTip.Tip="{l:T 'The entry for the MCP settings of the AI program'}" />
                                 <TextBlock x:Name="CopyToolsText" FontSize="11" TextWrapping="Wrap" Margin="0,5,0,0" IsVisible="False" />
+                                <TextBlock Text="{l:T 'Log'}" FontWeight="SemiBold" Margin="0,14,0,3" />
+                                <TextBlock Text="{l:T 'What CutSight did and the errors it met, to find out what went wrong. It stays on this computer, takes 1 MB at most, and holds nothing of your programs, not even their names.'}"
+                                           FontSize="11" Opacity="0.7" TextWrapping="Wrap" Margin="0,0,0,6" />
+                                <Button Content="{l:T 'Open its folder'}" Click="OpenLog_Click" HorizontalAlignment="Left" Padding="8,3" />
+                                <TextBlock x:Name="LogText" FontSize="11" TextWrapping="Wrap" Margin="0,5,0,0" IsVisible="False" />
                                 <TextBlock x:Name="VersionText" FontSize="11" Opacity="0.6" Margin="0,12,0,0" />
                             </StackPanel>
                             </ScrollViewer>

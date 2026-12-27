@@ -8368,6 +8368,15 @@ msgstr "Copiază conexiunea"
 msgid "The entry for the MCP settings of the AI program"
 msgstr "Rândurile pentru setările MCP ale programului AI"
 
+msgid "Log"
+msgstr "Jurnal"
+
+msgid "What CutSight did and the errors it met, to find out what went wrong. It stays on this computer, takes 1 MB at most, and holds nothing of your programs, not even their names."
+msgstr "Ce a făcut CutSight și ce erori a întâlnit, ca să se poată afla ce nu a mers. Rămâne pe acest calculator, ocupă cel mult 1 MB și nu conține nimic din programele tale, nici măcar numele lor."
+
+msgid "Open its folder"
+msgstr "Deschide folderul"
+
 msgid "Export DXF · mm"
 msgstr "Export DXF · mm"
 

@@ -239,6 +239,9 @@ internal sealed partial class ToolpathRenderer : IDisposable
 
     private static readonly Rgb StockColour = new(0.60f, 0.62f, 0.66f);
     private StockMesh? _stockMesh;
+
+    /// <summary>How fine the surface of the stock is that is shown.</summary>
+    public int StockTriangles => _stockMesh?.Triangles ?? 0;
     private Heightmap? _stockMap;
     private readonly List<StockMesh> _retiredStock = new();
     private Rgb[] _operationColours = new Rgb[256];

@@ -20,6 +20,7 @@ a new major version may need changes on your side, minor versions add features, 
   - the stock is cut by the tool as it leans, tools and holders are checked at every angle, and so are the travels of the machine. Three samples show it: `mill-5axis-…`.
 - **The installer asks where you write your programs**: in Notepad++, with the plugin, or in CutSight, with its own editor. This is in the place of "only the viewer", which showed no code.
 - **A white window**, the 3D view too, in Notepad++ and without it: Settings → Colours.
+- **A small log** (Settings → Log) for finding out what went wrong: errors, starts and updates, the graphics card, memory, and how long the pictures of the simulation take. It stays on your computer, never takes more than 1 MB, and holds nothing of your programs, not even their names.
 - **Feeds and speeds by percent** (Edit menu): every F and S of the program, or of one tool, raised or lowered. A tool that cuts a thread keeps both, since they belong together, and what comes from a variable stays; the list says so before anything is changed.
 
 ### Changed
@@ -34,6 +35,7 @@ a new major version may need changes on your side, minor versions add features, 
 - Analyze no longer says of a Klartext program that subprograms with M99 (a cycle call there) or numbered comments after the end are never run.
 - With a leaning tool, looking whether a rapid hits when each axis runs at its own speed could take material away that was still there.
 - **No more long stops while a program with many short moves plays**, such as one where the tool leans round a dome. Where the stock cannot be cut as fast as the speed asks for, the program runs a little slower instead.
+- While a program plays in a large window, a graphics card that needs long for each picture gets a short rest between them, so that the other programs stay quick. After an update the older viewer always ends.
 - A Heidenhain, Philips or LinuxCNC program goes straight at rapid when a Haas is chosen in Machines too. It was drawn with the corners of a Haas, and could tell a rapid through the material that is none.
 - A clear tool that stands before the stock is seen in full, no longer as if it were behind it.
 - A line that a loop runs many times is marked in the view by its path, no longer by a cloud of points.

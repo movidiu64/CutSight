@@ -90,6 +90,7 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
             View.Drawing += View_Render;
             KeepPicture();
             SetUpGraphics();
+            SetUpLog();
         }
 
         _renderer.SetToolpath(_toolpath);
@@ -1610,6 +1611,7 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
         if (_playing)
             return;
         _playing = true;
+        LogPlay();
         StartPace();
         PlayButton.Content = "\uE769";
         _clock.Restart();
@@ -1623,6 +1625,7 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
         if (!_playing)
             return;
         _playing = false;
+        LogPause();
         PlayButton.Content = "\uE768";
         FollowInEditor(force: true);
         // What was left behind while playing: pieces taken out, the stock and the readout.
@@ -1655,6 +1658,11 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
     {
         if (!_playing)
             return;
+        if (View.Rests)
+        {
+            TopLevel.GetTopLevel(this)?.RequestAnimationFrame(OnFrame);
+            return;
+        }
         var now = _clock.Elapsed;
         double dt = Math.Min((now - _lastFrame).TotalSeconds, 0.1);
         _lastFrame = now;
