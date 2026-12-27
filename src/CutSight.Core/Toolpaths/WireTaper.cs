@@ -17,6 +17,12 @@ public static class WireTaper
         double height = tableToNext - tableToProgram;
         if (Math.Abs(height) < 1e-9 || !wirePath.Any(m => m.Taper != 0))
             return null;
+        // The wire's way round an outside corner, when the lean goes to the other side by more than its radius: nothing
+        // is left of it there, and offset it would run backwards. The moves beside it meet where their offsets cross.
+        var kept = Enumerable.Range(0, wirePath.Count).Where(i => !ClosesUp(wirePath[i], height)).ToList();
+        var all = wirePath;
+        if (kept.Count < all.Count)
+            wirePath = kept.ConvertAll(i => all[i]);
 
         // The offset as a compensation (left = positive) on the wire-centre path, worked out by
         // the same code as G41 / G42; its own diagnostics are not the program's.
@@ -52,12 +58,21 @@ public static class WireTaper
             result.Add(m with
             {
                 Index = result.Count,
+                SourceIndex = kept[m.ProgramIndex],
                 Start = m.Start with { Z = tableToNext },
                 End = m.End with { Z = tableToNext },
                 Center = m.IsArc ? m.Center with { Z = tableToNext } : m.Center,
             });
         }
         return result;
+    }
+
+    /// <summary>Whether a move goes round an outside corner that is a sharp inside one on the other face.</summary>
+    private static bool ClosesUp(Move m, double height)
+    {
+        double left = height * Math.Tan(m.Taper * Math.PI / 180);
+        return m.Source == MoveSource.CornerArc && m.Compensation != CutterCompensation.Off
+            && (m.Compensation == CutterCompensation.Left ? -left : left) > m.CompensationRadius - 1e-9;
     }
 
     /// <summary>A round corner between two straight moves, in the list without the arcs.</summary>

@@ -97,13 +97,13 @@ public partial class RandomProgramTests
                     wrong ??= Beside(cut, shape, side, 0.004) is { } beside ? $"{face}: {beside}" : null;
                     foreach (var move in cut)
                     {
-                        for (int i = 1; i < 8 && wrong is null; i++)
+                        for (int i = 1; i <= 8 && wrong is null; i++)
                         {
                             var p = On(move, i / 8.0);
                             double near = shape.Min(s => Distance(p, s));
-                            // Round the outside of a sharp corner the wire goes in an arc, which opens into a cone too.
-                            if (near < pass.Offset - 0.004 && !shape.Any(s => s.Center is null && (p - s.To).Length < 3 * (Math.Abs(moved) + pass.Offset)
-                                && shape.Any(o => o.Center is null && o.From == s.To)))
+                            // Round the outside of a sharp corner the wire goes in an arc, which opens into a cone too where it leans to that side.
+                            if (near < pass.Offset - 0.004 && !(moved * side > 0 && shape.Any(s => s.Center is null && (p - s.To).Length < 3 * (Math.Abs(moved) + pass.Offset)
+                                && shape.Any(o => o.Center is null && o.From == s.To))))
                                 wrong = $"{face}: line {move.Line + 1} is only {Text(near)} from the shape at {p}";
                         }
                     }
