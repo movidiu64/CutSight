@@ -288,6 +288,9 @@
                                                   local:BarMenu.Icon="{StaticResource IconOpen}"
                                                   local:BarMenu.Detail="{l:T 'A program, also opened in Notepad++'}" local:BarMenu.Keys="Ctrl+O"
                                                   Click="OpenItem_Click" />
+                                        <MenuItem x:Name="RecentItem" Theme="{StaticResource BarMenuItem}" Header="{l:T 'Recent programs…'}"
+                                                  local:BarMenu.Icon="{StaticResource IconRecent}"
+                                                  local:BarMenu.Detail="{l:T 'The ones opened and closed last'}" Click="RecentItem_Click" />
                                         <MenuItem x:Name="SaveItem" Theme="{StaticResource BarMenuItem}" Header="{l:T 'Save'}"
                                                   local:BarMenu.Icon="{StaticResource IconSave}"
                                                   local:BarMenu.Detail="{l:T 'The text beside the 3D view, into its file'}" local:BarMenu.Keys="Ctrl+S"
@@ -587,6 +590,13 @@
                                 <WrapPanel x:Name="ScaleChoices" Margin="0,0,0,12" />
                                 <TextBlock Text="{l:T 'Mouse'}" FontWeight="SemiBold" Margin="0,0,0,3" />
                                 <CheckBox x:Name="ReverseWheelCheck" Content="{l:T 'Zoom the other way with the wheel'}" Click="ReverseWheel_Click" />
+                                <StackPanel x:Name="OpenLastPart">
+                                    <TextBlock Text="{l:T 'At the start'}" FontWeight="SemiBold" Margin="0,12,0,3" />
+                                    <CheckBox x:Name="OpenLastCheck" Click="OpenLast_Click"
+                                              ToolTip.Tip="{l:T 'Only in the editor of CutSight: Notepad++ remembers its own files.'}">
+                                        <TextBlock Text="{l:T 'Open the programs of the last time again'}" TextWrapping="Wrap" />
+                                    </CheckBox>
+                                </StackPanel>
                                 <TextBlock Text="{l:T 'Updates'}" FontWeight="SemiBold" Margin="0,12,0,5" />
                                 <WrapPanel>
                                     <RadioButton x:Name="StableChannel" Theme="{StaticResource PanelTab}" GroupName="channel" Margin="0,0,5,5"
@@ -621,6 +631,11 @@
                                 <Button x:Name="CopyToolsButton" Content="{l:T 'Copy the connection'}" Click="CopyTools_Click" HorizontalAlignment="Left"
                                         Padding="8,3" ToolTip.Tip="{l:T 'The entry for the MCP settings of the AI program'}" />
                                 <TextBlock x:Name="CopyToolsText" FontSize="11" TextWrapping="Wrap" Margin="0,5,0,0" IsVisible="False" />
+                                <TextBlock Text="{l:T 'Log'}" FontWeight="SemiBold" Margin="0,14,0,3" />
+                                <TextBlock Text="{l:T 'What CutSight did and the errors it met, to find out what went wrong. It stays on this computer, takes 1 MB at most, and holds nothing of your programs, not even their names.'}"
+                                           FontSize="11" Opacity="0.7" TextWrapping="Wrap" Margin="0,0,0,6" />
+                                <Button Content="{l:T 'Open its folder'}" Click="OpenLog_Click" HorizontalAlignment="Left" Padding="8,3" />
+                                <TextBlock x:Name="LogText" FontSize="11" TextWrapping="Wrap" Margin="0,5,0,0" IsVisible="False" />
                                 <TextBlock x:Name="VersionText" FontSize="11" Opacity="0.6" Margin="0,12,0,0" />
                             </StackPanel>
                             </ScrollViewer>

@@ -44,6 +44,7 @@ public partial class ViewerControl
         _stockDone = Stopwatch.GetTimestamp();
         if (_playing)
             FollowCost();
+        _movesCut = 0;
     }
 
     // At a high speed there is so much to cut from one picture to the next that the view would jump from one still picture to another. The
@@ -52,6 +53,7 @@ public partial class ViewerControl
     private const double StartingPace = 60; // times the real time, until it is known what a picture costs
 
     private double _pace = double.PositiveInfinity; // the most that can be shown now
+    private int _cutTo, _movesCut; // the move the stock is cut to, and how many were done since the last drawing
 
     private double Pace => Math.Min(_speed, _pace);
 
@@ -69,8 +71,12 @@ public partial class ViewerControl
         {
             _material = new MaterialSimulation(_toolpath, stock, StockCells, _previousMaterial);
             _previousMaterial = null;
+            if (StockRunInUse is { } run)
+                _material.UseStatesOf(run);
         }
         _material.AdvanceTo(position.MoveIndex, position.Fraction, position.Swing);
+        _movesCut += Math.Max(0, position.MoveIndex - _cutTo);
+        _cutTo = position.MoveIndex;
     }
 
     private const double FirstPiece = 0.1; // seconds of the program
@@ -91,7 +97,12 @@ public partial class ViewerControl
             double before = _cutAhead;
             _cutAhead = Stopwatch.GetElapsedTime(start).TotalMilliseconds;
             if (_cutAhead > LongEnough / 2)
+            {
+                // It does not get as far as the speed asks for: the pictures in between do not run ahead of the stock either.
+                if (_movesCut > 2)
+                    _pace = Math.Max(Pace * Math.Max(0.5, (at - from) / (to - from)), Math.Min(Pace, _speed / 10));
                 return at;
+            }
             if (_cutAhead - before < LongEnough / 10)
                 piece *= 2;
         }
@@ -102,12 +113,19 @@ public partial class ViewerControl
 
     private void StartPace() => _pace = StartingPace;
 
-    private void FollowCost()
+    private void FollowCost() => _pace = PaceAfter(_pace, _speed, _stockCost, _movesCut);
+
+    /// <summary>The most that can be shown after a picture whose stock took some time (ms) and was cut by so many moves.</summary>
+    internal static double PaceAfter(double pace, double speed, double cost, int moves)
     {
-        // Not ever slower: a part of the cost, as that of a large cutter, stays however short the way is.
-        if (_stockCost > LongEnough)
-            _pace = Math.Max(Pace * Math.Max(0.5, LongEnough / _stockCost), Math.Min(_speed, Math.Max(_speed / 4, 30)));
-        else if (_stockCost < LongEnough * 0.7)
-            _pace = Math.Min(_pace * 1.3, 1e6);
+        if (cost < LongEnough * 0.7)
+            return Math.Min(pace * 1.3, 1e6);
+        if (cost <= LongEnough)
+            return pace;
+        // A picture with part of a move or two costs what the size of the cutter does, however short the way is: slower still would not
+        // help. One with many moves, such as the short ones of a tool that turns over, costs less when there are fewer. If the program
+        // ran on, the stock would stay further and further behind and then be cut in one long stop.
+        double now = Math.Min(speed, pace), least = moves > 2 ? speed / 10 : Math.Max(speed / 4, 30);
+        return Math.Max(now * Math.Max(0.5, LongEnough / cost), Math.Min(now, least));
     }
 }

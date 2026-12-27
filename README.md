@@ -5,7 +5,7 @@
 # CutSight
 
 **See the cut before the machine does.**
-G-code simulator for 3 and 4-axis milling, Fanuc / Haas turning and Sodick / Charmilles / Fanuc wire EDM (2 and 4 axes, taper), live in Notepad++ or with its own editor.
+G-code simulator for 3, 4 and 5-axis milling, Fanuc / Haas turning and Sodick / Charmilles / Fanuc wire EDM (2 and 4 axes, taper), live in Notepad++ or with its own editor.
 
 [![License: GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-blue)](LICENSE)
 [![Windows build](https://github.com/movidiu64/CutSight/actions/workflows/windows.yml/badge.svg?branch=main)](https://github.com/movidiu64/CutSight/actions/workflows/windows.yml?query=branch%3Amain)
@@ -94,6 +94,7 @@ CutSight speaks English and Romanian. It follows the language of the system; **S
 - 🧰 **Tools** for milling, turning and wire EDM in one card: shape and sizes of the insert, its holder, mills, drills and wires, drawn to scale while you change them, saved by name and written into the program with one click.
 - 🧩 **Custom tools**: a T-slot cutter, a dovetail, a lollipop or a form cutter from its STEP model. Its outline is found by itself, it cuts under material too, and it is kept as one line in the program or under your tools.
 - 🔄 **4 axes**: Haas and Fanuc programs with a rotary table on A, indexed or turning while the tool cuts, with canned cycles round the part. A block or a round bar along X is cut from all sides, the chuck of the table is drawn and checked, the table that turns with the tool too low is told, and each side is measured as it was programmed.
+- 🌐 **5 axes**: Fanuc, Haas and Heidenhain programs with A or B and C, as tables or heads: tool centre point control (G43.4, G43.5, G234, M128, TCPM), tilted planes with the axes that turn to them, G254, and plain programs from CAM once a comment says where the axes are. The stock is cut by the tool as it leans, and tools and holders are checked against the part, the fixture and the table.
 - 🌀 **Turning**: Fanuc and Haas lathe programs with X as a diameter, G96 and feed per turn, the cycles G70–G76, G90, G92 and G94, drilling on the axis, corners and angles, and G41 / G42 with the nose radius of the insert, taken from its code (`CNMG120408`) in a comment, with its holder if you like (`PCLNR2525M12`). The part is cut from a round bar, with a quarter cut away to see inside, and rapids through the material and an insert whose back edge would rub are told. Driven tools with C and Y mill and drill the face and the side of the part. A second spindle takes the part over, and its other end is worked on the same model.
 - 📦 **What CAM knows**: with a folder `NAME.sim` beside `NAME.nc`, as [CamCraft](https://github.com/NeoTech/Camcraft) writes it, the part, the stock, the fixtures, the tools with their holders and the zero are there as soon as the program is opened. See [docs/cam-folder.md](docs/cam-folder.md).
 - 🧊 **STEP models**: the part, the stock or a fixture straight from a STEP file, without an STL in between. They are read by [solidcore](https://github.com/tangency-labs/solidcraft), the open-source 3D kernel of SolidCraft.
@@ -123,11 +124,11 @@ How far each control is checked. Every code is listed, with its source, in [docs
 |---|---|---|---|---|---|---|---|
 | [MAHO / Philips 432](docs/controls/philips-432.md) | **94 %** | 91 % | 42 | 6 | 0 | 0 | 5 |
 | [Haas lathes (NGC)](docs/controls/haas-lathe.md) | **94 %** | 82 % | 70 | 9 | 0 | 0 | 17 |
-| [Haas mills (NGC)](docs/controls/haas-mill.md) | **90 %** | 79 % | 56 | 10 | 2 | 1 | 18 |
-| [HEIDENHAIN TNC 640, ISO and Klartext](docs/controls/heidenhain-iso.md) | **90 %** | 88 % | 104 | 22 | 3 | 0 | 17 |
+| [Haas mills (NGC)](docs/controls/haas-mill.md) | **89 %** | 85 % | 59 | 12 | 2 | 1 | 13 |
+| [HEIDENHAIN TNC 640, ISO and Klartext](docs/controls/heidenhain-iso.md) | **90 %** | 89 % | 106 | 25 | 3 | 0 | 17 |
 | [LinuxCNC](docs/controls/linuxcnc.md) | **89 %** | 87 % | 42 | 9 | 0 | 1 | 8 |
 | [Fanuc lathes (0i-F)](docs/controls/fanuc-lathe.md) | **88 %** | 86 % | 55 | 13 | 5 | 0 | 12 |
-| [Fanuc 0i-F / 31i-B milling](docs/controls/fanuc-mill.md) | **83 %** | 70 % | 42 | 18 | 3 | 0 | 27 |
+| [Fanuc 0i-F / 31i-B milling](docs/controls/fanuc-mill.md) | **85 %** | 73 % | 48 | 18 | 3 | 0 | 25 |
 | [Sodick wire EDM, LN2W](docs/controls/sodick-wire.md) | **81 %** | 92 % | 26 | 5 | 0 | 4 | 3 |
 | [Charmilles Robofil wire EDM, ISO](docs/controls/charmilles-wire.md) | **73 %** | 92 % | 14 | 4 | 0 | 4 | 2 |
 | [Fanuc wire EDM (ROBOCUT)](docs/controls/fanuc-wire.md) | **62 %** | 93 % | 8 | 0 | 0 | 5 | 1 |

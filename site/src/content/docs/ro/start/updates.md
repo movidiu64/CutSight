@@ -19,6 +19,10 @@ O versiune mai veche de 0.4 se înlocuiește de mână, ca la [prima instalare](
 
 *Versiuni finale* este alegerea obișnuită. *Versiuni de test* au ce s-a lucrat ultima dată, înainte să fie gata: bune ca să încerci ceva ce ai cerut, nu pentru lucrări serioase.
 
+## Când ceva nu merge
+
+**Setări → Jurnal → Deschide folderul** arată `cutsight.log`: erori, porniri și actualizări, placa video, memoria și cât durează imaginile simulării. Rămâne pe calculatorul tău, ocupă cel mult 1 MB și nu conține nimic din programele tale, nici măcar numele lor. Atașează-l când [raportezi o problemă](https://github.com/movidiu64/CutSight/issues).
+
 ## Ce se trimite
 
 Cel mult o dată pe zi, CutSight cere de la GitHub lista de versiuni. Nu trimite nimic despre tine sau despre programele tale. Ca să oprești asta, debifează **Caută la pornire o versiune mai nouă**; **Caută acum** merge în continuare.

@@ -69,6 +69,7 @@ internal sealed partial class ProgramText : UserControl
         SetUpFind();
         SetUpTips();
         SetUpMenus();
+        SetUpTabs();
         Core.Languages.Language.Changed += ShowTexts;
         Show(NewTab());
         ShowSettings();
@@ -78,6 +79,12 @@ internal sealed partial class ProgramText : UserControl
     public event Action<BridgeMessage>? Sent;
 
     public event Action? UnsavedChanged;
+
+    /// <summary>A tab came, went, or came in front.</summary>
+    public event Action? TabsChanged;
+
+    /// <summary>The file of a tab cannot be read any more, and why.</summary>
+    public event Action<CodeTab, LocalText>? Unreadable;
 
     /// <summary>Another size, colour or way of showing was chosen: to be kept.</summary>
     public event Action? SettingsChanged;
@@ -356,6 +363,9 @@ internal sealed partial class ProgramText : UserControl
 internal abstract record TextWish
 {
     public sealed record OpenFile : TextWish;
+
+    /// <summary>The program that was closed last.</summary>
+    public sealed record OpenClosed : TextWish;
 
     /// <summary>Null for all that have changes.</summary>
     public sealed record Save(CodeTab? Tab) : TextWish;

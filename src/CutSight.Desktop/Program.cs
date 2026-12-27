@@ -62,12 +62,18 @@ internal static class Program
         Use(ChosenLanguage ?? LanguageOfViewer());
         try
         {
-            return Build().StartWithClassicDesktopLifetime([], ShutdownMode.OnExplicitShutdown);
+            if (Pictures is null)
+                Log.Start(ViewerControl.Describe());
+            int result = Build().StartWithClassicDesktopLifetime([], ShutdownMode.OnExplicitShutdown);
+            Log.End("Ends");
+            return result;
         }
         catch (Exception ex)
         {
             if (Dock != 0 && !(OperatingSystem.IsWindows() && DockedWindow.IsUsableParent(Dock)))
                 return 0; // Notepad++ was closed while the viewer was moving into its panel
+            Log.Error("at the start", ex);
+            Log.End("Ends");
             Tell(T($"CutSight could not start.\n\n{ex.Reason()}"));
             return 1;
         }

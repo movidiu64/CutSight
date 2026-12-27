@@ -39,6 +39,11 @@ public partial class ViewerControl
             DateTimeOffset.TryParse(made, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out var time) ? time : null);
     }
 
+    /// <summary>The version and how it was started, for the log.</summary>
+    internal static string Describe() =>
+        $"CutSight {Running.Version.ToString(3)}, commit {Running.Commit ?? "unknown"}, made {Running.Made?.ToString("u", CultureInfo.InvariantCulture) ?? "unknown"}"
+        + $"{(Program.Updated is null ? "" : ", just updated")}{(Program.Dock != 0 ? ", in Notepad++" : "")}{(Program.File is null ? "" : ", with a program")}; {Log.System}";
+
     private async void LookForUpdateAtStart()
     {
         if (OperatingSystem.IsWindows())
@@ -80,6 +85,7 @@ public partial class ViewerControl
             else if (!quiet)
                 _updateText = "This is the newest version.";
             _updateFailed = false;
+            Log.Write($"Looked for a newer version: {(_update is null ? "none" : $"one made {_update.Made:u}")}");
         }
         catch (OperationCanceledException) when (cancel.IsCancellationRequested)
         {
@@ -158,6 +164,7 @@ public partial class ViewerControl
             return;
         }
         using var cancel = _updateCancel = new CancellationTokenSource();
+        Log.Write($"Update to the version made {release.Made:u}{(installer.BySetup ? ", with the installer" : "")}");
         string package = Path.Combine(Path.GetTempPath(), $"CutSight-{Guid.NewGuid():N}{(installer.BySetup ? ".exe" : ".zip")}");
         try
         {
@@ -207,6 +214,7 @@ public partial class ViewerControl
         catch (Exception ex) when (ex is UpdateException or HttpRequestException or IOException or OperationCanceledException or InvalidDataException
             or System.ComponentModel.Win32Exception)
         {
+            Log.Error("in the update", ex);
             Fail($"Not updated; this version stays. {ex.Reason()}");
         }
         finally
@@ -281,17 +289,28 @@ public partial class ViewerControl
         await DisposeAsync(); // the settings are saved and the link with Notepad++ is free before the new viewer starts
         try
         {
-            Process.Start(start)?.Dispose();
+            using var next = Process.Start(start);
+            Log.Write($"The new version is started: [{next?.Id}]");
         }
         catch (System.ComponentModel.Win32Exception ex)
         {
+            Log.Error("at the start of the new version", ex);
             Fail($"The new version is in place, but it did not start. {ex.Reason()}");
             _update = null;
             ShowUpdate();
             return;
         }
+        EndForSure();
         App.Shutdown(0);
     }
+
+    /// <summary>Two viewers would share the graphics card, and the older one has no window any more: whatever holds it up, it ends.</summary>
+    private static void EndForSure() => new Thread(() =>
+    {
+        Thread.Sleep(TimeSpan.FromSeconds(10));
+        Log.End("Did not end by itself after the update: ended now");
+        Environment.Exit(0);
+    }) { IsBackground = true }.Start();
 
     /// <summary>The first start after an update.</summary>
     internal void ShowUpdated(bool plugin)

@@ -1042,6 +1042,83 @@ msgstr "{0} mișcări înainte, {1} după"
 msgid "line {0} moves differently"
 msgstr "linia {0} se mișcă altfel"
 
+# ---- FiveAxis.cs
+
+msgid "The tool does not stand square on the tilted plane here: the rotary axes have not been turned to it (G53.1 on Fanuc, G253 on Haas, TURN, MOVE or the axes with L on Heidenhain). It is drawn as it stands."
+msgstr "Scula nu stă perpendicular pe planul înclinat aici: axele rotative nu au fost întoarse spre el (G53.1 la Fanuc, G253 la Haas, TURN, MOVE sau axele cu L la Heidenhain). Este desenată așa cum stă."
+
+msgid "Moves with the head tilted and without tool centre point control: where the tip goes depends on the length of the tool and of the head, which are not known. They are drawn as if the tip were at the programmed place, and are not checked for contact."
+msgstr "Mișcări cu capul înclinat și fără controlul vârfului sculei: unde ajunge vârful depinde de lungimea sculei și a capului, care nu se cunosc. Sunt desenate ca și cum vârful ar fi în locul programat și nu sunt verificate la coliziune."
+
+msgid "This cuts with the head tilted and without tool centre point control or a tilted plane: where the tip is depends on the length of the tool and of the head, which are not known. It is drawn as if the tip were at the programmed place."
+msgstr "Aici se așchiază cu capul înclinat, fără controlul vârfului sculei și fără plan înclinat: unde este vârful depinde de lungimea sculei și a capului, care nu se cunosc. Este desenat ca și cum vârful ar fi în locul programat."
+
+msgid "This cuts with a rotary table turned and with coordinates of the machine: where it is on the part depends on where the rotary axes are. They are assumed through the zero of G54. Write where they are, such as (CUTSIGHT AXES A TABLE Y0 Z-50 C TABLE X0 Y0)."
+msgstr "Aici se așchiază cu o masă rotativă întoarsă și cu coordonatele mașinii: unde cade pe piesă depinde de locul axelor rotative. Se presupune că trec prin zeroul lui G54. Scrie unde sunt, de exemplu (CUTSIGHT AXES A TABLE Y0 Z-50 C TABLE X0 Y0)."
+
+msgid "Rapids with a rotary table turned and with coordinates of the machine are not checked for contact, as the place of the rotary axes is not given: write it, such as (CUTSIGHT AXES A TABLE Y0 Z-50 C TABLE X0 Y0)."
+msgstr "Deplasările rapide cu o masă rotativă întoarsă și cu coordonatele mașinii nu sunt verificate la coliziune, fiindcă locul axelor rotative nu este dat: scrie-l, de exemplu (CUTSIGHT AXES A TABLE Y0 Z-50 C TABLE X0 Y0)."
+
+msgid "G41 / G42 with a tilted tool and tool centre point control: the offset is drawn in X and Y, not at right angles to the tool. Compensation in space is not simulated."
+msgstr "G41 / G42 cu scula înclinată și cu controlul vârfului sculei: decalarea este desenată în X și Y, nu perpendicular pe sculă. Compensarea în spațiu nu se simulează."
+
+msgid "How the tip swings when the head turns depends on the length of the tool and of the head: this turn is not checked for contact."
+msgstr "Cum se mișcă vârful când se întoarce capul depinde de lungimea sculei și a capului: rotirea aceasta nu este verificată la coliziune."
+
+msgid "The rotary axes turn with the tool over the part: where they are is not given, so this turn is not checked for contact. Write it, such as (CUTSIGHT AXES A TABLE Y0 Z-50 C TABLE X0 Y0)."
+msgstr "Axele rotative se întorc cu scula deasupra piesei: locul lor nu este dat, deci rotirea aceasta nu este verificată la coliziune. Scrie-l, de exemplu (CUTSIGHT AXES A TABLE Y0 Z-50 C TABLE X0 Y0)."
+
+msgid "{0} and C are read as rotary tables, C on top of {1}"
+msgstr "{0} și C se citesc ca mese rotative, C pe {1}"
+
+msgid "{0} is read as a rotary table"
+msgstr "{0} se citește ca masă rotativă"
+
+msgid "{0}, through the zero of G54; positive angles as in ISO 841. With tool centre point control the path on the part does not depend on where they are, otherwise it does. If the machine is another one, write it, such as (CUTSIGHT AXES {1} TABLE {2}0 Z-50 C TABLE X0 Y0), with HEAD for an axis that turns the tool."
+msgstr "{0}, prin zeroul lui G54; unghiurile pozitive ca în ISO 841. Cu controlul vârfului sculei traseul de pe piesă nu depinde de locul lor, altfel depinde. Dacă mașina este alta, scrie-o, de exemplu (CUTSIGHT AXES {1} TABLE {2}0 Z-50 C TABLE X0 Y0), cu HEAD pentru o axă care întoarce scula."
+
+msgid "The machine of the CUTSIGHT AXES comment has no {0} axis: this {1} is left out."
+msgstr "Mașina din comentariul CUTSIGHT AXES nu are axa {0}: acest {1} este lăsat deoparte."
+
+msgid "{0} together with {1} is not simulated: a mill with five axes has one of A and B, and C. This {2} is left out."
+msgstr "{0} împreună cu {1} nu se simulează: o freză în 5 axe are una dintre A și B, și C. Acest {2} este lăsat deoparte."
+
+msgid "A rapid that turns an axis under G234: Haas does not hold the tip on its path meanwhile (2025, p. 415), so the tool may go another way than drawn. Turn the axes with G01, or before G234."
+msgstr "O deplasare rapidă care întoarce o axă cu G234 activ: Haas nu ține vârful pe traseu în acest timp (2025, p. 415), deci scula poate merge altfel decât este desenat. Întoarce axele cu G01 sau înainte de G234."
+
+msgid "{0} turns {1:0.#}° in one cutting move. A control that takes the shorter way round (roll-over) turns {2:0.#}° instead, and the tool leans another way meanwhile: check which one the machine does."
+msgstr "{0} se întoarce cu {1:0.#}° într-o singură mișcare de așchiere. Un control care ia drumul mai scurt (roll-over) se întoarce cu {2:0.#}°, iar scula stă altfel înclinată în acest timp: verifică ce face mașina."
+
+msgid "{0}{1:0.###} is outside the travel of the axis ({2} to {3})."
+msgstr "{0}{1:0.###} este în afara cursei axei ({2} până la {3})."
+
+msgid "With G43.5 I, J and K are the direction of the tool, also on an arc: its radius is given with R (Fanuc B-64484EN/05, 22.1). The tool is drawn as it stood."
+msgstr "La G43.5, I, J și K sunt direcția sculei, și la un arc: raza lui se dă cu R (Fanuc B-64484EN/05, 22.1). Scula este desenată cum stătea."
+
+msgid "Rotary axes turned by hand in a tilted plane: Fanuc and Haas do not reckon with it. Use G53.1 (G253 on Haas) to turn them square to the plane."
+msgstr "Axe rotative întoarse manual într-un plan înclinat: Fanuc și Haas nu țin cont de asta. Folosește G53.1 (G253 la Haas) ca să le întorci perpendicular pe plan."
+
+msgid "The rotary axes of this machine cannot bring the tool along this direction: it is drawn as it stood."
+msgstr "Axele rotative ale acestei mașini nu pot aduce scula pe această direcție: este desenată cum stătea."
+
+msgid "The rotary axes of this machine cannot turn the tool square to this plane: they stay as they are."
+msgstr "Axele rotative ale acestei mașini nu pot aduce scula perpendicular pe acest plan: rămân unde sunt."
+
+msgid "G253 without a tilted plane (G268) before it: the control stops."
+msgstr "G253 fără un plan înclinat (G268) înainte: controlul se oprește."
+
+msgid "{0} without a tilted plane (G68.2) before it: the control stops (PS5458)."
+msgstr "{0} fără un plan înclinat (G68.2) înainte: controlul se oprește (PS5458)."
+
+msgid "G234 cannot be used with G254 (Haas 2025, p. 418): cancel it with G255 first."
+msgstr "G234 nu se poate folosi cu G254 (Haas 2025, p. 418): anulează-l întâi cu G255."
+
+msgid "G234 starts with the rotary axes turned: some Haas mills want them at 0 there (2025, p. 414). The coordinates are taken as those of the part with the tables at 0."
+msgstr "G234 începe cu axele rotative întoarse: unele freze Haas le vor la 0 acolo (2025, p. 414). Coordonatele sunt luate ca ale piesei cu mesele la 0."
+
+msgid "The tool centre point control starts with the rotary axes turned: the coordinates are taken as those of the part with the tables at 0. On the control that depends on parameter 19754#5."
+msgstr "Controlul vârfului sculei începe cu axele rotative întoarse: coordonatele sunt luate ca ale piesei cu mesele la 0. La control asta depinde de parametrul 19754#5."
+
 # ---- HaasPocket.cs
 
 msgid "G150 (general pocket) {0}; the pocket is left out."
@@ -1382,6 +1459,9 @@ msgstr "Această formulă de contur are operatori diferiți fără paranteze în
 
 msgid "This FN function is not simulated: the line is left out."
 msgstr "Această funcție FN nu se simulează: linia se ignoră."
+
+msgid "Compensation in space (LN with RL or RR) is not simulated: the path is drawn as programmed."
+msgstr "Compensarea în spațiu (LN cu RL sau RR) nu se simulează: traseul este desenat cum este programat."
 
 msgid "\"{0}\" is not simulated: the line is left out."
 msgstr "„{0}” nu se simulează: linia se ignoră."
@@ -1735,6 +1815,12 @@ msgstr "Păpușă"
 
 msgid "X with G12.1"
 msgstr "X cu G12.1"
+
+msgid "Rotary table"
+msgstr "Masă rotativă"
+
+msgid "Rotary axes"
+msgstr "Axe rotative"
 
 msgid "Wire guides"
 msgstr "Ghidajele firului"
@@ -2259,9 +2345,6 @@ msgstr "G10 L12 / L13: R se citește ca rază (Haas, Setarea 40 RADIUS). Dacă m
 
 msgid "Feed move without a feed rate (F)."
 msgstr "Mișcare de lucru fără avans (F)."
-
-msgid "G68.2 with P, Q or R (angles of another kind, points, vectors) is read as if it had the Euler angles I J K."
-msgstr "G68.2 cu P, Q sau R (unghiuri de alt fel, puncte, vectori) se citește ca și cum ar avea unghiurile Euler I J K."
 
 msgid "G54.4 (workpiece setting error compensation) is not simulated: the measured error is not known."
 msgstr "G54.4 (compensarea erorii de prindere) nu se simulează: eroarea măsurată nu este cunoscută."
@@ -3029,6 +3112,12 @@ msgstr "Dă-i mașinii un nume."
 msgid "The travels of {0} are not checked: the program tilts its working plane."
 msgstr "Cursele mașinii {0} nu sunt verificate: programul înclină planul de lucru."
 
+msgid "The travels of {0} are not checked: where its rotary axes are is not given. Write it, such as (CUTSIGHT AXES A TABLE Y0 Z-50 C TABLE X0 Y0)."
+msgstr "Cursele mașinii {0} nu sunt verificate: locul axelor ei rotative nu este dat. Scrie-l, de exemplu (CUTSIGHT AXES A TABLE Y0 Z-50 C TABLE X0 Y0)."
+
+msgid "The travels of {0} are not checked: with the head tilted they depend on its length and that of the tools."
+msgstr "Cursele mașinii {0} nu sunt verificate: cu capul înclinat depind de lungimea lui și de cea a sculelor."
+
 msgid "The part is {0:0.###} {1} high, but Z of {2} travels {3:0.###} {4}."
 msgstr "Piesa are {0:0.###} {1} înălțime, dar Z la {2} are cursa de {3:0.###} {4}."
 
@@ -3452,6 +3541,9 @@ msgstr "Programul schimbat nu ar face același număr de mișcări. {0}"
 msgid "Line {0} is cut with the rotary table turned: such programs are not changed."
 msgstr "Linia {0} se taie cu masa rotativă întoarsă: astfel de programe nu se modifică."
 
+msgid "Line {0} is cut with the rotary axes turned: such programs are not changed."
+msgstr "Linia {0} se taie cu axele rotative întoarse: astfel de programe nu se modifică."
+
 msgid "Line {0} is in a tilted plane or has a shape of its own on the other face: such programs are not changed."
 msgstr "Linia {0} este într-un plan înclinat sau are altă formă pe cealaltă față: astfel de programe nu sunt schimbate."
 
@@ -3770,6 +3862,20 @@ msgstr "Un număr dintr-o expresie nu se poate citi."
 msgid "A ')' is missing in an expression."
 msgstr "Lipsește ')' într-o expresie."
 
+# ---- PlaneCodes.cs
+
+msgid "{0}{1} does not give a plane as it is written here: {2}"
+msgstr "{0}{1} nu dă un plan așa cum este scris aici: {2}"
+
+msgid "G68.3 with only a part of X, Y and Z: the control stops (PS5457). The working plane stays as it was."
+msgstr "G68.3 cu numai o parte din X, Y și Z: controlul se oprește (PS5457). Planul de lucru rămâne cum era."
+
+msgid "G68.3 takes the plane from how the tool stands, and this program has no rotary axes: it is taken along Z."
+msgstr "G68.3 ia planul din poziția sculei, iar programul acesta nu are axe rotative: este luat pe Z."
+
+msgid "G68.3: the X of the plane is taken at right angles to the Z of the machine, as with parameters 12321 and 19697 for a tool along Z."
+msgstr "G68.3: X-ul planului este luat perpendicular pe Z-ul mașinii, ca la parametrii 12321 și 19697 pentru o sculă pe Z."
+
 # ---- Program.cs
 
 msgid "CutSight could not start.\n\n{0}"
@@ -4057,6 +4163,12 @@ msgstr "nicio atingere; nu este dată o păpușă mobilă"
 msgid "{0}; only the insert of {1}, its shank is not given (SH)"
 msgstr "{0}; doar plăcuța la {1}, coada nu este dată (SH)"
 
+msgid "no contact with the table, but no fixture is chosen (Setup)"
+msgstr "nicio coliziune cu masa, dar nu este ales niciun dispozitiv (Pregătire)"
+
+msgid "no contact, but the table is not checked: its size is not given (Z and D after C TABLE)"
+msgstr "nicio coliziune, dar masa nu este verificată: mărimea ei nu este dată (Z și D după C TABLE)"
+
 msgid "no contact, closest T{0} at {1:0.0##} {2} on line {3}"
 msgstr "niciun contact, cel mai aproape T{0} la {1:0.0##} {2} pe linia {3}"
 
@@ -4151,8 +4263,8 @@ msgstr "Un template are locurile lui pentru semifabricat și prindere, care nu s
 
 # ---- ProgramSettings.cs
 
-msgid "it starts with none of STOCK, FIXTURE, VISE, CLAMP, CHUCK, CHUCK2, TAILSTOCK, SPINDLE, POLAR, ROTARY, T1, G54 … G59, G54.1 P1, WIRE, GUIDES, RATE, MACHINE, CONTROL, TEMPLATE"
-msgstr "nu începe cu STOCK, FIXTURE, VISE, CLAMP, CHUCK, CHUCK2, TAILSTOCK, SPINDLE, POLAR, ROTARY, T1, G54 … G59, G54.1 P1, WIRE, GUIDES, RATE, MACHINE, CONTROL sau TEMPLATE"
+msgid "it starts with none of STOCK, FIXTURE, VISE, CLAMP, CHUCK, CHUCK2, TAILSTOCK, SPINDLE, POLAR, ROTARY, AXES, T1, G54 … G59, G54.1 P1, WIRE, GUIDES, RATE, MACHINE, CONTROL, TEMPLATE"
+msgstr "nu începe cu STOCK, FIXTURE, VISE, CLAMP, CHUCK, CHUCK2, TAILSTOCK, SPINDLE, POLAR, ROTARY, AXES, T1, G54 … G59, G54.1 P1, WIRE, GUIDES, RATE, MACHINE, CONTROL sau TEMPLATE"
 
 msgid "{0} comment: there is no template \"{1}\". Save it by this name in the viewer (Setup → Template)."
 msgstr "Comentariul {0}: nu există niciun template „{1}”. Salvează-l cu acest nume în CutSight (Pregătire → Template)."
@@ -4255,6 +4367,15 @@ msgstr "masă rotativă A cu axa la Y{0:0.###} Z{1:0.###}, cu rotirea inversă"
 
 msgid "rotary table A about Y{0:0.###} Z{1:0.###}"
 msgstr "masă rotativă A cu axa la Y{0:0.###} Z{1:0.###}"
+
+msgid "a lathe has no such axes"
+msgstr "un strung nu are astfel de axe"
+
+msgid "it says how a mill with five axes is built: A or B, and C, each as TABLE or HEAD, with a point of its axis in the coordinates of G54, e.g. AXES A TABLE Y0 Z-50 FROM -30 TO 120 C TABLE X0 Y0 Z-80 D400; a table C lies on the one that tilts, a head C carries the one that tilts"
+msgstr "spune cum este construită o freză în 5 axe: A sau B, și C, fiecare ca TABLE (masă) sau HEAD (cap), cu un punct al axei ei în coordonatele lui G54, de exemplu AXES A TABLE Y0 Z-50 FROM -30 TO 120 C TABLE X0 Y0 Z-80 D400; o masă C stă pe cea care înclină, un cap C o poartă pe cea care înclină"
+
+msgid "From the {0} comment: {1}."
+msgstr "Din comentariul {0}: {1}."
 
 msgid "it only says that there is none: FIXTURE NONE. What there is has CHUCK and TAILSTOCK"
 msgstr "spune doar că nu este niciunul: FIXTURE NONE. Pentru ce există sunt CHUCK și TAILSTOCK"
@@ -4382,9 +4503,6 @@ msgstr "{0} la X{1:0.###} Y{2:0.###} Z{3:0.###} mm"
 msgid "{0} comment: {1} is given more than once; the last one counts."
 msgstr "Comentariu {0}: {1} apare de mai multe ori; se ia ultimul."
 
-msgid "From the {0} comment: {1}."
-msgstr "Din comentariul {0}: {1}."
-
 msgid "{0} comment \"{1}\" is not read: {2}."
 msgstr "Comentariul {0} „{1}” nu se citește: {2}."
 
@@ -4439,11 +4557,14 @@ msgstr "Explică linia"
 msgid "new {0}"
 msgstr "nou {0}"
 
-msgid "Close (Ctrl+W)"
-msgstr "Închide (Ctrl+W)"
+msgid "Open programs"
+msgstr "Programe deschise"
 
 msgid "Not saved yet"
 msgstr "Nesalvat încă"
+
+msgid "Close (Ctrl+W)"
+msgstr "Închide (Ctrl+W)"
 
 # ---- ProgramText.Tips.cs
 
@@ -4463,6 +4584,15 @@ msgstr "În linia aceasta nu este niciun cod G sau M; rămâne valabil ce s-a da
 
 msgid "New program (Ctrl+N)"
 msgstr "Program nou (Ctrl+N)"
+
+msgid "All the programs that are open"
+msgstr "Toate programele deschise"
+
+msgid "The tabs further right (or the wheel over the tabs)"
+msgstr "Filele din dreapta (sau rotița mouse-ului peste file)"
+
+msgid "The tabs further left (or the wheel over the tabs)"
+msgstr "Filele din stânga (sau rotița mouse-ului peste file)"
 
 msgid "Open… (Ctrl+O)"
 msgstr "Deschide… (Ctrl+O)"
@@ -6892,6 +7022,9 @@ msgstr "Fișierul descărcat nu este cel al versiunii."
 
 # ---- UpdateInstaller.cs
 
+msgid "Another window of CutSight is being updated. Try again in a moment."
+msgstr "O altă fereastră CutSight se actualizează acum. Încearcă din nou peste o clipă."
+
 msgid "The package is far larger than CutSight."
 msgstr "Pachetul este mult mai mare decât CutSight."
 
@@ -7192,6 +7325,9 @@ msgstr "Sculele nu sunt verificate față de universal acolo unde sunt înclinat
 msgid "The stock stands {0:0.##} mm in the fixture: one of them has a wrong size or place."
 msgstr "Semifabricatul intră {0:0.##} mm în prindere: unul dintre ele are mărimea sau locul greșit."
 
+msgid "The stock stands {0:0.##} mm in the table: the height of the table (Z after C TABLE in the CUTSIGHT AXES comment) or of the stock is wrong."
+msgstr "Semifabricatul intră cu {0:0.##} mm în masă: înălțimea mesei (Z după C TABLE în comentariul CUTSIGHT AXES) sau a semifabricatului este greșită."
+
 msgid "T{0}: the cutter touches the fixture."
 msgstr "T{0}: tăișul sculei atinge dispozitivul."
 
@@ -7209,6 +7345,18 @@ msgstr "T{0}: coada sculei trece la numai {1:0.0#} mm de dispozitiv."
 
 msgid "T{0}: the holder passes only {1:0.0#} mm from the fixture."
 msgstr "T{0}: suportul sculei trece la numai {1:0.0#} mm de dispozitiv."
+
+msgid "T{0}: the holder is clear, but the spindle above it would hit the table, {1:0.##} mm deep, with a nose of Ø{2:0.#} mm as is usual. How large yours is, is not known here."
+msgstr "T{0}: portscula trece, dar arborele de deasupra ei ar lovi masa, pe {1:0.##} mm, cu un nas de Ø{2:0.#} mm, cum este obișnuit. Cât de mare este al tău nu se știe aici."
+
+msgid "T{0}: the cutter runs into the table, {1:0.##} mm deep."
+msgstr "T{0}: freza intră în masă, {1:0.##} mm adâncime."
+
+msgid "T{0}: the shank runs into the table, {1:0.##} mm deep."
+msgstr "T{0}: coada sculei intră în masă, {1:0.##} mm adâncime."
+
+msgid "T{0}: the holder runs into the table, {1:0.##} mm deep."
+msgstr "T{0}: suportul sculei intră în masă, {1:0.##} mm adâncime."
 
 msgid "The wire runs through the fixture."
 msgstr "Firul trece prin dispozitiv."
@@ -7279,6 +7427,12 @@ msgstr "Piesa este în al doilea arbore: Z este față de zeroul acelei părți,
 
 msgid "X, Y and Z are where the machine is, A is how far the rotary table is turned. In the view the part stands still and the tool goes round it."
 msgstr "X, Y și Z arată unde este mașina, iar A cât este rotită masa. În vedere piesa stă pe loc, iar scula merge în jurul ei."
+
+msgid "X, Y and Z are the place of the tip on the part, as the program has it with tool centre point control or in a tilted plane, from the zero of G54. A, B and C are where the rotary axes are."
+msgstr "X, Y și Z sunt locul vârfului pe piesă, cum îl are programul cu controlul vârfului sculei sau într-un plan înclinat, de la zeroul lui G54. A, B și C arată unde sunt axele rotative."
+
+msgid "X, Y and Z are where the machine is, A, B and C where its rotary axes are. In the view the part stands still and the tool goes round it."
+msgstr "X, Y și Z arată unde este mașina, iar A, B și C unde sunt axele ei rotative. În vedere piesa stă pe loc și scula merge în jurul ei."
 
 msgid "Tilted plane: the position is on the part, not in the coordinates of the plane."
 msgstr "Plan înclinat: poziția este pe piesă, nu în coordonatele planului."
@@ -7397,6 +7551,23 @@ msgstr "Alege al doilea punct, linie sau arc ca să măsori între ele (⊥ se p
 
 msgid "Click again to start a new measurement. Right click or Esc clears."
 msgstr "Clic din nou pentru altă măsurătoare. Clic dreapta sau Esc șterge."
+
+# ---- ViewerControl.Programs.cs
+
+msgid "{0} could not be opened: {1}"
+msgstr "{0} nu a putut fi deschis: {1}"
+
+msgid "Recent programs"
+msgstr "Programe recente"
+
+msgid "Clear this list"
+msgstr "Golește lista"
+
+msgid "The files stay where they are"
+msgstr "Fișierele rămân la locul lor"
+
+msgid "{0} is not there now: it was moved or deleted, or its drive is not connected. Take it out of the list?"
+msgstr "{0} nu este acolo acum: a fost mutat sau șters, sau discul lui nu este conectat. Îl scoți din listă?"
 
 # ---- ViewerControl.Properties.cs
 
@@ -7998,6 +8169,12 @@ msgstr "Deschide…"
 msgid "A program, also opened in Notepad++"
 msgstr "Un program, deschis și în Notepad++"
 
+msgid "Recent programs…"
+msgstr "Programe recente…"
+
+msgid "The ones opened and closed last"
+msgstr "Cele deschise și închise ultima dată"
+
 msgid "The text beside the 3D view, into its file"
 msgstr "Textul de lângă vederea 3D, în fișierul lui"
 
@@ -8187,6 +8364,15 @@ msgstr "Mărimea textelor și a butoanelor"
 msgid "Zoom the other way with the wheel"
 msgstr "Rotița apropie și depărtează invers"
 
+msgid "At the start"
+msgstr "La pornire"
+
+msgid "Only in the editor of CutSight: Notepad++ remembers its own files."
+msgstr "Doar în editorul din CutSight: Notepad++ își ține minte singur fișierele."
+
+msgid "Open the programs of the last time again"
+msgstr "Redeschide programele de data trecută"
+
 msgid "Updates"
 msgstr "Actualizări"
 
@@ -8231,6 +8417,15 @@ msgstr "Copiază conexiunea"
 
 msgid "The entry for the MCP settings of the AI program"
 msgstr "Rândurile pentru setările MCP ale programului AI"
+
+msgid "Log"
+msgstr "Jurnal"
+
+msgid "What CutSight did and the errors it met, to find out what went wrong. It stays on this computer, takes 1 MB at most, and holds nothing of your programs, not even their names."
+msgstr "Ce a făcut CutSight și ce erori a întâlnit, ca să se poată afla ce nu a mers. Rămâne pe acest calculator, ocupă cel mult 1 MB și nu conține nimic din programele tale, nici măcar numele lor."
+
+msgid "Open its folder"
+msgstr "Deschide folderul"
 
 msgid "Export DXF · mm"
 msgstr "Export DXF · mm"
@@ -9275,11 +9470,23 @@ msgstr "Lungimea sculei + / −, oprită"
 msgid "path at the programmed tip; a warning for a tool that comes down without a length or with the H of another tool; the lengths of the control are not known"
 msgstr "traseul la vârful programat; avertisment pentru o sculă care coboară fără lungime sau cu H-ul altei scule; lungimile din comandă nu se știu"
 
-msgid "Tool length along a tilted tool, tool centre point control for 5 axes (30i)"
-msgstr "Lungimea sculei în lungul unei scule înclinate, controlul vârfului sculei pentru 5 axe (30i)"
+msgid "Tool length along a tilted tool, for 5 axes (30i)"
+msgstr "Lungimea sculei în lungul unei scule înclinate, pentru 5 axe (30i)"
 
 msgid "not simulated: the moves in X, Y, Z are drawn as programmed"
 msgstr "nu se simulează: mișcările în X, Y, Z sunt desenate cum sunt programate"
+
+msgid "Tool centre point control: X, Y, Z are the tip on the part, whose coordinates turn with the table; A, B, C the angles at the end of the block; F the speed on the part. The move of its own block is made with the tool length alone. G49 ends it (30i, B-64484EN/05, 22.1, p. 746–793)"
+msgstr "Controlul vârfului sculei: X, Y, Z sunt vârful pe piesă, iar coordonatele se întorc cu masa; A, B, C sunt unghiurile de la sfârșitul blocului; F este viteza pe piesă. Mișcarea din blocul lui se face numai cu lungimea sculei. G49 îl încheie (30i, B-64484EN/05, 22.1, p. 746–793)"
+
+msgid "simulated. The coordinates are taken as those of the part with the tables at 0 (19696#5 = 0, 19754#5 = 1), with a note when it starts at other angles. How far an axis turns is taken as written, with a warning over 180° in one cutting move"
+msgstr "simulat. Coordonatele sunt luate ca ale piesei cu mesele la 0 (19696#5 = 0, 19754#5 = 1), cu o notă când începe la alte unghiuri. Cât se întoarce o axă se ia cum este scris, cu un avertisment peste 180° într-o singură mișcare de așchiere"
+
+msgid "The same with the direction of the tool as I J K, seen from the part (type 2, p. 752)"
+msgstr "La fel, cu direcția sculei dată de I J K, văzută de pe piesă (tipul 2, p. 752)"
+
+msgid "simulated, with the choice of the angles as for G53.1; Q (an inclination) is left out, an arc needs R"
+msgstr "simulat, cu alegerea unghiurilor ca la G53.1; Q (o înclinare) este lăsat deoparte, un arc are nevoie de R"
 
 msgid "Offsets of a turret, of a spindle unit"
 msgstr "Corecțiile unei turele, ale unei unități de arbore"
@@ -9308,14 +9515,14 @@ msgstr "Un sistem local în toate G54–G59; G52 IP0 îl anulează"
 msgid "Z as a move home, X / Y left out"
 msgstr "Z ca mers acasă, X / Y se ignoră"
 
-msgid "Turns the tool along the axis of the tilted plane"
-msgstr "Întoarce scula pe axa planului înclinat"
+msgid "Turns the rotary axes until the tool stands square on the tilted plane; the slides stand still. Of the two ways the one with the smaller turn of the axis that carries the other, then of the other (B-64484EN/05, 22.6.3)"
+msgstr "Întoarce axele rotative până când scula stă perpendicular pe planul înclinat; săniile stau pe loc. Din cele două feluri se ia cel cu rotirea mai mică a axei care o poartă pe cealaltă, apoi a celeilalte (B-64484EN/05, 22.6.3)"
 
-msgid "accepted: the tool is drawn tilted; how the axes turn is not simulated"
-msgstr "acceptat: scula este desenată înclinată; cum se rotesc axele nu se simulează"
+msgid "simulated in programs with B or C, or with tool centre point control, or with the AXES comment; in others the tool is drawn tilted and how the axes turn is not known"
+msgstr "simulat în programele cu B sau C, cu controlul vârfului sculei sau cu comentariul AXES; în celelalte scula este desenată înclinată, iar cum se rotesc axele nu se știe"
 
-msgid "The same with the tip staying where it is"
-msgstr "La fel, cu vârful rămânând pe loc"
+msgid "The same with the tip staying on its place of the part, or a point R above it; X Y Z are where the tip ends (22.6.3.2, p. 905–909)"
+msgstr "La fel, cu vârful rămânând în locul lui de pe piesă, sau într-un punct cu R deasupra lui; X Y Z arată unde ajunge vârful (22.6.3.2, p. 905–909)"
 
 msgid "Work offsets, G54 P = G54.1 P"
 msgstr "Origini de piesă, G54 P = G54.1 P"
@@ -9350,14 +9557,20 @@ msgstr "Rotație: în G91 R se adună (RIN), centrul lipsă este poziția sculei
 msgid "simulated; a plane change under G68 gets a warning"
 msgstr "simulat; schimbarea planului sub G68 dă un avertisment"
 
-msgid "Tilted working plane (3+2)"
-msgstr "Plan de lucru înclinat (3+2)"
+msgid "Tilted working plane: origin X Y Z and Euler angles I J K; P1 angles about X, Y, Z in the order Q; P2 three points Q1–Q3, a shift Q0 and a turn R; P3 the directions of X (Q1) and Z (Q2); P4 projected angles (B-64484EN/05, 22.6.1, p. 854–874)"
+msgstr "Plan de lucru înclinat: originea X Y Z și unghiurile Euler I J K; P1 unghiuri în jurul lui X, Y, Z în ordinea Q; P2 trei puncte Q1–Q3, o deplasare Q0 și o rotire R; P3 direcțiile lui X (Q1) și Z (Q2); P4 unghiuri proiectate (B-64484EN/05, 22.6.1, p. 854–874)"
 
-msgid "simulated: origin X Y Z, Euler angles I J K, G69 ends it; the moves, arcs, compensation and cycles are drawn on the part with the tool tilted. The stock is cut from the tilted side; how the axes turn is not simulated. The other ways to give the plane (P words) are not read"
-msgstr "simulat: originea X Y Z, unghiurile Euler I J K, G69 îl încheie; mișcările, arcele, compensarea și ciclurile sunt desenate pe piesă cu scula înclinată. Semifabricatul este tăiat din partea înclinată; cum se rotesc axele nu se simulează. Celelalte feluri de a da planul (cuvintele P) nu se citesc"
+msgid "simulated: moves, arcs, compensation and cycles are drawn on the part, G69 ends it. The stock is cut from the tilted side. A cut with the tool not square to the plane is an error in programs with rotary axes"
+msgstr "simulat: mișcările, arcele, compensarea și ciclurile sunt desenate pe piesă, G69 îl încheie. Semifabricatul este tăiat din partea înclinată. O așchiere cu scula care nu stă perpendicular pe plan este o eroare în programele cu axe rotative"
 
-msgid "Tilted plane from the direction of the tool; more than one, one on the other"
-msgstr "Plan înclinat din direcția sculei; mai multe, unul peste altul"
+msgid "The plane the tool stands square on, with the origin X Y Z or where the tool is, turned by R; P1 with the axes of the head (22.6.1.7, p. 875–883)"
+msgstr "Planul pe care scula stă perpendicular, cu originea X Y Z sau unde este scula, rotit cu R; P1 cu axele capului (22.6.1.7, p. 875–883)"
+
+msgid "simulated, with the X of the plane at right angles to the Z of the machine (12321 and 19697 for a tool along Z), and a note that says so"
+msgstr "simulat, cu X-ul planului perpendicular pe Z-ul mașinii (12321 și 19697 pentru o sculă pe Z), și o notă care o spune"
+
+msgid "A tilted plane counted from the one in force, written as G68.2 (22.6.2.2, p. 886)"
+msgstr "Un plan înclinat socotit de la cel activ, scris ca G68.2 (22.6.2.2, p. 886)"
 
 msgid "The turning cycles on a mill that turns (30i)"
 msgstr "Ciclurile de strunjire pe o freză care strunjește (30i)"
@@ -9971,17 +10184,29 @@ msgstr "Tarodare rigidă la un unghi față de axa Z, stânga / dreapta"
 msgid "Smoothness"
 msgstr "Netezime"
 
-msgid "Tool centre point control for 5 axes"
-msgstr "Controlul vârfului sculei pentru 5 axe"
+msgid "Tool centre point control for 5 axes: X, Y, Z are the tip on the part, whose coordinates turn with the table. H in its block; G49, G43 and G44 end it. The tip is not held on rapids that turn an axis, and not together with G254"
+msgstr "Controlul vârfului sculei pentru 5 axe: X, Y, Z sunt vârful pe piesă, iar coordonatele se întorc cu masa. H în blocul lui; G49, G43 și G44 îl încheie. Vârful nu este ținut la deplasările rapide care întorc o axă, și nu merge împreună cu G254"
+
+msgid "simulated, as G43.4 on [Fanuc](fanuc-mill.md); a rapid that turns an axis gets a warning"
+msgstr "simulat, ca G43.4 la [Fanuc](fanuc-mill.md); o deplasare rapidă care întoarce o axă primește un avertisment"
 
 msgid "Turns the spindle at right angles to the plane of G268"
 msgstr "Întoarce arborele perpendicular pe planul lui G268"
 
-msgid "Dynamic work offset for 5 axes on / off"
-msgstr "Origine dinamică pentru 5 axe pornită / oprită"
+msgid "simulated; of the two ways to stand the one nearer to where the axes are is taken, as on Fanuc (an assumption: the manual does not say which)"
+msgstr "simulat; din cele două poziții posibile se ia cea mai apropiată de unde sunt axele, ca la Fanuc (o presupunere: manualul nu spune care)"
 
-msgid "Tilted plane on / off"
-msgstr "Plan înclinat pornit / oprit"
+msgid "Dynamic work offset on / off: the zero goes round with the part, X, Y and Z stay along the axes of the machine; for work with the rotary axes standing still"
+msgstr "Origine dinamică pornită / oprită: zeroul merge cu piesa, X, Y și Z rămân pe axele mașinii; pentru lucru cu axele rotative oprite"
+
+msgid "simulated: where the tool is on the part does not depend on the place of the rotary axes"
+msgstr "simulat: unde este scula pe piesă nu depinde de locul axelor rotative"
+
+msgid "Tilted plane on / off: origin X Y Z, angles I J K about X, Y, Z in the order Q (123 when left out); without angles the plane the spindle stands square on"
+msgstr "Plan înclinat pornit / oprit: originea X Y Z, unghiurile I J K în jurul lui X, Y, Z în ordinea Q (123 când lipsește); fără unghiuri, planul pe care arborele stă perpendicular"
+
+msgid "simulated: moves, arcs and cycles are drawn on the part. A cut with the tool not square to the plane is an error in programs with rotary axes"
+msgstr "simulat: mișcările, arcele și ciclurile sunt desenate pe piesă. O așchiere cu scula care nu stă perpendicular pe plan este o eroare în programele cu axe rotative"
 
 msgid "Brakes of the 4th and 5th axis on / off"
 msgstr "Frânele axelor 4 și 5 puse / scoase"
@@ -10424,6 +10649,9 @@ msgstr "Apel de ciclu, acest bloc"
 msgid "A rotary axis shown as less than 360°"
 msgstr "O axă rotativă afișată sub 360°"
 
+msgid "simulated: the angle in force is brought under 360°"
+msgstr "simulat: unghiul activ este adus sub 360°"
+
 msgid "Corners passed at a speed, a filter for contours; of older controls"
 msgstr "Colțuri trecute cu viteză, un filtru pentru contururi; la comenzi mai vechi"
 
@@ -10454,14 +10682,23 @@ msgstr "Avansul este cel de la tăișul sculei pe arce / oprit"
 msgid "the path is the same; left out of the time"
 msgstr "traseul este același; nu intră în timp"
 
-msgid "The tip of the tool stays where it is while axes tilt, on / off"
-msgstr "Vârful sculei rămâne pe loc când se înclină axele, pornit / oprit"
+msgid "The tip keeps its place on the part while the rotary axes turn; X, Y, Z are those of the part. From the start of its block, off at the end of the block with M129; F of M128 is the feed of the compensation. AXIS SPAT: A, B, C are angles of the plane the tool stands square on"
+msgstr "Vârful rămâne în locul lui de pe piesă când se întorc axele rotative; X, Y, Z sunt ale piesei. De la începutul blocului lui; oprit la sfârșitul blocului cu M129; F de la M128 este avansul compensării. AXIS SPAT: A, B, C sunt unghiurile planului pe care scula stă perpendicular"
 
-msgid "Rotary axes: feed in mm/min, the shorter way"
-msgstr "Axe rotative: avans în mm/min, drumul mai scurt"
+msgid "simulated; the F of M128 is left out of the time"
+msgstr "simulat; F de la M128 nu intră în timp"
 
-msgid "nothing to show for X, Y, Z"
-msgstr "nimic de arătat pentru X, Y, Z"
+msgid "Correction for the axes of the machine while axes tilt, of older controls; the machine's own geometry in the display"
+msgstr "Corecție pentru axele mașinii când se înclină axele, la controale mai vechi; geometria mașinii în afișaj"
+
+msgid "Rotary axes: feed in mm/min"
+msgstr "Axe rotative: avans în mm/min"
+
+msgid "the path is the same; a degree counts as 1 mm in the time"
+msgstr "traseul este același; un grad se socotește ca 1 mm la timp"
+
+msgid "Rotary axes go the shorter way round / as written"
+msgstr "Axele rotative merg pe drumul mai scurt / cum este scris"
 
 msgid "Handwheel during the program, up to X Y Z"
 msgstr "Roata de mână în timpul programului, până la X Y Z"
@@ -10484,8 +10721,8 @@ msgstr "F în mm pe rotație / din nou pe minut"
 msgid "Which axes tilt"
 msgstr "Care axe se înclină"
 
-msgid "nothing to show: how the axes turn is not simulated"
-msgstr "nimic de arătat: cum se rotesc axele nu se simulează"
+msgid "left out: the axes of the program, or of the AXES comment, tilt"
+msgstr "lăsat deoparte: înclină axele din program sau din comentariul AXES"
 
 msgid "Probe not watched; retract at a stop; limit switches"
 msgstr "Palpator nesupravegheat; retragere la oprire; limitatoare"

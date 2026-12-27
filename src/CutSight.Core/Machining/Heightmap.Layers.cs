@@ -133,8 +133,11 @@ public sealed partial class Heightmap
         public double Deepest, Shank, Holder;
     }
 
-    /// <summary>Cells of a sweep's area from which on it is worth spreading its rows over several threads.</summary>
-    private const int ParallelCells = 30_000;
+    /// <summary>Cells to look at in a sweep from which on it is worth spreading its rows over several threads.</summary>
+    private const int ParallelCells = 4_000;
+
+    /// <summary>One processor stays free for everything else on the computer; more than a few threads for the rows of one sweep mostly wait for each other.</summary>
+    private static readonly ParallelOptions Threads = new() { MaxDegreeOfParallelism = Math.Clamp(Environment.ProcessorCount - 1, 1, 4) };
 
     /// <summary>A straight sweep of a tool that stands along <paramref name="frame"/>'s Z.</summary>
     private CutResult CutTilted(Vec3 a, Vec3 b, PlaneFrame frame, in ToolProfile tool, byte operation)
@@ -153,9 +156,9 @@ public sealed partial class Heightmap
             }
             // The holder first, against the material as it is before this cut.
             double holder = 0;
-            foreach (var (radius, bottom) in tool.Holder)
+            foreach (var (radius, bottom) in OnlyCuts ? [] : tool.Holder)
                 holder = Math.Max(holder, Meets(TiltedSweep.Cylinder(from, to, frame, radius, bottom)));
-            double shank = tool.ShankRadius > tool.Radius + 1e-6 ? Meets(TiltedSweep.Cylinder(from, to, frame, tool.ShankRadius, tool.FluteLength)) : 0;
+            double shank = !OnlyCuts && tool.ShankRadius > tool.Radius + 1e-6 ? Meets(TiltedSweep.Cylinder(from, to, frame, tool.ShankRadius, tool.FluteLength)) : 0;
             var cut = Remove(TiltedSweep.Cutter(from, to, frame, tool), tool.FluteLength, operation);
             result = result.Max(cut with { Holder = holder, Shank = Math.Max(cut.Shank, shank) });
             from = to;
@@ -230,13 +233,75 @@ public sealed partial class Heightmap
         return cells == 0 ? null : (j0, ranges, cells);
     }
 
+    /// <summary>
+    /// The blocks of cells where some material may be as high as a tilted sweep, in rows from that of the cells <paramref name="j0"/> on;
+    /// null when there are none. The rest, most of them, need no look at their cells.
+    /// </summary>
+    private (bool[] Blocks, int Count)? BlocksToLookAt(in TiltedSweep sweep, int j0, (int I0, int I1)[] ranges)
+    {
+        const int Size = 1 << BlockBits;
+        int across = BlocksAcross, b0 = j0 >> BlockBits, b1 = (j0 + ranges.Length - 1) >> BlockBits;
+        if (_blockTops is null)
+        {
+            _blockTops = new float[across * ((Ny >> BlockBits) + 1)];
+            Array.Fill(_blockTops, float.NaN);
+        }
+        var look = new bool[(b1 - b0 + 1) * across];
+        int count = 0;
+        Span<(double Base, double Slope)> front = stackalloc (double, double)[TiltedSweep.Planes], back = stackalloc (double, double)[TiltedSweep.Planes];
+        for (int b = b0; b <= b1; b++)
+        {
+            int first = Math.Max(b * Size, j0), last = Math.Min(b * Size + Size, j0 + ranges.Length) - 1, i0 = int.MaxValue, i1 = -1;
+            for (int j = first; j <= last; j++)
+            {
+                if (ranges[j - j0] is var (from, to) && from <= to)
+                    (i0, i1) = (Math.Min(i0, from), Math.Max(i1, to));
+            }
+            sweep.Under(CellY(first), front);
+            sweep.Under(CellY(last), back);
+            for (int a = i0 >> BlockBits; i1 >= 0 && a <= i1 >> BlockBits; a++)
+            {
+                double x0 = CellX(a * Size), x1 = CellX(a * Size + Size - 1), under = double.NegativeInfinity;
+                for (int k = 0; k < TiltedSweep.Planes; k++)
+                {
+                    // A plane is lowest over one of the corners.
+                    under = Math.Max(under, Math.Min(front[k].Base + Math.Min(front[k].Slope * x0, front[k].Slope * x1),
+                        back[k].Base + Math.Min(back[k].Slope * x0, back[k].Slope * x1)));
+                }
+                ref float top = ref _blockTops[b * across + a];
+                if (float.IsNaN(top))
+                    top = TopOf(a, b);
+                if (top > under && top > (float)Bottom)
+                {
+                    look[(b - b0) * across + a] = true;
+                    count++;
+                }
+            }
+        }
+        return count > 0 ? (look, count) : null;
+
+        float TopOf(int a, int b)
+        {
+            float top = (float)Bottom;
+            for (int j = b * Size; j < Math.Min(b * Size + Size, Ny); j++)
+            {
+                foreach (float h in _height.AsSpan(j * Nx + a * Size, Math.Min(Size, Nx - a * Size)))
+                    top = Math.Max(top, h);
+            }
+            return top;
+        }
+    }
+
     /// <summary>Does something with every cell that has material and may be met by a tilted sweep.</summary>
     private CutResult Sweep(TiltedSweep sweep, CellAction action, double fluteLength, byte operation)
     {
-        if (CellsUnder(sweep) is not var (j0, ranges, cells))
+        if (CellsUnder(sweep) is not var (j0, ranges, _))
             return default;
         var xs = CellXs;
         var rows = new RowCut[ranges.Length];
+        if (BlocksToLookAt(sweep, j0, ranges) is not var (blocks, count))
+            return default;
+        var around = sweep.PlanesAround();
         void Row(int at)
         {
             var row = new RowCut { First = int.MaxValue, Last = -1 };
@@ -253,23 +318,48 @@ public sealed partial class Heightmap
                 if (slope < -1e-9 && edge > Stock.Min.X) i0 = Math.Max(i0, (int)Math.Floor((edge - Stock.Min.X) / Cell) - 1);
             }
             var (p0, p1, p2, p3) = (under[0], under[1], under[2], under[3]);
+            Span<(double Base, double Slope)> closer = stackalloc (double, double)[around.Length];
+            int planes = 0;
+            foreach (var (height, slopeX, slopeY) in around)
+            {
+                if (double.IsFinite(height))
+                    closer[planes++] = (height + slopeY * y, slopeX);
+            }
+            closer = closer[..planes];
             float bottom = (float)Bottom;
             var heights = _height.AsSpan(j * Nx, Nx);
+            var near = blocks.AsSpan(((j >> BlockBits) - (j0 >> BlockBits)) * BlocksAcross, BlocksAcross);
             for (int i = i0; i <= i1; i++)
             {
+                if (!near[i >> BlockBits])
+                {
+                    i |= (1 << BlockBits) - 1; // on to the next block
+                    continue;
+                }
                 // The tool passes above the column: most cells of a later pass.
                 float top = heights[i];
                 double x = xs[i];
                 if (top <= p1.Base + p1.Slope * x || top <= p2.Base + p2.Slope * x || top <= p0.Base + p0.Slope * x + 1e-6
                     || top <= p3.Base + p3.Slope * x || top <= bottom)
                     continue;
+                bool above = false;
+                foreach (ref readonly var plane in closer)
+                {
+                    if (top <= plane.Base + plane.Slope * x)
+                    {
+                        above = true;
+                        break;
+                    }
+                }
+                if (above)
+                    continue;
                 row = action(this, j * Nx + i, x, y, sweep, fluteLength, operation, row);
             }
             rows[at] = row;
         }
-        if (cells >= ParallelCells && Environment.ProcessorCount > 1)
+        if (count << (2 * BlockBits) >= ParallelCells && Environment.ProcessorCount > 1)
         {
-            Parallel.For(0, rows.Length, Row);
+            Parallel.For(0, rows.Length, Threads, Row);
         }
         else
         {

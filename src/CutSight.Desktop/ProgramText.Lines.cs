@@ -65,6 +65,7 @@ internal sealed partial class ProgramText
         switch (key, modifiers)
         {
             case (Key.N, Ctrl): New(); return true;
+            case (Key.T, Ctrl | Shift): Wished?.Invoke(new TextWish.OpenClosed()); return true;
             case (Key.W, Ctrl) or (Key.F4, Ctrl): Wished?.Invoke(new TextWish.Close(Tab)); return true;
             case (Key.Tab, Ctrl) or (Key.PageDown, Ctrl): SelectNext(+1); return true;
             case (Key.Tab, Ctrl | Shift) or (Key.PageUp, Ctrl): SelectNext(-1); return true;

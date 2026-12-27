@@ -23,6 +23,7 @@ internal sealed class MainWindow : Window
         viewer.TitleChanged += title => Title = title;
         AddHandler(KeyDownEvent, (_, e) => viewer.TextKey(e));
         Activated += async (_, _) => await viewer.LookAtFiles();
+        Opened += async (_, _) => await viewer.OpenLastPrograms();
         Closing += OnClosing;
         Closed += async (_, _) => await viewer.DisposeAsync();
     }

@@ -10,6 +10,7 @@ using Avalonia.Media;
 using Avalonia.Platform.Storage;
 using Avalonia.Styling;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
 using AvaloniaEdit;
 using CutSight.Core.Editing;
 using static CutSight.Desktop.Tests.WindowTests;
@@ -195,6 +196,60 @@ public sealed class EditorTests : IDisposable
         await Until(() => text.Tabs.Count == 1);
         Assert.Equal("O1.nc", text.Tab.Name);
         window.Close();
+    }
+
+    [AvaloniaFact]
+    public async Task The_first_of_many_tabs_can_be_reached()
+    {
+        var (window, view, text, _) = await OpenProgram();
+        Assert.False(text.TabsLeftButton.IsVisible || text.TabsRightButton.IsVisible || text.TabListButton.IsVisible); // one has room
+        for (int i = 2; i <= 8; i++)
+        {
+            string path = Path.Combine(_folder, $"A-LONGER-NAME-{i}.nc");
+            File.WriteAllText(path, "G21 G0 X1.\nM30");
+            view.OpenProgram(path);
+        }
+        await Until(() => text.Tab.Name == "A-LONGER-NAME-8.nc" && text.TabScroll.Offset.X > 0);
+        Assert.True(text.TabsLeftButton.IsEnabled && !text.TabsRightButton.IsEnabled && text.TabListButton.IsVisible);
+        Assert.False(Seen(0));
+
+        for (int i = 0; i < 20 && text.TabsLeftButton.IsEnabled; i++)
+            Click(window, text.TabsLeftButton);
+        Assert.True(Seen(0) && text.TabsRightButton.IsEnabled);
+        Assert.Equal("A-LONGER-NAME-8.nc", text.Tab.Name); // only looked at
+        Click(window, text.Heads.Children[0].GetVisualDescendants().OfType<TextBlock>().First());
+        Assert.Equal("O1.nc", text.Tab.Name);
+
+        var at = text.TabScroll.TranslatePoint(new Point(40, 15), window)!.Value;
+        for (int i = 0; i < 40; i++)
+            window.MouseWheel(at, new Vector(0, -1));
+        Dispatcher.UIThread.RunJobs();
+        Assert.True(Seen(7));
+        for (int i = 0; i < 40; i++)
+            window.MouseWheel(at, new Vector(0, 1));
+        Dispatcher.UIThread.RunJobs();
+        Assert.True(Seen(0));
+
+        Click(window, text.TabListButton);
+        var items = ((MenuFlyout)text.TabListButton.Flyout!).Items.OfType<MenuItem>().Skip(1).ToList();
+        Assert.Equal(text.Tabs.Count, items.Count);
+        Assert.Equal([true, .. new bool[7]], items.Select(i => i.IsChecked));
+        items[^1].RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+        await Until(() => Seen(7));
+        Assert.Same(text.Tabs[^1], text.Tab);
+
+        foreach (var tab in text.Tabs.Skip(1).ToList())
+            text.Close(tab);
+        Dispatcher.UIThread.RunJobs();
+        Assert.False(text.TabsLeftButton.IsVisible || text.TabListButton.IsVisible);
+        window.Close();
+
+        bool Seen(int tab)
+        {
+            var head = text.Heads.Children[tab].Bounds;
+            double x = text.TabScroll.Offset.X;
+            return head.Left >= x - 0.5 && head.Right <= x + text.TabScroll.Viewport.Width + 0.5;
+        }
     }
 
     [AvaloniaFact]

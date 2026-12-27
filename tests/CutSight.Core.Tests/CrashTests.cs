@@ -90,11 +90,11 @@ public class CrashTests
             var run = MaterialSimulation.Run(path, stock, 300);
             (collisions, input) = ([.. run.Collisions, .. run.RapidCollisions], input with { Stock = run });
         }
-        if (!fixture.IsEmpty)
+        if (!fixture.IsEmpty || path.TableDisc is not null)
         {
             var hits = path.IsTurning ? LatheFixtureCheck.Run(path, fixture, stock).Hits : FixtureCheck.Run(path, fixture, stock).Hits;
             input = input with { FixtureHits = hits };
-            told.AddRange(hits.Select(h => (h.Line, (path.IsWireEdm ? "wire" : h.Chuck || path.IsTurning && !h.Tailstock && !h.SecondChuck ? "chuck" : h.SecondChuck ? "chuck2" : h.Tailstock ? "tailstock" : "fixture") + (h.IfEachAxis ? "?" : "") + (h.Assumed ? "~" : ""))));
+            told.AddRange(hits.Select(h => (h.Line, (h.Table ? "table" : path.IsWireEdm ? "wire" : h.Chuck || path.IsTurning && !h.Tailstock && !h.SecondChuck ? "chuck" : h.SecondChuck ? "chuck2" : h.Tailstock ? "tailstock" : "fixture") + (h.IfEachAxis ? "?" : "") + (h.Assumed ? "~" : ""))));
         }
         told.AddRange(collisions.Select(c => (c.Line, c.Kind.ToString().ToLowerInvariant() + (c.IfEachAxis ? "?" : "") + (c.Assumed ? "~" : ""))));
         if (input.Stock is { } cut)

@@ -88,10 +88,34 @@ A contour or an engraving laid round the bar by the control (**G107** on Haas, w
 - The chuck of the table is in the second step of **Setup**, **Chuck**: pull its arrow to where the jaws end, and choose the end of the bar that it holds. Or in the program, `(CUTSIGHT CHUCK D125 X-125 L30 J110)`: Ø125, its jaws end at X-125, stand 30 mm out of it and are 110 mm over their outside; `RIGHT` at the end of the comment puts it at the other end of the bar. Type its diameter and the thickness of its body as you measured them; the next program that you put in a chuck begins with them. It turns with the part, and cutters, shanks and holders are checked against it at every angle. It counts as round all the way, because nobody says at which angle the jaws stand.
 - The table itself and a tailstock are not drawn. Give them as an STL if the tool goes near them; it turns with the part.
 - With `A` in a feed move, the feed is that of the tool on the part. The control works it out from the diameter in Setting 34 (Haas), so its time can be a little different.
-- `G107`, where the control itself wraps a contour round a cylinder, is not simulated yet, nor are B and C.
+- With B or C in the program it is one of [five axes](#five-axes).
 
 The samples `mill-4axis-bar-haas.nc` and `mill-4axis-block-haas.nc` show both ways of working.
 
+## Five axes
+
+Programs of Fanuc, Haas and Heidenhain mills with **A or B, and C** are simulated: the part turned to an angle and cut there, and the tool that leans while it cuts. In the view the part stands still and the tool goes round it. The line at the bottom shows the angles, with X, Y and Z as the machine has them, or the tip on the part where the control holds it there.
+
+```
+(CUTSIGHT AXES A TABLE Y0 Z-50 C TABLE X0 Y0 Z-60 D400)
+```
+
+This says how your machine is built. `TABLE` is an axis under the part, `HEAD` one that holds the tool: `AXES B HEAD C TABLE X0 Y0`. After a table stands a point of its axis, in the coordinates of G54 with all axes at 0. `FROM -30 TO 120` is its travel: an angle outside it is an error. `REVERSED` turns the direction round. `Z-60 D400` after `C` is the top and the diameter of the table: it is drawn, and tools and holders are checked against it at every angle.
+
+**Without this comment** two tables through the zero of G54 are assumed, and a message says so. Whether that matters depends on the program:
+
+- With tool centre point control (**G43.4**, **G43.5**, Haas **G234**, Heidenhain **M128** and TCPM), in a tilted plane and with Haas **G254**, the path on the part is right wherever the axes are. Only the turns between the cuts cannot be checked for contact.
+- With other programs, as a CAM system writes them for one machine and one place of the part, it is not: write the comment, or the cuts are in the wrong place. A message says that too.
+
+What else to know:
+
+- Of the two ways to stand along a direction, the shorter turn is taken, as the manuals of Fanuc and Heidenhain have it (SEQ chooses on Heidenhain). For Haas this is assumed.
+- With a **head** that leans and without tool centre point control, the tip depends on the lengths of the tool and the head, which are not known. Rapids are not checked there, and a cut is an error.
+- Compensation in space (G41 at right angles to a leaning tool, LN with RL) is not simulated; the program should have the path of the tool centre.
+- One of A and B, and C: a machine with A and B, or with U and V, is not simulated.
+
+The samples `mill-5axis-table-fanuc.nc`, `mill-5axis-table-haas.nc` and `mill-5axis-head-heidenhain.nc` show these ways of working.
+
 ## Tilted planes
 
-Programs with Heidenhain PLANE or cycle 19, or Fanuc G68.2, are cut from the tilted side. How the axes of the machine turn there is not simulated.
+Programs with Heidenhain PLANE or cycle 19, Fanuc G68.2 to G68.4 or Haas G268 are cut from the tilted side. How the axes of the machine turn there is simulated when the program has B or C in it, or the comment `AXES`. A cut with the tool not square to the plane, because G53.1, G253 or TURN is missing, is an error then.

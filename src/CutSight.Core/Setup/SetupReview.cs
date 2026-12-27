@@ -108,7 +108,7 @@ public sealed class SetupReview
         }
 
         // On a rotary table every side has its turn on top: what is faced and how deep the cuts go says nothing about the stock.
-        if (_path.TurnedTable is not null)
+        if (_path.TurnedTable is not null || _path.Moves.Any(m => m.Axes is not null && m.Frame is not null))
             return notes;
         double left = stock.Max.Z - TopLeft(run.Result);
         if (left <= 1e-6 && stock.Max.Z > 1e-6)
@@ -206,7 +206,7 @@ public sealed class SetupReview
     private List<SetupNote> OfFixture(StlMesh? stl, bool estimated, CancellationToken cancel)
     {
         var fixture = Draft.Fixture;
-        Mesh = fixture.Mesh(Draft.Stock, stl, _path.TurnedTable);
+        Mesh = SimpleFixture.OnDisc(fixture.Mesh(Draft.Stock, stl, _path.TurnedTable), _path.TableDisc);
         if (Mesh is null)
             return [new(NoteState.Info, "Nothing holds the part", "The tools are not checked against a fixture.")];
 

@@ -33,9 +33,13 @@ public static class MoveList
         return $"{m.Line + 1,5} {Code(m.Kind)} {Point(m.Start)} -> {Point(m.End)}{arc}{other}"
             + (m.IsRapid ? "" : $" F{N(m.Feed)}") + (m.SpindleSpeed == 0 ? "" : $" S{N(m.SpindleSpeed)}") + Turning(m) + $" T{m.Tool}"
             + (m.Compensation == CutterCompensation.Off ? "" : $" {m.Compensation} r{N(m.CompensationRadius)}")
-            + (m.IsCorner ? $" {m.Source}" : "") + (m.NotCutting ? " not cutting" : "") + (m.Driven is { } driven ? $" driven {(driven.Radial ? "radial" : "axial")} C{N(driven.StartC)}{(driven.EndC == driven.StartC ? "" : $"..{N(driven.EndC)}")}" : m.Rotary is { } rotary ? $" A{N(rotary.StartA)}{(rotary.EndA == rotary.StartA ? "" : $"..{N(rotary.EndA)}")}" : m.Frame is null ? "" : " tilted")
+            + (m.IsCorner ? $" {m.Source}" : "") + (m.NotCutting ? " not cutting" : "") + (m.Driven is { } driven ? $" driven {(driven.Radial ? "radial" : "axial")} C{N(driven.StartC)}{(driven.EndC == driven.StartC ? "" : $"..{N(driven.EndC)}")}" : m.Rotary is { } rotary ? $" A{N(rotary.StartA)}{(rotary.EndA == rotary.StartA ? "" : $"..{N(rotary.EndA)}")}" : m.Axes is { } axes ? Angles(axes) : m.Frame is null ? "" : " tilted")
             + (m.Second is { } side ? $" second side from Z{N(side.Zero)}{(side.Mirrored ? " mirrored" : "")}" : "") + (m.Carried ? " part moves" : m.Slides > 0 ? $" second spindle goes {N(m.Slides)}" : "");
     }
+
+    /// <summary>Where the rotary axes of a mill with five axes are: <c>B30 C0..90</c>.</summary>
+    private static string Angles(AxesMotion m) => string.Concat(m.Axes.All.Reverse().Select(a =>
+        (From: m.Axes.AngleOf(a.Letter, m.Start), To: m.Axes.AngleOf(a.Letter, m.End), a.Letter)).Select(a => $" {a.Letter}{N(a.From)}{(a.From == a.To ? "" : $"..{N(a.To)}")}"));
 
     /// <summary>What a lathe has besides: <c>G96 V200 max 2500</c>, <c>f0.25</c> per turn, <c>lead 1.5</c>, <c>tip 3</c>.</summary>
     private static string Turning(Move m) => m.Turning is not { } t ? ""
@@ -58,8 +62,9 @@ public static class MoveList
     /// <summary>All paths, one move in a row, with commas and points whatever the language of the system. The centre is empty for straight moves.</summary>
     public static void WriteCsv(TextWriter writer, Toolpath path)
     {
+        var axes = path.Moves.FirstOrDefault(m => m.Axes is not null)?.Axes?.Axes.All.Reverse().Select(a => a.Letter).ToArray() ?? [];
         bool rotary = path.Moves.Any(m => m.Rotary is not null), second = path.Stages.Count > 0;
-        writer.WriteLine(string.Join(',', path.IsTurning ? [.. Columns, .. LatheColumns, .. second ? SecondColumns : []] : rotary ? [.. Columns, .. RotaryColumns] : Columns));
+        writer.WriteLine(string.Join(',', path.IsTurning ? [.. Columns, .. LatheColumns, .. second ? SecondColumns : []] : rotary ? [.. Columns, .. RotaryColumns] : [.. Columns, .. axes.SelectMany(a => new[] { $"{char.ToLowerInvariant(a)}0", $"{char.ToLowerInvariant(a)}1" })]));
         foreach (var (name, moves) in Paths(path))
         {
             foreach (var m in moves)
@@ -67,9 +72,10 @@ public static class MoveList
                 string[] centre = m.IsArc ? [N(m.Center.X, 6), N(m.Center.Y, 6), N(m.Center.Z, 6)] : ["", "", ""];
                 writer.WriteLine(string.Join(',', [name, $"{m.Line + 1}", Code(m.Kind), N(m.Start.X, 6), N(m.Start.Y, 6), N(m.Start.Z, 6),
                     N(m.End.X, 6), N(m.End.Y, 6), N(m.End.Z, 6), .. centre, $"{m.Plane}", N(m.Feed, 6), N(m.SpindleSpeed, 6), $"{m.Tool}",
-                    $"{m.Compensation}", N(m.CompensationRadius, 6), $"{m.Source}", m.NotCutting ? "no" : "yes", N(m.Taper, 6), m.Frame is null || m.Driven is not null || m.Rotary is not null ? "no" : "yes",
+                    $"{m.Compensation}", N(m.CompensationRadius, 6), $"{m.Source}", m.NotCutting ? "no" : "yes", N(m.Taper, 6), m.Frame is null || m.Driven is not null || m.Rotary is not null || m.Axes is not null ? "no" : "yes",
                     .. path.IsTurning ? [N(m.Turning?.SurfaceSpeed ?? 0, 6), m.Turning?.MaxSpeed is double most ? N(most, 6) : "", N(m.Turning?.FeedPerTurn ?? 0, 6), N(m.Turning?.Lead ?? 0, 6), $"{m.Turning?.Tip}",
-                        m.Driven is not { } driven ? "" : driven.Radial ? "radial" : "axial", m.Driven is { } from ? N(from.StartC, 6) : "", m.Driven is { } to ? N(to.EndC, 6) : "", .. second ? new[] { m.Second is { } side ? N(side.Zero, 6) : "", m.Second is null ? "" : m.Second.Mirrored ? "yes" : "no" } : []] : rotary ? new[] { N(m.Rotary?.StartA ?? 0, 6), N(m.Rotary?.EndA ?? 0, 6) } : []]));
+                        m.Driven is not { } driven ? "" : driven.Radial ? "radial" : "axial", m.Driven is { } from ? N(from.StartC, 6) : "", m.Driven is { } to ? N(to.EndC, 6) : "", .. second ? new[] { m.Second is { } side ? N(side.Zero, 6) : "", m.Second is null ? "" : m.Second.Mirrored ? "yes" : "no" } : []] : rotary ? new[] { N(m.Rotary?.StartA ?? 0, 6), N(m.Rotary?.EndA ?? 0, 6) }
+                        : axes.SelectMany(a => m.Axes is { } at ? new[] { N(at.Axes.AngleOf(a, at.Start), 6), N(at.Axes.AngleOf(a, at.End), 6) } : ["0", "0"])]));
             }
         }
     }
@@ -157,6 +163,14 @@ public static class MoveList
                 {
                     json.WriteNumber("startA", Rounded(table.StartA, 6));
                     json.WriteNumber("endA", Rounded(table.EndA, 6));
+                }
+                else if (m.Axes is { } axes)
+                {
+                    foreach (var axis in axes.Axes.All.Reverse())
+                    {
+                        json.WriteNumber($"start{axis.Letter}", Rounded(axes.Axes.AngleOf(axis.Letter, axes.Start), 6));
+                        json.WriteNumber($"end{axis.Letter}", Rounded(axes.Axes.AngleOf(axis.Letter, axes.End), 6));
+                    }
                 }
                 else if (m.Frame is not null)
                     json.WriteBoolean("tilted", true);

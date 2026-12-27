@@ -37,6 +37,39 @@ public sealed class WindowTests : IDisposable
 
     public void Dispose() => Directory.Delete(_folder, recursive: true);
 
+    /// <summary>
+    /// A program that asks for more cutting than there is time for runs slower, and its stock does not fall behind until one picture takes a
+    /// long stop. The stock costs so many ms for each picture and for each second of the program; it waits as long as it took.
+    /// </summary>
+    [Theory]
+    [InlineData(19, 5, 15, 19)]   // there is time enough: as fast as asked for
+    [InlineData(28, 6, 30, 5)]    // the short moves of a leaning tool
+    [InlineData(19, 15, 60, 1.9)] // the same in a fine grid
+    [InlineData(1000, 5, 1, 100)]
+    public void Playing_slows_down_before_the_stock_falls_behind(double speed, double each, double second, double atLeast)
+    {
+        double pace = 60, cost = 5;
+        for (int picture = 0; picture < 200; picture++)
+        {
+            double between = (2 * cost + 16) / 1000; // seconds: the cut, as long again without one, and a picture
+            cost = each + second * Math.Min(speed, pace) * between;
+            Assert.True(cost < 150, $"picture {picture}: {cost:0} ms at {pace:0.0}");
+            pace = ViewerControl.PaceAfter(pace, speed, cost, moves: 20);
+        }
+        Assert.True(cost <= 60, $"{cost:0} ms");
+        Assert.True(Math.Min(speed, pace) >= atLeast, $"{pace:0.0}");
+    }
+
+    [Fact]
+    public void Playing_is_not_slowed_down_where_that_does_not_help()
+    {
+        double pace = 1000;
+        for (int picture = 0; picture < 50; picture++)
+            pace = ViewerControl.PaceAfter(pace, 1000, 90, moves: 1); // a large cutter: every picture costs the same
+        Assert.Equal(250, pace);
+        Assert.Equal(10, ViewerControl.PaceAfter(10, 10, 90, moves: 1));
+    }
+
     [AvaloniaFact]
     public async Task Program_is_read_and_shown()
     {
@@ -302,13 +335,14 @@ public sealed class WindowTests : IDisposable
 
     internal static string Sample(string name) => Path.Combine(AppContext.BaseDirectory, "samples", name);
 
-    internal static async Task<(MainWindow Window, ViewerControl View, ProgramText Text)> Open(string file, ViewerSettings? settings = null)
+    internal static async Task<(MainWindow Window, ViewerControl View, ProgramText Text)> Open(string? file, ViewerSettings? settings = null, KeptPrograms? kept = null)
     {
         var text = new ProgramText();
-        var view = new ViewerControl(file, settings ?? new() { Temporary = true, Language = "en" }, text);
+        var view = new ViewerControl(file, settings ?? new() { Temporary = true, Language = "en" }, text, kept);
         var window = new MainWindow(view);
         window.Show();
-        await Until(() => view.FileTitle.Text == Path.GetFileName(file));
+        if (file is not null)
+            await Until(() => view.FileTitle.Text == Path.GetFileName(file));
         return (window, view, text);
     }
 

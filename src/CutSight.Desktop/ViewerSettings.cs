@@ -138,6 +138,9 @@ internal sealed class ViewerSettings
     /// <summary>The same for the window while it has its own text beside the view: then it is where the work is done, not something beside it.</summary>
     public bool TextOnTop { get; set; }
 
+    /// <summary>The programs that were open at the end are opened again at the start (which ones: KeptPrograms).</summary>
+    public bool OpenLastPrograms { get; set; } = true;
+
     /// <summary>The control chosen for a file (its full path, upper case) when it is not found from the program.</summary>
     public Dictionary<string, string>? ControlByFile { get; set; }
 

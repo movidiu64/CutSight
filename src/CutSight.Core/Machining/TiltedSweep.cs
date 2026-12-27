@@ -88,7 +88,8 @@ internal readonly struct TiltedSweep
     /// A plane the whole sweep lies above, touching it: at angle 0 square to the axis at the tool's end, at a right
     /// angle along the lower side of the tool.
     /// </summary>
-    private (double Base, double SlopeX, double SlopeY) PlaneUnder(double angle)
+    /// <param name="around">Turned about the axis by this angle, to one side of the lower one.</param>
+    private (double Base, double SlopeX, double SlopeY) PlaneUnder(double angle, double around = 0)
     {
         var (sin, cos) = Math.SinCos(angle);
         double lean = Math.Sqrt(_flatness);
@@ -96,6 +97,11 @@ internal readonly struct TiltedSweep
             return (double.NegativeInfinity, 0, 0); // from right below there is nothing under it
         var axis = _frame.Z;
         var up = new Vec3(-axis.X * _dz / lean, -axis.Y * _dz / lean, lean); // out of the lower side, square to the axis
+        if (around != 0)
+        {
+            var (aside, along) = Math.SinCos(around);
+            up = up * along + new Vec3(axis.Y / lean, -axis.X / lean, 0) * aside;
+        }
         var normal = axis * cos + up * sin;
         if (normal.Z < 1e-6)
             return (double.NegativeInfinity, 0, 0); // it does not close the space below
@@ -103,6 +109,18 @@ internal readonly struct TiltedSweep
         double low = Math.Min(At(_a), At(_b)) + (_flat ? -sin * _radius : _tool.Support(cos, sin));
         return (low / normal.Z, -normal.X / normal.Z, -normal.Y / normal.Z);
     }
+
+    /// <summary>More such planes, to both sides of the lower one: together they lie close under a tool, so that the cells it does not reach are left out sooner.</summary>
+    public (double Base, double SlopeX, double SlopeY)[] PlanesAround()
+    {
+        var planes = new (double, double, double)[Around.Length];
+        for (int k = 0; k < planes.Length; k++)
+            planes[k] = PlaneUnder(Around[k].Angle, Around[k].Around);
+        return planes;
+    }
+
+    private static readonly (double Angle, double Around)[] Around = [.. from around in new[] { 25, -25, 50, -50, 75, -75, 105, -105, 135, -135, 0, 180 }
+        from angle in around is 0 ? new[] { 15, 45, 75 } : new[] { 45, 20, 70, 90 } select (angle * Math.PI / 180, around * Math.PI / 180)];
 
     /// <summary>
     /// Heights the sweep stays above on the vertical line through x, y: base + slope · x on a line of constant Y.

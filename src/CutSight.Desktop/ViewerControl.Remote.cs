@@ -312,6 +312,8 @@ public partial class ViewerControl
                 + (_toolpath.Moves.Any(m => m.Driven is not null) ? " What driven tools cut is given on the part, which stands still while the tool goes round it: x along C0, y along C90." : "");
         else if (_toolpath.TurnedTable is not null)
             status["coordinates"] = "In mm, on the part, which stands still while the tool goes round it: at A0 as the program has them, at other angles of the rotary table turned about its axis along X.";
+        else if (_toolpath.TurnsAxes)
+            status["coordinates"] = "In mm, on the part, which stands still while the tool goes round it: as the program has them where all rotary axes are at 0, and with tool centre point control; else turned about the rotary axes.";
         status["programUnits"] = _toolpath.InchUnits ? "inch" : "mm";
         status["lines"] = _toolpath.LineCount;
         status["moves"] = _toolpath.Moves.Count;

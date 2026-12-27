@@ -36,7 +36,7 @@ public sealed record RotaryTable(double Y = 0, double Z = 0, bool Reversed = fal
     }
 
     /// <summary>Quarter turns exactly: a face milled at A90 is square to the one at A0.</summary>
-    private static (double Sin, double Cos) SinCos(double degrees)
+    internal static (double Sin, double Cos) SinCos(double degrees)
     {
         double turn = Math.IEEERemainder(degrees, 360);
         return Math.Abs(turn) switch

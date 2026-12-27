@@ -41,6 +41,12 @@ public sealed record HeidenhainSetup(
     /// <summary>M120 LA: how many blocks the compensation looks ahead.</summary>
     internal IReadOnlyDictionary<int, int> LookAheads { get; init; } = new Dictionary<int, int>();
 
+    /// <summary>Lines with FUNCTION TCPM … AXIS SPAT: from here on A, B and C are the angles of the plane the tool stands square on.</summary>
+    internal IReadOnlySet<int> SpatialTips { get; init; } = new HashSet<int>();
+
+    /// <summary>LN … TX TY TZ: the direction of the tool at the end of this line.</summary>
+    internal IReadOnlyDictionary<int, IReadOnlyList<QValue>> Vectors { get; init; } = new Dictionary<int, IReadOnlyList<QValue>>();
+
     /// <summary>What else the lines of a Klartext program say; null in ISO.</summary>
     internal KlartextNotes? Klartext { get; init; }
 
@@ -55,7 +61,7 @@ public sealed record HeidenhainSetup(
         var contours = new Dictionary<int, ContourChoice>(notes.Contours);
         foreach (var (line, contour) in Contours)
             contours.TryAdd(line, contour);
-        return this with { NotSimulated = left, IncrementalByLine = notes.Incremental, LeadsByLine = notes.Leads, Contours = contours, Planes = Planes.Count > 0 ? Planes : notes.Planes, Klartext = notes };
+        return this with { NotSimulated = left, IncrementalByLine = notes.Incremental, LeadsByLine = notes.Leads, Contours = contours, Planes = Planes.Count > 0 ? Planes : notes.Planes, Vectors = notes.Vectors, Klartext = notes };
     }
 }
 
@@ -119,6 +125,9 @@ public static class HeidenhainIsoReader
     /// <summary>The words that belong to an M function, not to the block: M103 F20, M118 X1 Y1 B5, M120 LA10, M128 F1000, M197 DL2.</summary>
     private static readonly Regex OwnWords = new(@"(?<![A-Z])(M\s*(?:103|118|120|128|197))(?!\d)((?:\s*(?:LA|DL|F|(?<=M\s*118.*)[XYZABCUVW])\s*[+-]?[\d.]+)+)", Options);
 
+    private static readonly Regex Tcpm = new(@"^\s*(?<number>(?:N\s*\d+\s*)?)FUNCTION\s+(?<reset>RESET\s+)?TCPM\b(?<rest>.*)$", Options);
+    private static readonly Regex TcpmSpatial = new(@"\bAXIS\s+SPAT\b", Options);
+
     private static readonly Regex LookAheadWord = new(@"(?<![A-Z])M\s*120\s*LA\s*\+?(\d+)", Options);
 
     public static HeidenhainSetup Read(string[] lines)
@@ -131,6 +140,7 @@ public static class HeidenhainIsoReader
         var planes = new Dictionary<int, PlaneFunction>();
         var retracts = new Dictionary<int, (double? Length, bool AtFeed)>();
         var lookAheads = new Dictionary<int, int>();
+        var spatialTips = new HashSet<int>();
         Vec3? min = null, max = null;
         var c = CultureInfo.InvariantCulture;
 
@@ -155,6 +165,14 @@ public static class HeidenhainIsoReader
                     }
                 }
 
+                // FUNCTION TCPM F TCP AXIS POS PATHCTRL AXIS is M128 with its ways written out; FUNCTION RESET TCPM is M129.
+                if (Tcpm.Match(code) is { Success: true } tcpm)
+                {
+                    if (TcpmSpatial.IsMatch(tcpm.Groups["rest"].Value))
+                        spatialTips.Add(i);
+                    lines[i] = $"{tcpm.Groups["number"].Value}M{(tcpm.Groups["reset"].Success ? 129 : 128)}" + Comment(comment);
+                    continue;
+                }
                 if (PlaneFunction.Read(code) is { } plane)
                 {
                     planes[i] = plane;
@@ -329,7 +347,7 @@ public static class HeidenhainIsoReader
             }
         }
 
-        return new HeidenhainSetup(parameters, min, max) { Labels = labels, Contours = contours, Planes = planes, Retracts = retracts, LookAheads = lookAheads, NotSimulated = notSimulated, ParameterReferences = parameterReferences };
+        return new HeidenhainSetup(parameters, min, max) { Labels = labels, Contours = contours, Planes = planes, Retracts = retracts, SpatialTips = spatialTips, LookAheads = lookAheads, NotSimulated = notSimulated, ParameterReferences = parameterReferences };
     }
 
     /// <summary>An FN operand: a number or ±Q n.</summary>

@@ -19,6 +19,10 @@ An older version than 0.4 is replaced by hand, as at the [first installation](..
 
 *Finished versions* is the normal choice. *Test builds* have the newest work before it is finished: useful to try something you asked for, not for work that counts.
 
+## When something goes wrong
+
+**Settings → Log → Open its folder** shows `cutsight.log`: errors, starts and updates, the graphics card, memory, and how long the pictures of the simulation take. It stays on your computer, takes 1 MB at most, and holds nothing of your programs, not even their names. Attach it when you [report a problem](https://github.com/movidiu64/CutSight/issues).
+
 ## What is sent
 
 Once a day at most, CutSight asks GitHub for the list of versions. Nothing about you or your programs is sent. To stop it, untick **Look for a newer version at the start**; **Look now** still works.

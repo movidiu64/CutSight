@@ -40,10 +40,8 @@ public sealed partial class Heightmap
         if (!stock.IsValid)
             throw new ArgumentException("The stock has no volume.", nameof(stock));
         Stock = stock;
-        var size = stock.Size;
         Cell = StockGrid.CellSize(stock, maxCellsPerSide);
-        Nx = Math.Max(1, (int)Math.Ceiling(size.X / Cell));
-        Ny = Math.Max(1, (int)Math.Ceiling(size.Y / Cell));
+        (Nx, Ny) = Columns(stock, Cell);
         _height = new float[Nx * Ny];
         _cutBy = new byte[Nx * Ny];
         Array.Fill(_height, (float)stock.Max.Z);
@@ -86,6 +84,9 @@ public sealed partial class Heightmap
         }
         MarkAllDirty();
     }
+
+    private static (int Nx, int Ny) Columns(StockBox stock, double cell) =>
+        (Math.Max(1, (int)Math.Ceiling(stock.Size.X / cell)), Math.Max(1, (int)Math.Ceiling(stock.Size.Y / cell)));
 
     private Heightmap(Heightmap other)
     {
@@ -161,6 +162,9 @@ public sealed partial class Heightmap
 
     private const int BlockBits = 4;
 
+    /// <summary>The highest material in each block of cells, for the sweeps of a tool that leans; NaN where it has to be looked for again, null before the first one.</summary>
+    private float[]? _blockTops;
+
     private int BlocksAcross => (Nx >> BlockBits) + 1;
 
     public void ClearDirty()
@@ -175,6 +179,7 @@ public sealed partial class Heightmap
         Dirty = (0, 0, Nx - 1, Ny - 1);
         _dirtyBlocks ??= new bool[BlocksAcross * ((Ny >> BlockBits) + 1)];
         Array.Fill(_dirtyBlocks, true);
+        _blockTops = null;
     }
 
     /// <summary>Whether something changed near or among these cells (inclusive; they may reach past the grid): to within a block.</summary>
@@ -195,15 +200,41 @@ public sealed partial class Heightmap
     private void MarkDirty(int first, int last, int j)
     {
         Dirty = Dirty is { } d ? (Math.Min(d.I0, first), Math.Min(d.J0, j), Math.Max(d.I1, last), Math.Max(d.J1, j)) : (first, j, last, j);
+        _blockTops?.AsSpan((j >> BlockBits) * BlocksAcross + (first >> BlockBits), (last >> BlockBits) - (first >> BlockBits) + 1).Fill(float.NaN);
         _dirtyBlocks.AsSpan((j >> BlockBits) * BlocksAcross + (first >> BlockBits), (last >> BlockBits) - (first >> BlockBits) + 1).Fill(true);
     }
 
     public Heightmap Clone() => new(this);
 
-    /// <summary>About how much memory the grid takes (heights, marks, the outline of a round or mesh stock).</summary>
+    /// <summary>
+    /// Only the material counts, not what the shank and the holder meet: for a program that plays, where nobody asks, and where these
+    /// looks take as long as the cut. What is left of the stock is the same.
+    /// </summary>
+    internal bool OnlyCuts { get; init; }
+
+    /// <summary>About how much memory the grid takes (heights, marks, the outline of a round or mesh stock, layers).</summary>
     public long Bytes => (long)Nx * Ny * (sizeof(float) + sizeof(byte) + (_outside is null ? 0 : sizeof(bool))
-        + (_floor is null ? 0 : sizeof(float)) + (_gapLow is null ? 0 : 2 * sizeof(float)) + (_kerf is null ? 0 : sizeof(bool)) + (_wireBy is null ? 0 : sizeof(byte))
-        + (_layers is null ? 0 : 24));
+        + (_floor is null ? 0 : sizeof(float)) + (_gapLow is null ? 0 : 2 * sizeof(float)) + (_kerf is null ? 0 : sizeof(bool)) + (_wireBy is null ? 0 : sizeof(byte)))
+        + (_layers?.Bytes ?? 0);
+
+    /// <summary>All that a state of the stock consists of.</summary>
+    internal readonly record struct Content(float[] Height, byte[] CutBy, bool[]? Outside, float[]? Floor, float[]? GapLow, float[]? GapHigh,
+        bool[]? Kerf, byte[]? WireBy, LayerGrid? Layers, bool PiecesOut);
+
+    /// <summary>The state it is in, to be kept.</summary>
+    /// <param name="before">The one kept before it, with which it shares what is the same.</param>
+    internal StockState Save(StockState? before) =>
+        new(new Content(_height, _cutBy, _outside, _floor, _gapLow, _gapHigh, _kerf, _wireBy, _layers, PiecesOut), Nx, before);
+
+    /// <summary>A grid in a state that was kept of one with the same stock and number of cells.</summary>
+    internal Heightmap(StockBox stock, int maxCellsPerSide, StockState state)
+    {
+        (Stock, Cell) = (stock, StockGrid.CellSize(stock, maxCellsPerSide));
+        (Nx, Ny) = Columns(stock, Cell);
+        var content = state.Content;
+        (_height, _cutBy, _outside, _floor, _gapLow, _gapHigh, _kerf, _wireBy, _layers, PiecesOut) = content;
+        MarkAllDirty();
+    }
 
     /// <summary>Takes the content of another heightmap of the same grid.</summary>
     public void CopyFrom(Heightmap other)
@@ -661,14 +692,16 @@ public sealed partial class Heightmap
         return CutPath(move, profile, operation, from, fraction);
     }
 
-    /// <summary>What <see cref="Cut"/> would find along these moves of an upright tool, without taking anything away.</summary>
+    /// <summary>What <see cref="Cut"/> would find along these moves of a tool, without taking anything away.</summary>
     internal CutResult Probe(IReadOnlyList<Move> moves, ToolDefinition tool)
     {
-        if (moves.All(m => Math.Min(m.Start.Z, m.End.Z) >= Top))
+        bool upright = moves.All(m => m.Frame is null);
+        if (upright && moves.All(m => Math.Min(m.Start.Z, m.End.Z) >= Top))
             return default;
-        // The cells that the cutter can reach are kept and put back.
+        // The cells that the cutter can reach are kept and put back: with a tool that leans, all of them.
         var bounds = moves.Aggregate(Bounds3.Empty, (b, m) => b.Union(ArcMath.Bounds(m)));
-        var (i0, j0, i1, j1) = CellsIn((bounds.Min.X, bounds.Min.Y, bounds.Max.X, bounds.Max.Y), new ToolProfile(tool.AtLeast(0.71 * Cell)).Radius + Cell);
+        var (i0, j0, i1, j1) = !upright ? (0, 0, Nx - 1, Ny - 1)
+            : CellsIn((bounds.Min.X, bounds.Min.Y, bounds.Max.X, bounds.Max.Y), new ToolProfile(tool.AtLeast(0.71 * Cell)).Radius + Cell);
         int width = Math.Max(0, i1 - i0 + 1), rows = width == 0 ? 0 : Math.Max(0, j1 - j0 + 1);
         var kept = (Heights: Keep(_height), CutBy: Keep(_cutBy), GapLow: Keep(_gapLow), GapHigh: Keep(_gapHigh), Layers: rows == 0 ? null : _layers?.Keep(j0, rows), Dirty);
 
@@ -685,6 +718,7 @@ public sealed partial class Heightmap
         else if (rows > 0)
             _layers = null; // a custom shape has made it
         Dirty = kept.Dirty;
+        _blockTops = null;
         return result;
 
         T[]? Keep<T>(T[]? cells)
@@ -943,12 +977,12 @@ public sealed partial class Heightmap
             return default;
         // The holder first, against the material as it is before this cut.
         double holder = 0;
-        foreach (var (radius, bottom) in tool.Holder)
+        foreach (var (radius, bottom) in OnlyCuts ? [] : tool.Holder)
             holder = Math.Max(holder, Above(ax, ay, bx, by, radius, z + bottom));
         double shankLevel = z + tool.FluteLength;
         double r = tool.Radius;
-        double shank = tool.ShankRadius > r + 1e-6 ? Above(ax, ay, bx, by, tool.ShankRadius, shankLevel) : 0;
-        foreach (var (radius, bottom) in tool.Shank)
+        double shank = !OnlyCuts && tool.ShankRadius > r + 1e-6 ? Above(ax, ay, bx, by, tool.ShankRadius, shankLevel) : 0;
+        foreach (var (radius, bottom) in OnlyCuts ? [] : tool.Shank)
             shank = Math.Max(shank, Above(ax, ay, bx, by, radius, z + bottom));
         double shank2 = (tool.ShankRadius + 1e-6) * (tool.ShankRadius + 1e-6);
         int i0 = Math.Max(0, (int)Math.Floor((Math.Min(ax, bx) - r - Stock.Min.X) / Cell));

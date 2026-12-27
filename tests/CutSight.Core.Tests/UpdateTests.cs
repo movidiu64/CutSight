@@ -173,6 +173,48 @@ public sealed class UpdateTests : IDisposable
             Directory.EnumerateFiles(_folder, "*", SearchOption.AllDirectories).Select(f => Path.GetFileName(f)!).Order(StringComparer.Ordinal));
     }
 
+    /// <summary>A package that does something each time it is read from.</summary>
+    private sealed class Watched(byte[] package, Action read) : MemoryStream(package)
+    {
+        public override int Read(byte[] buffer, int offset, int count)
+        {
+            read();
+            return base.Read(buffer, offset, count);
+        }
+
+        public override int Read(Span<byte> buffer)
+        {
+            read();
+            return base.Read(buffer);
+        }
+    }
+
+    [Fact]
+    public async Task A_viewer_that_starts_during_an_update_leaves_its_files_alone()
+    {
+        Write("tools/CutSight.exe", "old");
+        Write("tools/a.dll", "old");
+        Write("tools/b.dll", "old");
+        Write("tools/left.dll.cutsight-old", "from the update before");
+        string folder = Path.Combine(_folder, "tools");
+        int met = 0;
+        void Start()
+        {
+            // Another process, so another thread: a thread may take a turn that it already has.
+            var other = new Thread(() => new UpdateInstaller(folder).CleanUp());
+            other.Start();
+            other.Join();
+            met += Directory.GetFiles(folder, "*.cutsight-new").Length;
+        }
+        var package = new Watched(Package(("CutSight/viewer/CutSight.exe", "new"), ("CutSight/viewer/a.dll", "new"), ("CutSight/viewer/b.dll", "new")).ToArray(), Start);
+        await Task.Run(() => new UpdateInstaller(folder).Install(package));
+        Assert.True(met > 0);
+        Assert.Equal(("new", "new", "new"), (ReadBack("tools/CutSight.exe"), ReadBack("tools/a.dll"), ReadBack("tools/b.dll")));
+
+        Assert.Empty(new UpdateInstaller(folder).CleanUp());
+        Assert.Equal(3, Directory.GetFiles(folder).Length);
+    }
+
     [Fact]
     public void The_libraries_of_the_window_before_go_unless_the_viewer_still_names_them()
     {

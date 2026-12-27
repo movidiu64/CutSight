@@ -218,7 +218,8 @@ public static class ProgramChecks
 
     /// <summary>The rapids that go somewhere and turn the table meanwhile, on a machine that does not say how its axes run.</summary>
     private static List<int> Turning(Toolpath toolpath) => toolpath.Rapids != RapidShape.NotKnown ? [] :
-        [.. toolpath.Moves.Where(m => m is { IsRapid: true, NotCutting: false, Rotary: { Turns: true } table } && Vec3.Distance(table.OnMachine(m.Start, 0).Point, table.OnMachine(m.End, 1).Point) > 0.01).Select(m => m.Line).Distinct()];
+        [.. toolpath.Moves.Where(m => m is { IsRapid: true, NotCutting: false } && (m.Rotary is { Turns: true } table ? Vec3.Distance(table.OnMachine(m.Start, 0).Point, table.OnMachine(m.End, 1).Point)
+            : m.Axes is { Turns: true } axes ? Vec3.Distance(axes.OnMachine(m.Start, 0).Point, axes.OnMachine(m.End, 1).Point) : 0) > 0.01).Select(m => m.Line).Distinct()];
 
     /// <summary>Contact only if the axes run each at its own speed, which is not known for this machine: a warning.</summary>
     private static Finding? IfEachAxis(StockRun run, CollisionKind kind) =>
@@ -289,7 +290,8 @@ public static class ProgramChecks
     private static ProgramCheck Fixture(Toolpath toolpath, CheckInput input)
     {
         LocalText name = toolpath.IsWireEdm ? "Wire against the fixture" : toolpath.IsTurning ? "Tools against the chuck and the tailstock" : "Tool and holder against the fixture";
-        if (!input.FixtureChosen)
+        bool table = toolpath.TableDisc is not null;
+        if (!input.FixtureChosen && !table)
             return new(name, CheckState.NotChecked, toolpath.IsTurning ? "no chuck given (Setup)" : "no fixture chosen (Setup)");
         if (input.FixtureRunning)
             return new(name, CheckState.Running);
@@ -315,6 +317,10 @@ public static class ProgramChecks
         }
         var assumed = toolpath.Moves.Where(m => !m.IsRapid && !m.NotCutting && !(toolpath.Tools.GetValueOrDefault(m.Tool) is { StickOut: > 0 })).DistinctBy(m => m.Tool).ToList();
         LocalText no = "no contact";
+        if (!input.FixtureChosen)
+            return new(name, CheckState.Limited, "no contact with the table, but no fixture is chosen (Setup)");
+        if (!table && toolpath.TurnsAxes && toolpath.Moves.Any(m => m.Axes?.Axes.Turn is { Head: false }))
+            return new(name, CheckState.Limited, "no contact, but the table is not checked: its size is not given (Z and D after C TABLE)");
         IEnumerable<int> lines = assumed.Select(m => m.Line);
         if (input.FixturePasses.MinBy(p => p.Distance) is { } closest)
         {

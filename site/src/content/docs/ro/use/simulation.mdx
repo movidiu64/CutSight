@@ -88,10 +88,34 @@ Un contur sau o gravare înfășurată pe bară de comandă (**G107** la Haas, c
 - Universalul mesei este în al doilea pas din **Pregătire**, **Universal**: trage săgeata până unde se termină bacurile și alege capătul de bară pe care îl prinde. Sau în program, `(CUTSIGHT CHUCK D125 X-125 L30 J110)`: Ø125, bacurile se termină la X-125, ies 30 mm din el și au 110 mm peste exterior; `RIGHT` la sfârșitul comentariului îl pune la celălalt capăt al barei. Scrie-i diametrul și grosimea corpului așa cum le-ai măsurat; următorul program pe care îl pui în universal pornește cu ele. Se rotește odată cu piesa, iar frezele, cozile și portsculele sunt verificate față de el la orice unghi. Este socotit rotund de jur împrejur, pentru că nu se știe la ce unghi stau bacurile.
 - Masa însăși și păpușa mobilă nu sunt desenate. Dă-le ca STL dacă scula trece pe lângă ele; se rotește odată cu piesa.
 - Când `A` este într-o mișcare de avans, avansul este cel al sculei pe piesă. Comanda îl calculează din diametrul din Setting 34 (Haas), așa că timpul ei poate fi puțin diferit.
-- `G107`, unde comanda însăși înfășoară un contur pe un cilindru, nu se simulează încă, la fel B și C.
+- Cu B sau C în program, este unul în [cinci axe](#cinci-axe).
 
 Programele exemplu `mill-4axis-bar-haas.nc` și `mill-4axis-block-haas.nc` arată ambele feluri de lucru.
 
+## Cinci axe
+
+Programele de freză Fanuc, Haas și Heidenhain cu **A sau B, și C** sunt simulate: și piesa rotită la un unghi și tăiată acolo, și scula care se înclină în timp ce așchiază. În vedere piesa stă pe loc, iar scula merge în jurul ei. Linia de jos arată unghiurile, cu X, Y și Z ca pe mașină, sau vârful sculei pe piesă, acolo unde îl ține comanda.
+
+```
+(CUTSIGHT AXES A TABLE Y0 Z-50 C TABLE X0 Y0 Z-60 D400)
+```
+
+Așa spui cum este construită mașina ta. `TABLE` este o axă sub piesă, `HEAD` una care ține scula: `AXES B HEAD C TABLE X0 Y0`. După o masă stă un punct al axei ei, în coordonatele lui G54, cu toate axele la 0. `FROM -30 TO 120` este cursa ei: un unghi în afara cursei este eroare. `REVERSED` întoarce sensul. `Z-60 D400` după `C` este fața de sus și diametrul mesei: este desenată, iar sculele și portsculele sunt verificate față de ea la orice unghi.
+
+**Fără comentariul acesta** se presupun două mese care trec prin zeroul lui G54, iar un mesaj o spune. Dacă asta contează depinde de program:
+
+- Cu controlul vârfului sculei (**G43.4**, **G43.5**, **G234** la Haas, **M128** și TCPM la Heidenhain), într-un plan înclinat și cu **G254** la Haas, traseul de pe piesă este bun oriunde ar fi axele. Numai rotirile dintre așchieri nu pot fi verificate la coliziune.
+- La celelalte programe, scrise de un CAM pentru o anumită mașină și un anumit loc al piesei, nu este: scrie comentariul, altfel se taie în alt loc. Un mesaj spune și asta.
+
+Ce mai trebuie știut:
+
+- Din cele două feluri în care scula poate sta pe o direcție se ia rotirea mai scurtă, cum scrie în manualele Fanuc și Heidenhain (la Heidenhain alege SEQ). La Haas este o presupunere.
+- Cu un **cap** înclinat și fără controlul vârfului sculei, vârful depinde de lungimea sculei și a capului, care nu se cunosc. Mișcările rapide nu sunt verificate acolo, iar o așchiere este eroare.
+- Compensarea în spațiu (G41 perpendicular pe o sculă înclinată, LN cu RL) nu se simulează; programul trebuie să aibă traseul centrului sculei.
+- Una dintre A și B, și C: o mașină cu A și B, sau cu U și V, nu se simulează.
+
+Programele exemplu `mill-5axis-table-fanuc.nc`, `mill-5axis-table-haas.nc` și `mill-5axis-head-heidenhain.nc` arată aceste feluri de lucru.
+
 ## Planuri înclinate
 
-Programele cu PLANE sau ciclul 19 la Heidenhain, sau cu G68.2 la Fanuc, se taie din partea înclinată. Cum se rotesc axele mașinii până acolo nu se simulează.
+Programele cu PLANE sau ciclul 19 la Heidenhain, G68.2 până la G68.4 la Fanuc sau G268 la Haas se taie din partea înclinată. Cum se rotesc axele mașinii până acolo se simulează când programul are B sau C, sau comentariul `AXES`. O așchiere cu scula care nu stă perpendicular pe plan, fiindcă lipsește G53.1, G253 sau TURN, este atunci eroare.

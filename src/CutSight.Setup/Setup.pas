@@ -666,6 +666,7 @@ begin
     if DirExists(App) then
       MoveFileEx(App, 0, DelayUntilReboot); // only if it is empty by then
     DelTree(ExpandConstant('{localappdata}\CutSight\step'), True, True, True); // models read before, made again when needed
+    DelTree(ExpandConstant('{localappdata}\CutSight\log'), True, True, True);
     RemoveDir(ExpandConstant('{localappdata}\CutSight'));
     if DeleteSettings then
     begin

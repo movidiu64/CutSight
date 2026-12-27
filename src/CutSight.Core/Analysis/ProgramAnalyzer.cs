@@ -69,7 +69,7 @@ public static class ProgramAnalyzer
         }
         CheckTools(toolpath, findings);
         CheckSwitches(lines, toolpath, Report);
-        CheckAfterEnd(lines, Report);
+        CheckAfterEnd(lines, toolpath.Dialect.HeidenhainCycles, Report);
 
         var byKind = Enum.GetValues<DiagnosticKind>().ToDictionary(k => k, k => toolpath.Diagnostics.Count(d => d.Kind == k));
         var all = toolpath.Diagnostics.Concat(findings).OrderBy(d => d.Line).ThenByDescending(d => d.Severity).ToList();
@@ -84,7 +84,7 @@ public static class ProgramAnalyzer
         foreach (var m in toolpath.ProgrammedMoves)
         {
             // (Moves that end where they start are not kept by the interpreter, so there are none here.)
-            if (!m.IsRapid && m.Length < options.ShortMove)
+            if (!m.IsRapid && m.Length < options.ShortMove && m.Axes is not { Turns: true }) // the tool may turn about its tip
             {
                 AddLine(shortMoves, m.Line);
             }
@@ -279,7 +279,7 @@ public static class ProgramAnalyzer
     }
 
     /// <summary>Code after the first M30 / M02 that no call (M97 / M98 / M99 P, GOTO) or label reaches.</summary>
-    private static void CheckAfterEnd(IReadOnlyList<string> lines, Action<DiagnosticSeverity, List<int>, Func<int, string, LocalText>> report)
+    private static void CheckAfterEnd(IReadOnlyList<string> lines, bool heidenhain, Action<DiagnosticSeverity, List<int>, Func<int, string, LocalText>> report)
     {
         int end = -1;
         for (int i = 0; i < lines.Count && end < 0; i++)
@@ -316,13 +316,13 @@ public static class ProgramAnalyzer
             if (!reachable && !OnlySequence(code))
                 never.Add(i);
             if (LabelEnd.IsMatch(code)
-                || Code.Matches(code).Any(m => char.ToUpperInvariant(m.Groups[1].Value[0]) == 'M' && m.Groups[2].Value is "99" or "17" or "30" or "2"))
-                reachable = false; // the called part ends here
+                || Code.Matches(code).Any(m => char.ToUpperInvariant(m.Groups[1].Value[0]) == 'M' && (m.Groups[2].Value is "30" or "2" || !heidenhain && m.Groups[2].Value is ("99" or "17"))))
+                reachable = false; // the called part ends here (M99 calls a cycle on Heidenhain)
         }
         report(DiagnosticSeverity.Warning, never, (count, list) => $"{count} line(s) after the end of the program are never run (no call reaches them), lines {list}.");
     }
 
-    private static bool OnlySequence(string code) => Regex.IsMatch(code, @"^/?\s*N\s*\d+\s*$", RegexOptions.IgnoreCase);
+    private static bool OnlySequence(string code) => Regex.IsMatch(code, @"^/?\s*N?\s*\d+\s*$", RegexOptions.IgnoreCase);
 
     private static string StripComments(string line)
     {

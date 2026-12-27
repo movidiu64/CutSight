@@ -61,6 +61,7 @@ public partial class App : Application
     private void OnUnhandledException(object sender, DispatcherUnhandledExceptionEventArgs e)
     {
         e.Handled = true;
+        Log.Error("in the window", e.Exception);
         // An error in drawing comes back with every frame: each one is shown once.
         if (_viewer is not null && _errorsShown.Add(e.Exception.GetType().FullName + ": " + e.Exception.Message))
             Dialogs.Show(_viewer, T("CutSight – unexpected error") + Environment.NewLine + Environment.NewLine + e.Exception);
