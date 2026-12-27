@@ -40,7 +40,7 @@ jobs:
   new-window:
     needs: step
     runs-on: windows-latest
-    timeout-minutes: 35
+    timeout-minutes: 45
     permissions:
       contents: read
     env:
@@ -97,6 +97,14 @@ jobs:
           solidcore, in cutsight-step.exe: Apache License 2.0 (cutsight-step-licences.txt in the viewer folder).
           "@ | Set-Content -Encoding utf8 trial/CutSight-new-window/README.txt
           Compress-Archive trial/CutSight-new-window -DestinationPath CutSight-new-window-trial.zip
+      # As the releases will have it once this window is in them: the plugin of Notepad++, or CutSight with its own editor.
+      - name: Installer of the new window
+        run: |
+          $npp = "$PWD\trial\CutSight-new-window\Notepad++\plugins\CutSight"
+          $v = ([xml](Get-Content Directory.Build.props -Raw)).Project.PropertyGroup.Version | Where-Object { $_ } | Select-Object -First 1
+          & (./src/CutSight.Setup/compiler.ps1) /Q /DNewWindow "/DVersion=$v" "/DViewer=$npp\viewer" "/DPlugin=$npp\CutSight.dll" "/O$PWD" src/CutSight.Setup/CutSight.iss
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          Get-ChildItem *.exe | Format-Table Name, Length
       # The server has no graphics card: Mesa draws with the processor. It is only for this check, the package does not have it.
       - name: In the panel of Notepad++
         timeout-minutes: 8
@@ -128,6 +136,11 @@ jobs:
             Write-Host "${folder}: $((Get-ChildItem $folder/*.png).Count) pictures"
           }
           if ($bad) { throw ($bad -join "`n") }
+      - name: Installer check of the new window
+        timeout-minutes: 10
+        run: |
+          dotnet run tools/setup-check.cs -- CutSight-new-window-trial-setup.exe
+          if ($LASTEXITCODE -ne 0) { exit 1 }
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -136,7 +149,9 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: new-window
-          path: CutSight-new-window-trial.zip
+          path: |
+            CutSight-new-window-trial.zip
+            CutSight-new-window-trial-setup.exe
 
   build:
     needs: [step, new-window]
@@ -293,12 +308,7 @@ jobs:
       # The plugin and the self-contained viewer in one .exe. Inno Setup at a fixed version, checked against its SHA-256.
       - name: Installer
         run: |
-          $sha = "9c73c3bae7ed48d44112a0f48e66742c00090bdb5bef71d9d3c056c66e97b732"
-          Invoke-WebRequest "https://github.com/jrsoftware/issrc/releases/download/is-6_7_3/innosetup-6.7.3.exe" -OutFile innosetup.exe
-          if ((Get-FileHash innosetup.exe -Algorithm SHA256).Hash -ne $sha) { throw "SHA-256 of innosetup-6.7.3.exe does not match" }
-          $folder = "$env:RUNNER_TEMP\innosetup"
-          Start-Process ./innosetup.exe -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/CURRENTUSER', '/PORTABLE=1', "/DIR=$folder" -Wait
-          & "$folder\ISCC.exe" /Q "/DVersion=${{ steps.ver.outputs.version }}" "/DViewer=$PWD\out\viewer-sc" "/DPlugin=$PWD\build-npp\Release\CutSight.dll" "/O$PWD\out" src/CutSight.Setup/CutSight.iss
+          & (./src/CutSight.Setup/compiler.ps1) /Q "/DVersion=${{ steps.ver.outputs.version }}" "/DViewer=$PWD\out\viewer-sc" "/DPlugin=$PWD\build-npp\Release\CutSight.dll" "/O$PWD\out" src/CutSight.Setup/CutSight.iss
           if ($LASTEXITCODE -ne 0) { exit 1 }
           Get-ChildItem out/*.exe | Format-Table Name, Length
 
@@ -393,9 +403,9 @@ jobs:
           $global:LASTEXITCODE = 0
           $notes = "Branch ``${{ github.ref_name }}`` at ${{ github.sha }}. For testing only; the next test build replaces it."
           New-Item -ItemType Directory -Force pictures/new-window | Out-Null
-          Copy-Item new-window/* pictures/new-window -Recurse -Exclude *.zip
+          Copy-Item new-window/* pictures/new-window -Recurse -Exclude *.zip, *.exe
           Compress-Archive -Path pictures/* -DestinationPath out/interface-pictures.zip
-          Copy-Item new-window/CutSight-new-window-trial.zip out/
+          Copy-Item new-window/CutSight-new-window-trial* out/
           gh release create "test-build" (Get-ChildItem out/*.zip, out/*.exe).FullName --prerelease --target "${{ github.sha }}" --title "Test build" --notes $notes
 
       - name: Release

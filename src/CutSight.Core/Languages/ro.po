@@ -290,6 +290,78 @@ msgstr "Apel de subprogram"
 msgid "Subprogram end / return"
 msgstr "Sfârșit de subprogram / întoarcere"
 
+msgid "Return to the machine's reference point"
+msgstr "Revenire la punctul de referință al mașinii"
+
+msgid "Tool length, plus"
+msgstr "Lungimea sculei, plus"
+
+msgid "Tool length, minus"
+msgstr "Lungimea sculei, minus"
+
+msgid "Tool length off"
+msgstr "Lungimea sculei anulată"
+
+msgid "Work offset 1"
+msgstr "Originea piesei 1"
+
+msgid "Work offset 2"
+msgstr "Originea piesei 2"
+
+msgid "Work offset 3"
+msgstr "Originea piesei 3"
+
+msgid "Work offset 4"
+msgstr "Originea piesei 4"
+
+msgid "Work offset 5"
+msgstr "Originea piesei 5"
+
+msgid "Work offset 6"
+msgstr "Originea piesei 6"
+
+msgid "Peck drilling, only breaks the chip"
+msgstr "Găurire cu sfărâmarea așchiei"
+
+msgid "Tapping, left-hand"
+msgstr "Filetare pe stânga"
+
+msgid "Fine boring, the tool is moved off the wall before it goes up"
+msgstr "Alezare fină, scula se depărtează de perete înainte să urce"
+
+msgid "Cycle off"
+msgstr "Anulează ciclul"
+
+msgid "Drilling"
+msgstr "Găurire"
+
+msgid "Drilling, dwell at the bottom"
+msgstr "Găurire cu pauză la fund"
+
+msgid "Peck drilling, out of the hole each time"
+msgstr "Găurire adâncă, cu ieșire din gaură la fiecare pas"
+
+msgid "Tapping"
+msgstr "Filetare"
+
+msgid "Boring, out at feed"
+msgstr "Alezare, ieșire în avans"
+
+msgid "Boring, spindle stops, out at rapid"
+msgstr "Alezare, arborele se oprește, ieșire în rapid"
+
+msgid "Boring, dwell, out at feed"
+msgstr "Alezare cu pauză, ieșire în avans"
+
+msgid "Cycles go back up to the first height"
+msgstr "Ciclurile revin la înălțimea de la început"
+
+msgid "Cycles go back up to R"
+msgstr "Ciclurile revin la R"
+
+msgid "{0} (not simulated)"
+msgstr "{0} (nu se simulează)"
+
 msgid " (not yet checked against the manual)"
 msgstr " (încă neverificat în manual)"
 
@@ -304,6 +376,11 @@ msgstr "CutSight: {0}{1}"
 
 msgid "{0}. CutSight: {1}{2}"
 msgstr "{0}. CutSight: {1}{2}"
+
+# ---- CodeTab.cs
+
+msgid " … {0} {1:line|lines} "
+msgstr " … {0} {1:linie|linii|de linii} "
 
 # ---- ComparePage.cs
 
@@ -725,6 +802,12 @@ msgstr "Un spațiu între cuvinte"
 msgid "No spaces"
 msgstr "Fără spații"
 
+msgid "Spindle speed"
+msgstr "Turația"
+
+msgid "All tools"
+msgstr "Toate sculele"
+
 msgid "G90 to G91"
 msgstr "G90 în G91"
 
@@ -751,6 +834,9 @@ msgstr "Poziții și distanțe (G90 / G91)"
 
 msgid "Millimetres and inches"
 msgstr "Milimetri și inch"
+
+msgid "Feeds and speeds by percent"
+msgstr "Avansuri și turații cu procent"
 
 msgid "Mirror the program"
 msgstr "Oglindește programul"
@@ -785,6 +871,9 @@ msgstr "Ciclurile de găurire și liniile de după schimbarea sculei rămân cum
 msgid "G21 becomes G20, or back. Lengths, feeds and the tool sizes in comments follow. The offsets on the control are not touched."
 msgstr "G21 devine G20 sau invers. Lungimile, avansurile și mărimile sculelor din comentarii se schimbă și ele. Corecțiile din comandă nu sunt atinse."
 
+msgid "Every F and S written in the program, for one tool or for all. Where the feed belongs to a thread, both stay."
+msgstr "Fiecare F și S scris în program, pentru o sculă sau pentru toate. Unde avansul ține de un filet, rămân amândouă."
+
 msgid "About the zero of the program. Arcs run the other way and G41 becomes G42: climb milling becomes conventional."
 msgstr "Față de zeroul programului. Arcele merg în sens invers, iar G41 devine G42: frezarea în sensul avansului devine contra avansului."
 
@@ -814,6 +903,9 @@ msgstr "Scrie programul schimbat într-un fișier ales de tine"
 
 msgid "The first number and the step must be whole numbers."
 msgstr "Primul număr și pasul trebuie să fie numere întregi."
+
+msgid "Write how much of the feed and of the speed is to stay: 100% changes nothing."
+msgstr "Scrie cât să fie din avansul și din turația de acum: 100% nu schimbă nimic."
 
 msgid "Write the angle, in degrees."
 msgstr "Scrie unghiul, în grade."
@@ -920,6 +1012,29 @@ msgstr "U / V fără I în blocul G92 (distanța până la planul auxiliar): cea
 
 msgid "U / V in G91: read as the whole distance between the two planes' points, not as an increment."
 msgstr "U / V în G91: se citesc ca distanța întreagă dintre punctele celor două plane, nu ca increment."
+
+# ---- FeedsByPercent.cs
+
+msgid "The percent must be above 0, and 1000 at most."
+msgstr "Procentul trebuie să fie peste 0 și cel mult 1000."
+
+msgid "This is not done for wire programs: the speed is that of the cutting condition."
+msgstr "Nu se face la programele de fir: viteza este cea a regimului de tăiere."
+
+msgid "The value comes from a variable: it stays."
+msgstr "Valoarea vine dintr-o variabilă: rămâne."
+
+msgid "The feeds inside the cycles (Q206, Q207 …) stay."
+msgstr "Avansurile din cicluri (Q206, Q207 …) rămân."
+
+msgid "It stays: this tool cuts a thread (line {0}), where the feed and the speed belong together."
+msgstr "Rămâne: scula aceasta taie un filet (linia {0}), unde avansul și turația merg împreună."
+
+msgid "{0} moves before, {1} after"
+msgstr "{0} mișcări înainte, {1} după"
+
+msgid "line {0} moves differently"
+msgstr "linia {0} se mișcă altfel"
 
 # ---- HaasPocket.cs
 
@@ -2466,6 +2581,26 @@ msgstr "DO / END are nevoie de un număr de buclă 1, 2 sau 3."
 msgid "Macro: {0} The line is not executed."
 msgstr "Macro: {0} Linia nu se execută."
 
+# ---- LineFix.cs
+
+msgid "Close the comment"
+msgstr "Închide comentariul"
+
+msgid "Write a zero in the place of the letter O"
+msgstr "Scrie zero în locul literei O"
+
+msgid "Write a point in the place of the comma"
+msgstr "Scrie punct în locul virgulei"
+
+msgid "Add M3 in line {0}"
+msgstr "Adaugă M3 în linia {0}"
+
+msgid "Write H{0} in line {1}"
+msgstr "Scrie H{0} în linia {1}"
+
+msgid "Make it a cut at feed (G1)"
+msgstr "Fă din ea o mișcare în avans (G1)"
+
 # ---- LinuxCncCodes.cs
 
 msgid "G96 (constant surface speed) is for lathes: the spindle speed is not worked out from it."
@@ -3158,12 +3293,6 @@ msgid "… and {0} {1:line more|lines more}"
 msgstr "… și încă {0} {1:linie|linii|de linii}"
 
 # ---- PathCheck.cs
-
-msgid "{0} moves before, {1} after"
-msgstr "{0} mișcări înainte, {1} după"
-
-msgid "line {0} moves differently"
-msgstr "linia {0} se mișcă altfel"
 
 msgid "it has new errors"
 msgstr "are erori noi"
@@ -4253,6 +4382,225 @@ msgstr "Din comentariul {0}: {1}."
 msgid "{0} comment \"{1}\" is not read: {2}."
 msgstr "Comentariul {0} „{1}” nu se citește: {2}."
 
+# ---- ProgramText.Find.cs
+
+msgid "not readable"
+msgstr "nu se înțelege"
+
+msgid "takes too long"
+msgstr "durează prea mult"
+
+msgid "{0} of {1}"
+msgstr "{0} din {1}"
+
+msgid "{0} replaced"
+msgstr "înlocuite: {0}"
+
+msgid "lines {0}–{1}"
+msgstr "liniile {0}–{1}"
+
+msgid "Found ({0})"
+msgstr "Găsite ({0})"
+
+msgid "Bookmarks ({0})"
+msgstr "Semne de carte ({0})"
+
+# ---- ProgramText.Lines.cs
+
+msgid "Cut"
+msgstr "Decupează"
+
+msgid "Paste"
+msgstr "Lipește"
+
+msgid "Into comments, or back"
+msgstr "În comentariu, sau înapoi"
+
+msgid "Write twice"
+msgstr "Scrie încă o dată"
+
+msgid "Bookmark"
+msgstr "Semn de carte"
+
+msgid "Run from here"
+msgstr "Rulează de aici"
+
+msgid "Explain this line"
+msgstr "Explică linia"
+
+# ---- ProgramText.Tabs.cs
+
+msgid "new {0}"
+msgstr "nou {0}"
+
+msgid "Close (Ctrl+W)"
+msgstr "Închide (Ctrl+W)"
+
+msgid "Not saved yet"
+msgstr "Nesalvat încă"
+
+# ---- ProgramText.Tips.cs
+
+msgid "Tab writes it, then goes from number to number"
+msgstr "Tab îl scrie, apoi trece de la un număr la altul"
+
+msgid "Tab writes it, arrows choose, Esc closes"
+msgstr "Tab scrie, săgețile aleg, Esc închide"
+
+msgid "not in the table of this control"
+msgstr "nu este în tabelul acestei comenzi"
+
+msgid "There is no G or M code in this line; what was set before holds on."
+msgstr "În linia aceasta nu este niciun cod G sau M; rămâne valabil ce s-a dat înainte."
+
+# ---- ProgramText.axaml
+
+msgid "New program (Ctrl+N)"
+msgstr "Program nou (Ctrl+N)"
+
+msgid "Open… (Ctrl+O)"
+msgstr "Deschide… (Ctrl+O)"
+
+msgid "Save (Ctrl+S)"
+msgstr "Salvează (Ctrl+S)"
+
+msgid "Save all (Ctrl+Shift+S)"
+msgstr "Salvează tot (Ctrl+Shift+S)"
+
+msgid "Undo (Ctrl+Z)"
+msgstr "Anulează (Ctrl+Z)"
+
+msgid "Redo (Ctrl+Y)"
+msgstr "Refă (Ctrl+Y)"
+
+msgid "Find (Ctrl+F)"
+msgstr "Caută (Ctrl+F)"
+
+msgid "Replace (Ctrl+H)"
+msgstr "Înlocuiește (Ctrl+H)"
+
+msgid "Go to a line or an operation (Ctrl+G)"
+msgstr "Mergi la o linie sau la o operație (Ctrl+G)"
+
+msgid "Larger letters (Ctrl and the wheel)"
+msgstr "Litere mai mari (Ctrl și rotița)"
+
+msgid "Smaller letters (Ctrl and the wheel)"
+msgstr "Litere mai mici (Ctrl și rotița)"
+
+msgid "Long lines go on below"
+msgstr "Liniile lungi continuă dedesubt"
+
+msgid "Show spaces, tabs and line ends"
+msgstr "Arată spațiile, taburile și capetele de linie"
+
+msgid "The whole program"
+msgstr "Tot programul"
+
+msgid "Write a CUTSIGHT comment…"
+msgstr "Scrie un comentariu CUTSIGHT…"
+
+msgid "Stock, clamping, tools and more, from a list"
+msgstr "Semifabricat, prindere, scule și altele, dintr-o listă"
+
+msgid "The lines chosen"
+msgstr "Liniile alese"
+
+msgid "The control passes over them"
+msgstr "Comanda trece peste ele"
+
+msgid "Upper case"
+msgstr "Litere mari"
+
+msgid "Fold all the tools"
+msgstr "Pliază toate sculele"
+
+msgid "Unfold all"
+msgstr "Desfă tot"
+
+msgid "Bookmarks"
+msgstr "Semne de carte"
+
+msgid "Next error"
+msgstr "Următoarea greșeală"
+
+msgid "Dark"
+msgstr "Închisă"
+
+msgid "The colours of CutSight"
+msgstr "Culorile din CutSight"
+
+msgid "White"
+msgstr "Albă"
+
+msgid "The colours of Notepad++"
+msgstr "Culorile din Notepad++"
+
+msgid "Colours"
+msgstr "Culori"
+
+msgid "Find"
+msgstr "Caută"
+
+msgid "The one before (Shift+F3)"
+msgstr "Cel dinainte (Shift+F3)"
+
+msgid "The next one (F3)"
+msgstr "Următorul (F3)"
+
+msgid "Close (Esc)"
+msgstr "Închide (Esc)"
+
+msgid "Capitals as they are written"
+msgstr "Litere mari și mici exact ca aici"
+
+msgid "Whole words only: G1, not G10"
+msgstr "Doar cuvinte întregi: G1, nu G10"
+
+msgid "A regular expression: F[0-9]+ finds every feed; $1 in the new text is what the first ( ) found"
+msgstr "Expresie regulată: F[0-9]+ găsește orice avans; $1 în textul nou este ce a găsit prima ( )"
+
+msgid "In the lines chosen"
+msgstr "În liniile alese"
+
+msgid "List all"
+msgstr "Listează tot"
+
+msgid "All the lines, in a list under the text"
+msgstr "Toate liniile, într-o listă sub text"
+
+msgid "Replace with"
+msgstr "Înlocuiește cu"
+
+msgid "Replace"
+msgstr "Înlocuiește"
+
+msgid "Replace all"
+msgstr "Pe toate"
+
+msgid "Line, N120 or T3"
+msgstr "Linia, N120 sau T3"
+
+msgid "Insert: what is typed goes between the letters (INS) or over them (OVR)"
+msgstr "Insert: ce se scrie intră între litere (INS) sau peste ele (OVR)"
+
+msgid "How the lines of the file end; it is saved as it was"
+msgstr "Cum se termină liniile fișierului; se salvează cum a fost"
+
+msgid "The encoding of the file; it is saved as it was"
+msgstr "Codarea fișierului; se salvează cum a fost"
+
+msgid "The control the program is read for: the colours, the list and the explanations of the codes are its own"
+msgstr "Comanda pentru care este citit programul: culorile, lista și explicațiile codurilor sunt ale ei"
+
+# ---- ProgramText.axaml.cs
+
+msgid "Ln {0}, Col {1}"
+msgstr "Lin {0}, Col {1}"
+
+msgid "{0} selected"
+msgstr "selectate: {0}"
+
 # ---- PropertiesCard.xaml
 
 msgid "Setup"
@@ -4272,9 +4620,6 @@ msgstr "Pentru verificarea cozii și a portsculei:"
 
 msgid "Operation"
 msgstr "Operație"
-
-msgid "Run from here"
-msgstr "Rulează de aici"
 
 msgid "Leaves only the path of this operation in the view"
 msgstr "Lasă în vedere doar traseul acestei operații"
@@ -5715,6 +6060,11 @@ msgstr "{0} {1:punct de zero|puncte de zero|de puncte de zero}"
 
 msgid "{0} {1:tool|tools}"
 msgstr "{0} {1:sculă|scule|de scule}"
+
+# ---- TextSearch.cs
+
+msgid "This is not a regular expression that can be read."
+msgstr "Aceasta nu este o expresie regulată care se poate citi."
 
 # ---- TiltedPlanes.cs
 
@@ -7335,8 +7685,14 @@ msgstr "Suprafață tăiată de {0}."
 msgid "The text was changed meanwhile. Nothing was changed by this."
 msgstr "Textul s-a schimbat între timp. Nu s-a modificat nimic."
 
+msgid "There is no move from this line on."
+msgstr "De la linia aceasta în jos nu este nicio mișcare."
+
 msgid "Save the program"
 msgstr "Salvează programul"
+
+msgid "{0} is open in another tab. Close that one first, or choose another name."
+msgstr "{0} este deschis în alt tab. Închide-l întâi pe acela sau alege alt nume."
 
 msgid "{0} was changed by another program meanwhile. Replace it with the text shown here?"
 msgstr "{0} a fost schimbat între timp de alt program. Îl înlocuiești cu textul de aici?"
@@ -7352,6 +7708,12 @@ msgstr "{0} are modificări nesalvate."
 
 msgid "Do not save"
 msgstr "Nu salva"
+
+msgid "{0} was changed by another program. Read it again? Your changes here go, and Undo brings them back."
+msgstr "{0} a fost schimbat de alt program. Îl citesc din nou? Schimbările tale de aici dispar, iar Anulează le aduce înapoi."
+
+msgid "{0} was changed by another program and read again."
+msgstr "{0} a fost schimbat de alt program și a fost citit din nou."
 
 msgid "There is no 3D view: this computer has no OpenGL 3.3 for this window."
 msgstr "Nu există vedere 3D: calculatorul nu are OpenGL 3.3 pentru această fereastră."
@@ -7647,8 +8009,8 @@ msgstr "PDF: piesă, semifabricat, scule, operații"
 msgid "File"
 msgstr "Fișier"
 
-msgid "Change the program: numbers, spaces, arcs, G90 / G91, units, origin, mirror, rotate, scale. Every change is shown first, and its path is checked move by move."
-msgstr "Schimbă programul: numere, spații, arce, G90 / G91, unități, origine, oglindire, rotire, scalare. Fiecare schimbare este arătată întâi, iar traseul este verificat mișcare cu mișcare."
+msgid "Change the program: numbers, spaces, arcs, G90 / G91, units, feeds, origin, mirror, rotate, scale. Every change is shown first, and its path is checked move by move."
+msgstr "Schimbă programul: numere, spații, arce, G90 / G91, unități, avansuri, origine, oglindire, rotire, scalare. Fiecare schimbare este arătată întâi, iar traseul este verificat mișcare cu mișcare."
 
 msgid "Number the lines…"
 msgstr "Numerotează liniile…"
@@ -7694,6 +8056,12 @@ msgstr "mm și inch"
 
 msgid "G21 to G20, or back"
 msgstr "G21 în G20 sau invers"
+
+msgid "Feeds and speeds by percent…"
+msgstr "Avansuri și turații cu procent…"
+
+msgid "For one tool or for all"
+msgstr "Pentru o sculă sau pentru toate"
 
 msgid "Position"
 msgstr "Poziție"
@@ -9211,12 +9579,6 @@ msgstr "Găurire cu pauză P"
 
 msgid "Pecking: Q peck, or a first peck I that gets smaller by J down to K"
 msgstr "Găurire cu retrageri: Q trecerea, sau o primă trecere I, care scade cu J până la K"
-
-msgid "Tapping"
-msgstr "Filetare"
-
-msgid "Boring, out at feed"
-msgstr "Alezare, ieșire în avans"
 
 msgid "Boring, spindle stop, out at rapid"
 msgstr "Alezare, arbore oprit, ieșire în rapid"

@@ -145,11 +145,7 @@ public partial class PropertiesCard : UserControl
         public IBrush Colour { get; }
         public string? Tip { get; }
 
-        private static SolidColorBrush Frozen(byte r, byte g, byte b)
-        {
-            var brush = new SolidColorBrush(Color.FromRgb(r, g, b));
-            return brush;
-        }
+        private static IBrush Frozen(byte r, byte g, byte b) => Palette.Brush(Color.FromRgb(r, g, b));
     }
 
     private sealed class FillRow(ToolSize size, ToolDefinition tool, bool inch)
@@ -186,9 +182,5 @@ internal sealed record SetupRow(string Name, string Note, bool Given, StepKind O
 
     public string Tip => Given ? T("Click to change it") : T("Click to give it");
 
-    private static SolidColorBrush Frozen(byte r, byte g, byte b)
-    {
-        var brush = new SolidColorBrush(Color.FromRgb(r, g, b));
-        return brush;
-    }
+    private static IBrush Frozen(byte r, byte g, byte b) => Palette.Brush(Color.FromRgb(r, g, b));
 }

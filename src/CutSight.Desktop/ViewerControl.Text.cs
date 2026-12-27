@@ -1,5 +1,7 @@
 using CutSight.Core.Bridge;
 using CutSight.Core.Editing;
+using CutSight.Core.GCode;
+using CutSight.Core.Toolpaths;
 
 namespace CutSight.Desktop;
 
@@ -43,10 +45,45 @@ public partial class ViewerControl
                 OnBridgeMessage(message);
         };
         text.UnsavedChanged += TellTitle;
-        DragDrop.SetAllowDrop(text, true);
-        text.AddHandler(DragDrop.DragOverEvent, OnDragOver, RoutingStrategies.Tunnel);
-        text.AddHandler(DragDrop.DropEvent, OnDrop, RoutingStrategies.Tunnel);
+        text.Use(_settings);
+        text.ThemeChosen += ChooseTheme;
+        text.SettingsChanged += () =>
+        {
+            _saveTimer.Stop();
+            _saveTimer.Start();
+        };
+        text.Wished += TakeWish;
+        PutTextBesideView(text);
         ShowTextItems();
+    }
+
+    /// <summary>
+    /// A window of its own: the text lies on the left as a card, like the panels over the view. The floating bar starts over it, at the left
+    /// end of the window, and the bar with the time goes below both.
+    /// </summary>
+    private void PutTextBesideView(ProgramText text)
+    {
+        var splitter = new GridSplitter { Width = 6, Background = Brushes.Transparent, ResizeDirection = GridResizeDirection.Columns };
+        Grid.SetColumn(splitter, 1);
+        Middle.Background = ViewHost.Background; // the same behind the text as behind the part
+        Middle.Children.Insert(0, text);
+        Middle.Children.Insert(1, splitter);
+        Body.Children.Remove(BarPlace);
+        Grid.SetColumnSpan(BarPlace, 3);
+        Middle.Children.Insert(Middle.Children.IndexOf(Body) + 1, BarPlace);
+        var place = Middle.ColumnDefinitions[0];
+        Middle.ColumnDefinitions[2].MinWidth = 300;
+        splitter.DragCompleted += (_, _) => TextWidth = place.ActualWidth;
+        ShowsTextChanged += Show;
+        Show();
+
+        void Show()
+        {
+            bool show = ShowsText;
+            splitter.IsVisible = text.IsVisible = show;
+            place.MinWidth = show ? 120 : 0;
+            place.Width = new GridLength(show ? Math.Clamp(TextWidth, 120, 2000) : 0);
+        }
     }
 
     private async Task<bool> SendToEditor(BridgeMessage message)
@@ -69,7 +106,7 @@ public partial class ViewerControl
         ShowsTextChanged?.Invoke();
         if (connected)
             return;
-        if (_own.Unsaved || _text is null)
+        if (_text is null || _text == _own.Text)
         {
             _own.Tell();
             return;
@@ -92,6 +129,7 @@ public partial class ViewerControl
     {
         SaveItem.IsEnabled = SaveAsItem.IsEnabled = TextItem.IsEnabled = OwnTextInUse;
         TextItem.IsChecked = ShowsText;
+        UpdateOnTopButton();
     }
 
     private void ShowText(bool show)
@@ -116,32 +154,96 @@ public partial class ViewerControl
         TitleChanged?.Invoke(OwnTextInUse && _own!.Unsaved ? "* " + name : name);
     }
 
-    /// <summary>Writes the text beside the view into its file, or into one that is asked for. False when it was not written.</summary>
-    internal async Task<bool> SaveText(bool asNew = false)
+    private async void TakeWish(TextWish wish)
+    {
+        switch (wish)
+        {
+            case TextWish.OpenFile:
+                OpenItem_Click(this, new RoutedEventArgs());
+                break;
+            case TextWish.Save { Tab: { } tab }:
+                await SaveText(tab);
+                break;
+            case TextWish.Save:
+                await SaveAll();
+                break;
+            case TextWish.Close close:
+                if (await MayLeaveText(close.Tab))
+                    _own!.Close(close.Tab);
+                break;
+            case TextWish.Edit edit:
+                OpenEdit(edit.Tool);
+                break;
+            case TextWish.Run run:
+                await RunFrom(run.Line);
+                break;
+            case TextWish.NextProblem:
+                NextError();
+                break;
+        }
+    }
+
+    /// <summary>The simulation goes on from the first line with a move, from this one (zero-based) on.</summary>
+    private async Task RunFrom(int line)
     {
         if (_own is not { } text)
-            return false;
+            return;
+        text.TellTyped();
+        while (_parseCancel is not null)
+            await Task.Delay(30);
+        for (int i = Math.Max(0, line); i < _toolpath.LineCount; i++)
+        {
+            if (_toolpath.MovesOnLine(i) is not { Count: > 0 } moves)
+                continue;
+            Pause();
+            JumpTo(_timeline.StartOf(moves[0]));
+            Play();
+            return;
+        }
+        SelectionStatus.Text = T("There is no move from this line on.");
+        ToolTip.SetTip(SelectionStatus, null);
+    }
+
+    internal Task<bool> SaveText(bool asNew = false) => _own is null ? Task.FromResult(false) : SaveText(_own.Tab, asNew);
+
+    private async Task SaveAll()
+    {
+        foreach (var tab in _own!.Tabs.Where(t => t.Unsaved).ToList())
+        {
+            if (!await SaveText(tab))
+                return;
+        }
+    }
+
+    /// <summary>Writes a program into its file, or into one that is asked for. False when it was not written.</summary>
+    private async Task<bool> SaveText(CodeTab tab, bool asNew = false)
+    {
         try
         {
-            string? path = asNew ? null : text.Path;
+            string? path = asNew ? null : tab.Path;
             if (path is null)
             {
-                string name = text.Path is null ? "program.nc" : Path.GetFileName(text.Path);
-                path = await Dialogs.Save(this, T("Save the program"), ProgramFilter, name, HasFolder(text.Path) ? Path.GetDirectoryName(text.Path) : null);
+                string name = tab.Path is null ? "program.nc" : Path.GetFileName(tab.Path);
+                path = await Dialogs.Save(this, T("Save the program"), ProgramFilter, name, HasFolder(tab.Path) ? Path.GetDirectoryName(tab.Path) : null);
                 if (path is null)
                     return false;
+                if (_own!.TabOf(path) is { } other && other != tab)
+                {
+                    Dialogs.Show(this, T($"{other.Name} is open in another tab. Close that one first, or choose another name."));
+                    return false;
+                }
             }
-            else if (!text.FileIsAsKnown() && !await Dialogs.Ask(this, T($"{Path.GetFileName(path)} was changed by another program meanwhile. Replace it with the text shown here?")))
+            else if (!tab.FileIsAsKnown() && !await Dialogs.Ask(this, T($"{Path.GetFileName(path)} was changed by another program meanwhile. Replace it with the text shown here?")))
             {
                 return false;
             }
-            if (text.Unwritable() is { } letter)
+            if (tab.Unwritable() is { } letter)
             {
                 if (!await Dialogs.Ask(this, T($"The encoding of this file has no place for the letter {letter}. Save it as UTF-8? A control that does not know UTF-8 shows such letters wrong.")))
                     return false;
-                text.UseUtf8();
+                tab.UseUtf8();
             }
-            text.Save(path);
+            _own!.Save(tab, path);
             SelectionStatus.Text = T($"Saved: {path}");
             ToolTip.SetTip(SelectionStatus, path);
             return true;
@@ -153,23 +255,87 @@ public partial class ViewerControl
         }
     }
 
-    /// <summary>Asks what to do with changes that are not saved, before the text goes. False: it stays.</summary>
+    /// <summary>Asks what to do with changes that are not saved, before the window closes. False: it stays.</summary>
     internal async Task<bool> MayLeaveText()
     {
-        if (_own is not { Unsaved: true } text)
-            return true;
-        string name = text.Path is null ? T("The program") : Path.GetFileName(text.Path);
-        return await Dialogs.Choose(this, T($"{name} has changes that are not saved."), T("Save"), T("Do not save"), T("Cancel")) switch
+        foreach (var tab in _own?.Tabs.Where(t => t.Unsaved).ToList() ?? [])
         {
-            0 => await SaveText(),
+            if (!await MayLeaveText(tab))
+                return false;
+        }
+        return true;
+    }
+
+    private async Task<bool> MayLeaveText(CodeTab tab)
+    {
+        if (!tab.Unsaved)
+            return true;
+        _own!.Select(tab); // the one that is asked about is seen
+        return await Dialogs.Choose(this, T($"{tab.Name} has changes that are not saved."), T("Save"), T("Do not save"), T("Cancel")) switch
+        {
+            0 => await SaveText(tab),
             1 => true,
             _ => false,
         };
     }
 
-    internal bool TextIsUnsaved => _own is { Unsaved: true };
+    internal bool TextIsUnsaved => _own?.Tabs.Any(t => t.Unsaved) == true;
 
-    /// <summary>Ctrl+S and Ctrl+O work in the text too.</summary>
+    private bool _looksAtFiles;
+
+    /// <summary>
+    /// The window is in front again: a program that was written anew meanwhile, by a post-processor or another editor, is read again.
+    /// Changes made here are given up only after a yes, and Undo has them still.
+    /// </summary>
+    internal async Task LookAtFiles()
+    {
+        if (_looksAtFiles || !OwnTextInUse)
+            return;
+        _looksAtFiles = true;
+        try
+        {
+            foreach (var tab in _own!.Tabs.ToList())
+            {
+                ProgramFile? file;
+                try
+                {
+                    file = tab.WrittenByOthers();
+                }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+                {
+                    continue; // still being written: next time
+                }
+                if (file is null || (tab.Unsaved && !await Dialogs.Ask(this, T($"{tab.Name} was changed by another program. Read it again? Your changes here go, and Undo brings them back."))))
+                    continue;
+                _own.Retake(tab, file);
+                SelectionStatus.Text = T($"{tab.Name} was changed by another program and read again.");
+                ToolTip.SetTip(SelectionStatus, tab.Path);
+            }
+        }
+        finally
+        {
+            _looksAtFiles = false;
+        }
+    }
+
+    // ---------------------------------------------------------------- what the text shows of the program
+
+    /// <summary>The operations with their colours, and how the program was read.</summary>
+    private void ShowInText(IReadOnlyList<OperationRow> rows)
+    {
+        if (!OwnTextInUse || _parseCancel is not null)
+            return;
+        var operations = new List<CodeOperation>(rows.Count);
+        for (int i = 0; i < rows.Count; i++)
+        {
+            var operation = rows[i].Operation;
+            var (first, last) = operation.LastProgramMove >= 0 ? Operation.LinesOf(_toolpath.Operations, i, _toolpath.ProgrammedMoves) : (operation.StartLine, operation.StartLine);
+            operations.Add(new CodeOperation(first, last, operation.Tool, rows[i].Brush, $"{operation.Number}  {rows[i].Title.Replace("  ", " ")}"));
+        }
+        _own!.Take(new CodeFacts(operations, _toolpath.Dialect, _toolpath.IsWireEdm, ControlChoice.ReadAs(_toolpath)));
+    }
+
+    /// <summary>Keys that work in the text and in the 3D view alike.</summary>
     internal void TextKey(KeyEventArgs e)
     {
         if (_own is null || e.Handled)
@@ -177,9 +343,15 @@ public partial class ViewerControl
         switch (e.Key, e.KeyModifiers)
         {
             case (Key.S, KeyModifiers.Control) when OwnTextInUse: _ = SaveText(); break;
-            case (Key.S, KeyModifiers.Control | KeyModifiers.Shift) when OwnTextInUse: _ = SaveText(asNew: true); break;
+            case (Key.S, KeyModifiers.Control | KeyModifiers.Alt) when OwnTextInUse: _ = SaveText(asNew: true); break;
+            case (Key.S, KeyModifiers.Control | KeyModifiers.Shift) when OwnTextInUse: _ = SaveAll(); break;
             case (Key.O, KeyModifiers.Control): OpenItem_Click(this, e); break;
-            default: return;
+            case (Key.F8, KeyModifiers.None): NextError(); break;
+            case (Key.F1, KeyModifiers.None): ToggleHelp(); break;
+            default:
+                if (!ShowsText || !_own.TakeKey(e.Key, e.KeyModifiers))
+                    return;
+                break;
         }
         e.Handled = true;
     }

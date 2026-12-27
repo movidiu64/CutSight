@@ -1,5 +1,5 @@
 <UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:l="using:CutSight.Desktop"
-             xmlns:local="using:CutSight.Desktop" x:Class="CutSight.Desktop.ShopPanel" Foreground="#F2F2F2" Background="#20252E" FontSize="13">
+             xmlns:local="using:CutSight.Desktop" x:Class="CutSight.Desktop.ShopPanel" Foreground="{l:Ink #F2F2F2}" Background="{l:Ink #20252E}" FontSize="13">
     <UserControl.Resources>
         <ResourceDictionary>
             <!-- A page: its icon and name, with a line under the one that is open. -->
@@ -13,9 +13,9 @@
                                     CornerRadius="6,6,0,0">
                                 <StackPanel Orientation="Horizontal">
                                     <Path x:Name="Outline" Width="16" Height="16" Margin="0,0,8,0" VerticalAlignment="Center"
-                                          Data="{TemplateBinding local:BarMenu.Icon}" Stroke="#C9D4E2" StrokeThickness="1.2" StrokeJoin="Round"
+                                          Data="{TemplateBinding local:BarMenu.Icon}" Stroke="{l:Ink #C9D4E2}" StrokeThickness="1.2" StrokeJoin="Round"
                                           StrokeLineCap="Round" />
-                                    <ContentPresenter VerticalAlignment="Center" TextElement.FontSize="13.5" TextElement.Foreground="#F2F2F2"
+                                    <ContentPresenter VerticalAlignment="Center" TextElement.FontSize="13.5" TextElement.Foreground="{l:Ink #F2F2F2}"
                                                       Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}"
                                                       x:Name="PART_ContentPresenter" />
                                 </StackPanel>
@@ -24,23 +24,23 @@
                     </Setter.Value>
                 </Setter>
                 <Style Selector="^:pointerover /template/ Border#Tab">
-                    <Setter Property="Background" Value="#14FFFFFF" />
+                    <Setter Property="Background" Value="{l:Ink #14FFFFFF}" />
                 </Style>
                 <Style Selector="^:focus-visible /template/ Border#Tab">
-                    <Setter Property="Background" Value="#24FFFFFF" />
+                    <Setter Property="Background" Value="{l:Ink #24FFFFFF}" />
                 </Style>
                 <Style Selector="^:checked /template/ Border#Tab">
-                    <Setter Property="Background" Value="#263A8EE6" />
-                    <Setter Property="BorderBrush" Value="#6DB8FF" />
+                    <Setter Property="Background" Value="{l:Ink #263A8EE6}" />
+                    <Setter Property="BorderBrush" Value="{l:Ink #6DB8FF}" />
                 </Style>
                 <Style Selector="^:checked /template/ Path#Outline">
-                    <Setter Property="Stroke" Value="#8CC4FF" />
+                    <Setter Property="Stroke" Value="{l:Ink #8CC4FF}" />
                 </Style>
             </ControlTheme>
         </ResourceDictionary>
     </UserControl.Resources>
     <DockPanel>
-        <Border DockPanel.Dock="Top" BorderBrush="#26FFFFFF" BorderThickness="0,0,0,1" Padding="14,8,16,0">
+        <Border DockPanel.Dock="Top" BorderBrush="{l:Ink #26FFFFFF}" BorderThickness="0,0,0,1" Padding="14,8,16,0">
             <DockPanel>
                 <TextBlock x:Name="ProgramText" DockPanel.Dock="Right" FontSize="12" Opacity="0.7" VerticalAlignment="Center"
                            TextTrimming="CharacterEllipsis" Margin="12,0,0,0" />
@@ -55,7 +55,7 @@
             </DockPanel>
         </Border>
         <!-- What the last button did. -->
-        <TextBlock x:Name="SaidText" DockPanel.Dock="Bottom" FontSize="12" Foreground="#8CE6A6" TextTrimming="CharacterEllipsis" Margin="18,0,18,10"
+        <TextBlock x:Name="SaidText" DockPanel.Dock="Bottom" FontSize="12" Foreground="{l:Ink #8CE6A6}" TextTrimming="CharacterEllipsis" Margin="18,0,18,10"
                    MinHeight="17" />
         <Grid Margin="18,14,18,6">
             <local:ToolCard x:Name="ToolCard" />

@@ -20,4 +20,8 @@ public sealed class BarMenu
 
     public static string? GetKeys(Control item) => item.GetValue(KeysProperty);
     public static void SetKeys(Control item, string? value) => item.SetValue(KeysProperty, value);
+
+    /// <summary>A click on the button of an open menu only closes it; it would open it again at once.</summary>
+    internal static void CloseByButton(Control button, Func<bool> isOpen) =>
+        button.AddHandler(InputElement.PointerPressedEvent, (_, press) => press.Handled |= isOpen(), RoutingStrategies.Tunnel);
 }

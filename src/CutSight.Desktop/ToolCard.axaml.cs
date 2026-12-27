@@ -71,8 +71,8 @@ public partial class ToolCard : UserControl
         public override string ToString() => Text;
     }
 
-    private static readonly IBrush CutterFill = PageParts.Brush("#E6BD52"), ShankFill = PageParts.Brush("#5E6B7D"), HolderFill = PageParts.Brush("#3C4757"), Edge = PageParts.Brush("#14181F"),
-        Grid = PageParts.Brush("#1AFFFFFF"), Mark = PageParts.Brush("#FF6B6B"), Way = PageParts.Brush("#6DB8FF"), Mill = PageParts.Brush("#9EB7EA");
+    private static readonly IBrush CutterFill = PageParts.Fixed("#E6BD52"), ShankFill = PageParts.Fixed("#5E6B7D"), HolderFill = PageParts.Fixed("#3C4757"), Edge = PageParts.Fixed("#14181F"),
+        Grid = PageParts.Brush("#1AFFFFFF"), Mark = PageParts.Brush("#FF6B6B"), Way = PageParts.Brush("#6DB8FF"), Mill = PageParts.Fixed("#9EB7EA");
 
     private readonly Dictionary<Control, string> _shown = [];
     private readonly HashSet<Control> _wrong = [];

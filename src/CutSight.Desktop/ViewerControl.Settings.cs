@@ -22,6 +22,11 @@ public partial class ViewerControl
             Choice(LanguageChoices, "language", _settings.Language == language.Code, () => ChooseLanguage(language.Code)).Content = language.Name;
         foreach (double scale in Scales)
             Choice(ScaleChoices, "scale", Math.Abs(InterfaceScale - scale) < 0.01, () => ChooseScale(scale)).Content = scale.ToString("0 %", CultureInfo.InvariantCulture);
+        DarkTheme.Click += (_, _) => ChooseTheme(white: false);
+        WhiteTheme.Click += (_, _) => ChooseTheme(white: true);
+        AttachedToVisualTree += (_, _) => Palette.Changed += ShowTheme;
+        DetachedFromVisualTree += (_, _) => Palette.Changed -= ShowTheme;
+        ShowTheme();
         ReverseWheelCheck.IsChecked = _settings.ReverseWheel;
         (_settings.UpdateChannel == UpdateChannel.Test ? TestChannel : StableChannel).IsChecked = true;
         AllowToolsCheck.IsChecked = AllowToolEditsCheck.IsEnabled = CopyToolsButton.IsEnabled = _settings.AllowTools;
@@ -52,6 +57,26 @@ public partial class ViewerControl
         TextLanguage.Use(code); // the texts of the XAML follow by themselves
         if (TextLanguage.Current != before)
             RefreshTexts();
+    }
+
+    /// <summary>Dark or white, for the whole window.</summary>
+    private void ChooseTheme(bool white)
+    {
+        _settings.LightTheme = white;
+        SaveSettings();
+        Palette.Use(white); // comes back through ShowTheme
+        ShowTheme();
+    }
+
+    /// <summary>What does not follow the brushes by itself: the 3D view, the text, and what is drawn by hand.</summary>
+    private void ShowTheme()
+    {
+        (DarkTheme.IsChecked, WhiteTheme.IsChecked) = (!Palette.White, Palette.White);
+        _renderer.OnLight = Palette.White;
+        _own?.ShowSettings();
+        foreach (var part in this.GetVisualDescendants())
+            part.InvalidateVisual();
+        View.Draw();
     }
 
     private void ChooseScale(double scale)

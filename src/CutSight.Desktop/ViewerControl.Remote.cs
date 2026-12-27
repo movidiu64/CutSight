@@ -150,8 +150,6 @@ public partial class ViewerControl
         };
         try
         {
-            if (OwnTextInUse && _own!.Unsaved)
-                return "The person has changes in the text of the program in CutSight that are not saved. They have to save them first.";
             OpenProgram(path!);
             if (_bridge.IsConnected)
                 await Task.WhenAny(came.Task, Task.Delay(EditorTime));

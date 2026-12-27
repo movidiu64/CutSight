@@ -553,9 +553,5 @@ internal sealed record ChangeItem(string Text, bool Look, int? Line)
 
     public string? Tip => Line is null ? null : T("Click: go to the line");
 
-    private static SolidColorBrush Frozen(Color colour)
-    {
-        var brush = new SolidColorBrush(colour);
-        return brush;
-    }
+    private static IBrush Frozen(Color colour) => Palette.Brush(colour);
 }

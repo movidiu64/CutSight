@@ -1,5 +1,5 @@
 <UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:l="using:CutSight.Desktop"
-             x:Class="CutSight.Desktop.ToolCard" Foreground="#F2F2F2" FontSize="13">
+             x:Class="CutSight.Desktop.ToolCard" Foreground="{l:Ink #F2F2F2}" FontSize="13">
     <UserControl.Resources>
         <ResourceDictionary>
             <ControlTheme x:Key="FieldName" TargetType="TextBlock">
@@ -19,26 +19,26 @@
                 <Setter Property="Template">
                     <Setter.Value>
                         <ControlTemplate TargetType="RadioButton">
-                            <Border x:Name="Tile" CornerRadius="6" Padding="5,6,5,4" MinWidth="62" Background="#14FFFFFF" BorderBrush="Transparent"
+                            <Border x:Name="Tile" CornerRadius="6" Padding="5,6,5,4" MinWidth="62" Background="{l:Ink #14FFFFFF}" BorderBrush="Transparent"
                                     BorderThickness="1">
                                 <StackPanel>
-                                    <Path Data="{Binding Image}" Height="26" Stretch="Uniform" HorizontalAlignment="Center" Stroke="#8CC4FF"
+                                    <Path Data="{Binding Image}" Height="26" Stretch="Uniform" HorizontalAlignment="Center" Stroke="{l:Ink #8CC4FF}"
                                           StrokeThickness="1.1" StrokeJoin="Round" />
-                                    <TextBlock Text="{Binding Name}" Foreground="#F2F2F2" FontSize="11" Margin="0,4,0,0" HorizontalAlignment="Center" />
+                                    <TextBlock Text="{Binding Name}" Foreground="{l:Ink #F2F2F2}" FontSize="11" Margin="0,4,0,0" HorizontalAlignment="Center" />
                                 </StackPanel>
                             </Border>
                             </ControlTemplate>
                     </Setter.Value>
                 </Setter>
                 <Style Selector="^:pointerover /template/ Border#Tile">
-                    <Setter Property="Background" Value="#2AFFFFFF" />
+                    <Setter Property="Background" Value="{l:Ink #2AFFFFFF}" />
                 </Style>
                 <Style Selector="^:focus-visible /template/ Border#Tile">
-                    <Setter Property="BorderBrush" Value="#8CC4FF" />
+                    <Setter Property="BorderBrush" Value="{l:Ink #8CC4FF}" />
                 </Style>
                 <Style Selector="^:checked /template/ Border#Tile">
-                    <Setter Property="Background" Value="#4D3A8EE6" />
-                    <Setter Property="BorderBrush" Value="#6DB8FF" />
+                    <Setter Property="Background" Value="{l:Ink #4D3A8EE6}" />
+                    <Setter Property="BorderBrush" Value="{l:Ink #6DB8FF}" />
                 </Style>
             </ControlTheme>
             <ControlTheme x:Key="TipButton" TargetType="RadioButton">
@@ -48,7 +48,7 @@
                 <Setter Property="Template">
                     <Setter.Value>
                         <ControlTemplate TargetType="RadioButton">
-                            <Border x:Name="Cell" Margin="1" CornerRadius="4" Background="#14FFFFFF" TextElement.Foreground="#F2F2F2">
+                            <Border x:Name="Cell" Margin="1" CornerRadius="4" Background="{l:Ink #14FFFFFF}" TextElement.Foreground="{l:Ink #F2F2F2}">
                                 <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" TextElement.FontSize="11"
                                                   Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}"
                                                   x:Name="PART_ContentPresenter" />
@@ -57,10 +57,10 @@
                     </Setter.Value>
                 </Setter>
                 <Style Selector="^:pointerover /template/ Border#Cell">
-                    <Setter Property="Background" Value="#33FFFFFF" />
+                    <Setter Property="Background" Value="{l:Ink #33FFFFFF}" />
                 </Style>
                 <Style Selector="^:checked /template/ Border#Cell">
-                    <Setter Property="Background" Value="#3A8EE6" />
+                    <Setter Property="Background" Value="{l:Ink #3A8EE6}" />
                 </Style>
             </ControlTheme>
         </ResourceDictionary>
@@ -79,9 +79,9 @@
         </DockPanel>
 
         <!-- What to do with the tool: always at the same place. -->
-        <Border DockPanel.Dock="Bottom" BorderBrush="#26FFFFFF" BorderThickness="0,1,0,0" Margin="0,8,0,0" Padding="0,8,0,0">
+        <Border DockPanel.Dock="Bottom" BorderBrush="{l:Ink #26FFFFFF}" BorderThickness="0,1,0,0" Margin="0,8,0,0" Padding="0,8,0,0">
             <StackPanel>
-                <TextBlock x:Name="ErrorText" Foreground="#FF6B6B" FontSize="12" TextWrapping="Wrap" Margin="0,0,0,6" IsVisible="False" />
+                <TextBlock x:Name="ErrorText" Foreground="{l:Ink #FF6B6B}" FontSize="12" TextWrapping="Wrap" Margin="0,0,0,6" IsVisible="False" />
                 <DockPanel>
                     <CheckBox x:Name="WriteCheck" DockPanel.Dock="Left" Margin="0,0,14,6" VerticalAlignment="Center"
                               ToolTip.Tip="{l:T 'Apply puts the values in a CUTSIGHT comment at the top of the program, or changes the one that is there. After that a number can be changed right in the text. Undo in the text takes it back. Off: the values are kept in the viewer, for every program without such a comment.'}">
@@ -103,7 +103,7 @@
         </Border>
 
         <!-- The tools of the program, the saved ones, those to start from. -->
-        <Border DockPanel.Dock="Left" Width="214" Margin="0,0,14,0" BorderBrush="#26FFFFFF" BorderThickness="1" CornerRadius="6">
+        <Border DockPanel.Dock="Left" Width="214" Margin="0,0,14,0" BorderBrush="{l:Ink #26FFFFFF}" BorderThickness="1" CornerRadius="6">
             <DockPanel>
             <Grid DockPanel.Dock="Top" Margin="6,6,6,4">
                 <TextBox x:Name="SearchBox" PlaceholderText="{l:T 'Search for a tool'}" l:Fields.Typed="Search_Changed" KeyDown="Search_KeyDown" />
@@ -136,7 +136,7 @@
                             </Grid.ColumnDefinitions>
                             <TextBlock Text="{Binding Chevron}" FontFamily="{StaticResource Icons}" FontSize="8" Opacity="0.7" Width="14"
                                        VerticalAlignment="Center" IsVisible="{Binding ChevronShown}" />
-                            <Path Data="{Binding Image}" Width="22" Height="24" Margin="0,0,8,0" Stretch="Uniform" Stroke="#8CC4FF"
+                            <Path Data="{Binding Image}" Width="22" Height="24" Margin="0,0,8,0" Stretch="Uniform" Stroke="{l:Ink #8CC4FF}"
                                   StrokeThickness="1" StrokeJoin="Round" IsVisible="{Binding ImageShown}" />
                             <StackPanel Grid.Column="1" VerticalAlignment="Center">
                                 <TextBlock Text="{Binding Name}" FontSize="{Binding NameSize}" Opacity="{Binding NameOpacity}"
@@ -153,7 +153,7 @@
 
         <!-- What it looks like. -->
         <StackPanel DockPanel.Dock="Right" Width="270" Margin="8,0,0,0">
-            <Border Background="#14181F" BorderBrush="#26FFFFFF" BorderThickness="1" CornerRadius="6">
+            <Border Background="{l:Ink #14181F}" BorderBrush="{l:Ink #26FFFFFF}" BorderThickness="1" CornerRadius="6">
                 <Canvas x:Name="Drawing" Width="268" Height="268" ClipToBounds="True" />
             </Border>
             <TextBlock x:Name="ScaleText" FontSize="11" Opacity="0.6" Margin="2,3,0,0" />
@@ -165,7 +165,7 @@
                 </StackPanel>
                 <StackPanel DockPanel.Dock="Left">
                     <TextBlock x:Name="NoseText" Theme="{StaticResource FieldName}" />
-                    <Border Background="#14181F" CornerRadius="6" Width="66" Height="66" HorizontalAlignment="Left">
+                    <Border Background="{l:Ink #14181F}" CornerRadius="6" Width="66" Height="66" HorizontalAlignment="Left">
                         <Canvas x:Name="NoseDrawing" Width="66" Height="66" ClipToBounds="True" />
                     </Border>
                 </StackPanel>
@@ -190,10 +190,10 @@
                 </ItemsControl.ItemTemplate>
             </ItemsControl>
             <!-- A shape of its own comes from a model. -->
-            <Border x:Name="ModelPanel" Background="#14FFFFFF" CornerRadius="6" Padding="10,8" Margin="0,2,8,8" IsVisible="False">
+            <Border x:Name="ModelPanel" Background="{l:Ink #14FFFFFF}" CornerRadius="6" Padding="10,8" Margin="0,2,8,8" IsVisible="False">
                 <StackPanel>
                     <TextBlock x:Name="ModelText" TextWrapping="Wrap" FontSize="12" Margin="0,0,0,8" />
-                    <TextBlock x:Name="ModelNotes" TextWrapping="Wrap" FontSize="12" Foreground="#FFC46B" Margin="0,0,0,8" />
+                    <TextBlock x:Name="ModelNotes" TextWrapping="Wrap" FontSize="12" Foreground="{l:Ink #FFC46B}" Margin="0,0,0,8" />
                     <WrapPanel x:Name="ModelButtons" Margin="0,0,0,-4">
                         <Button x:Name="ModelButton" Content="{l:T 'Load a model…'}" Click="Model_Click" Padding="10,3" Margin="0,0,8,4"
                                 ToolTip.Tip="{l:T 'A STEP or an STL file of the tool, with or without its holder. It may lie in any way: the axis is found from its round surfaces'}" />

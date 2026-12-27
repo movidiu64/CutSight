@@ -144,6 +144,7 @@ wire leaning with taper in the stock, comparison with an STL part, error / warni
 - ✅ Renumber / remove N, R ↔ IJK, shift of the origin, each with a preview, a check that the path stays the same, and undo.
 - ✅ Tidy spacing; mirror, rotate and scale in X and Y, refused when a variable, a cycle or a turned zero makes the
   result uncertain (a mirror also swaps climb and conventional milling).
+- ✅ Feeds and speeds by percent, for all tools or one; threads keep theirs.
 - ✅ G90 ↔ G91, mm ↔ inch, for milling programs without subprograms (G90 / G91) or variables.
 - · Reverse a contour.
 - · Extract one operation to a new document.
@@ -180,7 +181,7 @@ wire leaning with taper in the stock, comparison with an STL part, error / warni
 
 ## Later
 
-- One window for Windows and Linux, with Avalonia, in place of the WPF one: it is in `src/CutSight.Desktop` and is tried step by step; the releases keep the WPF window until the new one does everything and is found good. Before that change, its text beside the 3D view becomes an editor for CNC programs: colours for each control, several programs in tabs, find and replace. Notepad++ stays as a choice on Windows.
+- One window for Windows and Linux, with Avalonia, in place of the WPF one: it is in `src/CutSight.Desktop` and is tried step by step; the releases keep the WPF window until the new one does everything and is found good. It is dark, or white all over with Settings → Colours (the WPF window stays dark). Its text beside the 3D view is an editor for CNC programs: colours for each control, several programs in tabs, find and replace, the operations with their colours and folded, codes and `CUTSIGHT` comments that come up while one types, and what is wrong underlined with a button that puts it right. Notepad++ stays as a choice on Windows: the installer then asks for the plugin or for CutSight with its own editor (`/DNewWindow` makes that one, for the test builds). Not yet: own colours, two programs compared line by line, the open tabs kept for the next start, changes by AI programs in this editor.
 - Multi-axis milling (5-axis; 3+2 with the machine's own axes) with machine kinematics and a tri-dexel stock.
 - ✅ An installer with everything in it. Still to do: the listing in the Plugins Admin of Notepad++.
 - After everything else: CL data files from a CAM system (.ncl): tool types, diameters and lengths read from them, and the

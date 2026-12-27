@@ -11,17 +11,14 @@ public partial class ViewerControl
         {
             var menu = (MenuFlyout)button.Flyout!;
             menu.OverlayDismissEventPassThrough = true;
-            CloseOnly(button, () => menu.IsOpen);
+            BarMenu.CloseByButton(button, () => menu.IsOpen);
         }
         _compareMenu.OverlayDismissEventPassThrough = true;
-        CloseOnly(CompareButton, () => _compareMenu.IsOpen);
+        BarMenu.CloseByButton(CompareButton, () => _compareMenu.IsOpen);
         SettingsPopup.OverlayDismissEventPassThrough = true;
-        CloseOnly(SettingsButton, () => SettingsPopup.IsOpen);
+        BarMenu.CloseByButton(SettingsButton, () => SettingsPopup.IsOpen);
         DxfPopup.OverlayDismissEventPassThrough = true;
-        CloseOnly(FileMenuButton, () => DxfPopup.IsOpen);
-
-        // On its own button the click only closes; it would open it again at once.
-        static void CloseOnly(Control button, Func<bool> isOpen) => button.AddHandler(PointerPressedEvent, (_, press) => press.Handled |= isOpen(), RoutingStrategies.Tunnel);
+        BarMenu.CloseByButton(FileMenuButton, () => DxfPopup.IsOpen);
     }
 
     private bool CloseCard()

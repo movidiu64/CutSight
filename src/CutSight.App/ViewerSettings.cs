@@ -108,7 +108,15 @@ internal sealed class ViewerSettings
     public bool ShowText { get; set; } = true;
 
     /// <summary>The width of that text.</summary>
-    public double TextWidth { get; set; } = 380;
+    public double TextWidth { get; set; } = 460;
+
+    /// <summary>How the text of the program is shown: the size of its letters, long lines folded, spaces and line ends drawn.</summary>
+    public double TextSize { get; set; } = 13;
+    public bool TextWrap { get; set; }
+    public bool TextSigns { get; set; }
+
+    /// <summary>The new window is in light colours, the text of the program black on white; else dark.</summary>
+    public bool LightTheme { get; set; }
 
     /// <summary>The information panel is folded to the small pill.</summary>
     public bool InfoFolded { get; set; }
@@ -126,6 +134,9 @@ internal sealed class ViewerSettings
 
     /// <summary>In its own window: kept in front of all other windows.</summary>
     public bool AlwaysOnTop { get; set; }
+
+    /// <summary>The same for the new window while it has its own text beside the view: then it is where the work is done, not something beside it.</summary>
+    public bool TextOnTop { get; set; }
 
     /// <summary>The control chosen for a file (its full path, upper case) when it is not found from the program.</summary>
     public Dictionary<string, string>? ControlByFile { get; set; }

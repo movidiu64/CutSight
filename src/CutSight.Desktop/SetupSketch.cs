@@ -129,7 +129,7 @@ internal sealed class SetupSketch : Panel
         {
             Arrow(dc, AxisX, new(X(0), Y(0)), new(X(0) + 20, Y(0)));
             Arrow(dc, AxisY, new(X(0), Y(0)), new(X(0), Y(0) - 20));
-            dc.DrawEllipse(Brushes.White, null, new(X(0), Y(0)), 2.5, 2.5);
+            dc.DrawEllipse(PageParts.Brush("#FFFFFF"), null, new(X(0), Y(0)), 2.5, 2.5);
         }
         Across(dc, Of(fields.Hot == "x" || (round && fields.Hot == "d")), x, x + w, y + d + 11, y + d + 4);
         s.Put(fields.A, x + w / 2, y + d + 25);

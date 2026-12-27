@@ -1,5 +1,5 @@
 <UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:l="using:CutSight.Desktop"
-             x:Class="CutSight.Desktop.SetupCard" Foreground="#F2F2F2" FontSize="13">
+             x:Class="CutSight.Desktop.SetupCard" Foreground="{l:Ink #F2F2F2}" FontSize="13">
     <DockPanel>
         <DockPanel DockPanel.Dock="Bottom" Margin="0,12,0,0" LastChildFill="False">
                 <CheckBox x:Name="WriteCheck" Margin="0,0,0,0" VerticalAlignment="Center"
@@ -11,7 +11,7 @@
             <Button DockPanel.Dock="Right" Content="{l:T 'Apply'}" Classes="accent" Click="Apply_Click" Padding="14,3" IsDefault="True" />
             <Button DockPanel.Dock="Right" Content="{l:T 'Clear all'}" Click="Clear_Click" Margin="0,0,6,0" Padding="8,3" />
         </DockPanel>
-        <TextBlock x:Name="ErrorText" DockPanel.Dock="Bottom" Foreground="#FF6B6B" FontSize="12" TextWrapping="Wrap" Margin="0,8,0,0"
+        <TextBlock x:Name="ErrorText" DockPanel.Dock="Bottom" Foreground="{l:Ink #FF6B6B}" FontSize="12" TextWrapping="Wrap" Margin="0,8,0,0"
                    IsVisible="False" />
         <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
         <Grid Margin="0,0,14,0">

@@ -72,6 +72,7 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
     {
         _settings = settings;
         CutSight.Core.Languages.Language.Use(_settings.Language); // before the first text is read
+        Palette.Use(_settings.LightTheme);
         InitializeComponent();
         SetUpSettings();
         SetUpMachines();
@@ -106,11 +107,10 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
             }
         };
         Loaded += (_, _) => UpdateOnTopButton();
-        DragDrop.SetAllowDrop(this, true);
-        AddHandler(DragDrop.DragOverEvent, OnDragOver, RoutingStrategies.Tunnel);
-        AddHandler(DragDrop.DropEvent, OnDrop, RoutingStrategies.Tunnel);
+        TakeFilesOn(this);
         Keyboard.Watch(this);
         Body.SizeChanged += (_, _) => UpdateInfoSize();
+        Middle.SizeChanged += (_, _) => UpdateInfoSize();
         CommandBar.SizeChanged += (_, _) => UpdateInfoSize();
         InfoPanel.SizeChanged += (_, _) => UpdateInfoSize();
         _saveTimer.Tick += (_, _) =>
@@ -184,11 +184,14 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
         OpsPanel.Width = Math.Clamp(Body.Bounds.Width * 0.35 / scale, 180, 260);
 
         // The side panels go below the command bar where they would run into it.
-        CommandBar.MaxWidth = Math.Max(120, (Body.Bounds.Width - 20) / scale);
+        // In a window of its own it starts over the text, which lies to the left of the view.
+        CommandBar.MaxWidth = Math.Max(120, (Middle.Bounds.Width - 20) / scale);
         double barRight = BarPlace.Margin.Left + CommandBar.Bounds.Width * scale;
         double barBottom = BarPlace.Margin.Top + CommandBar.Bounds.Height * scale + 8;
         double leftTop = barBottom;
-        double rightTop = barRight > Body.Bounds.Width - InfoPanel.Width * scale - 20 ? barBottom : 10;
+        double rightTop = barRight > Middle.Bounds.Width - InfoPanel.Width * scale - 20 ? barBottom : 10;
+        if (_own is not null)
+            _own.Margin = new Thickness(10, barBottom, 0, 10);
         OpsPlace.Margin = new Thickness(10, leftTop, 10, 10);
         InfoPlace.Margin = InfoPill.Margin = new Thickness(10, rightTop, 10, 10);
         double room = Body.Bounds.Height - Math.Max(leftTop, rightTop) - 10;
@@ -218,6 +221,7 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
                 op.LastMove >= 0 && _toolpath.Moves[op.LastMove].Second is not null));
         }
         OperationsList.ItemsSource = rows;
+        ShowInText(rows);
         MarkOperations([.. AllMessages()]);
         TimeStrip.Show(rows.Select(r => (_timeline.SpanOf(r.Operation), (IBrush)r.Brush, r.Hidden)), TimeSlider);
         int hidden = rows.Count(r => r.Hidden);
@@ -268,7 +272,7 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
     /// <summary>Marks the lines of the current operation in the editor.</summary>
     private void PublishOperation()
     {
-        if (_editorRevision is not long revision || _parseCancel is not null)
+        if (_editorRevision is not long revision || _parseCancel is not null || OwnTextInUse) // the own text shows all of them
             return;
         var message = new OperationMessage(_path ?? "", -1, -1, 0, "", revision);
         if (_currentOperation >= 0 && OperationsList.SelectedItem is OperationRow row)
@@ -600,37 +604,51 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
 
     private void FoldOps_Click(object sender, RoutedEventArgs e) => ToggleOps();
 
-    // A file dragged onto the viewer opens like Open (the first one, if several).
-    private static string? DroppedFile(DragEventArgs e) =>
-        e.DataTransfer.TryGetFiles()?.FirstOrDefault()?.TryGetLocalPath() is string path && File.Exists(path) ? path : null;
+    /// <summary>
+    /// These events only bubble up. The text has handlers of its own for them, for words that are dragged, and says no to files: so
+    /// handled events are looked at too.
+    /// </summary>
+    private void TakeFilesOn(Control control)
+    {
+        DragDrop.SetAllowDrop(control, true);
+        control.AddHandler(DragDrop.DragOverEvent, OnDragOver, RoutingStrategies.Bubble, handledEventsToo: true);
+        control.AddHandler(DragDrop.DropEvent, OnDrop, RoutingStrategies.Bubble, handledEventsToo: true);
+    }
+
+    // Files dragged onto the window open like Open: each in its tab, or without the text the first one.
+    private static List<string> DroppedFiles(DragEventArgs e) =>
+        [.. (e.DataTransfer.TryGetFiles() ?? []).Select(f => f.TryGetLocalPath()).OfType<string>().Where(File.Exists)];
 
     private static void OnDragOver(object? sender, DragEventArgs e)
     {
-        e.DragEffects = DroppedFile(e) is not null ? DragDropEffects.Copy : DragDropEffects.None;
+        if (DroppedFiles(e).Count > 0)
+            e.DragEffects = DragDropEffects.Copy;
+        else if (!e.Handled)
+            e.DragEffects = DragDropEffects.None;
         e.Handled = true;
     }
 
     private void OnDrop(object? sender, DragEventArgs e)
     {
-        if (DroppedFile(e) is not string path)
+        var files = DroppedFiles(e);
+        if (files.Count == 0)
             return;
         e.Handled = true;
-        if (ModelFile.IsModel(path))
-        {
+        var programs = files.Where(f => !ModelFile.IsModel(f)).ToList();
+        if (programs.Count == 0)
             Dialogs.Show(this, T("A model is a part, stock or fixture: load it with Compare, or in Setup."));
-            return;
-        }
-        OpenFile(path);
+        foreach (string path in OwnTextInUse ? programs : programs.Take(1))
+            OpenFile(path);
     }
 
     /// <summary>Always in front of other windows; only in a window of its own (not docked in Notepad++).</summary>
-    public bool AlwaysOnTop => _settings.AlwaysOnTop;
+    public bool AlwaysOnTop => ShowsText ? _settings.TextOnTop : _settings.AlwaysOnTop;
 
     private void UpdateOnTopButton()
     {
         bool own = TopLevel.GetTopLevel(this) is MainWindow;
         OnTopToggle.IsVisible = own;
-        OnTopToggle.IsChecked = own && _settings.AlwaysOnTop;
+        OnTopToggle.IsChecked = own && AlwaysOnTop;
     }
 
     private void OnTop_Click(object sender, RoutedEventArgs e) => SetOnTop(OnTopToggle.IsChecked == true);
@@ -641,7 +659,10 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
             return;
         window.Topmost = on;
         OnTopToggle.IsChecked = on;
-        _settings.AlwaysOnTop = on;
+        if (ShowsText)
+            _settings.TextOnTop = on;
+        else
+            _settings.AlwaysOnTop = on;
         _settings.Save();
     }
 
@@ -967,10 +988,8 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
     /// Opens a program (Open, or a file dropped on the viewer): shown here at once, and opened in
     /// Notepad++ too when it is connected, so the code is there to read and edit.
     /// </summary>
-    private async void OpenFile(string path)
+    private void OpenFile(string path)
     {
-        if (!await MayLeaveText())
-            return;
         try
         {
             OpenProgram(path);
@@ -1238,6 +1257,11 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
         PublishOperation();
         if (_editorRevision is not long revision || !HasEditor || _parseCancel is not null)
             return;
+        if (OwnTextInUse)
+        {
+            _own!.Take([.. messages.Where(d => d.Line >= 0 && d.Severity != DiagnosticSeverity.Info)]);
+            return;
+        }
         var items = messages.Where(d => d.Line >= 0 && d.Severity != DiagnosticSeverity.Info)
             .Select(d => new EditorDiagnostic(d.Line, d.Severity == DiagnosticSeverity.Error ? "error" : "warning", d.Text.Local))
             .ToArray();
@@ -1714,8 +1738,8 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
         TimeTipText.Text = $"{row.Title}\n{row.Detail} · {row.Time}\n" + T($"Here: {ToolpathTimeline.FormatDuration(TimeSpan.FromSeconds(Math.Min(seconds, 1e9)))}, line {line}");
         // Over the bar and in the middle of the mouse, but inside the view.
         TimeTip.Measure(Size.Infinity);
-        double x = e.GetPosition(Body).X - TimeTip.DesiredSize.Width / 2;
-        TimeTip.Margin = new Thickness(Math.Clamp(x, 4, Math.Max(4, Body.Bounds.Width - TimeTip.DesiredSize.Width - 4)), 0, 0, 4);
+        double x = e.GetPosition(Middle).X - TimeTip.DesiredSize.Width / 2;
+        TimeTip.Margin = new Thickness(Math.Clamp(x, 4, Math.Max(4, Middle.Bounds.Width - TimeTip.DesiredSize.Width - 4)), 0, 0, 4);
         TimeTip.IsVisible = true;
     }
 
@@ -2002,7 +2026,7 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
 
     private void OnKeyDown(object? sender, KeyEventArgs e)
     {
-        if (e.Source is TextBox)
+        if (e.Source is TextBox || _own is { IsKeyboardFocusWithin: true }) // those of the text are asked for by the window (TextKey)
             return;
         if (e.Key == Key.O && e.KeyModifiers == KeyModifiers.Control)
         {
@@ -2037,7 +2061,7 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
             case Key.I: ToggleInfo(); break;
             case Key.F8: NextError(); break;
             case Key.F1: ToggleHelp(); break;
-            case Key.T when Keyboard.Modifiers == KeyModifiers.None: SetOnTop(!_settings.AlwaysOnTop); break;
+            case Key.T when Keyboard.Modifiers == KeyModifiers.None: SetOnTop(!AlwaysOnTop); break;
             case Key.M:
                 StockCheck.IsChecked = StockCheck.IsChecked != true;
                 StockCheck_Click(this, e);
@@ -2083,7 +2107,7 @@ internal sealed class OperationRow : INotifyPropertyChanged
         string sizeFormat = inch ? "0.####" : "0.###";
         string unit = inch ? "\"" : "";
         Operation = operation;
-        Brush = PageParts.Brush(colour);
+        Brush = Palette.Brush(colour);
         Hidden = hidden;
 
         string number = $"T{operation.Tool}";
@@ -2127,7 +2151,7 @@ internal sealed class OperationRow : INotifyPropertyChanged
 
     public Operation Operation { get; }
 
-    public IImmutableSolidColorBrush Brush { get; }
+    public ISolidColorBrush Brush { get; }
 
     public bool Hidden { get; }
 

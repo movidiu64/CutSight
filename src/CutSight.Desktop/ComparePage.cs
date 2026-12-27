@@ -51,7 +51,7 @@ internal sealed class ComparePage : SidePage
 
     private static DockPanel Share(string colour, TextBlock text)
     {
-        var square = new Rectangle { Width = 10, Height = 10, Fill = PageParts.Brush(colour), Margin = new Thickness(0, 4, 8, 0), VerticalAlignment = VerticalAlignment.Top };
+        var square = new Rectangle { Width = 10, Height = 10, Fill = PageParts.Fixed(colour), Margin = new Thickness(0, 4, 8, 0), VerticalAlignment = VerticalAlignment.Top };
         return new DockPanel { Margin = new Thickness(0, 0, 0, 3), Children = { square, text } };
     }
 

@@ -114,7 +114,7 @@ public partial class ViewerControl
     private async Task InstallUpdate(Release release)
     {
         var installer = new UpdateInstaller(AppContext.BaseDirectory);
-        if ((installer.BySetup ? UpdateFeed.SetupOf(release) : UpdateFeed.PackageFor(release, installer.SelfContained)) is not { } file)
+        if ((installer.BySetup ? UpdateFeed.SetupOf(release, newWindow: true) : UpdateFeed.PackageFor(release, installer.SelfContained)) is not { } file)
         {
             Fail("This version has no file for this installation.");
             ShowUpdate();

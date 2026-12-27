@@ -1,0 +1,333 @@
+<UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:local="using:CutSight.Desktop" xmlns:l="using:CutSight.Desktop"
+             xmlns:edit="using:AvaloniaEdit" xmlns:core="using:CutSight.Core.Editing" x:Class="CutSight.Desktop.ProgramText" FontSize="12">
+    <UserControl.Resources>
+        <ResourceDictionary>
+            <!-- The colours round the text: those of CutSight, and light ones in the white theme. -->
+            <ResourceDictionary.ThemeDictionaries>
+                <ResourceDictionary x:Key="Dark">
+                    <SolidColorBrush x:Key="CodeHead" Color="#12151B" />
+                    <SolidColorBrush x:Key="CodeBar" Color="#1E222A" />
+                    <SolidColorBrush x:Key="CodeSearch" Color="#20262F" />
+                    <SolidColorBrush x:Key="CodeRows" Color="#1B1F27" />
+                    <SolidColorBrush x:Key="CodeEdge" Color="#1AFFFFFF" />
+                    <SolidColorBrush x:Key="CodeInk" Color="#F2F2F2" />
+                    <SolidColorBrush x:Key="CodeSoft" Color="#9AA4B3" />
+                    <SolidColorBrush x:Key="CodeIcon" Color="#C9D2DE" />
+                    <SolidColorBrush x:Key="CodeHover" Color="#1AFFFFFF" />
+                    <SolidColorBrush x:Key="CodePress" Color="#0DFFFFFF" />
+                    <SolidColorBrush x:Key="CodeOn" Color="#2E4FC3F7" />
+                    <SolidColorBrush x:Key="CodeOnEdge" Color="#664FC3F7" />
+                    <SolidColorBrush x:Key="CodeAction" Color="#17FFFFFF" />
+                    <SolidColorBrush x:Key="CodeActionEdge" Color="#3DFFFFFF" />
+                    <SolidColorBrush x:Key="CodeTabBehind" Color="#181C23" />
+                    <SolidColorBrush x:Key="CodeTabInk" Color="#AEB7C4" />
+                    <SolidColorBrush x:Key="CodeTabEdge" Color="#4FC3F7" />
+                    <SolidColorBrush x:Key="CodeCard" Color="#232933" />
+                    <SolidColorBrush x:Key="CodeCardEdge" Color="#3DFFFFFF" />
+                    <SolidColorBrush x:Key="CodeCardText" Color="#C6CEDA" />
+                    <SolidColorBrush x:Key="CodeCardCode" Color="#8CC4FF" />
+                    <SolidColorBrush x:Key="CodeCardError" Color="#FF9A94" />
+                    <SolidColorBrush x:Key="CodeCardWarning" Color="#FFD27D" />
+                </ResourceDictionary>
+                <ResourceDictionary x:Key="Light">
+                    <SolidColorBrush x:Key="CodeHead" Color="#D5D9DF" />
+                    <SolidColorBrush x:Key="CodeBar" Color="#F5F6F8" />
+                    <SolidColorBrush x:Key="CodeSearch" Color="#ECEFF3" />
+                    <SolidColorBrush x:Key="CodeRows" Color="#FAFBFC" />
+                    <SolidColorBrush x:Key="CodeEdge" Color="#26000000" />
+                    <SolidColorBrush x:Key="CodeInk" Color="#1B1F26" />
+                    <SolidColorBrush x:Key="CodeSoft" Color="#5A6472" />
+                    <SolidColorBrush x:Key="CodeIcon" Color="#3B4654" />
+                    <SolidColorBrush x:Key="CodeHover" Color="#14000000" />
+                    <SolidColorBrush x:Key="CodePress" Color="#24000000" />
+                    <SolidColorBrush x:Key="CodeOn" Color="#330078D4" />
+                    <SolidColorBrush x:Key="CodeOnEdge" Color="#660078D4" />
+                    <SolidColorBrush x:Key="CodeAction" Color="#FFFFFF" />
+                    <SolidColorBrush x:Key="CodeActionEdge" Color="#40000000" />
+                    <SolidColorBrush x:Key="CodeTabBehind" Color="#E3E6EB" />
+                    <SolidColorBrush x:Key="CodeTabInk" Color="#4A5462" />
+                    <SolidColorBrush x:Key="CodeTabEdge" Color="#0078D4" />
+                    <SolidColorBrush x:Key="CodeCard" Color="#FFFFFF" />
+                    <SolidColorBrush x:Key="CodeCardEdge" Color="#40000000" />
+                    <SolidColorBrush x:Key="CodeCardText" Color="#3B4654" />
+                    <SolidColorBrush x:Key="CodeCardCode" Color="#0B5CAD" />
+                    <SolidColorBrush x:Key="CodeCardError" Color="#B3261E" />
+                    <SolidColorBrush x:Key="CodeCardWarning" Color="#8A5A00" />
+                </ResourceDictionary>
+            </ResourceDictionary.ThemeDictionaries>
+        <!-- A small button of the bar over the text: an outline on a 16 × 16 field. -->
+        <ControlTheme x:Key="CodeButton" TargetType="Button">
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Focusable" Value="False" />
+            <Setter Property="Width" Value="28" />
+            <Setter Property="Height" Value="26" />
+            <Setter Property="Foreground" Value="{DynamicResource CodeIcon}" />
+            <Setter Property="Template">
+                <ControlTemplate TargetType="Button">
+                    <Border x:Name="Bg" CornerRadius="5" Background="Transparent" BorderThickness="1" BorderBrush="Transparent">
+                        <Panel HorizontalAlignment="Center" VerticalAlignment="Center">
+                            <Path Width="16" Height="16" Data="{TemplateBinding local:BarMenu.Icon}" Stroke="{TemplateBinding Foreground}" StrokeThickness="1.2"
+                                  StrokeJoin="Round" StrokeLineCap="Round" />
+                            <ContentPresenter x:Name="PART_ContentPresenter" Content="{TemplateBinding Content}" VerticalAlignment="Center" />
+                        </Panel>
+                    </Border>
+                </ControlTemplate>
+            </Setter>
+            <Style Selector="^:pointerover /template/ Border#Bg">
+                <Setter Property="Background" Value="{DynamicResource CodeHover}" />
+            </Style>
+            <Style Selector="^:pressed /template/ Border#Bg">
+                <Setter Property="Background" Value="{DynamicResource CodePress}" />
+            </Style>
+            <Style Selector="^.on /template/ Border#Bg">
+                <Setter Property="Background" Value="{DynamicResource CodeOn}" />
+                <Setter Property="BorderBrush" Value="{DynamicResource CodeOnEdge}" />
+            </Style>
+            <Style Selector="^:disabled">
+                <Setter Property="Opacity" Value="0.35" />
+            </Style>
+        </ControlTheme>
+        <!-- The same with a name instead of an outline. -->
+        <ControlTheme x:Key="CodeText" TargetType="Button" BasedOn="{StaticResource CodeButton}">
+            <Setter Property="Width" Value="NaN" />
+            <Setter Property="Padding" Value="8,0" />
+            <Setter Property="Template">
+                <ControlTemplate TargetType="Button">
+                    <Border x:Name="Bg" CornerRadius="5" Background="Transparent" Padding="{TemplateBinding Padding}" BorderThickness="1" BorderBrush="Transparent">
+                        <ContentPresenter x:Name="PART_ContentPresenter" Content="{TemplateBinding Content}" VerticalAlignment="Center" HorizontalAlignment="Center" />
+                    </Border>
+                </ControlTemplate>
+            </Setter>
+        </ControlTheme>
+        <!-- A button with a frame, as on the pages of CutSight. -->
+        <ControlTheme x:Key="CodeFramed" TargetType="Button" BasedOn="{StaticResource CodeText}">
+            <Setter Property="Height" Value="28" />
+            <Setter Property="Foreground" Value="{DynamicResource CodeInk}" />
+            <Setter Property="Template">
+                <ControlTemplate TargetType="Button">
+                    <Border x:Name="Bg" CornerRadius="5" Background="{DynamicResource CodeAction}" BorderBrush="{DynamicResource CodeActionEdge}" Padding="{TemplateBinding Padding}" BorderThickness="1">
+                        <ContentPresenter x:Name="PART_ContentPresenter" Content="{TemplateBinding Content}" VerticalAlignment="Center" HorizontalAlignment="Center" />
+                    </Border>
+                </ControlTemplate>
+            </Setter>
+        </ControlTheme>
+        <ControlTheme x:Key="CodeLine" TargetType="Rectangle">
+            <Setter Property="Width" Value="1" />
+            <Setter Property="Height" Value="18" />
+            <Setter Property="Fill" Value="{DynamicResource CodeEdge}" />
+            <Setter Property="Margin" Value="4,0" />
+        </ControlTheme>
+        <ControlTheme x:Key="CodeStatus" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="11.5" />
+            <Setter Property="Foreground" Value="{DynamicResource CodeSoft}" />
+            <Setter Property="Margin" Value="8,3" />
+        </ControlTheme>
+        </ResourceDictionary>
+    </UserControl.Resources>
+
+    <!-- A card, as the panels over the 3D view. The inner one cuts off what is in the corners. -->
+    <Border CornerRadius="8" BorderBrush="{l:Ink #40FFFFFF}" BorderThickness="1">
+        <Border CornerRadius="7" ClipToBounds="True">
+        <DockPanel TextElement.Foreground="{DynamicResource CodeInk}" Background="{DynamicResource CodeBar}">
+            <LayoutTransformControl DockPanel.Dock="Top" LayoutTransform="{DynamicResource InterfaceScale}">
+                <StackPanel>
+                    <!-- The programs that are open. -->
+                    <DockPanel Background="{DynamicResource CodeHead}" Height="33">
+                        <Button x:Name="NewTabButton" DockPanel.Dock="Right" Theme="{StaticResource CodeButton}" local:BarMenu.Icon="{StaticResource IconPlus}" Margin="2,3,6,0"
+                                ToolTip.Tip="{l:T 'New program (Ctrl+N)'}" Click="New_Click" />
+                        <ScrollViewer x:Name="TabScroll" HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Disabled">
+                            <StackPanel x:Name="Heads" Orientation="Horizontal" Margin="4,4,0,0" Spacing="2" />
+                        </ScrollViewer>
+                    </DockPanel>
+                    <Border Background="{DynamicResource CodeBar}" BorderBrush="{DynamicResource CodeEdge}" BorderThickness="0,0,0,1" Padding="5,3">
+                        <WrapPanel>
+                            <Button Theme="{StaticResource CodeButton}" local:BarMenu.Icon="{StaticResource IconNew}" ToolTip.Tip="{l:T 'New program (Ctrl+N)'}" Click="New_Click" />
+                            <Button Theme="{StaticResource CodeButton}" local:BarMenu.Icon="{StaticResource IconOpen}" ToolTip.Tip="{l:T 'Open… (Ctrl+O)'}" Click="Open_Click" />
+                            <Button x:Name="SaveButton" Theme="{StaticResource CodeButton}" local:BarMenu.Icon="{StaticResource IconSave}" ToolTip.Tip="{l:T 'Save (Ctrl+S)'}" Click="Save_Click" />
+                            <Button x:Name="SaveAllButton" Theme="{StaticResource CodeButton}" local:BarMenu.Icon="{StaticResource IconSaveAll}" ToolTip.Tip="{l:T 'Save all (Ctrl+Shift+S)'}" Click="SaveAll_Click" />
+                            <Rectangle Theme="{StaticResource CodeLine}" />
+                            <Button x:Name="UndoButton" Theme="{StaticResource CodeButton}" local:BarMenu.Icon="{StaticResource IconUndo}" ToolTip.Tip="{l:T 'Undo (Ctrl+Z)'}" Click="Undo_Click" />
+                            <Button x:Name="RedoButton" Theme="{StaticResource CodeButton}" local:BarMenu.Icon="{StaticResource IconRedo}" ToolTip.Tip="{l:T 'Redo (Ctrl+Y)'}" Click="Redo_Click" />
+                            <Rectangle Theme="{StaticResource CodeLine}" />
+                            <Button Theme="{StaticResource CodeButton}" local:BarMenu.Icon="{StaticResource IconFind}" ToolTip.Tip="{l:T 'Find (Ctrl+F)'}" Click="Find_Click" />
+                            <Button Theme="{StaticResource CodeButton}" local:BarMenu.Icon="{StaticResource IconReplace}" ToolTip.Tip="{l:T 'Replace (Ctrl+H)'}" Click="Replace_Click" />
+                            <Button Theme="{StaticResource CodeButton}" local:BarMenu.Icon="{StaticResource IconGoTo}" ToolTip.Tip="{l:T 'Go to a line or an operation (Ctrl+G)'}" Click="GoTo_Click" />
+                            <Rectangle Theme="{StaticResource CodeLine}" />
+                            <Button Theme="{StaticResource CodeButton}" local:BarMenu.Icon="{StaticResource IconLarger}" ToolTip.Tip="{l:T 'Larger letters (Ctrl and the wheel)'}" Click="Larger_Click" />
+                            <Button Theme="{StaticResource CodeButton}" local:BarMenu.Icon="{StaticResource IconSmaller}" ToolTip.Tip="{l:T 'Smaller letters (Ctrl and the wheel)'}" Click="Smaller_Click" />
+                            <Button x:Name="WrapButton" Theme="{StaticResource CodeButton}" local:BarMenu.Icon="{StaticResource IconWrap}" ToolTip.Tip="{l:T 'Long lines go on below'}" Click="Wrap_Click" />
+                            <Button x:Name="SignsButton" Theme="{StaticResource CodeButton}" local:BarMenu.Icon="{StaticResource IconSigns}" ToolTip.Tip="{l:T 'Show spaces, tabs and line ends'}" Click="Signs_Click" />
+                            <Button x:Name="ProgramButton" Theme="{StaticResource CodeText}">
+                                <Button.Flyout>
+                                    <MenuFlyout Placement="BottomEdgeAlignedLeft" FlyoutPresenterTheme="{StaticResource BarMenuStyle}">
+                                        <MenuItem Theme="{StaticResource BarMenuHeader}" Header="{l:T 'The whole program'}" />
+                                        <MenuItem Theme="{StaticResource BarMenuItem}" Header="{l:T 'Number the lines…'}" local:BarMenu.Icon="{StaticResource IconNumber}" Tag="Number" Click="Tool_Click" />
+                                        <MenuItem Theme="{StaticResource BarMenuItem}" Header="{l:T 'Remove the numbers'}" local:BarMenu.Icon="{StaticResource IconUnnumber}" Tag="RemoveNumbers" Click="Tool_Click" />
+                                        <MenuItem Theme="{StaticResource BarMenuItem}" Header="{l:T 'Tidy the spaces…'}" local:BarMenu.Icon="{StaticResource IconSpaces}" Tag="Spaces" Click="Tool_Click" />
+                                        <MenuItem Theme="{StaticResource BarMenuItem}" Header="{l:T 'Feeds and speeds by percent…'}" local:BarMenu.Icon="{StaticResource IconFeed}"
+                                                  local:BarMenu.Detail="{l:T 'For one tool or for all'}" Tag="Percent" Click="Tool_Click" />
+                                        <MenuItem Theme="{StaticResource BarMenuItem}" Header="{l:T 'Write a CUTSIGHT comment…'}" local:BarMenu.Icon="{StaticResource IconComment}"
+                                                  local:BarMenu.Detail="{l:T 'Stock, clamping, tools and more, from a list'}" Click="Setting_Click" />
+                                        <Separator Theme="{StaticResource BarMenuSeparator}" />
+                                        <MenuItem Theme="{StaticResource BarMenuHeader}" Header="{l:T 'The lines chosen'}" />
+                                        <MenuItem Theme="{StaticResource BarMenuItem}" Header="{l:T 'Into comments, or back'}" local:BarMenu.Icon="{StaticResource IconComment}"
+                                                  local:BarMenu.Detail="{l:T 'The control passes over them'}" local:BarMenu.Keys="Ctrl+Q" Click="Comment_Click" />
+                                        <MenuItem Theme="{StaticResource BarMenuItem}" Header="{l:T 'Write twice'}" local:BarMenu.Icon="{StaticResource IconTemplate}" local:BarMenu.Keys="Ctrl+D" Click="Duplicate_Click" />
+                                        <MenuItem Theme="{StaticResource BarMenuItem}" Header="{l:T 'Upper case'}" local:BarMenu.Icon="{StaticResource IconUpper}" local:BarMenu.Keys="Ctrl+Shift+U" Click="Upper_Click" />
+                                        <Separator Theme="{StaticResource BarMenuSeparator}" />
+                                        <MenuItem Theme="{StaticResource BarMenuItem}" Header="{l:T 'Fold all the tools'}" local:BarMenu.Icon="{StaticResource IconFold}" local:BarMenu.Keys="Alt+0" Click="FoldAll_Click" />
+                                        <MenuItem Theme="{StaticResource BarMenuItem}" Header="{l:T 'Unfold all'}" local:BarMenu.Icon="{StaticResource IconUnfold}" local:BarMenu.Keys="Alt+Shift+0" Click="UnfoldAll_Click" />
+                                        <MenuItem Theme="{StaticResource BarMenuItem}" Header="{l:T 'Bookmarks'}" local:BarMenu.Icon="{StaticResource IconBookmark}" local:BarMenu.Keys="Ctrl+F2 · F2" Click="Bookmarks_Click" />
+                                        <MenuItem Theme="{StaticResource BarMenuItem}" Header="{l:T 'Next error'}" local:BarMenu.Icon="{StaticResource IconAlert}" local:BarMenu.Keys="F8" Click="NextProblem_Click" />
+                                    </MenuFlyout>
+                                </Button.Flyout>
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Text="{l:T 'Program'}" VerticalAlignment="Center" />
+                                    <TextBlock Theme="{StaticResource BarArrow}" Foreground="{DynamicResource CodeIcon}" />
+                                </StackPanel>
+                            </Button>
+                            <Button x:Name="ColoursButton" Theme="{StaticResource CodeText}">
+                                <Button.Flyout>
+                                    <MenuFlyout Placement="BottomEdgeAlignedLeft" FlyoutPresenterTheme="{StaticResource BarMenuStyle}">
+                                        <MenuItem x:Name="DarkItem" Theme="{StaticResource BarMenuItem}" Header="{l:T 'Dark'}" local:BarMenu.Icon="{StaticResource IconProgram}"
+                                                  local:BarMenu.Detail="{l:T 'The colours of CutSight'}" ToggleType="CheckBox" Click="Dark_Click" />
+                                        <MenuItem x:Name="WhiteItem" Theme="{StaticResource BarMenuItem}" Header="{l:T 'White'}" local:BarMenu.Icon="{StaticResource IconProgram}"
+                                                  local:BarMenu.Detail="{l:T 'The colours of Notepad++'}" ToggleType="CheckBox" Click="White_Click" />
+                                    </MenuFlyout>
+                                </Button.Flyout>
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Text="{l:T 'Colours'}" VerticalAlignment="Center" />
+                                    <TextBlock Theme="{StaticResource BarArrow}" Foreground="{DynamicResource CodeIcon}" />
+                                </StackPanel>
+                            </Button>
+                        </WrapPanel>
+                    </Border>
+                    <!-- Find and replace. -->
+                    <Border x:Name="FindBar" IsVisible="False" Background="{DynamicResource CodeSearch}" BorderBrush="{DynamicResource CodeEdge}" BorderThickness="0,0,0,1" Padding="7,5">
+                        <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto,Auto">
+                            <TextBox x:Name="FindBox" VerticalContentAlignment="Center" l:Fields.Typed="Find_Typed" PlaceholderText="{l:T 'Find'}" FontFamily="{StaticResource Mono}" MinWidth="80" />
+                            <StackPanel Grid.Column="1" Orientation="Horizontal" Margin="4,0,0,0">
+                                <TextBlock x:Name="FindCount" MinWidth="58" TextAlignment="Right" VerticalAlignment="Center" Margin="0,0,5,0" Foreground="{DynamicResource CodeSoft}" />
+                                <Button Theme="{StaticResource CodeButton}" local:BarMenu.Icon="{StaticResource IconUp}" ToolTip.Tip="{l:T 'The one before (Shift+F3)'}" Click="FindBefore_Click" />
+                                <Button Theme="{StaticResource CodeButton}" local:BarMenu.Icon="{StaticResource IconDown}" ToolTip.Tip="{l:T 'The next one (F3)'}" Click="FindNext_Click" />
+                                <Button Theme="{StaticResource CodeButton}" local:BarMenu.Icon="{StaticResource IconClose}" ToolTip.Tip="{l:T 'Close (Esc)'}" Click="FindClose_Click" />
+                            </StackPanel>
+                            <WrapPanel Grid.Row="1" Grid.ColumnSpan="2" Margin="0,4,0,0">
+                                <Button x:Name="CaseButton" Theme="{StaticResource CodeText}" Content="Aa" ToolTip.Tip="{l:T 'Capitals as they are written'}" Click="FindOption_Click" />
+                                <Button x:Name="WordButton" Theme="{StaticResource CodeText}" Content="[ab]" ToolTip.Tip="{l:T 'Whole words only: G1, not G10'}" Click="FindOption_Click" />
+                                <Button x:Name="RegexButton" Theme="{StaticResource CodeText}" Content=".*" ToolTip.Tip="{l:T 'A regular expression: F[0-9]+ finds every feed; $1 in the new text is what the first ( ) found'}" Click="FindOption_Click" />
+                                <Button x:Name="InsideButton" Theme="{StaticResource CodeText}" Content="{l:T 'In the lines chosen'}" Click="FindOption_Click" />
+                                <Button Theme="{StaticResource CodeText}" Content="{l:T 'List all'}" ToolTip.Tip="{l:T 'All the lines, in a list under the text'}" Click="FindAll_Click" />
+                            </WrapPanel>
+                            <Grid x:Name="ReplaceRow" Grid.Row="2" Grid.ColumnSpan="2" ColumnDefinitions="*,Auto,Auto" Margin="0,5,0,0">
+                                <TextBox x:Name="ReplaceBox" VerticalContentAlignment="Center" PlaceholderText="{l:T 'Replace with'}" FontFamily="{StaticResource Mono}" MinWidth="80" />
+                                <Button Grid.Column="1" Theme="{StaticResource CodeFramed}" Content="{l:T 'Replace'}" Margin="6,0,0,0" Click="ReplaceOne_Click" />
+                                <Button Grid.Column="2" Theme="{StaticResource CodeFramed}" Content="{l:T 'Replace all'}" Margin="5,0,0,0" Click="ReplaceAll_Click" />
+                            </Grid>
+                        </Grid>
+                    </Border>
+                    <!-- Go to a line or an operation. -->
+                    <Border x:Name="GoBar" IsVisible="False" Background="{DynamicResource CodeSearch}" BorderBrush="{DynamicResource CodeEdge}" BorderThickness="0,0,0,1" Padding="7,5">
+                        <StackPanel>
+                            <DockPanel>
+                                <Button DockPanel.Dock="Right" Theme="{StaticResource CodeButton}" local:BarMenu.Icon="{StaticResource IconClose}" ToolTip.Tip="{l:T 'Close (Esc)'}" Click="GoClose_Click" />
+                                <TextBox x:Name="GoBox" VerticalContentAlignment="Center" l:Fields.Typed="Go_Typed" PlaceholderText="{l:T 'Line, N120 or T3'}" FontFamily="{StaticResource Mono}" Margin="0,0,4,0" />
+                            </DockPanel>
+                            <ScrollViewer MaxHeight="168" Margin="0,4,0,0">
+                                <StackPanel x:Name="GoList" />
+                            </ScrollViewer>
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+            </LayoutTransformControl>
+
+            <LayoutTransformControl DockPanel.Dock="Bottom" LayoutTransform="{DynamicResource InterfaceScale}">
+                <StackPanel>
+                    <!-- What was searched, and the bookmarks. The messages have their place in the panel of CutSight. -->
+                    <Border x:Name="ListPanel" IsVisible="False" Background="{DynamicResource CodeRows}" BorderBrush="{DynamicResource CodeEdge}" BorderThickness="0,1,0,0">
+                        <DockPanel Height="150">
+                            <DockPanel DockPanel.Dock="Top" Margin="4,2">
+                                <Button DockPanel.Dock="Right" Theme="{StaticResource CodeButton}" local:BarMenu.Icon="{StaticResource IconClose}" ToolTip.Tip="{l:T 'Close'}" Click="ListClose_Click" />
+                                <StackPanel Orientation="Horizontal">
+                                    <Button x:Name="FoundTab" Theme="{StaticResource CodeText}" Click="FoundTab_Click" />
+                                    <Button x:Name="BookmarksTab" Theme="{StaticResource CodeText}" Click="BookmarksTab_Click" />
+                                </StackPanel>
+                            </DockPanel>
+                            <ListBox x:Name="LineList" Background="Transparent" Focusable="False" SelectionChanged="LineList_SelectionChanged">
+                                <ListBox.ItemsPanel>
+                                    <ItemsPanelTemplate>
+                                        <VirtualizingStackPanel />
+                                    </ItemsPanelTemplate>
+                                </ListBox.ItemsPanel>
+                                <ListBox.Styles>
+                                    <Style Selector="ListBoxItem">
+                                        <Setter Property="Padding" Value="8,2" />
+                                        <Setter Property="Focusable" Value="False" />
+                                    </Style>
+                                </ListBox.Styles>
+                                <ListBox.ItemTemplate>
+                                    <DataTemplate x:DataType="local:CodeListRow">
+                                        <DockPanel>
+                                            <TextBlock Text="{Binding Number}" Width="46" Foreground="{DynamicResource CodeSoft}" FontSize="11" VerticalAlignment="Center" />
+                                            <TextBlock Text="{Binding Text}" FontFamily="{StaticResource Mono}" TextTrimming="CharacterEllipsis" />
+                                        </DockPanel>
+                                    </DataTemplate>
+                                </ListBox.ItemTemplate>
+                            </ListBox>
+                        </DockPanel>
+                    </Border>
+                    <Border Background="{DynamicResource CodeHead}" BorderBrush="{DynamicResource CodeEdge}" BorderThickness="0,1,0,0">
+                        <DockPanel>
+                            <TextBlock x:Name="ModeStatus" DockPanel.Dock="Right" Theme="{StaticResource CodeStatus}" ToolTip.Tip="{l:T 'Insert: what is typed goes between the letters (INS) or over them (OVR)'}" />
+                            <TextBlock x:Name="EndStatus" DockPanel.Dock="Right" Theme="{StaticResource CodeStatus}" ToolTip.Tip="{l:T 'How the lines of the file end; it is saved as it was'}" />
+                            <TextBlock x:Name="EncodingStatus" DockPanel.Dock="Right" Theme="{StaticResource CodeStatus}" ToolTip.Tip="{l:T 'The encoding of the file; it is saved as it was'}" />
+                            <TextBlock x:Name="ControlStatus" DockPanel.Dock="Right" Theme="{StaticResource CodeStatus}" ToolTip.Tip="{l:T 'The control the program is read for: the colours, the list and the explanations of the codes are its own'}" />
+                            <TextBlock x:Name="PlaceStatus" Theme="{StaticResource CodeStatus}" TextTrimming="CharacterEllipsis" Cursor="Hand" ToolTip.Tip="{l:T 'Go to a line or an operation (Ctrl+G)'}" />
+                        </DockPanel>
+                    </Border>
+                </StackPanel>
+            </LayoutTransformControl>
+
+            <Grid ColumnDefinitions="*,Auto">
+                <edit:TextEditor x:Name="Editor" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto" FontFamily="Cascadia Mono, Consolas, DejaVu Sans Mono, Liberation Mono, monospace" />
+                <local:CodeStrip x:Name="Strip" Grid.Column="1" />
+                <Popup x:Name="CodesPopup" PlacementTarget="{Binding #Editor}" Placement="AnchorAndGravity" PlacementConstraintAdjustment="SlideX,FlipY" PlacementAnchor="BottomLeft" PlacementGravity="BottomRight" WindowManagerAddShadowHint="False">
+                    <LayoutTransformControl LayoutTransform="{DynamicResource InterfaceScale}">
+                        <Border TextElement.Foreground="{DynamicResource CodeInk}" Background="{DynamicResource CodeCard}" BorderBrush="{DynamicResource CodeCardEdge}" BorderThickness="1" CornerRadius="7" Padding="3" MinWidth="220" MaxWidth="470">
+                            <StackPanel>
+                                <ListBox x:Name="CodesList" Background="Transparent" MaxHeight="216" Focusable="False" Tapped="Codes_Tapped">
+                                    <ListBox.Styles>
+                                        <Style Selector="ListBoxItem">
+                                            <Setter Property="Padding" Value="8,3" />
+                                            <Setter Property="CornerRadius" Value="4" />
+                                            <Setter Property="Focusable" Value="False" />
+                                        </Style>
+                                    </ListBox.Styles>
+                                    <ListBox.ItemTemplate>
+                                        <DataTemplate x:DataType="core:Completion">
+                                            <DockPanel>
+                                                <TextBlock Text="{Binding Shown}" FontFamily="{StaticResource Mono}" FontWeight="SemiBold" MinWidth="46" Margin="0,0,8,0" VerticalAlignment="Center" />
+                                                <TextBlock Text="{Binding Text}" TextTrimming="CharacterEllipsis" FontSize="11.5" Foreground="{DynamicResource CodeCardText}" VerticalAlignment="Center" />
+                                            </DockPanel>
+                                        </DataTemplate>
+                                    </ListBox.ItemTemplate>
+                                </ListBox>
+                                <TextBlock x:Name="CodesHint" FontSize="10.5" Foreground="{DynamicResource CodeSoft}" Margin="8,3,8,3" />
+                            </StackPanel>
+                        </Border>
+                    </LayoutTransformControl>
+                </Popup>
+                <Popup x:Name="CardPopup" PlacementTarget="{Binding #Editor}" Placement="AnchorAndGravity" PlacementConstraintAdjustment="SlideX,FlipY" PlacementAnchor="BottomLeft" PlacementGravity="BottomRight" WindowManagerAddShadowHint="False">
+                    <LayoutTransformControl LayoutTransform="{DynamicResource InterfaceScale}">
+                        <Border TextElement.Foreground="{DynamicResource CodeInk}" Background="{DynamicResource CodeCard}" BorderBrush="{DynamicResource CodeCardEdge}" BorderThickness="1" CornerRadius="7" Padding="10,8" MaxWidth="380">
+                            <ScrollViewer MaxHeight="320" HorizontalScrollBarVisibility="Disabled">
+                                <StackPanel x:Name="Card" Spacing="3" />
+                            </ScrollViewer>
+                        </Border>
+                    </LayoutTransformControl>
+                </Popup>
+            </Grid>
+        </DockPanel>
+        </Border>
+    </Border>
+</UserControl>
