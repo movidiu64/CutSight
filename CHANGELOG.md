@@ -11,7 +11,7 @@ a new major version may need changes on your side, minor versions add features, 
   - the codes that fit come up while you type, with what they do, and the `CUTSIGHT` comments too; Tab writes one and goes from number to number;
   - the mouse over a code says what it does; what is wrong is underlined, with a button that puts it right where that is clear;
   - several programs in tabs, with arrows, the mouse wheel and a list to reach them all when there are many; files dragged onto the window, find and replace, bookmarks, the keys of Notepad++;
-  - the programs that were open come back at the next start, each at its line (Settings → At the start turns it off), and File → Recent programs… has the ones before them. Ctrl+Shift+T opens the one closed last. With Notepad++ connected, which remembers its own files, CutSight does neither;
+  - the programs that were open come back at the next start, each at its line (Settings → At the start turns it off), and File → Recent programs… has the ones before them. Ctrl+Shift+T opens the one closed last. The viewer in Notepad++ does neither: Notepad++ remembers its own files;
   - a file is saved with the encoding and the line ends that it had, and is read again when another program writes it anew.
 - **Five axes on mills**, for Fanuc, Haas and Heidenhain programs with A or B, and C, as tables under the part or heads that hold the tool:
   - tool centre point control: G43.4 and G43.5, Haas G234, Heidenhain M128 and FUNCTION TCPM, LN with TX TY TZ;
@@ -28,6 +28,7 @@ a new major version may need changes on your side, minor versions add features, 
   - `CutSight-…-linux-x64.AppImage` for the other distributions: one file that needs no installation, and updates itself.
 
 ### Changed
+- **A CutSight that you open by itself has nothing to do with Notepad++**: it keeps its text and its files, whether Notepad++ runs or not. Only the viewer opened from Notepad++, in its panel or in a window, shows the program there. Both can be open at once, and neither takes back a stock, a tool or a setting made in the other. If you close Notepad++ and go on writing in the window that came from it, that window is yours from then on.
 - **The window of CutSight is made anew**, with the same buttons and pages as before. An update brings it as always; settings, machines and tools stay.
 - The small package, `CutSight-…-win-x64.zip`, needs the .NET 10 Runtime; the larger Desktop Runtime, which you may have for the version before, is as good.
 - The packages for Windows have no parts for other systems, and none that CutSight does not use.

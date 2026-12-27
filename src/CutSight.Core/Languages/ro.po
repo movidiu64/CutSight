@@ -7871,6 +7871,24 @@ msgstr "Textul s-a schimbat între timp. Nu s-a modificat nimic."
 msgid "Notepad++ is not connected any more. Nothing was changed."
 msgstr "Notepad++ nu mai este conectat. Nu s-a schimbat nimic."
 
+msgid "Notepad++: connected"
+msgstr "Notepad++: conectat"
+
+msgid "Notepad++: not connected"
+msgstr "Notepad++: neconectat"
+
+msgid "Notepad++ link in use by another CutSight window; this one connects when it closes."
+msgstr "Legătura cu Notepad++ este folosită de altă fereastră CutSight; aceasta se conectează după ce se închide cealaltă."
+
+msgid "A program from this computer"
+msgstr "Un program de pe acest calculator"
+
+msgid "Beside the 3D view"
+msgstr "Lângă vederea 3D"
+
+msgid "The line of the tool is chosen in the text while it moves"
+msgstr "Linia la care este scula se alege în text cât timp ea se mișcă"
+
 msgid "There is no move from this line on."
 msgstr "De la linia aceasta în jos nu este nicio mișcare."
 
@@ -8552,26 +8570,8 @@ msgstr "Pune la loc toate bucățile"
 
 # ---- ViewerControl.axaml.cs
 
-msgid "Notepad++: connected"
-msgstr "Notepad++: conectat"
-
-msgid "Notepad++: not connected"
-msgstr "Notepad++: neconectat"
-
-msgid "Notepad++ link in use by another CutSight window; this one connects when it closes."
-msgstr "Legătura cu Notepad++ este folosită de altă fereastră CutSight; aceasta se conectează după ce se închide cealaltă."
-
-msgid "A program from this computer"
-msgstr "Un program de pe acest calculator"
-
-msgid "Beside the 3D view"
-msgstr "Lângă vederea 3D"
-
 msgid "Also for the setup sheet. Automatic: the language of the system."
 msgstr "Și pentru fișa de reglaj. Automat: limba sistemului."
-
-msgid "The line of the tool is chosen in the text while it moves"
-msgstr "Linia la care este scula se alege în text cât timp ea se mișcă"
 
 msgid "set in the viewer"
 msgstr "pusă în CutSight"

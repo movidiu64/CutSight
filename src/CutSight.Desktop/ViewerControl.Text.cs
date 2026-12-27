@@ -10,10 +10,12 @@ public partial class ViewerControl
 {
     private ProgramText? _own;
 
-    /// <summary>The text beside the view is the program. Notepad++ comes before it.</summary>
-    private bool OwnTextInUse => _own is not null && !_bridge.IsConnected;
+    private bool NotepadConnected => _bridge is { IsConnected: true };
 
-    private bool HasEditor => _bridge.IsConnected || _own is not null;
+    /// <summary>The text beside the view is the program: always, but in a window that was opened from Notepad++, and while that is connected.</summary>
+    private bool OwnTextInUse => _own is not null && !NotepadConnected;
+
+    private bool HasEditor => NotepadConnected || _own is not null;
 
     private string NotSent => OwnTextInUse ? T("The text was changed meanwhile. Nothing was changed by this.") : T("Notepad++ is not connected any more. Nothing was changed.");
 
@@ -44,7 +46,12 @@ public partial class ViewerControl
             if (OwnTextInUse)
                 OnBridgeMessage(message);
         };
-        text.UnsavedChanged += TellTitle;
+        text.UnsavedChanged += () =>
+        {
+            TellTitle();
+            if (text.Unsaved)
+                LeaveNotepad();
+        };
         text.Use(_settings);
         text.ThemeChosen += ChooseTheme;
         text.SettingsChanged += () =>
@@ -89,11 +96,50 @@ public partial class ViewerControl
     private async Task<bool> SendToEditor(BridgeMessage message)
     {
         if (!OwnTextInUse)
-            return await _bridge.SendAsync(message);
+            return _bridge is { } link && await link.SendAsync(message);
         bool done = _own!.Take(message);
         if (done && message is EditMessage && !_settings.ShowText)
             ShowText(true); // changes that wait to be saved are not left out of sight
         return done;
+    }
+
+    private void TakeLink(BridgeServer link)
+    {
+        link.ConnectionChanged += connected => OfLink(() =>
+        {
+            ShowBridge(connected ? "Notepad++: connected" : "Notepad++: not connected");
+            ChangeEditor(connected);
+        });
+        link.Faulted += _ => OfLink(() => ShowBridge("Notepad++ link in use by another CutSight window; this one connects when it closes."));
+        link.MessageReceived += message => OfLink(() => OnBridgeMessage(message));
+
+        void OfLink(Action action) => Dispatcher.UIThread.Post(() =>
+        {
+            if (_bridge == link)
+                action();
+        });
+    }
+
+    /// <summary>
+    /// A window from Notepad++ that stayed open after that one closed, and is worked in now: from here on it is like one that was opened by
+    /// itself. A Notepad++ that starts later opens another one, and does not put its program over what is written here.
+    /// </summary>
+    private void LeaveNotepad()
+    {
+        if (_bridge is not { IsConnected: false } link || !OwnTextInUse)
+            return;
+        _bridge = null;
+        _ = link.DisposeAsync().AsTask();
+        ShowNoLink();
+    }
+
+    /// <summary>Nothing speaks of Notepad++ where it has no part.</summary>
+    private void ShowNoLink()
+    {
+        BridgeStatus.IsVisible = BridgeLine.IsVisible = false;
+        OpenItem[!BarMenu.DetailProperty] = TExtension.Bind("A program from this computer");
+        TextItem[!BarMenu.DetailProperty] = TExtension.Bind("Beside the 3D view");
+        FollowEditor[!ToolTip.TipProperty] = TExtension.Bind("The line of the tool is chosen in the text while it moves");
     }
 
     /// <summary>Notepad++ came or went away: the program is the one that is in front there, or here again.</summary>

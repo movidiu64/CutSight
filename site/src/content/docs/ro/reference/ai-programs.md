@@ -30,7 +30,7 @@ Un program AI de pe același calculator, cum sunt Claude Desktop sau Claude Code
 | Unealta | Ce face |
 |---|---|
 | `status` | Programul deschis, cum a fost citit, mărimi, timp, numărul de mesaje, semifabricatul, unde este simularea; dacă textul este cel din Notepad++ și dacă fișierul de pe disc este la fel |
-| `open_program` | Deschide un program NC de pe acest calculator și pornește CutSight dacă nu este deschis. Cu Notepad++, răspunde pentru textul din fila lui, și când fișierul a fost schimbat între timp |
+| `open_program` | Deschide un program NC de pe acest calculator și pornește CutSight dacă nu este deschis. Cu două ferestre CutSight deschise, răspunde cea deschisă prima. Cu Notepad++, răspunde pentru textul din fila lui, și când fișierul a fost schimbat între timp |
 | `messages` | Erori, atenționări, presupuneri și coduri nesimulate, cu liniile lor |
 | `program_lines` | Textul programului, și ce nu este încă salvat în Notepad++ |
 | `settings_help` | Comentariile `CUTSIGHT` pentru semifabricat, menghină, scule și celelalte, cu literele, unitățile și exemplele lor; toate, sau unul singur, ca `VISE` |

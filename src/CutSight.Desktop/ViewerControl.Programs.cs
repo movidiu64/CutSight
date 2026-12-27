@@ -125,21 +125,23 @@ public partial class ViewerControl
     }
 
     /// <summary>
-    /// True when Notepad++ is connected. It connects by itself, within a second: when it runs, it is waited for, so that nothing is opened
-    /// here which it would hide at once.
+    /// True when Notepad++ is connected, in a window that was opened from there. It connects by itself, within a second: it is waited for, so
+    /// that nothing is opened here which it would hide at once.
     /// </summary>
     private async Task<bool> NotepadComes()
     {
-        if (!_settings.Temporary && OperatingSystem.IsWindows() && NotepadRuns())
+        if (_bridge is not null && NotepadRuns())
         {
-            for (var clock = Stopwatch.StartNew(); !_bridge.IsConnected && clock.ElapsedMilliseconds < 2000;)
+            for (var clock = Stopwatch.StartNew(); !NotepadConnected && clock.ElapsedMilliseconds < 5000;)
                 await Task.Delay(50);
         }
-        return _bridge.IsConnected;
+        return NotepadConnected;
     }
 
-    private static bool NotepadRuns()
+    internal static bool NotepadRuns()
     {
+        if (!OperatingSystem.IsWindows())
+            return false;
         var found = Process.GetProcessesByName("notepad++");
         foreach (var process in found)
             process.Dispose();

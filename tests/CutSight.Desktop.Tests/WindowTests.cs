@@ -335,10 +335,10 @@ public sealed class WindowTests : IDisposable
 
     internal static string Sample(string name) => Path.Combine(AppContext.BaseDirectory, "samples", name);
 
-    internal static async Task<(MainWindow Window, ViewerControl View, ProgramText Text)> Open(string? file, ViewerSettings? settings = null, KeptPrograms? kept = null)
+    internal static async Task<(MainWindow Window, ViewerControl View, ProgramText Text)> Open(string? file, ViewerSettings? settings = null, KeptPrograms? kept = null, BridgeServer? link = null)
     {
         var text = new ProgramText();
-        var view = new ViewerControl(file, settings ?? new() { Temporary = true, Language = "en" }, text, kept);
+        var view = new ViewerControl(file, settings ?? new() { Temporary = true, Language = "en" }, text, kept, link);
         var window = new MainWindow(view);
         window.Show();
         if (file is not null)

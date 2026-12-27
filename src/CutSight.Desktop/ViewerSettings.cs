@@ -1,5 +1,6 @@
 using System.IO;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
 using CutSight.Desktop.Rendering;
 using CutSight.Core.Machines;
@@ -211,7 +212,10 @@ internal sealed class ViewerSettings
         try
         {
             if (File.Exists(FilePath))
-                return JsonSerializer.Deserialize<ViewerSettings>(File.ReadAllText(FilePath), Json) ?? new ViewerSettings();
+            {
+                var settings = JsonSerializer.Deserialize<ViewerSettings>(File.ReadAllText(FilePath), Json) ?? new ViewerSettings();
+                return settings.Known();
+            }
         }
         catch (JsonException)
         {
@@ -220,19 +224,56 @@ internal sealed class ViewerSettings
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
         }
-        return new ViewerSettings();
+        return new ViewerSettings().Known();
     }
 
+    /// <summary>The settings as this window read or wrote them last.</summary>
+    private JsonObject? _known;
+
+    private ViewerSettings Known()
+    {
+        _known = AsJson();
+        return this;
+    }
+
+    private JsonObject AsJson() => JsonSerializer.SerializeToNode(this, Json)!.AsObject();
+
+    /// <summary>
+    /// Writes what was changed here. A second window, such as the one in Notepad++ beside one that was opened by itself, has its own copy of the
+    /// settings: written whole, it would take back the stock or the machine that was set in the other one.
+    /// </summary>
     public void Save()
     {
         if (Temporary)
             return;
         try
         {
-            SettingsFile.WriteAtomically(FilePath, JsonSerializer.Serialize(this, Json));
+            var now = AsJson();
+            var whole = now;
+            if (_known is not null && InFile() is { } inFile)
+            {
+                SettingsFile.Merge(_known, now, inFile, ByKey);
+                whole = inFile;
+            }
+            SettingsFile.WriteAtomically(FilePath, whole.ToJsonString(Json));
+            _known = now;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
         }
     }
+
+    private static JsonObject? InFile()
+    {
+        try
+        {
+            return File.Exists(FilePath) ? JsonNode.Parse(File.ReadAllText(FilePath)) as JsonObject : null;
+        }
+        catch (JsonException)
+        {
+            return null;
+        }
+    }
+
+    private static bool ByKey(string name) => typeof(ViewerSettings).GetProperty(name)?.PropertyType is { IsGenericType: true } type && type.GetGenericTypeDefinition() == typeof(Dictionary<,>);
 }

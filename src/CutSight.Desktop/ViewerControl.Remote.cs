@@ -150,8 +150,9 @@ public partial class ViewerControl
         };
         try
         {
+            await NotepadComes(); // just started, for this program
             OpenProgram(path!);
-            if (_bridge.IsConnected)
+            if (NotepadConnected)
                 await Task.WhenAny(came.Task, Task.Delay(EditorTime));
             return null;
         }
@@ -181,7 +182,7 @@ public partial class ViewerControl
             return RemoteAnswer.Fail("The person has not allowed changes. They can: CutSight, Settings, AI programs, \"Let them also change the program in Notepad++\". Until then give them the lines as text.");
         if (_text is not { } text)
             return RemoteAnswer.Fail("No program is open.");
-        if (!EditsInEditor || !_bridge.IsConnected)
+        if (!EditsInEditor || _bridge is not { IsConnected: true } link)
             return RemoteAnswer.Fail("The program is not open in Notepad++, with CutSight connected to it. Lines are changed only there. Nothing was changed.");
         if (_editAnswered is not null)
             return RemoteAnswer.Fail("Another edit is under way. Nothing was changed.");
@@ -202,7 +203,7 @@ public partial class ViewerControl
         };
         try
         {
-            if (!await _bridge.SendAsync(EditMessage.For(_textPath ?? "", edit, revision) with { Answer = true }))
+            if (!await link.SendAsync(EditMessage.For(_textPath ?? "", edit, revision) with { Answer = true }))
                 return RemoteAnswer.Fail("Notepad++ is not connected any more. Nothing was changed.");
             if (await Task.WhenAny(answered.Task, Task.Delay(EditTime)) != answered.Task)
                 return RemoteAnswer.Fail("Notepad++ did not answer, so it is NOT KNOWN whether the lines were changed. It may show a window that waits for the person, "
@@ -294,7 +295,7 @@ public partial class ViewerControl
         var status = new JsonObject
         {
             ["cutsight"] = Running.Version.ToString(3),
-            ["notepadPlusPlus"] = _bridge.IsConnected ? "connected" : "not connected",
+            ["notepadPlusPlus"] = NotepadConnected ? "connected" : _bridge is null ? "not used: this window was opened by itself and has its own text" : "not connected",
             ["program"] = _path is { Length: > 0 } ? _path : _text is null ? null : "not saved",
         };
         if (_text is null)

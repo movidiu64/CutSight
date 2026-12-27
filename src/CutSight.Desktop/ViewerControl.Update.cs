@@ -283,8 +283,12 @@ public partial class ViewerControl
             start.ArgumentList.Add("--dock");
             start.ArgumentList.Add(Program.Dock.ToString(CultureInfo.InvariantCulture));
         }
+        else if (_bridge is not null)
+        {
+            start.ArgumentList.Add(Program.LinkedArgument);
+        }
         start.ArgumentList.Add(plugin ? UpdatedPlugin : Updated);
-        if (!_bridge.IsConnected && _path is not null && File.Exists(_path)) // Notepad++ sends its program by itself
+        if (!NotepadConnected && _path is not null && File.Exists(_path)) // Notepad++ sends its program by itself
             start.ArgumentList.Add(_path);
         await DisposeAsync(); // the settings are saved and the link with Notepad++ is free before the new viewer starts
         try

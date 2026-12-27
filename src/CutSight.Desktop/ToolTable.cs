@@ -35,12 +35,14 @@ internal sealed class ToolTable
 
     public void Set(ToolDefinition tool)
     {
+        ReadTools();
         _tools[tool.Number] = tool;
         Save();
     }
 
     public void Remove(int number)
     {
+        ReadTools();
         if (_tools.Remove(number))
             Save();
     }
@@ -51,6 +53,7 @@ internal sealed class ToolTable
 
     public void SetForFile(string path, ToolDefinition tool)
     {
+        ReadOfFiles();
         string key = ControlChoice.Key(path);
         if (!_ofFiles.TryGetValue(key, out var tools))
         {
@@ -64,6 +67,7 @@ internal sealed class ToolTable
 
     public void RemoveForFile(string? path, int number)
     {
+        ReadOfFiles();
         if (path is null || !_ofFiles.TryGetValue(ControlChoice.Key(path), out var tools) || !tools.Remove(number))
             return;
         if (tools.Count == 0)
@@ -74,17 +78,35 @@ internal sealed class ToolTable
     public static ToolTable Load()
     {
         var table = new ToolTable();
-        foreach (var tool in Read<List<Entry>>(FilePath)?.Where(e => e.IsTool).Select(e => e.Tool) ?? [])
-            table._tools[tool.Number] = tool;
-        foreach (var (file, entries) in Read<Dictionary<string, List<Entry>>>(OfFilesPath) ?? [])
+        table.ReadTools();
+        table.ReadOfFiles();
+        return table;
+    }
+
+    // Read again before each change: another window may have changed other tools since.
+
+    private void ReadTools()
+    {
+        if (Read<List<Entry>>(FilePath) is not { } entries)
+            return;
+        _tools.Clear();
+        foreach (var tool in entries.Where(e => e.IsTool).Select(e => e.Tool))
+            _tools[tool.Number] = tool;
+    }
+
+    private void ReadOfFiles()
+    {
+        if (Read<Dictionary<string, List<Entry>>>(OfFilesPath) is not { } files)
+            return;
+        _ofFiles.Clear();
+        foreach (var (file, entries) in files)
         {
             var tools = new Dictionary<int, ToolDefinition>();
             foreach (var entry in (entries ?? []).Where(e => e.IsTool))
                 tools[entry.Number] = entry.Tool;
             if (tools.Count > 0)
-                table._ofFiles[file] = tools;
+                _ofFiles[file] = tools;
         }
-        return table;
     }
 
     private static T? Read<T>(string path) where T : class
