@@ -41,6 +41,11 @@ internal static class Program
     {
         if (args.Contains(ToolsArgument))
             return ServeTools();
+        if (Environment.GetEnvironmentVariable("TRIAL_THROW") is not null)
+            AppDomain.CurrentDomain.FirstChanceException += (_, e) =>
+            {
+                lock (File ?? "") System.IO.File.AppendAllText(Path.Combine(Path.GetTempPath(), "throws.txt"), $"{e.Exception.GetType().Name}: {e.Exception.Message}\n{string.Join('\n', Environment.StackTrace.Split('\n').Skip(2).Take(9))}\n");
+            };
         for (int i = 0; i < args.Length; i++)
         {
             if (args[i] == "--dock" && i + 1 < args.Length)
@@ -107,9 +112,10 @@ internal static class Program
         })
         .With(new Win32PlatformOptions
         {
-            RenderingMode = [Win32RenderingMode.Wgl, Win32RenderingMode.Software],
+            RenderingMode = Environment.GetEnvironmentVariable("TRIAL_SOFT") is not null ? [Win32RenderingMode.Software] : [Win32RenderingMode.Wgl, Win32RenderingMode.Software],
             WglProfiles = [new GlVersion(GlProfileType.OpenGL, 4, 0), new GlVersion(GlProfileType.OpenGL, 3, 3)],
         })
+        .With(int.TryParse(Environment.GetEnvironmentVariable("TRIAL_SKIA"), out int mb) ? new SkiaOptions { MaxGpuResourceSizeBytes = mb << 20 } : new SkiaOptions())
         .With(new X11PlatformOptions
         {
             RenderingMode = [X11RenderingMode.Glx, X11RenderingMode.Software],
