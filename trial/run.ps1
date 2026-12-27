@@ -2,7 +2,7 @@ $env:GALLIUM_DRIVER = "llvmpipe"
 dotnet tool install -g dotnet-stack | Out-Null
 $env:PATH += ";$env:USERPROFILE/.dotnet/tools"
 New-Item -ItemType Directory -Force "$env:APPDATA/CutSight" | Out-Null
-'{"AllowTools": true, "FindUpdates": false}' | Set-Content "$env:APPDATA/CutSight/viewer.json"
+'{"AllowTools": true, "FindUpdates": false, "ShowStock": true, "StockCells": 1200}' | Set-Content "$env:APPDATA/CutSight/viewer.json"
 dotnet build trial/map.cs -c Release -o out/map | Select-Object -Last 2
 $map = "out/map/map.exe"
 function One($exe, $tag, [string[]]$more) { Remove-Item "$env:APPDATA/CutSight/programs.json" -ErrorAction Ignore; & $map $exe $tag @more 2>&1 }
