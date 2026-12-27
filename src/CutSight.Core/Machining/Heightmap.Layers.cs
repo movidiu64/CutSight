@@ -40,9 +40,6 @@ public sealed partial class Heightmap
     /// <summary>Whether every column is solid from the bottom to its height: no holes from the side, pieces taken out or leaning kerfs.</summary>
     internal bool IsPlain => _layers is null && _floor is null && _gapLow is null && _outside is null;
 
-    /// <summary>Whether a leaning wire has cut the stock, so that some of its walls are known in every column they go through.</summary>
-    internal bool HasLeaningKerf => _gapLow is not null || _floor is not null;
-
     /// <summary>Whether a column has holes or gaps between its material.</summary>
     internal bool HasSeveralLayers(int i, int j) => Listed(j * Nx + i).Length > 1 || Gap(i, j) is not null;
 

@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using System.Runtime.InteropServices;
 using CutSight.Core.Geometry;
 
 namespace CutSight.Core.Machining;
@@ -43,7 +44,10 @@ public sealed partial class StockSurface
         public readonly List<SurfacePoint> Points = [];
         public readonly List<int> Triangles = [];
         public readonly List<(int I, int J, int Size)> Planes = [];
-        public int[] First = [], Right = [], Left = [], Back = [], Front = [], PointOf = [], CreaseOf = [];
+        public int[] First = [], Right = [], Left = [], Back = [], Front = [], PointOf = [];
+        public float[] EdgeX = [], EdgeY = [];
+        public readonly List<Node> Nodes = [];
+        public readonly List<SurfacePoint> Ring = [];
         public bool[] Level = [], InPlane = [];
 
         public static void Forget() => Free.Clear();
@@ -71,9 +75,7 @@ public sealed partial class StockSurface
 
     private StockSurface(Heightmap map, int i0, int j0, int i1, int j1)
     {
-        _hasCreases = map.HasLeaningKerf;
-        int around = _hasCreases ? CreaseReach : 1; // for the slopes at the rim
-        (_map, _i0, _j0, _i1, _j1) = (map, i0 - around, j0 - around, i1 + around, j1 + around);
+        (_map, _i0, _j0, _i1, _j1) = (map, i0 - CreaseReach, j0 - CreaseReach, i1 + CreaseReach, j1 + CreaseReach); // for the slopes and edges at the rim
         _width = _i1 - _i0 + 1;
         int columns = _width * (_j1 - _j0 + 1);
         (_work, _columns) = (Work.Take(), columns);
@@ -101,8 +103,7 @@ public sealed partial class StockSurface
         int faces = _z.Count;
         (_right, _left) = (Work.Empty(ref _work.Right, faces), Work.Empty(ref _work.Left, faces));
         (_back, _front) = (Work.Empty(ref _work.Back, faces), Work.Empty(ref _work.Front, faces));
-        if (_hasCreases)
-            _creaseOf = Work.Empty(ref _work.CreaseOf, faces);
+        (_edgeX, _edgeY) = (Work.Empty(ref _work.EdgeX, faces), Work.Empty(ref _work.EdgeY, faces));
         for (int c = 0; c < columns; c++)
         {
             if (c % _width < _width - 1) Join(c, c + 1, _right, _left);
@@ -275,16 +276,16 @@ public sealed partial class StockSurface
         return true;
     }
 
-    private void Plane(int[] points, int i, int j, int size)
+    private void Plane(int i, int j, int size)
     {
-        int corner = (j - _j0) * _width + i - _i0, middle = Point(points, corner + size / 2 * _width + size / 2, 1);
-        int c = corner, from = Point(points, c, 1);
+        int corner = (j - _j0) * _width + i - _i0, middle = Point(corner + size / 2 * _width + size / 2, 1);
+        int c = corner, from = Point(c, 1);
         foreach (int step in (ReadOnlySpan<int>)[1, _width, -1, -_width]) // counterclockwise from above
         {
             for (int n = 0; n < size; n++)
             {
                 c += step;
-                int to = Point(points, c, 1);
+                int to = Point(c, 1);
                 Triangle(middle, from, to);
                 from = to;
             }
@@ -299,7 +300,7 @@ public sealed partial class StockSurface
         Span<int> corner = stackalloc int[4];
         var loop = new List<(int Corner, int Face)>();
         foreach (var (i, j, size) in _planes)
-            Plane(points, i, j, size);
+            Plane(i, j, size);
         for (int j = j0; j < j1; j++)
         {
             int flatFrom = -1; // a run of cells whose underside is the bottom of the block
@@ -323,7 +324,10 @@ public sealed partial class StockSurface
                 if (alone) Bottom(i, i + 1, j); // beside a wall: up to its contour
                 if (flat && Count(corner[0]) == 2 && Count(corner[1]) == 2 && Count(corner[2]) == 2 && Count(corner[3]) == 2)
                 {
-                    Quad(Point(points, corner[0], 1), Point(points, corner[1], 1), Point(points, corner[2], 1), Point(points, corner[3], 1));
+                    loop.Clear();
+                    for (int k = 0; k < 4; k++)
+                        loop.Add((k, 1));
+                    Close(corner, loop);
                     continue;
                 }
                 for (int k = 0; k < 4; k++)
@@ -341,7 +345,7 @@ public sealed partial class StockSurface
                         bool walls = Trace(corner, k, face, visited, loop);
                         if (flat && !walls && loop.All(l => l.Face == 0))
                             continue; // the bottom, drawn as a run
-                        Close(corner, points, loop, walls);
+                        Close(corner, loop);
                     }
                 }
             }
@@ -402,61 +406,74 @@ public sealed partial class StockSurface
         return walls;
     }
 
-    private void Close(Span<int> corner, int[] points, List<(int Corner, int Face)> loop, bool walls)
+    /// <summary>The side of a corner that the joins of a face lead to when a loop goes on from it.</summary>
+    private static int Onward(int corner, int face) => (face & 1) == 1 ? corner : (corner + 1) & 3;
+
+    private void Close(Span<int> corner, List<(int Corner, int Face)> loop)
     {
-        if (loop.Count < 3)
-            return;
-        Span<int> at = stackalloc int[loop.Count];
+        // The corners in turn, with those on edges between them.
+        var nodes = _work.Nodes;
+        nodes.Clear();
+        int start = -1; // after a wall
         for (int n = 0; n < loop.Count; n++)
-            at[n] = Point(points, corner[loop[n].Corner], loop[n].Face);
-        if (!walls)
         {
-            if (loop.Count == 4) Quad(at[0], at[1], at[2], at[3]);
+            var (k, face) = loop[n];
+            var (next, nextFace) = loop[(n + 1) % loop.Count];
+            Node? between = k == next ? TipNode(corner[k], face, nextFace, Onward(k, face)) : EdgeNode(corner[k], face, corner[next], nextFace);
+            bool wall = k == next && between is null;
+            int point = Point(corner[k], face);
+            nodes.Add(new Node(point, Points[point], Points[point], WallAfter: wall));
+            if (between is { } edge) nodes.Add(edge);
+            if (wall) start = nodes.Count;
+        }
+        var all = CollectionsMarshal.AsSpan(nodes);
+        if (all.Length < 3)
+            return;
+        if (start < 0)
+        {
+            Piece(all);
             return;
         }
 
         // The loop runs along a surface, up or down a wall, along the next surface … Three corners or more of one
         // surface close a piece of it on their own; only the ends of such a run belong to the walls.
-        bool IsWall(int n) => loop[n % loop.Count].Corner == loop[(n + 1) % loop.Count].Corner;
-        int start = 0;
-        while (!IsWall(start + loop.Count - 1))
-            start++;
-        Span<int> ring = stackalloc int[loop.Count];
-        int count = 0;
-        for (int n = start; n < start + loop.Count;)
+        if (start < all.Length)
+        {
+            Span<Node> turned = new Node[all.Length];
+            all[start..].CopyTo(turned);
+            all[..start].CopyTo(turned[(all.Length - start)..]);
+            all = turned;
+        }
+        var ring = _work.Ring;
+        ring.Clear();
+        for (int n = 0; n < all.Length;)
         {
             int last = n;
-            while (!IsWall(last))
+            while (!all[last].WallAfter)
                 last++;
-            int from = at[n % loop.Count], to = at[last % loop.Count];
-            if (last - n == 3)
-            {
-                Quad(from, at[(n + 1) % loop.Count], at[(n + 2) % loop.Count], to);
-            }
-            else
-            {
-                for (int k = n + 1; k < last; k++)
-                    Face(from, at[k % loop.Count], at[(k + 1) % loop.Count]);
-            }
-            ring[count++] = from;
-            if (last > n) ring[count++] = to;
+            var run = all[n..(last + 1)];
+            ring.Add(run[0].After);
+            if (run.Length == 3 && run[1].IsEdge) ring.Add(run[1].After);
+            else if (run.Length > 2) Piece(run);
+            if (run.Length > 1) ring.Add(run[^1].Before);
             n = last + 1;
         }
-        if (count < 3)
+        if (ring.Count < 3)
             return;
         byte operation = CutWall(corner, loop);
-        if (count <= 4)
+        if (ring.Count <= 4)
         {
-            for (int n = 1; n + 1 < count; n++)
-                WallFace(Points[ring[0]], Points[ring[n]], Points[ring[n + 1]], operation, onTop: false);
+            for (int n = 1; n + 1 < ring.Count; n++)
+                WallFace(ring[0], ring[n], ring[n + 1], operation, onTop: false);
             return;
         }
         double x = 0, y = 0, z = 0;
-        foreach (int p in ring[..count])
-            (x, y, z) = (x + Points[p].X, y + Points[p].Y, z + Points[p].Z);
-        var middle = Points[ring[0]] with { X = (float)(x / count), Y = (float)(y / count), Z = (float)(z / count), NormalX = 0, NormalY = 0, NormalZ = 0 };
+        foreach (var p in ring)
+            (x, y, z) = (x + p.X, y + p.Y, z + p.Z);
+        int count = ring.Count;
+        var middle = ring[0] with { X = (float)(x / count), Y = (float)(y / count), Z = (float)(z / count), NormalX = 0, NormalY = 0, NormalZ = 0 };
         for (int n = 0; n < count; n++)
-            WallFace(middle, Points[ring[n]], Points[ring[(n + 1) % count]], operation, onTop: false);
+            WallFace(middle, ring[n], ring[(n + 1) % count], operation, onTop: false);
     }
 
     /// <summary>The operation that made a wall: none on the outside of the stock, otherwise the one that cut the gap or took the column beside it.</summary>
@@ -512,16 +529,11 @@ public sealed partial class StockSurface
         return length > 1 && sx * flat.X + sy * flat.Y > 0 ? new Vec3(sx / length, sy / length, 0) : flat;
     }
 
-    private int Point(int[] points, int column, int face)
+    private int Point(int column, int face)
     {
-        ref int at = ref points[_first[column] + face];
+        ref int at = ref _work.PointOf[_first[column] + face];
         if (at < 0)
-        {
-            at = Points.Count;
-            Points.Add(Make(column, face));
-            if (CreaseAt(column, face) is { } crease)
-                _creased.Add(at, crease);
-        }
+            at = Add(Make(column, face));
         return at;
     }
 
@@ -530,8 +542,6 @@ public sealed partial class StockSurface
 
     private bool IsMoved(int column)
     {
-        if (Count(column) > 0 && CreaseAt(column, 0) is not null)
-            return true;
         var place = Place(column);
         return place.X != (float)_map.CellX(_i0 + column % _width) || place.Y != (float)_map.CellY(_j0 + column / _width);
     }
@@ -540,12 +550,7 @@ public sealed partial class StockSurface
     private SurfacePoint Make(int column, int face)
     {
         int at = _first[column] + face, i = _i0 + column % _width, j = _j0 + column / _width;
-        if (CreaseAt(column, face) is { } crease)
-        {
-            var normal = crease.IsOnWall ? crease.Wall : new Vec3(0, 0, (face & 1) == 1 ? 1 : -1);
-            return new SurfacePoint(crease.X, crease.Y, crease.Level, (float)normal.X, (float)normal.Y, (float)normal.Z, _cutBy[at], i, j, face == Count(column) - 1);
-        }
-        float gx = Slope(_left[at], column - 1, _right[at], column + 1), gy = Slope(_front[at], column - _width, _back[at], column + _width);
+        var (gx, gy) = Slopes(column, face);
         float up = (face & 1) == 1 ? 1 : -1, length = MathF.Sqrt(gx * gx + gy * gy + 1);
         var place = Place(column);
         // Moved to a wall, it stays on the slope it was on.
@@ -553,31 +558,50 @@ public sealed partial class StockSurface
         float z = Math.Clamp(_z[at] + Math.Clamp(moved, -2 * _step, 2 * _step), (float)_map.Bottom, (float)_map.Top);
         return new SurfacePoint(place.X, place.Y, z, -gx * up / length, -gy * up / length, up / length,
             _cutBy[at], i, j, face == Count(column) - 1);
+    }
 
-        // The mean of both sides. A side that ends, or steps up or down where the other does not, is not this surface.
-        float Slope(int before, int columnBefore, int after, int columnAfter)
+    /// <summary>How much a face rises along X and along Y, for each mm.</summary>
+    private (float X, float Y) Slopes(int column, int face)
+    {
+        int at = _first[column] + face;
+        return (Slope(0), Slope(1));
+
+        // The mean of both sides. A side that ends, is beyond an edge, or steps up or down where the other does not, is not this surface.
+        float Slope(int axis)
         {
-            float a = before >= 0 ? _z[at] - _z[_first[columnBefore] + before] : float.NaN;
-            float b = after >= 0 ? _z[_first[columnAfter] + after] - _z[at] : float.NaN;
-            float cell = (float)_map.Cell;
-            // The last step to an edge of the wall is only a part of one.
-            if (before >= 0 && after >= 0 && _hasCreases && CreaseAt(columnBefore, before) is null != CreaseAt(columnAfter, after) is null)
-                return (CreaseAt(columnBefore, before) is null ? a : b) / cell;
-            bool wallA = !(Math.Abs(a) <= _step), wallB = !(Math.Abs(b) <= _step);
-            if (wallA && wallB)
-            {
-                if (!(a * b > 0))
-                    return 0;
-                if (Math.Max(Math.Abs(a), Math.Abs(b)) > StockContour.WallOverSlope * Math.Min(Math.Abs(a), Math.Abs(b)))
-                    return (Math.Abs(a) < Math.Abs(b) ? a : b) / cell; // a steep slope that ends at a wall
-            }
-            return wallA ? b / cell : wallB ? a / cell : (a + b) / (2 * cell);
+            float a = -Step(axis + 2), b = Step(axis), cell = (float)_map.Cell;
+            if (float.IsNaN(a) && float.IsNaN(b)) // between two edges
+                (a, b) = (_z[at] - Height(Beside(column, face, axis + 2)), Height(Beside(column, face, axis)) - _z[at]);
+            if (float.IsNaN(a) || float.IsNaN(b))
+                return float.IsNaN(a) ? (float.IsNaN(b) ? 0 : Alone(b, axis) / cell) : Alone(a, axis + 2) / cell;
+            float less = Math.Min(Math.Abs(a), Math.Abs(b)), more = Math.Max(Math.Abs(a), Math.Abs(b));
+            if (more > 0.3f * cell && less < 0.4f * more)
+                return (Math.Abs(a) < Math.Abs(b) ? a : b) / cell; // one side is the beginning of something else
+            // A steep slope is one as long as both sides rise much the same.
+            if (more <= _step || (a * b > 0 && more <= StockContour.WallOverSlope * less))
+                return (a + b) / (2 * cell);
+            return less > _step ? 0 : (Math.Abs(a) < Math.Abs(b) ? a : b) / cell;
         }
+
+        // With one side only, the slope at the column is found from how it changes on that side.
+        float Alone(float only, int side)
+        {
+            var next = Beside(column, face, side);
+            if (EdgeTo(next.Column, next.Face, side) is not null)
+                return only;
+            float after = (Height(Beside(next.Column, next.Face, side)) - Height(next)) * (side < 2 ? 1 : -1);
+            bool goesOn = Math.Abs(after - only) < 0.6f * Math.Abs(only);
+            if (Math.Abs(only) > _step && !goesOn)
+                return 0; // a wall
+            return goesOn ? only - (after - only) / 2 : only;
+        }
+
+        float Step(int side) => EdgeTo(column, face, side) is null ? Height(Beside(column, face, side)) - _z[at] : float.NaN;
     }
 
     private void Quad(int a, int b, int c, int d)
     {
-        // Along the flatter of the two diagonals, so that an edge that runs aslant over the grid stays an edge.
+        // The flatter of the two diagonals, so that an edge that runs aslant over the grid stays an edge.
         if (Math.Abs(Points[a].Z - Points[c].Z) <= Math.Abs(Points[b].Z - Points[d].Z))
         {
             Face(a, b, c);
@@ -594,20 +618,23 @@ public sealed partial class StockSurface
     private void Face(int a, int b, int c)
     {
         var (pa, pb, pc) = (Points[a], Points[b], Points[c]);
-        if (_creased.Count > 0 && OnWall(a, b, c))
-            return;
         var (low, high) = (pa, pa);
         foreach (var p in (ReadOnlySpan<SurfacePoint>)[pb, pc])
         {
             if (p.Z < low.Z) low = p;
             if (p.Z > high.Z) high = p;
         }
-        if (high.Z - low.Z <= _step || Math.Abs(Flat(pa, pb, pc).Z) > 0.5)
+        if (high.Z - low.Z <= _step || IsSlope(Flat(pa, pb, pc)))
         {
             Triangle(a, b, c);
             return;
         }
         WallFace(pa, pb, pc, pa.NormalZ > 0 ? low.Operation : high.Operation, onTop: true); // from below, deepest is highest
+
+        // Also a steep one, where its corners are lit as such.
+        bool IsSlope(Vec3 flat) => Math.Abs(flat.Z) > 0.5 || (Along(pa, flat) && Along(pb, flat) && Along(pc, flat));
+
+        static bool Along(in SurfacePoint p, in Vec3 flat) => p.NormalX * flat.X + p.NormalY * flat.Y + p.NormalZ * flat.Z > 0.9;
     }
 
     /// <summary>A triangle with corners of its own, lit as the wall it is a part of.</summary>
@@ -630,7 +657,7 @@ public sealed partial class StockSurface
             var (wallX, wallY) = place.Facing(flat.X, flat.Y);
             if (place.IsWall && wallX * flat.X + wallY * flat.Y > 0.3)
                 normal = new Vec3(wallX, wallY, 0);
-            else if (p.NormalX * flat.X + p.NormalY * flat.Y + p.NormalZ * flat.Z > 0.5)
+            else if (p.NormalX * flat.X + p.NormalY * flat.Y + p.NormalZ * flat.Z > 0.85)
                 normal = new Vec3(p.NormalX, p.NormalY, p.NormalZ);
             else
                 normal = around ??= Normal((a.X + b.X + c.X) / 3, (a.Y + b.Y + c.Y) / 3, (a.Z + b.Z + c.Z) / 3, flat);
@@ -666,8 +693,7 @@ public sealed partial class StockSurface
         {
             int column = (row - _j0) * _width + i - _i0;
             var place = Place(column);
-            var (x, y) = CreaseAt(column, 0) is { } crease ? (crease.X, crease.Y) : (place.X, place.Y);
-            Points.Add(new SurfacePoint(x, y, (float)_map.Bottom, 0, 0, -1, 0, i, row, false));
+            Points.Add(new SurfacePoint(place.X, place.Y, (float)_map.Bottom, 0, 0, -1, 0, i, row, false));
         }
         Triangle(start, start + 1, start + 2);
         Triangle(start, start + 2, start + 3);

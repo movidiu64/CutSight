@@ -89,6 +89,12 @@ internal static class RotaryPath
 {
     private const double Chord = 0.01; // mm between a curve round the axis and the pieces it is made of
 
+    /// <summary>
+    /// The largest turn of a cutting tool in one piece, degrees: the edge of a D20 mill is less than 0.1 mm from where it should be. With more, each
+    /// piece leaves its own step on the floor. A rapid only has to be clear of the part.
+    /// </summary>
+    private const double Lean = 0.5, RapidLean = 5;
+
     /// <summary>The path of the tool on the part; moves that turn the table in short pieces.</summary>
     public static IReadOnlyList<Move> Place(IReadOnlyList<Move> path)
     {
@@ -159,7 +165,7 @@ internal static class RotaryPath
             var (a, b) = (points[i - 1], points[i]);
             double p0 = (i - 1.0) / (points.Count - 1), p1 = (double)i / (points.Count - 1);
             double degrees = Math.Abs(turn.To - turn.From) * (p1 - p0), most = Math.Max(Math.Max(table.Out(a), table.Out(b)), 0.1);
-            double step = Step(most);
+            double step = Step(most, move.IsRapid);
             int count = Math.Max(1, (int)Math.Ceiling(degrees / step - 1e-9));
             for (int k = 1; k <= count; k++)
                 stops.Add((Vec3.Lerp(a, b, (double)k / count), p0 + (p1 - p0) * k / count));
@@ -191,8 +197,9 @@ internal static class RotaryPath
         }
     }
 
-    /// <summary>The turn whose chord stays close enough to a circle, degrees.</summary>
-    private static double Step(double radius) => Math.Clamp(2 * Math.Acos(Math.Clamp(1 - Chord / radius, -1, 1)) * 180 / Math.PI, 0.25, 5);
+    /// <summary>The turn whose chord stays close enough to a circle, and whose tool close enough to where it leans, degrees.</summary>
+    private static double Step(double radius, bool rapid) =>
+        Math.Clamp(2 * Math.Acos(Math.Clamp(1 - Chord / radius, -1, 1)) * 180 / Math.PI, 0.25, rapid ? RapidLean : Lean);
 
     /// <summary>A move of a drawing that is laid round a cylinder; its feed is the speed on the drawing.</summary>
     private static IEnumerable<Move> OnCylinder(Move move, RotaryWrap wrap)
@@ -203,7 +210,7 @@ internal static class RotaryPath
             var (a, b) = (points[i - 1], points[i]);
             double degrees = Math.Abs(wrap.Angle(b.Y) - wrap.Angle(a.Y));
             double most = Math.Max(Math.Max(wrap.Table.Out(a with { Y = wrap.Y }), wrap.Table.Out(b with { Y = wrap.Y })), 0.1);
-            int count = Math.Max(1, (int)Math.Ceiling(degrees / Step(most) - 1e-9));
+            int count = Math.Max(1, (int)Math.Ceiling(degrees / Step(most, move.IsRapid) - 1e-9));
             for (int k = 0; k < count; k++)
             {
                 Vec3 from = k == 0 ? a : Vec3.Lerp(a, b, (double)k / count), to = k == count - 1 ? b : Vec3.Lerp(a, b, (k + 1.0) / count);

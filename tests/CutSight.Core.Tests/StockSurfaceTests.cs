@@ -146,6 +146,52 @@ public class StockSurfaceTests
         }
     }
 
+    /// <summary>
+    /// The rims of a round groove by a ball nose D10 are circles, as calculated from its depth: R15 less and more half the width.
+    /// </summary>
+    [Theory]
+    [InlineData(0.5, 300)]
+    [InlineData(1.0, 400)]
+    [InlineData(2.0, 400)]
+    [InlineData(2.0, 700)]
+    [InlineData(3.5, 400)]
+    public void The_rims_of_a_ball_nose_groove_are_smooth(double depth, int cells)
+    {
+        var path = Path(string.Create(CultureInfo.InvariantCulture,
+            $"(CUTSIGHT T1 BALL D10 FL20)\nG21 G90 G17\nT1 M6\nG0 X15 Y0 Z5\nG1 Z-{depth} F500\nG3 I-15\nG0 Z5\nM30\n"));
+        var map = MaterialSimulation.RunAll(path, new StockBox(new Vec3(-30, -30, -10), new Vec3(30, 30, 0)), cells).Result;
+        var triangles = Triangles(map, 64, everyCell: false);
+        Assert.Equal(0, Gaps(triangles, 0));
+
+        double half = Math.Sqrt(25 - (5 - depth) * (5 - depth));
+        var rim = Rim(triangles, 0).Select(p => Math.Sqrt(p.X * p.X + p.Y * p.Y)).Where(r => r < 25).ToList();
+        Assert.True(rim.Count(r => r < 15) > 100 && rim.Count(r => r > 15) > 100);
+        Assert.All(rim, r => Assert.Equal(r < 15 ? 15 - half : 15 + half, r, 0.15 * map.Cell));
+    }
+
+    /// <summary>A flat mill D10 that leans 30 degrees goes into a level face: the rim is an ellipse, on one side over an undercut wall.</summary>
+    [Theory]
+    [InlineData(400)]
+    [InlineData(700)]
+    public void The_rim_of_a_leaning_hole_is_smooth(int cells)
+    {
+        var path = Path("(CUTSIGHT CONTROL fanuc)\n(CUTSIGHT T1 D10 FL40)\nG21 G90 G17\nT1 M6\nG68.2 X0 Y0 Z0 I0 J30. K0\nG53.1\nG43 H1 G0 X0 Y0 Z30.\nG1 Z-15. F500\nG0 Z30.\nG69\nM30\n");
+        var map = MaterialSimulation.RunAll(path, new StockBox(new Vec3(-20, -20, -30), new Vec3(20, 20, 0)), cells).Result;
+        var triangles = Triangles(map, 64, everyCell: false);
+        Assert.Equal(0, Gaps(triangles, 0));
+
+        // As far from the axis as the radius, seen along the axis.
+        var rim = Rim(triangles, 0).Where(p => p.X * p.X + p.Y * p.Y < 100).Select(p => Math.Sqrt(p.X * p.X + Math.Pow(p.Y * Math.Cos(Math.PI / 6), 2))).ToList();
+        Assert.True(rim.Count > 100);
+        // Where the wall is nearly upright, less than two columns stand on it: there it is only drawn as an upright one.
+        Assert.True(rim.Count(r => Math.Abs(r - 5) < 0.15 * map.Cell) > 0.9 * rim.Count);
+        Assert.All(rim, r => Assert.Equal(5, r, 1.0 * map.Cell));
+    }
+
+    /// <summary>The corners at a height of the triangles that come to it from below or above.</summary>
+    private static IEnumerable<Vec3> Rim(List<(Vec3 A, Vec3 B, Vec3 C)> triangles, double z) =>
+        triangles.Select(t => new[] { t.A, t.B, t.C }).Where(t => t.Any(p => Math.Abs(p.Z - z) > 1e-4)).SelectMany(t => t).Where(p => Math.Abs(p.Z - z) < 1e-4);
+
     [Fact]
     public void Only_where_something_was_cut_is_the_surface_made_again()
     {
