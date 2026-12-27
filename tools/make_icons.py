@@ -1,4 +1,4 @@
-# Usage: python tools/make_icons.py src/CutSight.NppBridge/res src/CutSight.App/Assets preview.png  (needs Pillow)
+# Usage: python tools/make_icons.py src/CutSight.NppBridge/res src/CutSight.Desktop/Assets preview.png  (needs Pillow)
 """Draws the CutSight icons: toolbar (light/dark themes) and the viewer app icon."""
 import sys
 from PIL import Image, ImageDraw

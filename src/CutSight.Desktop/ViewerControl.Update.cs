@@ -15,8 +15,8 @@ public partial class ViewerControl
     private static readonly RunningBuild Running = ReadRunning();
     private static readonly HttpClient Http = new() { Timeout = TimeSpan.FromMinutes(10) };
 
-    /// <summary>Not yet: an update would put the WPF viewer of the release in the place of this one.</summary>
-    private static readonly bool InReleases = false;
+    /// <summary>The releases have packages for Windows only.</summary>
+    private static readonly bool InReleases = OperatingSystem.IsWindows();
 
     private readonly UpdateClient _updates = new(Http);
     private Release? _update;
@@ -39,6 +39,7 @@ public partial class ViewerControl
     {
         var installer = new UpdateInstaller(AppContext.BaseDirectory);
         // The files of the version before, which may still be ending.
+        await Task.Run(installer.RemoveOldWindow);
         for (int i = 0; i < 5 && (await Task.Run(installer.CleanUp)).Count > 0; i++)
             await Task.Delay(TimeSpan.FromSeconds(2));
         if (!InReleases || !_settings.FindUpdates || DateTimeOffset.Now - _settings.UpdatesAsked < TimeSpan.FromDays(1))
@@ -98,7 +99,7 @@ public partial class ViewerControl
         }
         if (!InReleases)
         {
-            _updateText = "This window is being tried and is not in a release yet. Its next build is downloaded by hand, with the test build.";
+            _updateText = "CutSight updates itself on Windows only. Here a newer version is taken from the list of versions.";
             ShowUpdate();
             return;
         }
@@ -114,7 +115,7 @@ public partial class ViewerControl
     private async Task InstallUpdate(Release release)
     {
         var installer = new UpdateInstaller(AppContext.BaseDirectory);
-        if ((installer.BySetup ? UpdateFeed.SetupOf(release, newWindow: true) : UpdateFeed.PackageFor(release, installer.SelfContained)) is not { } file)
+        if ((installer.BySetup ? UpdateFeed.SetupOf(release) : UpdateFeed.PackageFor(release, installer.SelfContained)) is not { } file)
         {
             Fail("This version has no file for this installation.");
             ShowUpdate();

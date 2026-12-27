@@ -87,10 +87,8 @@ public static class UpdateFeed
         (selfContained || !f.Name.Contains("portable", StringComparison.OrdinalIgnoreCase)));
 
     /// <summary>The installer of a release, which is also the update of what an installer has put there.</summary>
-    /// <param name="newWindow">For the new window, which test builds bring in an installer of its own until it is in the releases.</param>
-    public static ReleaseFile? SetupOf(Release release, bool newWindow = false) =>
-        (newWindow ? release.Files.FirstOrDefault(f => f.Name == "CutSight-new-window-trial-setup.exe") : null)
-        ?? release.Files.FirstOrDefault(f => f.Name.EndsWith("-setup-win-x64.exe", StringComparison.OrdinalIgnoreCase));
+    public static ReleaseFile? SetupOf(Release release) =>
+        release.Files.FirstOrDefault(f => f.Name.EndsWith("-setup-win-x64.exe", StringComparison.OrdinalIgnoreCase));
 
     private static bool TryVersion(string tag, out Version? version)
     {

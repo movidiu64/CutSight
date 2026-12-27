@@ -3,20 +3,18 @@
 | Part | Stack |
 |---|---|
 | `src/CutSight.Core` | C# / .NET 10: interpreter, geometry, bridge protocol (no UI) |
-| `src/CutSight.App` | WPF + OpenTK (GLWpfControl), OpenGL 3.3 |
-| `src/CutSight.Desktop` | The next window, not in the releases yet: Avalonia + OpenTK, OpenGL 3.3, Windows and Linux |
+| `src/CutSight.Desktop` | The viewer and its editor: Avalonia, AvaloniaEdit and OpenTK, OpenGL 3.3, for Windows and Linux |
 | `src/CutSight.NppBridge` | C++17 Notepad++ plugin, CMake, no dependencies |
 | `src/CutSight.Step` | Rust: the converter for STEP files, with solidcore. [How it is built](../src/CutSight.Step/README.md); the rest works without it, but for STEP files |
 | `src/CutSight.Setup` | The installer, with Inno Setup. [How it works](../src/CutSight.Setup/README.md) |
 | `tests/CutSight.Core.Tests` | xUnit |
 | `tests/CutSight.Desktop.Tests` | xUnit with Avalonia.Headless |
 
-Requirements: .NET 10 SDK, Visual Studio 2022 (17.12+) or newer with the C++ workload, CMake 3.20+.
+Requirements: .NET 10 SDK; for the plugin Visual Studio 2022 (17.12+) or newer with the C++ workload, CMake 3.20+.
 
 ```sh
 dotnet test tests/CutSight.Core.Tests
-dotnet run --project src/CutSight.App -- samples/mill-3axis-pocket-profile.nc
-dotnet run --project src/CutSight.Desktop -- samples/mill-3axis-pocket-profile.nc   # the next window, on Linux too
+dotnet run --project src/CutSight.Desktop -- samples/mill-3axis-pocket-profile.nc
 
 cmake -S src/CutSight.NppBridge -B build-npp -A x64
 cmake --build build-npp --config Release
@@ -27,7 +25,7 @@ To try the plugin, copy `build-npp/Release/CutSight.dll` to `plugins\CutSight\Cu
 
 ## Checks
 
-The [Windows workflow](../.github/workflows/windows.yml) builds and tests everything and makes the installer and the ZIPs. On Linux, `tools/check.sh` does all of it that Linux can: the core tests, the samples, the viewer (compiled only), the plugin with its tests and its DLL (mingw), and the translations.
+The [Windows workflow](../.github/workflows/windows.yml) builds and tests everything and makes the installer and the ZIPs. On Linux, `tools/check.sh` does all of it that Linux can: the core tests, the samples, the viewer with its tests (without a screen), the plugin with its tests and its DLL (mingw), and the translations.
 
 | Tool | What for |
 |---|---|

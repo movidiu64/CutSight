@@ -8,7 +8,7 @@ CutSight runs on 64-bit Windows, with a graphics card that has OpenGL 3.3. Every
 ## The installer
 
 1. Download `CutSight-…-setup-win-x64.exe` and start it. Windows asks for admin rights.
-2. It finds your Notepad++ (64-bit) and puts the plugin in it. For a portable Notepad++, press **Browse** and show its folder. Without Notepad++, choose **Only the viewer**: it shows a program in 3D, but not its code, which you can only see and change in Notepad++. For the plugin later, start the installer again.
+2. It finds your Notepad++ (64-bit) and puts the plugin in it. For a portable Notepad++, press **Browse** and show its folder. Or choose **In CutSight, with its own editor**: the code and the 3D view are then in one window, without Notepad++. See [the editor](../../use/editor/). For the plugin later, start the installer again.
 3. If you want, tick that `.nc` and `.tap` files, or `.h` files too, open in CutSight by a double click.
 4. If Notepad++ is open, it asks you to save your work and close it.
 
@@ -26,9 +26,9 @@ These packages are ZIP files.
 
 | You have | Take | Size |
 |---|---|---|
-| Nothing yet, or you only want to try it | `CutSight-…-portable-win-x64.zip`: Notepad++, the plugin and all it needs | 74 MB |
-| Notepad++ (64-bit) | `CutSight-…-plugin-portable-win-x64.zip`: the plugin and all it needs | 65 MB |
-| Notepad++ (64-bit) and the [.NET 10 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/10.0) | `CutSight-…-win-x64.zip`: the plugin alone | 4 MB |
+| Nothing yet, or you only want to try it | `CutSight-…-portable-win-x64.zip`: Notepad++, the plugin and all it needs | 90 MB |
+| Notepad++ (64-bit) | `CutSight-…-plugin-portable-win-x64.zip`: the plugin and all it needs | 81 MB |
+| Notepad++ (64-bit) and the [.NET 10 Runtime](https://dotnet.microsoft.com/download/dotnet/10.0) | `CutSight-…-win-x64.zip`: the plugin alone | 46 MB |
 
 ## The portable package
 
@@ -60,6 +60,8 @@ Open a program in Notepad++ and press the **CutSight** button on its toolbar, or
 
 For a second monitor, untick **CutSight → Dock viewer next to the text**: the viewer then has a window of its own, and **On top** (key <kbd>T</kbd>) keeps it in front of the others.
 
-CutSight also works without Notepad++: start `CutSight.exe` and open a file with <kbd>Ctrl</kbd> + <kbd>O</kbd>, or drop one on the window.
+## Without Notepad++
+
+Start **CutSight** from the Start menu and open a file with <kbd>Ctrl</kbd> + <kbd>O</kbd>, or drop one on the window. The program is beside the 3D view, in [an editor of its own](../../use/editor/).
 
 Next: [your first program](../first-program/).

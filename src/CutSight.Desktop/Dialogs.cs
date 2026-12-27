@@ -67,7 +67,7 @@ internal static class Dialogs
 
     private static Avalonia.Controls.Primitives.OverlayLayer? OverlayLayerOf(Visual over) => Avalonia.Controls.Primitives.OverlayLayer.GetOverlayLayer(over);
 
-    /// <summary>A file to open, or null. The filter is written as in WPF: "Name|*.a;*.b|Name|*.*".</summary>
+    /// <summary>A file to open, or null. The filter is written as "Name|*.a;*.b|Name|*.*".</summary>
     public static async Task<string?> Open(Visual over, string title, string filter)
     {
         if (TopLevel.GetTopLevel(over)?.StorageProvider is not { CanOpen: true } files)

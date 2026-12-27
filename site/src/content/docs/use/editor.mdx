@@ -1,0 +1,57 @@
+---
+title: The editor of CutSight
+description: Programs written in CutSight itself, without Notepad++ - colours, codes explained, tabs, search, repairs, keys.
+---
+
+import { Image } from 'astro:assets';
+import list from '../../../assets/editor-en.png';
+
+Without Notepad++, CutSight has the text of the program beside the 3D view. It is an editor for CNC programs, and it follows the control of the program: its colours, its codes and its comments.
+
+If you work in Notepad++, the plugin does this there: see [In Notepad++](../notepad/). You choose between the two in the [installer](../../start/install/).
+
+## While you type
+
+- **The view follows the text**, before you save. A click on a move goes to its line, and the lines you choose light up in the view.
+- **The codes come up as a list**: write `G8` and see what begins so on this control, each with what it does. <kbd>Tab</kbd> writes the one that is marked, the arrows choose another, <kbd>Esc</kbd> closes the list. <kbd>Ctrl</kbd> + <kbd>Space</kbd> brings it up when you want it.
+- **`CUTSIGHT` comments come up too**, from their first letters on. <kbd>Tab</kbd> then goes from one number to the next. **Program → Write a CUTSIGHT comment…** shows [all of them](../../reference/settings-in-comments/).
+- **Hold the mouse over a code** to read what it does on this control and what CutSight does with it.
+- **What is wrong is underlined.** Hold the mouse over it to read why. Where it is clear what is missing, such as the bracket that closes a comment, a button puts it right.
+- **Each operation has its colour** beside its lines, the same as in the list of operations, and is folded with the small arrow. The strip at the right edge shows the whole program with its operations and errors; click it to go there.
+
+<Image src={list} alt="The editor: G8 is written on a line, and the list under it shows G80 to G89 with what each one does" />
+
+## Files
+
+Several programs are open at the same time, each in its tab. Drop files on the window, or open them with <kbd>Ctrl</kbd> + <kbd>O</kbd>. An orange dot says that a program is not saved yet, and CutSight asks before it closes one.
+
+A program is saved with the encoding and the line ends that it had, so that the control reads it as before. When another program writes the file anew, as a CAM system does, it is read again by itself; if you have changes of your own that are not saved, CutSight asks.
+
+## Changing a program
+
+The menu **Program**, over the text, and **Edit**, on the bar, have the [editing tools](../notepad/#editing-tools): number the lines, spaces, arcs, G90 and G91, mm and inch, feeds and speeds by percent, shift, mirror, rotate. All of them show the lines before and after, and check the path.
+
+**Find** and **Replace** search the program or only the lines you chose, for whole words if you like: `G1` is then not found in `G10`. **List all** shows every line under the text.
+
+## Keys
+
+| | |
+|---|---|
+| <kbd>Ctrl</kbd> + <kbd>S</kbd>, <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>S</kbd> | Save, save all |
+| <kbd>Ctrl</kbd> + <kbd>Alt</kbd> + <kbd>S</kbd> | Save as |
+| <kbd>Ctrl</kbd> + <kbd>F</kbd>, <kbd>Ctrl</kbd> + <kbd>H</kbd> | Find, replace |
+| <kbd>F3</kbd>, <kbd>Shift</kbd> + <kbd>F3</kbd> | The next one found, the one before |
+| <kbd>Ctrl</kbd> + <kbd>G</kbd> | Go to a line (`120`), a block (`N120`) or a tool (`T3`) |
+| <kbd>Ctrl</kbd> + <kbd>Q</kbd> | The lines into comments, or back |
+| <kbd>Ctrl</kbd> + <kbd>D</kbd>, <kbd>Ctrl</kbd> + <kbd>L</kbd> | Write the lines twice, delete them |
+| <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>↑</kbd> <kbd>↓</kbd> | Move the lines up or down |
+| <kbd>Ctrl</kbd> + <kbd>F2</kbd>, <kbd>F2</kbd> | Set a bookmark, go to the next one |
+| <kbd>Alt</kbd> + <kbd>0</kbd>, <kbd>Alt</kbd> + <kbd>Shift</kbd> + <kbd>0</kbd> | Fold all the tools, unfold them |
+| <kbd>Ctrl</kbd> + <kbd>Tab</kbd> | The next program |
+| <kbd>Ctrl</kbd> + wheel | Size of the letters |
+
+They are the same as in Notepad++ where it has them.
+
+## Dark or white
+
+**Colours**, over the text, or **Settings → Colours** makes the whole window white, the 3D view too. The letters of the codes then have the colours of Notepad++.

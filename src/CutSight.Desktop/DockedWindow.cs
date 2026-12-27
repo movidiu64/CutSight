@@ -5,7 +5,7 @@ using Avalonia.Controls.Embedding;
 namespace CutSight.Desktop;
 
 /// <summary>
-/// The view as a child window of the Notepad++ panel whose handle came with --dock (DockHost does this for the WPF viewer). The plugin
+/// The view as a child window of the Notepad++ panel whose handle came with --dock. The plugin
 /// gives the child its new size when the panel gets one; a timer also follows the panel, and ends the process once the panel is gone.
 /// </summary>
 [SupportedOSPlatform("windows")]

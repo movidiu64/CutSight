@@ -3,10 +3,7 @@ msgstr ""
 "Language: ro\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 
-# ---- App.xaml.cs
-
-msgid "CutSight could not start.\n\n{0}"
-msgstr "CutSight nu a putut porni.\n\n{0}"
+# ---- App.axaml.cs
 
 msgid "CutSight – unexpected error"
 msgstr "CutSight – eroare neașteptată"
@@ -135,7 +132,7 @@ msgstr "{0}: T{1} este lăsată deoparte, nu i se dă diametrul."
 msgid "{0} is not in the folder"
 msgstr "{0} nu este în folder"
 
-# ---- ChangedLines.xaml
+# ---- ChangedLines.axaml
 
 msgid "Click to go to this line"
 msgstr "Clic: mergi la această linie"
@@ -567,6 +564,12 @@ msgstr " (alarma Fanuc PS0041)"
 msgid "OK"
 msgstr "OK"
 
+msgid "Yes"
+msgstr "Da"
+
+msgid "No"
+msgstr "Nu"
+
 # ---- DisplayPage.cs
 
 msgid "Display"
@@ -889,11 +892,17 @@ msgstr "Se adaugă la fiecare coordonată absolută: cu Z 5 programul merge cu 5
 msgid "Cancel"
 msgstr "Renunță"
 
+msgid "Apply"
+msgstr "Aplică"
+
 msgid "Apply in Notepad++"
 msgstr "Aplică în Notepad++"
 
 msgid "Save as…"
 msgstr "Salvează ca…"
+
+msgid "Changes these lines in the text; one Undo there takes it all back. The file is not saved."
+msgstr "Schimbă aceste linii în text; un singur Undo acolo anulează tot. Fișierul nu este salvat."
 
 msgid "Changes these lines in Notepad++; one Undo there takes it all back. The file is not saved."
 msgstr "Schimbă aceste linii în Notepad++; un singur Undo acolo aduce totul înapoi. Fișierul nu este salvat."
@@ -945,9 +954,6 @@ msgstr "traseul a fost comparat mișcare cu mișcare: același, doar scalat"
 
 msgid "the path was compared move by move: the same"
 msgstr "traseul a fost comparat mișcare cu mișcare: este același"
-
-msgid "Changes these lines in the text; one Undo there takes it all back. The file is not saved."
-msgstr "Schimbă aceste linii în text; un singur Undo acolo anulează tot. Fișierul nu este salvat."
 
 # ---- Engraving.cs
 
@@ -2842,19 +2848,14 @@ msgstr "Expresia are prea multe niveluri."
 
 # ---- MachineCard.axaml
 
-msgid "Apply puts the values in a CUTSIGHT comment at the top of the program, or changes the one that is there. After that a number can be changed right in the text. Undo in the text takes it back. Off: the values are kept in the viewer, for every program without such a comment."
-msgstr "Aplică pune valorile într-un comentariu CUTSIGHT sus în program sau îl schimbă pe cel care există. După aceea ajunge să modifici un număr direct în text. Undo în text anulează schimbarea. Debifat: valorile rămân în CutSight, pentru toate programele fără un astfel de comentariu."
-
-# ---- MachineCard.xaml
-
 msgid "Wire EDM"
 msgstr "Electroeroziune cu fir"
 
 msgid "Delete"
 msgstr "Șterge"
 
-msgid "Apply puts the values in a CUTSIGHT comment at the top of the program, or changes the one that is there. After that a number can be changed right in the text. Undo in Notepad++ takes it back; without Notepad++ the file itself is changed. Off: the values are kept in the viewer, for every program without such a comment."
-msgstr "Aplică pune valorile într-un comentariu CUTSIGHT sus în program sau îl schimbă pe cel care există. După aceea ajunge să modifici un număr direct în text. Undo din Notepad++ anulează schimbarea; fără Notepad++ se schimbă chiar fișierul. Debifat: valorile rămân în CutSight, pentru toate programele fără un astfel de comentariu."
+msgid "Apply puts the values in a CUTSIGHT comment at the top of the program, or changes the one that is there. After that a number can be changed right in the text. Undo in the text takes it back. Off: the values are kept in the viewer, for every program without such a comment."
+msgstr "Aplică pune valorile într-un comentariu CUTSIGHT sus în program sau îl schimbă pe cel care există. După aceea ajunge să modifici un număr direct în text. Undo în text anulează schimbarea. Debifat: valorile rămân în CutSight, pentru toate programele fără un astfel de comentariu."
 
 msgid "Save to your machines"
 msgstr "Salvează la „Mașinile tale”"
@@ -2949,7 +2950,7 @@ msgstr "Cât permit ghidajele și duzele mașinii"
 msgid "A template: values published by the maker for this model. Check them against your machine."
 msgstr "Un șablon: valori publicate de producător pentru acest model. Verifică-le cu mașina ta."
 
-# ---- MachineCard.xaml.cs
+# ---- MachineCard.axaml.cs
 
 msgid "Rapid X (m/min)"
 msgstr "Rapid X (m/min)"
@@ -3769,6 +3770,11 @@ msgstr "Un număr dintr-o expresie nu se poate citi."
 msgid "A ')' is missing in an expression."
 msgstr "Lipsește ')' într-o expresie."
 
+# ---- Program.cs
+
+msgid "CutSight could not start.\n\n{0}"
+msgstr "CutSight nu a putut porni.\n\n{0}"
+
 # ---- ProgramAnalyzer.cs
 
 msgid "{0} cutting move(s) shorter than {1:0.###} mm, lines {2}."
@@ -4497,6 +4503,21 @@ msgstr "Arată spațiile, taburile și capetele de linie"
 msgid "The whole program"
 msgstr "Tot programul"
 
+msgid "Number the lines…"
+msgstr "Numerotează liniile…"
+
+msgid "Remove the numbers"
+msgstr "Scoate numerele"
+
+msgid "Tidy the spaces…"
+msgstr "Aranjează spațiile…"
+
+msgid "Feeds and speeds by percent…"
+msgstr "Avansuri și turații cu procent…"
+
+msgid "For one tool or for all"
+msgstr "Pentru o sculă sau pentru toate"
+
 msgid "Write a CUTSIGHT comment…"
 msgstr "Scrie un comentariu CUTSIGHT…"
 
@@ -4598,10 +4619,13 @@ msgstr "Comanda pentru care este citit programul: culorile, lista și explicați
 msgid "Ln {0}, Col {1}"
 msgstr "Lin {0}, Col {1}"
 
+msgid "{0} {1:line|lines}"
+msgstr "{0} {1:linie|linii|de linii}"
+
 msgid "{0} selected"
 msgstr "selectate: {0}"
 
-# ---- PropertiesCard.xaml
+# ---- PropertiesCard.axaml
 
 msgid "Setup"
 msgstr "Pregătire"
@@ -4627,7 +4651,7 @@ msgstr "Lasă în vedere doar traseul acestei operații"
 msgid "Goes to its first line, also in Notepad++"
 msgstr "Merge la prima ei linie, și în Notepad++"
 
-# ---- PropertiesCard.xaml.cs
+# ---- PropertiesCard.axaml.cs
 
 msgid "Machine setup"
 msgstr "Setări mașină"
@@ -4883,7 +4907,7 @@ msgstr "Numele este al unui fișier: nu poate avea \\ / : * ? \" < > | în el."
 msgid "The template could not be saved: {0}"
 msgstr "Template-ul nu a putut fi salvat: {0}"
 
-# ---- SetupCard.xaml
+# ---- SetupCard.axaml
 
 msgid "Clear all"
 msgstr "Șterge tot"
@@ -4927,7 +4951,7 @@ msgstr "Viteze cunoscute, dacă sunt. P3 F2: media la 3 treceri. C001 F2.5 (Fanu
 msgid "Several can be given: P1 F4  P2 F2.5  P3 F2. Contours and conditions that are not here use the feed above."
 msgstr "Pot fi mai multe: P1 F4  P2 F2.5  P3 F2. Contururile și condițiile care nu sunt aici folosesc avansul de mai sus."
 
-# ---- SetupCard.xaml.cs
+# ---- SetupCard.axaml.cs
 
 msgid "Nose radius compensation (G41 / G42)"
 msgstr "Compensarea razei la vârf (G41 / G42)"
@@ -4943,11 +4967,8 @@ msgstr "Compensarea razei (G41 / G42)"
 msgid "Write it in the program"
 msgstr "Scrie în program"
 
-msgid "Apply"
-msgstr "Aplică"
-
-msgid "Apply puts the values in a CUTSIGHT comment at the top of the program, or changes the one that is there. After that a number can be changed right in the text. Undo in Notepad++ takes it back; without Notepad++ the file itself is changed. Off: the stock and what holds it are kept in the viewer for this program alone; work offsets and a chuck for every program without such a comment."
-msgstr "Aplică pune valorile într-un comentariu CUTSIGHT sus în program sau îl schimbă pe cel care există. După aceea ajunge să modifici un număr direct în text. Undo din Notepad++ anulează schimbarea; fără Notepad++ se schimbă chiar fișierul. Debifat: semifabricatul și prinderea lui rămân în CutSight doar pentru acest program; originile și universalul, pentru toate programele fără un astfel de comentariu."
+msgid "Apply puts the values in a CUTSIGHT comment at the top of the program, or changes the one that is there. After that a number can be changed right in the text. Undo in the text takes it back. Off: the stock and what holds it are kept in the viewer for this program alone; work offsets and a chuck for every program without such a comment."
+msgstr "Aplică pune valorile într-un comentariu CUTSIGHT sus în program sau îl schimbă pe cel care există. După aceea ajunge să modifici un număr direct în text. Undo în text anulează schimbarea. Debifat: semifabricatul și prinderea lui rămân în CutSight doar pentru acest program; originile și universalul, pentru toate programele fără un astfel de comentariu."
 
 msgid "A CAM folder beside the program wins over what is kept in the viewer: what differs from it can only stand in the program."
 msgstr "Folderul CAM de lângă program contează înaintea celor ținute în vizualizator: ce este altfel decât în el poate sta doar în program."
@@ -5287,9 +5308,6 @@ msgstr "Precizie"
 
 msgid "How fine the stock is cut: the size of its cells. Automatic takes it from the thinnest tool or the wire. Finer shows small details better but takes more memory and time."
 msgstr "Cât de fin se taie semifabricatul: mărimea celulelor lui. Automat o ia după cea mai subțire sculă sau după fir. Mai fin arată mai bine detaliile mici, dar cere mai multă memorie și timp."
-
-msgid "Apply puts the values in a CUTSIGHT comment at the top of the program, or changes the one that is there. After that a number can be changed right in the text. Undo in the text takes it back. Off: the stock and what holds it are kept in the viewer for this program alone; work offsets and a chuck for every program without such a comment."
-msgstr "Aplică pune valorile într-un comentariu CUTSIGHT sus în program sau îl schimbă pe cel care există. După aceea ajunge să modifici un număr direct în text. Undo în text anulează schimbarea. Debifat: semifabricatul și prinderea lui rămân în CutSight doar pentru acest program; originile și universalul, pentru toate programele fără un astfel de comentariu."
 
 # ---- SetupReview.cs
 
@@ -6086,7 +6104,7 @@ msgstr "Pe comandă, oglindirea (ciclul 8) nu întoarce și planul ciclului 19 �
 msgid "Tilted working plane: how the machine's axes turn into it is not simulated. The tool is taken to stand no lower over the datum after the turn than before it."
 msgstr "Plan de lucru înclinat: nu se simulează cum se rotesc axele mașinii în el. Se presupune că după rotire scula nu stă mai jos față de origine decât înainte."
 
-# ---- ToolCard.xaml
+# ---- ToolCard.axaml
 
 msgid "Use in the program"
 msgstr "Folosește în program"
@@ -6226,7 +6244,7 @@ msgstr "Numele, ca s-o păstrezi la „Sculele tale”"
 msgid "Empty: the line above is its name"
 msgstr "Gol: numele ei este rândul de deasupra"
 
-# ---- ToolCard.xaml.cs
+# ---- ToolCard.axaml.cs
 
 msgid "Your tools"
 msgstr "Sculele tale"
@@ -6949,14 +6967,11 @@ msgstr "Scris în comentarii CUTSIGHT în {0}."
 msgid "The program could not be saved: {0}"
 msgstr "Programul nu a putut fi salvat: {0}"
 
-msgid "Written in the program as CUTSIGHT comments; Undo in Notepad++ takes it back."
-msgstr "Scris în program, în comentarii CUTSIGHT; Undo din Notepad++ anulează."
-
-msgid "Notepad++ is not connected any more. Nothing was changed."
-msgstr "Notepad++ nu mai este conectat. Nu s-a schimbat nimic."
-
 msgid "Written in the program as CUTSIGHT comments; Undo in the text takes it back."
 msgstr "Scris în program ca un comentariu CUTSIGHT; Undo în text îl anulează."
+
+msgid "Written in the program as CUTSIGHT comments; Undo in Notepad++ takes it back."
+msgstr "Scris în program, în comentarii CUTSIGHT; Undo din Notepad++ anulează."
 
 # ---- ViewerControl.Compare.cs
 
@@ -7116,11 +7131,11 @@ msgstr "Cota nominală nu a fost înțeleasă. Scrie-o ca 30, 30 ±0.02, 30 +0.0
 
 # ---- ViewerControl.Dxf.cs
 
-msgid "Export DXF"
-msgstr "Export DXF"
-
 msgid "Untitled"
 msgstr "Fără titlu"
+
+msgid "Export DXF"
+msgstr "Export DXF"
 
 msgid "DXF drawing"
 msgstr "Desen DXF"
@@ -7142,20 +7157,17 @@ msgstr "Nu este niciun program de modificat."
 msgid "This could not be worked out: {0}"
 msgstr "Nu s-a putut calcula: {0}"
 
+msgid "{0} changed; Undo in the text takes it back."
+msgstr "Schimbat: {0}; Undo în text anulează schimbarea."
+
 msgid "{0} sent to Notepad++; Undo there takes it back."
 msgstr "{0} trimise în Notepad++; Undo acolo le aduce înapoi."
 
 msgid "{0} changed, saved to {1}"
 msgstr "{0} schimbate, salvat în {1}"
 
-msgid "{0} {1:line|lines}"
-msgstr "{0} {1:linie|linii|de linii}"
-
 msgid "Save the changed program"
 msgstr "Salvează programul schimbat"
-
-msgid "{0} changed; Undo in the text takes it back."
-msgstr "Schimbat: {0}; Undo în text anulează schimbarea."
 
 # ---- ViewerControl.Fixture.cs
 
@@ -7685,6 +7697,9 @@ msgstr "Suprafață tăiată de {0}."
 msgid "The text was changed meanwhile. Nothing was changed by this."
 msgstr "Textul s-a schimbat între timp. Nu s-a modificat nimic."
 
+msgid "Notepad++ is not connected any more. Nothing was changed."
+msgstr "Notepad++ nu mai este conectat. Nu s-a schimbat nimic."
+
 msgid "There is no move from this line on."
 msgstr "De la linia aceasta în jos nu este nicio mișcare."
 
@@ -7850,6 +7865,9 @@ msgstr "Există o versiune mai nouă, {0}."
 msgid "There is a newer test build, from {0:g}."
 msgstr "Există o versiune de test mai nouă, din {0:g}."
 
+msgid "CutSight updates itself on Windows only. Here a newer version is taken from the list of versions."
+msgstr "CutSight se actualizează singur doar pe Windows. Aici, o versiune mai nouă se ia din lista de versiuni."
+
 msgid "This version has no file for this installation."
 msgstr "Această versiune nu are un fișier potrivit pentru instalarea de aici."
 
@@ -7892,13 +7910,16 @@ msgstr "Actualizează și repornește"
 msgid "Look now"
 msgstr "Caută acum"
 
-msgid "This window is being tried and is not in a release yet. Its next build is downloaded by hand, with the test build."
-msgstr "Această fereastră este în probă și nu e încă într-o lansare. Versiunea următoare se descarcă manual, de la Test build."
-
 # ---- ViewerControl.Wire.cs
 
 msgid "Offsets ({0})"
 msgstr "Corecții ({0})"
+
+msgid "Value"
+msgstr "Valoare"
+
+msgid "Δ previous"
+msgstr "Δ anterior"
 
 msgid "Total cut  {0} {1}"
 msgstr "Total tăiat  {0} {1}"
@@ -7918,18 +7939,6 @@ msgstr "{0}, estimat: pune ghidajele la Mașini"
 msgid "{0}, with {1} {2} between the guides"
 msgstr "{0}, cu {1} {2} între ghidaje"
 
-msgid "Yes"
-msgstr "Da"
-
-msgid "No"
-msgstr "Nu"
-
-msgid "Value"
-msgstr "Valoare"
-
-msgid "Δ previous"
-msgstr "Δ anterior"
-
 msgid "Hole X"
 msgstr "Gaură X"
 
@@ -7940,20 +7949,6 @@ msgid "Go to the first line in Notepad++"
 msgstr "Mergi la prima linie în Notepad++"
 
 # ---- ViewerControl.axaml
-
-msgid "The text beside the 3D view, into its file"
-msgstr "Textul de lângă vederea 3D, în fișierul lui"
-
-msgid "Into another file"
-msgstr "În alt fișier"
-
-msgid "Text of the program"
-msgstr "Textul programului"
-
-msgid "Beside the 3D view, without Notepad++"
-msgstr "Lângă vederea 3D, fără Notepad++"
-
-# ---- ViewerControl.xaml
 
 msgid "Back to the start (Home)"
 msgstr "Înapoi la început (Home)"
@@ -7994,6 +7989,18 @@ msgstr "Deschide…"
 msgid "A program, also opened in Notepad++"
 msgstr "Un program, deschis și în Notepad++"
 
+msgid "The text beside the 3D view, into its file"
+msgstr "Textul de lângă vederea 3D, în fișierul lui"
+
+msgid "Into another file"
+msgstr "În alt fișier"
+
+msgid "Text of the program"
+msgstr "Textul programului"
+
+msgid "Beside the 3D view, without Notepad++"
+msgstr "Lângă vederea 3D, fără Notepad++"
+
 msgid "Export DXF…"
 msgstr "Exportă DXF…"
 
@@ -8012,20 +8019,11 @@ msgstr "Fișier"
 msgid "Change the program: numbers, spaces, arcs, G90 / G91, units, feeds, origin, mirror, rotate, scale. Every change is shown first, and its path is checked move by move."
 msgstr "Schimbă programul: numere, spații, arce, G90 / G91, unități, avansuri, origine, oglindire, rotire, scalare. Fiecare schimbare este arătată întâi, iar traseul este verificat mișcare cu mișcare."
 
-msgid "Number the lines…"
-msgstr "Numerotează liniile…"
-
 msgid "N10, N20… · jumps follow"
 msgstr "N10, N20… · salturile se actualizează"
 
-msgid "Remove the numbers"
-msgstr "Scoate numerele"
-
 msgid "Kept where a jump goes"
 msgstr "Rămân unde ajunge un salt"
-
-msgid "Tidy the spaces…"
-msgstr "Aranjează spațiile…"
 
 msgid "One between words, or none"
 msgstr "Unul între cuvinte sau deloc"
@@ -8056,12 +8054,6 @@ msgstr "mm și inch"
 
 msgid "G21 to G20, or back"
 msgstr "G21 în G20 sau invers"
-
-msgid "Feeds and speeds by percent…"
-msgstr "Avansuri și turații cu procent…"
-
-msgid "For one tool or for all"
-msgstr "Pentru o sculă sau pentru toate"
 
 msgid "Position"
 msgstr "Poziție"
@@ -8354,7 +8346,7 @@ msgstr "Pune la loc"
 msgid "Put all the pieces back"
 msgstr "Pune la loc toate bucățile"
 
-# ---- ViewerControl.xaml.cs
+# ---- ViewerControl.axaml.cs
 
 msgid "Notepad++: connected"
 msgstr "Notepad++: conectat"
@@ -8421,9 +8413,6 @@ msgstr "Deschis pe laturi: aici nu există mărime de buzunar."
 
 msgid "A model is a part, stock or fixture: load it with Compare, or in Setup."
 msgstr "Un model este piesă, semifabricat sau dispozitiv: încarcă-l din Compară sau din Pregătire."
-
-msgid "CutSight"
-msgstr "CutSight"
 
 msgid "Manual stock unavailable. Check Setup. Material removal and stock collisions were not evaluated."
 msgstr "Semifabricatul dat manual nu poate fi folosit. Verifică în Pregătire. Îndepărtarea materialului și coliziunile cu semifabricatul nu au fost calculate."

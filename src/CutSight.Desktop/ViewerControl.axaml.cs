@@ -4,7 +4,7 @@ using System.Diagnostics;
 using System.Globalization;
 using System.IO;
 using Avalonia.Platform.Storage;
-using CutSight.App.Rendering;
+using CutSight.Desktop.Rendering;
 using CutSight.Core.Bridge;
 using CutSight.Core.Editing;
 using CutSight.Core.GCode;
@@ -1174,7 +1174,7 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
         _settingSlider = true;
         try
         {
-            // A WPF slider throws on NaN or infinity (a feed too small to finish); the slider would stay locked.
+            // No NaN or infinity for the slider (a feed too small to finish): it would stay locked.
             double total = _timeline.TotalSeconds;
             TimeSlider.Maximum = double.IsFinite(total) ? Math.Max(total, 1e-6) : double.MaxValue / 4;
         }

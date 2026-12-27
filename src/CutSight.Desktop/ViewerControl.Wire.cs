@@ -1,5 +1,5 @@
 using System.Globalization;
-using CutSight.App.Rendering;
+using CutSight.Desktop.Rendering;
 using CutSight.Core.Wire;
 
 namespace CutSight.Desktop;

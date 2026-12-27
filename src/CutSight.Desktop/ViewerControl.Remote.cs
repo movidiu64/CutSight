@@ -7,7 +7,7 @@ using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 using Avalonia.Media.Imaging;
 using Avalonia.Platform;
-using CutSight.App.Rendering;
+using CutSight.Desktop.Rendering;
 using CutSight.Core.Analysis;
 using CutSight.Core.Bridge;
 using CutSight.Core.Editing;

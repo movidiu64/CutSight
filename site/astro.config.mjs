@@ -11,7 +11,7 @@ export default defineConfig({
   integrations: [
     starlight({
       title: 'CutSight',
-      description: 'G-code simulator for 3-axis milling, turning and wire EDM, next to your program in Notepad++.',
+      description: 'G-code simulator for 3-axis milling, turning and wire EDM, in Notepad++ or with its own editor.',
       logo: { src: './src/assets/logo.svg' },
       favicon: '/favicon.svg',
       social: [{ icon: 'github', label: 'GitHub', href: github }],
@@ -39,6 +39,7 @@ export default defineConfig({
         group('Use', 'Folosire', [
           { slug: 'use/view' },
           { slug: 'use/notepad' },
+          { slug: 'use/editor' },
           { slug: 'use/simulation' },
           { slug: 'use/messages' },
           { slug: 'use/measure' },

@@ -1,0 +1,57 @@
+---
+title: Editorul din CutSight
+description: Programe scrise chiar în CutSight, fără Notepad++ - culori, coduri explicate, file, căutare, reparări, taste.
+---
+
+import { Image } from 'astro:assets';
+import list from '../../../../assets/editor-ro.png';
+
+Fără Notepad++, CutSight are textul programului lângă vederea 3D. Este un editor pentru programe CNC și se ia după comanda programului: culorile ei, codurile ei și comentariile ei.
+
+Dacă lucrezi în Notepad++, pluginul face asta acolo: vezi [În Notepad++](../notepad/). Alegi între ele la [instalare](../../start/install/).
+
+## În timp ce scrii
+
+- **Imaginea urmează textul**, înainte să salvezi. Cu un clic pe o mișcare ajungi la linia ei, iar liniile pe care le alegi se aprind în imagine.
+- **Codurile apar într-o listă**: scrii `G8` și vezi ce începe așa pe comanda aceasta, fiecare cu ce face. <kbd>Tab</kbd> îl scrie pe cel marcat, săgețile aleg altul, <kbd>Esc</kbd> închide lista. Cu <kbd>Ctrl</kbd> + <kbd>Space</kbd> o chemi când vrei tu.
+- **Apar și comentariile `CUTSIGHT`**, de la primele litere. Apoi <kbd>Tab</kbd> trece de la un număr la următorul. **Program → Scrie un comentariu CUTSIGHT…** le arată [pe toate](../../reference/settings-in-comments/).
+- **Ține mouse-ul pe un cod** ca să citești ce face pe comanda aceasta și ce face CutSight cu el.
+- **Ce este greșit apare subliniat.** Ține mouse-ul acolo ca să citești de ce. Unde este clar ce lipsește, cum e paranteza care închide un comentariu, un buton repară.
+- **Fiecare operație are culoarea ei** lângă liniile ei, aceeași ca în lista de operații, și se pliază cu săgeata mică. Dunga din marginea dreaptă arată tot programul, cu operațiile și erorile lui; un clic pe ea te duce acolo.
+
+<Image src={list} alt="Editorul: pe o linie este scris G8, iar lista de sub el arată G80 până la G89, fiecare cu ce face" />
+
+## Fișiere
+
+Poți avea mai multe programe deschise deodată, fiecare în fila lui. Trage fișierele peste fereastră sau deschide-le cu <kbd>Ctrl</kbd> + <kbd>O</kbd>. Un punct portocaliu spune că un program nu este salvat încă, iar CutSight te întreabă înainte să îl închidă.
+
+Un program se salvează cu codarea și cu sfârșiturile de linie pe care le avea, ca mașina să îl citească la fel ca înainte. Când alt program scrie fișierul din nou, cum face un CAM, este recitit singur; dacă ai modificări ale tale nesalvate, CutSight te întreabă.
+
+## Schimbă un program
+
+Meniul **Program**, deasupra textului, și **Editare**, pe bară, au [uneltele de editare](../notepad/#unelte-de-editare): numerotarea liniilor, spații, arce, G90 și G91, mm și inch, avansuri și turații cu procent, deplasare, oglindire, rotire. Toate îți arată liniile înainte și după și verifică traseul.
+
+**Caută** și **Înlocuiește** merg în tot programul sau doar în liniile alese, și doar pe cuvinte întregi, dacă vrei: atunci `G1` nu este găsit în `G10`. **Listează tot** arată toate liniile sub text.
+
+## Taste
+
+| | |
+|---|---|
+| <kbd>Ctrl</kbd> + <kbd>S</kbd>, <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>S</kbd> | Salvează, salvează tot |
+| <kbd>Ctrl</kbd> + <kbd>Alt</kbd> + <kbd>S</kbd> | Salvează ca |
+| <kbd>Ctrl</kbd> + <kbd>F</kbd>, <kbd>Ctrl</kbd> + <kbd>H</kbd> | Caută, înlocuiește |
+| <kbd>F3</kbd>, <kbd>Shift</kbd> + <kbd>F3</kbd> | Următorul găsit, cel dinainte |
+| <kbd>Ctrl</kbd> + <kbd>G</kbd> | Mergi la o linie (`120`), un bloc (`N120`) sau o sculă (`T3`) |
+| <kbd>Ctrl</kbd> + <kbd>Q</kbd> | Liniile în comentariu, sau înapoi |
+| <kbd>Ctrl</kbd> + <kbd>D</kbd>, <kbd>Ctrl</kbd> + <kbd>L</kbd> | Scrie liniile încă o dată, șterge-le |
+| <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>↑</kbd> <kbd>↓</kbd> | Mută liniile în sus sau în jos |
+| <kbd>Ctrl</kbd> + <kbd>F2</kbd>, <kbd>F2</kbd> | Pune un semn de carte, mergi la următorul |
+| <kbd>Alt</kbd> + <kbd>0</kbd>, <kbd>Alt</kbd> + <kbd>Shift</kbd> + <kbd>0</kbd> | Pliază toate sculele, desfă-le |
+| <kbd>Ctrl</kbd> + <kbd>Tab</kbd> | Programul următor |
+| <kbd>Ctrl</kbd> + rotița | Mărimea literelor |
+
+Sunt aceleași ca în Notepad++, unde le are și el.
+
+## Închisă sau albă
+
+**Culori**, deasupra textului, sau **Setări → Culori** face albă toată fereastra, cu tot cu vederea 3D. Literele codurilor au atunci culorile din Notepad++.

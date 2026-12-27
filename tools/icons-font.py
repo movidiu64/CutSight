@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""Makes src/CutSight.Desktop/Assets/Icons.ttf: the icons of the new window, at the places that Segoe Fluent Icons has them, so that
-the same characters work as in the WPF viewer. Segoe itself is on Windows only and may not be passed on.
+"""Makes src/CutSight.Desktop/Assets/Icons.ttf: the icons of the viewer, at the places that Segoe Fluent Icons has them, so that
+the same characters work. Segoe itself is on Windows only and may not be passed on.
 
   python3 tools/icons-font.py <folder with FluentSystemIcons-Regular.ttf and .json>
 

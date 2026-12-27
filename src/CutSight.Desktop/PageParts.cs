@@ -2,7 +2,7 @@ using Avalonia.Automation;
 using Avalonia.Controls.Shapes;
 using Avalonia.Media.Immutable;
 using Avalonia.Styling;
-using CutSight.App.Rendering;
+using CutSight.Desktop.Rendering;
 using CutSight.Core.Setup;
 using Path = Avalonia.Controls.Shapes.Path;
 

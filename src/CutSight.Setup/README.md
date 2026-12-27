@@ -4,12 +4,11 @@ Made with [Inno Setup](https://jrsoftware.org/isinfo.php) 6.7. `CutSight.iss` sa
 Romanian messages of Inno Setup (CutSight's own are in `CutSight.iss`). The Windows workflow builds it and tries it with `tools/setup-check.cs`.
 
 ```bat
-dotnet publish src/CutSight.App/CutSight.App.csproj -c Release -r win-x64 --self-contained true -o out/viewer-sc
+dotnet publish src/CutSight.Desktop -c Release -r win-x64 --self-contained true -o out/viewer-sc
 ISCC src\CutSight.Setup\CutSight.iss /DVersion=0.8.0 /DViewer=%CD%\out\viewer-sc /DPlugin=%CD%\build-npp\Release\CutSight.dll /O%CD%\out
 ```
 
-`/DFast` makes a larger one in seconds, to try a change. `/DNewWindow` makes `CutSight-new-window-trial-setup.exe` from the published `CutSight.Desktop` (its
-`CutSight.Desktop.exe` renamed to `CutSight.exe`): in place of "only the viewer" one chooses CutSight with its own editor. `compiler.ps1` fetches the compiler. Both the compiler and the installer run under Wine too (with its 32-bit part).
+`/DFast` makes a larger one in seconds, to try a change. `compiler.ps1` fetches the compiler. Both the compiler and the installer run under Wine too (with its 32-bit part).
 
 ## How it works
 
@@ -26,7 +25,7 @@ ISCC src\CutSight.Setup\CutSight.iss /DVersion=0.8.0 /DViewer=%CD%\out\viewer-sc
 
 | Parameter | What it does |
 |---|---|
-| `/NOTEPAD=folder` or `/NOTEPAD=none` | The Notepad++ to use, or only the viewer. Without it, what is found; a silent one stays with only the viewer if that was installed |
+| `/NOTEPAD=folder` or `/NOTEPAD=none` | The Notepad++ to use, or CutSight with its own editor. Without it, what is found; a silent one stays with its own editor if that was installed |
 | `/TASKS=programs,heidenhain` | A double click opens `.nc` and `.tap`, and `.h` |
 | `/UPDATE=1` | From the viewer: exit code 100 when the plugin changed |
 | `/SETTINGS=delete` | For `unins000.exe`: deletes the settings without asking. A silent one keeps them |

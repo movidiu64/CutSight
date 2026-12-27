@@ -6,6 +6,8 @@ description: What the plugin adds to the editor - colours, marks, tips, and edit
 import { Image } from 'astro:assets';
 import edit from '../../../assets/edit-removenumbers-en.png';
 
+Without Notepad++, CutSight has [an editor of its own](../editor/).
+
 ## While you type
 
 - **The view follows the text.** What you type is drawn at once, before you save. Another tab with a program changes the view too; a file that is not a program leaves it as it is.
@@ -37,6 +39,6 @@ The **Edit** menu of the viewer changes the whole program:
 
 <Image src={edit} alt="Remove the line numbers: each line as it is and as it will be, with the path compared move by move" />
 
-You see every line before and after. When the path itself changes (shift, mirror, rotate, scale), the new one is drawn in blue over the old one; a shift can be pulled with the arrows in the view. The changed program is read again and its path compared move by move with the one before. **Apply in Notepad++** makes the change; one <kbd>Ctrl</kbd> + <kbd>Z</kbd> takes it all back, and the file is not saved until you save it.
+You see every line before and after. When the path itself changes (shift, mirror, rotate, scale), the new one is drawn in blue over the old one; a shift can be pulled with the arrows in the view. The changed program is read again and its path compared move by move with the one before. **Apply in Notepad++**, or **Apply** in the editor of CutSight, makes the change; one <kbd>Ctrl</kbd> + <kbd>Z</kbd> takes it all back, and the file is not saved until you save it.
 
 A program that cannot be changed surely is refused, with the line and the reason: a coordinate from a variable, a zero that the program itself turns, a move in a tilted plane.

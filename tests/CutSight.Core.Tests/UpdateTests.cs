@@ -119,6 +119,21 @@ public sealed class UpdateTests : IDisposable
     }
 
     [Fact]
+    public void The_libraries_of_the_window_before_go_unless_the_viewer_still_names_them()
+    {
+        foreach (string file in new[] { "PresentationFramework.dll", "GLWpfControl.dll", "System.Xaml.dll", "WindowsBase.dll", "OpenTK.Graphics.dll", "mine.txt" })
+            Write("tools/" + file, "x");
+        var installer = new UpdateInstaller(Path.Combine(_folder, "tools"));
+        installer.RemoveOldWindow();
+        Assert.Equal(6, Directory.GetFiles(Path.Combine(_folder, "tools")).Length); // without the list of what is its own nothing is touched
+
+        Write("tools/CutSight.deps.json", """{"runtime":{"lib/System.Xaml.dll":{},"OpenTK.Graphics.dll":{}}}""");
+        installer.RemoveOldWindow();
+        Assert.Equal(["CutSight.deps.json", "OpenTK.Graphics.dll", "System.Xaml.dll", "WindowsBase.dll", "mine.txt"],
+            Directory.GetFiles(Path.Combine(_folder, "tools")).Select(f => Path.GetFileName(f)!).Order(StringComparer.Ordinal));
+    }
+
+    [Fact]
     public void A_viewer_on_its_own_leaves_the_plugin_out()
     {
         Write("tools/CutSight.exe", "old");
