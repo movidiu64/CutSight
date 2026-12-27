@@ -1,6 +1,6 @@
 # The converter for STEP files
 
-`cutsight-step.exe` turns a STEP file into triangles for the viewer. The reading and the geometry are done by [solidcore](https://github.com/tangency-labs/solidcraft/tree/main/solidcore), the open-source 3D kernel of [SolidCraft](https://github.com/tangency-labs/solidcraft) (Apache License 2.0), through SolidCraft's own crate for it (`crates/kernel-solidcore`, MIT or Apache 2.0). Both are used unchanged. Thank you to the people who make them.
+`cutsight-step` turns a STEP file into triangles for the viewer. The reading and the geometry are done by [solidcore](https://github.com/tangency-labs/solidcraft/tree/main/solidcore), the open-source 3D kernel of [SolidCraft](https://github.com/tangency-labs/solidcraft) (Apache License 2.0), through SolidCraft's own crate for it (`crates/kernel-solidcore`, MIT or Apache 2.0). Both are used unchanged. Thank you to the people who make them.
 
 ```
 cutsight-step part.step part.stl
@@ -22,13 +22,14 @@ In the viewer, `StepFile` (`src/CutSight.Core/Parts`) starts it and keeps the tr
 ## Build
 
 ```sh
-src/CutSight.Step/build.sh out/step   # for Windows, on Linux with rustup: the .exe and its licences
-src/CutSight.Step/build.sh --here     # for this computer
+src/CutSight.Step/build.sh windows out/step       # on Linux with rustup: the .exe and its licences
+src/CutSight.Step/build.sh linux out/step-linux   # the same for Linux, for every distribution since glibc 2.28
+src/CutSight.Step/build.sh --here                 # for this computer
 ```
 
-`fetch.sh` gets the source of SolidCraft at a fixed commit into `solidcraft/`, which is not in this repository. The first build takes about 20 minutes and 6 GB of memory. The Windows workflow does it on Ubuntu, only when something in this folder has changed, and puts the result into all three ZIPs.
+`fetch.sh` gets the source of SolidCraft at a fixed commit into `solidcraft/`, which is not in this repository. The first build takes about 20 minutes and 6 GB of memory. The Windows workflow does it on Ubuntu, only when something in this folder has changed, and puts the results into all packages.
 
-To run the viewer from the source with STEP files, copy both files of `out/step` beside `CutSight.exe`. The tests of `StepFileTests` that need the real converter run when `CUTSIGHT_STEP` is its path:
+To run the viewer from the source with STEP files, copy both files of `out/step` beside the viewer. The tests of `StepFileTests` that need the real converter run when `CUTSIGHT_STEP` is its path:
 
 ```sh
 CUTSIGHT_STEP=$PWD/src/CutSight.Step/target/release/cutsight-step dotnet test tests/CutSight.Core.Tests --filter StepFile

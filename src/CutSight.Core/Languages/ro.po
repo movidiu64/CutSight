@@ -7850,6 +7850,9 @@ msgstr "Alege a doua suprafață sau al doilea colț pentru a măsura între ele
 
 # ---- ViewerControl.Update.cs
 
+msgid "CutSight needs OpenSSL (libssl) to ask GitHub, and this system does not have it."
+msgstr "CutSight are nevoie de OpenSSL (libssl) ca să întrebe GitHub, iar sistemul acesta nu îl are."
+
 msgid "Looking for a newer version…"
 msgstr "Caut o versiune mai nouă…"
 
@@ -7865,8 +7868,8 @@ msgstr "Există o versiune mai nouă, {0}."
 msgid "There is a newer test build, from {0:g}."
 msgstr "Există o versiune de test mai nouă, din {0:g}."
 
-msgid "CutSight updates itself on Windows only. Here a newer version is taken from the list of versions."
-msgstr "CutSight se actualizează singur doar pe Windows. Aici, o versiune mai nouă se ia din lista de versiuni."
+msgid "This CutSight was built from its source, and does not update itself. The list of versions has the packages."
+msgstr "Acest CutSight a fost construit din sursă și nu se actualizează singur. Pachetele sunt în lista de versiuni."
 
 msgid "This version has no file for this installation."
 msgstr "Această versiune nu are un fișier potrivit pentru instalarea de aici."
@@ -7882,6 +7885,9 @@ msgstr "Se pune versiunea nouă la locul ei. Windows îți cere întâi acordul.
 
 msgid "Not updated."
 msgstr "Actualizarea a fost oprită."
+
+msgid "The folder of CutSight cannot be written. Move the AppImage into a folder of yours, start it there and try again."
+msgstr "Nu se poate scrie în dosarul lui CutSight. Mută fișierul AppImage într-un dosar al tău, pornește-l de acolo și încearcă din nou."
 
 msgid "The folder of CutSight cannot be written without administrator rights. Download the installer from the page of the versions: it replaces this one, and later updates ask for the rights themselves."
 msgstr "În dosarul CutSight nu se poate scrie fără drepturi de administrator. Descarcă programul de instalare de pe pagina cu versiuni: o înlocuiește pe aceasta, iar actualizările următoare cer singure drepturile."
@@ -7903,6 +7909,9 @@ msgstr "CutSight este acum la versiunea {0}. Repornește Notepad++ când poți, 
 
 msgid "CutSight is now version {0}."
 msgstr "CutSight este acum la versiunea {0}."
+
+msgid "Download the package…"
+msgstr "Descarcă pachetul…"
 
 msgid "Update and restart"
 msgstr "Actualizează și repornește"
@@ -8169,8 +8178,8 @@ msgstr "Comentariile pe care le poate avea un program pentru CutSight, cu exempl
 msgid "Language"
 msgstr "Limba"
 
-msgid "Also the messages in Notepad++ and the setup sheet. Automatic: the language of Windows."
-msgstr "Și pentru mesajele din Notepad++ și fișa de reglaj. Automat: limba din Windows."
+msgid "Also the messages in Notepad++ and the setup sheet. Automatic: the language of the system."
+msgstr "Și pentru mesajele din Notepad++ și fișa de reglaj. Automat: limba sistemului."
 
 msgid "Size of the texts and buttons"
 msgstr "Mărimea textelor și a butoanelor"
@@ -8356,6 +8365,18 @@ msgstr "Notepad++: neconectat"
 
 msgid "Notepad++ link in use by another CutSight window; this one connects when it closes."
 msgstr "Legătura cu Notepad++ este folosită de altă fereastră CutSight; aceasta se conectează după ce se închide cealaltă."
+
+msgid "A program from this computer"
+msgstr "Un program de pe acest calculator"
+
+msgid "Beside the 3D view"
+msgstr "Lângă vederea 3D"
+
+msgid "Also for the setup sheet. Automatic: the language of the system."
+msgstr "Și pentru fișa de reglaj. Automat: limba sistemului."
+
+msgid "The line of the tool is chosen in the text while it moves"
+msgstr "Linia la care este scula se alege în text cât timp ea se mișcă"
 
 msgid "set in the viewer"
 msgstr "pusă în CutSight"

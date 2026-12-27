@@ -1,0 +1,13 @@
+What the AppImage adds to CutSight: the small program at its start, which opens the rest as a folder. It is the runtime of AppImage,
+https://github.com/AppImage/type2-runtime, release 20251108, unchanged, a program of its own in front of the files.
+
+  type2-runtime   MIT License            Copyright (c) 2004-24 Simon Peter and contributors
+  with, linked in:
+  libfuse         LGPL 2.1               https://github.com/libfuse/libfuse
+  squashfuse      BSD 2-Clause           Copyright (c) 2012 Dave Vasilevsky, https://github.com/vasi/squashfuse
+  zstd            BSD 3-Clause           Copyright (c) Meta Platforms, Inc. and affiliates, https://github.com/facebook/zstd
+  zlib            zlib License           Copyright (C) 1995-2024 Jean-loup Gailly and Mark Adler, https://zlib.net
+  mimalloc        MIT License            Copyright (c) 2018-2025 Microsoft Corporation, Daan Leijen, https://github.com/microsoft/mimalloc
+  musl            MIT License            Copyright (c) 2005-2020 Rich Felker and others, https://musl.libc.org
+
+Their sources and how the runtime is built from them: the address above, at the tag 20251108.

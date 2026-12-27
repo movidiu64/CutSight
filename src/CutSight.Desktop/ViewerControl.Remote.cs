@@ -77,7 +77,7 @@ public partial class ViewerControl
         {
             ["mcpServers"] = new JsonObject
             {
-                ["cutsight"] = new JsonObject { ["command"] = Path.Combine(AppContext.BaseDirectory, "CutSight.exe"), ["args"] = new JsonArray(Program.ToolsArgument) },
+                ["cutsight"] = new JsonObject { ["command"] = Program.Own, ["args"] = new JsonArray(Program.ToolsArgument) },
             },
         };
         CopyToolsText.Text = await Dialogs.Copy(this, entry.ToJsonString(Readable))
@@ -115,11 +115,11 @@ public partial class ViewerControl
 
     private static RemoteAnswer Json(JsonNode node) => new(node.ToJsonString(Readable));
 
-    /// <summary>The program is read and its stock cut.</summary>
+    /// <summary>The program is read and its stock cut. A hidden stock is not cut, so that is not waited for.</summary>
     private async Task<bool> WhenReady()
     {
         long end = Environment.TickCount64 + (long)ReadingTime.TotalMilliseconds;
-        while (_parseCancel is not null || StockIsPending)
+        while (_parseCancel is not null || (StockIsPending && StockCheck.IsChecked == true))
         {
             if (Environment.TickCount64 > end)
                 return false;
@@ -478,13 +478,13 @@ public partial class ViewerControl
             if (request.Number("z") is not double along)
                 return RemoteAnswer.Fail("Give z, in millimetres: a turned part is measured across its axis there.");
             return (_renderer.Turned ?? (_simActive ? null : _turnedRun?.Result)) is { } part ? Json(Measurements.Turned(part, along))
-                : RemoteAnswer.Fail(_turnedRun is null ? "There is no stock." : "The stock is hidden: show it with the tool show, or leave the simulation.");
+                : RemoteAnswer.Fail(_stock is null ? "There is no stock." : "The stock is hidden: show it with the tool show, or leave the simulation.");
         }
         if (request.Number("x") is not double x || request.Number("y") is not double y)
             return RemoteAnswer.Fail("Give x and y, in millimetres.");
         // Hidden, the stock is only there as the finished part.
         if ((_renderer.StockMap ?? (_simActive ? null : _finalStock)) is not { } map || ProbeFor(map) is not { } probe)
-            return RemoteAnswer.Fail(_finalStock is null ? "There is no stock." : "The stock is hidden: show it with the tool show, or leave the simulation.");
+            return RemoteAnswer.Fail(_stock is null ? "There is no stock." : "The stock is hidden: show it with the tool show, or leave the simulation.");
         return Json(Measurements.Stock(probe, map, x, y, request.Number("z")));
     }
 
@@ -492,7 +492,7 @@ public partial class ViewerControl
     {
         bool lathe = _toolpath.IsTurning;
         if (lathe ? _turnedRun is null : _finalStock is null)
-            return RemoteAnswer.Fail("There is no stock to compare.");
+            return RemoteAnswer.Fail(_stock is null ? "There is no stock to compare." : "The stock is hidden: show it with the tool show first.");
         if (lathe ? _renderer.Turned is null : _renderer.StockMap is null)
             return RemoteAnswer.Fail("The stock is hidden: show it with the tool show.");
         if (request.Text("path") is { } path)

@@ -33,7 +33,7 @@ public partial class ViewerControl
                 OpenShop(kind == SettingsKind.Tools ? ShopPage.Tools : kind == SettingsKind.Machine ? ShopPage.Machines : ShopPage.Setup);
         };
         _help.WritesAll += () => WriteAllItem_Click(this, new RoutedEventArgs());
-        _help.Web += page => Process.Start(new ProcessStartInfo(Guide + (Core.Languages.Language.Current == Core.Languages.Language.Romanian ? "ro/" : "") + page) { UseShellExecute = true })?.Dispose();
+        _help.Web += page => Browse(Guide + (Core.Languages.Language.Current == Core.Languages.Language.Romanian ? "ro/" : "") + page);
     }
 
     private void Help_Click(object sender, RoutedEventArgs e) => ToggleHelp();

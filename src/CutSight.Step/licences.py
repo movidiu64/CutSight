@@ -1,18 +1,21 @@
 #!/usr/bin/env python3
 """Prints the licences of all that is built into the converter: SolidCraft, solidcore and the Rust crates they use.
 
-    python3 licences.py LLVM-MINGW > cutsight-step-licences.txt
+    python3 licences.py TARGET TOOLS > cutsight-step-licences.txt
 
-LLVM-MINGW is the folder of the tools it is built with: their runtime is linked in too. The text goes into the packages
-beside cutsight-step.exe. build.sh calls this. Needs cargo, and solidcraft/ from fetch.sh.
+TARGET is the one of Rust, for Windows or Linux. TOOLS is the folder of the tools it is built with, llvm-mingw or zig: their
+runtime is linked in too. The text goes into the packages beside the converter. build.sh calls this. Needs cargo, and
+solidcraft/ from fetch.sh.
 """
+import glob
 import json
 import os
 import subprocess
 import sys
 
 here = os.path.dirname(os.path.abspath(__file__))
-target = "x86_64-pc-windows-gnullvm"
+target, tools = sys.argv[1:]
+windows = "windows" in target
 meta = json.loads(subprocess.run(["cargo", "metadata", "--format-version", "1", "--locked", "--filter-platform", target],
                                  cwd=here, check=True, stdout=subprocess.PIPE).stdout)
 nodes = {n["id"]: n for n in meta["resolve"]["nodes"]}
@@ -31,7 +34,7 @@ def read(path):
         return file.read().strip()
 
 
-print("""cutsight-step.exe reads STEP files for CutSight. It is part of CutSight (GNU GPL v3.0, see LICENSE) and starts as a
+print("cutsight-step" + (".exe" if windows else "") + """ reads STEP files for CutSight. It is part of CutSight (GNU GPL v3.0, see LICENSE) and starts as a
 program of its own. The reading and the geometry are the work of others, used unchanged:
 
 - solidcore, the 3D kernel of SolidCraft: Apache License 2.0
@@ -40,9 +43,10 @@ program of its own. The reading and the geometry are the work of others, used un
   """ + next(line for line in read(os.path.join(here, "fetch.sh")).splitlines() if line.startswith("commit=")).removeprefix("commit=").split()[0] + """
 - the Rust crates listed below, from https://crates.io, and the standard library of Rust (MIT License or
   Apache License 2.0, https://github.com/rust-lang/rust)
-- the runtime of mingw-w64 (https://www.mingw-w64.org) and of LLVM (Apache License 2.0 with LLVM exceptions,
+""" + ("""- the runtime of mingw-w64 (https://www.mingw-w64.org) and of LLVM (Apache License 2.0 with LLVM exceptions,
   https://llvm.org), from https://github.com/mstorsjo/llvm-mingw
-
+""" if windows else """- the runtime of LLVM (Apache License 2.0 with LLVM exceptions, https://llvm.org), from Zig (MIT License, https://ziglang.org)
+""") + """
 SolidCraft, solidcore and the authors of the crates do not make or endorse CutSight.
 """)
 own = [("solidcore: NOTICE", "solidcore/NOTICE"), ("solidcore: LICENSE", "solidcore/LICENSE"),
@@ -50,8 +54,10 @@ own = [("solidcore: NOTICE", "solidcore/NOTICE"), ("solidcore: LICENSE", "solidc
 texts = {}
 for title, path in own:
     texts.setdefault(read(os.path.join(solidcraft, path)), []).append(title)
-for title, path in [("mingw-w64: runtime", "x86_64-w64-mingw32/share/mingw32/COPYING.MinGW-w64-runtime.txt"), ("LLVM: LICENSE", "LICENSE.TXT")]:
-    texts[read(os.path.join(sys.argv[1], path))] = [title]
+runtime = [("mingw-w64: runtime", "x86_64-w64-mingw32/share/mingw32/COPYING.MinGW-w64-runtime.txt"), ("LLVM: LICENSE", "LICENSE.TXT")] if windows else [
+    ("Zig: LICENSE", "lib/python*/site-packages/ziglang/LICENSE"), ("LLVM: LICENSE", "lib/python*/site-packages/ziglang/lib/libunwind/LICENSE.TXT")]
+for title, path in runtime:
+    texts[read(glob.glob(os.path.join(tools, path))[0])] = [title]
 missing = []
 print("Crates\n------")
 for p in crates:

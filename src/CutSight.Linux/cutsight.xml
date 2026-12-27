@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<mime-info xmlns="http://www.freedesktop.org/standards/shared-mime-info">
+  <!-- Only the names that say it by themselves: .h, .iso and .txt are something else to most people. -->
+  <mime-type type="text/x-nc-program">
+    <comment>CNC program</comment>
+    <comment xml:lang="ro">Program CNC</comment>
+    <sub-class-of type="text/plain"/>
+    <!-- Above the 50 of others: .nc is NetCDF too, .ngc a game cartridge. -->
+    <glob pattern="*.nc" weight="60"/>
+    <glob pattern="*.ngc" weight="60"/>
+    <glob pattern="*.tap" weight="60"/>
+    <glob pattern="*.cnc" weight="60"/>
+    <glob pattern="*.mpf" weight="60"/>
+  </mime-type>
+</mime-info>

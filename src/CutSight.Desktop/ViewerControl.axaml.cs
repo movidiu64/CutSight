@@ -143,9 +143,18 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
         _bridge.Faulted += ex => Dispatcher.UIThread.Post(() =>
             ShowBridge("Notepad++ link in use by another CutSight window; this one connects when it closes."));
         _bridge.MessageReceived += message => Dispatcher.UIThread.Post(() => OnBridgeMessage(message));
+        if (!OperatingSystem.IsWindows()) // Notepad++ and its plugin are not there
+        {
+            BridgeStatus.IsVisible = BridgeLine.IsVisible = AllowToolEditsCheck.IsVisible = AllowToolEditsText.IsVisible = false;
+            OpenItem[!BarMenu.DetailProperty] = TExtension.Bind("A program from this computer");
+            TextItem[!BarMenu.DetailProperty] = TExtension.Bind("Beside the 3D view");
+            LanguageText[!TextBlock.TextProperty] = TExtension.Bind("Also for the setup sheet. Automatic: the language of the system.");
+            FollowEditor[!ToolTip.TipProperty] = TExtension.Bind("The line of the tool is chosen in the text while it moves");
+        }
         if (!settings.Temporary)
         {
-            _bridge.Start();
+            if (OperatingSystem.IsWindows())
+                _bridge.Start();
             LookForUpdateAtStart();
             _ = UpdateRemote();
         }

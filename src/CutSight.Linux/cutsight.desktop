@@ -1,0 +1,15 @@
+[Desktop Entry]
+Type=Application
+Name=CutSight
+GenericName=G-code simulator
+GenericName[ro]=Simulator de cod G
+Comment=See what a CNC program does before the machine does it
+Comment[ro]=Vezi ce face un program CNC înainte să o facă mașina
+Exec=cutsight %f
+Icon=cutsight
+Terminal=false
+Categories=Science;Engineering;
+Keywords=CNC;NC;G-code;milling;turning;EDM;frezare;strunjire;
+MimeType=text/x-nc-program;text/x.gcode;
+StartupNotify=true
+StartupWMClass=CutSight
