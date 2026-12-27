@@ -134,8 +134,8 @@ internal sealed partial class ProgramText
     private void Smaller_Click(object? sender, RoutedEventArgs e) => Zoom(-1);
     private void Wrap_Click(object? sender, RoutedEventArgs e) => Change(() => _settings.TextWrap = !_settings.TextWrap);
     private void Signs_Click(object? sender, RoutedEventArgs e) => Change(() => _settings.TextSigns = !_settings.TextSigns);
-    private void Dark_Click(object? sender, RoutedEventArgs e) => Change(() => _settings.TextOnWhite = false);
-    private void White_Click(object? sender, RoutedEventArgs e) => Change(() => _settings.TextOnWhite = true);
+    private void Dark_Click(object? sender, RoutedEventArgs e) => ThemeChosen?.Invoke(false);
+    private void White_Click(object? sender, RoutedEventArgs e) => ThemeChosen?.Invoke(true);
     private void Comment_Click(object? sender, RoutedEventArgs e) => ToggleComment();
     private void Duplicate_Click(object? sender, RoutedEventArgs e) => Duplicate();
     private void Upper_Click(object? sender, RoutedEventArgs e) => EachLine(LineCommands.Upper);

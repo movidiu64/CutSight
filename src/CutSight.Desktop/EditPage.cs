@@ -372,7 +372,7 @@ public sealed record EditRow(int Line, string Old, string? New, string? Note)
     private static readonly IBrush Gone = PageParts.Brush("#E89A96");
 
     public string Number => (Line + 1).ToString(CultureInfo.InvariantCulture);
-    public IBrush OldColour => New is null ? Brushes.White : Gone;
+    public IBrush OldColour => New is null ? PageParts.Brush("#FFFFFF") : Gone;
     public bool NewVisibility => New is not null;
     public bool NoteVisibility => Note is not null;
 

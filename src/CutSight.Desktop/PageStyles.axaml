@@ -1,4 +1,5 @@
-<ResourceDictionary xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+<ResourceDictionary xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:l="using:CutSight.Desktop">
     <!-- The pages in the panel on the right: tiles, chips, numbers with their steps, notes with a button. Made by PageParts. -->
     <StreamGeometry x:Key="PartAuto">M8,11 L22,5 L36,11 L36,22 L22,28 L8,22 Z M15,15 L22,12 L29,15 L29,20 L22,23 L15,20 Z</StreamGeometry>
     <StreamGeometry x:Key="PartBlock">M6,11 L22,5 L38,11 L38,22 L22,28 L6,22 Z M6,11 L22,17 L38,11 M22,17 L22,28</StreamGeometry>
@@ -23,16 +24,16 @@
     <StreamGeometry x:Key="PartRotate">M33,16 A11,11 0 1 1 22,5 L28,5 M24.5,1.5 L28,5 L24.5,8.5</StreamGeometry>
     <StreamGeometry x:Key="PartScale">M10,17 L21,17 L21,28 L10,28 Z M10,12 L10,4 L34,4 L34,28 L26,28 M24,14 L30,8 M25.5,8 L30,8 L30,12.5</StreamGeometry>
 
-    <SolidColorBrush x:Key="PageGlow" Color="#4FC3F7" />
+    <l:Ink x:Key="PageGlow" Colour="#4FC3F7" />
 
     <ControlTheme x:Key="Tile" TargetType="ToggleButton">
         <Setter Property="Cursor" Value="Hand" />
-        <Setter Property="Foreground" Value="#C3CAD5" />
+        <Setter Property="Foreground" Value="{l:Ink #C3CAD5}" />
         <Setter Property="FontSize" Value="11.5" />
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="ToggleButton">
-                    <Border x:Name="Frame" CornerRadius="6" BorderThickness="1" BorderBrush="#30FFFFFF" Background="#0DFFFFFF" Padding="2,6">
+                    <Border x:Name="Frame" CornerRadius="6" BorderThickness="1" BorderBrush="{l:Ink #30FFFFFF}" Background="{l:Ink #0DFFFFFF}" Padding="2,6">
                         <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" Content="{TemplateBinding Content}"
                                           ContentTemplate="{TemplateBinding ContentTemplate}" x:Name="PART_ContentPresenter" />
                     </Border>
@@ -40,17 +41,17 @@
             </Setter.Value>
         </Setter>
         <Style Selector="^:pointerover /template/ Border#Frame">
-            <Setter Property="Background" Value="#1FFFFFFF" />
+            <Setter Property="Background" Value="{l:Ink #1FFFFFFF}" />
         </Style>
         <Style Selector="^:checked /template/ Border#Frame">
-            <Setter Property="Background" Value="#2E4FC3F7" />
+            <Setter Property="Background" Value="{l:Ink #2E4FC3F7}" />
             <Setter Property="BorderBrush" Value="{StaticResource PageGlow}" />
         </Style>
         <Style Selector="^:checked">
-            <Setter Property="Foreground" Value="#FFFFFF" />
+            <Setter Property="Foreground" Value="{l:Ink #FFFFFF}" />
         </Style>
         <Style Selector="^:focus-visible /template/ Border#Frame">
-            <Setter Property="BorderBrush" Value="#8CC4FF" />
+            <Setter Property="BorderBrush" Value="{l:Ink #8CC4FF}" />
         </Style>
         <Style Selector="^:disabled /template/ Border#Frame">
             <Setter Property="Opacity" Value="0.4" />
@@ -59,13 +60,13 @@
 
     <ControlTheme x:Key="Chip" TargetType="ToggleButton">
         <Setter Property="Cursor" Value="Hand" />
-        <Setter Property="Foreground" Value="#D5DAE3" />
+        <Setter Property="Foreground" Value="{l:Ink #D5DAE3}" />
         <Setter Property="FontSize" Value="12" />
         <Setter Property="Margin" Value="0,0,5,5" />
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="ToggleButton">
-                    <Border x:Name="Frame" CornerRadius="10" BorderThickness="1" BorderBrush="#30FFFFFF" Background="#0DFFFFFF" Padding="9,2,9,3">
+                    <Border x:Name="Frame" CornerRadius="10" BorderThickness="1" BorderBrush="{l:Ink #30FFFFFF}" Background="{l:Ink #0DFFFFFF}" Padding="9,2,9,3">
                         <ContentPresenter Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}"
                                           x:Name="PART_ContentPresenter" />
                     </Border>
@@ -73,26 +74,26 @@
             </Setter.Value>
         </Setter>
         <Style Selector="^:pointerover /template/ Border#Frame">
-            <Setter Property="Background" Value="#26FFFFFF" />
+            <Setter Property="Background" Value="{l:Ink #26FFFFFF}" />
         </Style>
         <Style Selector="^:checked /template/ Border#Frame">
-            <Setter Property="Background" Value="#2E4FC3F7" />
+            <Setter Property="Background" Value="{l:Ink #2E4FC3F7}" />
             <Setter Property="BorderBrush" Value="{StaticResource PageGlow}" />
         </Style>
         <Style Selector="^:focus-visible /template/ Border#Frame">
-            <Setter Property="BorderBrush" Value="#8CC4FF" />
+            <Setter Property="BorderBrush" Value="{l:Ink #8CC4FF}" />
         </Style>
     </ControlTheme>
 
     <!-- The steps of the setup, and one choice of two. -->
     <ControlTheme x:Key="StepTab" TargetType="ToggleButton">
         <Setter Property="Cursor" Value="Hand" />
-        <Setter Property="Foreground" Value="#B4BCC9" />
+        <Setter Property="Foreground" Value="{l:Ink #B4BCC9}" />
         <Setter Property="FontSize" Value="12" />
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="ToggleButton">
-                    <Border x:Name="Frame" CornerRadius="5" BorderThickness="1" BorderBrush="Transparent" Background="#0DFFFFFF" Padding="4,4,4,5">
+                    <Border x:Name="Frame" CornerRadius="5" BorderThickness="1" BorderBrush="Transparent" Background="{l:Ink #0DFFFFFF}" Padding="4,4,4,5">
                         <ContentPresenter HorizontalAlignment="Center" Content="{TemplateBinding Content}"
                                           ContentTemplate="{TemplateBinding ContentTemplate}" x:Name="PART_ContentPresenter" />
                     </Border>
@@ -100,29 +101,29 @@
             </Setter.Value>
         </Setter>
         <Style Selector="^:pointerover /template/ Border#Frame">
-            <Setter Property="Background" Value="#1FFFFFFF" />
+            <Setter Property="Background" Value="{l:Ink #1FFFFFFF}" />
         </Style>
         <Style Selector="^:checked /template/ Border#Frame">
-            <Setter Property="Background" Value="#663A8EE6" />
+            <Setter Property="Background" Value="{l:Ink #663A8EE6}" />
         </Style>
         <Style Selector="^:checked">
-            <Setter Property="Foreground" Value="#FFFFFF" />
+            <Setter Property="Foreground" Value="{l:Ink #FFFFFF}" />
         </Style>
         <Style Selector="^:focus-visible /template/ Border#Frame">
-            <Setter Property="BorderBrush" Value="#8CC4FF" />
+            <Setter Property="BorderBrush" Value="{l:Ink #8CC4FF}" />
         </Style>
     </ControlTheme>
 
     <ControlTheme x:Key="RowTab" TargetType="ToggleButton">
         <Setter Property="Cursor" Value="Hand" />
-        <Setter Property="Foreground" Value="#F2F2F2" />
+        <Setter Property="Foreground" Value="{l:Ink #F2F2F2}" />
         <Setter Property="FontSize" Value="12" />
         <Setter Property="HorizontalContentAlignment" Value="Stretch" />
         <Setter Property="Margin" Value="0,0,0,2" />
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="ToggleButton">
-                    <Border x:Name="Frame" CornerRadius="5" BorderThickness="1" BorderBrush="Transparent" Background="#0DFFFFFF" Padding="8,4,8,5">
+                    <Border x:Name="Frame" CornerRadius="5" BorderThickness="1" BorderBrush="Transparent" Background="{l:Ink #0DFFFFFF}" Padding="8,4,8,5">
                         <ContentPresenter HorizontalAlignment="Stretch" Content="{TemplateBinding Content}"
                                           ContentTemplate="{TemplateBinding ContentTemplate}" x:Name="PART_ContentPresenter" />
                     </Border>
@@ -130,19 +131,19 @@
             </Setter.Value>
         </Setter>
         <Style Selector="^:pointerover /template/ Border#Frame">
-            <Setter Property="Background" Value="#1FFFFFFF" />
+            <Setter Property="Background" Value="{l:Ink #1FFFFFFF}" />
         </Style>
         <Style Selector="^:checked /template/ Border#Frame">
-            <Setter Property="Background" Value="#663A8EE6" />
+            <Setter Property="Background" Value="{l:Ink #663A8EE6}" />
         </Style>
         <Style Selector="^:focus-visible /template/ Border#Frame">
-            <Setter Property="BorderBrush" Value="#8CC4FF" />
+            <Setter Property="BorderBrush" Value="{l:Ink #8CC4FF}" />
         </Style>
     </ControlTheme>
 
     <!-- A button that reads as a link: it opens more, the filled ones do something. -->
     <ControlTheme x:Key="PageLink" TargetType="Button">
-        <Setter Property="Foreground" Value="#9FCFFF" />
+        <Setter Property="Foreground" Value="{l:Ink #9FCFFF}" />
         <Setter Property="FontSize" Value="12" />
         <Setter Property="Cursor" Value="Hand" />
         <Setter Property="HorizontalAlignment" Value="Left" />
@@ -157,21 +158,21 @@
             </Setter.Value>
         </Setter>
         <Style Selector="^:pointerover /template/ Border#Frame">
-            <Setter Property="Background" Value="#26FFFFFF" />
+            <Setter Property="Background" Value="{l:Ink #26FFFFFF}" />
         </Style>
         <Style Selector="^:focus-visible /template/ Border#Frame">
-            <Setter Property="Background" Value="#26FFFFFF" />
+            <Setter Property="Background" Value="{l:Ink #26FFFFFF}" />
         </Style>
     </ControlTheme>
 
     <ControlTheme x:Key="PageButton" TargetType="Button">
-        <Setter Property="Foreground" Value="#F2F2F2" />
+        <Setter Property="Foreground" Value="{l:Ink #F2F2F2}" />
         <Setter Property="FontSize" Value="12" />
         <Setter Property="Cursor" Value="Hand" />
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="Button">
-                    <Border x:Name="Frame" CornerRadius="5" BorderThickness="1" BorderBrush="#3DFFFFFF" Background="#17FFFFFF" Padding="9,3,9,4">
+                    <Border x:Name="Frame" CornerRadius="5" BorderThickness="1" BorderBrush="{l:Ink #3DFFFFFF}" Background="{l:Ink #17FFFFFF}" Padding="9,3,9,4">
                         <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" Content="{TemplateBinding Content}"
                                           ContentTemplate="{TemplateBinding ContentTemplate}" x:Name="PART_ContentPresenter" />
                     </Border>
@@ -179,10 +180,10 @@
             </Setter.Value>
         </Setter>
         <Style Selector="^:pointerover /template/ Border#Frame">
-            <Setter Property="Background" Value="#33FFFFFF" />
+            <Setter Property="Background" Value="{l:Ink #33FFFFFF}" />
         </Style>
         <Style Selector="^:focus-visible /template/ Border#Frame">
-            <Setter Property="BorderBrush" Value="#8CC4FF" />
+            <Setter Property="BorderBrush" Value="{l:Ink #8CC4FF}" />
         </Style>
         <Style Selector="^:disabled /template/ Border#Frame">
             <Setter Property="Opacity" Value="0.4" />
@@ -191,9 +192,9 @@
 
     <!-- The number itself, without the frame of the theme: the box round it is made by NumberBox. -->
     <ControlTheme x:Key="NumberText" TargetType="TextBox">
-        <Setter Property="Foreground" Value="#F2F2F2" />
-        <Setter Property="CaretBrush" Value="#F2F2F2" />
-        <Setter Property="SelectionBrush" Value="#4FC3F7" />
+        <Setter Property="Foreground" Value="{l:Ink #F2F2F2}" />
+        <Setter Property="CaretBrush" Value="{l:Ink #F2F2F2}" />
+        <Setter Property="SelectionBrush" Value="{l:Ink #4FC3F7}" />
         <Setter Property="Background" Value="Transparent" />
         <Setter Property="BorderThickness" Value="0" />
         <Setter Property="FontSize" Value="12" />
@@ -217,7 +218,7 @@
     <ControlTheme x:Key="NumberStep" TargetType="RepeatButton">
         <Setter Property="Focusable" Value="False" />
         <Setter Property="IsTabStop" Value="False" />
-        <Setter Property="Foreground" Value="#B4BCC9" />
+        <Setter Property="Foreground" Value="{l:Ink #B4BCC9}" />
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="RepeatButton">
@@ -229,7 +230,7 @@
             </Setter.Value>
         </Setter>
         <Style Selector="^:pointerover /template/ Border#Frame">
-            <Setter Property="Background" Value="#40FFFFFF" />
+            <Setter Property="Background" Value="{l:Ink #40FFFFFF}" />
         </Style>
     </ControlTheme>
 </ResourceDictionary>

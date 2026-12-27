@@ -26,7 +26,7 @@ public partial class ViewerControl
         {
             Directory.CreateDirectory(folder);
             file = file is null ? null : Path.GetFullPath(file);
-            var viewer = new ViewerControl(file, new ViewerSettings { Temporary = true, Language = language, ShowStock = true });
+            var viewer = new ViewerControl(file, new ViewerSettings { Temporary = true, Language = language, ShowStock = true, LightTheme = Program.White });
             ((Panel)viewer.View.Parent!).Children.Remove(viewer.View); // nothing is drawn in it here
             var window = new Window { Width = 1500, Height = 900, Content = viewer, WindowStartupLocation = WindowStartupLocation.CenterScreen };
             window.Show();

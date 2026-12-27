@@ -107,5 +107,5 @@ internal sealed class CheckRow(ProgramCheck check)
         _ => T("Not checked"),
     };
 
-    private static ImmutableSolidColorBrush Frozen(byte r, byte g, byte b) => new(Color.FromRgb(r, g, b));
+    private static IBrush Frozen(byte r, byte g, byte b) => Palette.Brush(Color.FromRgb(r, g, b));
 }

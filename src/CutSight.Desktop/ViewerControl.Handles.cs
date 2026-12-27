@@ -25,7 +25,7 @@ public partial class ViewerControl
     private static readonly IBrush[] HandleColours = [PageParts.Brush("#FF7F7F"), PageParts.Brush("#6FDC86"), PageParts.Brush("#7FA6FF")];
     private static readonly Pen SizeLine = Line("#B0E6EDF6", 1), HotLine = Line("#4FC3F7", 1.4), EdgeLine = Line("#804FC3F7", 1), GhostLine = Line("#90C9D2DE", 1);
 
-    private static readonly IBrush DeepDot = PageParts.Brush("#EB4D47"), LeftDot = PageParts.Brush("#5994F2");
+    private static readonly IBrush DeepDot = PageParts.Fixed("#EB4D47"), LeftDot = PageParts.Fixed("#5994F2");
 
     private IReadOnlyList<Handle> _handles = [];
     private List<(Handle Handle, Point At, Vector Way, double PixelsPerMm)> _handlePlaces = [];

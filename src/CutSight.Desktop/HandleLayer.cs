@@ -16,7 +16,7 @@ internal sealed class HandleLayer : Control
 
     internal readonly record struct Label(string Text, Point At, LabelKind Kind);
 
-    private static readonly IBrush Plate = PageParts.Brush("#E6181C24"), HotPlate = PageParts.Brush("#4FC3F7"), ErrorPlate = PageParts.Brush("#E6B3312C"), White = Brushes.White, Dark = PageParts.Brush("#0C1622");
+    private static readonly IBrush Plate = PageParts.Brush("#E6181C24"), HotPlate = PageParts.Brush("#4FC3F7"), ErrorPlate = PageParts.Brush("#E6B3312C"), White = PageParts.Brush("#FFFFFF"), Dark = PageParts.Brush("#0C1622"), OnError = PageParts.Fixed("#FFFFFF");
     private static readonly Pen Rim = Thin("#80101319", 1.2), PlateEdge = Thin("#50FFFFFF", 1), Glow = Thin("#FFFFFF", 1.6);
     private static readonly Typeface Face = new(FontFamily.Default, FontStyle.Normal, FontWeight.SemiBold);
 
@@ -52,7 +52,7 @@ internal sealed class HandleLayer : Control
             Draw(dc, arrow);
         foreach (var label in _labels)
         {
-            var text = Words(label.Text, label.Kind == LabelKind.Hot ? Dark : White);
+            var text = Words(label.Text, label.Kind switch { LabelKind.Hot => Dark, LabelKind.Error => OnError, _ => White });
             var plate = new Rect(label.At.X - text.Width / 2 - 6, label.At.Y - text.Height / 2 - 2, text.Width + 12, text.Height + 4);
             if (label.Kind != LabelKind.Name)
                 dc.DrawRectangle(label.Kind switch { LabelKind.Hot => HotPlate, LabelKind.Error => ErrorPlate, _ => Plate }, PlateEdge, plate, 4, 4);

@@ -310,7 +310,7 @@ internal sealed partial class HelpPage : SidePage
     /// <summary>A text of the guide: `…` as code, **…** bold, *…* leaning.</summary>
     private static TextBlock Rich(string text, double size, double opacity)
     {
-        var block = new TextBlock { FontSize = size, TextWrapping = TextWrapping.Wrap, Foreground = new SolidColorBrush(Color.FromArgb((byte)(255 * opacity), 0xF2, 0xF2, 0xF2)) };
+        var block = new TextBlock { FontSize = size, TextWrapping = TextWrapping.Wrap, Foreground = Palette.Brush(Color.FromArgb((byte)(255 * opacity), 0xF2, 0xF2, 0xF2)) };
         foreach (string part in Marked().Split(text))
         {
             if (part.Length > 2 && part[0] == '`')

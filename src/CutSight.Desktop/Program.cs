@@ -7,7 +7,7 @@ using CutSight.Core.Remote;
 namespace CutSight.Desktop;
 
 /// <summary>
-/// CutSight.Desktop [file] [--dock HWND] [--language ro] [--pictures folder], or --mcp. As the WPF viewer: with --dock it lives inside that window, the
+/// CutSight.Desktop [file] [--dock HWND] [--language ro] [--pictures folder [--white]], or --mcp. As the WPF viewer: with --dock it lives inside that window, the
 /// panel of Notepad++, and ends with it; otherwise it opens its own.
 /// </summary>
 internal static class Program
@@ -22,6 +22,9 @@ internal static class Program
 
     /// <summary>What --language says, or null.</summary>
     public static string? ChosenLanguage { get; private set; }
+
+    /// <summary>--white: the pictures are made in the white theme.</summary>
+    public static bool White { get; private set; }
 
     /// <summary>Started by the version before this one: whether the plugin was exchanged too. Null when started by hand.</summary>
     public static bool? Updated { get; private set; }
@@ -45,6 +48,8 @@ internal static class Program
                 ChosenLanguage = args[++i];
             else if (args[i] == "--pictures" && i + 1 < args.Length)
                 Pictures = args[++i];
+            else if (args[i] == "--white")
+                White = true;
             else if (args[i] is ViewerControl.Updated or ViewerControl.UpdatedPlugin)
                 Updated = args[i] == ViewerControl.UpdatedPlugin;
             else if (!args[i].StartsWith('-'))

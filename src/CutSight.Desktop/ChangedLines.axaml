@@ -1,7 +1,7 @@
 <UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:l="using:CutSight.Desktop"
              x:Class="CutSight.Desktop.ChangedLines">
     <!-- A line as it is, and under it as it would be. Only the rows in sight are made: a program can have very many. -->
-    <Border Background="#99101319" CornerRadius="4" Padding="2,3">
+    <Border Background="{l:Ink #99101319}" CornerRadius="4" Padding="2,3">
         <ListBox x:Name="List" Tapped="Line_Click" x:FieldModifier="internal" Background="Transparent" BorderThickness="0" Padding="0" MinHeight="60"
                  FontFamily="{StaticResource Mono}" FontSize="11.5"
                  ScrollViewer.HorizontalScrollBarVisibility="Disabled">
@@ -24,8 +24,8 @@
                         <TextBlock Text="{Binding Number}" Opacity="0.55" Margin="0,0,8,0" />
                         <StackPanel Grid.Column="1">
                             <TextBlock Text="{Binding Old}" Foreground="{Binding OldColour}" TextTrimming="CharacterEllipsis" />
-                            <TextBlock Text="{Binding New}" Foreground="#9FD8FF" TextTrimming="CharacterEllipsis" IsVisible="{Binding NewVisibility}" />
-                            <TextBlock Text="{Binding Note}" Foreground="#FFC857" FontFamily="{x:Static FontFamily.Default}" FontSize="11" TextWrapping="Wrap"
+                            <TextBlock Text="{Binding New}" Foreground="{l:Ink #9FD8FF}" TextTrimming="CharacterEllipsis" IsVisible="{Binding NewVisibility}" />
+                            <TextBlock Text="{Binding Note}" Foreground="{l:Ink #FFC857}" FontFamily="{x:Static FontFamily.Default}" FontSize="11" TextWrapping="Wrap"
                                        IsVisible="{Binding NoteVisibility}" />
                         </StackPanel>
                     </Grid>

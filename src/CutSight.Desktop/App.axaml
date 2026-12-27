@@ -1,5 +1,6 @@
 <Application xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:l="using:CutSight.Desktop"
              x:Class="CutSight.Desktop.App"
              RequestedThemeVariant="Dark">
   <Application.Resources>
@@ -10,44 +11,44 @@
       <FontFamily x:Key="ContentControlThemeFontFamily">$Default</FontFamily>
       <FontFamily x:Key="Mono">Consolas, DejaVu Sans Mono, Liberation Mono, Menlo, monospace</FontFamily>
       <!-- The controls of the theme, in the colours of the rest: flat fields and buttons, and one blue. -->
-      <SolidColorBrush x:Key="ButtonBackground" Color="#14FFFFFF" />
-      <SolidColorBrush x:Key="ButtonBackgroundPointerOver" Color="#24FFFFFF" />
-      <SolidColorBrush x:Key="ButtonBackgroundPressed" Color="#0DFFFFFF" />
-      <SolidColorBrush x:Key="ButtonBackgroundDisabled" Color="#0AFFFFFF" />
-      <SolidColorBrush x:Key="ButtonBorderBrush" Color="#1AFFFFFF" />
-      <SolidColorBrush x:Key="ButtonBorderBrushPointerOver" Color="#26FFFFFF" />
-      <SolidColorBrush x:Key="ButtonBorderBrushPressed" Color="#14FFFFFF" />
-      <SolidColorBrush x:Key="ButtonBorderBrushDisabled" Color="#0FFFFFFF" />
-      <SolidColorBrush x:Key="AccentButtonBackground" Color="#4CC2FF" />
-      <SolidColorBrush x:Key="AccentButtonBackgroundPointerOver" Color="#47B1E8" />
-      <SolidColorBrush x:Key="AccentButtonBackgroundPressed" Color="#42A1D2" />
-      <SolidColorBrush x:Key="AccentButtonForeground" Color="#000000" />
-      <SolidColorBrush x:Key="AccentButtonForegroundPointerOver" Color="#000000" />
-      <SolidColorBrush x:Key="AccentButtonForegroundPressed" Color="#99000000" />
-      <SolidColorBrush x:Key="TextControlBackground" Color="#0FFFFFFF" />
-      <SolidColorBrush x:Key="TextControlBackgroundPointerOver" Color="#15FFFFFF" />
-      <SolidColorBrush x:Key="TextControlBackgroundFocused" Color="#B31E1E1E" />
-      <SolidColorBrush x:Key="TextControlBackgroundDisabled" Color="#0BFFFFFF" />
-      <SolidColorBrush x:Key="TextControlBorderBrush" Color="#33FFFFFF" />
-      <SolidColorBrush x:Key="TextControlBorderBrushPointerOver" Color="#4DFFFFFF" />
-      <SolidColorBrush x:Key="TextControlBorderBrushFocused" Color="#4CC2FF" />
-      <SolidColorBrush x:Key="TextControlBorderBrushDisabled" Color="#1AFFFFFF" />
-      <SolidColorBrush x:Key="ComboBoxBackground" Color="#14FFFFFF" />
-      <SolidColorBrush x:Key="ComboBoxBackgroundPointerOver" Color="#24FFFFFF" />
-      <SolidColorBrush x:Key="ComboBoxBackgroundPressed" Color="#0DFFFFFF" />
-      <SolidColorBrush x:Key="ComboBoxBorderBrush" Color="#26FFFFFF" />
-      <SolidColorBrush x:Key="ComboBoxBorderBrushPointerOver" Color="#33FFFFFF" />
-      <SolidColorBrush x:Key="CheckBoxCheckGlyphForegroundChecked" Color="#000000" />
-      <SolidColorBrush x:Key="CheckBoxCheckGlyphForegroundCheckedPointerOver" Color="#000000" />
-      <SolidColorBrush x:Key="CheckBoxCheckGlyphForegroundCheckedPressed" Color="#000000" />
+      <l:Ink x:Key="ButtonBackground" Colour="#14FFFFFF" />
+      <l:Ink x:Key="ButtonBackgroundPointerOver" Colour="#24FFFFFF" />
+      <l:Ink x:Key="ButtonBackgroundPressed" Colour="#0DFFFFFF" />
+      <l:Ink x:Key="ButtonBackgroundDisabled" Colour="#0AFFFFFF" />
+      <l:Ink x:Key="ButtonBorderBrush" Colour="#1AFFFFFF" />
+      <l:Ink x:Key="ButtonBorderBrushPointerOver" Colour="#26FFFFFF" />
+      <l:Ink x:Key="ButtonBorderBrushPressed" Colour="#14FFFFFF" />
+      <l:Ink x:Key="ButtonBorderBrushDisabled" Colour="#0FFFFFFF" />
+      <l:Ink x:Key="AccentButtonBackground" Colour="#4CC2FF" />
+      <l:Ink x:Key="AccentButtonBackgroundPointerOver" Colour="#47B1E8" />
+      <l:Ink x:Key="AccentButtonBackgroundPressed" Colour="#42A1D2" />
+      <l:Ink x:Key="AccentButtonForeground" Colour="#000000" />
+      <l:Ink x:Key="AccentButtonForegroundPointerOver" Colour="#000000" />
+      <l:Ink x:Key="AccentButtonForegroundPressed" Colour="#99000000" />
+      <l:Ink x:Key="TextControlBackground" Colour="#0FFFFFFF" />
+      <l:Ink x:Key="TextControlBackgroundPointerOver" Colour="#15FFFFFF" />
+      <l:Ink x:Key="TextControlBackgroundFocused" Colour="#B31E1E1E" />
+      <l:Ink x:Key="TextControlBackgroundDisabled" Colour="#0BFFFFFF" />
+      <l:Ink x:Key="TextControlBorderBrush" Colour="#33FFFFFF" />
+      <l:Ink x:Key="TextControlBorderBrushPointerOver" Colour="#4DFFFFFF" />
+      <l:Ink x:Key="TextControlBorderBrushFocused" Colour="#4CC2FF" />
+      <l:Ink x:Key="TextControlBorderBrushDisabled" Colour="#1AFFFFFF" />
+      <l:Ink x:Key="ComboBoxBackground" Colour="#14FFFFFF" />
+      <l:Ink x:Key="ComboBoxBackgroundPointerOver" Colour="#24FFFFFF" />
+      <l:Ink x:Key="ComboBoxBackgroundPressed" Colour="#0DFFFFFF" />
+      <l:Ink x:Key="ComboBoxBorderBrush" Colour="#26FFFFFF" />
+      <l:Ink x:Key="ComboBoxBorderBrushPointerOver" Colour="#33FFFFFF" />
+      <l:Ink x:Key="CheckBoxCheckGlyphForegroundChecked" Colour="#000000" />
+      <l:Ink x:Key="CheckBoxCheckGlyphForegroundCheckedPointerOver" Colour="#000000" />
+      <l:Ink x:Key="CheckBoxCheckGlyphForegroundCheckedPressed" Colour="#000000" />
       <CornerRadius x:Key="ControlCornerRadius">4</CornerRadius>
       <Thickness x:Key="TextControlThemePadding">8,4,6,4</Thickness>
       <x:Double x:Key="TextControlThemeMinHeight">28</x:Double>
       <Thickness x:Key="ComboBoxPadding">10,4,0,4</Thickness>
       <x:Double x:Key="ComboBoxMinHeight">28</x:Double>
-      <SolidColorBrush x:Key="SystemControlHighlightListAccentLowBrush" Color="#0B5A9B" />
-      <SolidColorBrush x:Key="SystemControlHighlightListAccentMediumBrush" Color="#0F66AE" />
-      <SolidColorBrush x:Key="SystemControlHighlightListAccentHighBrush" Color="#0B5A9B" />
+      <l:Ink x:Key="SystemControlHighlightListAccentLowBrush" Colour="#0B5A9B" />
+      <l:Ink x:Key="SystemControlHighlightListAccentMediumBrush" Colour="#0F66AE" />
+      <l:Ink x:Key="SystemControlHighlightListAccentHighBrush" Colour="#0B5A9B" />
       <ResourceDictionary.MergedDictionaries>
         <ResourceInclude Source="MenuStyles.axaml" />
         <ResourceInclude Source="PageStyles.axaml" />
@@ -58,11 +59,12 @@
     <FluentTheme DensityStyle="Compact">
       <FluentTheme.Palettes>
         <ColorPaletteResources x:Key="Dark" Accent="#4CC2FF" />
+        <ColorPaletteResources x:Key="Light" Accent="#0067C0" />
       </FluentTheme.Palettes>
     </FluentTheme>
     <!-- Where the system has no transparent windows (some Linux desktops), what is round a menu or a tip is dark instead of white. -->
     <Style Selector="PopupRoot">
-      <Setter Property="TransparencyBackgroundFallback" Value="#1A1D23" />
+      <Setter Property="TransparencyBackgroundFallback" Value="{l:Ink #1A1D23}" />
     </Style>
     <StyleInclude Source="avares://AvaloniaEdit/Themes/Fluent/AvaloniaEdit.xaml" />
   </Application.Styles>

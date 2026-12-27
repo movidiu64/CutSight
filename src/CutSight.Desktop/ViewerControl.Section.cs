@@ -105,7 +105,7 @@ public partial class ViewerControl
     private bool _cubeDragged;
 
     // The cube is redrawn on every turn of the view: one frozen brush per colour, not one per tile and frame.
-    private static IBrush CubeBrush(string colour) => CubeBrushes.TryGetValue(colour, out var brush) ? brush : CubeBrushes[colour] = PageParts.Brush(colour);
+    private static IBrush CubeBrush(string colour) => CubeBrushes.TryGetValue(colour, out var brush) ? brush : CubeBrushes[colour] = PageParts.Fixed(colour);
 
     private const double CubeSize = 128;  // the canvas
     private const double CubeScale = 30;  // pixels per unit of the cube (it spans -1 … 1)

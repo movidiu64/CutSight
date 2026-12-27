@@ -86,5 +86,5 @@ internal sealed class OperationStrip : Control
         }
     }
 
-    private static ImmutableSolidColorBrush Frozen(Color colour) => new(colour);
+    private static IBrush Frozen(Color colour) => Palette.Brush(colour);
 }

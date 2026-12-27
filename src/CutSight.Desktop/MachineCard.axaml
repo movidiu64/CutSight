@@ -1,5 +1,5 @@
 <UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:l="using:CutSight.Desktop"
-             x:Class="CutSight.Desktop.MachineCard" Foreground="#F2F2F2" FontSize="13">
+             x:Class="CutSight.Desktop.MachineCard" Foreground="{l:Ink #F2F2F2}" FontSize="13">
     <UserControl.Resources>
         <ResourceDictionary>
             <ControlTheme x:Key="FieldName" TargetType="TextBlock">
@@ -24,9 +24,9 @@
         </Border>
 
         <!-- What to do with the machine that is shown: always at the same place. -->
-        <Border DockPanel.Dock="Bottom" BorderBrush="#26FFFFFF" BorderThickness="0,1,0,0" Margin="0,10,0,0" Padding="0,10,0,0">
+        <Border DockPanel.Dock="Bottom" BorderBrush="{l:Ink #26FFFFFF}" BorderThickness="0,1,0,0" Margin="0,10,0,0" Padding="0,10,0,0">
             <StackPanel>
-                <TextBlock x:Name="ErrorText" Foreground="#FF6B6B" FontSize="12" TextWrapping="Wrap" Margin="0,0,0,8" IsVisible="False" />
+                <TextBlock x:Name="ErrorText" Foreground="{l:Ink #FF6B6B}" FontSize="12" TextWrapping="Wrap" Margin="0,0,0,8" IsVisible="False" />
                 <DockPanel LastChildFill="False">
                     <Button x:Name="DeleteButton" DockPanel.Dock="Left" Content="{l:T 'Delete'}" Click="Delete_Click" Padding="10,3" Margin="0,0,14,0" />
                     <CheckBox x:Name="WriteCheck" DockPanel.Dock="Left" VerticalAlignment="Center"
@@ -42,7 +42,7 @@
         </Border>
 
         <!-- The machines of the shop, then the templates. -->
-        <Border DockPanel.Dock="Left" Width="264" Margin="0,0,18,0" BorderBrush="#26FFFFFF" BorderThickness="1" CornerRadius="6">
+        <Border DockPanel.Dock="Left" Width="264" Margin="0,0,18,0" BorderBrush="{l:Ink #26FFFFFF}" BorderThickness="1" CornerRadius="6">
             <DockPanel>
             <Grid DockPanel.Dock="Top" Margin="6,6,6,4">
                 <TextBox x:Name="SearchBox" PlaceholderText="{l:T 'Search for a machine'}" l:Fields.Typed="Search_Changed" KeyDown="Search_KeyDown" />
@@ -70,7 +70,7 @@
                         <DockPanel>
                             <TextBlock DockPanel.Dock="Left" Text="{Binding Chevron}" FontFamily="{StaticResource Icons}" FontSize="8" Opacity="0.7"
                                        Width="14" VerticalAlignment="Center" IsVisible="{Binding ChevronShown}" />
-                            <TextBlock DockPanel.Dock="Right" Text="{Binding Mark}" FontSize="11" Foreground="#8CE6A6" VerticalAlignment="Center"
+                            <TextBlock DockPanel.Dock="Right" Text="{Binding Mark}" FontSize="11" Foreground="{l:Ink #8CE6A6}" VerticalAlignment="Center"
                                        Margin="6,0,12,0" />
                             <StackPanel Margin="{Binding Indent}">
                                 <TextBlock Text="{Binding Name}" FontSize="{Binding NameSize}" Opacity="{Binding NameOpacity}"

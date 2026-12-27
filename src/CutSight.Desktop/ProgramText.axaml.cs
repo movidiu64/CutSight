@@ -82,6 +82,9 @@ internal sealed partial class ProgramText : UserControl
     /// <summary>Another size, colour or way of showing was chosen: to be kept.</summary>
     public event Action? SettingsChanged;
 
+    /// <summary>White (true) or dark was chosen, for the whole window.</summary>
+    public event Action<bool>? ThemeChosen;
+
     /// <summary>What the buttons and the menus here ask the viewer for.</summary>
     public event Action<TextWish>? Wished;
 
@@ -111,21 +114,20 @@ internal sealed partial class ProgramText : UserControl
         ShowSettings();
     }
 
-    private void ShowSettings()
+    /// <summary>Also after another theme was chosen.</summary>
+    public void ShowSettings()
     {
         double size = double.IsFinite(_settings.TextSize) ? Math.Clamp(_settings.TextSize, Smallest, Largest) : 13;
         (Editor.FontSize, Editor.WordWrap) = (size, _settings.TextWrap);
         Editor.Options.ShowSpaces = Editor.Options.ShowTabs = Editor.Options.ShowEndOfLine = _settings.TextSigns;
-        var colours = _painter.Colours = _settings.TextOnWhite ? CodeColours.White : CodeColours.Dark;
+        var colours = _painter.Colours = Palette.White ? CodeColours.White : CodeColours.Dark;
         var area = Editor.TextArea;
         (Editor.Background, Editor.Foreground, area.SelectionBrush, area.CaretBrush) = (colours.Paper, colours.Ink, colours.Selected, colours.Ink);
         area.TextView.CurrentLineBackground = colours.CurrentLine;
         area.TextView.NonPrintableCharacterBrush = colours.Signs;
-        // Black on white has its bars and lists in light colours too.
-        Paper.RequestedThemeVariant = _settings.TextOnWhite ? Avalonia.Styling.ThemeVariant.Light : null;
         WrapButton.Classes.Set("on", _settings.TextWrap);
         SignsButton.Classes.Set("on", _settings.TextSigns);
-        (DarkItem.IsChecked, WhiteItem.IsChecked) = (!_settings.TextOnWhite, _settings.TextOnWhite);
+        (DarkItem.IsChecked, WhiteItem.IsChecked) = (!Palette.White, Palette.White);
         area.TextView.Redraw();
         _margin.InvalidateMeasure();
         ShowMarks();
@@ -138,7 +140,7 @@ internal sealed partial class ProgramText : UserControl
         SettingsChanged?.Invoke();
     }
 
-    /// <summary>One of the colours of ProgramText.axaml, which goes along when the text turns to black on white.</summary>
+    /// <summary>One of the colours of ProgramText.axaml, which goes along with the theme.</summary>
     private static T Painted<T>(T control, AvaloniaProperty property, string colour) where T : Control
     {
         control[!property] = new Avalonia.Markup.Xaml.MarkupExtensions.DynamicResourceExtension(colour);

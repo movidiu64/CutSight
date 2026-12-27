@@ -46,6 +46,7 @@ public partial class ViewerControl
         };
         text.UnsavedChanged += TellTitle;
         text.Use(_settings);
+        text.ThemeChosen += ChooseTheme;
         text.SettingsChanged += () =>
         {
             _saveTimer.Stop();

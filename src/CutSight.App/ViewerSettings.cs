@@ -110,11 +110,13 @@ internal sealed class ViewerSettings
     /// <summary>The width of that text.</summary>
     public double TextWidth { get; set; } = 460;
 
-    /// <summary>How the text of the program is shown: the size of its letters, long lines folded, spaces and line ends drawn, black on white.</summary>
+    /// <summary>How the text of the program is shown: the size of its letters, long lines folded, spaces and line ends drawn.</summary>
     public double TextSize { get; set; } = 13;
     public bool TextWrap { get; set; }
     public bool TextSigns { get; set; }
-    public bool TextOnWhite { get; set; }
+
+    /// <summary>The new window is in light colours, the text of the program black on white; else dark.</summary>
+    public bool LightTheme { get; set; }
 
     /// <summary>The information panel is folded to the small pill.</summary>
     public bool InfoFolded { get; set; }

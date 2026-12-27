@@ -6,7 +6,9 @@ using Avalonia.Headless.XUnit;
 using Avalonia.Input;
 using Avalonia.Input.Raw;
 using Avalonia.Interactivity;
+using Avalonia.Media;
 using Avalonia.Platform.Storage;
+using Avalonia.Styling;
 using Avalonia.Threading;
 using AvaloniaEdit;
 using CutSight.App;
@@ -52,6 +54,36 @@ public sealed class EditorTests : IDisposable
         editor.TextArea.ClearSelection();
         editor.CaretOffset = editor.Text.IndexOf(before, StringComparison.Ordinal) + before.Length;
         Dispatcher.UIThread.RunJobs();
+    }
+
+    [AvaloniaFact]
+    public async Task The_white_theme_is_for_the_whole_window_and_can_be_chosen_in_the_text_and_in_the_settings()
+    {
+        var (window, view, text, editor) = await OpenProgram();
+        var bar = Assert.IsType<SolidColorBrush>(view.FindControl<Border>("Status")!.Background);
+        Color dark = bar.Color;
+        Assert.Equal((false, ThemeVariant.Dark, CodeColours.Dark), (Palette.White, window.ActualThemeVariant, text.Colours));
+
+        text.FindControl<MenuItem>("WhiteItem")!.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+        Dispatcher.UIThread.RunJobs();
+        Assert.Equal((true, ThemeVariant.Light, CodeColours.White), (Palette.White, window.ActualThemeVariant, text.Colours));
+        Assert.Same(CodeColours.White.Paper, editor.Background);
+        Assert.True(bar.Color.R > 200 && dark.R < 60); // the same brush, in its other colour
+        Assert.True(view.FindControl<RadioButton>("WhiteTheme")!.IsChecked);
+
+        view.FindControl<RadioButton>("DarkTheme")!.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        Dispatcher.UIThread.RunJobs();
+        Assert.Equal((false, ThemeVariant.Dark, CodeColours.Dark, dark), (Palette.White, window.ActualThemeVariant, text.Colours, bar.Color));
+    }
+
+    [Theory]
+    [InlineData("#F2F2F2"), InlineData("#C9D2DE"), InlineData("#94A0B0"), InlineData("#8CC4FF"), InlineData("#FF6B6B"), InlineData("#FFC857"), InlineData("#81C784"), InlineData("#D7E9A8")]
+    public void Words_can_be_read_on_white(string colour)
+    {
+        static double Part(byte value) => value <= 10 ? value / 255.0 / 12.92 : Math.Pow((value / 255.0 + 0.055) / 1.055, 2.4);
+        var c = Palette.OnWhite(Color.Parse(colour));
+        double contrast = 1.05 / (0.2126 * Part(c.R) + 0.7152 * Part(c.G) + 0.0722 * Part(c.B) + 0.05);
+        Assert.True(contrast > 4, $"{colour} becomes {c}: {contrast:0.0}");
     }
 
     [AvaloniaFact]

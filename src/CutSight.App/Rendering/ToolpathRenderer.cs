@@ -50,7 +50,9 @@ internal sealed partial record LegendEntry(Rgb Colour, string Label, bool Dashed
 /// </summary>
 internal sealed partial class ToolpathRenderer : IDisposable
 {
-    public static readonly Rgb Background = new(0.118f, 0.133f, 0.165f);
+    /// <summary>Drawn on a light background, for the white theme of the new window: the lines are darker then.</summary>
+    public bool OnLight { get; set; }
+
     private static readonly Rgb RapidColor = new(1.00f, 0.55f, 0.20f);
     private static readonly Rgb LinearColor = new(0.35f, 0.75f, 1.00f);
     private static readonly Rgb ArcColor = new(0.45f, 0.90f, 0.55f);
@@ -117,13 +119,15 @@ internal sealed partial class ToolpathRenderer : IDisposable
         in float vDashed;
         uniform float uDash;
         uniform float uAlpha;
+        uniform float uOnLight; // 1: the colours for a light background, 2: what is picked out there, in place of the yellow
         out vec4 fragColor;
+        """ + "\n" + PaperColours.Shader + "\n" + """
         void main()
         {
             if (vSection > 0.001) discard; // 1 um: the section face itself lies on the plane
             if (vDashed > 0.5 && mod(vDist / uDash, 2.0) > 1.0)
                 discard;
-            fragColor = vec4(vColor, uAlpha);
+            fragColor = vec4(uOnLight > 1.5 ? vec3(0.05, 0.08, 0.16) : uOnLight > 0.5 ? onLight(vColor) : vColor, uAlpha);
         }
         """;
 
@@ -160,13 +164,15 @@ internal sealed partial class ToolpathRenderer : IDisposable
         in vec3 vColor;
         uniform vec3 uLight;
         uniform float uAlpha;
+        uniform float uPale; // above 0 on a light background: whiter and with less shade, so that the dark lines are seen on it
         out vec4 fragColor;
         void main()
         {
             if (vSection > 0.001) discard;
             // Headlight, two-sided: faces towards or away from the viewer are both lit.
             float d = abs(dot(normalize(vNormal), uLight));
-            fragColor = vec4(vColor * (0.32 + 0.68 * d), uAlpha);
+            float shade = uPale > 0.0 ? 0.5 + 0.5 * d : 0.32 + 0.68 * d;
+            fragColor = vec4(mix(vColor, vec3(1.0), uPale) * shade, uAlpha);
         }
         """;
 
@@ -875,16 +881,19 @@ internal sealed partial class ToolpathRenderer : IDisposable
         _shader ??= new ShaderProgram(VertexShader, FragmentShader);
         _meshShader ??= new ShaderProgram(MeshVertexShader, MeshFragmentShader);
 
-        GL.ClearColor(Background.R, Background.G, Background.B, 1f);
+        var background = OnLight ? PaperColours.Light : PaperColours.Dark;
+        GL.ClearColor(background.R, background.G, background.B, 1f);
         GL.Clear(ClearBufferMask.ColorBufferBit | ClearBufferMask.DepthBufferBit);
         GL.Enable(EnableCap.Blend);
-        GL.BlendFunc(BlendingFactor.SrcAlpha, BlendingFactor.OneMinusSrcAlpha);
+        // The picture itself stays opaque: what is behind it in the window would shine through its lines.
+        GL.BlendFuncSeparate(BlendingFactorSrc.SrcAlpha, BlendingFactorDest.OneMinusSrcAlpha, BlendingFactorSrc.One, BlendingFactorDest.OneMinusSrcAlpha);
         GL.Enable(EnableCap.ProgramPointSize);
 
         PrepareSection();
         _meshShader.Use();
         _meshShader.Set("uSectionNormal", _sectionNormal);
         _meshShader.Set("uSectionLimit", _sectionLimit);
+        _meshShader.Set("uPale", OnLight ? 0.1f : 0f);
         _shader.Use();
         _shader.Set("uSectionNormal", _sectionNormal);
         _shader.Set("uSectionLimit", _sectionLimit);
@@ -893,9 +902,11 @@ internal sealed partial class ToolpathRenderer : IDisposable
         _shader.Set("uPointSize", 1f);
 
         GL.Disable(EnableCap.DepthTest);
-        _shader.Set("uAlpha", 0.55f);
+        _shader.Set("uOnLight", 0f);
+        _shader.Set("uAlpha", OnLight ? 0.22f : 0.55f);
         if (ShowGrid)
             _grid.Draw(PrimitiveType.Lines);
+        _shader.Set("uOnLight", OnLight ? 1f : 0f);
 
         GL.Enable(EnableCap.DepthTest);
         GL.DepthFunc(DepthFunction.Lequal);
@@ -959,15 +970,19 @@ internal sealed partial class ToolpathRenderer : IDisposable
         if (_sectionFace.VertexCount > 0)
         {
             _shader.Set("uAlpha", stockAlpha);
+            _shader.Set("uOnLight", 0f); // material, not a line
             _sectionFace.Draw(PrimitiveType.Triangles);
+            _shader.Set("uOnLight", OnLight ? 1f : 0f);
             _shader.Set("uAlpha", 1f);
         }
         DrawContacts(viewProjection);
         GL.Disable(EnableCap.DepthTest);
         _ghost.Draw(PrimitiveType.Lines);
+        _shader.Set("uOnLight", OnLight ? 2f : 0f);
         _highlight.Draw(PrimitiveType.Lines);
         _shader.Set("uPointSize", 9f);
         _highlightPoints.Draw(PrimitiveType.Points);
+        _shader.Set("uOnLight", OnLight ? 1f : 0f);
         _shader.Set("uPointSize", 1f);
         _measureLines.Draw(PrimitiveType.Lines);
         _shader.Set("uPointSize", 10f);
@@ -1025,6 +1040,7 @@ internal sealed partial class ToolpathRenderer : IDisposable
         Turn(_meshShader, null);
         _meshShader.Set("uLight", towardsViewer.Normalized());
         _meshShader.Set("uAlpha", alpha);
+        _meshShader.Set("uPale", OnLight ? 0.35f : 0f);
         GL.Enable(EnableCap.PolygonOffsetFill);
         GL.PolygonOffset(1.5f, 2f);
         if (alpha < 1f)
@@ -1036,6 +1052,7 @@ internal sealed partial class ToolpathRenderer : IDisposable
             GL.ColorMask(true, true, true, true);
         }
         DrawPart();
+        _meshShader.Set("uPale", OnLight ? 0.1f : 0f);
         GL.Disable(EnableCap.PolygonOffsetFill);
         _shader.Use();
     }

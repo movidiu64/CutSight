@@ -44,7 +44,7 @@ internal sealed record CodeColours(string Name, IBrush Paper, IBrush Ink, IBrush
             });
     }
 
-    private static IBrush Brush(string colour) => PageParts.Brush(colour);
+    private static IBrush Brush(string colour) => PageParts.Fixed(colour);
 }
 
 /// <summary>Writes each word of a program in its colour (<see cref="CodeStyler"/>).</summary>

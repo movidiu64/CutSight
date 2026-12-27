@@ -21,13 +21,14 @@ internal static class PageParts
 
     public static ControlTheme Style(string name) => Resource<ControlTheme>(name);
 
-    public static IImmutableSolidColorBrush Brush(string colour) => new ImmutableSolidColorBrush(Color.Parse(colour));
+    /// <summary>The brush for a colour of the dark look; it follows the theme.</summary>
+    public static IBrush Brush(string colour) => Palette.Brush(Color.Parse(colour));
 
-    public static IImmutableSolidColorBrush Brush(Rgb colour)
-    {
-        static byte Part(float value) => (byte)Math.Round(Math.Clamp(value, 0, 1) * 255);
-        return new ImmutableSolidColorBrush(Color.FromRgb(Part(colour.R), Part(colour.G), Part(colour.B)));
-    }
+    /// <summary>The brush for a colour of the 3D view.</summary>
+    public static IBrush Brush(Rgb colour) => Palette.Brush(colour);
+
+    /// <summary>A brush that stays the same in both themes: what is drawn on the material, or lies on a strong colour.</summary>
+    public static IBrush Fixed(string colour) => new ImmutableSolidColorBrush(Color.Parse(colour));
 
     public static Path Picture(string name, double width = 34) => new()
     {
@@ -44,15 +45,15 @@ internal static class PageParts
             return null;
         var row = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
         if (errors > 0)
-            row.Children.Add(Badge("⛔", errors, "#D9363E", "#FFFFFF"));
+            row.Children.Add(Badge("⛔", errors, "#D9363E", Fixed("#FFFFFF")));
         if (warnings > 0)
-            row.Children.Add(Badge("⚠", warnings, Amber, "#1B1405"));
+            row.Children.Add(Badge("⚠", warnings, Amber, Brush("#1B1405")));
         return row;
 
-        static Border Badge(string sign, int count, string fill, string ink) => new()
+        static Border Badge(string sign, int count, string fill, IBrush ink) => new()
         {
             Background = Brush(fill), CornerRadius = new CornerRadius(7), Padding = new Thickness(6, 0, 6, 1), Margin = new Thickness(1, 1, 1, 0),
-            Child = new TextBlock { Text = $"{sign} {count}", FontSize = 10.5, FontWeight = FontWeight.Bold, Foreground = Brush(ink) },
+            Child = new TextBlock { Text = $"{sign} {count}", FontSize = 10.5, FontWeight = FontWeight.Bold, Foreground = ink },
         };
     }
 

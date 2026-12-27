@@ -36,11 +36,7 @@ public partial class ViewerControl
     private static readonly IBrush PointBrush = Frozen(Color.FromRgb(255, 102, 217));
     private static FontFamily Mono => PageParts.Mono;
 
-    private static IBrush Frozen(Color colour)
-    {
-        var brush = new SolidColorBrush(colour);
-        return brush;
-    }
+    private static IBrush Frozen(Color colour) => Palette.Brush(colour);
 
     private bool MeasuringProgram => MeasureButton.IsChecked == true && ProgramSource.IsChecked == true;
 

@@ -72,6 +72,7 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
     {
         _settings = settings;
         CutSight.Core.Languages.Language.Use(_settings.Language); // before the first text is read
+        Palette.Use(_settings.LightTheme);
         InitializeComponent();
         SetUpSettings();
         SetUpMachines();
@@ -2106,7 +2107,7 @@ internal sealed class OperationRow : INotifyPropertyChanged
         string sizeFormat = inch ? "0.####" : "0.###";
         string unit = inch ? "\"" : "";
         Operation = operation;
-        Brush = PageParts.Brush(colour);
+        Brush = Palette.Brush(colour);
         Hidden = hidden;
 
         string number = $"T{operation.Tool}";
@@ -2150,7 +2151,7 @@ internal sealed class OperationRow : INotifyPropertyChanged
 
     public Operation Operation { get; }
 
-    public IImmutableSolidColorBrush Brush { get; }
+    public ISolidColorBrush Brush { get; }
 
     public bool Hidden { get; }
 
