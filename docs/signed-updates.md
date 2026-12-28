@@ -32,6 +32,10 @@ openssl dgst -sha256 -verify key.pem -signature signature text
 The private key is the secret `CUTSIGHT_UPDATE_KEY` of the repository (Settings → Secrets and variables → Actions). GitHub does not show it again, so the maintainer keeps a copy
 outside the repository. It never goes into a file here, a log or a message. Without the secret a test build is published unsigned, with a warning in the run, and a version is not published at all.
 
+GitHub reads the secrets when a run is queued: a run that was started before the secret was set, or changed, does not have it. The step "Signed list of the files" says how many files it has signed.
+
+A branch from before the signature publishes a test build without the list, which a viewer with this check refuses. Merge `main` into the branch first.
+
 A new key:
 
 ```bash
