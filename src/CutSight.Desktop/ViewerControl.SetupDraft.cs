@@ -45,15 +45,6 @@ public partial class ViewerControl
         _setup.LineChosen += line => HighlightLine(line, fromEditor: false);
         _setup.StlWanted += ChooseSetupStl;
         _setup.RepairChosen += Repair;
-        _setup.Opacity.ValueChanged += StockOpacity_Changed;
-        _setup.Quality.SelectionChanged += (_, _) =>
-        {
-            if (_setup.Quality.SelectedItem is not ComboBoxItem { Tag: int cells } || cells == _settings.StockCells)
-                return;
-            _settings.StockCells = cells;
-            SaveSettings();
-            RecomputeStock();
-        };
     }
 
     private void StockSetup_Click(object sender, RoutedEventArgs e)
@@ -83,7 +74,6 @@ public partial class ViewerControl
         var context = SetupContextNow();
         _review = null;
         UpdateWriteChecks();
-        FillStockQuality();
         _setup.UsualChuck = _settings.TableChuck;
         _setup.Open(context, _setupBefore.Draft, WholeBlank, KeptStock?.Model, _setupBefore.Stl, step);
         OpenSide(SidePageKind.Setup);
@@ -498,22 +488,5 @@ public partial class ViewerControl
             files.Add(key); // added last: the oldest go first when there are many
         if (files.Count > 300)
             files.RemoveAt(0);
-    }
-
-    /// <summary>The levels of quality, with the size of a cell each gives on this stock.</summary>
-    private void FillStockQuality()
-    {
-        var levels = new (string Name, int Cells)[] { (T("Automatic"), 0), (T("Draft"), StockGrid.Draft), (T("Normal"), StockGrid.Normal), (T("Fine"), StockGrid.Fine), (T("Very fine"), StockGrid.VeryFine) };
-        int chosen = levels.Skip(1).Count(l => _settings.StockCells > l.Cells) + 1;
-        _setup.Quality.Items.Clear();
-        for (int i = 0; i < levels.Length; i++)
-        {
-            var (name, cells) = levels[i];
-            string text = name;
-            if (_stock is { } stock)
-                text += $" · {L(StockGrid.CellSize(stock, cells > 0 ? cells : StockGrid.Automatic(_toolpath, stock)))} {UnitName}";
-            bool on = i == (_settings.StockCells <= 0 ? 0 : Math.Min(chosen, 4));
-            _setup.Quality.Items.Add(new ComboBoxItem { Content = text, Tag = on ? _settings.StockCells : cells, IsSelected = on });
-        }
     }
 }

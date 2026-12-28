@@ -78,12 +78,9 @@ internal sealed partial class ProgramText
 
     private void SetUpMenus()
     {
-        foreach (var button in new[] { ProgramButton, ColoursButton })
-        {
-            var menu = (MenuFlyout)button.Flyout!;
-            menu.OverlayDismissEventPassThrough = true;
-            BarMenu.CloseByButton(button, () => menu.IsOpen);
-        }
+        var program = (MenuFlyout)ProgramButton.Flyout!;
+        program.OverlayDismissEventPassThrough = true;
+        BarMenu.CloseByButton(ProgramButton, () => program.IsOpen);
         Editor.TextArea.RightClickMovesCaret = true;
         var context = new MenuFlyout { FlyoutPresenterTheme = PageParts.Style("BarMenuStyle"), OverlayDismissEventPassThrough = true };
         context.Opening += (_, _) => FillMenu(context);
@@ -123,20 +120,12 @@ internal sealed partial class ProgramText
         void Line() => menu.Items.Add(new Separator { Theme = PageParts.Style("BarMenuSeparator") });
     }
 
-    private void Tool_Click(object? sender, RoutedEventArgs e)
-    {
-        if (sender is MenuItem { Tag: string tag } && Enum.TryParse<EditTool>(tag, out var tool))
-            Wished?.Invoke(new TextWish.Edit(tool));
-    }
-
     private void Undo_Click(object? sender, RoutedEventArgs e) => Editor.Undo();
     private void Redo_Click(object? sender, RoutedEventArgs e) => Editor.Redo();
     private void Larger_Click(object? sender, RoutedEventArgs e) => Zoom(+1);
     private void Smaller_Click(object? sender, RoutedEventArgs e) => Zoom(-1);
     private void Wrap_Click(object? sender, RoutedEventArgs e) => Change(() => _settings.TextWrap = !_settings.TextWrap);
     private void Signs_Click(object? sender, RoutedEventArgs e) => Change(() => _settings.TextSigns = !_settings.TextSigns);
-    private void Dark_Click(object? sender, RoutedEventArgs e) => ThemeChosen?.Invoke(false);
-    private void White_Click(object? sender, RoutedEventArgs e) => ThemeChosen?.Invoke(true);
     private void Comment_Click(object? sender, RoutedEventArgs e) => ToggleComment();
     private void Duplicate_Click(object? sender, RoutedEventArgs e) => Duplicate();
     private void Upper_Click(object? sender, RoutedEventArgs e) => EachLine(LineCommands.Upper);
@@ -144,7 +133,8 @@ internal sealed partial class ProgramText
     private void UnfoldAll_Click(object? sender, RoutedEventArgs e) => FoldAll(false);
     private void NextProblem_Click(object? sender, RoutedEventArgs e) => Wished?.Invoke(new TextWish.NextProblem());
 
-    private void Zoom(int step) => Change(() => _settings.TextSize = Math.Clamp(Math.Round(Editor.FontSize) + step, Smallest, Largest));
+    /// <summary>Larger or smaller letters.</summary>
+    public void Zoom(int step) => Change(() => _settings.TextSize = Math.Clamp(Math.Round(Editor.FontSize) + step, Smallest, Largest));
 
     // ---------------------------------------------------------------- lines
 

@@ -544,8 +544,8 @@
                                 </StackPanel>
                             </ToggleButton>
                             <Rectangle Theme="{StaticResource BarDivider}" />
-                            <Button x:Name="SettingsButton" Theme="{StaticResource BarButton}" Click="Settings_Click"
-                                    ToolTip.Tip="{l:T 'Settings of CutSight: language, size of the texts, mouse wheel, updates'}">
+                            <ToggleButton x:Name="SettingsButton" Theme="{StaticResource BarToggle}" Click="Settings_Click"
+                                          ToolTip.Tip="{l:T 'Settings of CutSight: language, size of the texts, mouse wheel, updates'}">
                                 <StackPanel>
                                     <Grid>
                                         <TextBlock Text="" Theme="{StaticResource BarGlyph}" />
@@ -555,7 +555,7 @@
                                     </Grid>
                                     <TextBlock Text="{l:T 'Settings'}" Theme="{StaticResource BarCaption}" />
                                 </StackPanel>
-                            </Button>
+                            </ToggleButton>
                             <ToggleButton x:Name="HelpButton" Theme="{StaticResource BarToggle}" Click="Help_Click"
                                           ToolTip.Tip="{l:T 'The comments that a program can carry for CutSight, with examples; the mouse and the keys (F1)'}">
                                 <StackPanel>
@@ -566,83 +566,6 @@
                         </WrapPanel>
                     </Border>
                 </LayoutTransformControl>
-                <Popup x:Name="SettingsPopup" IsLightDismissEnabled="True" PlacementTarget="{Binding #SettingsButton}"
-                       Placement="BottomEdgeAlignedLeft">
-                    <LayoutTransformControl LayoutTransform="{DynamicResource InterfaceScale}">
-                        <Border Theme="{StaticResource BarCard}">
-                            <ScrollViewer x:Name="SettingsScroll" MaxHeight="620" VerticalScrollBarVisibility="Auto"
-                                          HorizontalScrollBarVisibility="Disabled">
-                            <StackPanel Width="290" Margin="0,0,16,0">
-                                <StackPanel Orientation="Horizontal" Margin="0,0,0,10">
-                                    <Path Theme="{StaticResource CardIcon}" Data="{StaticResource IconGear}" />
-                                    <TextBlock Text="{l:T 'Settings'}" FontSize="14" FontWeight="SemiBold" />
-                                </StackPanel>
-                                <TextBlock Text="{l:T 'Language'}" FontWeight="SemiBold" Margin="0,0,0,5" />
-                                <!-- The languages, by their own names. -->
-                                <WrapPanel x:Name="LanguageChoices" />
-                                <TextBlock x:Name="LanguageText" Text="{l:T 'Also the messages in Notepad++ and the setup sheet. Automatic: the language of the system.'}"
-                                           FontSize="11" Opacity="0.7" TextWrapping="Wrap" Margin="0,3,0,12" />
-                                <TextBlock Text="{l:T 'Colours'}" FontWeight="SemiBold" Margin="0,0,0,5" />
-                                <WrapPanel Margin="0,0,0,7">
-                                    <RadioButton x:Name="DarkTheme" Theme="{StaticResource PanelTab}" GroupName="theme" Content="{l:T 'Dark'}" Margin="0,0,5,5" />
-                                    <RadioButton x:Name="WhiteTheme" Theme="{StaticResource PanelTab}" GroupName="theme" Content="{l:T 'White'}" Margin="0,0,5,5" />
-                                </WrapPanel>
-                                <TextBlock Text="{l:T 'Size of the texts and buttons'}" FontWeight="SemiBold" Margin="0,0,0,5" />
-                                <WrapPanel x:Name="ScaleChoices" Margin="0,0,0,12" />
-                                <TextBlock Text="{l:T 'Mouse'}" FontWeight="SemiBold" Margin="0,0,0,3" />
-                                <CheckBox x:Name="ReverseWheelCheck" Content="{l:T 'Zoom the other way with the wheel'}" Click="ReverseWheel_Click" />
-                                <StackPanel x:Name="OpenLastPart">
-                                    <TextBlock Text="{l:T 'At the start'}" FontWeight="SemiBold" Margin="0,12,0,3" />
-                                    <CheckBox x:Name="OpenLastCheck" Click="OpenLast_Click"
-                                              ToolTip.Tip="{l:T 'Only in the editor of CutSight: Notepad++ remembers its own files.'}">
-                                        <TextBlock Text="{l:T 'Open the programs of the last time again'}" TextWrapping="Wrap" />
-                                    </CheckBox>
-                                </StackPanel>
-                                <TextBlock Text="{l:T 'Updates'}" FontWeight="SemiBold" Margin="0,12,0,5" />
-                                <WrapPanel>
-                                    <RadioButton x:Name="StableChannel" Theme="{StaticResource PanelTab}" GroupName="channel" Margin="0,0,5,5"
-                                                 Click="Channel_Click" Content="{l:T 'Finished versions'}" />
-                                    <RadioButton x:Name="TestChannel" Theme="{StaticResource PanelTab}" GroupName="channel" Margin="0,0,5,5"
-                                                 Click="Channel_Click" Content="{l:T 'Test builds'}" />
-                                </WrapPanel>
-                                <TextBlock Text="{l:T 'Test builds have the newest work, before it is finished.'}" FontSize="11" Opacity="0.7"
-                                           TextWrapping="Wrap" Margin="0,3,0,5" />
-                                <CheckBox x:Name="FindUpdatesCheck" Click="FindUpdates_Click"
-                                          ToolTip.Tip="{l:T 'Once a day at most. GitHub is asked for the list of versions; nothing about you or your programs is sent.'}">
-                                    <TextBlock Text="{l:T 'Look for a newer version at the start'}" TextWrapping="Wrap" />
-                                </CheckBox>
-                                <TextBlock x:Name="UpdateText" TextWrapping="Wrap" Margin="0,6,0,0" IsVisible="False" />
-                                <ProgressBar x:Name="UpdateProgress" Maximum="1" Margin="0,8,0,0" IsVisible="False" />
-                                <WrapPanel Margin="0,5,0,0">
-                                    <Button x:Name="UpdateButton" Click="Update_Click" Margin="0,3,6,0" Padding="12,3" />
-                                    <Button Content="{l:T 'All versions…'}" Click="Versions_Click" Margin="0,3,0,0" Padding="8,3"
-                                            ToolTip.Tip="{l:T 'The page with all the versions and what changed in them'}" />
-                                </WrapPanel>
-                                <TextBlock Text="{l:T 'AI programs'}" FontWeight="SemiBold" Margin="0,14,0,3" />
-                                <CheckBox x:Name="AllowToolsCheck" Click="AllowTools_Click">
-                                    <TextBlock Text="{l:T 'Let AI programs of this computer use CutSight'}" TextWrapping="Wrap" />
-                                </CheckBox>
-                                <TextBlock Text="{l:T 'Claude, for example, can then open a program, move the simulation, read the program and its messages, and take pictures of this window. What it reads goes to its AI service. CutSight itself opens nothing to the network.'}"
-                                           FontSize="11" Opacity="0.7" TextWrapping="Wrap" Margin="0,3,0,6" />
-                                <CheckBox x:Name="AllowToolEditsCheck" Click="AllowToolEdits_Click">
-                                    <TextBlock Text="{l:T 'Let them also change the program in Notepad++'}" TextWrapping="Wrap" />
-                                </CheckBox>
-                                <TextBlock x:Name="AllowToolEditsText" Text="{l:T 'The lines change in the tab that is open, and one Undo takes a change back. The file stays as it is until you save it. Check each change before you run the program.'}"
-                                           FontSize="11" Opacity="0.7" TextWrapping="Wrap" Margin="0,3,0,6" />
-                                <Button x:Name="CopyToolsButton" Content="{l:T 'Copy the connection'}" Click="CopyTools_Click" HorizontalAlignment="Left"
-                                        Padding="8,3" ToolTip.Tip="{l:T 'The entry for the MCP settings of the AI program'}" />
-                                <TextBlock x:Name="CopyToolsText" FontSize="11" TextWrapping="Wrap" Margin="0,5,0,0" IsVisible="False" />
-                                <TextBlock Text="{l:T 'Log'}" FontWeight="SemiBold" Margin="0,14,0,3" />
-                                <TextBlock Text="{l:T 'What CutSight did and the errors it met, to find out what went wrong. It stays on this computer, takes 1 MB at most, and holds nothing of your programs, not even their names.'}"
-                                           FontSize="11" Opacity="0.7" TextWrapping="Wrap" Margin="0,0,0,6" />
-                                <Button Content="{l:T 'Open its folder'}" Click="OpenLog_Click" HorizontalAlignment="Left" Padding="8,3" />
-                                <TextBlock x:Name="LogText" FontSize="11" TextWrapping="Wrap" Margin="0,5,0,0" IsVisible="False" />
-                                <TextBlock x:Name="VersionText" FontSize="11" Opacity="0.6" Margin="0,12,0,0" />
-                            </StackPanel>
-                            </ScrollViewer>
-                        </Border>
-                    </LayoutTransformControl>
-                </Popup>
                 <Popup x:Name="DxfPopup" IsLightDismissEnabled="True" PlacementTarget="{Binding #FileMenuButton}" Placement="BottomEdgeAlignedLeft">
                     <LayoutTransformControl LayoutTransform="{DynamicResource InterfaceScale}">
                         <Border Theme="{StaticResource BarCard}">
@@ -717,23 +640,26 @@
                                            TextTrimming="CharacterEllipsis" />
                             </DockPanel>
                             <Border Grid.Row="1" BorderBrush="{l:Ink #24FFFFFF}" BorderThickness="0,0,0,1" Margin="0,2,0,6" Padding="5,0">
-                                <WrapPanel Margin="0,0,0,-1">
-                                    <RadioButton x:Name="PropertiesTab" Theme="{StaticResource SideTab}" GroupName="PanelPage" Tag="Properties"
-                                                 Content="{l:T 'Properties'}" IsChecked="True" Click="PanelTab_Click" />
-                                    <RadioButton x:Name="InfoTab" Theme="{StaticResource SideTab}" GroupName="PanelPage" Tag="Info"
-                                                 Content="{l:T 'Program'}" Click="PanelTab_Click" />
-                                    <RadioButton x:Name="MessagesTab" Theme="{StaticResource SideTab}" GroupName="PanelPage" Tag="Messages"
-                                                 AutomationProperties.Name="{l:T 'Messages'}" Click="PanelTab_Click">
-                                        <StackPanel Orientation="Horizontal">
-                                            <TextBlock Text="{l:T 'Messages'}" />
-                                            <ContentControl x:Name="MessagesBadges" Focusable="False" Margin="4,0,0,0" />
-                                        </StackPanel>
-                                    </RadioButton>
-                                    <RadioButton x:Name="MeasureTab" Theme="{StaticResource SideTab}" GroupName="PanelPage" Tag="Measure"
-                                                 Content="{l:T 'Measure'}" Click="PanelTab_Click" />
-                                    <RadioButton x:Name="WireTab" Theme="{StaticResource SideTab}" GroupName="PanelPage" Tag="Wire" Content="{l:T 'Wire'}"
-                                                 Click="PanelTab_Click" IsVisible="False" />
-                                </WrapPanel>
+                                <!-- Always one row: where the names and the counts need more room, all of it gets a little smaller. -->
+                                <Viewbox StretchDirection="DownOnly" HorizontalAlignment="Left" Margin="0,0,0,-1">
+                                    <StackPanel x:Name="PanelTabs" Orientation="Horizontal">
+                                        <RadioButton x:Name="PropertiesTab" Theme="{StaticResource SideTab}" GroupName="PanelPage" Tag="Properties"
+                                                     Content="{l:T 'Properties'}" IsChecked="True" Click="PanelTab_Click" />
+                                        <RadioButton x:Name="InfoTab" Theme="{StaticResource SideTab}" GroupName="PanelPage" Tag="Info"
+                                                     Content="{l:T 'Program'}" Click="PanelTab_Click" />
+                                        <RadioButton x:Name="MessagesTab" Theme="{StaticResource SideTab}" GroupName="PanelPage" Tag="Messages"
+                                                     AutomationProperties.Name="{l:T 'Messages'}" Click="PanelTab_Click">
+                                            <StackPanel Orientation="Horizontal">
+                                                <TextBlock Text="{l:T 'Messages'}" />
+                                                <ContentControl x:Name="MessagesBadges" Focusable="False" Margin="4,0,0,0" />
+                                            </StackPanel>
+                                        </RadioButton>
+                                        <RadioButton x:Name="MeasureTab" Theme="{StaticResource SideTab}" GroupName="PanelPage" Tag="Measure"
+                                                     Content="{l:T 'Measure'}" Click="PanelTab_Click" />
+                                        <RadioButton x:Name="WireTab" Theme="{StaticResource SideTab}" GroupName="PanelPage" Tag="Wire" Content="{l:T 'Wire'}"
+                                                     Click="PanelTab_Click" IsVisible="False" />
+                                    </StackPanel>
+                                </Viewbox>
                             </Border>
                             <Grid Grid.Row="2">
                                 <ScrollViewer x:Name="PropertiesPage" VerticalScrollBarVisibility="Auto">
@@ -853,13 +779,12 @@
                                             <RadioButton Content="{l:T 'Stock'}" GroupName="MeasureSource" Margin="16,0,0,0" Click="MeasureSource_Click"
                                                          ToolTip.Tip="{l:T 'Measure walls, pockets and heights on the stock'}" />
                                         </StackPanel>
-                                        <!-- The same opacity as in the stock settings: one value, set here or there. -->
-                                        <DockPanel Margin="0,6,0,0" ToolTip.Tip="{l:T 'Stock opacity (the same as in the stock settings)'}">
+                                        <!-- The same opacity as on the page of Display: one value, set here or there. -->
+                                        <DockPanel Margin="0,6,0,0" ToolTip.Tip="{l:T 'Stock opacity (the same as in Display)'}">
                                             <TextBlock Text="{l:T 'Stock'}" VerticalAlignment="Center" Margin="0,0,8,0" Opacity="0.75" />
-                                            <TextBlock DockPanel.Dock="Right" Width="38" TextAlignment="Right" VerticalAlignment="Center"
-                                                       Text="{Binding #StockOpacityText.Text}" />
-                                            <Slider Minimum="10" Maximum="100" SmallChange="5" LargeChange="10" VerticalAlignment="Center"
-                                                    Value="{Binding #StockOpacitySlider.Value, Mode=TwoWay}" />
+                                            <TextBlock x:Name="StockOpacityText" DockPanel.Dock="Right" Width="40" TextAlignment="Right" VerticalAlignment="Center" />
+                                            <Slider x:Name="StockOpacity" Minimum="10" Maximum="100" SmallChange="5" LargeChange="10" TickFrequency="5"
+                                                    IsSnapToTickEnabled="True" VerticalAlignment="Center" ValueChanged="StockOpacity_Changed" />
                                         </DockPanel>
                                         <TextBlock x:Name="MeasureText" FontFamily="{StaticResource Mono}" FontSize="12" Margin="0,6,0,0"
                                                    TextWrapping="Wrap" />

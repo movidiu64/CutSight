@@ -12,7 +12,7 @@ Un program de fir Sodick, Charmilles sau Fanuc este recunoscut singur, iar în p
 
 ## Pune firul
 
-**Mașini** din bară, apoi pagina **Setări mașină**, la electroeroziune: diametrul firului și spațiul de scânteie pe fiecare parte. Tăietura este lată cât firul și cele două spații. Corecțiile (H sau D) vin din program și sunt altceva. Lăsată goală, lățimea se estimează din corecție. În program: `(CUTSIGHT WIRE D0.25 G0.02 H40)`.
+**Scule** din bară: diametrul firului și spațiul de scânteie pe fiecare parte. Tăietura este lată cât firul și cele două spații. Corecțiile (H sau D) vin din program și sunt altceva. Până îl dai, lățimea se estimează din corecție. În program: `(CUTSIGHT WIRE D0.25 G0.02 H40)`.
 
 ## Treceri
 
@@ -57,7 +57,7 @@ Pe conic, un colț poate fi ascuțit pe o față și rotund pe cealaltă. Acolo 
 
 ## Timpul
 
-Unde programul nu dă avansul, timpul vine din cel pus în **Setări mașină**. Este media unui contur **cu toate trecerile lui, cu lungimea socotită o singură dată**: 150 mm la 2 mm/min țin 75 de minute cu toate cele trei treceri împreună, cu tot cu colțurile rotunde doar pe o față. Poți da și o medie pentru un număr de treceri, sau viteza unei condiții de tăiere:
+Unde programul nu dă avansul, timpul vine din cel pus în **Mașini → Setări mașină**. Este media unui contur **cu toate trecerile lui, cu lungimea socotită o singură dată**: 150 mm la 2 mm/min țin 75 de minute cu toate cele trei treceri împreună, cu tot cu colțurile rotunde doar pe o față. Poți da și o medie pentru un număr de treceri, sau viteza unei condiții de tăiere:
 
 ```
 (CUTSIGHT RATE P3 F2)

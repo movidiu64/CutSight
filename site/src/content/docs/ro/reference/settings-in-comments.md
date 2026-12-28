@@ -66,7 +66,7 @@ Ce îi trebuie simulării și nu este în program se poate scrie chiar în progr
 Nu trebuie să le scrii tu. **Aplică** din ferestrele CutSight (semifabricat, menghină și bride, sculă, setări mașină, mașini) scrie comentariul sus în program, sub numărul lui, sau îl schimbă pe cel care există. De acolo ajunge să modifici un număr în text, iar imaginea se schimbă după el.
 
 - Cu Notepad++, un singur Undo anulează totul, iar fișierul nu este salvat până nu îl salvezi tu. Fără Notepad++ se schimbă chiar fișierul deschis.
-- Din **Setări mașină** se scrie doar ce ai schimbat. *Automat* la semifabricat sau un câmp golit scoate comentariul.
+- Se scrie doar ce ai schimbat. *Automat* la semifabricat sau un câmp golit în **Setări mașină** scoate comentariul.
 - Ce nu are comentariu rămâne în CutSight: un model (STEP, STL), viteza fiecărei treceri la fir, felul în care se ocolesc colțurile, precizia semifabricatului.
 - Debifează **Scrie în program** într-o fereastră ca valorile ei să rămână în CutSight, pentru toate programele fără un astfel de comentariu.
 - **Editare → Scrie-le pe toate** pune tot ce folosește simularea la programul acesta: mașina, semifabricatul, menghina și bridele, originile folosite, sculele, firul. O mărime doar presupusă nu se scrie, în afară de semifabricat.

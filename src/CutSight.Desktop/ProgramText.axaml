@@ -167,12 +167,6 @@
                             <Button x:Name="ProgramButton" Theme="{StaticResource CodeText}">
                                 <Button.Flyout>
                                     <MenuFlyout Placement="BottomEdgeAlignedLeft" FlyoutPresenterTheme="{StaticResource BarMenuStyle}">
-                                        <MenuItem Theme="{StaticResource BarMenuHeader}" Header="{l:T 'The whole program'}" />
-                                        <MenuItem Theme="{StaticResource BarMenuItem}" Header="{l:T 'Number the lines…'}" local:BarMenu.Icon="{StaticResource IconNumber}" Tag="Number" Click="Tool_Click" />
-                                        <MenuItem Theme="{StaticResource BarMenuItem}" Header="{l:T 'Remove the numbers'}" local:BarMenu.Icon="{StaticResource IconUnnumber}" Tag="RemoveNumbers" Click="Tool_Click" />
-                                        <MenuItem Theme="{StaticResource BarMenuItem}" Header="{l:T 'Tidy the spaces…'}" local:BarMenu.Icon="{StaticResource IconSpaces}" Tag="Spaces" Click="Tool_Click" />
-                                        <MenuItem Theme="{StaticResource BarMenuItem}" Header="{l:T 'Feeds and speeds by percent…'}" local:BarMenu.Icon="{StaticResource IconFeed}"
-                                                  local:BarMenu.Detail="{l:T 'For one tool or for all'}" Tag="Percent" Click="Tool_Click" />
                                         <MenuItem Theme="{StaticResource BarMenuItem}" Header="{l:T 'Write a CUTSIGHT comment…'}" local:BarMenu.Icon="{StaticResource IconComment}"
                                                   local:BarMenu.Detail="{l:T 'Stock, clamping, tools and more, from a list'}" Click="Setting_Click" />
                                         <Separator Theme="{StaticResource BarMenuSeparator}" />
@@ -190,20 +184,6 @@
                                 </Button.Flyout>
                                 <StackPanel Orientation="Horizontal">
                                     <TextBlock Text="{l:T 'Program'}" VerticalAlignment="Center" />
-                                    <TextBlock Theme="{StaticResource BarArrow}" Foreground="{DynamicResource CodeIcon}" />
-                                </StackPanel>
-                            </Button>
-                            <Button x:Name="ColoursButton" Theme="{StaticResource CodeText}">
-                                <Button.Flyout>
-                                    <MenuFlyout Placement="BottomEdgeAlignedLeft" FlyoutPresenterTheme="{StaticResource BarMenuStyle}">
-                                        <MenuItem x:Name="DarkItem" Theme="{StaticResource BarMenuItem}" Header="{l:T 'Dark'}" local:BarMenu.Icon="{StaticResource IconProgram}"
-                                                  local:BarMenu.Detail="{l:T 'The colours of CutSight'}" ToggleType="CheckBox" Click="Dark_Click" />
-                                        <MenuItem x:Name="WhiteItem" Theme="{StaticResource BarMenuItem}" Header="{l:T 'White'}" local:BarMenu.Icon="{StaticResource IconProgram}"
-                                                  local:BarMenu.Detail="{l:T 'The colours of Notepad++'}" ToggleType="CheckBox" Click="White_Click" />
-                                    </MenuFlyout>
-                                </Button.Flyout>
-                                <StackPanel Orientation="Horizontal">
-                                    <TextBlock Text="{l:T 'Colours'}" VerticalAlignment="Center" />
                                     <TextBlock Theme="{StaticResource BarArrow}" Foreground="{DynamicResource CodeIcon}" />
                                 </StackPanel>
                             </Button>

@@ -89,9 +89,6 @@ internal sealed partial class ProgramText : UserControl
     /// <summary>Another size, colour or way of showing was chosen: to be kept.</summary>
     public event Action? SettingsChanged;
 
-    /// <summary>White (true) or dark was chosen, for the whole window.</summary>
-    public event Action<bool>? ThemeChosen;
-
     /// <summary>What the buttons and the menus here ask the viewer for.</summary>
     public event Action<TextWish>? Wished;
 
@@ -121,11 +118,12 @@ internal sealed partial class ProgramText : UserControl
         ShowSettings();
     }
 
+    public double LetterSize => double.IsFinite(_settings.TextSize) ? Math.Clamp(_settings.TextSize, Smallest, Largest) : 13;
+
     /// <summary>Also after another theme was chosen.</summary>
     public void ShowSettings()
     {
-        double size = double.IsFinite(_settings.TextSize) ? Math.Clamp(_settings.TextSize, Smallest, Largest) : 13;
-        (Editor.FontSize, Editor.WordWrap) = (size, _settings.TextWrap);
+        (Editor.FontSize, Editor.WordWrap) = (LetterSize, _settings.TextWrap);
         Editor.Options.ShowSpaces = Editor.Options.ShowTabs = Editor.Options.ShowEndOfLine = _settings.TextSigns;
         var colours = _painter.Colours = Palette.White ? CodeColours.White : CodeColours.Dark;
         var area = Editor.TextArea;
@@ -134,13 +132,13 @@ internal sealed partial class ProgramText : UserControl
         area.TextView.NonPrintableCharacterBrush = colours.Signs;
         WrapButton.Classes.Set("on", _settings.TextWrap);
         SignsButton.Classes.Set("on", _settings.TextSigns);
-        (DarkItem.IsChecked, WhiteItem.IsChecked) = (!Palette.White, Palette.White);
         area.TextView.Redraw();
         _margin.InvalidateMeasure();
         ShowMarks();
     }
 
-    private void Change(Action setting)
+    /// <summary>One of the settings of how it is shown is another one, from a button here or from the window of the settings.</summary>
+    public void Change(Action setting)
     {
         setting();
         ShowSettings();
@@ -371,9 +369,6 @@ internal abstract record TextWish
     public sealed record Save(CodeTab? Tab) : TextWish;
 
     public sealed record Close(CodeTab Tab) : TextWish;
-
-    /// <summary>A tool of the Edit menu.</summary>
-    public sealed record Edit(EditTool Tool) : TextWish;
 
     /// <summary>The simulation goes on from this line, from 0.</summary>
     public sealed record Run(int Line) : TextWish;

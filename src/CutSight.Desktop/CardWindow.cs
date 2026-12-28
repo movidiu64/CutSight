@@ -4,33 +4,36 @@ using System.Runtime.Versioning;
 namespace CutSight.Desktop;
 
 /// <summary>
-/// The window of the tools, the machines and the machine setup. It stays open beside the program, over the window that the viewer is in: that is
-/// Notepad++ when the viewer is docked, which is another process, so its owner is given by handle.
+/// A window with one of the large cards: the tools and machines, or the settings. It stays open beside the program, over the window that the
+/// viewer is in: that is Notepad++ when the viewer is docked, which is another process, so its owner is given by handle.
 /// </summary>
-internal sealed class ShopWindow : Window
+internal sealed class CardWindow : Window
 {
     private const uint GA_ROOTOWNER = 3;
     private const int GWLP_HWNDPARENT = -8;
 
     private readonly TopLevel? _viewer;
+    private readonly Size _least;
+    private double _scale;
     private double[]? _place;
 
+    /// <param name="usual">The size that it opens with, and <paramref name="least"/> the smallest one, both for texts of the usual size.</param>
     /// <param name="place">Left, top, width and height of the last time; null for the middle of the owner.</param>
     /// <param name="scale">The size of the texts.</param>
-    public ShopWindow(ShopPanel panel, TopLevel? viewer, double[]? place, double scale)
+    public CardWindow(Control card, TopLevel? viewer, Size usual, Size least, double[]? place, double scale)
     {
-        _viewer = viewer;
-        Content = new LayoutTransformControl { Child = panel, LayoutTransform = new ScaleTransform(scale, scale) };
+        (_viewer, _least, _scale) = (viewer, least, scale);
+        Content = new LayoutTransformControl { Child = card, LayoutTransform = new ScaleTransform(scale, scale) };
         ShowInTaskbar = false;
         Background = PageParts.Brush("#202020");
         var screens = viewer?.Screens?.All ?? [];
         var screen = (viewer is null ? null : viewer.Screens?.ScreenFromVisual(viewer)) ?? screens.FirstOrDefault();
         double pixels = screen?.Scaling ?? 1;
         var room = screen is null ? new Size(1280, 800) : screen.WorkingArea.Size.ToSize(pixels);
-        MinWidth = Math.Min(820 * scale, room.Width);
-        MinHeight = Math.Min(420 * scale, room.Height);
-        Width = Math.Min(1010 * scale, room.Width);
-        Height = Math.Min(710 * scale, room.Height);
+        MinWidth = Math.Min(least.Width * scale, room.Width);
+        MinHeight = Math.Min(least.Height * scale, room.Height);
+        Width = Math.Min(usual.Width * scale, room.Width);
+        Height = Math.Min(usual.Height * scale, room.Height);
         if (place is [var left, var top, var width, var height] && place.All(double.IsFinite) && width >= 200 && height >= 200
             && OnScreen(left + 60, top + 15) && OnScreen(left + width / 2, top + 15)) // its title can be taken hold of
         {
@@ -69,7 +72,31 @@ internal sealed class ShopWindow : Window
             _place = [Position.X / DesktopScaling, Position.Y / DesktopScaling, Bounds.Width, Bounds.Height];
     }
 
-    /// <summary>The pages are free for another window.</summary>
+    /// <summary>Another size of the texts was chosen: the window grows or shrinks with them, as far as the screen lets it.</summary>
+    public void Scale(double scale)
+    {
+        if (scale == _scale)
+            return;
+        double by = scale / _scale;
+        _scale = scale;
+        ((LayoutTransformControl)Content!).LayoutTransform = new ScaleTransform(scale, scale);
+        var screen = Screens.ScreenFromWindow(this);
+        var room = screen is null ? new Size(1280, 800) : screen.WorkingArea.Size.ToSize(screen.Scaling);
+        // The title bar needs its place too.
+        var (width, height) = (Math.Min(Bounds.Width * by, room.Width), Math.Min(Bounds.Height * by, room.Height - 32));
+        MinWidth = Math.Min(_least.Width * scale, room.Width);
+        MinHeight = Math.Min(_least.Height * scale, room.Height - 32);
+        if (WindowState != WindowState.Normal)
+            return;
+        (Width, Height) = (width, height);
+        if (screen is null)
+            return;
+        var area = screen.WorkingArea;
+        int wide = (int)(width * screen.Scaling), high = (int)((height + 32) * screen.Scaling);
+        Position = new PixelPoint(Math.Clamp(Position.X, area.X, Math.Max(area.X, area.Right - wide)), Math.Clamp(Position.Y, area.Y, Math.Max(area.Y, area.Bottom - high)));
+    }
+
+    /// <summary>The card is free for another window.</summary>
     public void Release() => ((LayoutTransformControl)Content!).Child = null;
 
     /// <summary>Opens it over the viewer.</summary>

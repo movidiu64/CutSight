@@ -109,7 +109,7 @@ public partial class ViewerControl
             InfoToggle.Background = PageParts.Brush(errors > 0 ? "#38E5484D" : "#24FFB020");
             InfoToggle.BorderBrush = PageParts.Brush(errors > 0 ? "#99FF6B6B" : "#80FFC04D");
         }
-        MessagesBadges.Content = PageParts.Badges(errors, warnings);
+        MessagesBadges.Content = PageParts.Badges(errors, warnings, small: true);
     }
 
     /// <summary>Each operation shows the errors and warnings of its own lines.</summary>

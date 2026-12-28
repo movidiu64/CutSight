@@ -1905,8 +1905,8 @@ msgstr "{0}: programul se termină înainte de blocul N{1} al conturului; ciclul
 msgid "The tip direction of T{0:00} is not given: {1} is assumed, from the side of the path the part is on. Write another in a comment, such as (CUTSIGHT T{2} R0.8 TIP3)."
 msgstr "Direcția vârfului pentru T{0:00} nu este dată: se presupune {1}, după partea traseului pe care este piesa. Alta se scrie într-un comentariu, de exemplu (CUTSIGHT T{2} R0.8 TIP3)."
 
-msgid "Wire diameter not set. Kerf is estimated from H. Set wire diameter and radial gap in Machine setup."
-msgstr "Diametrul firului nu este dat. Lățimea tăieturii este estimată din H. Completează diametrul firului și jocul radial în Setări mașină."
+msgid "Wire diameter not set. Kerf is estimated from H. Set wire diameter and radial gap in Tools."
+msgstr "Diametrul firului nu este dat. Lățimea tăieturii este estimată din H. Completează diametrul firului și jocul radial în Scule."
 
 msgid "The stock of the CUTSIGHT comment is used instead."
 msgstr "Se folosește semifabricatul din comentariul CUTSIGHT."
@@ -2341,7 +2341,7 @@ msgid "{0} without a first peck; the hole is drilled in one go."
 msgstr "{0} fără primul pas de găurire; gaura se face dintr-o dată."
 
 msgid "{0}: its offset is not known, so this part is drawn on top of G54. Set the work offsets in the viewer (Setup) or with G10 L2 / L20 in the program."
-msgstr "{0}: decalarea nu este cunoscută, așa că această parte este desenată peste G54. Dă originile piesei în fereastră (Setări mașină) sau cu G10 L2 / L20 în program."
+msgstr "{0}: decalarea nu este cunoscută, așa că această parte este desenată peste G54. Dă originile piesei în fereastră (Pregătire) sau cu G10 L2 / L20 în program."
 
 msgid "G10 L12 / L13: R is read as a diameter (Haas Setting 40 DIAMETER, chosen in the setup)."
 msgstr "G10 L12 / L13: R se citește ca diametru (Haas, Setarea 40 DIAMETER, aleasă în setări)."
@@ -2454,8 +2454,8 @@ msgstr "Timpul la fir este estimat cu {0:0.####} mm/min unde lipsește F{1}."
 msgid " and no speed is set for the condition"
 msgstr " și nu este dată o viteză pentru condiție"
 
-msgid "Wire offset {0:0.####} mm for every D register: half the wire Ø{1:0.###} plus the gap from Machine setup. The D values are in the machine's table; Ø0.25 is the default, a comment such as (D0.30) in the program sets another."
-msgstr "Corecția firului este {0:0.####} mm pentru toate registrele D: jumătate din firul Ø{1:0.###} plus jocul din Setări mașină. Valorile D sunt în tabelul mașinii; Ø0.25 este valoarea implicită, iar un comentariu ca (D0.30) în program dă alta."
+msgid "Wire offset {0:0.####} mm for every D register: half the wire Ø{1:0.###} plus the gap from Tools. The D values are in the machine's table; Ø0.25 is the default, a comment such as (D0.30) in the program sets another."
+msgstr "Corecția firului este {0:0.####} mm pentru toate registrele D: jumătate din firul Ø{1:0.###} plus jocul din Scule. Valorile D sunt în tabelul mașinii; Ø0.25 este valoarea implicită, iar un comentariu ca (D0.30) în program dă alta."
 
 msgid "H{0:000} is not in the program's header (H{1:000} = …): the wire runs on the programmed path."
 msgstr "H{0:000} nu este în antetul programului (H{1:000} = …): firul merge pe traseul programat."
@@ -2714,7 +2714,7 @@ msgid "G43.1 / G43.2: the path shows the tool tip. The length given is assumed t
 msgstr "G43.1 / G43.2: traseul arată vârful sculei. Se presupune că lungimea dată este cea bună."
 
 msgid "{0}: its offset is not known, so this part is drawn on top of G54. Set it with G10 L2 / L20 in the program or in the viewer (Setup)."
-msgstr "{0}: decalarea nu este cunoscută, așa că această parte este desenată peste G54. Dă-o cu G10 L2 / L20 în program sau în fereastră (Setări mașină)."
+msgstr "{0}: decalarea nu este cunoscută, așa că această parte este desenată peste G54. Dă-o cu G10 L2 / L20 în program sau în fereastră (Pregătire)."
 
 msgid "{0}: its offset is not known, so this part is drawn on top of G54. Set it with G10 L2 / L20 in the program."
 msgstr "{0}: decalarea nu este cunoscută, așa că această parte este desenată peste G54. Dă-o cu G10 L2 / L20 în program."
@@ -3050,8 +3050,8 @@ msgstr "Rapid X / Y (m/min)"
 msgid "The way of the slides. That of X is half of what the diameter changes."
 msgstr "Drumul saniilor. Al lui X este jumătate din cât se schimbă diametrul."
 
-msgid "The length, e.g. 762, or its limits on the machine, e.g. -762..0. With the limits and G54 in Machine setup, X and Y are checked at their place too."
-msgstr "Lungimea, de ex. 762, sau limitele de pe mașină, de ex. -762..0. Cu limitele și cu G54 în Setări mașină, X și Y se verifică și la locul lor."
+msgid "The length, e.g. 762, or its limits on the machine, e.g. -762..0. With the limits and G54 in Setup → Zero points, X and Y are checked at their place too."
+msgstr "Lungimea, de ex. 762, sau limitele de pe mașină, de ex. -762..0. Cu limitele și cu G54 în Pregătire → Zero piesă, X și Y se verifică și la locul lor."
 
 msgid "As its control does; not known: checked both ways"
 msgstr "Ca la comanda ei; dacă nu se știe, verificat în ambele feluri"
@@ -3142,8 +3142,8 @@ msgstr "Programul strunjește la Ø{0:0.###} {1}, dar {2} strunjește până la 
 msgid "Compared with {0} by size only: where the zero of the program and the tips of the tools are on the machine is not known."
 msgstr "Comparat cu {0} doar ca mărime: nu se știe unde sunt pe mașină zeroul programului și vârfurile sculelor."
 
-msgid "Compared with {0} by size only: where the zero of the program is on the machine is not known. For its limits too, write the travels as limits (-762..0) in Machines and G54 in Machine setup."
-msgstr "Comparat cu {0} doar după mărime: nu se știe unde este zeroul programului pe mașină. Ca să fie verificate și limitele, scrie cursele ca limite (-762..0) la Mașini și G54 în Setări mașină."
+msgid "Compared with {0} by size only: where the zero of the program is on the machine is not known. For its limits too, write the travels as limits (-762..0) in Machines and G54 in Setup → Zero points."
+msgstr "Comparat cu {0} doar după mărime: nu se știe unde este zeroul programului pe mașină. Ca să fie verificate și limitele, scrie cursele ca limite (-762..0) la Mașini și G54 în Pregătire → Zero piesă."
 
 msgid "S{0:0} is more than the {1:0} rpm of {2} (lines over it: {3})."
 msgstr "S{0:0} este peste cele {1:0} rot/min ale mașinii {2} (linii peste: {3})."
@@ -4643,28 +4643,10 @@ msgid "Smaller letters (Ctrl and the wheel)"
 msgstr "Litere mai mici (Ctrl și rotița)"
 
 msgid "Long lines go on below"
-msgstr "Liniile lungi continuă dedesubt"
+msgstr "Rândurile lungi continuă dedesubt"
 
 msgid "Show spaces, tabs and line ends"
-msgstr "Arată spațiile, taburile și capetele de linie"
-
-msgid "The whole program"
-msgstr "Tot programul"
-
-msgid "Number the lines…"
-msgstr "Numerotează liniile…"
-
-msgid "Remove the numbers"
-msgstr "Scoate numerele"
-
-msgid "Tidy the spaces…"
-msgstr "Aranjează spațiile…"
-
-msgid "Feeds and speeds by percent…"
-msgstr "Avansuri și turații cu procent…"
-
-msgid "For one tool or for all"
-msgstr "Pentru o sculă sau pentru toate"
+msgstr "Arată spațiile, taburile și sfârșitul rândurilor"
 
 msgid "Write a CUTSIGHT comment…"
 msgstr "Scrie un comentariu CUTSIGHT…"
@@ -4692,21 +4674,6 @@ msgstr "Semne de carte"
 
 msgid "Next error"
 msgstr "Următoarea greșeală"
-
-msgid "Dark"
-msgstr "Închisă"
-
-msgid "The colours of CutSight"
-msgstr "Culorile din CutSight"
-
-msgid "White"
-msgstr "Albă"
-
-msgid "The colours of Notepad++"
-msgstr "Culorile din Notepad++"
-
-msgid "Colours"
-msgstr "Culori"
 
 msgid "Find"
 msgstr "Caută"
@@ -4800,9 +4767,6 @@ msgid "Goes to its first line, also in Notepad++"
 msgstr "Merge la prima ei linie, și în Notepad++"
 
 # ---- PropertiesCard.axaml.cs
-
-msgid "Machine setup"
-msgstr "Setări mașină"
 
 msgid "Set the tool"
 msgstr "Dă scula"
@@ -5030,6 +4994,140 @@ msgstr "Se vede ce era tăiat, iar cealaltă parte dispare"
 msgid "Or click the part, and the section goes through there. The arrow in the view moves it too."
 msgstr "Sau apasă pe piesă: secțiunea trece pe acolo. O mută și săgeata din vedere."
 
+# ---- SettingsCard.axaml
+
+msgid "General"
+msgstr "General"
+
+msgid "View and mouse"
+msgstr "Vedere și mouse"
+
+msgid "Editor"
+msgstr "Editor"
+
+msgid "Updates"
+msgstr "Actualizări"
+
+msgid "AI programs"
+msgstr "Programe AI"
+
+msgid "Log and about"
+msgstr "Jurnal și despre"
+
+msgid "Language"
+msgstr "Limba"
+
+msgid "Also the messages in Notepad++ and the setup sheet. Automatic: the language of the system."
+msgstr "Și pentru mesajele din Notepad++ și fișa de reglaj. Automat: limba sistemului."
+
+msgid "Colours"
+msgstr "Culori"
+
+msgid "Dark"
+msgstr "Închisă"
+
+msgid "White"
+msgstr "Albă"
+
+msgid "The whole window, with the text and the 3D view."
+msgstr "Toată fereastra, cu textul și vederea 3D."
+
+msgid "Size of the texts and buttons"
+msgstr "Mărimea textelor și a butoanelor"
+
+msgid "At the start"
+msgstr "La pornire"
+
+msgid "Open the programs of the last time again"
+msgstr "Deschide din nou programele de data trecută"
+
+msgid "Only in the editor of CutSight: Notepad++ remembers its own files."
+msgstr "Numai în editorul CutSight: Notepad++ își ține singur fișierele."
+
+msgid "Zoom the other way with the wheel"
+msgstr "Rotița apropie și depărtează invers"
+
+msgid "Simulation"
+msgstr "Simulare"
+
+msgid "Precision of the stock"
+msgstr "Precizia semifabricatului"
+
+msgid "How fine the stock is cut: the size of its cells. Automatic takes it from the thinnest tool or the wire. Finer shows small details better but takes more memory and time."
+msgstr "Cât de fin se taie semifabricatul: mărimea celulelor lui. Automat o ia după cea mai subțire sculă sau după fir. Mai fin arată mai bine detaliile mici, dar cere mai multă memorie și timp."
+
+msgid "For milling and wire EDM. A turned part is always exact."
+msgstr "Pentru frezare și electroeroziune cu fir. O piesă strunjită este mereu exactă."
+
+msgid "Text of the program"
+msgstr "Textul programului"
+
+msgid "Size of the letters"
+msgstr "Mărimea textului"
+
+msgid "With the 3D view"
+msgstr "Legătura cu vederea"
+
+msgid "Follow in editor"
+msgstr "Urmărește în editor"
+
+msgid "Which versions"
+msgstr "Ce versiuni"
+
+msgid "Finished versions"
+msgstr "Versiuni finale"
+
+msgid "Test builds"
+msgstr "Versiuni de test"
+
+msgid "Test builds have the newest work, before it is finished."
+msgstr "Versiunile de test au cele mai noi lucruri, înainte de a fi gata."
+
+msgid "Looking for them"
+msgstr "Căutare"
+
+msgid "Look for a newer version at the start"
+msgstr "Caută la pornire o versiune mai nouă"
+
+msgid "Once a day at most. GitHub is asked for the list of versions; nothing about you or your programs is sent."
+msgstr "Cel mult o dată pe zi. Se cere de la GitHub lista versiunilor; nu se trimite nimic despre tine sau despre programele tale."
+
+msgid "All versions…"
+msgstr "Toate versiunile…"
+
+msgid "The page with all the versions and what changed in them"
+msgstr "Pagina cu toate versiunile și ce s-a schimbat în ele"
+
+msgid "Let AI programs of this computer use CutSight"
+msgstr "Programele AI de pe acest calculator pot folosi CutSight"
+
+msgid "Claude, for example, can then open a program, move the simulation, read the program and its messages, and take pictures of this window. What it reads goes to its AI service. CutSight itself opens nothing to the network."
+msgstr "Claude, de exemplu, poate atunci să deschidă un program, să mute simularea, să citească programul și mesajele lui și să facă poze ferestrei. Ce citește ajunge la serviciul lui AI. CutSight nu deschide nimic spre rețea."
+
+msgid "Let them also change the program in Notepad++"
+msgstr "Pot modifica și programul din Notepad++"
+
+msgid "The lines change in the tab that is open, and one Undo takes a change back. The file stays as it is until you save it. Check each change before you run the program."
+msgstr "Liniile se schimbă în fila deschisă, iar un singur Undo anulează o schimbare. Fișierul rămâne cum este până îl salvezi tu. Verifică fiecare schimbare înainte să rulezi programul."
+
+msgid "Copy the connection"
+msgstr "Copiază conexiunea"
+
+msgid "The entry for the MCP settings of the AI program"
+msgstr "Rândurile pentru setările MCP ale programului AI"
+
+msgid "Log"
+msgstr "Jurnal"
+
+msgid "What CutSight did and the errors it met, to find out what went wrong. It stays on this computer, takes 1 MB at most, and holds nothing of your programs, not even their names."
+msgstr "Ce a făcut CutSight și ce erori a întâlnit, ca să se poată afla ce nu a mers. Rămâne pe acest calculator, ocupă cel mult 1 MB și nu conține nimic din programele tale, nici măcar numele lor."
+
+msgid "Open its folder"
+msgstr "Deschide folderul"
+
+msgid "About"
+msgstr "Despre"
+
 # ---- SettingsComments.cs
 
 msgid "There are no CUTSIGHT comments in this template."
@@ -5060,9 +5158,6 @@ msgstr "Template-ul nu a putut fi salvat: {0}"
 msgid "Clear all"
 msgstr "Șterge tot"
 
-msgid "As on the machine (machine coordinates of each zero). Only the differences matter: the view is in G54. G10 L2 in the program wins."
-msgstr "Ca la mașină (coordonatele mașină ale fiecărui zero). Contează numai diferențele: fereastra este în G54. G10 L2 din program are prioritate."
-
 msgid "How the tool goes round outside corners. The part is the same; straight moves take the tool further out (Fanuc's default)."
 msgstr "Cum ocolește scula colțurile exterioare. Piesa este aceeași; mișcările drepte duc scula mai în afară (așa vine Fanuc din fabrică)."
 
@@ -5078,14 +5173,17 @@ msgstr "R din G10 L12 / L13 într-un program Haas este atunci diametru; corecți
 msgid "Haas: offsets are diameters (Setting 40 DIAMETER)"
 msgstr "Haas: corecțiile sunt diametre (Setarea 40 DIAMETER)"
 
-msgid "Leave diameter blank to estimate kerf from H. Feed applies where F is missing."
-msgstr "Lasă diametrul gol ca să fie estimat din H. Avansul se folosește unde lipsește F."
+msgid "G54 to G59 are set in Setup, where the part is seen at each zero."
+msgstr "G54–G59 se pun în Pregătire, unde piesa se vede la fiecare zero."
 
-msgid "Wire Ø (mm)"
-msgstr "Fir Ø (mm)"
+msgid "Open the zero points"
+msgstr "Deschide Zero piesă"
 
-msgid "Gap/side (mm)"
-msgstr "Joc/parte (mm)"
+msgid "Change it in Tools"
+msgstr "Schimbă-l în Scule"
+
+msgid "Used where the program has no F."
+msgstr "Folosit unde programul nu are F."
 
 msgid "As in the technology data of the machine: 150 mm at 2 mm/min take 75 minutes with all the passes together. Off: every pass runs at this feed."
 msgstr "Ca în datele tehnologice ale mașinii: 150 mm la 2 mm/min durează 75 de minute cu toate trecerile la un loc. Nebifat: fiecare trecere merge cu acest avans."
@@ -5148,8 +5246,8 @@ msgstr "Rotund"
 msgid "A round bar, standing along Z or lying along X as a rotary table holds it"
 msgstr "O bară rotundă, în picioare pe Z sau culcată pe X, cum o ține o masă rotativă"
 
-msgid "From a model"
-msgstr "Dintr-un model"
+msgid "3D model"
+msgstr "Model 3D"
 
 msgid "A casting, or the part from the operation before; in program coordinates. Its top, seen from above, is the material."
 msgstr "O piesă turnată, sau piesa de la operația dinainte, în coordonatele programului. Materialul este ce se vede de sus."
@@ -5424,8 +5522,8 @@ msgstr "Programul lucrează în el"
 msgid "Add"
 msgstr "Adaugă"
 
-msgid "As on the machine, in machine coordinates. In the view every zero stands at its place, with the stock on it."
-msgstr "Ca pe mașină, în coordonatele mașinii. În vedere fiecare zero stă la locul lui, cu semifabricatul pe el."
+msgid "As on the machine, in machine coordinates. In the view every zero stands at its place, with the stock on it. A G10 L2 in the program wins over what is set here."
+msgstr "Ca pe mașină, în coordonatele mașinii. În vedere fiecare zero stă la locul lui, cu semifabricatul pe el. Un G10 L2 din program are întâietate față de ce pui aici."
 
 msgid "Clear them"
 msgstr "Șterge-le"
@@ -5444,18 +5542,6 @@ msgstr "G{0} este la X{1} Y{2} Z{3} față de G{4}"
 
 msgid "The program does not use it."
 msgstr "Programul nu îl folosește."
-
-msgid "In the view"
-msgstr "În vedere"
-
-msgid "Lower it to see the path and the tool inside the stock. Applies at once."
-msgstr "Scade-o ca să vezi traseul și scula în semifabricat. Se aplică imediat."
-
-msgid "Quality"
-msgstr "Precizie"
-
-msgid "How fine the stock is cut: the size of its cells. Automatic takes it from the thinnest tool or the wire. Finer shows small details better but takes more memory and time."
-msgstr "Cât de fin se taie semifabricatul: mărimea celulelor lui. Automat o ia după cea mai subțire sculă sau după fir. Mai fin arată mai bine detaliile mici, dar cere mai multă memorie și timp."
 
 # ---- SetupReview.cs
 
@@ -7766,13 +7852,39 @@ msgstr "din stânga"
 msgid "View from {0} · drag to turn"
 msgstr "Vedere {0} · trage ca să rotești"
 
+# ---- ViewerControl.Settings.cs
+
+msgid "Also for the setup sheet. Automatic: the language of the system."
+msgstr "Și pentru fișa de reglaj. Automat: limba sistemului."
+
+msgid "Settings"
+msgstr "Setări"
+
+msgid "Draft"
+msgstr "Schiță"
+
+msgid "Normal"
+msgstr "Normal"
+
+msgid "Fine"
+msgstr "Fin"
+
+msgid "Very fine"
+msgstr "Foarte fin"
+
 # ---- ViewerControl.Setup.cs
 
-msgid "G{0}: every value must be a number."
-msgstr "G{0}: toate valorile trebuie să fie numere."
+msgid "The diameter of the wire is not known: it is worked out from the offset of the program."
+msgstr "Diametrul firului nu este cunoscut: se calculează din corecția programului."
 
-msgid "Enter positive diameter and feed, with a non-negative gap. For automatic diameter use gap 0."
-msgstr "Scrie un diametru și un avans mai mari decât 0 și un joc care nu este negativ. Pentru diametru automat, jocul este 0."
+msgid "Wire Ø{0} {1}, gap {2} {3} on each side"
+msgstr "Fir Ø{0} {1}, joc {2} {3} pe fiecare parte"
+
+msgid "Wire Ø{0} {1}"
+msgstr "Fir Ø{0} {1}"
+
+msgid "The feed must be a number larger than 0."
+msgstr "Avansul trebuie să fie un număr mai mare ca 0."
 
 msgid "Known speeds: write P and the number of passes, or a condition, each with its feed, e.g. P3 F2  C001 F2.5."
 msgstr "Viteze cunoscute: scrie P și numărul de treceri, sau o condiție, fiecare cu avansul ei, de exemplu P3 F2  C001 F2.5."
@@ -7830,18 +7942,6 @@ msgstr "Ce este altfel decât în {0} poate sta doar în program, iar acum nu se
 msgid "The stock is that of the template \"{0}\". Give this program another one, or take the TEMPLATE comment out of it."
 msgstr "Semifabricatul este cel din template-ul „{0}”. Dă-i programului altul sau scoate comentariul TEMPLATE din el."
 
-msgid "Draft"
-msgstr "Schiță"
-
-msgid "Normal"
-msgstr "Normal"
-
-msgid "Fine"
-msgstr "Fin"
-
-msgid "Very fine"
-msgstr "Foarte fin"
-
 # ---- ViewerControl.SetupSheet.cs
 
 msgid "Setup sheet"
@@ -7860,6 +7960,9 @@ msgstr "Fișa de reglaj nu a putut fi salvată. {0}"
 
 msgid "Machines"
 msgstr "Mașini"
+
+msgid "Machine setup"
+msgstr "Setări mașină"
 
 # ---- ViewerControl.StockMeasure.cs
 
@@ -7986,11 +8089,20 @@ msgstr "Din {0} nu s-a putut face o sculă: {1}"
 msgid "From the program's CUTSIGHT comment."
 msgstr "Din comentariul CUTSIGHT al programului."
 
-msgid "From Machine setup, for every wire program."
-msgstr "Din „Setări mașină”, pentru orice program de fir."
+msgid "Set in the viewer, for every wire program."
+msgstr "Pus în CutSight, pentru toate programele de fir."
 
-msgid "The diameter of the wire is not known: it is worked out from the offset of the program."
-msgstr "Diametrul firului nu este cunoscut: se calculează din corecția programului."
+msgid "Remove the comment"
+msgstr "Scoate comentariul"
+
+msgid "Work it out from the program"
+msgstr "Dedu-l din program"
+
+msgid "Take the diameter and the gap of the wire out of the program's CUTSIGHT comment"
+msgstr "Scoate diametrul și jocul firului din comentariul CUTSIGHT al programului"
+
+msgid "Forget this wire: where a program does not say its diameter, it comes from the offset"
+msgstr "Uită firul acesta: unde programul nu îi spune diametrul, se deduce din corecție"
 
 msgid "Tool 0 (no tool change before these moves)"
 msgstr "Scula 0 (nu există schimb de sculă înainte de aceste mișcări)"
@@ -8018,9 +8130,6 @@ msgstr "Se presupune o freză plată Ø{0:0.###} mm. Dă aici scula reală."
 
 msgid "Use the program's"
 msgstr "Ca în program"
-
-msgid "Remove the comment"
-msgstr "Scoate comentariul"
 
 msgid "Take the tool as the comment of the program says it"
 msgstr "Ia scula așa cum o spune comentariul din program"
@@ -8225,9 +8334,6 @@ msgstr "Viteza simulării"
 msgid "Simulation speed: drag, or use the mouse wheel. Milling and wire EDM keep each their own. Double-click: real time (1×) for a mill, the speed that fits the program for a wire. Keys: + and −"
 msgstr "Viteza simulării: trage sau folosește rotița mouse-ului. Frezarea și firul își țin fiecare viteza lor. Dublu clic: timp real (1×) la freză, viteza potrivită programului la fir. Taste: + și −"
 
-msgid "Follow in editor"
-msgstr "Urmărește în editor"
-
 msgid "Move the Notepad++ caret along with the tool"
 msgstr "Mută cursorul din Notepad++ odată cu scula"
 
@@ -8252,9 +8358,6 @@ msgstr "Textul de lângă vederea 3D, în fișierul lui"
 msgid "Into another file"
 msgstr "În alt fișier"
 
-msgid "Text of the program"
-msgstr "Textul programului"
-
 msgid "Beside the 3D view, without Notepad++"
 msgstr "Lângă vederea 3D, fără Notepad++"
 
@@ -8276,11 +8379,20 @@ msgstr "Fișier"
 msgid "Change the program: numbers, spaces, arcs, G90 / G91, units, feeds, origin, mirror, rotate, scale. Every change is shown first, and its path is checked move by move."
 msgstr "Schimbă programul: numere, spații, arce, G90 / G91, unități, avansuri, origine, oglindire, rotire, scalare. Fiecare schimbare este arătată întâi, iar traseul este verificat mișcare cu mișcare."
 
+msgid "Number the lines…"
+msgstr "Numerotează liniile…"
+
 msgid "N10, N20… · jumps follow"
 msgstr "N10, N20… · salturile se actualizează"
 
+msgid "Remove the numbers"
+msgstr "Scoate numerele"
+
 msgid "Kept where a jump goes"
 msgstr "Rămân unde ajunge un salt"
+
+msgid "Tidy the spaces…"
+msgstr "Aranjează spațiile…"
 
 msgid "One between words, or none"
 msgstr "Unul între cuvinte sau deloc"
@@ -8311,6 +8423,12 @@ msgstr "mm și inch"
 
 msgid "G21 to G20, or back"
 msgstr "G21 în G20 sau invers"
+
+msgid "Feeds and speeds by percent…"
+msgstr "Avansuri și turații cu procent…"
+
+msgid "For one tool or for all"
+msgstr "Pentru o sculă sau pentru toate"
 
 msgid "Position"
 msgstr "Poziție"
@@ -8417,86 +8535,8 @@ msgstr "Deasupra"
 msgid "Settings of CutSight: language, size of the texts, mouse wheel, updates"
 msgstr "Setările CutSight: limba, mărimea textelor, rotița mouse-ului, actualizările"
 
-msgid "Settings"
-msgstr "Setări"
-
 msgid "The comments that a program can carry for CutSight, with examples; the mouse and the keys (F1)"
 msgstr "Comentariile pe care le poate avea un program pentru CutSight, cu exemple; mouse-ul și tastele (F1)"
-
-msgid "Language"
-msgstr "Limba"
-
-msgid "Also the messages in Notepad++ and the setup sheet. Automatic: the language of the system."
-msgstr "Și pentru mesajele din Notepad++ și fișa de reglaj. Automat: limba sistemului."
-
-msgid "Size of the texts and buttons"
-msgstr "Mărimea textelor și a butoanelor"
-
-msgid "Zoom the other way with the wheel"
-msgstr "Rotița apropie și depărtează invers"
-
-msgid "At the start"
-msgstr "La pornire"
-
-msgid "Only in the editor of CutSight: Notepad++ remembers its own files."
-msgstr "Doar în editorul din CutSight: Notepad++ își ține minte singur fișierele."
-
-msgid "Open the programs of the last time again"
-msgstr "Redeschide programele de data trecută"
-
-msgid "Updates"
-msgstr "Actualizări"
-
-msgid "Finished versions"
-msgstr "Versiuni finale"
-
-msgid "Test builds"
-msgstr "Versiuni de test"
-
-msgid "Test builds have the newest work, before it is finished."
-msgstr "Versiunile de test au cele mai noi lucruri, înainte de a fi gata."
-
-msgid "Once a day at most. GitHub is asked for the list of versions; nothing about you or your programs is sent."
-msgstr "Cel mult o dată pe zi. Se cere de la GitHub lista versiunilor; nu se trimite nimic despre tine sau despre programele tale."
-
-msgid "Look for a newer version at the start"
-msgstr "Caută la pornire o versiune mai nouă"
-
-msgid "All versions…"
-msgstr "Toate versiunile…"
-
-msgid "The page with all the versions and what changed in them"
-msgstr "Pagina cu toate versiunile și ce s-a schimbat în ele"
-
-msgid "AI programs"
-msgstr "Programe AI"
-
-msgid "Let AI programs of this computer use CutSight"
-msgstr "Programele AI de pe acest calculator pot folosi CutSight"
-
-msgid "Claude, for example, can then open a program, move the simulation, read the program and its messages, and take pictures of this window. What it reads goes to its AI service. CutSight itself opens nothing to the network."
-msgstr "Claude, de exemplu, poate atunci să deschidă un program, să mute simularea, să citească programul și mesajele lui și să facă poze ferestrei. Ce citește ajunge la serviciul lui AI. CutSight nu deschide nimic spre rețea."
-
-msgid "Let them also change the program in Notepad++"
-msgstr "Pot și schimba programul în Notepad++"
-
-msgid "The lines change in the tab that is open, and one Undo takes a change back. The file stays as it is until you save it. Check each change before you run the program."
-msgstr "Liniile se schimbă în fila deschisă, iar un singur Undo anulează o schimbare. Fișierul rămâne cum este până îl salvezi tu. Verifică fiecare schimbare înainte să rulezi programul."
-
-msgid "Copy the connection"
-msgstr "Copiază conexiunea"
-
-msgid "The entry for the MCP settings of the AI program"
-msgstr "Rândurile pentru setările MCP ale programului AI"
-
-msgid "Log"
-msgstr "Jurnal"
-
-msgid "What CutSight did and the errors it met, to find out what went wrong. It stays on this computer, takes 1 MB at most, and holds nothing of your programs, not even their names."
-msgstr "Ce a făcut CutSight și ce erori a întâlnit, ca să se poată afla ce nu a mers. Rămâne pe acest calculator, ocupă cel mult 1 MB și nu conține nimic din programele tale, nici măcar numele lor."
-
-msgid "Open its folder"
-msgstr "Deschide folderul"
 
 msgid "Export DXF · mm"
 msgstr "Export DXF · mm"
@@ -8540,8 +8580,8 @@ msgstr "Măsoară traseul programat, în milimetri"
 msgid "Measure walls, pockets and heights on the stock"
 msgstr "Măsoară pereți, buzunare și înălțimi pe semifabricat"
 
-msgid "Stock opacity (the same as in the stock settings)"
-msgstr "Opacitatea semifabricatului (aceeași ca în setările lui)"
+msgid "Stock opacity (the same as in Display)"
+msgstr "Opacitatea semifabricatului (aceeași ca în Afișare)"
 
 msgid "Keep in the view:"
 msgstr "Păstrează pe ecran:"
@@ -8622,9 +8662,6 @@ msgid "Put all the pieces back"
 msgstr "Pune la loc toate bucățile"
 
 # ---- ViewerControl.axaml.cs
-
-msgid "Also for the setup sheet. Automatic: the language of the system."
-msgstr "Și pentru fișa de reglaj. Automat: limba sistemului."
 
 msgid "set in the viewer"
 msgstr "pusă în CutSight"
@@ -8983,8 +9020,8 @@ msgstr "Origine: poziția firului în coordonatele programului; H, W și R pot f
 msgid "Offset off / left / right; D (1 to 3 digits) is the register of the machine's offset table (definition of D); the values come from the machining technology, not the program"
 msgstr "Corecție oprită / la stânga / la dreapta; D (1 până la 3 cifre) este registrul din tabelul de corecții al mașinii (definiția D); valorile vin din tehnologia de prelucrare, nu din program"
 
-msgid "every D: half the wire diameter plus the gap from Machine setup. The wire is Ø0.25 unless a comment of its own such as (D0.30) or Machine setup gives another"
-msgstr "orice D: jumătate din diametrul firului plus jocul din Setări mașină. Firul este Ø0.25 dacă un comentariu ca (D0.30) sau Setări mașină nu dau altul"
+msgid "every D: half the wire diameter plus the gap from Tools. The wire is Ø0.25 unless a comment of its own such as (D0.30) or Tools gives another"
+msgstr "orice D: jumătate din diametrul firului plus jocul din Scule. Firul este Ø0.25 dacă un comentariu ca (D0.30) sau Scule nu dau altul"
 
 msgid "Change of offset and / or taper at the start / end of a segment (guide p. 12)"
 msgstr "Schimbarea corecției și / sau a conicității la începutul / sfârșitul unui segment (ghid p. 12)"
@@ -9721,8 +9758,8 @@ msgstr "semifabricatul și planele din primul G92 cu I; alte plane mai târziu �
 msgid "Offset off / left / right, by the register D; 0 without a D"
 msgstr "Corecție oprită / la stânga / la dreapta, prin registrul D; 0 fără D"
 
-msgid "A register the program does not set: half the wire diameter plus the gap from Machine setup; the wire is Ø0.25 unless a comment of its own such as (D0.30) or Machine setup says otherwise. Each D is a pass in the operations list"
-msgstr "Un registru pe care programul nu îl dă: jumătate din diametrul firului plus jocul din Setări mașină; firul este Ø0.25 dacă un comentariu ca (D0.30) sau Setări mașină nu dau altul. Fiecare D este o trecere în lista de operații"
+msgid "A register the program does not set: half the wire diameter plus the gap from Tools; the wire is Ø0.25 unless a comment of its own such as (D0.30) or Tools says otherwise. Each D is a pass in the operations list"
+msgstr "Un registru pe care programul nu îl dă: jumătate din diametrul firului plus jocul din Scule; firul este Ø0.25 dacă un comentariu ca (D0.30) sau Scule nu dau altul. Fiecare D este o trecere în lista de operații"
 
 msgid "Offset register P gets the value R"
 msgstr "Registrul de corecție P primește valoarea R"

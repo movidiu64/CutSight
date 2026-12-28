@@ -1,6 +1,6 @@
 checked      no, only recorded from CutSight: it shows a change, not that the moves are right
 control      Generic ISO / Fanuc, wire EDM
-info         line 1 [Assumption]: Wire diameter not set. Kerf is estimated from H. Set wire diameter and radial gap in Machine setup.
+info         line 1 [Assumption]: Wire diameter not set. Kerf is estimated from H. Set wire diameter and radial gap in Tools.
 info         line 18 [Assumption]: Wire time estimated where F is missing from the average speed of a contour with all its passes: its length counted once, the time split evenly between the passes.
 programmed:
    18 G1 (0, 0, 20) -> (0, -12.5, 20) F6 T1 Left r0.21

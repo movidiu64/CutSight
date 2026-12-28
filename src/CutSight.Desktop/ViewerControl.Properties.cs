@@ -30,7 +30,7 @@ public partial class ViewerControl
             UpdateProperties();
         };
         PropertiesCard.SetupChosen += kind => OpenStep(new NextStep(kind, ""));
-        PropertiesCard.ToolChosen += operation => OpenShop(_toolpath.IsWireEdm ? ShopPage.Setup : ShopPage.Tools, _toolpath.IsWireEdm ? null : operation.Tool);
+        PropertiesCard.ToolChosen += operation => OpenShop(ShopPage.Tools, ToolOf(operation));
         PropertiesCard.LineChosen += operation => HighlightLine(operation.StartLine, fromEditor: false);
         PropertiesCard.OnlyChosen += operation => ShowOnlyOperation(IsAlone(operation) ? null : operation.Number);
         PropertiesCard.RunChosen += operation =>

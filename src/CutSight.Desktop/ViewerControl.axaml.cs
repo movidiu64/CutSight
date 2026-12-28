@@ -136,7 +136,8 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
         (_renderer.ShowGrid, _renderer.ShowAxes) = (_settings.ShowGrid, _settings.ShowAxes);
         double opacity = double.IsFinite(_settings.StockOpacity) ? Math.Clamp(_settings.StockOpacity, 0.1, 1) : 1;
         _renderer.StockOpacity = (float)opacity;
-        _setup.Opacity.Value = Math.Round(opacity * 100);
+        StockOpacity.Value = Math.Round(opacity * 100);
+        ShowStockOpacity();
         _initializing = false;
         UpdateClock();
 
@@ -144,11 +145,6 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
             ShowNoLink();
         else
             TakeLink(link);
-        if (!OperatingSystem.IsWindows()) // Notepad++ and its plugin are not there
-        {
-            AllowToolEditsCheck.IsVisible = AllowToolEditsText.IsVisible = false;
-            LanguageText[!TextBlock.TextProperty] = TExtension.Bind("Also for the setup sheet. Automatic: the language of the system.");
-        }
         if (!settings.Temporary)
         {
             LookForUpdateAtStart();
@@ -175,6 +171,7 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
             SaveSettings();
         }
         _shopWindow?.Close();
+        _settingsWindow?.Close();
         await EndUpdate();
         await EndRemote();
         if (_bridge is not null)
@@ -1226,6 +1223,7 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
         UpdateEdit();
         FollowHelp();
         RefreshShop();
+        FillStockQuality();
         // Only now, with the operations and passes of this program: these also tell the editor which lines are the current operation.
         // A caret message can arrive while a new document is being interpreted.
         // Refresh both the highlighted path and the readout from this same result.
@@ -1876,7 +1874,11 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
     private static string FormatSpeed(double speed) =>
         speed.ToString(speed < 1 ? "0.0#" : "0.#", CultureInfo.InvariantCulture) + "×";
 
-    private void Follow_Changed(object sender, RoutedEventArgs e) => SaveSettings();
+    private void Follow_Changed(object sender, RoutedEventArgs e)
+    {
+        SaveSettings();
+        ShowSettings();
+    }
 
     /// <summary>Opens what a menu item leads to once the menu is gone; opened at once, the closing menu would close it too.</summary>
     private static void OpenFromMenu(Popup popup) => Dispatcher.UIThread.Post(() => popup.IsOpen = true, DispatcherPriority.Background);
@@ -1953,9 +1955,13 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
         if (_initializing)
             return;
         _renderer.StockOpacity = (float)(e.NewValue / 100);
+        ShowStockOpacity();
+        UpdateDisplay();
         View.Draw();
         SaveSettings();
     }
+
+    private void ShowStockOpacity() => StockOpacityText.Text = FormattableString.Invariant($"{StockOpacity.Value:0} %");
 
     private void SaveSettings()
     {

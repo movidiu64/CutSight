@@ -57,21 +57,22 @@ public sealed class EditorTests : IDisposable
     }
 
     [AvaloniaFact]
-    public async Task The_white_theme_is_for_the_whole_window_and_can_be_chosen_in_the_text_and_in_the_settings()
+    public async Task The_white_theme_is_for_the_whole_window_and_is_chosen_in_the_settings()
     {
         var (window, view, text, editor) = await OpenProgram();
         var bar = Assert.IsType<SolidColorBrush>(view.FindControl<Border>("Status")!.Background);
         Color dark = bar.Color;
         Assert.Equal((false, ThemeVariant.Dark, CodeColours.Dark), (Palette.White, window.ActualThemeVariant, text.Colours));
 
-        text.FindControl<MenuItem>("WhiteItem")!.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+        view.SettingsButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        view.SettingsCard.WhiteTheme.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
         Dispatcher.UIThread.RunJobs();
         Assert.Equal((true, ThemeVariant.Light, CodeColours.White), (Palette.White, window.ActualThemeVariant, text.Colours));
         Assert.Same(CodeColours.White.Paper, editor.Background);
         Assert.True(bar.Color.R > 200 && dark.R < 60); // the same brush, in its other colour
-        Assert.True(view.FindControl<RadioButton>("WhiteTheme")!.IsChecked);
+        Assert.True(view.SettingsCard.WhiteTheme.IsChecked);
 
-        view.FindControl<RadioButton>("DarkTheme")!.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        view.SettingsCard.DarkTheme.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
         Dispatcher.UIThread.RunJobs();
         Assert.Equal((false, ThemeVariant.Dark, CodeColours.Dark, dark), (Palette.White, window.ActualThemeVariant, text.Colours, bar.Color));
     }

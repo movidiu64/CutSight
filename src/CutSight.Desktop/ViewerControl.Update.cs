@@ -8,7 +8,7 @@ using CutSight.Core.Updates;
 
 namespace CutSight.Desktop;
 
-/// <summary>Updates, in the Settings card: looks for a newer version, puts it in place and starts it.</summary>
+/// <summary>Updates, on their page of the settings: looks for a newer version, puts it in place and starts it.</summary>
 public partial class ViewerControl
 {
     internal const string Updated = "--updated", UpdatedPlugin = "--updated-plugin";
@@ -126,7 +126,7 @@ public partial class ViewerControl
         return false;
     }
 
-    private async void Update_Click(object sender, RoutedEventArgs e)
+    private async void Update_Click(object? sender, RoutedEventArgs e)
     {
         if (_updateCancel is { } running)
         {
@@ -169,12 +169,12 @@ public partial class ViewerControl
         try
         {
             Say($"Downloading {file.Size / 1048576.0:0} MB…");
-            UpdateProgress.Value = 0;
+            SettingsCard.UpdateProgress.Value = 0;
             bool plugin;
             var keep = installer.BySetup ? FileOptions.Asynchronous : FileOptions.DeleteOnClose | FileOptions.Asynchronous;
             await using (var download = new FileStream(package, FileMode.CreateNew, FileAccess.ReadWrite, FileShare.None, 1 << 16, keep))
             {
-                file = await _updates.DownloadAsync(release, file, Running, download, new Progress<double>(done => UpdateProgress.Value = done), cancel.Token);
+                file = await _updates.DownloadAsync(release, file, Running, download, new Progress<double>(done => SettingsCard.UpdateProgress.Value = done), cancel.Token);
                 if (!installer.BySetup)
                 {
                     _installing = Task.Run(() =>
@@ -324,7 +324,7 @@ public partial class ViewerControl
             ? (LocalText)$"CutSight is now version {Running.Version.ToString(3)}. Start Notepad++ again when you can, for its new plugin."
             : $"CutSight is now version {Running.Version.ToString(3)}.";
         ShowUpdate();
-        Loaded += (_, _) => Dispatcher.UIThread.Post(() => SettingsPopup.IsOpen = true, DispatcherPriority.ApplicationIdle);
+        Loaded += (_, _) => Dispatcher.UIThread.Post(() => OpenSettings(SettingsPage.Updates), DispatcherPriority.ApplicationIdle);
     }
 
     private void Say(LocalText text)
@@ -343,18 +343,18 @@ public partial class ViewerControl
     private void ShowUpdate()
     {
         bool busy = _updateCancel is not null;
-        UpdateText.Text = _updateText?.Local ?? "";
-        UpdateText.Foreground = _updateFailed ? Brushes.Salmon : Foreground;
-        UpdateText.IsVisible = _updateText is not null;
-        UpdateProgress.IsVisible = busy && _update is not null;
-        UpdateButton.IsEnabled = _installing is null;
-        UpdateButton.Content = busy ? T("Cancel") : _update is not null ? ByPackage ? T("Download the package…") : T("Update and restart") : T("Look now");
+        var card = SettingsCard;
+        card.UpdateText.Text = _updateText?.Local ?? "";
+        card.UpdateText.Foreground = _updateFailed ? PageParts.Brush(PageParts.Red) : Foreground;
+        card.UpdateText.IsVisible = _updateText is not null;
+        card.UpdateProgress.IsVisible = busy && _update is not null;
+        card.UpdateButton.IsEnabled = _installing is null;
+        card.UpdateButton.Content = busy ? T("Cancel") : _update is not null ? ByPackage ? T("Download the package…") : T("Update and restart") : T("Look now");
         UpdateDot.IsVisible = _update is not null;
     }
 
-    private void Channel_Click(object sender, RoutedEventArgs e)
+    private void ChooseChannel(UpdateChannel channel)
     {
-        var channel = sender == TestChannel ? UpdateChannel.Test : UpdateChannel.Stable;
         if (_settings.UpdateChannel == channel)
             return;
         _settings.UpdateChannel = channel;
@@ -366,15 +366,6 @@ public partial class ViewerControl
         _updateText = null;
         ShowUpdate();
     }
-
-    private void FindUpdates_Click(object sender, RoutedEventArgs e)
-    {
-        _settings.FindUpdates = FindUpdatesCheck.IsChecked == true;
-        SaveSettings();
-    }
-
-    private void Versions_Click(object sender, RoutedEventArgs e) =>
-        Browse(UpdateClient.Page);
 
     /// <summary>Shows a page or a file with the program that the system has for it. Without one nothing happens.</summary>
     private static void Browse(string address)

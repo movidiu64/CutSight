@@ -11,7 +11,7 @@ A Sodick, Charmilles or Fanuc wire program is found by itself, and a **Wire** pa
 
 ## Set the wire
 
-**Machines** in the bar, then the page **Machine setup**, under **Wire EDM**: the diameter of the wire and the gap on each side. The cut is as wide as the wire and both gaps. The offsets (H or D) come from the program and are another matter. Left empty, the width is estimated from the offset. In the program: `(CUTSIGHT WIRE D0.25 G0.02 H40)`.
+**Tools** in the bar: the diameter of the wire and the gap on each side. The cut is as wide as the wire and both gaps. The offsets (H or D) come from the program and are another matter. Until you give it, the width is estimated from the offset. In the program: `(CUTSIGHT WIRE D0.25 G0.02 H40)`.
 
 ## Passes
 
@@ -54,7 +54,7 @@ A corner can be sharp on one face of a tapered cut and round on the other. There
 
 ## Time
 
-Where the program gives no feed, the time comes from the one in **Machine setup**. It is the average of a contour **with all its passes, its length counted once**: 150 mm at 2 mm/min take 75 minutes with all three passes together, the corners that are round on one face only included. You can also give an average for a number of passes, or the speed of a cutting condition:
+Where the program gives no feed, the time comes from the one in **Machines → Machine setup**. It is the average of a contour **with all its passes, its length counted once**: 150 mm at 2 mm/min take 75 minutes with all three passes together, the corners that are round on one face only included. You can also give an average for a number of passes, or the speed of a cutting condition:
 
 ```
 (CUTSIGHT RATE P3 F2)
