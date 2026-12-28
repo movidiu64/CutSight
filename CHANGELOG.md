@@ -5,6 +5,8 @@ a new major version may need changes on your side, minor versions add features, 
 
 ## [Unreleased]
 
+## [0.10.1] - 2026-12-28
+
 ### Changed
 - **Settings has a window of its own**, with six pages: General, View and mouse, Editor, Updates, AI programs, Log and about. It stays open while you try them on the simulation, and what was set before stays as it was. In Notepad++ it has no Editor page. The editor of CutSight has there the size of its letters, long lines and signs too.
 - **Each setting has one place.** What stood in two of them is now only here:
