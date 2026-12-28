@@ -126,6 +126,7 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
         UseSpeedOf(wire: false);
         SetInfoFolded(_settings.InfoFolded);
         SetOpsFolded(_settings.OpsFolded);
+        _opsCameLast = false;
         StockCheck.IsChecked = _settings.ShowStock;
         ShowMessages();
         FollowEditor.IsChecked = _settings.FollowEditor;
@@ -139,6 +140,7 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
         StockOpacity.Value = Math.Round(opacity * 100);
         ShowStockOpacity();
         _initializing = false;
+        SetUpPlayBar();
         UpdateClock();
 
         if (link is null)
@@ -187,6 +189,7 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
         InfoPanel.Width = _side != SidePageKind.None && _page == PanelPage.Properties ? Math.Clamp(Body.Bounds.Width * 0.6 / scale, 260, 340)
             : Math.Clamp(Body.Bounds.Width * 0.45 / scale, 200, _page == PanelPage.Wire ? 480 : 340);
         OpsPanel.Width = Math.Clamp(Body.Bounds.Width * 0.35 / scale, 180, 260);
+        ShowPanels();
 
         // The side panels go below the command bar where they would run into it.
         // In a window of its own it starts over the text, which lies to the left of the view.
@@ -199,7 +202,11 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
             _own.Margin = new Thickness(10, barBottom, 0, 10);
         OpsPlace.Margin = new Thickness(10, leftTop, 10, 10);
         InfoPlace.Margin = InfoPill.Margin = new Thickness(10, rightTop, 10, 10);
-        OpsPanel.MaxHeight = Math.Max(80, (Body.Bounds.Height - leftTop - 10) / scale);
+        double under = (Body.Bounds.Height - leftTop - 10) / scale;
+        // Where little is left between the panels, the part is shown under the operations: a long list scrolls instead of taking that place too.
+        if (InfoPanel.IsVisible && Body.Bounds.Width - (OpsPanel.Width + InfoPanel.Width) * scale - 40 < Body.Bounds.Width * Roomy)
+            under = Math.Max(under * 0.55, Math.Min(under, 175)); // three rows at least
+        OpsPanel.MaxHeight = Math.Max(80, under);
         double room = Body.Bounds.Height - rightTop - 10;
         // The cube stays free under the panel, unless too little is left to read: the tabs, a few rows and the next step need
         // about 400 (before scaling). A page with something to set and the list of messages get all the height.
@@ -232,6 +239,7 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
         TimeStrip.Show(rows.Select(r => (_timeline.SpanOf(r.Operation), (IBrush)r.Brush, r.Hidden)), TimeSlider);
         int hidden = rows.Count(r => r.Hidden);
         OpsHeader.Text = rows.Count == 0 ? T("Operations") : hidden > 0 ? T($"Operations ({rows.Count - hidden} of {rows.Count})") : T($"Operations ({rows.Count})");
+        UpdateInfoSize();
         OpsPillText.Text = rows.Count == 0 ? T("Operations") : T($"{rows.Count} {rows.Count:operation|operations}");
         SelectCurrentOperation(force: true);
     }
@@ -674,14 +682,32 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
 
     private void ToggleOps()
     {
-        SetOpsFolded(OpsPanel.IsVisible);
+        SetOpsFolded(OpsPanel.IsVisible || (_opsWanted && _toolpath.Operations.Count == 0));
         SaveSettings();
     }
 
+    // What is asked for, and which of the two came last: in a narrow view there is only room for one of them.
+    private bool _opsWanted = true, _infoWanted = true, _opsCameLast;
+
     private void SetOpsFolded(bool folded)
     {
-        OpsPanel.IsVisible = !folded;
-        OpsToggle.IsChecked = !folded;
+        (_opsWanted, _opsCameLast) = (!folded, !folded);
+        UpdateInfoSize();
+    }
+
+    /// <summary>
+    /// The panels on both sides, as far as they are asked for. Where they would lie over each other only the one that came last is shown, and the
+    /// other again when there is room or that one is closed. Without a program there are no operations to list.
+    /// </summary>
+    private void ShowPanels()
+    {
+        bool any = _toolpath.Operations.Count > 0, ops = _opsWanted && any;
+        bool room = Body.Bounds.Width <= 0 || (OpsPanel.Width + InfoPanel.Width) * InterfaceScale + 30 <= Body.Bounds.Width;
+        OpsPanel.IsVisible = ops && (room || !_infoWanted || _opsCameLast);
+        InfoPanel.IsVisible = _infoWanted && (room || !ops || !_opsCameLast);
+        InfoPill.IsVisible = !InfoPanel.IsVisible;
+        OpsToggle.IsChecked = OpsPanel.IsVisible || (_opsWanted && !any);
+        InfoToggle.IsChecked = InfoPanel.IsVisible;
     }
 
     private void FoldInfo_Click(object sender, RoutedEventArgs e) => ToggleInfo();
@@ -694,9 +720,10 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
 
     private void SetInfoFolded(bool folded)
     {
-        InfoPanel.IsVisible = !folded;
-        InfoPill.IsVisible = folded;
-        InfoToggle.IsChecked = !folded;
+        _infoWanted = !folded;
+        if (!folded)
+            _opsCameLast = false;
+        UpdateInfoSize();
     }
 
     // ---------------------------------------------------------------- stock
@@ -925,8 +952,8 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
         // With lengths that are only assumed (no FL / SO for the tool) it is a warning: the real tool may well be longer.
         bool assumed = IsAssumed(tool, c.Kind switch { CollisionKind.Shank => ToolPart.Shank, CollisionKind.Holder => ToolPart.Holder, _ => ToolPart.Cutter });
         if (c.IfEachAxis)
-            return new Diagnostic(c.Line, DiagnosticSeverity.Warning, OnlyIfEachAxis(message));
-        return new Diagnostic(c.Line, assumed || c.Assumed ? DiagnosticSeverity.Warning : DiagnosticSeverity.Error, message);
+            return new Diagnostic(c.Line, DiagnosticSeverity.Warning, OnlyIfEachAxis(message), DiagnosticKind.Check);
+        return new Diagnostic(c.Line, assumed || c.Assumed ? DiagnosticSeverity.Warning : DiagnosticSeverity.Error, message, DiagnosticKind.Check);
     }
 
     /// <summary>Stock shown: cut up to the tool while simulating, otherwise the finished part.</summary>
@@ -1526,26 +1553,32 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
                     bounds = bounds.Union(_toolpath.Bounds);
                 (min, max) = (_renderer.ToLocal(bounds.Min), _renderer.ToLocal(bounds.Max));
             }
-            // Into what the panels leave free, unless that is too narrow: then under the operations, which are not high as a rule.
-            double width = ViewHost.Bounds.Width, height = ViewHost.Bounds.Height, scale = InterfaceScale, top = 0;
+            // Between the panels, all the height of it. Where they leave little there: to the place where it is seen largest, clear of all that lies over the view.
+            double width = ViewHost.Bounds.Width, height = ViewHost.Bounds.Height, scale = InterfaceScale;
             double left = OpsPanel.IsVisible ? OpsPanel.Bounds.Width * scale + 20 : 0, right = InfoPanel.IsVisible ? InfoPanel.Bounds.Width * scale + 20 : 0;
-            if (width - left - right < width * 0.4)
+            var area = new ViewArea(left, 0, width - right, height);
+            if (area.Width < width * Roomy)
             {
-                left = 0;
-                if (OpsPanel.IsEffectivelyVisible && OpsPanel.TranslatePoint(new Point(0, OpsPanel.Bounds.Height), ViewHost) is { Y: var under }
-                    && height - under >= height * 0.4)
-                    top = Math.Max(0, under + 10);
+                var (across, up) = _camera.SizeOnScreen(min, max);
+                area = new ViewArea(0, 0, width, height).LargestFor(across, up, [.. new Control[] { CommandBar, OpsPanel, InfoPanel, ViewCube }.Select(PlaceOver).OfType<ViewArea>()]);
             }
-            if (width - left - right < width * 0.4)
-                right = 0;
-            _camera.Fit(min, max, (float)(aspect * (width - left - right) / width * height / (height - top)));
-            _camera.ViewHeight *= (float)(height / (height - top));
+            _camera.Fit(min, max, (float)(area.Width / area.Height));
+            _camera.ViewHeight *= (float)(height / area.Height);
             if (SetupIsOpen)
                 _camera.ViewHeight *= 1.2f; // the sizes stand round the stock
-            _camera.Pan((float)((left - right) / 2), (float)(top / 2), (float)height);
+            _camera.Pan((float)((area.Left + area.Right - width) / 2), (float)((area.Top + area.Bottom - height) / 2), (float)height);
             _fitPending = FitTarget.None;
         }
     }
+
+    /// <summary>The share of the view between the panels from which the part is shown there.</summary>
+    private const double Roomy = 0.4;
+
+    /// <summary>What a control covers of the 3D view, with a little room round it.</summary>
+    private ViewArea? PlaceOver(Control control) =>
+        control.IsEffectivelyVisible && control.TranslatePoint(default, ViewHost) is { } from
+            && control.TranslatePoint(new Point(control.Bounds.Width, control.Bounds.Height), ViewHost) is { } to
+            ? new ViewArea(from.X - 8, from.Y - 8, to.X + 8, to.Y + 8) : null;
 
     private void Fit(FitTarget target = FitTarget.Toolpath)
     {
@@ -1618,7 +1651,7 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
         _ = SendToEditor(new GotoMessage(_simLine, Follow: true));
     }
 
-    private void UpdateClock() => SimClock.Text = $"{ClockText(_simActive ? _simTime : 0)} / {ClockText(_timeline.TotalSeconds)}";
+    private void UpdateClock() => SimClock.Text = ClockText(_simActive ? _simTime : 0) + (_playBarLevel >= 4 ? "" : $" / {ClockText(_timeline.TotalSeconds)}");
 
     private static string ClockText(double seconds)
     {
@@ -1973,8 +2006,8 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
         _settings.SeeThroughTool = _renderer.SeeThroughTool;
         (_settings.ShowGrid, _settings.ShowAxes) = (_renderer.ShowGrid, _renderer.ShowAxes);
         _settings.FollowEditor = FollowEditor.IsChecked == true;
-        _settings.InfoFolded = !InfoPanel.IsVisible;
-        _settings.OpsFolded = !OpsPanel.IsVisible;
+        _settings.InfoFolded = !_infoWanted;
+        _settings.OpsFolded = !_opsWanted;
         _settings.ShowStock = StockCheck.IsChecked == true;
         _settings.StockOpacity = _renderer.StockOpacity;
         _settings.Save();

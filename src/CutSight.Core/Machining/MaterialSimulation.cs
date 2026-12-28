@@ -27,6 +27,9 @@ public enum CollisionKind
 /// <param name="Assumed">With a size that is not given, only a common one: a shank on a lathe (<see cref="TurnedStock.AssumedPartsOf"/>), the nose of the spindle on a mill.</param>
 public readonly record struct Collision(int MoveIndex, int Line, CollisionKind Kind, double Depth, int Tool, bool IfEachAxis = false, bool Assumed = false);
 
+/// <summary>One move that ran into material, before the ones of a line are put together to a <see cref="Collision"/>.</summary>
+internal readonly record struct MoveHit(int Move, CollisionKind Kind, double Depth, bool IfEachAxis, bool Assumed);
+
 /// <summary>
 /// Material removal along a toolpath, to any point of its run. Going forward cuts on from where
 /// it is; going back restores the nearest saved state before the target and cuts on from there.
@@ -96,7 +99,7 @@ public sealed class MaterialSimulation
         var blank = _saved[0];
         _saved = new() { [0] = blank };
         foreach (var (at, state) in run.Saved)
-            _saved[at] = state.State;
+            _saved[at] = state;
         _restored = null;
     }
 
@@ -189,10 +192,9 @@ public sealed class MaterialSimulation
         CancellationToken cancel = default, EarlierRun? previous = null)
     {
         var operation = OperationOfMoves(toolpath);
-        var collisions = new List<Collision>();
-        var saved = new SortedList<int, (StockState State, int Collisions)>();
+        var saved = new SortedList<int, StockState>();
         var cuts = new bool[toolpath.Moves.Count];
-        var hits = new List<(int Move, bool IfEachAxis)>();
+        var hits = new List<MoveHit>();
         Heightmap? map = null;
         int start = 0;
 
@@ -209,15 +211,10 @@ public sealed class MaterialSimulation
             }
             if (start > 0)
             {
-                map = new Heightmap(stock, maxCellsPerSide, saved[start].State);
+                map = new Heightmap(stock, maxCellsPerSide, saved[start]);
                 Array.Copy(previous.Cuts, cuts, start);
-                // Collisions before it stay, with the line numbers of the program as it is now.
-                for (int k = 0; k < saved[start].Collisions; k++)
-                {
-                    var c = previous.AllCollisions[k];
-                    collisions.Add(c with { Line = toolpath.Moves[c.MoveIndex].Line });
-                }
-                hits.AddRange(previous.HitMoves.TakeWhile(h => h.Move < start));
+                // What the moves before it ran into stays, each on its own: the lines they come from may be others now.
+                hits.AddRange(previous.Hits.TakeWhile(h => h.Move < start));
             }
             else
             {
@@ -230,23 +227,11 @@ public sealed class MaterialSimulation
         const int count = 24;
         int every = Math.Max(1, toolpath.Moves.Count / count);
 
-        void Report(int index, Move move, CollisionKind kind, double depth, bool ifEachAxis = false, bool assumed = false)
+        void Report(int index, CollisionKind kind, double depth, bool ifEachAxis = false, bool assumed = false)
         {
             if (depth < CollisionTolerance)
                 return;
-            if (hits.Count == 0 || hits[^1] != (index, ifEachAxis))
-                hits.Add((index, ifEachAxis));
-            // The same line and kind among the last six is one collision (only those: a full scan is slow
-            // on a program that runs through the material at rapid all along).
-            for (int k = collisions.Count - 1; k >= Math.Max(0, collisions.Count - 6); k--)
-            {
-                if (collisions[k].Line == move.Line && collisions[k].Kind == kind && collisions[k].IfEachAxis == ifEachAxis)
-                {
-                    collisions[k] = collisions[k] with { Depth = Math.Max(collisions[k].Depth, depth) };
-                    return;
-                }
-            }
-            collisions.Add(new Collision(index, move.Line, kind, depth, move.Tool, ifEachAxis, assumed));
+            hits.Add(new MoveHit(index, kind, depth, ifEachAxis, assumed));
         }
 
         for (int i = start; i < toolpath.Moves.Count; i++)
@@ -255,8 +240,8 @@ public sealed class MaterialSimulation
                 cancel.ThrowIfCancellationRequested();
             if (i > start && i % every == 0 && saved.Count < count + 2)
             {
-                saved[i] = (map.Save(saved.Count > 0 ? saved.Values[^1].State : null), collisions.Count);
-                SavedStates.Thin(saved, s => s.State, ref every);
+                saved[i] = map.Save(saved.Count > 0 ? saved.Values[^1] : null);
+                SavedStates.Thin(saved, s => s, ref every);
             }
             var move = toolpath.Moves[i];
             if (move.NotCutting)
@@ -267,25 +252,48 @@ public sealed class MaterialSimulation
             var result = WireTaperCut.Cut(map, toolpath, i, operation[i]);
             cuts[i] = result.Deepest >= CollisionTolerance;
             if (move.IsRapid)
-                Report(i, move, CollisionKind.Rapid, result.Deepest);
-            Report(i, move, CollisionKind.Shank, result.Shank);
-            Report(i, move, CollisionKind.Holder, result.Holder);
+                Report(i, CollisionKind.Rapid, result.Deepest);
+            Report(i, CollisionKind.Shank, result.Shank);
+            Report(i, CollisionKind.Holder, result.Holder);
             if (result.Holder < CollisionTolerance)
-                Report(i, move, CollisionKind.Spindle, nose, assumed: true);
+                Report(i, CollisionKind.Spindle, nose, assumed: true);
             // Said only where the straight line is clear: otherwise the move is wrong anyway.
             if (result.Deepest < CollisionTolerance)
-                Report(i, move, CollisionKind.Rapid, other.Deepest, ifEachAxis: true);
+                Report(i, CollisionKind.Rapid, other.Deepest, ifEachAxis: true);
             if (result.Shank < CollisionTolerance)
-                Report(i, move, CollisionKind.Shank, other.Shank, ifEachAxis: true);
+                Report(i, CollisionKind.Shank, other.Shank, ifEachAxis: true);
             if (result.Holder < CollisionTolerance)
-                Report(i, move, CollisionKind.Holder, other.Holder, ifEachAxis: true);
+                Report(i, CollisionKind.Holder, other.Holder, ifEachAxis: true);
         }
         // Its end too: the same program again needs no cutting at all.
         if (start < toolpath.Moves.Count)
-            saved[toolpath.Moves.Count] = (map.Save(saved.Count > 0 ? saved.Values[^1].State : null), collisions.Count);
-        var run = new StockRun(map, collisions, cuts, toolpath, operation, stock, maxCellsPerSide, saved, start, hits);
+            saved[toolpath.Moves.Count] = map.Save(saved.Count > 0 ? saved.Values[^1] : null);
+        var run = new StockRun(map, CollisionsOf(hits, toolpath), cuts, toolpath, operation, stock, maxCellsPerSide, saved, start, hits);
         run.TightShanks = ShankClearance.Find(run, cancel);
         return run;
+    }
+
+    /// <summary>
+    /// The hits of the moves as they are told: one for each line and kind, with the most depth. Always made from all of them and the lines of
+    /// the program as it is now, so that a run which goes on from an earlier one tells the same as a run from the start.
+    /// </summary>
+    private static List<Collision> CollisionsOf(List<MoveHit> hits, Toolpath toolpath)
+    {
+        var collisions = new List<Collision>();
+        foreach (var hit in hits)
+        {
+            var move = toolpath.Moves[hit.Move];
+            // The same line and kind among the last six is one collision (only those: a full scan is slow
+            // on a program that runs through the material at rapid all along).
+            int same = collisions.Count - 1, last = Math.Max(0, collisions.Count - 6);
+            while (same >= last && !(collisions[same].Line == move.Line && collisions[same].Kind == hit.Kind && collisions[same].IfEachAxis == hit.IfEachAxis))
+                same--;
+            if (same >= last)
+                collisions[same] = collisions[same] with { Depth = Math.Max(collisions[same].Depth, hit.Depth) };
+            else
+                collisions.Add(new Collision(hit.Move, move.Line, hit.Kind, hit.Depth, move.Tool, hit.IfEachAxis, hit.Assumed));
+        }
+        return collisions;
     }
 
     /// <summary>
@@ -333,10 +341,11 @@ public sealed class MaterialSimulation
 public sealed class StockRun : EarlierRun
 {
     internal StockRun(Heightmap result, IReadOnlyList<Collision> collisions, bool[] cuts, Toolpath toolpath, byte[] operations,
-        StockBox stock, int cells, SortedList<int, (StockState State, int Collisions)> saved, int reusedMoves,
-        IReadOnlyList<(int Move, bool IfEachAxis)> hitMoves) : base(stock, cells, collisions, hitMoves, cuts, saved)
+        StockBox stock, int cells, SortedList<int, StockState> saved, int reusedMoves,
+        IReadOnlyList<MoveHit> hits) : base(stock, cells, hits, cuts, saved)
     {
         Result = result;
+        AllCollisions = collisions;
         Collisions = [.. collisions.Where(c => !c.IfEachAxis)];
         RapidCollisions = [.. collisions.Where(c => c.IfEachAxis)];
         Toolpath = toolpath;
@@ -356,6 +365,12 @@ public sealed class StockRun : EarlierRun
     internal Heightmap At(StockState state) => new(Stock, Cells, state);
 
     public IReadOnlyList<Collision> Collisions { get; }
+
+    /// <summary>On the straight line and the other way, in the order of the program.</summary>
+    internal IReadOnlyList<Collision> AllCollisions { get; }
+
+    /// <summary>Every move that ran into material, in order; <see cref="AllCollisions"/> has one for each line and kind.</summary>
+    internal IEnumerable<(int Move, bool IfEachAxis)> HitMoves => Hits.Select(h => (h.Move, h.IfEachAxis)).Distinct();
 
     /// <summary>What the rapids would run into if the axes ran each at its own speed, where that is not known (<see cref="Collision.IfEachAxis"/>).</summary>
     public IReadOnlyList<Collision> RapidCollisions { get; }
@@ -407,7 +422,7 @@ public sealed class StockRun : EarlierRun
             }
             var (saved, state) = Saved.LastOrDefault(s => s.Key <= index);
             if (map is null || saved > at)
-                (map, at) = state.State is null ? (new Heightmap(Stock, Cells), 0) : (At(state.State), saved);
+                (map, at) = state is null ? (new Heightmap(Stock, Cells), 0) : (At(state), saved);
             for (; at < index; at++)
             {
                 if ((at & 63) == 0)

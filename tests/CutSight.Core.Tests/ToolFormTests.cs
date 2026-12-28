@@ -202,7 +202,7 @@ public class ToolFormTests
     {
         var run = Slotted("D14", TSlot, z: z);
         double roof = z == "Z-20." ? -12 : -16;
-        foreach (var map in new[] { run.Result, run.Result.Clone(), run.At(run.Saved.Values[^1].State) })
+        foreach (var map in new[] { run.Result, run.Result.Clone(), run.At(run.Saved.Values[^1]) })
         {
             var surface = StockSurface.Tile(map, 0, 0, map.Nx - 1, map.Ny - 1);
             var (slot, head) = (new HashSet<byte>(), new HashSet<byte>());

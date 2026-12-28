@@ -70,10 +70,10 @@ public partial class ViewerControl
             _ => (LocalText)$"T{c.Tool}: the holder hits the material, {c.Depth:0.##} mm deep (stick-out {(tool?.EffectiveStickOut ?? 0):0.#} mm{(tool is { StickOut: > 0 } ? (LocalText)"" : ", assumed")}; SO in its comment).",
         };
         if (c.IfEachAxis)
-            return new Diagnostic(c.Line, DiagnosticSeverity.Warning, OnlyIfXAndZ(message));
+            return new Diagnostic(c.Line, DiagnosticSeverity.Warning, OnlyIfXAndZ(message), DiagnosticKind.Check);
         if (c.Assumed)
-            return new Diagnostic(c.Line, DiagnosticSeverity.Warning, $"T{c.Tool}: what holds the insert would run into the part, {c.Depth:0.##} mm deep, as it is drawn. Its size is not given: write it in the comment of the tool (SH25, or the code of the holder).");
-        return new Diagnostic(c.Line, c.Kind == CollisionKind.Holder && IsAssumed(tool, ToolPart.Holder) ? DiagnosticSeverity.Warning : DiagnosticSeverity.Error, message);
+            return new Diagnostic(c.Line, DiagnosticSeverity.Warning, $"T{c.Tool}: what holds the insert would run into the part, {c.Depth:0.##} mm deep, as it is drawn. Its size is not given: write it in the comment of the tool (SH25, or the code of the holder).", DiagnosticKind.Check);
+        return new Diagnostic(c.Line, c.Kind == CollisionKind.Holder && IsAssumed(tool, ToolPart.Holder) ? DiagnosticSeverity.Warning : DiagnosticSeverity.Error, message, DiagnosticKind.Check);
     }
 
     private static Diagnostic DescribeInChuck(FixtureHit h)
@@ -90,8 +90,8 @@ public partial class ViewerControl
         if (h.Assumed)
             message = $"{message} That is with a holder of a common size, as it is drawn: the tool does not say its own (SH25, or the code of the holder, in its comment).";
         if (h is { Assumed: true, IfEachAxis: false })
-            return new Diagnostic(h.Line, DiagnosticSeverity.Warning, message);
-        return h.IfEachAxis ? new Diagnostic(h.Line, DiagnosticSeverity.Warning, h.Chuck ? OnlyIfEachAxis(message) : OnlyIfXAndZ(message)) : new Diagnostic(h.Line, DiagnosticSeverity.Error, message);
+            return new Diagnostic(h.Line, DiagnosticSeverity.Warning, message, DiagnosticKind.Check);
+        return h.IfEachAxis ? new Diagnostic(h.Line, DiagnosticSeverity.Warning, h.Chuck ? OnlyIfEachAxis(message) : OnlyIfXAndZ(message), DiagnosticKind.Check) : new Diagnostic(h.Line, DiagnosticSeverity.Error, message, DiagnosticKind.Check);
     }
 
     /// <summary>The part shown: cut up to the tool while simulating, otherwise finished.</summary>

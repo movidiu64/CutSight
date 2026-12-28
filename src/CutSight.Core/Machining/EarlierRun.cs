@@ -8,30 +8,29 @@ namespace CutSight.Core.Machining;
 /// <summary>What <see cref="MaterialSimulation.Run"/> may start from: the run of the program before an edit, or the end of one that was in front before.</summary>
 public abstract class EarlierRun
 {
-    private protected EarlierRun(StockBox stock, int cells, IReadOnlyList<Collision> collisions, IReadOnlyList<(int Move, bool IfEachAxis)> hitMoves, bool[] cuts,
-        SortedList<int, (StockState State, int Collisions)> saved) =>
-        (Stock, Cells, AllCollisions, HitMoves, Cuts, Saved) = (stock, cells, collisions, hitMoves, cuts, saved);
+    private protected EarlierRun(StockBox stock, int cells, IReadOnlyList<MoveHit> hits, bool[] cuts, SortedList<int, StockState> saved) =>
+        (Stock, Cells, Hits, Cuts, Saved) = (stock, cells, hits, cuts, saved);
 
     internal StockBox Stock { get; }
     internal int Cells { get; }
 
-    /// <summary>On the straight line and the other way, in the order of the program: a saved state counts them so.</summary>
-    internal IReadOnlyList<Collision> AllCollisions { get; }
-
-    /// <summary>Every move that ran into material, in order; <see cref="AllCollisions"/> has one for each line and kind.</summary>
-    internal IReadOnlyList<(int Move, bool IfEachAxis)> HitMoves { get; }
+    /// <summary>
+    /// What the moves ran into, on the straight line and the other way, in their order. Not yet put together by lines: an edit may bring the
+    /// same moves from other lines, such as a loop written out.
+    /// </summary>
+    internal IReadOnlyList<MoveHit> Hits { get; }
 
     /// <summary>Which of <see cref="Toolpath.Moves"/> took material away.</summary>
     internal bool[] Cuts { get; }
 
     /// <summary>The stock before some of the moves, by their index, and at the end.</summary>
-    internal SortedList<int, (StockState State, int Collisions)> Saved { get; }
+    internal SortedList<int, StockState> Saved { get; }
 
     /// <summary>How many moves from the first on cut the same in this program, with rapids that go the same way.</summary>
     internal abstract int SameMoves(Toolpath toolpath, byte[] operations);
 
     /// <summary>What it takes in memory, about, without the program itself where it has one.</summary>
-    internal virtual long Bytes => SavedStates.Bytes(Saved.Values.Select(s => s.State)) + Cuts.Length + 16L * HitMoves.Count + 48L * AllCollisions.Count;
+    internal virtual long Bytes => SavedStates.Bytes(Saved.Values) + Cuts.Length + 24L * Hits.Count;
 }
 
 /// <summary>
@@ -47,7 +46,7 @@ internal sealed class FinishedRun : EarlierRun
     private readonly List<ToolDefinition> _tools;
 
     /// <summary>The run must have come to its end: <see cref="EarlierRun.Saved"/> is not empty.</summary>
-    public FinishedRun(StockRun run) : base(run.Stock, run.Cells, run.AllCollisions, run.HitMoves, run.Cuts, new() { [run.Saved.Keys[^1]] = run.Saved.Values[^1] })
+    public FinishedRun(StockRun run) : base(run.Stock, run.Cells, run.Hits, run.Cuts, new() { [run.Saved.Keys[^1]] = run.Saved.Values[^1] })
     {
         (_rapids, _rapidSpeeds, _moves) = (run.Toolpath.Rapids, run.Toolpath.RapidSpeeds, run.Toolpath.Moves.Count);
         (_print, _tools) = Print(run.Toolpath, run.Operations, _moves);

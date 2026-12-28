@@ -5,6 +5,18 @@ a new major version may need changes on your side, minor versions add features, 
 
 ## [Unreleased]
 
+### Changed
+- **The errors are counted over the list of messages**, with the warnings and the notes: *4 errors · 0 warnings · 3 notes*. The report of **Analyze** said *0 checks flagged* there, which was only what it had added itself. When the filters hide errors, a button says how many and shows them.
+- What the tools run into, in the stock and in the fixture, is now under **Checks** in that list, no longer under *General*.
+- **Without a program, the panel on the right says how to begin**, with a button that opens one, and there is no empty list of operations.
+- For a wire program, the next step asks for the machine because of its travels, and no longer speaks of speeds.
+
+### Fixed
+- **After an edit, collisions could be told on the wrong line and with the wrong depth.** The moves that an edit leaves as they were are not cut again, but their collisions were kept as they had been put together for the lines before it. So with a loop written out as blocks, four plunges into the stock were one error, with the depth of the last one on the line of the first; the other way round, one line had four errors; and a loop with one turn less kept the depth of the turn that was gone. Opened anew, the same program was told right. An edit now tells exactly what opening the program does.
+- **Fit put the part under the list of operations** on a small screen or with large texts, where that list is long, as with a turned part of five tools. The part now goes to the place where it is seen largest, clear of the panels and of the cube, and a long list leaves room for it and scrolls.
+- **In a narrow window the time could not be dragged**: nothing was left of its bar. What stands beside it now makes room, a little at a time, and first what has another way too.
+- In a narrow window the operations and the panel on the right lay over each other. Where there is no room for both, the one that was asked for last is shown.
+
 ## [0.10.1] - 2026-12-28
 
 ### Changed

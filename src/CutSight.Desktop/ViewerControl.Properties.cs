@@ -115,6 +115,9 @@ public partial class ViewerControl
 
     private NextStep? Shown()
     {
+        if (_steps.Count == 0 && string.IsNullOrWhiteSpace(_text))
+            return new NextStep(StepKind.Open, !OwnTextInUse ? "Open a program in Notepad++, or here." : ShowsText ? "Open a program, drop its file here, or paste its text on the left."
+                : "Open a program, or drop its file here.");
         var errors = _steps.Where(s => s.Kind == StepKind.Error).ToList();
         return errors.Count > 0 ? errors[Math.Min(_errorAt, errors.Count - 1)] : OpenSteps().FirstOrDefault();
     }
@@ -141,6 +144,7 @@ public partial class ViewerControl
         NextCode.IsVisible = !(string.IsNullOrWhiteSpace(code));
         NextButton.Content = step.Kind switch
         {
+            StepKind.Open => T("Open…"),
             StepKind.Error => T("Go to the line"),
             StepKind.Tool => T("Set the tool"),
             StepKind.Stock => T("Stock…"),
@@ -151,7 +155,7 @@ public partial class ViewerControl
         };
         NextOther.Content = error ? T("Next") : T("Later");
         ToolTip.SetTip(NextOther, error ? T("The next error (F8)") : T("Puts this step aside, for this program"));
-        NextOther.IsVisible = error ? errors > 1 : step.Kind != StepKind.Run;
+        NextOther.IsVisible = error ? errors > 1 : step.Kind is not (StepKind.Run or StepKind.Open);
     }
 
     private string? LineOfProgram(int line)
@@ -203,6 +207,9 @@ public partial class ViewerControl
     {
         switch (step.Kind)
         {
+            case StepKind.Open:
+                OpenItem_Click(this, new RoutedEventArgs());
+                break;
             case StepKind.Error:
                 HighlightLine(step.Line, fromEditor: false);
                 ViewHost.Focus();
