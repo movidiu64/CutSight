@@ -49,7 +49,7 @@ public sealed partial class Heightmap
                 int first = form.FirstAt(d);
                 if (first == form.Slabs.Length || (float)(z + FormProfile.LowestAt(form.Slabs[first], d)) >= _height[c])
                     continue;
-                double taken = TakeOut(c, stretches[..form.HeightsAt(d, first, stretches)], z, z + rise, operation);
+                double taken = TakeOut(c, stretches[..form.HeightsAt(d, first, stretches)], z, z + rise, z + rise + form.Flutes, operation);
                 if (taken <= 0)
                     continue;
                 deepest = Math.Max(deepest, taken);
@@ -62,7 +62,19 @@ public sealed partial class Heightmap
     }
 
     /// <summary>Takes stretches out of a column, each from its lower end moved up by one amount to its upper end moved up by another. Returns the most that went at once.</summary>
-    private double TakeOut(int c, ReadOnlySpan<(double Low, double High)> stretches, double low, double high, byte operation)
+    /// <param name="head">Up to where the tool cuts: over it is only its neck.</param>
+    private double TakeOut(int c, ReadOnlySpan<(double Low, double High)> stretches, double low, double high, double head, byte operation)
+    {
+        float top = _height[c];
+        byte opened = OpenedBy(c);
+        double most = TakeStretches(c, stretches, low, high, operation);
+        // Deeper in a column that was open already: the walls over its head are still those of the operation that opened it.
+        if (_height[c] < top && opened != 0 && opened != operation && head < Top)
+            (_openedBy ??= new ushort[_height.Length])[c] = (ushort)(operation << 8 | opened);
+        return most;
+    }
+
+    private double TakeStretches(int c, ReadOnlySpan<(double Low, double High)> stretches, double low, double high, byte operation)
     {
         double most = 0;
         foreach (var stretch in stretches)
@@ -111,7 +123,8 @@ public sealed partial class Heightmap
                 if (!sweep.Reach(x, y, map.Bottom, map._height[c], out double low, out double high))
                     return row;
                 Span<(double Low, double High)> stretches = stackalloc (double, double)[MostStretches];
-                double taken = map.TakeOut(c, stretches[..way.StretchesAt(form, x, y, low, high, stretches)], 0, 0, by);
+                int count = way.StretchesAt(form, x, y, low, high, stretches);
+                double taken = count == 0 ? 0 : map.TakeOut(c, stretches[..count], 0, 0, stretches[count - 1].High, by);
                 if (taken <= 0)
                     return row;
                 row.Deepest = Math.Max(row.Deepest, taken);

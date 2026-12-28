@@ -44,7 +44,7 @@ Order: 3-axis milling first, then wire EDM in 2 and 4 axes, then turning. Small 
 
 - ✅ Stock box (from the program's blank, estimated, or set by hand) and round bar along Z, or along X for a rotary table. Stock from a model, STL or STEP (its top from above), fixture from a model too.
 - ✅ Heightmap (Z-map) stock, cut by the tool's swept profile; GPU mesh updated incrementally.
-- ✅ Checks: rapid into material, shank above the flutes (drills without a length: DIN 338 / 345), holder touching the stock, tool and holder against the fixture.
+- ✅ Checks: rapid into material, shank above the flutes (drills without a length: DIN 338 / 345), a neck without room in its slot, holder touching the stock, tool and holder against the fixture.
 
 ## F4 – Compare with the part
 

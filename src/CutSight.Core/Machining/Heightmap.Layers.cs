@@ -37,6 +37,15 @@ public sealed partial class Heightmap
 
     private byte WireBy(int c) => _wireBy is null ? (byte)0 : _wireBy[c];
 
+    /// <summary>
+    /// The operation that opened a column from the top. Mostly the one that cut it last; but a T-slot cutter that goes deeper in a slot takes only
+    /// what is at the height of its head, and the walls over it stay those of the slot. Then this is kept beside it: the operation that
+    /// went deeper and the one before, valid for as long as the first is still the last one in the column.
+    /// </summary>
+    internal byte OpenedBy(int i, int j) => OpenedBy(j * Nx + i);
+
+    private byte OpenedBy(int c) => _openedBy is not null && _openedBy[c] >> 8 is var under && under != 0 && under == _cutBy[c] ? (byte)_openedBy[c] : _cutBy[c];
+
     /// <summary>Whether every column is solid from the bottom to its height: no holes from the side, pieces taken out or leaning kerfs.</summary>
     internal bool IsPlain => _layers is null && _floor is null && _gapLow is null && _outside is null;
 

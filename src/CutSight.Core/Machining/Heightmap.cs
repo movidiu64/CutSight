@@ -33,6 +33,7 @@ public sealed partial class Heightmap
     private float[]? _floor;  // lowest material of a cell when above the bottom (a tapered wire wall); null: all on the bottom
     private float[]? _gapLow, _gapHigh; // a leaning wire's kerf through a column: no material between them; null: none (a column with several has layers)
     private bool[]? _kerf;    // cells a leaning wire went through at the program plane: pieces part there
+    private ushort[]? _openedBy; // see OpenedBy
     private byte[]? _wireBy;  // the operation of the leaning wire that cut the column, for the faces inside it
 
     public Heightmap(StockBox stock, int maxCellsPerSide = DefaultMaxCellsPerSide)
@@ -102,6 +103,7 @@ public sealed partial class Heightmap
         _gapHigh = other._gapHigh is null ? null : (float[])other._gapHigh.Clone();
         _kerf = other._kerf is null ? null : (bool[])other._kerf.Clone();
         _wireBy = (byte[]?)other._wireBy?.Clone();
+        _openedBy = (ushort[]?)other._openedBy?.Clone();
         _layers = other._layers?.Clone();
         PiecesOut = other.PiecesOut;
         MarkAllDirty();
@@ -214,17 +216,17 @@ public sealed partial class Heightmap
 
     /// <summary>About how much memory the grid takes (heights, marks, the outline of a round or mesh stock, layers).</summary>
     public long Bytes => (long)Nx * Ny * (sizeof(float) + sizeof(byte) + (_outside is null ? 0 : sizeof(bool))
-        + (_floor is null ? 0 : sizeof(float)) + (_gapLow is null ? 0 : 2 * sizeof(float)) + (_kerf is null ? 0 : sizeof(bool)) + (_wireBy is null ? 0 : sizeof(byte)))
+        + (_floor is null ? 0 : sizeof(float)) + (_gapLow is null ? 0 : 2 * sizeof(float)) + (_kerf is null ? 0 : sizeof(bool)) + (_wireBy is null ? 0 : sizeof(byte)) + (_openedBy is null ? 0 : sizeof(ushort)))
         + (_layers?.Bytes ?? 0);
 
     /// <summary>All that a state of the stock consists of.</summary>
     internal readonly record struct Content(float[] Height, byte[] CutBy, bool[]? Outside, float[]? Floor, float[]? GapLow, float[]? GapHigh,
-        bool[]? Kerf, byte[]? WireBy, LayerGrid? Layers, bool PiecesOut);
+        bool[]? Kerf, byte[]? WireBy, ushort[]? OpenedBy, LayerGrid? Layers, bool PiecesOut);
 
     /// <summary>The state it is in, to be kept.</summary>
     /// <param name="before">The one kept before it, with which it shares what is the same.</param>
     internal StockState Save(StockState? before) =>
-        new(new Content(_height, _cutBy, _outside, _floor, _gapLow, _gapHigh, _kerf, _wireBy, _layers, PiecesOut), Nx, before);
+        new(new Content(_height, _cutBy, _outside, _floor, _gapLow, _gapHigh, _kerf, _wireBy, _openedBy, _layers, PiecesOut), Nx, before);
 
     /// <summary>A grid in a state that was kept of one with the same stock and number of cells.</summary>
     internal Heightmap(StockBox stock, int maxCellsPerSide, StockState state)
@@ -232,7 +234,7 @@ public sealed partial class Heightmap
         (Stock, Cell) = (stock, StockGrid.CellSize(stock, maxCellsPerSide));
         (Nx, Ny) = Columns(stock, Cell);
         var content = state.Content;
-        (_height, _cutBy, _outside, _floor, _gapLow, _gapHigh, _kerf, _wireBy, _layers, PiecesOut) = content;
+        (_height, _cutBy, _outside, _floor, _gapLow, _gapHigh, _kerf, _wireBy, _openedBy, _layers, PiecesOut) = content;
         MarkAllDirty();
     }
 
@@ -250,6 +252,7 @@ public sealed partial class Heightmap
         _gapHigh = other._gapHigh is null ? null : (float[])other._gapHigh.Clone();
         _kerf = other._kerf is null ? null : (bool[])other._kerf.Clone();
         _wireBy = (byte[]?)other._wireBy?.Clone();
+        _openedBy = (ushort[]?)other._openedBy?.Clone();
         _layers = other._layers?.Clone();
         PiecesOut = other.PiecesOut;
     }
@@ -273,7 +276,7 @@ public sealed partial class Heightmap
             && (_outside?[c] ?? false) == (other._outside?[c] ?? false)
             && (_floor?[c] ?? (float)Bottom) == (other._floor?[c] ?? (float)Bottom)
             && (_gapLow?[c] ?? 0) == (other._gapLow?[c] ?? 0) && (_gapHigh?[c] ?? 0) == (other._gapHigh?[c] ?? 0)
-            && WireBy(c) == other.WireBy(c) && (_layers?.IsSame(other._layers, c) ?? other.Listed(c).IsEmpty);
+            && WireBy(c) == other.WireBy(c) && OpenedBy(c) == other.OpenedBy(c) && (_layers?.IsSame(other._layers, c) ?? other.Listed(c).IsEmpty);
     }
 
     /// <summary>Whether some column has a leaning wire's kerf through it (see <see cref="Gap"/>).</summary>
@@ -703,7 +706,7 @@ public sealed partial class Heightmap
         var (i0, j0, i1, j1) = !upright ? (0, 0, Nx - 1, Ny - 1)
             : CellsIn((bounds.Min.X, bounds.Min.Y, bounds.Max.X, bounds.Max.Y), new ToolProfile(tool.AtLeast(0.71 * Cell)).Radius + Cell);
         int width = Math.Max(0, i1 - i0 + 1), rows = width == 0 ? 0 : Math.Max(0, j1 - j0 + 1);
-        var kept = (Heights: Keep(_height), CutBy: Keep(_cutBy), GapLow: Keep(_gapLow), GapHigh: Keep(_gapHigh), Layers: rows == 0 ? null : _layers?.Keep(j0, rows), Dirty);
+        var kept = (Heights: Keep(_height), CutBy: Keep(_cutBy), OpenedBy: Keep(_openedBy), GapLow: Keep(_gapLow), GapHigh: Keep(_gapHigh), Layers: rows == 0 ? null : _layers?.Keep(j0, rows), Dirty);
 
         var result = default(CutResult);
         foreach (var move in moves)
@@ -711,6 +714,8 @@ public sealed partial class Heightmap
 
         PutBack(kept.Heights, _height);
         PutBack(kept.CutBy, _cutBy);
+        if (kept.OpenedBy is null) _openedBy = null;
+        else PutBack(kept.OpenedBy, _openedBy);
         PutBack(kept.GapLow, _gapLow);
         PutBack(kept.GapHigh, _gapHigh);
         if (kept.Layers is not null)

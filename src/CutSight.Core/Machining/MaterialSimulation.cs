@@ -284,7 +284,9 @@ public sealed class MaterialSimulation
         // Its end too: the same program again needs no cutting at all.
         if (start < toolpath.Moves.Count)
             saved[toolpath.Moves.Count] = (map.Save(saved.Count > 0 ? saved.Values[^1].State : null), collisions.Count);
-        return new StockRun(map, collisions, cuts, toolpath, operation, stock, maxCellsPerSide, saved, start, hits);
+        var run = new StockRun(map, collisions, cuts, toolpath, operation, stock, maxCellsPerSide, saved, start, hits);
+        run.TightShanks = ShankClearance.Find(run, cancel);
+        return run;
     }
 
     /// <summary>
@@ -354,7 +356,7 @@ public sealed class StockRun
 
     /// <summary>The same with only the state at the end, for a program that is not shown.</summary>
     internal StockRun OnlyItsEnd() => Saved.Count == 0 || (Saved.Count == 1 && _result is null) ? this
-        : new(null, AllCollisions, Cuts, Toolpath, Operations, Stock, Cells, new() { [Saved.Keys[^1]] = Saved.Values[^1] }, ReusedMoves, HitMoves);
+        : new(null, AllCollisions, Cuts, Toolpath, Operations, Stock, Cells, new() { [Saved.Keys[^1]] = Saved.Values[^1] }, ReusedMoves, HitMoves) { TightShanks = TightShanks };
 
     private Heightmap? _result;
 
@@ -368,6 +370,9 @@ public sealed class StockRun
 
     /// <summary>What the rapids would run into if the axes ran each at its own speed, where that is not known (<see cref="Collision.IfEachAxis"/>).</summary>
     public IReadOnlyList<Collision> RapidCollisions { get; }
+
+    /// <summary>Operations whose shank has next to no room beside the stock.</summary>
+    public IReadOnlyList<TightShank> TightShanks { get; internal set; } = [];
 
     /// <summary>The first rapid in the material, on the straight line or the other way.</summary>
     public Collision? AnyRapid => AllCollisions.Where(c => c.Kind == CollisionKind.Rapid).Select(c => (Collision?)c).FirstOrDefault();

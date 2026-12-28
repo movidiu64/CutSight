@@ -14,6 +14,7 @@ internal sealed class StockState
     private readonly Pieces<bool>? _outside, _kerf;
     private readonly Pieces<float>? _floor, _gapLow, _gapHigh;
     private readonly Pieces<byte>? _wireBy;
+    private readonly Pieces<ushort>? _openedBy;
     private readonly LayerGrid.Saved? _layers;
     private readonly bool _piecesOut;
 
@@ -27,6 +28,7 @@ internal sealed class StockState
         _gapLow = Of(of.GapLow, before?._gapLow);
         _gapHigh = Of(of.GapHigh, before?._gapHigh);
         _wireBy = Of(of.WireBy, before?._wireBy);
+        _openedBy = Of(of.OpenedBy, before?._openedBy);
         _layers = of.Layers is null ? null : new(of.Layers, before?._layers);
         _piecesOut = of.PiecesOut;
 
@@ -34,13 +36,13 @@ internal sealed class StockState
     }
 
     public Heightmap.Content Content => new(_height.Whole(), _cutBy.Whole(), _outside?.Whole(), _floor?.Whole(), _gapLow?.Whole(), _gapHigh?.Whole(),
-        _kerf?.Whole(), _wireBy?.Whole(), _layers?.Grid(), _piecesOut);
+        _kerf?.Whole(), _wireBy?.Whole(), _openedBy?.Whole(), _layers?.Grid(), _piecesOut);
 
     /// <summary>The memory it takes beside another state, usually the one before it.</summary>
     public long BytesBeside(StockState? other) => _height.BytesBeside(other?._height) + _cutBy.BytesBeside(other?._cutBy)
         + (_outside?.BytesBeside(other?._outside) ?? 0) + (_kerf?.BytesBeside(other?._kerf) ?? 0) + (_floor?.BytesBeside(other?._floor) ?? 0)
         + (_gapLow?.BytesBeside(other?._gapLow) ?? 0) + (_gapHigh?.BytesBeside(other?._gapHigh) ?? 0) + (_wireBy?.BytesBeside(other?._wireBy) ?? 0)
-        + (_layers?.BytesBeside(other?._layers) ?? 0);
+        + (_openedBy?.BytesBeside(other?._openedBy) ?? 0) + (_layers?.BytesBeside(other?._layers) ?? 0);
 
     /// <summary>One value for each cell, row by row.</summary>
     private sealed class Pieces<T> where T : unmanaged

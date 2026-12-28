@@ -146,6 +146,80 @@ public class ToolFormTests
         Assert.True(probe.IsMaterial(new Vec3(50, 20, -11.99)) && !probe.IsMaterial(new Vec3(50, 20, -12.01)) && probe.IsMaterial(new Vec3(50, 20, -20.01)));
     }
 
+    private static StockRun Slotted(string slot, string tool, string move = "G1 X120. F200", string z = "Z-20.") => MaterialSimulation.Run(
+        Run($"(CUTSIGHT T1 {slot} FL25)", $"(CUTSIGHT T5 {tool} SO60)", "T1 M6", "G0 X-20. Y30. Z5.", "Z-20.", "G1 X120. F200", "G0 Z5.", "T5 M6", "G0 X-20. Y30.", z, move, "G0 Z5."), Block, 400);
+
+    [Theory]
+    [InlineData("D12", "FORM D25 L8 D12 L52 FL8", 0.0, 12)]
+    [InlineData("D12.1", "FORM D25 L8 D12 L52 FL8", 0.05, 12)]
+    [InlineData("D12.18", "FORM D25 L8 D12 L52 FL8", 0.09, 12)]
+    [InlineData("D12.3", "FORM D25 L8 D12 L52 FL8", null, 0)]
+    [InlineData("D13", "FORM D25 L8 D12 L52 FL8", null, 0)]
+    [InlineData("D12", "D10 FL8 SH12", 0.0, 12)] // a usual mill on a thicker shank
+    [InlineData("D12", "FORM D25 L8 D10 L4 D10/12 L4 D12 L44 FL8", 0.0, 12)]
+    [InlineData("D12", "FORM D12 L8 D12 L52 FL8", null, 0)] // as wide as its cutter, like any end mill
+    public void A_neck_without_room_in_its_slot_is_told(string slot, string tool, double? distance, double diameter)
+    {
+        var run = Slotted(slot, tool);
+        Assert.Empty(run.Collisions);
+        if (distance is null)
+        {
+            Assert.Empty(run.TightShanks);
+            return;
+        }
+        var tight = Assert.Single(run.TightShanks);
+        Assert.Equal((5, 10, diameter), (tight.Tool, tight.Line, Math.Round(tight.Diameter, 3)));
+        Assert.Equal(distance.Value, tight.Distance, 0.003);
+        Assert.Equal(DiagnosticSeverity.Warning, Assert.Single(CutCheck.Tight(run)).Severity);
+    }
+
+    [Fact]
+    public void A_neck_is_told_on_one_side_too_and_an_overlap_is_an_error()
+    {
+        Assert.Equal(0, Assert.Single(Slotted("D14", TSlot, "G0 Y31.\nG1 X120. F200").TightShanks).Distance);
+        var deep = Slotted("D14", TSlot, "G0 Y32.\nG1 X120. F200");
+        Assert.Empty(deep.TightShanks);
+        Assert.Contains(deep.Collisions, c => c.Kind == CollisionKind.Shank);
+    }
+
+    [Fact]
+    public void A_neck_without_room_is_told_in_a_tilted_plane_and_after_an_edit()
+    {
+        string[] Lines(string slot) => [$"(CUTSIGHT T1 {slot} FL25)", $"(CUTSIGHT T5 {TSlot} SO60)", "T1 M6", "G68.2 X100. Y30. Z-20. I90. J90. K0.", "G53.1", "G0 X-50. Y0. Z5.", "Z-20.",
+            "G1 X50. F200", "G0 Z5.", "T5 M6", "G0 X-50. Y0.", "Z-20.", "G1 X50. F200", "G0 Z5.", "G69"];
+        var tight = MaterialSimulation.Run(Run(Lines("D12")), Block, 400);
+        Assert.Contains(tight.Toolpath.Moves, m => m.Frame is not null);
+        Assert.Equal(0, Assert.Single(tight.TightShanks).Distance);
+        var wide = MaterialSimulation.Run(Run(Lines("D14")), Block, 400, previous: tight);
+        Assert.Empty(wide.TightShanks);
+        Assert.Single(MaterialSimulation.Run(Run(Lines("D12")), Block, 400, previous: wide).TightShanks);
+    }
+
+    [Theory]
+    [InlineData("Z-20.")] // as deep as the slot
+    [InlineData("Z-24.")] // deeper than it
+    public void The_walls_over_a_T_slot_stay_those_of_the_slot(string z)
+    {
+        var run = Slotted("D14", TSlot, z: z);
+        double roof = z == "Z-20." ? -12 : -16;
+        foreach (var map in new[] { run.Result, run.Result.Clone(), run.At(run.Saved.Values[^1].State) })
+        {
+            var surface = StockSurface.Tile(map, 0, 0, map.Nx - 1, map.Ny - 1);
+            var (slot, head) = (new HashSet<byte>(), new HashSet<byte>());
+            for (int t = 0; t < surface.Triangles.Count; t += 3)
+            {
+                var corners = Enumerable.Range(t, 3).Select(k => surface.Points[surface.Triangles[k]]).ToArray();
+                double x = corners.Average(p => p.X), y = Math.Abs(corners.Average(p => p.Y) - 30), high = corners.Average(p => p.Z);
+                if (x is < 10 or > 90 || Math.Abs(corners[0].NormalZ) > 0.5)
+                    continue;
+                if (Math.Abs(y - 7) < 0.3 && high > roof + 0.5) slot.Add(corners[0].Operation);
+                if (Math.Abs(y - 12.5) < 0.3 && high < roof - 0.5) head.Add(corners[0].Operation);
+            }
+            Assert.Equal([1], slot);
+            Assert.Equal([2], head);
+        }
+    }
+
     [Fact]
     public void A_neck_that_finds_no_slot_runs_into_the_material()
     {

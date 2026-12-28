@@ -12,7 +12,7 @@ public static class CutCheck
     /// <param name="run">The finished run of the stock.</param>
     /// <param name="estimatedStock">The stock is a guess: a first operation above it may well be facing.</param>
     public static IReadOnlyList<Diagnostic> Find(StockRun run, bool estimatedStock) =>
-        run.Toolpath.IsWireEdm ? [] : [.. Spindle(run), .. Lengths(run), .. Heights(run, estimatedStock), .. Under(run, estimatedStock), .. Shanks(run.Toolpath)];
+        run.Toolpath.IsWireEdm ? [] : [.. Spindle(run), .. Lengths(run), .. Heights(run, estimatedStock), .. Under(run, estimatedStock), .. Shanks(run.Toolpath), .. Tight(run)];
 
     /// <summary>A shank that the holder named for its tool cannot take.</summary>
     internal static IEnumerable<Diagnostic> Shanks(Toolpath path) =>
@@ -22,6 +22,11 @@ public static class CutCheck
             return new Diagnostic(path.Moves[o.FirstMove].Line, DiagnosticSeverity.Warning,
                 $"T{o.Tool}: a shank of Ø{tool.EffectiveShankDiameter:0.###} mm does not go into the holder {tool.Holder}. SH gives the shank of a tool when it is not as thick as the tool cuts.", DiagnosticKind.Check);
         });
+
+    /// <summary>Only the shanks that go along a wall with next to no room: a warning, since nothing says how true the tool runs.</summary>
+    internal static IReadOnlyList<Diagnostic> Tight(StockRun run) => [.. run.TightShanks.Select(t => new Diagnostic(t.Line, DiagnosticSeverity.Warning, t.Distance < ShankClearance.Touching
+        ? (LocalText)$"T{t.Tool}: the shank, Ø{t.Diameter:0.##} mm here, touches the wall beside it: there is no room between them, so it rubs."
+        : $"T{t.Tool}: the shank, Ø{t.Diameter:0.##} mm here, passes only {t.Distance:0.00} mm from the wall beside it.", DiagnosticKind.Check))];
 
     /// <summary>Only what is about the spindle.</summary>
     internal static IReadOnlyList<Diagnostic> Spindle(StockRun run)
