@@ -904,7 +904,7 @@ public sealed partial class Interpreter
             bool knownDiameter = _options.WireDiameter is double d && double.IsFinite(d) && d > 0;
             double gap = knownDiameter && double.IsFinite(_options.WireGap) && _options.WireGap >= 0 ? _options.WireGap : 0;
             if (!knownDiameter && state.Moves.Count > 0)
-                state.Info(0, "Wire diameter not set. Kerf is estimated from H. Set wire diameter and radial gap in Machine setup.");
+                state.Info(0, "Wire diameter not set. Kerf is estimated from H. Set wire diameter and radial gap in Tools.");
             foreach (int h in state.Moves.Select(m => m.Tool).Distinct())
             {
                 var reg = wire.Offsets.GetValueOrDefault(h);
@@ -2631,7 +2631,7 @@ public sealed partial class Interpreter
 
     /// <summary>
     /// Charmilles: the wire diameter. The program does not carry it (the machining technology
-    /// does): a comment of its own such as (D0.30) gives it, otherwise Machine setup, otherwise 0.25.
+    /// does): a comment of its own such as (D0.30) gives it, otherwise Tools, otherwise 0.25.
     /// </summary>
     private double CharmillesWireDiameter(string[] lines)
     {
@@ -4318,7 +4318,7 @@ public sealed partial class Interpreter
 
         public double LastCentreV { get; set; }
 
-        /// <summary>Charmilles: the wire diameter (default 0.25, a (D0.30) comment, or Machine setup).</summary>
+        /// <summary>Charmilles: the wire diameter (default 0.25, a (D0.30) comment, or Tools).</summary>
         public double CharmillesWireDiameter { get; set; }
 
         /// <summary>Charmilles: the offset G41 / G42 apply, half the diameter plus the gap.</summary>
@@ -4709,7 +4709,7 @@ public sealed partial class Interpreter
                 {
                     // Charmilles, Fanuc: D picks a register of the machine's offset table, which the
                     // program does not carry: half the wire diameter plus the gap, for every D.
-                    InfoOnce("charmilles-offset", line, $"Wire offset {CharmillesOffset:0.####} mm for every D register: half the wire Ø{CharmillesWireDiameter:0.###} plus the gap from Machine setup. " +
+                    InfoOnce("charmilles-offset", line, $"Wire offset {CharmillesOffset:0.####} mm for every D register: half the wire Ø{CharmillesWireDiameter:0.###} plus the gap from Tools. " +
                         $"The D values are in the machine's table; Ø0.25 is the default, a comment such as (D0.30) in the program sets another.");
                     return CharmillesOffset;
                 }

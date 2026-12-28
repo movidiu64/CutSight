@@ -82,17 +82,17 @@ public partial class ViewerControl
         SettingsTemplates.Folder = Path.Combine(folder, "templates");
         SettingsTemplates.Save("Vise 150, HAAS VF-2", "G21\r\n(CUTSIGHT MACHINE HAAS VF-2)\r\n(CUTSIGHT VISE Y Z-10 W150 T40)\r\n(CUTSIGHT T1 D10 FL30 SO45)\r\n");
         SettingsTemplates.Save("Plate on clamps", "G21\r\n(CUTSIGHT CLAMP X-30 Y10 Z-20 X10 Y35 Z15)\r\n");
-        foreach (var (name, popup) in new[] { ("settings", SettingsPopup), ("dxf", DxfPopup) })
+        DxfPopup.IsOpen = true;
+        await Save((Control)DxfPopup.Child!, "card-dxf");
+        DxfPopup.IsOpen = false;
+        foreach (var page in Enum.GetValues<SettingsPage>())
         {
-            popup.IsOpen = true;
-            await Save((Control)popup.Child!, "card-" + name);
-            if (popup.Child is Decorator { Child: ScrollViewer scroll } && scroll.Extent.Height > scroll.Viewport.Height)
-            {
-                scroll.ScrollToEnd();
-                await Save((Control)popup.Child, "card-" + name + "-end");
-            }
-            popup.IsOpen = false;
+            if (page == SettingsPage.Editor && !SettingsCard.HasEditor)
+                continue;
+            OpenSettings(page);
+            await Save(SettingsCard, "settings-" + page.ToString().ToLowerInvariant());
         }
+        _settingsWindow!.Close();
         await TrySetup(folder);
         await TryToolCard(Save);
         await TryMachines(Save);
@@ -100,13 +100,11 @@ public partial class ViewerControl
         _update = new Release("", new Version(9, 9, 9), "", DateTimeOffset.Now, "", []);
         Fail("The folder of CutSight cannot be written without administrator rights. Download the version from its page and copy it there.");
         ShowUpdate();
-        UpdateProgress.IsVisible = true;
-        UpdateProgress.Value = 0.5;
-        SettingsPopup.IsOpen = true;
-        await Save((Control)SettingsPopup.Child!, "card-settings-update");
-        SettingsScroll.ScrollToEnd();
-        await Save((Control)SettingsPopup.Child!, "card-settings-update-end");
-        SettingsPopup.IsOpen = false;
+        SettingsCard.UpdateProgress.IsVisible = true;
+        SettingsCard.UpdateProgress.Value = 0.5;
+        OpenSettings(SettingsPage.Updates);
+        await Save(SettingsCard, "settings-updates-failed");
+        _settingsWindow!.Close();
         if (_toolpath.IsWireEdm)
         {
             WireToggle.IsChecked = true;
@@ -657,20 +655,12 @@ public partial class ViewerControl
         if (lathe)
         {
             await TryLatheTool(folder, copy, Read);
-            OpenShop(ShopPage.Setup);
-            await Task.Delay(300);
-            (SetupCard.WorkX55.Text, SetupCard.WorkZ55.Text) = ("3", "-150");
-            SetupCard.Apply_Click(this, new RoutedEventArgs());
-            await Read();
+            await GiveZero(new Core.Geometry.Vec3(1.5, 0, -150));
             if (_toolpath.Settings?.WorkOffsets.GetValueOrDefault(55) is not { X: 1.5, Z: -150 })
                 throw new InvalidOperationException("the work offset of a lathe is not in the program");
             return;
         }
-        OpenShop(ShopPage.Setup);
-        await Task.Delay(300);
-        SetupCard.WorkX55.Text = "150";
-        SetupCard.Apply_Click(this, new RoutedEventArgs());
-        await Read();
+        await GiveZero(new Core.Geometry.Vec3(150, 0, 0));
         if (!wire)
         {
             OpenSetup(SetupStep.Fixture);
@@ -696,6 +686,15 @@ public partial class ViewerControl
                 throw new InvalidOperationException($"{setting} is not in the program");
         }
         await File.WriteAllBytesAsync(Path.Combine(folder, "viewer-comments.png"), Png(PictureOf(this)));
+
+        async Task GiveZero(Core.Geometry.Vec3 at)
+        {
+            OpenSetup(SetupStep.Zero);
+            _setup.Offsets[55] = at;
+            _setup.Refresh();
+            ApplySetupPage();
+            await Read();
+        }
 
         async Task Read()
         {

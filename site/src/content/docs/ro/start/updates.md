@@ -5,7 +5,7 @@ description: Cum găsește CutSight o versiune mai nouă și o pune la loc, și 
 
 **De la versiunea 0.4, CutSight se actualizează singur**, cu tot cu pluginul din Notepad++. Un punct pe rotița dințată spune că există o versiune mai nouă.
 
-1. Deschide **Setări** (rotița dințată de pe bară) și caută **Actualizări**.
+1. Deschide **Setări** (rotița dințată de pe bară) și pagina ei **Actualizări**.
 2. Apasă **Actualizează și repornește**. Versiunea nouă se descarcă, se verifică și ia locul celei vechi. La versiunile de după 0.10, se instalează doar dacă este [semnată de proiectul CutSight](https://github.com/movidiu64/CutSight/blob/main/docs/signed-updates.md) (în engleză).
 3. Repornește Notepad++ când îți convine: de atunci folosește pluginul nou.
 
@@ -21,7 +21,7 @@ O versiune mai veche de 0.4 se înlocuiește de mână, ca la [prima instalare](
 
 ## Când ceva nu merge
 
-**Setări → Jurnal → Deschide folderul** arată `cutsight.log`: erori, porniri și actualizări, placa video, memoria și cât durează imaginile simulării. Rămâne pe calculatorul tău, ocupă cel mult 1 MB și nu conține nimic din programele tale, nici măcar numele lor. Atașează-l când [raportezi o problemă](https://github.com/movidiu64/CutSight/issues).
+**Setări → Jurnal și despre → Deschide folderul** arată `cutsight.log`: erori, porniri și actualizări, placa video, memoria și cât durează imaginile simulării. Rămâne pe calculatorul tău, ocupă cel mult 1 MB și nu conține nimic din programele tale, nici măcar numele lor. Atașează-l când [raportezi o problemă](https://github.com/movidiu64/CutSight/issues).
 
 Dacă CutSight spune că o versiune **nu este semnată** sau că semnătura nu este bună, nu s-a instalat nimic și versiunea ta merge ca înainte. La o versiune de test, așteapt-o pe următoarea. La una finală, te rog [spune-ne](https://github.com/movidiu64/CutSight/issues).
 

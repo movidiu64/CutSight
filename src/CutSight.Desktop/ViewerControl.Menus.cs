@@ -15,17 +15,15 @@ public partial class ViewerControl
         }
         _compareMenu.OverlayDismissEventPassThrough = true;
         BarMenu.CloseByButton(CompareButton, () => _compareMenu.IsOpen);
-        SettingsPopup.OverlayDismissEventPassThrough = true;
-        BarMenu.CloseByButton(SettingsButton, () => SettingsPopup.IsOpen);
         DxfPopup.OverlayDismissEventPassThrough = true;
         BarMenu.CloseByButton(FileMenuButton, () => DxfPopup.IsOpen);
     }
 
     private bool CloseCard()
     {
-        if (!SettingsPopup.IsOpen && !DxfPopup.IsOpen)
+        if (!DxfPopup.IsOpen)
             return false;
-        SettingsPopup.IsOpen = DxfPopup.IsOpen = false;
+        DxfPopup.IsOpen = false;
         return true;
     }
 }

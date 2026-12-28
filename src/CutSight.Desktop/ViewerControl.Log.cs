@@ -95,7 +95,7 @@ public partial class ViewerControl
         _busy = busy;
     }
 
-    private void OpenLog_Click(object sender, RoutedEventArgs e)
+    private void OpenLog_Click(object? sender, RoutedEventArgs e)
     {
         try
         {
@@ -103,11 +103,11 @@ public partial class ViewerControl
             Log.Write("The folder of the log is opened");
             Log.Flush();
             Process.Start(new ProcessStartInfo(Log.Folder) { UseShellExecute = true })?.Dispose();
-            LogText.IsVisible = false;
+            SettingsCard.LogText.IsVisible = false;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.ComponentModel.Win32Exception)
         {
-            (LogText.Text, LogText.IsVisible) = (Log.Folder, true); // to go there by hand
+            (SettingsCard.LogText.Text, SettingsCard.LogText.IsVisible) = (Log.Folder, true); // to go there by hand
         }
     }
 }

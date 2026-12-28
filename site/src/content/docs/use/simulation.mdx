@@ -28,7 +28,7 @@ By itself, CutSight takes the blank written in the program (BLK FORM, G30 / G31,
 - When the stock gets another size, the jaws and clamps go with its sides, also those that a CAM program wrote.
 - Jaws that you did not set come from the [folder of the CAM program](#from-cam-without-setting-anything): **From CAM** is chosen then. **Without** takes them out of this program, **From CAM** brings them back.
 - **Checked at once** says what runs into what, with the line, and what stays on the top, below or beside. Where there is a sure way out, a button takes it, such as **Move it to where it is free**.
-- **Quality**: how fine the stock is cut. *Automatic* takes it from the thinnest tool.
+- How fine the stock is cut is in **Settings → View and mouse → Precision of the stock**. *Automatic* takes it from the thinnest tool.
 - **Apply** writes it [in the program](../../reference/settings-in-comments/), as a comment on top: `(CUTSIGHT STOCK X0 Y0 Z-20 X100 Y80 Z0)`. From then on you only change a number there. The tools and the machine do the same, and **Setup → Template** saves the setup on the screen for other programs, as comments or only by its name: `(CUTSIGHT TEMPLATE Vise 150)`. When your CAM writes that line, its programs open with the machine and the fixture already set.
 
 ## From CAM, without setting anything
@@ -64,7 +64,7 @@ Where something hits is **red**: the stretch of the path, also inside a clamp or
 
 A machine also says how it runs a **G0 with more than one axis**: in a straight line, or each axis at its own speed. In the second case the tool first goes at an angle and then along the axis that is left, so it can meet a clamp that the straight line passes by. On Haas this is Setting 335, on Fanuc parameter 1401 (LRP). As long as it is not set, CutSight draws a straight line, checks both ways and tells you when only the other one hits something. The rapid of X / Y and of Z gives the corners; acceleration is left out.
 
-A travel can be a length, such as `762`, or the two limits on the machine, such as `-762..0`. By length, CutSight only sees whether the program is too large. With the limits, and with G54 in **Machine setup**, it also sees whether X and Y stay inside them where the part is clamped. How deep Z can go depends on the length of the tool, so Z is checked by its length only.
+A travel can be a length, such as `762`, or the two limits on the machine, such as `-762..0`. By length, CutSight only sees whether the program is too large. With the limits, and with G54 in **Setup → Zero points**, it also sees whether X and Y stay inside them where the part is clamped. How deep Z can go depends on the length of the tool, so Z is checked by its length only.
 
 Of a lathe X is the way of its slide, half of what the diameter changes, and each tool of the turret is measured by itself. The largest diameter is checked too, and with G96 the spindle is taken no faster than the machine turns.
 

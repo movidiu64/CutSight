@@ -10,7 +10,7 @@ independent programs agree; the others stay ❔.
 |---|---|---|---|
 | G00–G03, G90 / G91, G20 / G21 | Rapid, linear, arcs with I / J from the start point; absolute / incremental; inch / millimetre | Simulated | ✅ |
 | G92 X Y I J | The start point, and the part's planes: I the distance from the program plane to the auxiliary plane, the other face of the part (positive: above it), J the height of the program plane | Stock and planes from the first G92 with I; other planes later in the program get a warning | ✅ |
-| G40 / G41 / G42, D | Offset off / left / right, by the register D; 0 without a D | A register the program does not set: half the wire diameter plus the gap from Machine setup; the wire is Ø0.25 unless a comment of its own such as (D0.30) or Machine setup says otherwise. Each D is a pass in the operations list | ✅ |
+| G40 / G41 / G42, D | Offset off / left / right, by the register D; 0 without a D | A register the program does not set: half the wire diameter plus the gap from Tools; the wire is Ø0.25 unless a comment of its own such as (D0.30) or Tools says otherwise. Each D is a pass in the operations list | ✅ |
 | G10 P R | Offset register P gets the value R | Simulated | ❔ |
 | S | Cutting condition of the pass | Accepted | ✅ |
 | G50 / G51 / G52, T | Taper off / to the left / to the right seen in the direction of travel; T the angle in degrees, 0 brings the wire upright | Simulated; the size is held on the program plane | ❔ |

@@ -91,26 +91,25 @@ public partial class ViewerControl
     {
         bool none = errors + warnings == 0;
         string colour = errors > 0 ? PageParts.Red : PageParts.Amber;
-        PillGlyph.Text = errors > 0 ? "\uE783" : none ? "\uE946" : "\uE7BA";
-        PillText.Content = (Control?)PageParts.Badges(errors, warnings) ?? new TextBlock { Text = T("Messages"), Theme = Found<ControlTheme>("BarCaption") };
+        // The counts stand in the place of the picture, so that the button keeps its name.
+        PillBadges.Content = PageParts.Badges(errors, warnings);
+        (PillGlyph.IsVisible, PillBadges.IsVisible) = (none, !none);
         foreach (string key in new[] { "BarChecked", "BarCheckedBorder" })
             InfoToggle.Resources.Remove(key);
         if (none)
         {
-            PillGlyph.ClearValue(TextBlock.ForegroundProperty);
             InfoToggle.ClearValue(BackgroundProperty);
             InfoToggle.ClearValue(BorderBrushProperty);
         }
         else
         {
             var brush = PageParts.Brush(colour);
-            PillGlyph.Foreground = brush;
             InfoToggle.Resources["BarChecked"] = PageParts.Brush(errors > 0 ? "#66E5484D" : "#4DFFB020");
             InfoToggle.Resources["BarCheckedBorder"] = brush;
             InfoToggle.Background = PageParts.Brush(errors > 0 ? "#38E5484D" : "#24FFB020");
             InfoToggle.BorderBrush = PageParts.Brush(errors > 0 ? "#99FF6B6B" : "#80FFC04D");
         }
-        MessagesBadges.Content = PageParts.Badges(errors, warnings);
+        MessagesBadges.Content = PageParts.Badges(errors, warnings, small: true);
     }
 
     /// <summary>Each operation shows the errors and warnings of its own lines.</summary>

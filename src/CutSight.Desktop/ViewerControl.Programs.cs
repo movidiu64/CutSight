@@ -18,10 +18,9 @@ public partial class ViewerControl
 
     private void SetUpPrograms()
     {
-        RecentItem.IsVisible = OpenLastPart.IsVisible = _own is not null;
+        RecentItem.IsVisible = _own is not null;
         if (_own is null)
             return;
-        OpenLastCheck.IsChecked = _settings.OpenLastPrograms;
         _own.TabsChanged += () =>
         {
             _historyTimer.Stop();
@@ -33,12 +32,6 @@ public partial class ViewerControl
         FillRecent();
         BarMenu.CloseByButton(FileMenuButton, () => _recentMenu.IsOpen);
         ((MenuFlyout)FileMenuButton.Flyout!).Opening += (_, _) => ShowRecentItem();
-    }
-
-    private void OpenLast_Click(object sender, RoutedEventArgs e)
-    {
-        _settings.OpenLastPrograms = OpenLastCheck.IsChecked == true;
-        SaveSettings();
     }
 
     // ---------------------------------------------------------------- recent ones

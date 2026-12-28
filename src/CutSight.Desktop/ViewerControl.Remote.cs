@@ -56,22 +56,16 @@ public partial class ViewerControl
             await remote.DisposeAsync();
     }
 
-    private async void AllowTools_Click(object sender, RoutedEventArgs e)
+    private async void AllowTools_Click(object? sender, RoutedEventArgs e)
     {
-        _settings.AllowTools = AllowToolsCheck.IsChecked == true;
+        _settings.AllowTools = SettingsCard.AllowToolsCheck.IsChecked == true;
         SaveSettings();
-        AllowToolEditsCheck.IsEnabled = CopyToolsButton.IsEnabled = _settings.AllowTools;
+        ShowSettings();
         await UpdateRemote();
     }
 
-    private void AllowToolEdits_Click(object sender, RoutedEventArgs e)
-    {
-        _settings.AllowToolEdits = AllowToolEditsCheck.IsChecked == true;
-        SaveSettings();
-    }
-
     /// <summary>The entry that programs such as Claude Desktop have in their list of MCP servers.</summary>
-    private async void CopyTools_Click(object sender, RoutedEventArgs e)
+    private async void CopyTools_Click(object? sender, RoutedEventArgs e)
     {
         var entry = new JsonObject
         {
@@ -80,10 +74,10 @@ public partial class ViewerControl
                 ["cutsight"] = new JsonObject { ["command"] = Program.Own, ["args"] = new JsonArray(Program.ToolsArgument) },
             },
         };
-        CopyToolsText.Text = await Dialogs.Copy(this, entry.ToJsonString(Readable))
+        SettingsCard.CopyToolsText.Text = await Dialogs.Copy(this, entry.ToJsonString(Readable))
             ? T("Copied. Paste it in the MCP settings of the AI program, then start that program again.")
             : T("The clipboard is in use by another program. Try again.");
-        CopyToolsText.IsVisible = true;
+        SettingsCard.CopyToolsText.IsVisible = true;
     }
 
     private async Task<RemoteAnswer> RunTool(RemoteRequest request)

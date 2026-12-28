@@ -10,7 +10,7 @@ A simulation without errors does not prove that a program is safe. Check it at t
 - **The machine itself is not simulated**: no axes, travel limits, tool changer or table. The view is in the coordinates of the program.
 - **Not checked for a crash**: the housing of the spindle above its nose, the table itself (but for a table C whose size you give in `AXES`), the other tools of a turret, and the two heads of a wire machine. Their sizes are not known. The nose of the spindle is taken as wide as is usual for the taper.
 - **Tool lengths (H) are not used.** The path is shown at the programmed tip of the tool, so a wrong H is not seen.
-- **Offsets kept in the machine are not known.** Work offsets can be given in **Machine setup** or in the program; only the differences between them matter.
+- **Offsets kept in the machine are not known.** Work offsets can be given in **Setup → Zero points** or in the program; only the differences between them matter.
 - **Times have no acceleration** and no tool changes that take the machine's own time.
 - **[Five axes](../../use/simulation/#five-axes)** are A or B with C, on Fanuc, Haas and Heidenhain mills. Compensation in space is left out, and so are U, V and W. On lathes, a second turret is left out.
 - **Comparing, and stock from a model,** see a milled part from above only, also when a rotary table has turned it. A turned part is compared all over, but for its threads.

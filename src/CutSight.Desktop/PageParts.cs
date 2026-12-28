@@ -39,7 +39,8 @@ internal static class PageParts
     public const string Red = "#FF6B6B", Amber = "#FFC04D";
 
     /// <summary>How many errors (red) and warnings (amber) there are, to be seen at once; null when there are none.</summary>
-    public static Panel? Badges(int errors, int warnings)
+    /// <param name="small">Only the counts, for the narrow row of tabs: their colours say what they are.</param>
+    public static Panel? Badges(int errors, int warnings, bool small = false)
     {
         if (errors + warnings == 0)
             return null;
@@ -50,10 +51,10 @@ internal static class PageParts
             row.Children.Add(Badge("⚠", warnings, Amber, Brush("#1B1405")));
         return row;
 
-        static Border Badge(string sign, int count, string fill, IBrush ink) => new()
+        Border Badge(string sign, int count, string fill, IBrush ink) => new()
         {
-            Background = Brush(fill), CornerRadius = new CornerRadius(7), Padding = new Thickness(6, 0, 6, 1), Margin = new Thickness(1, 1, 1, 0),
-            Child = new TextBlock { Text = $"{sign} {count}", FontSize = 10.5, FontWeight = FontWeight.Bold, Foreground = ink },
+            Background = Brush(fill), CornerRadius = new CornerRadius(7), Padding = small ? new Thickness(4, 0, 4, 1) : new Thickness(6, 0, 6, 1), Margin = new Thickness(1, 1, 1, 0),
+            Child = new TextBlock { Text = small ? count > 99 ? "99+" : $"{count}" : $"{sign} {count}", FontSize = 10.5, FontWeight = FontWeight.Bold, Foreground = ink },
         };
     }
 
@@ -73,7 +74,12 @@ internal static class PageParts
 
     public static ToggleButton Tile(string picture, string text, bool on, Action chosen, string? tip = null)
     {
-        var name = new TextBlock { Text = text, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 4, 0, 0), TextTrimming = TextTrimming.CharacterEllipsis };
+        // A name that is too long for its tile takes a second line.
+        var name = new TextBlock
+        {
+            Text = text, HorizontalAlignment = HorizontalAlignment.Center, TextAlignment = TextAlignment.Center, Margin = new Thickness(0, 4, 0, 0),
+            TextWrapping = TextWrapping.WrapWithOverflow, MaxLines = 2, TextTrimming = TextTrimming.CharacterEllipsis,
+        };
         return Toggle("Tile", new StackPanel { Children = { Picture(picture), name } }, on, chosen, tip, text);
     }
 

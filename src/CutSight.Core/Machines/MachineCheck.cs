@@ -102,7 +102,7 @@ public static class MachineCheck
                 $"Compared with {machine.Name} by size only: where the zero of the program and the tips of the tools are on the machine is not known.", DiagnosticKind.Assumption));
         else if (axes.Count > 0 && !atItsPlace)
             messages.Add(new Diagnostic(toolpath.Moves[0].Line, DiagnosticSeverity.Info,
-                $"Compared with {machine.Name} by size only: where the zero of the program is on the machine is not known. For its limits too, write the travels as limits (-762..0) in Machines and G54 in Machine setup.",
+                $"Compared with {machine.Name} by size only: where the zero of the program is on the machine is not known. For its limits too, write the travels as limits (-762..0) in Machines and G54 in Setup → Zero points.",
                 DiagnosticKind.Assumption));
         messages = speeds;
         if (!machine.Wire)

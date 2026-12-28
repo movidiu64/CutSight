@@ -41,7 +41,7 @@ The folder that a CAM program wrote beside the program ([cam-folder.md](cam-fold
 
 - Units inside CutSight are millimetres and mm/min; inch programs are converted while reading.
 - Source lines are zero-based everywhere (like Scintilla) and shown one-based.
-- Coordinates are those of G54: the other work offsets (G55…, G54.1 P) are drawn where the offset table (Machine setup, or G10 L2 / L20 in the program) puts them against G54. Machine coordinates are not known.
+- Coordinates are those of G54: the other work offsets (G55…, G54.1 P) are drawn where the offset table (Setup → Zero points, or G10 L2 / L20 in the program) puts them against G54. Machine coordinates are not known.
 - Arc direction follows ISO 6983 / Fanuc in all planes: in plane coordinates (u, v) with u × v = w (G17: X,Y; G18: Z,X; G19: Y,Z) G3 is counter-clockwise seen from +w.
 - The renderer subtracts the toolpath centre before converting to float, so large machine coordinates keep their precision.
 - OpenTK matrices are row-major (row vectors, `p * View * Projection`) and are uploaded untransposed, so the shader computes `uMvp * vec4(p, 1)`.

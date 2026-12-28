@@ -103,7 +103,7 @@ public partial class MachineCard : UserControl
         DiameterField.IsVisible = lathe;
         RapidLabel.Text = lathe ? T("Rapid X (m/min)") : T("Rapid X / Y (m/min)");
         TravelText.Text = lathe ? T("The way of the slides. That of X is half of what the diameter changes.")
-            : T("The length, e.g. 762, or its limits on the machine, e.g. -762..0. With the limits and G54 in Machine setup, X and Y are checked at their place too.");
+            : T("The length, e.g. 762, or its limits on the machine, e.g. -762..0. With the limits and G54 in Setup → Zero points, X and Y are checked at their place too.");
         RapidList.ItemsSource ??= new RapidItem[]
         {
             new(null, T("As its control does; not known: checked both ways")),

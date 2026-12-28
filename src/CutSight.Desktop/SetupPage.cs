@@ -43,7 +43,7 @@ internal sealed record SetupContext(Toolpath Path, Func<bool, StockBox?> Automat
 /// </summary>
 internal sealed class SetupPage : UserControl
 {
-    private readonly StackPanel _body = new(), _notes = new(), _view = new(), _code = new();
+    private readonly StackPanel _body = new(), _notes = new(), _code = new();
     private readonly ContentControl _steps = new() { Focusable = false };
     private readonly TextBlock _error = PageParts.Text("", 11.5);
     private readonly TextBlock _why = PageParts.Text("", 11);
@@ -62,7 +62,6 @@ internal sealed class SetupPage : UserControl
 
     public SetupPage()
     {
-        Quality.Margin = new Thickness(0);
         WriteCheck.Content = PageParts.Text(T("Write it in the program"));
         ToolTip.SetShowOnDisabled(WriteCheck, true);
         _error.Foreground = PageParts.Brush("#FF6B6B");
@@ -83,7 +82,6 @@ internal sealed class SetupPage : UserControl
         DockPanel.SetDock(foot, Dock.Bottom);
         _steps.Margin = new Thickness(12, 2, 12, 0);
         DockPanel.SetDock(_steps, Dock.Top);
-        Opacity.ValueChanged += (_, _) => OpacityText.Text = FormattableString.Invariant($"{Opacity.Value:0} %");
         Templates.Closed += () => Cancelled?.Invoke();
         _draft = new DockPanel
         {
@@ -93,7 +91,7 @@ internal sealed class SetupPage : UserControl
                 new ScrollViewer
                 {
                     VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
-                    Content = new StackPanel { Margin = new Thickness(12, 0, 12, 0), Children = { _why, _body, _error, _notes, _code, _view } },
+                    Content = new StackPanel { Margin = new Thickness(12, 0, 12, 0), Children = { _why, _body, _error, _notes, _code } },
                 },
             },
         };
@@ -109,10 +107,7 @@ internal sealed class SetupPage : UserControl
 
     private readonly DockPanel _draft;
 
-    // The settings of the view and of Apply live as long as the page; the rest is made anew for each form of it.
-    public ComboBox Quality { get; } = new() { FontSize = 12 };
-    public new Slider Opacity { get; } = new() { Minimum = 10, Maximum = 100, SmallChange = 5, LargeChange = 10, TickFrequency = 5, IsSnapToTickEnabled = true, Value = 100, VerticalAlignment = VerticalAlignment.Center };
-    public TextBlock OpacityText { get; } = new() { Width = 40, TextAlignment = TextAlignment.Right, VerticalAlignment = VerticalAlignment.Center, Text = "100 %" };
+    // The setting of Apply lives as long as the page; the rest is made anew for each form of it.
     public CheckBox WriteCheck { get; } = new() { Margin = new Thickness(0, 8, 0, 0) };
     private string WriteTip { get; set; } = "";
     private Button CancelButton { get; }
@@ -309,7 +304,6 @@ internal sealed class SetupPage : UserControl
             case SetupStep.Fixture: BuildFixture(); break;
             default: BuildZero(); break;
         }
-        BuildView();
         Refresh();
     }
 
@@ -479,7 +473,7 @@ internal sealed class SetupPage : UserControl
             PageParts.Tile("PartRound", T("Round"), source == StockSource.Round, () => Source(StockSource.Round), T("A round bar, standing along Z or lying along X as a rotary table holds it")),
         };
         if (_context.HasStl || source == StockSource.Mesh)
-            tiles.Add(PageParts.Tile("PartMesh", T("From a model"), source == StockSource.Mesh, () => Source(StockSource.Mesh), T("A casting, or the part from the operation before; in program coordinates. Its top, seen from above, is the material.")));
+            tiles.Add(PageParts.Tile("PartMesh", T("3D model"), source == StockSource.Mesh, () => Source(StockSource.Mesh), T("A casting, or the part from the operation before; in program coordinates. Its top, seen from above, is the material.")));
         Add(PageParts.Tiles([.. tiles]));
 
         if (source == StockSource.Automatic)
@@ -718,7 +712,7 @@ internal sealed class SetupPage : UserControl
         if (cam is not null) // a model has no place in the program, and what CAM wrote would win over it
             tiles.Insert(0, PageParts.Tile("PartCam", T("From CAM"), draft.FromCam, () => Clear(Draft!.HeldByCam()), T($"The fixtures from {cam}, which CAM wrote beside the program")));
         else
-            tiles.Add(PageParts.Tile("PartMesh", T("From a model"), stl, () =>
+            tiles.Add(PageParts.Tile("PartMesh", T("3D model"), stl, () =>
             {
                 if (!stl)
                 {
@@ -1029,7 +1023,7 @@ internal sealed class SetupPage : UserControl
             }
         }
         Add(table);
-        Add(PageParts.Tip(T("As on the machine, in machine coordinates. In the view every zero stands at its place, with the stock on it.")));
+        Add(PageParts.Tip(T("As on the machine, in machine coordinates. In the view every zero stands at its place, with the stock on it. A G10 L2 in the program wins over what is set here.")));
         if (Offsets.Count > 0)
             Add(PageParts.Link(T("Clear them"), () =>
             {
@@ -1065,26 +1059,5 @@ internal sealed class SetupPage : UserControl
             }
         }
         return notes;
-    }
-
-    // ---------------------------------------------------------------- how it is shown
-
-    private void BuildView()
-    {
-        foreach (var kept in new Control[] { Quality, Opacity, OpacityText })
-            (kept.Parent as Panel)?.Children.Remove(kept);
-        _view.Children.Clear();
-        if (Step != SetupStep.Stock)
-            return;
-        _view.Children.Add(PageParts.Head(T("In the view")));
-        DockPanel.SetDock(OpacityText, Dock.Right);
-        var name = PageParts.Text(T("Opacity"));
-        (name.Width, name.VerticalAlignment) = (84, VerticalAlignment.Center);
-        _view.Children.Add(new DockPanel { Children = { name, OpacityText, Opacity }, [ToolTip.TipProperty] = T("Lower it to see the path and the tool inside the stock. Applies at once.") });
-        if (Lathe)
-            return;
-        var quality = PageParts.Text(T("Quality"));
-        (quality.Width, quality.VerticalAlignment) = (84, VerticalAlignment.Center);
-        _view.Children.Add(new DockPanel { Margin = new Thickness(0, 6, 0, 4), Children = { quality, Quality }, [ToolTip.TipProperty] = T("How fine the stock is cut: the size of its cells. Automatic takes it from the thinnest tool or the wire. Finer shows small details better but takes more memory and time.") });
     }
 }

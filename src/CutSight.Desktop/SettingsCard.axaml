@@ -1,0 +1,214 @@
+<UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:l="using:CutSight.Desktop"
+             xmlns:local="using:CutSight.Desktop" x:Class="CutSight.Desktop.SettingsCard" Foreground="{l:Ink #F2F2F2}" Background="{l:Ink #20252E}" FontSize="13">
+    <UserControl.Resources>
+        <ResourceDictionary>
+            <!-- What a setting does, under it. -->
+            <ControlTheme x:Key="Says" TargetType="TextBlock">
+                <Setter Property="FontSize" Value="11.5" />
+                <Setter Property="Opacity" Value="0.7" />
+                <Setter Property="TextWrapping" Value="Wrap" />
+                <Setter Property="Margin" Value="0,5,0,0" />
+            </ControlTheme>
+            <ControlTheme x:Key="Head" TargetType="HeaderedContentControl" BasedOn="{StaticResource SectionHead}">
+                <Setter Property="Margin" Value="0,2,0,8" />
+            </ControlTheme>
+            <ControlTheme x:Key="PageName" TargetType="local:SettingsPageName">
+                <Setter Property="Template">
+                    <ControlTemplate TargetType="local:SettingsPageName">
+                        <StackPanel Orientation="Horizontal">
+                            <Path Width="16" Height="16" Margin="0,0,10,0" VerticalAlignment="Center" Data="{TemplateBinding local:BarMenu.Icon}"
+                                  Stroke="{l:Ink #C9D4E2}" StrokeThickness="1.2" StrokeJoin="Round" StrokeLineCap="Round" />
+                            <TextBlock Text="{TemplateBinding Text}" VerticalAlignment="Center" />
+                        </StackPanel>
+                    </ControlTemplate>
+                </Setter>
+            </ControlTheme>
+        </ResourceDictionary>
+    </UserControl.Resources>
+    <DockPanel Margin="18,16,18,14">
+        <Border DockPanel.Dock="Bottom" BorderBrush="{l:Ink #26FFFFFF}" BorderThickness="0,1,0,0" Margin="0,14,0,0" Padding="0,12,0,0">
+            <Button x:Name="CloseButton" Content="{l:T 'Close'}" Classes="accent" HorizontalAlignment="Right" Padding="20,4" />
+        </Border>
+        <Border DockPanel.Dock="Left" Width="200" Margin="0,0,20,0" BorderBrush="{l:Ink #26FFFFFF}" BorderThickness="1" CornerRadius="6" ClipToBounds="True">
+            <ListBox x:Name="Pages" SelectionMode="AlwaysSelected" Background="Transparent" BorderThickness="0" Margin="0,6"
+                     ScrollViewer.HorizontalScrollBarVisibility="Disabled" AutomationProperties.Name="{l:T 'Settings'}">
+                <ListBox.ItemsPanel>
+                    <ItemsPanelTemplate>
+                        <StackPanel />
+                    </ItemsPanelTemplate>
+                </ListBox.ItemsPanel>
+                <ListBox.Styles>
+                    <Style Selector="ListBoxItem">
+                        <Setter Property="Padding" Value="13,8" />
+                        <Setter Property="MinHeight" Value="0" />
+                    </Style>
+                </ListBox.Styles>
+                <ListBoxItem x:Name="GeneralItem" AutomationProperties.Name="{l:T 'General'}">
+                    <local:SettingsPageName Theme="{StaticResource PageName}" local:BarMenu.Icon="{StaticResource IconGear}" Text="{l:T 'General'}" />
+                </ListBoxItem>
+                <ListBoxItem x:Name="ViewItem" AutomationProperties.Name="{l:T 'View and mouse'}">
+                    <local:SettingsPageName Theme="{StaticResource PageName}" local:BarMenu.Icon="{StaticResource IconMouse}" Text="{l:T 'View and mouse'}" />
+                </ListBoxItem>
+                <!-- Only in the window that has the editor of CutSight. -->
+                <ListBoxItem x:Name="EditorItem" AutomationProperties.Name="{l:T 'Editor'}">
+                    <local:SettingsPageName Theme="{StaticResource PageName}" local:BarMenu.Icon="{StaticResource IconCode}" Text="{l:T 'Editor'}" />
+                </ListBoxItem>
+                <ListBoxItem x:Name="UpdatesItem" AutomationProperties.Name="{l:T 'Updates'}">
+                    <local:SettingsPageName Theme="{StaticResource PageName}" local:BarMenu.Icon="{StaticResource IconDownload}" Text="{l:T 'Updates'}" />
+                </ListBoxItem>
+                <ListBoxItem x:Name="AiItem" AutomationProperties.Name="{l:T 'AI programs'}">
+                    <local:SettingsPageName Theme="{StaticResource PageName}" local:BarMenu.Icon="{StaticResource IconSpark}" Text="{l:T 'AI programs'}" />
+                </ListBoxItem>
+                <ListBoxItem x:Name="AboutItem" AutomationProperties.Name="{l:T 'Log and about'}">
+                    <local:SettingsPageName Theme="{StaticResource PageName}" local:BarMenu.Icon="{StaticResource IconProgram}" Text="{l:T 'Log and about'}" />
+                </ListBoxItem>
+            </ListBox>
+        </Border>
+        <ScrollViewer x:Name="PageScroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+            <Panel Margin="0,0,14,0">
+                <StackPanel x:Name="GeneralPage" Spacing="16">
+                    <StackPanel>
+                        <HeaderedContentControl Theme="{StaticResource Head}" Header="{l:T 'Language'}" />
+                        <!-- The languages, by their own names. -->
+                        <Border Theme="{StaticResource SegmentFrame}">
+                            <StackPanel x:Name="LanguageChoices" Orientation="Horizontal" />
+                        </Border>
+                        <TextBlock x:Name="LanguageText" Theme="{StaticResource Says}"
+                                   Text="{l:T 'Also the messages in Notepad++ and the setup sheet. Automatic: the language of the system.'}" />
+                    </StackPanel>
+                    <StackPanel>
+                        <HeaderedContentControl Theme="{StaticResource Head}" Header="{l:T 'Colours'}" />
+                        <Border Theme="{StaticResource SegmentFrame}">
+                            <StackPanel Orientation="Horizontal">
+                                <RadioButton x:Name="DarkTheme" Theme="{StaticResource Segment}" GroupName="theme" Content="{l:T 'Dark'}" />
+                                <RadioButton x:Name="WhiteTheme" Theme="{StaticResource Segment}" GroupName="theme" Content="{l:T 'White'}" />
+                            </StackPanel>
+                        </Border>
+                        <TextBlock Theme="{StaticResource Says}" Text="{l:T 'The whole window, with the text and the 3D view.'}" />
+                    </StackPanel>
+                    <StackPanel>
+                        <HeaderedContentControl Theme="{StaticResource Head}" Header="{l:T 'Size of the texts and buttons'}" />
+                        <Border Theme="{StaticResource SegmentFrame}">
+                            <StackPanel x:Name="ScaleChoices" Orientation="Horizontal" />
+                        </Border>
+                    </StackPanel>
+                    <StackPanel x:Name="OpenLastPart">
+                        <HeaderedContentControl Theme="{StaticResource Head}" Header="{l:T 'At the start'}" />
+                        <CheckBox x:Name="OpenLastCheck">
+                            <TextBlock Text="{l:T 'Open the programs of the last time again'}" TextWrapping="Wrap" />
+                        </CheckBox>
+                        <TextBlock Theme="{StaticResource Says}" Text="{l:T 'Only in the editor of CutSight: Notepad++ remembers its own files.'}" />
+                    </StackPanel>
+                </StackPanel>
+                <StackPanel x:Name="ViewPage" Spacing="16" IsVisible="False">
+                    <StackPanel>
+                        <HeaderedContentControl Theme="{StaticResource Head}" Header="{l:T 'Mouse'}" />
+                        <CheckBox x:Name="ReverseWheelCheck">
+                            <TextBlock Text="{l:T 'Zoom the other way with the wheel'}" TextWrapping="Wrap" />
+                        </CheckBox>
+                    </StackPanel>
+                    <StackPanel>
+                        <HeaderedContentControl Theme="{StaticResource Head}" Header="{l:T 'Simulation'}" />
+                        <Grid ColumnDefinitions="150,Auto">
+                            <TextBlock Text="{l:T 'Precision of the stock'}" TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,0,10,0" />
+                            <ComboBox x:Name="Quality" Grid.Column="1" MinWidth="230" AutomationProperties.Name="{l:T 'Precision of the stock'}" />
+                        </Grid>
+                        <TextBlock Theme="{StaticResource Says}"
+                                   Text="{l:T 'How fine the stock is cut: the size of its cells. Automatic takes it from the thinnest tool or the wire. Finer shows small details better but takes more memory and time.'}" />
+                        <TextBlock Theme="{StaticResource Says}" Text="{l:T 'For milling and wire EDM. A turned part is always exact.'}" />
+                    </StackPanel>
+                </StackPanel>
+                <StackPanel x:Name="EditorPage" Spacing="16" IsVisible="False">
+                    <StackPanel>
+                        <HeaderedContentControl Theme="{StaticResource Head}" Header="{l:T 'Text of the program'}" />
+                        <Grid ColumnDefinitions="150,Auto" Margin="0,0,0,8">
+                            <TextBlock Text="{l:T 'Size of the letters'}" TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,0,10,0" />
+                            <Border Grid.Column="1" Theme="{StaticResource SegmentFrame}">
+                                <StackPanel Orientation="Horizontal">
+                                    <RepeatButton x:Name="SmallerText" Theme="{StaticResource StepButton}" Content="−" ToolTip.Tip="{l:T 'Smaller letters (Ctrl and the wheel)'}"
+                                                  AutomationProperties.Name="{l:T 'Smaller letters (Ctrl and the wheel)'}" />
+                                    <Border Background="{l:Ink #663A8EE6}" CornerRadius="5" MinWidth="42" Padding="8,4,8,5">
+                                        <TextBlock x:Name="TextSizeText" Foreground="{l:Ink #FFFFFF}" HorizontalAlignment="Center" />
+                                    </Border>
+                                    <RepeatButton x:Name="LargerText" Theme="{StaticResource StepButton}" Content="+" ToolTip.Tip="{l:T 'Larger letters (Ctrl and the wheel)'}"
+                                                  AutomationProperties.Name="{l:T 'Larger letters (Ctrl and the wheel)'}" />
+                                </StackPanel>
+                            </Border>
+                        </Grid>
+                        <CheckBox x:Name="WrapCheck">
+                            <TextBlock Text="{l:T 'Long lines go on below'}" TextWrapping="Wrap" />
+                        </CheckBox>
+                        <CheckBox x:Name="SignsCheck">
+                            <TextBlock Text="{l:T 'Show spaces, tabs and line ends'}" TextWrapping="Wrap" />
+                        </CheckBox>
+                    </StackPanel>
+                    <StackPanel>
+                        <HeaderedContentControl Theme="{StaticResource Head}" Header="{l:T 'With the 3D view'}" />
+                        <CheckBox x:Name="FollowCheck">
+                            <TextBlock Text="{l:T 'Follow in editor'}" TextWrapping="Wrap" />
+                        </CheckBox>
+                        <TextBlock Theme="{StaticResource Says}" Text="{l:T 'The line of the tool is chosen in the text while it moves'}" />
+                    </StackPanel>
+                </StackPanel>
+                <StackPanel x:Name="UpdatesPage" Spacing="16" IsVisible="False">
+                    <StackPanel>
+                        <HeaderedContentControl Theme="{StaticResource Head}" Header="{l:T 'Which versions'}" />
+                        <Border Theme="{StaticResource SegmentFrame}">
+                            <StackPanel Orientation="Horizontal">
+                                <RadioButton x:Name="StableChannel" Theme="{StaticResource Segment}" GroupName="channel" Content="{l:T 'Finished versions'}" />
+                                <RadioButton x:Name="TestChannel" Theme="{StaticResource Segment}" GroupName="channel" Content="{l:T 'Test builds'}" />
+                            </StackPanel>
+                        </Border>
+                        <TextBlock Theme="{StaticResource Says}" Text="{l:T 'Test builds have the newest work, before it is finished.'}" />
+                    </StackPanel>
+                    <StackPanel>
+                        <HeaderedContentControl Theme="{StaticResource Head}" Header="{l:T 'Looking for them'}" />
+                        <CheckBox x:Name="FindUpdatesCheck">
+                            <TextBlock Text="{l:T 'Look for a newer version at the start'}" TextWrapping="Wrap" />
+                        </CheckBox>
+                        <TextBlock Theme="{StaticResource Says}" Text="{l:T 'Once a day at most. GitHub is asked for the list of versions; nothing about you or your programs is sent.'}" />
+                        <TextBlock x:Name="UpdateText" TextWrapping="Wrap" Margin="0,10,0,0" IsVisible="False" />
+                        <ProgressBar x:Name="UpdateProgress" Maximum="1" Margin="0,8,0,0" IsVisible="False" />
+                        <WrapPanel Margin="0,8,0,0">
+                            <Button x:Name="UpdateButton" Margin="0,0,8,6" Padding="14,4" />
+                            <Button x:Name="VersionsButton" Content="{l:T 'All versions…'}" Margin="0,0,0,6" Padding="14,4"
+                                    ToolTip.Tip="{l:T 'The page with all the versions and what changed in them'}" />
+                        </WrapPanel>
+                    </StackPanel>
+                </StackPanel>
+                <StackPanel x:Name="AiPage" IsVisible="False">
+                    <HeaderedContentControl Theme="{StaticResource Head}" Header="{l:T 'AI programs'}" />
+                    <CheckBox x:Name="AllowToolsCheck">
+                        <TextBlock Text="{l:T 'Let AI programs of this computer use CutSight'}" TextWrapping="Wrap" />
+                    </CheckBox>
+                    <TextBlock Theme="{StaticResource Says}" Margin="0,5,0,14"
+                               Text="{l:T 'Claude, for example, can then open a program, move the simulation, read the program and its messages, and take pictures of this window. What it reads goes to its AI service. CutSight itself opens nothing to the network.'}" />
+                    <!-- Notepad++ and its plugin are only on Windows. -->
+                    <StackPanel x:Name="AllowToolEditsPart" Margin="0,0,0,14">
+                        <CheckBox x:Name="AllowToolEditsCheck">
+                            <TextBlock Text="{l:T 'Let them also change the program in Notepad++'}" TextWrapping="Wrap" />
+                        </CheckBox>
+                        <TextBlock Theme="{StaticResource Says}"
+                                   Text="{l:T 'The lines change in the tab that is open, and one Undo takes a change back. The file stays as it is until you save it. Check each change before you run the program.'}" />
+                    </StackPanel>
+                    <Button x:Name="CopyToolsButton" Content="{l:T 'Copy the connection'}" HorizontalAlignment="Left" Padding="14,4"
+                            ToolTip.Tip="{l:T 'The entry for the MCP settings of the AI program'}" />
+                    <TextBlock x:Name="CopyToolsText" Theme="{StaticResource Says}" IsVisible="False" />
+                </StackPanel>
+                <StackPanel x:Name="AboutPage" Spacing="16" IsVisible="False">
+                    <StackPanel>
+                        <HeaderedContentControl Theme="{StaticResource Head}" Header="{l:T 'Log'}" />
+                        <TextBlock Theme="{StaticResource Says}" Margin="0,0,0,9"
+                                   Text="{l:T 'What CutSight did and the errors it met, to find out what went wrong. It stays on this computer, takes 1 MB at most, and holds nothing of your programs, not even their names.'}" />
+                        <Button x:Name="LogButton" Content="{l:T 'Open its folder'}" HorizontalAlignment="Left" Padding="14,4" />
+                        <TextBlock x:Name="LogText" Theme="{StaticResource Says}" IsVisible="False" />
+                    </StackPanel>
+                    <StackPanel>
+                        <HeaderedContentControl Theme="{StaticResource Head}" Header="{l:T 'About'}" />
+                        <SelectableTextBlock x:Name="VersionText" />
+                    </StackPanel>
+                </StackPanel>
+            </Panel>
+        </ScrollViewer>
+    </DockPanel>
+</UserControl>

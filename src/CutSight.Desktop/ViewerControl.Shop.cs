@@ -14,19 +14,27 @@ public partial class ViewerControl
     /// <summary>The pages to fill again before they are looked at.</summary>
     private readonly HashSet<ShopPage> _shopStale = [];
 
-    private ShopWindow? _shopWindow;
+    private CardWindow? _shopWindow;
     private (string? Path, ToolUse Use) _shopFor;
 
-    private ToolCard ToolCard => _shop.ToolCard;
+    internal ToolCard ToolCard => _shop.ToolCard;
 
     private MachineCard MachineCard => _shop.MachineCard;
 
-    private SetupCard SetupCard => _shop.SetupCard;
+    internal SetupCard SetupCard => _shop.SetupCard;
 
     private void SetUpShop()
     {
         _shop.Turned += page => OpenShop(page);
         SetupCard.Applied += ApplySetup;
+        SetupCard.WireWanted += () => OpenShop(ShopPage.Tools, tool: 0); // a wire program has one tool
+        SetupCard.ZeroWanted += () =>
+        {
+            if (!SetupCard.Edited)
+                _shopWindow?.Close(); // it lies over the viewer, where the page is; what was typed and not applied keeps it open
+            OpenSetup(SetupStep.Zero);
+            (TopLevel.GetTopLevel(this) as Window)?.Activate();
+        };
     }
 
     private void ToolsButton_Click(object sender, RoutedEventArgs e) => ShopButton(ShopPage.Tools);
@@ -58,7 +66,7 @@ public partial class ViewerControl
             foreach (var each in Enum.GetValues<ShopPage>())
                 _shopStale.Add(each);
             _shop.Say("");
-            var window = new ShopWindow(_shop, TopLevel.GetTopLevel(this), _settings.ShopPlace, InterfaceScale)
+            var window = new CardWindow(_shop, TopLevel.GetTopLevel(this), new Size(1010, 710), new Size(820, 420), _settings.ShopPlace, InterfaceScale)
             {
                 Topmost = _settings.AlwaysOnTop && TopLevel.GetTopLevel(this) is Window { Topmost: true },
             };

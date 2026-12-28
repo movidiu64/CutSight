@@ -41,7 +41,7 @@ public partial class ViewerControl
             StockCheck_Click(this, new RoutedEventArgs());
         }
         if (view.Opacity != before.Opacity)
-            _setup.Opacity.Value = view.Opacity;
+            StockOpacity.Value = view.Opacity;
         _renderer.ShowFixture = view.Fixture ?? _renderer.ShowFixture;
         (_renderer.ShowAxes, _renderer.ShowGrid) = (view.Axes, view.Grid);
         if ((view.Holder, view.SeeThrough) != (before.Holder, before.SeeThrough))

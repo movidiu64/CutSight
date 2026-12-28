@@ -17,6 +17,11 @@ public partial class ViewerControl
         ToolCard.Reset += number =>
         {
             (_editedTool, _) = (number, _shopStale.Add(ShopPage.Tools));
+            if (_toolpath.IsWireEdm)
+            {
+                ResetWire();
+                return;
+            }
             if (InFileTools(number))
             {
                 _toolTable.RemoveForFile(_path, number);
@@ -25,7 +30,7 @@ public partial class ViewerControl
             }
             if (!InToolTable(number))
             {
-                WriteSettings([], _toolpath.IsWireEdm ? SettingsComments.Wire : $"T{number}");
+                WriteSettings([], $"T{number}");
                 return;
             }
             _toolTable.Remove(number);
@@ -52,6 +57,22 @@ public partial class ViewerControl
             Reload();
         };
         ToolCard.ModelAsked += AskToolModel;
+    }
+
+    /// <summary>
+    /// The wire is no longer given: the comment loses its diameter and gap, and keeps what it says of the part and the speed. Without them
+    /// there, those of the viewer go.
+    /// </summary>
+    private void ResetWire()
+    {
+        if (_toolpath.Settings is { WireDiameter: not null } own)
+        {
+            WriteSettings([.. new[] { SettingsComments.ForWire(null, null, own.PartHeight, own.WireFeed, _toolpath.InchUnits) }.OfType<SettingText>()], SettingsComments.Wire);
+            return;
+        }
+        (_settings.WireDiameter, _settings.WireGap) = (null, 0);
+        _settings.Save();
+        Reload();
     }
 
     private async void AskToolModel()
@@ -83,11 +104,11 @@ public partial class ViewerControl
     {
         if (sender is not Button { Tag: OperationRow row })
             return;
-        if (_toolpath.IsWireEdm)
-            OpenShop(ShopPage.Setup);
-        else
-            OpenShop(ShopPage.Tools, row.Operation.Tool);
+        OpenShop(ShopPage.Tools, ToolOf(row.Operation));
     }
+
+    /// <summary>The tool of an operation as the card knows it: a wire program has one, whatever its offsets are.</summary>
+    private int ToolOf(Operation operation) => _toolpath.IsWireEdm ? 0 : operation.Tool;
 
     /// <summary>Whether a tool is the one of the tool table: the comments of the program and the folder of its CAM program win over it.</summary>
     private bool InToolTable(int number) => !_toolpath.IsWireEdm && !InFileTools(number) && _toolTable.Contains(number) && !InCam(number) && _toolpath.Settings?.Tools.ContainsKey(number) != true && !_toolpath.SaidTools.ContainsKey(number);
@@ -110,8 +131,11 @@ public partial class ViewerControl
             return
             [
                 new(0, new ToolDefinition(0, ToolShape.Wire, known ?? 0.25, Description: known is null ? "assumed" : null) { WireGap = own is null ? known is null ? 0 : _settings.WireGap : settings?.WireGap ?? 0 },
-                    own is not null ? T("From the program's CUTSIGHT comment.") : known is not null ? T("From Machine setup, for every wire program.")
-                    : T("The diameter of the wire is not known: it is worked out from the offset of the program.")),
+                    own is not null ? T("From the program's CUTSIGHT comment.") : known is not null ? T("Set in the viewer, for every wire program.")
+                    : T("The diameter of the wire is not known: it is worked out from the offset of the program."),
+                    own is not null ? CanWrite ? T("Remove the comment") : null : known is not null ? T("Work it out from the program") : null,
+                    own is not null ? T("Take the diameter and the gap of the wire out of the program's CUTSIGHT comment")
+                    : T("Forget this wire: where a program does not say its diameter, it comes from the offset")),
             ];
         }
         return

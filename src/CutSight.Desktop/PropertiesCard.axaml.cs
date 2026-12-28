@@ -43,7 +43,7 @@ public partial class PropertiesCard : UserControl
         OperationPanel.IsVisible = true;
         OperationColour.Background = row.Brush;
         OperationTitle.Text = row.Title.Replace("  ", " ");
-        ToolButton.Content = tool is { Shape: ToolShape.Wire } ? T("Machine setup") : tool is not null && OperationFacts.IsUnknown(tool) ? T("Set the tool") : T("Change the tool");
+        ToolButton.Content = tool is not null && OperationFacts.IsUnknown(tool) ? T("Set the tool") : T("Change the tool");
         ToolFacts.ItemsSource = facts.Tool.Select(f => new FactRow(f)).ToList();
         CutFacts.ItemsSource = (List<FactRow>)
         [

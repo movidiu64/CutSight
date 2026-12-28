@@ -39,6 +39,12 @@
     <StreamGeometry x:Key="IconTemplate">M5.5,1.5 L14,1.5 L14,11 L5.5,11 Z M5.5,4.5 L2.5,4.5 L2.5,14.5 L11,14.5 L11,11 M8,5 L11.5,5 M8,7.8 L11.5,7.8</StreamGeometry>
     <StreamGeometry x:Key="IconProgram">M3,1.5 L9.5,1.5 L13,5 L13,14.5 L3,14.5 Z M9.5,1.5 L9.5,5 L13,5 M5.5,8 L10.5,8 M5.5,11 L9,11</StreamGeometry>
 
+    <!-- The pages of the settings. -->
+    <StreamGeometry x:Key="IconMouse">M8,1.5 A3.8,3.8 0 0 1 11.8,5.3 L11.8,10.7 A3.8,3.8 0 0 1 4.2,10.7 L4.2,5.3 A3.8,3.8 0 0 1 8,1.5 Z M8,4 L8,6.5</StreamGeometry>
+    <StreamGeometry x:Key="IconCode">M5.5,4 L1.5,8 L5.5,12 M10.5,4 L14.5,8 L10.5,12</StreamGeometry>
+    <StreamGeometry x:Key="IconDownload">M8,1.5 L8,10 M4.5,6.8 L8,10.3 L11.5,6.8 M2,14 L14,14</StreamGeometry>
+    <StreamGeometry x:Key="IconSpark">M8,1.5 C8.5,5.5 10.5,7.5 14.5,8 C10.5,8.5 8.5,10.5 8,14.5 C7.5,10.5 5.5,8.5 1.5,8 C5.5,7.5 7.5,5.5 8,1.5 Z</StreamGeometry>
+
     <!-- For the text of the program. -->
     <StreamGeometry x:Key="IconNew">M4,1.5 L9,1.5 L12,4.5 L12,14.5 L4,14.5 Z M9,1.5 L9,4.5 L12,4.5</StreamGeometry>
     <StreamGeometry x:Key="IconSaveAll">M4.5,4.5 L11.5,4.5 L13.5,6.5 L13.5,13.5 L4.5,13.5 Z M2.5,11.5 L2.5,2.5 L11.5,2.5 M7,13.5 L7,10.5 L11,10.5 L11,13.5</StreamGeometry>
@@ -89,7 +95,7 @@
         <Setter Property="StrokeLineCap" Value="Round" />
     </ControlTheme>
 
-    <!-- Drop-down cards with settings: Stock, Machine setup, Export DXF, the tool. -->
+    <!-- The drop-down card of Export DXF. -->
     <ControlTheme x:Key="BarCard" TargetType="Border">
         <Setter Property="Background" Value="{l:Ink #20252E}" />
         <Setter Property="BorderBrush" Value="{l:Ink #3DFFFFFF}" />
@@ -236,6 +242,28 @@
         </Style>
         <Style Selector="^:checked">
             <Setter Property="Foreground" Value="{l:Ink #FFFFFF}" />
+        </Style>
+    </ControlTheme>
+
+    <!-- Smaller and larger, beside a value in the same frame. -->
+    <ControlTheme x:Key="StepButton" TargetType="RepeatButton">
+        <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="Foreground" Value="{l:Ink #F2F2F2}" />
+        <Setter Property="Template">
+            <ControlTemplate TargetType="RepeatButton">
+                <Border x:Name="Bg" CornerRadius="5" Padding="14,3,14,4" Background="Transparent" BorderBrush="Transparent" BorderThickness="1">
+                    <ContentPresenter x:Name="PART_ContentPresenter" Content="{TemplateBinding Content}" />
+                </Border>
+            </ControlTemplate>
+        </Setter>
+        <Style Selector="^:pointerover /template/ Border#Bg">
+            <Setter Property="Background" Value="{l:Ink #1AFFFFFF}" />
+        </Style>
+        <Style Selector="^:focus-visible /template/ Border#Bg">
+            <Setter Property="BorderBrush" Value="{l:Ink #8CC4FF}" />
+        </Style>
+        <Style Selector="^:disabled /template/ Border#Bg">
+            <Setter Property="Opacity" Value="0.4" />
         </Style>
     </ControlTheme>
 

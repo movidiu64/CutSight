@@ -53,11 +53,11 @@ public partial class ViewerControl
                 LeaveNotepad();
         };
         text.Use(_settings);
-        text.ThemeChosen += ChooseTheme;
         text.SettingsChanged += () =>
         {
             _saveTimer.Stop();
             _saveTimer.Start();
+            ShowSettings();
         };
         text.Wished += TakeWish;
         PutTextBesideView(text);
@@ -224,9 +224,6 @@ public partial class ViewerControl
                 break;
             case TextWish.OpenClosed:
                 OpenLastClosed();
-                break;
-            case TextWish.Edit edit:
-                OpenEdit(edit.Tool);
                 break;
             case TextWish.Run run:
                 await RunFrom(run.Line);
