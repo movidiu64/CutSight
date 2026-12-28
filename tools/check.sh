@@ -73,6 +73,23 @@ samples() {
     echo "== $s"
     dotnet run --no-cache tools/inspect.cs -- "$s" --check || return 1
   done
+  inspector # after the samples, not beside them: both build the same file
+}
+# A crash is an error of the inspector however its answer is written, and a JSON has it too.
+inspector() {
+  local program="$logs/inspector.nc" out
+  printf '%s\n' '(CUTSIGHT CONTROL fanuc)' '(CUTSIGHT STOCK X0 Y0 Z-15 X50 Y30 Z0)' '(CUTSIGHT T1 D8 FL20 SO35)' \
+    'G21 G90 G17' 'T1 M6' 'G0 X25. Y15. Z20.' 'G0 Z-2.' 'G0 Z20.' 'M30' > "$program"
+  for out in '' '--json -' '--csv -' "--json $logs/inspector.json" "--csv $logs/inspector.csv"; do
+    # shellcheck disable=SC2086 # two words
+    dotnet run --no-cache tools/inspect.cs -- "$program" --stock $out > "$logs/inspector.out" 2> /dev/null
+    [ $? = 1 ] || { echo "error: '$out' does not end with 1"; return 1; }
+    case "$out" in *json*)
+      [ "$out" = '--json -' ] && cp "$logs/inspector.out" "$logs/inspector.json"
+      python3 -c 'import json, sys; sys.exit(not any(m["severity"] == "Error" and m["line"] == 7 for m in json.load(open(sys.argv[1]))["messages"]))' "$logs/inspector.json" \
+        || { echo "error: '$out' does not have the rapid into the stock"; return 1; } ;;
+    esac
+  done
 }
 texts() {
   dotnet run --no-cache tools/texts.cs # every text that people see is translated; it reads the build of the viewer

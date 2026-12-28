@@ -5,135 +5,29 @@ using CutSight.Core.Toolpaths;
 namespace CutSight.Core.Machining;
 
 /// <summary>
-/// A tool that leans against the fixture. The fixture is seen from above, as upright lines from its lowest point to its top: one in the
-/// middle of each cell of a grid, and where it has an edge or a slope in a cell, others along that.
+/// A tool that leans against the fixture. As for an upright one the fixture is solid from its lowest point up to its top: a prism under each of
+/// its triangles. The tool on a straight piece of its way and such a prism are both convex, so whether they meet is worked out from their
+/// shapes, not looked for on a grid: how thin the tool is and how large the fixture is changes nothing.
 /// </summary>
-internal sealed class LeaningCheck
+internal sealed class LeaningCheck(StlMesh fixture, FixtureSolid solid)
 {
-    /// <summary>A ramp goes in steps no higher than this, mm, each at its lower end.</summary>
+    /// <summary>A ramp goes in steps no higher than this, mm: how finely the places along it are told.</summary>
     private const double Step = 0.25;
 
-    private readonly record struct Line(double X, double Y, double Top, int Index);
+    /// <summary>How exactly the depth is found, mm.</summary>
+    private const double Fine = 1e-4;
 
-    private readonly FixtureSolid _solid;
-    private readonly Heightmap _grid;
-    private readonly float[] _top;
-    private readonly bool[] _uneven;
-    private readonly Dictionary<int, Line[]> _lines = [];
-
-    public LeaningCheck(StlMesh fixture, FixtureSolid solid)
-    {
-        _solid = solid;
-        var bounds = fixture.Bounds;
-        double longest = Math.Max(bounds.Max.X - bounds.Min.X, bounds.Max.Y - bounds.Min.Y);
-        int cells = (int)Math.Clamp(longest / 0.5, 50, 1200); // about 0.5 mm, at most 1200 along the long side
-        _grid = new Heightmap(new StockBox(bounds.Min, bounds.Max with { Z = Math.Max(bounds.Max.Z, bounds.Min.Z + 1e-3) }), cells);
-        (_top, _uneven) = Lay(fixture);
-    }
-
-    public double Cell => _grid.Cell;
-
-    /// <summary>The top of the fixture over the middle of each cell (NaN where there is none), and the cells where that does not tell all.</summary>
-    private (float[] Top, bool[] Uneven) Lay(StlMesh fixture)
-    {
-        var (nx, ny, cell) = (_grid.Nx, _grid.Ny, _grid.Cell);
-        var (x0, y0) = (_grid.Stock.Min.X, _grid.Stock.Min.Y);
-        var top = new float[nx * ny];
-        var highest = new float[nx * ny]; // anywhere in the cell
-        Array.Fill(top, float.NaN);
-        Array.Fill(highest, float.NegativeInfinity);
-        foreach (var (a, b, c) in fixture.Triangles)
-        {
-            double area = (b.X - a.X) * (c.Y - a.Y) - (c.X - a.X) * (b.Y - a.Y);
-            if (Math.Abs(area) < 1e-12)
-                continue;
-            double gx = ((b.Z - a.Z) * (c.Y - a.Y) - (c.Z - a.Z) * (b.Y - a.Y)) / area, gy = ((c.Z - a.Z) * (b.X - a.X) - (b.Z - a.Z) * (c.X - a.X)) / area;
-            double high = Math.Max(a.Z, Math.Max(b.Z, c.Z)), low = Math.Min(a.Z, Math.Min(b.Z, c.Z));
-            int j0 = Math.Max(0, (int)Math.Floor((Math.Min(a.Y, Math.Min(b.Y, c.Y)) - y0) / cell)), j1 = Math.Min(ny - 1, (int)Math.Floor((Math.Max(a.Y, Math.Max(b.Y, c.Y)) - y0) / cell));
-            for (int j = j0; j <= j1; j++)
-            {
-                double y = y0 + j * cell;
-                if (Between(a, b, c, y, y + cell) is var (from, to))
-                {
-                    for (int i = Math.Max(0, (int)Math.Floor((from - x0) / cell)); i <= Math.Min(nx - 1, (int)Math.Floor((to - x0) / cell)); i++)
-                        highest[j * nx + i] = Math.Max(highest[j * nx + i], (float)high);
-                }
-                y = _grid.CellY(j);
-                if (Between(a, b, c, y, y) is not var (first, last))
-                    continue;
-                for (int i = Math.Max(0, (int)Math.Floor((first - x0) / cell)); i <= Math.Min(nx - 1, (int)Math.Floor((last - x0) / cell)); i++)
-                {
-                    double x = _grid.CellX(i);
-                    if (x < first - 1e-9 || x > last + 1e-9)
-                        continue;
-                    float z = (float)Math.Clamp(a.Z + gx * (x - a.X) + gy * (y - a.Y), low, high);
-                    ref float here = ref top[j * nx + i];
-                    if (float.IsNaN(here) || z > here)
-                        here = z;
-                }
-            }
-        }
-
-        // One height tells all where it is the same all round and nothing in the cell is higher.
-        var uneven = new bool[top.Length];
-        for (int j = 0; j < ny; j++)
-        {
-            for (int i = 0; i < nx; i++)
-            {
-                int k = j * nx + i;
-                if (float.IsNegativeInfinity(highest[k]))
-                    continue;
-                bool even = highest[k] <= top[k] + ToolReach.Along && i > 0 && j > 0 && i < nx - 1 && j < ny - 1;
-                for (int v = -1; even && v <= 1; v++)
-                {
-                    for (int u = -1; even && u <= 1; u++)
-                        even = Math.Abs(top[k + v * nx + u] - top[k]) <= ToolReach.Along; // not where there is none
-                }
-                uneven[k] = !even;
-            }
-        }
-        return (top, uneven);
-    }
-
-    /// <summary>From which X to which a triangle goes between two lines of constant Y; null when it is not there.</summary>
-    private static (double From, double To)? Between(Vec3 a, Vec3 b, Vec3 c, double y0, double y1)
-    {
-        double from = double.PositiveInfinity, to = double.NegativeInfinity;
-        Edge(a, b);
-        Edge(b, c);
-        Edge(c, a);
-        return to >= from ? (from, to) : null;
-
-        void Edge(Vec3 p, Vec3 q)
-        {
-            if (p.Y > q.Y)
-                (p, q) = (q, p);
-            if (q.Y < y0 || p.Y > y1)
-                return;
-            double way = q.Y - p.Y;
-            Take(way < 1e-12 ? p.X : p.X + (q.X - p.X) * Math.Clamp((y0 - p.Y) / way, 0, 1));
-            Take(way < 1e-12 ? q.X : p.X + (q.X - p.X) * Math.Clamp((y1 - p.Y) / way, 0, 1));
-        }
-
-        void Take(double x) => (from, to) = (Math.Min(from, x), Math.Max(to, x));
-    }
-
-    private Line[] LinesIn(int i, int j)
-    {
-        int cell = j * _grid.Nx + i;
-        if (_lines.TryGetValue(cell, out var lines))
-            return lines;
-        double x = _grid.Stock.Min.X + i * _grid.Cell, y = _grid.Stock.Min.Y + j * _grid.Cell;
-        return _lines[cell] = [.. _solid.CornersIn(x, y, x + _grid.Cell, y + _grid.Cell).Select(c => new Line(c.X, c.Y, c.Z, c.Index)).Distinct()];
-    }
+    private readonly double _bottom = fixture.Bounds.Min.Z;
+    private readonly double _size = fixture.Bounds.Size.Length;
+    private readonly int _pieces = fixture.Pieces.Distinct().Count();
+    private readonly HashSet<int> _met = []; // pieces, over all moves
 
     /// <summary>How deep the fixture stands in the tool along a move, along its axis, and which part it meets; null when it is clear.</summary>
-    /// <param name="met">Gets the triangles that stand in the tool.</param>
+    /// <param name="met">Gets a triangle of each piece that stands in the tool.</param>
     /// <param name="places">Gets the places along the move, with what stands in the fixture there.</param>
     public (double Depth, ToolPart Part)? Along(Move move, PlaneFrame frame, ToolDefinition tool, HashSet<int> met, List<(double At, ToolPart? Part)> places)
     {
         var profile = new ToolProfile(tool);
-        double bottom = _grid.Bottom;
         (double Depth, ToolPart Part)? worst = null, here = null;
         var previous = move.Start;
         var points = Heightmap.Polyline(move, 1).ToList();
@@ -148,20 +42,20 @@ internal sealed class LeaningCheck
                 if (profile.Form is { } form)
                 {
                     foreach (var (radius, height) in form.Cutter)
-                        Check(TiltedSweep.Cylinder(from, to, frame, radius, height), ToolPart.Cutter);
+                        Check(LeaningTool.Cylinder(from, to, frame.Z, radius, height), ToolPart.Cutter);
                 }
                 else
                 {
-                    Check(TiltedSweep.Cutter(from, to, frame, profile), ToolPart.Cutter);
+                    Check(LeaningTool.Cutter(from, to, frame.Z, tool), ToolPart.Cutter);
                 }
                 if (profile.ShankRadius > profile.Radius + 1e-6)
-                    Check(TiltedSweep.Cylinder(from, to, frame, profile.ShankRadius, profile.FluteLength), ToolPart.Shank);
+                    Check(LeaningTool.Cylinder(from, to, frame.Z, profile.ShankRadius, profile.FluteLength), ToolPart.Shank);
                 foreach (var (radius, height) in profile.Shank)
-                    Check(TiltedSweep.Cylinder(from, to, frame, radius, height), ToolPart.Shank);
+                    Check(LeaningTool.Cylinder(from, to, frame.Z, radius, height), ToolPart.Shank);
                 foreach (var (radius, height) in profile.Holder)
-                    Check(TiltedSweep.Cylinder(from, to, frame, radius, height), ToolPart.Holder);
+                    Check(LeaningTool.Cylinder(from, to, frame.Z, radius, height), ToolPart.Holder);
                 if (here is null && tool.Nose is var (nose, above))
-                    Check(TiltedSweep.Cylinder(from, to, frame, nose, above), ToolPart.Spindle);
+                    Check(LeaningTool.Cylinder(from, to, frame.Z, nose, above), ToolPart.Spindle);
                 places.Add(((k + (s - 0.5) / steps) / points.Count, here?.Part));
                 if (here is { } now && (worst is null || now.Depth > worst.Value.Depth))
                     worst = now;
@@ -172,50 +66,214 @@ internal sealed class LeaningCheck
         }
         return worst;
 
-        void Check(in TiltedSweep sweep, ToolPart part)
+        void Check(LeaningTool part, ToolPart name)
         {
-            if (sweep.Over(_grid.Stock) is not { } shadow)
-                return;
-            double cell = _grid.Cell;
-            var (i0, j0, i1, j1) = _grid.CellsIn((shadow.MinX, shadow.MinY, shadow.MaxX, shadow.MaxY), 0);
-            for (int j = j0; j <= j1; j++)
+            // As long as it takes to be past the whole fixture.
+            part.Length = 2 * _size + (part.From - fixture.Bounds.Center).Length + (part.To - part.From).Length + part.Radius;
+            foreach (int index in solid.Near(box => part.Meets(new Prism(box, _bottom), _met.Count == _pieces ? Deepest() : ToolReach.Along)))
             {
-                // Of the whole row, not only of its middle: an edge can be anywhere in a cell.
-                double y = _grid.Stock.Min.Y + j * cell, least = double.PositiveInfinity, most = double.NegativeInfinity;
-                foreach (double at in (ReadOnlySpan<double>)[y, y + cell / 2, y + cell])
+                var (a, b, c) = fixture.Triangles[index];
+                var prism = new Prism(a, b, c, _bottom);
+                if (!_met.Contains(fixture.Pieces[index]) && part.Meets(prism, ToolReach.Along))
                 {
-                    if (shadow.Row(at, out double x0, out double x1))
-                        (least, most) = (Math.Min(least, x0), Math.Max(most, x1));
+                    _met.Add(fixture.Pieces[index]);
+                    met.Add(index);
                 }
-                if (most < least)
+                // Drawn back along its axis the tool leaves the prism after as much as it is deep in it.
+                double inside = Deepest();
+                if (!part.Meets(prism, inside))
                     continue;
-                int first = Math.Max(i0, (int)Math.Floor((least - _grid.Stock.Min.X) / cell)), last = Math.Min(i1, (int)Math.Floor((most - _grid.Stock.Min.X) / cell));
-                for (int i = first; i <= last; i++)
+                double clear = part.Past(prism);
+                while (clear - inside > Fine)
                 {
-                    int k = j * _grid.Nx + i;
-                    if (!float.IsNaN(_top[k]) && Stands(sweep, _grid.CellX(i), _grid.CellY(j), _top[k], part) && _solid.TopAt(_grid.CellX(i), _grid.CellY(j)) is >= 0 and var index)
-                        met.Add(index);
-                    if (!_uneven[k])
-                        continue;
-                    foreach (var line in LinesIn(i, j))
-                    {
-                        if (Stands(sweep, line.X, line.Y, line.Top, part))
-                            met.Add(line.Index);
-                    }
+                    double middle = (inside + clear) / 2;
+                    if (part.Meets(prism, middle))
+                        inside = middle;
+                    else
+                        clear = middle;
                 }
+                here = (inside, name);
             }
-        }
 
-        bool Stands(in TiltedSweep sweep, double x, double y, double top, ToolPart part)
-        {
-            if (!sweep.Reach(x, y, bottom, top, out double low, out double high) || high - low < ToolReach.Along)
-                return false;
-            double depth = Math.Max(sweep.Above(x, y, low), sweep.Above(x, y, high));
-            if (depth <= ToolReach.Along)
-                return false;
-            if (here is null || depth > here.Value.Depth)
-                here = (depth, part);
-            return true;
+            double Deepest() => here is { } now ? now.Depth + Fine : ToolReach.Along;
         }
     }
+}
+
+/// <summary>What stands under a triangle, or under a box round some of them, down to the bottom of the fixture.</summary>
+internal readonly struct Prism
+{
+    private readonly Vec3 _a, _b, _c, _d;
+    private readonly double _bottom;
+
+    public Prism(Vec3 a, Vec3 b, Vec3 c, double bottom) => (_a, _b, _c, _d, _bottom) = (a, b, c, c, bottom);
+
+    public Prism(in Bounds3 box, double bottom) =>
+        (_a, _b, _c, _d, _bottom) = (box.Max, box.Max with { X = box.Min.X }, box.Min with { Z = box.Max.Z }, box.Max with { Y = box.Min.Y }, bottom);
+
+    /// <summary>Its farthest point in a direction.</summary>
+    public Vec3 Farthest(Vec3 way)
+    {
+        var best = _a;
+        double most = double.NegativeInfinity;
+        foreach (var corner in (ReadOnlySpan<Vec3>)[_a, _b, _c, _d])
+        {
+            var p = way.Z < 0 ? corner with { Z = _bottom } : corner;
+            double far = LeaningTool.Dot(p, way);
+            if (far > most)
+                (most, best) = (far, p);
+        }
+        return best;
+    }
+}
+
+/// <summary>
+/// A part of a leaning tool along a straight piece of its way, going on along its axis: a convex body. It is <see cref="ToolReach.Side"/> less
+/// wide than the tool, so that what only touches it is outside.
+/// </summary>
+internal struct LeaningTool
+{
+    private Vec3 _axis;
+    private double _flat, _corner, _cone; // the end: flat out to a radius, then round, or a cone
+    private bool _pointed;
+
+    /// <summary>The middle of the end where the piece starts, and where it stops.</summary>
+    public Vec3 From { get; private init; }
+
+    public Vec3 To { get; private init; }
+
+    public double Radius { get; private init; }
+
+    /// <summary>How far it goes on along its axis.</summary>
+    public double Length { get; set; }
+
+    public static double Dot(Vec3 a, Vec3 b) => a.X * b.X + a.Y * b.Y + a.Z * b.Z;
+
+    /// <summary>A cylinder about the axis that starts at a height above the tip.</summary>
+    public static LeaningTool Cylinder(Vec3 from, Vec3 to, Vec3 axis, double radius, double height)
+    {
+        double less = radius - Math.Min(ToolReach.Side, radius / 4);
+        return new LeaningTool { From = from + axis * height, To = to + axis * height, _axis = axis, Radius = less, _flat = less };
+    }
+
+    /// <summary>The cutting part with the shape of its end; not for custom shapes.</summary>
+    public static LeaningTool Cutter(Vec3 from, Vec3 to, Vec3 axis, ToolDefinition tool)
+    {
+        var whole = new ToolProfile(tool);
+        var part = Cylinder(from, to, axis, whole.Radius, 0);
+        double corner = tool.EffectiveCornerRadius;
+        part._flat = Math.Max(0, whole.Radius - corner - (whole.Radius - part.Radius));
+        part._corner = part.Radius - part._flat;
+        part._pointed = tool.Shape == ToolShape.Drill;
+        part._cone = part._pointed ? whole.HeightAt(part.Radius) : 0;
+        return part;
+    }
+
+    /// <summary>Its farthest point in a direction.</summary>
+    private readonly Vec3 Farthest(Vec3 way)
+    {
+        double up = Dot(way, _axis), size = way.Length;
+        var tip = Dot(way, To) > Dot(way, From) ? To : From;
+        var aside = way - _axis * up;
+        double across = aside.Length;
+        aside = across > 1e-12 * size ? aside * (1 / across) : Vec3.Zero;
+        if (up > 0)
+            return tip + _axis * Length + aside * Radius;
+        if (_pointed)
+            return across * Radius + up * _cone > 0 ? tip + aside * Radius + _axis * _cone : tip;
+        return _corner <= 0 ? tip + aside * _flat : tip + aside * _flat + _axis * _corner + way * (_corner / size);
+    }
+
+    /// <summary>How far it can be drawn back at the most until it is clear.</summary>
+    public readonly double Past(in Prism prism) => Dot(prism.Farthest(_axis), _axis) - Math.Min(Dot(From, _axis), Dot(To, _axis));
+
+    /// <summary>Whether it stands in the prism when it is drawn back by a length along its axis.</summary>
+    /// <remarks>
+    /// After Gilbert, Johnson and Keerthi: the differences between the points of the one and of the other are a convex body too, which has zero in
+    /// it when the two meet. Up to four of its corners are kept, always towards zero, until they are round it or a plane is found that has all on one side.
+    /// </remarks>
+    public readonly bool Meets(in Prism prism, double back)
+    {
+        var offset = _axis * back;
+        Vec3 a = Vec3.Zero, b = a, c = a, d = a;
+        var way = _axis * -1;
+        int count = 0;
+        for (int k = 0; k < 100; k++)
+        {
+            var next = Farthest(way) + offset - prism.Farthest(way * -1);
+            if (Dot(next, way) <= 0)
+                return false; // the plane square to this way is between them
+            (d, c, b, a) = (c, b, a, next);
+            count++;
+            if (Enclosed(ref a, ref b, ref c, ref d, ref count, out way))
+                return true;
+            double size = way.Length;
+            if (size < 1e-14)
+                return true; // zero lies on a side of it
+            way *= 1 / size;
+        }
+        return true; // as good as touching: rather told than not
+    }
+
+    /// <summary>Leaves out the corners that are not nearest to zero, the newest is a; gives the way from the others to zero, or true when they are round it.</summary>
+    private static bool Enclosed(ref Vec3 a, ref Vec3 b, ref Vec3 c, ref Vec3 d, ref int count, out Vec3 way)
+    {
+        var home = a * -1;
+        if (count == 4)
+        {
+            Vec3 ab = b - a, ac = c - a, ad = d - a;
+            Vec3 abc = Outside(Cross(ab, ac), ad), acd = Outside(Cross(ac, ad), ab), adb = Outside(Cross(ad, ab), ac);
+            if (Dot(abc, home) > 0)
+                count = 3;
+            else if (Dot(acd, home) > 0)
+                (b, c, count) = (c, d, 3);
+            else if (Dot(adb, home) > 0)
+                (b, c, count) = (d, b, 3);
+            else
+            {
+                way = default;
+                return true;
+            }
+        }
+        if (count == 3)
+        {
+            Vec3 ab = b - a, ac = c - a, normal = Cross(ab, ac);
+            if (Dot(Cross(normal, ac), home) > 0)
+            {
+                if (Dot(ac, home) > 0)
+                {
+                    (b, count) = (c, 2);
+                    way = Cross(Cross(ac, home), ac);
+                    return false;
+                }
+                count = 2; // a and b are left
+            }
+            else if (Dot(Cross(ab, normal), home) > 0)
+            {
+                count = 2;
+            }
+            else
+            {
+                way = Dot(normal, home) > 0 ? normal : normal * -1;
+                return false;
+            }
+        }
+        if (count == 2)
+        {
+            var ab = b - a;
+            if (Dot(ab, home) > 0)
+            {
+                way = Cross(Cross(ab, home), ab);
+                return false;
+            }
+        }
+        count = 1;
+        way = home;
+        return false;
+
+        // Away from the fourth corner.
+        static Vec3 Outside(Vec3 normal, Vec3 other) => Dot(normal, other) > 0 ? normal * -1 : normal;
+    }
+
+    private static Vec3 Cross(Vec3 a, Vec3 b) => new(a.Y * b.Z - a.Z * b.Y, a.Z * b.X - a.X * b.Z, a.X * b.Y - a.Y * b.X);
 }

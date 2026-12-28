@@ -29,6 +29,7 @@ public partial class ViewerControl
         SecondChuckGiven = Clamping.SecondChuck is not null,
         FixtureHits = _fixtureHits,
         FixturePasses = _fixturePasses,
+        FixtureOnTable = CamFixture is not null || !string.IsNullOrEmpty(FixtureStlPath) || !(Clamping with { Chuck = null }).IsEmpty,
         FixtureRunning = _fixture is not null && _fixtureHits is null,
     };
 

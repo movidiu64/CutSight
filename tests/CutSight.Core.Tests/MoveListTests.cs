@@ -46,6 +46,20 @@ public class MoveListTests
     }
 
     [Fact]
+    public void Json_has_the_messages_of_other_checks_when_they_are_given()
+    {
+        var path = Interpreter.Run(Program);
+        using var stream = new MemoryStream();
+        MoveList.WriteJson(stream, path, [.. path.Diagnostics, new Diagnostic(3, DiagnosticSeverity.Error, "T1: \"3 mm\" in the stock.", DiagnosticKind.Check)], (["the path", "the stock"], ["the fixture"]));
+        using var json = JsonDocument.Parse(stream.ToArray());
+        var message = json.RootElement.GetProperty("messages").EnumerateArray().Last();
+        Assert.Equal((4, "Error", "T1: \"3 mm\" in the stock."), (message.GetProperty("line").GetInt32(), message.GetProperty("severity").GetString(), message.GetProperty("text").GetString()));
+        Assert.Equal(["the path", "the stock"], json.RootElement.GetProperty("checked").EnumerateArray().Select(t => t.GetString()));
+        Assert.Equal("the fixture", json.RootElement.GetProperty("notChecked")[0].GetString());
+        Assert.Equal(path.ProgrammedMoves.Count, json.RootElement.GetProperty("programmed").GetArrayLength());
+    }
+
+    [Fact]
     public void Json_of_a_program_without_moves_can_be_read()
     {
         using var stream = new MemoryStream();

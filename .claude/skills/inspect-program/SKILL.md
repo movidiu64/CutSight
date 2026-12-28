@@ -11,6 +11,7 @@ dotnet run tools/inspect.cs -- program.nc --stock                  # also cuts t
 dotnet run tools/inspect.cs -- program.nc --moves 40-55            # the moves of those lines (tool centre)
 dotnet run tools/inspect.cs -- program.nc --moves 40-55 --programmed   # before compensation
 dotnet run tools/inspect.cs -- program.nc --csv moves.csv --json moves.json   # all moves, arcs as arcs
+dotnet run tools/inspect.cs -- program.nc --stock --json -         # only JSON on the output: messages, what was checked, moves; exit code 1 at an error
 dotnet run tools/inspect.cs -- program.nc --png /tmp/path.png --view iso   # look at it with Read
 ```
 

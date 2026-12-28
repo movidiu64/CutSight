@@ -112,6 +112,30 @@ public class ContactTests
         Assert.Equal(before.FindContacts().Count + 1, after.FindContacts().Count);
     }
 
+    /// <summary>A tilted plane anywhere in the program takes away nothing of what is known of the upright moves, and what is not known is said.</summary>
+    [Theory]
+    [InlineData(0.2)]
+    [InlineData(0.7)]
+    [InlineData(1.6)]
+    public void A_close_pass_is_told_in_a_program_that_also_tilts(double gap)
+    {
+        var fixture = new SimpleFixture(null, [Block(30, -6, -15, 42, 6, 4)]).Mesh(null)!;
+        string upright = FormattableString.Invariant($"G0 X{25 - gap} Y-25. Z40.\nG0 Z0.\nG1 Y25. F100\nG0 Z70.\n");
+        const string tilted = "G68.2 X0 Y0 Z0 I0 J25. K0\nG53.1\nG0 X-60. Y-60. Z70.\nG1 X-75. F100\nG0 Z90.\nG69\n";
+        foreach (var (moves, line, leans) in new[] { (upright, 6, false), (upright + tilted, 6, true), (tilted + upright, 12, true) })
+        {
+            var tp = Interpreter.Run($"(CUTSIGHT CONTROL fanuc)\n(CUTSIGHT T1 D10 FL30 SO50)\nG21 G90 G17\nT1 M6\n{moves}M30", new InterpreterOptions { Dialect = Dialect.Fanuc });
+            var hits = FixtureCheck.Check(tp, fixture);
+            var pass = Assert.Single(FixtureClearance.Find(tp, fixture));
+            Assert.Empty(hits);
+            Assert.Equal(gap, pass.Distance, 0.006);
+            Assert.Equal(line, pass.Line);
+            var check = ProgramChecks.Find(tp, new CheckInput { FixtureChosen = true, FixtureHits = hits, FixturePasses = [pass] }).Single(c => c.Name.English.Contains("fixture"));
+            Assert.Equal(gap < 1 ? CheckState.Warning : leans ? CheckState.Limited : CheckState.InOrder, check.State);
+            Assert.Equal(leans, check.Note!.English.Contains("not how near it passes"));
+        }
+    }
+
     [Fact]
     public void A_pass_nearer_than_a_millimetre_is_a_warning()
     {

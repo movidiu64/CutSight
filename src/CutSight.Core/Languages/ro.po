@@ -4184,6 +4184,9 @@ msgstr "nicio coliziune cu masa, dar nu este ales niciun dispozitiv (Pregătire)
 msgid "no contact, but the table is not checked: its size is not given (Z and D after C TABLE)"
 msgstr "nicio coliziune, dar masa nu este verificată: mărimea ei nu este dată (Z și D după C TABLE)"
 
+msgid "{0}; where the tool leans only contact is checked, not how near it passes"
+msgstr "{0}; unde scula este înclinată se verifică doar contactul, nu și cât de aproape trece"
+
 msgid "no contact, closest T{0} at {1:0.0##} {2} on line {3}"
 msgstr "niciun contact, cel mai aproape T{0} la {1:0.0##} {2} pe linia {3}"
 
@@ -5563,6 +5566,12 @@ msgstr "universal"
 
 msgid "Closest is T{0}, {1} away"
 msgstr "Cel mai aproape trece T{0}, la {1}"
+
+msgid "How near a leaning tool passes is not measured"
+msgstr "Nu se măsoară cât de aproape trece o sculă înclinată"
+
+msgid "Only contact is checked there."
+msgstr "Acolo se verifică doar contactul."
 
 msgid "The jaws are below the stock"
 msgstr "Bacurile sunt sub semifabricat"
