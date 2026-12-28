@@ -98,7 +98,7 @@ public class CrashTests
         }
         told.AddRange(collisions.Select(c => (c.Line, c.Kind.ToString().ToLowerInvariant() + (c.IfEachAxis ? "?" : "") + (c.Assumed ? "~" : ""))));
         if (input.Stock is { } cut)
-            told.AddRange(CutCheck.Under(cut, false).Select(d => (d.Line, "below")));
+            told.AddRange(CutCheck.Under(cut, false).Select(d => (d.Line, "below")).Concat(cut.TightShanks.Select(t => (t.Line, "tight"))));
         if (input.Turned is { } turned)
             told.AddRange(TurningCheck.ToolChanges(turned).Select(d => (d.Line, "change")));
         if (MachineCheck.Find(path) is { } fit)

@@ -489,6 +489,22 @@ public sealed partial class StockSurface
                 return 0;
             taken = _map.CutBy(i, j);
         }
+        if (taken != 0)
+            return taken;
+        // Beside a layer that hangs over something: what is open there is not under it, so its own faces do not tell who opened it.
+        float low = float.PositiveInfinity;
+        int inLoop = 0; // a bit for each corner
+        foreach (var (k, face) in loop)
+            (low, inLoop) = (Math.Min(low, _z[_first[corner[k]] + face]), inLoop | 1 << k);
+        for (int k = 0; k < corner.Length; k++)
+        {
+            int c = corner[k];
+            // Only a column that ends under the wall: open from there up.
+            if (Count(c) > 0 && (inLoop & 1 << k) == 0 && _z[_first[c + 1] - 1] <= low + 1e-4f)
+                taken = _map.OpenedBy(_i0 + c % _width, _j0 + c / _width);
+            if (taken != 0)
+                return taken;
+        }
         foreach (var (k, face) in loop)
         {
             if (taken == 0) taken = _cutBy[_first[corner[k]] + face];

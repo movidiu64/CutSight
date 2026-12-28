@@ -240,6 +240,8 @@ public static class ProgramChecks
             return possible;
         if (holder && run.Collisions.Where(c => c.Kind == CollisionKind.Spindle).Select(c => c.Line).ToList() is { Count: > 0 } nose)
             return new(CheckState.Warning, "the holder is clear, but the spindle above it is not, with the usual size of its nose", nose);
+        if (!holder && run.TightShanks.Count > 0)
+            return new(CheckState.Warning, "no contact, but next to no room beside the stock", run.TightShanks.Select(t => t.Line));
         if (assumed.Count == 0)
             return Estimated(input, holder ? "no contact, stick-out given for all tools" : "no contact, flute length given for all tools");
         string tools = Numbers(assumed.Select(m => m.Tool));

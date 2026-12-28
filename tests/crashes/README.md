@@ -20,6 +20,7 @@ After `!` stands all that is told on the first line with a contact:
 | `fixture`, `chuck`, `chuck2`, `tailstock` | The tool or its holder into what holds the part |
 | `table` | The tool or its holder into the table C of a mill with five axes |
 | `wire` | The wire through a clamp |
+| `tight` | A shank that goes along a wall of the stock with next to no room, or touches it |
 | `below` | A tool far under the part |
 | `change` | The turret turns right beside the bar |
 | `machine`, `lean` | Past the travel of the machine, or the lean of the wire |

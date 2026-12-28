@@ -477,6 +477,12 @@ msgstr "G06 / G16 (arc tangent) are nevoie de o mișcare de contur înainte, de 
 msgid "T{0}: a shank of Ø{1:0.###} mm does not go into the holder {2}. SH gives the shank of a tool when it is not as thick as the tool cuts."
 msgstr "T{0}: o coadă de Ø{1:0.###} mm nu intră în portscula {2}. Cu SH se dă coada unei scule când nu este cât diametrul la care taie."
 
+msgid "T{0}: the shank, Ø{1:0.##} mm here, touches the wall beside it: there is no room between them, so it rubs."
+msgstr "T{0}: coada, aici de Ø{1:0.##} mm, atinge peretele de lângă ea: nu este loc între ele, deci freacă."
+
+msgid "T{0}: the shank, Ø{1:0.##} mm here, passes only {2:0.00} mm from the wall beside it."
+msgstr "T{0}: coada, aici de Ø{1:0.##} mm, trece la numai {2:0.00} mm de peretele de lângă ea."
+
 msgid "T{0} goes {1:0.##} mm below the bottom of the stock: check the depth. What is under the part, a vise or the table, is not known."
 msgstr "T{0} coboară cu {1:0.##} mm sub fundul semifabricatului: verifică adâncimea. Ce este sub piesă, o menghină sau masa, nu se cunoaște."
 
@@ -4087,6 +4093,9 @@ msgstr "atingere dacă în rapid fiecare axă merge cu viteza ei: alege în Maș
 
 msgid "the holder is clear, but the spindle above it is not, with the usual size of its nose"
 msgstr "portscula trece, dar arborele de deasupra ei nu, cu mărimea obișnuită a nasului"
+
+msgid "no contact, but next to no room beside the stock"
+msgstr "niciun contact, dar aproape fără loc lângă semifabricat"
 
 msgid "no contact, stick-out given for all tools"
 msgstr "niciun contact, cu ieșirea dată la toate sculele"
