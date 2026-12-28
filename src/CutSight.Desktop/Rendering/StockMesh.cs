@@ -43,6 +43,9 @@ internal sealed class StockMesh(Heightmap map, Vec3 origin, Rgb stock, Rgb[] ope
     private readonly List<Tile> _tiles = Tiles(map);
     private bool _made;
 
+    /// <summary>It has been drawn, so the graphics card has some of it.</summary>
+    public bool IsOnCard => _made;
+
     private static List<Tile> Tiles(Heightmap map)
     {
         var tiles = new List<Tile>();

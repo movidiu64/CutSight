@@ -186,7 +186,7 @@ public sealed class MaterialSimulation
     /// before it (an edit near the end of a long program costs only the end).
     /// </summary>
     public static StockRun Run(Toolpath toolpath, StockBox stock, int maxCellsPerSide = Heightmap.DefaultMaxCellsPerSide,
-        CancellationToken cancel = default, StockRun? previous = null)
+        CancellationToken cancel = default, EarlierRun? previous = null)
     {
         var operation = OperationOfMoves(toolpath);
         var collisions = new List<Collision>();
@@ -196,10 +196,9 @@ public sealed class MaterialSimulation
         Heightmap? map = null;
         int start = 0;
 
-        if (previous is not null && previous.Stock == stock && previous.Cells == maxCellsPerSide
-            && previous.Toolpath.Rapids == toolpath.Rapids && previous.Toolpath.RapidSpeeds == toolpath.RapidSpeeds)
+        if (previous is not null && previous.Stock == stock && previous.Cells == maxCellsPerSide)
         {
-            int same = FirstDifference(previous.Toolpath, previous.Operations, toolpath, operation);
+            int same = previous.SameMoves(toolpath, operation);
             // The last saved state at or before the first change (the saved maps are never changed: copied on use).
             foreach (var (at, state) in previous.Saved)
             {
@@ -331,37 +330,27 @@ public sealed class MaterialSimulation
 /// The result of <see cref="MaterialSimulation.Run"/>: the finished stock and its collisions, and what the
 /// next run after an edit needs to start part of the way in.
 /// </summary>
-public sealed class StockRun
+public sealed class StockRun : EarlierRun
 {
-    internal StockRun(Heightmap? result, IReadOnlyList<Collision> collisions, bool[] cuts, Toolpath toolpath, byte[] operations,
+    internal StockRun(Heightmap result, IReadOnlyList<Collision> collisions, bool[] cuts, Toolpath toolpath, byte[] operations,
         StockBox stock, int cells, SortedList<int, (StockState State, int Collisions)> saved, int reusedMoves,
-        IReadOnlyList<(int Move, bool IfEachAxis)> hitMoves)
+        IReadOnlyList<(int Move, bool IfEachAxis)> hitMoves) : base(stock, cells, collisions, hitMoves, cuts, saved)
     {
-        HitMoves = hitMoves;
-        _result = result;
-        AllCollisions = collisions;
+        Result = result;
         Collisions = [.. collisions.Where(c => !c.IfEachAxis)];
         RapidCollisions = [.. collisions.Where(c => c.IfEachAxis)];
-        Cuts = cuts;
         Toolpath = toolpath;
         Operations = operations;
-        Stock = stock;
-        Cells = cells;
-        Saved = saved;
         ReusedMoves = reusedMoves;
     }
 
-    /// <summary>What it takes in memory.</summary>
-    internal long Bytes => SavedStates.Bytes(Saved.Values.Select(s => s.State)) + (_result?.Bytes ?? 0);
+    internal override long Bytes => base.Bytes + Result.Bytes;
 
-    /// <summary>The same with only the state at the end, for a program that is not shown.</summary>
-    internal StockRun OnlyItsEnd() => Saved.Count == 0 || (Saved.Count == 1 && _result is null) ? this
-        : new(null, AllCollisions, Cuts, Toolpath, Operations, Stock, Cells, new() { [Saved.Keys[^1]] = Saved.Values[^1] }, ReusedMoves, HitMoves) { TightShanks = TightShanks };
-
-    private Heightmap? _result;
+    internal override int SameMoves(Toolpath toolpath, byte[] operations) => Toolpath.Rapids == toolpath.Rapids && Toolpath.RapidSpeeds == toolpath.RapidSpeeds
+        ? MaterialSimulation.FirstDifference(Toolpath, Operations, toolpath, operations) : 0;
 
     /// <summary>The finished stock.</summary>
-    public Heightmap Result => _result ??= At(Saved.Values[^1].State);
+    public Heightmap Result { get; }
 
     /// <summary>The stock in one of the states it kept.</summary>
     internal Heightmap At(StockState state) => new(Stock, Cells, state);
@@ -377,12 +366,6 @@ public sealed class StockRun
     /// <summary>The first rapid in the material, on the straight line or the other way.</summary>
     public Collision? AnyRapid => AllCollisions.Where(c => c.Kind == CollisionKind.Rapid).Select(c => (Collision?)c).FirstOrDefault();
 
-    /// <summary>Both, in the order of the program: a saved state counts them so.</summary>
-    internal IReadOnlyList<Collision> AllCollisions { get; }
-
-    /// <summary>Which of <see cref="Toolpath.Moves"/> took material away.</summary>
-    internal bool[] Cuts { get; }
-
     /// <summary>The run is of this very toolpath (not of the program before an edit).</summary>
     public bool IsOf(Toolpath toolpath) => ReferenceEquals(toolpath, Toolpath);
 
@@ -394,12 +377,6 @@ public sealed class StockRun
 
     internal Toolpath Toolpath { get; }
     internal byte[] Operations { get; }
-    internal StockBox Stock { get; }
-    internal int Cells { get; }
-    internal SortedList<int, (StockState State, int Collisions)> Saved { get; }
-
-    /// <summary>Every move that ran into material, in order; <see cref="AllCollisions"/> has one for each line and kind.</summary>
-    internal IReadOnlyList<(int Move, bool IfEachAxis)> HitMoves { get; }
 
     private const int Pieces = 64;       // of a move, to find where it begins to hit
     private const int MostDivided = 500; // moves; past them the whole move counts

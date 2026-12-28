@@ -5,6 +5,13 @@ a new major version may need changes on your side, minor versions add features, 
 
 ## [Unreleased]
 
+### Changed
+- **Less memory with several long programs open.** Of the programs in the other tabs only the finished stock is kept, no longer all their moves: seven programs
+  of 100,000 lines took about 360 MB for that, now about 10. Going back to one still shows its stock without cutting it again.
+
+### Fixed
+- Programs opened while the window is minimised, as an AI program can do, each left their stock in memory until the window was back.
+
 ## [0.10.0] - 2026-12-28
 
 ### Added

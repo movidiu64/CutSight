@@ -769,6 +769,9 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
 
     private TurnedStock? ReadyTurned => _oldStockStays ? null : _renderer.Turned;
 
+    /// <summary>What was replaced and waits for the next picture (<see cref="ToolpathRenderer.Waiting"/>), for the tests.</summary>
+    internal int WaitingForCard => _renderer.Waiting;
+
     /// <summary>The stock that is drawn, for the tests.</summary>
     internal object? DrawnStock => (object?)_renderer.Turned ?? _renderer.StockMap;
 

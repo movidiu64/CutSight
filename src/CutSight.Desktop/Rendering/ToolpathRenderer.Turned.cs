@@ -49,7 +49,7 @@ internal sealed partial class ToolpathRenderer
 
     private void MakeRest()
     {
-        if (_restMesh is not null)
+        if (_restMesh is { IsOnCard: true })
             _retiredTurned.Add(_restMesh);
         _restMesh = _rest is null || _turnedPath is null ? null : new TurnedMesh(_rest, _turnedPath, Origin, _cutAway, ColourOf);
     }
@@ -57,7 +57,7 @@ internal sealed partial class ToolpathRenderer
     private void MakeTurned()
     {
         MakeRest(); // its section and colours go along
-        if (_turnedMesh is not null)
+        if (_turnedMesh is { IsOnCard: true })
             _retiredTurned.Add(_turnedMesh); // freed in Render, where the GL context is current
         _turnedMesh = _turned is null || _turnedPath is null ? null : new TurnedMesh(_turned, _turnedPath, Origin, _cutAway, ColourOf,
             TurnedComparison?.Faces.Select(f => (f.Face, ColourOf(f.Match, f.Off))).ToList(), TurnedComparison?.Patches?.Select(p => (p.Patch, ColourOf(p.Match, p.Off))).ToList());

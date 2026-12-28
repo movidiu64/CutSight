@@ -95,6 +95,76 @@ public class IncrementalStockTests
         var full = MaterialSimulation.Run(changed, Block, 300);
         SameStock(full.Result, MaterialSimulation.Run(changed, Block, 300, previous: runs.For("ONE")).Result);
     }
+
+    [Fact]
+    public void A_program_that_grew_while_another_was_in_front_is_cut_on_from_its_old_end()
+    {
+        var runs = new StockRuns();
+        var first = Interpreter.Run(Program(-3));
+        runs.Keep("ONE", MaterialSimulation.Run(first, Block, 300));
+        runs.SetAside("TWO");
+
+        var longer = Interpreter.Run(Program(-3) + "\nG0 X20 Y95\nG1 Z-4 F100\nG1 X80\nG0 Z5");
+        var again = MaterialSimulation.Run(longer, Block, 300, previous: runs.For("ONE"));
+        var full = MaterialSimulation.Run(longer, Block, 300);
+        Assert.Equal(first.Moves.Count, again.ReusedMoves);
+        SameStock(full.Result, again.Result);
+        Assert.Equal(full.Collisions, again.Collisions);
+
+        // Shorter: the end that was kept is past its own.
+        var shorter = Interpreter.Run(string.Join("\n", Program(-3).Split('\n')[..^20]));
+        Assert.Equal(0, MaterialSimulation.Run(shorter, Block, 300, previous: runs.For("ONE")).ReusedMoves);
+    }
+
+    /// <summary>The program itself is not kept for one that is not in front, only a print of it: whatever cuts otherwise must have another one.</summary>
+    [Theory]
+    [InlineData("G17", "G17", true)]
+    [InlineData("G17", "(ANOTHER COMMENT)", true)]
+    [InlineData("F500", "F700", true)]                          // the feed does not change the stock
+    [InlineData("D10 FLAT", "D12 FLAT", false)]
+    [InlineData("D10 FLAT", "D10 BALL", false)]
+    [InlineData("X70 Y30.", "X70 Y30.001", false)]
+    [InlineData("G2 X70", "G3 X70", false)]
+    [InlineData("I20", "I20.5", false)]
+    [InlineData("G0 X5 Y5", "G1 X5 Y5", false)]
+    public void Only_a_program_that_cuts_the_same_goes_on_from_the_end_that_was_kept(string from, string to, bool same)
+    {
+        const string text = "T1 M6 (D10 FLAT)\nG17\nG0 X30 Y30 Z5\nG1 Z-3 F500\nG2 X70 Y30. I20 J0\nG1 Y70\nG0 Z5\nG0 X5 Y5\nT2 M6 (D6 FLAT)\nG0 X50 Y50 Z5\nG1 Z-8\nG0 Z5";
+        Assert.Contains(from, text);
+        var runs = new StockRuns();
+        runs.Keep("ONE", MaterialSimulation.Run(Interpreter.Run(text), Block, 200));
+        runs.SetAside("TWO");
+
+        var other = Interpreter.Run(text.Replace(from, to));
+        var again = MaterialSimulation.Run(other, Block, 200, previous: runs.For("ONE"));
+        Assert.Equal(same ? other.Moves.Count : 0, again.ReusedMoves);
+        var full = MaterialSimulation.Run(other, Block, 200);
+        SameStock(full.Result, again.Result);
+        Assert.Equal(full.Collisions, again.Collisions);
+    }
+
+    /// <summary>Each sample: read anew it goes on from its kept end, to the same stock and the same messages.</summary>
+    [Theory]
+    [MemberData(nameof(Samples))]
+    public void Every_sample_is_known_again(string file)
+    {
+        string text = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "samples", file));
+        var path = Interpreter.Run(text);
+        if (path.IsTurning || path.Moves.Count == 0 || StockBox.Automatic(path) is not { } stock)
+            return;
+        var runs = new StockRuns();
+        var first = MaterialSimulation.Run(path, stock, 200);
+        runs.Keep(file, first);
+        runs.SetAside("ANOTHER");
+        var again = MaterialSimulation.Run(Interpreter.Run(text), stock, 200, previous: runs.For(file));
+        Assert.Equal(path.Moves.Count, again.ReusedMoves);
+        SameStock(first.Result, again.Result);
+        Assert.Equal(first.Collisions, again.Collisions);
+        Assert.Equal(first.RapidCollisions, again.RapidCollisions);
+        Assert.Equal(first.TightShanks, again.TightShanks);
+    }
+
+    public static TheoryData<string> Samples => [.. Directory.GetFiles(Path.Combine(AppContext.BaseDirectory, "samples"), "*.nc").Select(f => Path.GetFileName(f)!)];
 }
 
 public class IncrementalPlaybackTests

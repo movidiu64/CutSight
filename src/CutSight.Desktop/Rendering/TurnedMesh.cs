@@ -30,6 +30,9 @@ internal sealed class TurnedMesh(TurnedStock stock, Toolpath path, Vec3 origin, 
     private int _quads, _quadIndices;
     private int _version = -1, _update;
 
+    /// <summary>It has been drawn, so the graphics card has some of it.</summary>
+    public bool IsOnCard => _version >= 0;
+
     public void Draw()
     {
         if (_version != stock.Version && (compared is null || _version < 0)) // a comparison comes with a mesh of its own
