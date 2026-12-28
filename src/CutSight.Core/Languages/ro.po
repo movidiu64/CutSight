@@ -5996,6 +5996,17 @@ msgstr "Note"
 msgid "Back"
 msgstr "Înapoi"
 
+# ---- SignedList.cs
+
+msgid "Its signature is not right, so it may not come from the CutSight project."
+msgstr "Semnătura ei nu este bună, deci s-ar putea să nu vină de la proiectul CutSight."
+
+msgid "Its list of files has a form that this version of CutSight does not know."
+msgstr "Lista ei de fișiere are o formă pe care această versiune de CutSight nu o cunoaște."
+
+msgid "Its signature belongs to another version."
+msgstr "Semnătura ei este a altei versiuni."
+
 # ---- SimpleFixture.cs
 
 msgid "The jaws of the vise do not touch the stock: they go from {0}{1:0.###} to {2}{3:0.###} mm, the stock from {4}{5:0.###} to {6}{7:0.###} mm. Is the middle of the jaws right (C in the VISE comment)?"
@@ -7040,6 +7051,9 @@ msgid "Line {0} would not run the same move in the other units (more than {1} mm
 msgstr "Linia {0} nu ar face aceeași mișcare în cealaltă unitate (mai mult de {1} mm diferență sau alt avans). {2}"
 
 # ---- UpdateClient.cs
+
+msgid "It is not signed, so it may not come from the CutSight project."
+msgstr "Nu este semnată, deci s-ar putea să nu vină de la proiectul CutSight."
 
 msgid "The downloaded file is not the one of the release."
 msgstr "Fișierul descărcat nu este cel al versiunii."

@@ -67,16 +67,14 @@ public static class UpdateFeed
     /// <summary>The release to offer in place of the running build, or null when there is nothing newer.</summary>
     public static Release? Newer(IEnumerable<Release> releases, UpdateChannel channel, RunningBuild running)
     {
-        return releases.Where(IsNewer).OrderByDescending(r => r.Made).FirstOrDefault();
-
-        bool IsNewer(Release release)
-        {
-            if (release.Version is { } version)
-                return version > Three(running.Version);
-            // A test build left from before the running one is not an update.
-            return channel == UpdateChannel.Test && release.Commit != running.Commit && (running.Made is not { } made || release.Made > made);
-        }
+        return releases.Where(r => (channel == UpdateChannel.Test || !r.IsTest) && IsNewer(r.Version, r.Commit, r.Made, running))
+            .OrderByDescending(r => r.Made).FirstOrDefault();
     }
+
+    /// <summary>Whether a version, or a test build when <paramref name="version"/> is null, comes after the running one.</summary>
+    internal static bool IsNewer(Version? version, string commit, DateTimeOffset made, RunningBuild running) => version is not null
+        ? version > Three(running.Version)
+        : commit != running.Commit && (running.Made is not { } since || made > since); // one left from before the running one is not an update
 
     /// <summary>
     /// The file of a release for an installation: with the .NET runtime inside or without it. The one with Notepad++

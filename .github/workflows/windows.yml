@@ -400,6 +400,21 @@ jobs:
           Compress-Archive -Path "$root" -DestinationPath "out/CutSight-$v-portable-win-x64.zip"
           Get-ChildItem out -File | Format-Table Name, Length
 
+      # The list of the files with their digests, signed: the viewer installs only what is in it (SignedList in Core, docs/signed-updates.md).
+      # A pull request from a fork has no secrets and publishes nothing.
+      - name: Signed list of the files
+        if: github.event_name != 'pull_request'
+        env:
+          CUTSIGHT_UPDATE_KEY: ${{ secrets.CUTSIGHT_UPDATE_KEY }}
+        run: |
+          if (-not $env:CUTSIGHT_UPDATE_KEY) {
+            Write-Host "::warning::There is no secret CUTSIGHT_UPDATE_KEY: these files are not signed, and CutSight will not update itself to them"
+            exit 0
+          }
+          $version = "${{ (github.ref_type == 'tag' || github.ref == 'refs/heads/main') && steps.ver.outputs.version || 'test' }}"
+          dotnet run tools/sign-files.cs -- $version "${{ github.sha }}" out/signed-files.txt (Get-ChildItem out/*.zip, out/*.exe, linux/*).FullName
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+
       # Builds of other branches go to a single prerelease, replaced each time. The viewer offers it as an
       # update to who chose test builds: it knows it by the name "Test build".
       - name: Test build (prerelease)
@@ -409,9 +424,10 @@ jobs:
           foreach ($id in $old) { gh api -X DELETE "repos/${{ github.repository }}/releases/$id" | Out-Null }
           gh api -X DELETE "repos/${{ github.repository }}/git/refs/tags/test-build" *> $null # the tag stays behind a published one
           $global:LASTEXITCODE = 0
+          $signed = Get-ChildItem out/signed-files.txt -ErrorAction Ignore
           $notes = "Branch ``${{ github.ref_name }}`` at ${{ github.sha }}. For testing only; the next test build replaces it."
           Compress-Archive -Path pictures/* -DestinationPath out/interface-pictures.zip
-          gh release create "test-build" (Get-ChildItem out/*.zip, out/*.exe, linux/*).FullName --prerelease --target "${{ github.sha }}" --title "Test build" --notes $notes
+          gh release create "test-build" (@(Get-ChildItem out/*.zip, out/*.exe, linux/*) + @($signed | Where-Object { $_ })).FullName --prerelease --target "${{ github.sha }}" --title "Test build" --notes $notes
 
       - name: Release
         if: github.ref_type == 'tag' || github.ref == 'refs/heads/main'
@@ -424,6 +440,7 @@ jobs:
           gh release view "v$v" *> $null
           if ($LASTEXITCODE -eq 0) { Write-Host "v$v is already released"; exit 0 }
           $global:LASTEXITCODE = 0
+          if (-not (Test-Path out/signed-files.txt)) { throw "v$v is not signed: nobody could update to it. The secret CUTSIGHT_UPDATE_KEY is missing (docs/signed-updates.md)" }
           $notes = $m.Groups[1].Value.Trim()
           $notes += "`n`n**Install:** start ``CutSight-$v-setup-win-x64.exe``. It finds Notepad++ (x64), puts the plugin in it and brings all that is needed; without Notepad++ it installs CutSight with its own editor. It is not signed, so Windows may warn about an unknown publisher."
           $notes += "`n`n**By hand:** unzip ``CutSight-$v-win-x64.zip`` and copy the ``CutSight`` folder into Notepad++'s ``plugins`` folder. The viewer needs the [.NET 10 Runtime](https://dotnet.microsoft.com/download/dotnet/10.0)."
@@ -431,4 +448,4 @@ jobs:
           $notes += "`n`n**Plugin with .NET included** — copy the ``CutSight`` folder from ``CutSight-$v-plugin-portable-win-x64.zip`` into your existing Notepad++ x64 ``plugins`` folder and restart the editor."
           $notes += "`n`n**Linux (64-bit):** on Debian, Ubuntu and Mint install ``CutSight-$v-linux-x64.deb``. Elsewhere take ``CutSight-$v-linux-x64.AppImage``, allow it to run (``chmod +x``) and start it; it updates itself."
           Set-Content notes.md $notes
-          gh release create "v$v" (Get-ChildItem out/*.zip, out/*.exe, linux/*).FullName --target "${{ github.sha }}" --title "CutSight $v" --notes-file notes.md
+          gh release create "v$v" (Get-ChildItem out/*.zip, out/*.exe, out/signed-files.txt, linux/*).FullName --target "${{ github.sha }}" --title "CutSight $v" --notes-file notes.md

@@ -298,22 +298,116 @@ public sealed class UpdateTests : IDisposable
             new UpdateClient(new HttpClient(new Answers(_ => null))).FindAsync(UpdateChannel.Stable, new RunningBuild(new Version(1, 2, 0), null, null)));
     }
 
-    [Theory]
-    [InlineData(new byte[] { 1, 2, 3 }, true)]
-    [InlineData(new byte[] { 1, 2, 4 }, false)]
-    [InlineData(new byte[] { 1, 2 }, false)]
-    [InlineData(new byte[] { 1, 2, 3, 4 }, false)]
-    public async Task A_download_is_checked(byte[] sent, bool good)
+    private static readonly ECDsa Key = ECDsa.Create(ECCurve.NamedCurves.nistP256), Stranger = ECDsa.Create(ECCurve.NamedCurves.nistP256);
+    private static readonly string[] Trusted = [Convert.ToBase64String(Key.ExportSubjectPublicKeyInfo())];
+    private static readonly RunningBuild Runs = new(new Version(1, 2, 0, 0), "aaa", Noon);
+
+    private static ReleaseFile File3(string name = "a.zip") => new(name, "", 3, Convert.ToHexString(SHA256.HashData(new byte[] { 1, 2, 3 })));
+
+    private static SignedList List(string? version = "1.3.0", string commit = "bbb", int days = 1) =>
+        new(version is null ? null : Version.Parse(version), commit, Noon.AddDays(days), [File3("b.zip") with { Size = 9 }, File3()]);
+
+    /// <summary>Downloads a.zip of version 1.3.0, or of a test build, from a release whose digest and size GitHub gives as those of what is sent.</summary>
+    private static async Task<byte[]> Download(string? list, byte[]? sent = null, bool test = false, string name = "a.zip")
     {
-        var client = new UpdateClient(new HttpClient(new Answers(_ => new ByteArrayContent(sent))));
-        var file = new ReleaseFile("a", "https://example.com/a", 3, Convert.ToHexString(SHA256.HashData(new byte[] { 1, 2, 3 })));
-        var into = new MemoryStream();
-        if (!good)
+        sent ??= [1, 2, 3];
+        var asked = new List<string>();
+        var file = new ReleaseFile(name, "https://example.com/file", sent.Length, Convert.ToHexString(SHA256.HashData(sent)));
+        var files = new List<ReleaseFile> { file };
+        if (list is not null)
+            files.Add(new ReleaseFile(SignedList.FileName, "https://example.com/list", list.Length, null));
+        var client = new UpdateClient(new HttpClient(new Answers(r =>
         {
-            await Assert.ThrowsAsync<UpdateException>(() => client.DownloadAsync(file, into));
-            return;
+            asked.Add(r.RequestUri!.AbsolutePath);
+            return r.RequestUri.AbsolutePath == "/list" ? new StringContent(list!) : new ByteArrayContent(sent);
+        })), Trusted);
+        var into = new MemoryStream();
+        try
+        {
+            var signed = await client.DownloadAsync(new Release("x", test ? null : new Version(1, 3, 0), "bbb", Noon.AddDays(1), "", files), file, Runs, into);
+            Assert.Equal((0L, File3().Sha256, file.Url), (into.Position, signed.Sha256, signed.Url));
         }
-        await client.DownloadAsync(file, into);
-        Assert.Equal((0L, 3), (into.Position, into.ToArray().Length));
+        catch (UpdateException)
+        {
+            throw new UpdateException(asked.Contains("/file") ? "after the file" : "before the file");
+        }
+        return into.ToArray();
+    }
+
+    private static async Task<string> Refused(string? list, byte[]? sent = null, bool test = false, string name = "a.zip") =>
+        (await Assert.ThrowsAsync<UpdateException>(() => Download(list, sent, test, name))).Message;
+
+    [Fact]
+    public async Task A_signed_version_is_downloaded()
+    {
+        Assert.Equal([1, 2, 3], await Download(List().Sign(Key)));
+        Assert.Equal([1, 2, 3], await Download(List(null).Sign(Key), test: true));
+    }
+
+    [Theory]
+    [InlineData(new byte[] { 1, 2, 4 })]
+    [InlineData(new byte[] { 1, 2 })]
+    [InlineData(new byte[] { 1, 2, 3, 4 })]
+    public async Task Another_file_is_refused_even_when_GitHub_gives_its_digest(byte[] sent) =>
+        Assert.Equal("after the file", await Refused(List().Sign(Key), sent));
+
+    [Fact]
+    public async Task Without_a_right_signature_the_file_is_not_asked_for()
+    {
+        string good = List().Sign(Key), digest = File3().Sha256!;
+        Assert.Contains(digest, good);
+        string[] bad =
+        [
+            List().Sign(Stranger),
+            good.Replace(digest, new string('0', 64)),
+            good.Replace("version 1.3.0", "version 1.4.0"),
+            good[..good.IndexOf("signature ", StringComparison.Ordinal)],
+            good[..(good.IndexOf("signature ", StringComparison.Ordinal) + 10)] + "\n",
+            good.Replace("signature ", "signature !"),
+            good + "file " + digest + " 3 a.zip\n",
+            good + good[good.IndexOf("signature ", StringComparison.Ordinal)..], // signed, then signed again: the text is another one
+            "", "signature ", new string('x', SignedList.MaxBytes + 10),
+        ];
+        Assert.Equal("before the file", await Refused(null));
+        foreach (string list in bad)
+            Assert.Equal("before the file", await Refused(list));
+    }
+
+    [Fact]
+    public async Task A_list_that_was_signed_for_something_else_is_refused()
+    {
+        Assert.Equal("before the file", await Refused(List("1.1.0").Sign(Key))); // an older version under the number of a newer one
+        Assert.Equal("before the file", await Refused(List(null).Sign(Key))); // a test build as a version
+        Assert.Equal("before the file", await Refused(List().Sign(Key), test: true)); // and the other way round
+        Assert.Equal("before the file", await Refused(List(null, days: -1).Sign(Key), test: true)); // an older test build
+        Assert.Equal("before the file", await Refused(List(null, commit: "aaa").Sign(Key), test: true)); // the running one
+        Assert.Equal("before the file", await Refused(List().Sign(Key), name: "c.zip"));
+    }
+
+    [Fact]
+    public void A_signed_list_is_read_as_it_was_written()
+    {
+        foreach (string? version in new[] { "1.3.0", null })
+        {
+            var list = List(version);
+            var read = SignedList.Read(Encoding.UTF8.GetBytes(list.Sign(Key)), Trusted);
+            Assert.Equal((list.Version, list.Commit, list.Made), (read.Version, read.Commit, read.Made));
+            Assert.Equal(list.Files, read.Files);
+        }
+        string[] both = [Convert.ToBase64String(Stranger.ExportSubjectPublicKeyInfo()), .. Trusted]; // while the key is being changed
+        Assert.Equal("bbb", SignedList.Read(Encoding.UTF8.GetBytes(List().Sign(Key)), both).Commit);
+    }
+
+    [Fact]
+    public void The_keys_of_the_project_can_be_read()
+    {
+        Assert.NotEmpty(SignedList.Keys);
+        foreach (string trusted in SignedList.Keys)
+        {
+            using var key = ECDsa.Create();
+            key.ImportSubjectPublicKeyInfo(Convert.FromBase64String(trusted), out _);
+            Assert.Equal(256, key.KeySize);
+        }
+        Assert.Throws<UpdateException>(() => SignedList.Read(Encoding.UTF8.GetBytes(List().Sign(Key))));
     }
 }

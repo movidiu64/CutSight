@@ -54,4 +54,4 @@ On `main`, in one commit named `Release x.y.z`:
    `[Unreleased]` stays empty above.
 
 Push. The run on `main` finds a version with a changelog section and no release, tags it `vx.y.z` and publishes the installer and the three ZIPs with
-that section as notes. Without the section nothing is released. Check the release page afterwards; a published version is never replaced, the next one fixes it.
+that section as notes. Without the section nothing is released, and without the secret `CUTSIGHT_UPDATE_KEY` the run fails instead ([signed updates](../../../docs/signed-updates.md)). Check the release page afterwards; a published version is never replaced, the next one fixes it.

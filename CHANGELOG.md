@@ -10,6 +10,9 @@ a new major version may need changes on your side, minor versions add features, 
 - **A program with a tilted plane anywhere in it lost the warnings about close passes**, those of its upright moves too. They stay now, and the list of checks says that a leaning tool is only checked for contact, not for how near it passes.
 - `tools/inspect.cs`: with `--json -` or `--csv -` it said nothing about the stock and the fixture and ended as if all was well, and a JSON file left those messages out. The exit code is now the same however the answer is written, and the JSON has all messages, and what was checked and what not.
 
+### Security
+- **Updates from inside CutSight are signed.** Before, a download was only compared with the digest that GitHub gives beside it. Now each version, and each test build, has a list of its files signed with the key of the project, and **Update and restart** installs nothing without it: not a file that somebody else has put in the place of ours, and not an older version under a new number. This holds for updates made from this version on; the update to it is still checked the old way.
+
 ## [0.10.0] - 2026-12-28
 
 ### Added
