@@ -6,7 +6,7 @@ description: Cum găsește CutSight o versiune mai nouă și o pune la loc, și 
 **De la versiunea 0.4, CutSight se actualizează singur**, cu tot cu pluginul din Notepad++. Un punct pe rotița dințată spune că există o versiune mai nouă.
 
 1. Deschide **Setări** (rotița dințată de pe bară) și pagina ei **Actualizări**.
-2. Apasă **Actualizează și repornește**. Versiunea nouă se descarcă, se verifică și ia locul celei vechi. La versiunile de după 0.10, se instalează doar dacă este [semnată de proiectul CutSight](https://github.com/movidiu64/CutSight/blob/main/docs/signed-updates.md) (în engleză).
+2. Apasă **Actualizează și repornește**. Versiunea nouă se descarcă, se verifică și ia locul celei vechi. De la versiunea 0.10.1, una nouă se instalează doar dacă este [semnată de proiectul CutSight](https://github.com/movidiu64/CutSight/blob/main/docs/signed-updates.md) (în engleză).
 3. Repornește Notepad++ când îți convine: de atunci folosește pluginul nou.
 
 Dacă ai folosit programul de instalare, Windows îți cere acordul la pasul 2. Dacă în folder nu se poate scrie, ca în `C:\Program Files` după o copiere de mână, folosește o dată [programul de instalare](../install/).
