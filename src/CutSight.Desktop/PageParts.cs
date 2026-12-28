@@ -73,7 +73,12 @@ internal static class PageParts
 
     public static ToggleButton Tile(string picture, string text, bool on, Action chosen, string? tip = null)
     {
-        var name = new TextBlock { Text = text, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 4, 0, 0), TextTrimming = TextTrimming.CharacterEllipsis };
+        // A name that is too long for its tile takes a second line.
+        var name = new TextBlock
+        {
+            Text = text, HorizontalAlignment = HorizontalAlignment.Center, TextAlignment = TextAlignment.Center, Margin = new Thickness(0, 4, 0, 0),
+            TextWrapping = TextWrapping.WrapWithOverflow, MaxLines = 2, TextTrimming = TextTrimming.CharacterEllipsis,
+        };
         return Toggle("Tile", new StackPanel { Children = { Picture(picture), name } }, on, chosen, tip, text);
     }
 

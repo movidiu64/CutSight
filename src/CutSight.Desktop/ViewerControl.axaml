@@ -532,7 +532,8 @@
                                           ToolTip.Tip="{l:T 'The messages (errors and warnings); again to hide the panel (I hides or shows it)'}">
                                 <StackPanel>
                                     <TextBlock x:Name="PillGlyph" Text="" Theme="{StaticResource BarGlyph}" />
-                                    <ContentControl x:Name="PillText" Focusable="False" HorizontalAlignment="Center" MinHeight="16" />
+                                    <ContentControl x:Name="PillBadges" Focusable="False" HorizontalAlignment="Center" Height="18" IsVisible="False" />
+                                    <TextBlock Text="{l:T 'Messages'}" Theme="{StaticResource BarCaption}" />
                                 </StackPanel>
                             </ToggleButton>
                             <ToggleButton x:Name="OnTopToggle" Theme="{StaticResource BarToggle}" Click="OnTop_Click" IsVisible="False"

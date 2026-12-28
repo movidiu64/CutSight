@@ -6109,6 +6109,12 @@ msgstr "Distanță"
 msgid "Close"
 msgstr "Închide"
 
+msgid "Show it"
+msgstr "Arată"
+
+msgid "What you changed on the other parts of this page is not applied yet. Cancel drops it."
+msgstr "Ce ai schimbat în celelalte părți ale paginii nu este încă aplicat. Renunță îl șterge."
+
 msgid "No template is saved yet"
 msgstr "Încă nu este salvat niciunul"
 

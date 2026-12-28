@@ -34,7 +34,8 @@
             <Setter.Value>
                 <ControlTemplate TargetType="ToggleButton">
                     <Border x:Name="Frame" CornerRadius="6" BorderThickness="1" BorderBrush="{l:Ink #30FFFFFF}" Background="{l:Ink #0DFFFFFF}" Padding="2,6">
-                        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" Content="{TemplateBinding Content}"
+                        <!-- From the top, so that the pictures of a row stay level when one name takes two lines. -->
+                        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Top" Content="{TemplateBinding Content}"
                                           ContentTemplate="{TemplateBinding ContentTemplate}" x:Name="PART_ContentPresenter" />
                     </Border>
                     </ControlTemplate>

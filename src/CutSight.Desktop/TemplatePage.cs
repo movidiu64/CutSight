@@ -59,6 +59,9 @@ internal sealed class TemplatePage : SidePage
     /// <summary>These settings are to be saved under this name, in the units of the program; the answer is why it did not work, or null.</summary>
     public event Func<string, IReadOnlyList<SettingText>, string?>? Saved;
 
+    /// <summary>What was changed on another part and not applied is to be shown.</summary>
+    public event Action? UnappliedWanted;
+
     /// <summary>A template was changed or taken away.</summary>
     public event Action? TemplatesChanged;
 
@@ -141,6 +144,7 @@ internal sealed class TemplatePage : SidePage
             case Task.Import: Import(); break;
             case Task.Edit: _ = SaveChanged(); break;
             case Task.Save: _ = SaveNew(); break;
+            case Task.None: UnappliedWanted?.Invoke(); break;
         }
     }
 
@@ -149,7 +153,10 @@ internal sealed class TemplatePage : SidePage
     private void BuildHome(IReadOnlyList<string> names)
     {
         Title = null;
-        Buttons(T("Close"), null);
+        // Closing drops what was set on the other parts and not applied: said here, with the way back to it.
+        Buttons(_context.Unapplied ? T("Cancel") : T("Close"), _context.Unapplied ? T("Show it") : null);
+        if (_context.Unapplied)
+            Add(PageParts.Note(Core.Setup.NoteState.Warning, T("What you changed on the other parts of this page is not applied yet. Cancel drops it.")));
         if (_done is { } done)
             Add(PageParts.Note(Core.Setup.NoteState.Good, done));
         bool none = names.Count == 0;

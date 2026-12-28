@@ -42,6 +42,11 @@ public partial class ViewerControl
             return null;
         };
         _templates.TemplatesChanged += FollowTemplate;
+        _templates.UnappliedWanted += () =>
+        {
+            var (stock, fixture, _) = SetupChanges();
+            _setup.Show(stock ? SetupStep.Stock : fixture ? SetupStep.Fixture : SetupStep.Zero);
+        };
         _templates.Named += name =>
         {
             CloseSide();

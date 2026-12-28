@@ -202,14 +202,15 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
             _own.Margin = new Thickness(10, barBottom, 0, 10);
         OpsPlace.Margin = new Thickness(10, leftTop, 10, 10);
         InfoPlace.Margin = InfoPill.Margin = new Thickness(10, rightTop, 10, 10);
-        double room = Body.Bounds.Height - Math.Max(leftTop, rightTop) - 10;
-        OpsPanel.MaxHeight = Math.Max(80, room / scale);
-        // The cube stays free under the panel, unless too little is left to read.
+        OpsPanel.MaxHeight = Math.Max(80, (Body.Bounds.Height - leftTop - 10) / scale);
+        double room = Body.Bounds.Height - rightTop - 10;
+        // The cube stays free under the panel, unless too little is left to read: the tabs, a few rows and the next step need
+        // about 400 (before scaling). A page with something to set and the list of messages get all the height.
         double aboveCube = room - ViewCube.Height - 10;
-        bool side = _side != SidePageKind.None && _page == PanelPage.Properties;
-        InfoPanel.MaxHeight = Math.Max(80, (aboveCube >= 280 && !side ? aboveCube : room) / scale);
-        // A page with something to set gets all the height, and the cube goes beside it.
-        double beside = side && InfoPanel.IsVisible && InfoPanel.Bounds.Height * scale > aboveCube ? InfoPanel.Width * scale + 12 : 0;
+        bool whole = (_side != SidePageKind.None && _page == PanelPage.Properties) || _page == PanelPage.Messages || aboveCube / scale < 400;
+        InfoPanel.MaxHeight = Math.Max(80, (whole ? room : aboveCube) / scale);
+        // A panel that reaches down to the cube has it beside it.
+        double beside = whole && InfoPanel.IsVisible && InfoPanel.Bounds.Height * scale > aboveCube ? InfoPanel.Width * scale + 12 : 0;
         ViewCube.Margin = new Thickness(6, 6, 6 + beside, 6);
     }
 
@@ -1119,6 +1120,8 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
         bool newFile = !string.Equals(path, _path, StringComparison.OrdinalIgnoreCase);
         _text = tooLarge ? null : text;
         _textPath = path; // Reload runs this text with its own path, even while it is still being read
+        if (newFile)
+            (_highlightLine, _selectedLast) = (-1, -1); // the line was one of the program before; the editor may still say its own
         var options = OptionsWithoutCam(path, cancel.Token);
         var lastCam = _camRead;
         CamRead? cam = null;
@@ -1249,6 +1252,8 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
             ApplySimulation();
             _staysInEditor = false;
         }
+        if (newFile)
+            UpdateLayout(); // the fit that waits goes by the panels of this program, not by those of the one before
         View.Draw();
     }
 
@@ -1523,17 +1528,23 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
                     bounds = bounds.Union(_toolpath.Bounds);
                 (min, max) = (_renderer.ToLocal(bounds.Min), _renderer.ToLocal(bounds.Max));
             }
-            // Into what the panels leave free, unless that is too narrow.
-            double width = ViewHost.Bounds.Width, scale = InterfaceScale;
+            // Into what the panels leave free, unless that is too narrow: then under the operations, which are not high as a rule.
+            double width = ViewHost.Bounds.Width, height = ViewHost.Bounds.Height, scale = InterfaceScale, top = 0;
             double left = OpsPanel.IsVisible ? OpsPanel.Bounds.Width * scale + 20 : 0, right = InfoPanel.IsVisible ? InfoPanel.Bounds.Width * scale + 20 : 0;
             if (width - left - right < width * 0.4)
+            {
                 left = 0;
+                if (OpsPanel.IsEffectivelyVisible && OpsPanel.TranslatePoint(new Point(0, OpsPanel.Bounds.Height), ViewHost) is { Y: var under }
+                    && height - under >= height * 0.4)
+                    top = Math.Max(0, under + 10);
+            }
             if (width - left - right < width * 0.4)
                 right = 0;
-            _camera.Fit(min, max, (float)(aspect * (width - left - right) / width));
+            _camera.Fit(min, max, (float)(aspect * (width - left - right) / width * height / (height - top)));
+            _camera.ViewHeight *= (float)(height / (height - top));
             if (SetupIsOpen)
                 _camera.ViewHeight *= 1.2f; // the sizes stand round the stock
-            _camera.Pan((float)((left - right) / 2), 0, (float)ViewHost.Bounds.Height);
+            _camera.Pan((float)((left - right) / 2), (float)(top / 2), (float)height);
             _fitPending = FitTarget.None;
         }
     }
