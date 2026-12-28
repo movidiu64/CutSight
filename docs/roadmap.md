@@ -157,7 +157,7 @@ wire leaning with taper in the stock, comparison with an STL part, error / warni
 - · GPU material removal: only if large programs turn out too slow on the CPU.
 
 **Other ideas**
-- ✅ Updates from inside the viewer, finished versions or test builds.
+- ✅ Updates from inside the viewer, finished versions or test builds, [signed by the project](signed-updates.md).
 - ✅ Tools for AI programs on the same computer (MCP): see [ai-tools.md](ai-tools.md).
 - ✅ Tools for AI programs that answer in numbers: sizes on the program and on the stock, holes, the comparison with a part or another program; and for the view, a section and one operation only.
 - ✅ `edit_lines`: an AI program changes lines in Notepad++, if allowed; `settings_help`: the CUTSIGHT comments.

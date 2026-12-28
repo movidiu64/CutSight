@@ -174,7 +174,7 @@ public partial class ViewerControl
             var keep = installer.BySetup ? FileOptions.Asynchronous : FileOptions.DeleteOnClose | FileOptions.Asynchronous;
             await using (var download = new FileStream(package, FileMode.CreateNew, FileAccess.ReadWrite, FileShare.None, 1 << 16, keep))
             {
-                await _updates.DownloadAsync(file, download, new Progress<double>(done => UpdateProgress.Value = done), cancel.Token);
+                file = await _updates.DownloadAsync(release, file, Running, download, new Progress<double>(done => UpdateProgress.Value = done), cancel.Token);
                 if (!installer.BySetup)
                 {
                     _installing = Task.Run(() =>
@@ -230,6 +230,7 @@ public partial class ViewerControl
     private const int Declined = 1223; // ERROR_CANCELLED: No to the question of Windows
 
     /// <summary>Lets the installer of the new version replace the files of this one, which goes on meanwhile.</summary>
+    /// <param name="file">As it was signed.</param>
     /// <returns>Whether the plugin changed too.</returns>
     private static async Task<bool> RunSetup(string path, ReleaseFile file)
     {

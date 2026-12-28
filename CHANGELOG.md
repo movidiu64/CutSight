@@ -5,6 +5,9 @@ a new major version may need changes on your side, minor versions add features, 
 
 ## [Unreleased]
 
+### Security
+- **Updates from inside CutSight are signed.** Before, a download was only compared with the digest that GitHub gives beside it. Now each version, and each test build, has a list of its files signed with the key of the project, and **Update and restart** installs nothing without it: not a file that somebody else has put in the place of ours, and not an older version under a new number. This holds for updates made from this version on; the update to it is still checked the old way.
+
 ## [0.10.0] - 2026-12-28
 
 ### Added

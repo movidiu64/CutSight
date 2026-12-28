@@ -42,7 +42,7 @@ public sealed class UpdateInstaller
     /// <summary>The viewer is in the folder of the plugin, which is updated with it.</summary>
     public bool HasPlugin => _plugin is not null;
 
-    /// <summary>Whether the bytes are those the release names. A release without a digest is not trusted.</summary>
+    /// <summary>Whether the bytes are those of the signed list. Without a digest they are not.</summary>
     public static bool IsIntact(Stream file, ReleaseFile expected) =>
         expected.Sha256 is { } sha && Convert.ToHexString(SHA256.HashData(file)).Equals(sha, StringComparison.OrdinalIgnoreCase);
 
