@@ -28,6 +28,8 @@ gh api 'repos/movidiu64/CutSight/actions/runs?per_page=5' --jq '.workflow_runs[]
 
 - If another branch is waiting there to be tried, leave it: ask first, or push with `[skip ci]` in the last commit message. That push
   is not built, so never use it for a branch that changes `src`, and leave it out of the merge commit.
+- The branch needs the signing of updates from `main` (`docs/signed-updates.md` is there): merge `main` first, or the viewer of the maintainer refuses the
+  test build as not signed ([signed updates](../../../docs/signed-updates.md)).
 - When the run is green, tell the maintainer that the test build is ready, with a short list of what to click and what should
   happen, and a sample program if one helps. No pull request unless they ask.
 
