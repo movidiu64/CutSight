@@ -5,10 +5,15 @@ a new major version may need changes on your side, minor versions add features, 
 
 ## [Unreleased]
 
+### Changed
+- **Less memory with several long programs open.** Of the programs in the other tabs only the finished stock is kept, no longer all their moves: seven programs
+  of 100,000 lines took about 360 MB for that, now about 10. Going back to one still shows its stock without cutting it again.
+
 ### Fixed
 - **A thin tool in a tilted plane was told to run into a clamp that it only passed.** The more room the fixture took on the table, the thicker a small cutter was taken: with a second clamp 100 mm away, one of 0.5 mm that passed at 0.05 mm was an error. A tool that leans is now held against the fixture exactly as it is. Contacts of up to some tenths of a millimetre, at an edge or with the rim of the tool, that went untold before are told now, and the check is several times faster.
 - **A program with a tilted plane anywhere in it lost the warnings about close passes**, those of its upright moves too. They stay now, and the list of checks says that a leaning tool is only checked for contact, not for how near it passes.
 - `tools/inspect.cs`: with `--json -` or `--csv -` it said nothing about the stock and the fixture and ended as if all was well, and a JSON file left those messages out. The exit code is now the same however the answer is written, and the JSON has all messages, and what was checked and what not.
+- Programs opened while the window is minimised, as an AI program can do, each left their stock in memory until the window was back.
 
 ### Security
 - **Updates from inside CutSight are signed.** Before, a download was only compared with the digest that GitHub gives beside it. Now each version, and each test build, has a list of its files signed with the key of the project, and **Update and restart** installs nothing without it: not a file that somebody else has put in the place of ours, and not an older version under a new number. This holds for updates made from this version on; the update to it is still checked the old way.

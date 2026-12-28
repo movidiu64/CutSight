@@ -48,6 +48,9 @@ internal sealed class FixtureMesh : IDisposable
     /// <summary>How many of its triangles are of pieces that are hit.</summary>
     public int Struck { get; }
 
+    /// <summary>It has been drawn, so the graphics card has it.</summary>
+    public bool IsOnCard => _vao != 0;
+
     /// <summary>Draws the pieces that are clear of the tool, or those that it runs into.</summary>
     public void Draw(bool struck)
     {

@@ -109,6 +109,21 @@ public sealed class WindowTests : IDisposable
         window.Close();
     }
 
+    /// <summary>There is no OpenGL here, as nothing is drawn while the window is minimised: each stock that was replaced used to stay until the next picture.</summary>
+    [AvaloniaFact]
+    public async Task Stock_that_was_never_drawn_does_not_wait_for_a_picture()
+    {
+        var (window, view, _) = await Open(Sample("guide-plate.nc"), new() { Temporary = true, Language = "en", ShowStock = true });
+        foreach (string name in new[] { "mill-3axis-pocket-profile.nc", "turn-shaft-fanuc.nc", "guide-plate.nc", "turn-shaft-fanuc.nc" })
+        {
+            var before = view.DrawnStock;
+            view.OpenProgram(Sample(name));
+            await Until(() => view.FileTitle.Text == name && view.DrawnStock is { } now && !ReferenceEquals(now, before));
+            Assert.Equal(0, view.WaitingForCard);
+        }
+        window.Close();
+    }
+
     [AvaloniaFact]
     public async Task Texts_have_the_font_of_the_system_not_that_of_the_theme()
     {

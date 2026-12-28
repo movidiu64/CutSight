@@ -246,6 +246,9 @@ internal sealed partial class ToolpathRenderer : IDisposable
     private readonly List<StockMesh> _retiredStock = new();
     private Rgb[] _operationColours = new Rgb[256];
 
+    /// <summary>What was replaced and waits for the next picture to be taken off the graphics card. Nothing is drawn while the window is minimised, so what was never drawn must not wait.</summary>
+    internal int Waiting => _retiredStock.Count + _retiredTurned.Count + _retiredFixtures.Count;
+
     /// <summary>The stock shown now (null when hidden).</summary>
     public Heightmap? StockMap => _stockMap;
 
@@ -293,7 +296,7 @@ internal sealed partial class ToolpathRenderer : IDisposable
             return;
         _stockMap = map;
         _faceDirty = true;
-        if (_stockMesh is not null)
+        if (_stockMesh is { IsOnCard: true })
             _retiredStock.Add(_stockMesh); // GL objects are freed in Render, where the context is current
         _stockMesh = map is null ? null : new StockMesh(map, Origin, StockColour, _operationColours, Comparison, ComparisonTolerance);
     }
@@ -339,7 +342,7 @@ internal sealed partial class ToolpathRenderer : IDisposable
         {
             if (ReferenceEquals(shown?.Mesh, mesh) && (shown?.Struck ?? 0) == (hit?.Count ?? 0))
                 return;
-            if (shown is not null)
+            if (shown is { IsOnCard: true })
                 _retiredFixtures.Add(shown); // freed in Render, where the GL context is current
             shown = mesh is null ? null : new FixtureMesh(mesh, hit);
         }

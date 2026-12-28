@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using CutSight.Core.GCode;
 using CutSight.Core.Geometry;
 using CutSight.Core.Machining;
@@ -49,6 +50,28 @@ public class StockMemoryTests
         for (int i = 0; i < 40; i++)
             runs.Forget($"PROGRAM {i}");
         Assert.Equal(0, runs.Bytes);
+    }
+
+    /// <summary>A long program takes many times the memory of its stock, and was held with it.</summary>
+    [Fact]
+    public void Program_that_is_not_in_front_is_let_go()
+    {
+        var runs = new StockRuns();
+        var path = KeepOne(runs);
+        runs.SetAside("ANOTHER");
+        GC.Collect();
+        GC.WaitForPendingFinalizers();
+        GC.Collect();
+        Assert.False(path.IsAlive);
+        Assert.NotNull(runs.For("ONE"));
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining)] // or a debug build holds the program to the end of the test
+    private static WeakReference KeepOne(StockRuns runs)
+    {
+        var path = Slots(10);
+        runs.Keep("ONE", MaterialSimulation.Run(path, Block, 200));
+        return new WeakReference(path);
     }
 
     [Fact]
