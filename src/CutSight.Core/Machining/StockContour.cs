@@ -135,8 +135,9 @@ public sealed class StockContour
             for (int u = -1; u <= 1; u++)
             {
                 float h = Field(map, i + u, j + v);
-                if (Math.Abs(h - z) <= step || (map.HasLeaningKerf && IsOnWall(map, i + u, j + v)))
-                    continue;
+                if (Math.Abs(h - z) <= step || (u == 0 || v == 0 ? !IsWall(map, i, j, u, v)
+                    : !(IsWall(map, i, j, u, 0) || IsWall(map, i + u, j, 0, v)) || !(IsWall(map, i, j, 0, v) || IsWall(map, i, j + v, u, 0))))
+                    continue; // aslant, a wall stands in both ways round
                 if (h < z) below = Math.Max(below, h);
                 else above = Math.Min(above, h);
             }
@@ -147,12 +148,12 @@ public sealed class StockContour
             float behind = Field(map, i - (int)Math.Round(line.X), j - (int)Math.Round(line.Y)) - z;
             return behind * (z - height) > 0 && Math.Abs(behind) * WallOverSlope > Math.Abs(z - height);
         }
-        if (map.HasSeveralLayers(i, j) || (map.HasLeaningKerf && IsOnWall(map, i, j)))
+        if (map.HasSeveralLayers(i, j))
             (below, above) = (float.NegativeInfinity, float.PositiveInfinity); // its walls are not those of its top
-        if (!float.IsInfinity(below)) Fit(map, i, j, (z + below) / 2, true, lines, ref count);
+        if (!float.IsInfinity(below)) Fit(map, i, j, Math.Max((z + below) / 2, z - step), true, lines, ref count);
         if (count == outside + 1 && IsSlope(lines[outside], below)) count--;
         int walls = count;
-        if (!float.IsInfinity(above)) Fit(map, i, j, (z + above) / 2, false, lines, ref count);
+        if (!float.IsInfinity(above)) Fit(map, i, j, Math.Min((z + above) / 2, z + step), false, lines, ref count);
         if (count == walls + 1 && IsSlope(lines[walls], above)) count--;
         for (int a = outside; a < walls; a++)
         {
@@ -182,27 +183,39 @@ public sealed class StockContour
     }
 
     /// <summary>
-    /// Whether the upper or the lower end of a column is on the wall of a leaning wire: it goes on by the same step to the
-    /// next two. The wall is right as it is, and <see cref="StockSurface"/> finds its edges.
+    /// Whether an upright wall stands between two neighbours. None does where a steep surface goes on, where two of them meet, or
+    /// where a layer ends in a tip: the columns are right as they are, and <see cref="StockSurface"/> finds the edges.
     /// </summary>
-    private static bool IsOnWall(Heightmap map, int i, int j)
+    private static bool IsWall(Heightmap map, int i, int j, int u, int v)
     {
-        if (i < 0 || j < 0 || i >= map.Nx || j >= map.Ny || map.IsOutside(i, j))
+        if (Math.Abs(Field(map, i + u, j + v) - Field(map, i, j)) <= WallStep * map.Cell)
             return false;
-        float high = map[i, j], low = map.Floor(i, j);
-        foreach (var (u, v) in (ReadOnlySpan<(int, int)>)[(1, 0), (0, 1), (-1, 0), (0, -1)])
-        {
-            int i2 = i + 2 * u, j2 = j + 2 * v;
-            if (i2 < 0 || j2 < 0 || i2 >= map.Nx || j2 >= map.Ny || map.IsOutside(i + u, j + v) || map.IsOutside(i2, j2))
-                continue;
-            if (GoesOn(high, map[i + u, j + v], map[i2, j2]) || (low > map.Bottom && GoesOn(low, map.Floor(i + u, j + v), map.Floor(i2, j2))))
-                return true;
-        }
-        return false;
+        float here = High(0), next = High(1);
+        if (!float.IsNaN(here) && !float.IsNaN(next)
+            && (StockCrease.GoesOn(High(-2), High(-1), here, next, High(2), High(3), (float)map.Cell)
+                || StockCrease.Between(High(-2), High(-1), here, next, High(2), High(3), (float)map.Cell, out _, out _)))
+            return false;
+        return !(here > next || float.IsNaN(next) ? EndsInTip(map, i, j, u, v) : EndsInTip(map, i + u, j + v, -u, -v));
 
-        bool GoesOn(float here, float next, float after) =>
-            Math.Abs(next - here) > 0.5 * map.Cell && Math.Abs(after - 2 * next + here) < 0.25 * Math.Abs(next - here);
+        float High(int k) => IsThere(map, i + k * u, j + k * v) ? map[i + k * u, j + k * v] : float.NaN;
     }
+
+    /// <summary>Whether the highest material of a column gets thinner to nothing in a direction, as the rim over the wall of a leaning tool does.</summary>
+    private static bool EndsInTip(Heightmap map, int i, int j, int u, int v)
+    {
+        float here = Thick(0);
+        return here < map.Top - map.Bottom && StockCrease.Tip(here, Thick(-1), Thick(-2)) is not null;
+
+        float Thick(int k)
+        {
+            if (!IsThere(map, i + k * u, j + k * v))
+                return float.NaN;
+            var solid = map.Solid(i + k * u, j + k * v, new Layer[2]);
+            return solid.IsEmpty ? float.NaN : solid[^1].High - solid[^1].Low;
+        }
+    }
+
+    private static bool IsThere(Heightmap map, int i, int j) => i >= 0 && j >= 0 && i < map.Nx && j < map.Ny && !map.IsOutside(i, j);
 
     /// <summary>A straight piece of a contour beside a cell: its direction from the cell and its distance, in cells.</summary>
     /// <param name="IsInside">The cell is on the material's side.</param>
@@ -243,16 +256,20 @@ public sealed class StockContour
         return false;
     }
 
-    /// <summary>Finds the contour between the material above <paramref name="level"/> and the rest, beside a cell.</summary>
+    /// <summary>
+    /// Finds the contour between the material above <paramref name="level"/> and the rest, beside a cell. The level is close to the height
+    /// of the cell and slopes with its surface: a wall that leans a little has its upper edge elsewhere than its foot.
+    /// </summary>
     /// <param name="isSolid">Whether the cell itself is on the material's side.</param>
     private static void Fit(Heightmap map, int i, int j, float level, bool isSolid, Span<Line> lines, ref int count)
     {
+        float slopeX = Slope(1, 0), slopeY = Slope(0, 1);
         // The cells on the same side as this one.
         Span<bool> same = stackalloc bool[Side * Side], mine = stackalloc bool[Side * Side], other = stackalloc bool[Side * Side];
         for (int v = -Around; v <= Around; v++)
         {
             for (int u = -Around; u <= Around; u++)
-                same[Middle + v * Side + u] = Field(map, i + u, j + v) > level == isSolid;
+                same[Middle + v * Side + u] = Field(map, i + u, j + v) - u * slopeX - v * slopeY > level == isSolid;
         }
         // Only this wall counts: material across a narrow slot, or a slot across a thin rib, is another one.
         mine.Clear();
@@ -301,6 +318,16 @@ public sealed class StockContour
         }
         if (sx != 0) lines[count++] = new Line(Math.Sign(sx), 0, 0.5 - Apart, isSolid);
         if (sy != 0) lines[count++] = new Line(0, Math.Sign(sy), 0.5 - Apart, isSolid);
+
+        // On the side away from the wall, where the surface goes on.
+        float Slope(int u, int v)
+        {
+            float here = Field(map, i, j);
+            float ahead = IsThere(map, i + u, j + v) ? Field(map, i + u, j + v) - here : float.NaN;
+            float behind = IsThere(map, i - u, j - v) ? here - Field(map, i - u, j - v) : float.NaN;
+            float slope = float.IsNaN(ahead) || Math.Abs(behind) < Math.Abs(ahead) ? behind : ahead;
+            return Math.Abs(slope) <= WallStep * map.Cell ? slope : 0;
+        }
 
         static int Edge(ReadOnlySpan<bool> mine, int step) => (mine[Middle + step] ? 0 : 1) - (mine[Middle - step] ? 0 : 1);
     }

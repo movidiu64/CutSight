@@ -3,224 +3,199 @@ using CutSight.Core.Geometry;
 namespace CutSight.Core.Machining;
 
 /// <summary>
-/// The edges where the wall of a leaning wire comes out of the stock. The grid knows them only to a cell, which shows as
-/// teeth; but the wall is known exactly in every column it goes through, so the edge is where it reaches the level face.
+/// The edges between smooth surfaces: where a slope, a round groove or the wall of a leaning tool or wire comes out of the stock or
+/// meets a floor. The surface gets corners of its own there, between the columns, so that the edge is a line and not teeth.
 /// </summary>
 public sealed partial class StockSurface
 {
-    /// <summary>Columns that are looked at beside a tile: from the edge to the wall, and along it for its slope.</summary>
-    private const int CreaseReach = 4;
+    /// <summary>Columns that are looked at beside a tile: from an edge along its surfaces, and for their slopes.</summary>
+    private const int CreaseReach = 5;
 
-    /// <summary>How far a corner is moved to an edge at most, in cells.</summary>
-    private const double FarthestEdge = 1.5;
-
-    /// <summary>A corner on such an edge.</summary>
-    /// <param name="Level">The height of the level face, where the edge is.</param>
-    /// <param name="Wall">The direction the wall faces, out of the material.</param>
-    /// <param name="IsOnWall">The corner is one of the wall itself (the other face of a layer that ends in a knife edge).</param>
-    private readonly record struct Crease(float X, float Y, float Level, Vec3 Wall, byte Operation, bool IsOnWall);
-
-    private readonly bool _hasCreases;
-    private readonly int[] _creaseOf = []; // of each face: 0 not looked at, −1 none, else one more than its place in the list
-    private readonly List<Crease> _creases = [];
-    private readonly Dictionary<int, Crease> _creased = []; // by point
-
-    private Crease? CreaseAt(int column, int face)
-    {
-        if (!_hasCreases)
-            return null;
-        ref int at = ref _creaseOf[_first[column] + face];
-        if (at == 0)
-        {
-            var found = Inside(column) ? KnifeEdge(column, face) ?? Edge(column, face) : null;
-            if (found is { } crease)
-            {
-                _creases.Add(crease);
-                at = _creases.Count;
-            }
-            else
-            {
-                at = -1;
-            }
-        }
-        return at > 0 ? _creases[at - 1] : null;
-    }
-
-    /// <summary>Whether what is beside a column's neighbours is known here too.</summary>
-    private bool Inside(int column)
-    {
-        int u = column % _width, v = column / _width;
-        return u >= 2 && v >= 2 && u < _width - 2 && v < _columns / _width - 2;
-    }
-
-    /// <summary>The neighbour on a side (0 to 3: +X, +Y, −X, −Y) and the face joined there; a negative face where the layer ends.</summary>
-    private (int Column, int Face) Beside(int column, int face, int side)
-    {
-        int at = _first[column] + face;
-        return side switch
-        {
-            0 => (column + 1, _right[at]),
-            1 => (column + _width, _back[at]),
-            2 => (column - 1, _left[at]),
-            _ => (column - _width, _front[at]),
-        };
-    }
+    private readonly float[] _edgeX, _edgeY; // from each face towards +X and +Y: 0 not looked at, 1 no edge, 2 to 3 where it is
 
     private float Z(int column, int face) => _z[_first[column] + face];
 
-    /// <summary>How much higher the surface is on a side, or null where it ends.</summary>
-    private float? Rise(int column, int face, int side) =>
-        Beside(column, face, side) is var (next, joined) && joined >= 0 ? Z(next, joined) - Z(column, face) : null;
-
-    /// <summary>A layer that gets thinner towards its end: both its faces meet where the wall of the wire reaches the level one.</summary>
-    private Crease? KnifeEdge(int column, int face)
+    /// <summary>The neighbour on a side (0 to 3: +X, +Y, −X, −Y) and the face joined there; a negative face where the surface ends.</summary>
+    private (int Column, int Face) Beside(int column, int face, int side)
     {
-        int other = face ^ 1;
-        bool ends = false;
-        for (int side = 0; side < 4 && !ends; side++)
-            ends = Beside(column, face, side).Face < 0;
-        if (!ends)
-            return null;
-        bool level = IsLevelFace(column, face);
-        if (level == IsLevelFace(column, other))
-            return null;
-        var (flat, wall) = level ? (face, other) : (other, face);
-        var (gx, gy) = (Along(0), Along(1));
-        return OnEdge(column, wall, gx, gy, Z(column, flat), column) is { } move
-            && Beside(column, face, Math.Abs(move.X) > Math.Abs(move.Y) ? move.X > 0 ? 0 : 2 : move.Y > 0 ? 1 : 3).Face < 0
-            ? Make(column, move, Z(column, flat), wall, gx, gy, _cutBy[_first[column] + wall], !level) : null;
-
-        // The slope of the wall along X or Y, for a cell.
-        double Along(int axis)
+        if (column < 0 || face < 0)
+            return (-1, -1);
+        int at = _first[column] + face, u = column % _width;
+        return side switch
         {
-            float? ahead = Rise(column, wall, axis), behind = -Rise(column, wall, axis + 2);
-            return ahead is { } a && behind is { } b ? (a + b) / 2 : ahead ?? behind ?? 0;
-        }
+            0 => u == _width - 1 ? (-1, -1) : (column + 1, _right[at]),
+            1 => column + _width >= _columns ? (-1, -1) : (column + _width, _back[at]),
+            2 => u == 0 ? (-1, -1) : (column - 1, _left[at]),
+            _ => column < _width ? (-1, -1) : (column - _width, _front[at]),
+        };
     }
 
-    /// <summary>A level face beside the wall: its last column goes to where the wall reaches its height.</summary>
-    private Crease? Edge(int column, int face)
+    private float Height((int Column, int Face) place) => place.Column < 0 || place.Face < 0 ? float.NaN : Z(place.Column, place.Face);
+
+    /// <summary>The edge between a face and the one joined to it on a side: how far it is from this column in cells, or null.</summary>
+    private float? EdgeTo(int column, int face, int side)
     {
-        if (!IsLevelFace(column, face))
+        var next = Beside(column, face, side);
+        if (next.Column < 0 || next.Face < 0)
             return null;
-        float level = Z(column, face);
-        Span<(double X, double Y)> moves = stackalloc (double, double)[4];
-        Crease? first = null;
-        int count = 0;
-        for (int side = 0; side < 4; side++)
-        {
-            var (next, wall) = Beside(column, face, side);
-            if (wall < 0 || Z(next, wall) == level || CreaseLevel(next, wall, side, level) is not { } slope)
-                continue;
-            var (gx, gy) = slope;
-            if (OnEdge(next, wall, gx, gy, level, column) is not { } move)
-                continue;
-            moves[count++] = move;
-            first ??= Make(column, move, level, wall, gx, gy, _cutBy[_first[next] + wall], false);
-        }
-        if (first is not { } crease)
-            return null;
-        // Where two walls meet in a corner it is on both edges.
-        var (x, y) = moves[0];
-        for (int n = 1; n < count; n++)
-        {
-            var (u, v) = moves[n];
-            double cross = x * v - y * u, a = x * x + y * y, b = u * u + v * v;
-            if (Math.Abs(cross) < 0.3 * Math.Sqrt(a * b) || Math.Abs(cross) < 1e-6)
-                continue;
-            double cx = (a * v - b * y) / cross, cy = (b * x - a * u) / cross;
-            if (cx * cx + cy * cy <= FarthestEdge * FarthestEdge)
-                return At(column, crease, cx, cy);
-        }
-        return crease;
+        if (side >= 2)
+            return 1 - EdgeAhead(next.Column, next.Face, side - 2);
+        return EdgeAhead(column, face, side);
     }
 
-    /// <summary>The slope of the wall in a column beside a level face, for a cell; null when no wall goes on there.</summary>
-    /// <param name="side">The side of the level face the column is on.</param>
-    private (double X, double Y)? CreaseLevel(int column, int wall, int side, float level)
+    private float? EdgeAhead(int column, int face, int axis)
     {
-        float height = Z(column, wall), last = level - height;
-        // Towards the level face the last step is only a part of one.
-        if (-Rise(column, wall, side) is not { } step || step * last <= 0 || Math.Abs(last) > 1.3f * Math.Abs(step))
-            return null;
-        int across = (side + 1) % 4;
-        float sum = 0;
-        int count = 0;
-        foreach (int way in (ReadOnlySpan<int>)[across, (across + 2) % 4])
+        ref float at = ref (axis == 0 ? _edgeX : _edgeY)[_first[column] + face];
+        if (at == 0)
+            at = FindEdge(column, face, axis, out float found, out _) ? 2 + found : 1;
+        return at > 1.5f ? at - 2 : null;
+    }
+
+    private bool FindEdge(int column, int face, int axis, out float at, out float z)
+    {
+        var next = Beside(column, face, axis);
+        var before = Beside(column, face, axis + 2);
+        var after = Beside(next.Column, next.Face, axis);
+        // The columns at an upright wall are on its contour, with its edges.
+        if (Math.Max(Math.Abs(Z(column, face) - Height(before)), Math.Abs(Height(after) - Height(next))) > _step && (IsAtWall(column) || IsAtWall(next.Column)))
         {
-            if (Rise(column, wall, way) is not { } rise || height + rise == level)
-                continue;
-            sum += way < 2 ? rise : -rise;
-            count++;
-        }
-        double along = side < 2 ? -step : step, other = count > 0 ? sum / count : 0;
-        return side % 2 == 0 ? (along, other) : (other, along);
-    }
-
-    /// <summary>From a column to the nearest place where a wall reaches a height, in cells; null when that is not beside it.</summary>
-    /// <param name="wallColumn">The column the height of the wall is known in.</param>
-    private (double X, double Y)? OnEdge(int wallColumn, int wall, double gx, double gy, float level, int column)
-    {
-        double steep = gx * gx + gy * gy, cell = _map.Cell;
-        if (steep < 0.25 * cell * cell)
-            return null;
-        int u = column % _width - wallColumn % _width, v = column / _width - wallColumn / _width;
-        double beyond = Z(wallColumn, wall) + gx * u + gy * v - level;
-        if (beyond * (Z(wallColumn, wall) - level) > 0 != (column == wallColumn))
-            return null; // the wall has not reached it there yet
-        var (x, y) = (-beyond * gx / steep, -beyond * gy / steep);
-        return x * x + y * y <= FarthestEdge * FarthestEdge ? (x, y) : null;
-    }
-
-    private Crease Make(int column, (double X, double Y) move, float level, int wall, double gx, double gy, byte operation, bool isOnWall)
-    {
-        double up = (wall & 1) == 1 ? 1 : -1, cell = _map.Cell, length = Math.Sqrt(gx * gx + gy * gy + cell * cell);
-        var normal = new Vec3(-gx * up / length, -gy * up / length, cell * up / length);
-        return At(column, new Crease(0, 0, level, normal, operation, isOnWall), move.X, move.Y);
-    }
-
-    private Crease At(int column, Crease crease, double x, double y) => crease with
-    {
-        X = (float)(_map.CellX(_i0 + column % _width) + x * _map.Cell),
-        Y = (float)(_map.CellY(_j0 + column / _width) + y * _map.Cell),
-    };
-
-    /// <summary>Whether a face goes on at the same height on one side at least of every pair of opposite ones where it goes on.</summary>
-    private bool IsLevelFace(int column, int face)
-    {
-        for (int axis = 0; axis < 2; axis++)
-        {
-            float? a = Rise(column, face, axis), b = Rise(column, face, axis + 2);
-            if ((a is not null || b is not null) && a != 0 && b != 0)
-                return false;
-        }
-        return Rise(column, face, 0) == 0 || Rise(column, face, 1) == 0 || Rise(column, face, 2) == 0 || Rise(column, face, 3) == 0;
-    }
-
-    /// <summary>A triangle of the wall itself up to its edge: with corners of its own, lit and coloured as the wall. False for any other.</summary>
-    private bool OnWall(int a, int b, int c)
-    {
-        Crease? edge = null;
-        foreach (int p in (ReadOnlySpan<int>)[a, b, c])
-        {
-            if (_creased.TryGetValue(p, out var crease))
-                edge ??= crease;
-        }
-        if (edge is not { } wall)
+            (at, z) = (0, 0);
             return false;
-        var flat = Flat(Points[a], Points[b], Points[c]);
-        double up = wall.Wall.Z > 0 ? 1 : -1, facing = flat.X * wall.Wall.X + flat.Y * wall.Wall.Y + flat.Z * wall.Wall.Z;
-        if (facing < 0.5 || facing < flat.Z * up)
-            return false;
-        int start = Points.Count;
-        foreach (int p in (ReadOnlySpan<int>)[a, b, c])
-        {
-            var point = Points[p];
-            Points.Add(_creased.TryGetValue(p, out var crease)
-                ? point with { NormalX = (float)crease.Wall.X, NormalY = (float)crease.Wall.Y, NormalZ = (float)crease.Wall.Z, Operation = crease.Operation }
-                : point);
         }
-        Triangle(start, start + 1, start + 2);
-        return true;
+        return StockCrease.Between(Height(Beside(before.Column, before.Face, axis + 2)), Height(before), Z(column, face), Height(next),
+            Height(after), Height(Beside(after.Column, after.Face, axis)), (float)_map.Cell, out at, out z);
+    }
+
+    private bool IsAtWall(int column) => Place(column) is { IsWall: true, IsFixed: false };
+
+    /// <summary>Where a layer or a gap that a face is a side of ends in a tip on a side: how far, in cells, and at which height.</summary>
+    private (float At, float Z)? TipTo(int column, int face, int side)
+    {
+        int at = _first[column] + face, joined = side switch { 0 => _right[at], 1 => _back[at], 2 => _left[at], _ => _front[at] };
+        if (joined >= 0)
+            return null;
+        int other = Wall(joined), back = (side + 2) % 4;
+        var (mine, others) = (Beside(column, face, back), Beside(column, other, back));
+        if (mine.Column < 0 || mine.Face < 0 || others.Face < 0)
+            return null;
+        var (mine2, others2) = (Beside(mine.Column, mine.Face, back), Beside(others.Column, others.Face, back));
+        float z = Z(column, face), before = Height(mine), before2 = Height(mine2);
+        if (StockCrease.Tip(Math.Abs(Z(column, other) - z), Math.Abs(Height(others) - before), Math.Abs(Height(others2) - before2)) is not { } tip)
+            return null;
+        // On the flatter one of its two faces: that one is carried on better.
+        float o = Z(column, other), slope = z - before, slopeOther = o - Height(others);
+        return (tip, Math.Abs(slope) < Math.Abs(slopeOther) || (Math.Abs(slope) == Math.Abs(slopeOther) && face < other) ? z + slope * tip : o + slopeOther * tip);
+    }
+
+    /// <summary>A corner of a piece of the surface: a face of a column, or a point on an edge between two of them.</summary>
+    /// <param name="Point">Its number in <see cref="Points"/>; negative on an edge, where each side has a corner of its own.</param>
+    /// <param name="Before">On an edge: the corner of the surface before it. A column has the same one on both sides.</param>
+    /// <param name="Turn">On an edge: the angle that the surface turns by.</param>
+    /// <param name="WallAfter">An upright wall follows, not more of the surface.</param>
+    private readonly record struct Node(int Point, SurfacePoint Before, SurfacePoint After, float Turn = 0, bool WallAfter = false)
+    {
+        public bool IsEdge => Point < 0;
+    }
+
+    /// <summary>The point where two surfaces meet between two neighbouring columns, or null where the surface goes on.</summary>
+    private Node? EdgeNode(int from, int fromFace, int to, int toFace)
+    {
+        bool ahead = to > from;
+        var (column, face, next, nextFace) = ahead ? (from, fromFace, to, toFace) : (to, toFace, from, fromFace);
+        int axis = next == column + 1 ? 0 : 1;
+        if (EdgeAhead(column, face, axis) is not { } at)
+            return null;
+        FindEdge(column, face, axis, out _, out float z);
+        // Where the columns are drawn beside the middles of their cells, so is the edge.
+        var (a, b) = (Points[Point(column, face)], Points[Point(next, nextFace)]);
+        float aside = (1 - at) * (a.Z - Z(column, face)) + at * (b.Z - Z(next, nextFace));
+        var place = a with
+        {
+            X = a.X + at * (b.X - a.X), Y = a.Y + at * (b.Y - a.Y), Z = Math.Clamp(z + aside, (float)_map.Bottom, (float)_map.Top),
+        };
+        var other = b with { X = place.X, Y = place.Y, Z = place.Z };
+        float cell = (float)_map.Cell, first = Z(column, face) - Height(Beside(column, face, axis + 2)), second = Height(Beside(next, nextFace, axis)) - Z(next, nextFace);
+        float turn = Math.Abs(MathF.Atan(second / cell) - MathF.Atan(first / cell));
+        return ahead ? new Node(-1, place, other, turn) : new Node(-1, other, place, turn);
+    }
+
+    /// <summary>The point where a layer or a gap ends in a tip beside a column, or null where it ends at a wall.</summary>
+    private Node? TipNode(int column, int face, int other, int side)
+    {
+        if (TipTo(column, Math.Min(face, other), side) is not { } tip)
+            return null;
+        var (a, b) = (Points[Point(column, face)], Points[Point(column, other)]);
+        float away = tip.At * (float)_map.Cell * (side < 2 ? 1 : -1);
+        var place = a with { X = a.X + (side % 2 == 0 ? away : 0), Y = a.Y + (side % 2 == 1 ? away : 0), Z = Math.Clamp(tip.Z, (float)_map.Bottom, (float)_map.Top) };
+        return new Node(-1, place, b with { X = place.X, Y = place.Y, Z = place.Z }, MathF.PI);
+    }
+
+    /// <summary>Draws a piece of the surface. Where edges cross it, each of its sides is lit and coloured on its own.</summary>
+    private void Piece(ReadOnlySpan<Node> nodes)
+    {
+        Span<int> edges = stackalloc int[nodes.Length];
+        int count = 0;
+        for (int n = 0; n < nodes.Length; n++)
+        {
+            if (nodes[n].IsEdge) edges[count++] = n;
+        }
+        Span<int> side = stackalloc int[nodes.Length + 2];
+        if (count == 0)
+        {
+            for (int n = 0; n < nodes.Length; n++)
+                side[n] = nodes[n].Point;
+            Fan(side[..nodes.Length]);
+            return;
+        }
+        if (count == 1)
+        {
+            // An edge that ends here: round its last point, from one side to the other.
+            var end = nodes[edges[0]];
+            for (int n = 1; n + 1 < nodes.Length; n++)
+            {
+                int a = nodes[(edges[0] + n) % nodes.Length].Point, b = nodes[(edges[0] + n + 1) % nodes.Length].Point;
+                Face(Add(2 * n < nodes.Length ? end.After : end.Before), a, b);
+            }
+            return;
+        }
+        // Two lie on one line. Another one that meets it, as where two chords of a round wall reach its rim, ends there.
+        var (first, second) = nodes[edges[0]].Turn >= nodes[edges[1]].Turn ? (edges[0], edges[1]) : (edges[1], edges[0]);
+        for (int k = 2; k < count; k++)
+        {
+            int n = edges[k];
+            if (nodes[n].Turn > nodes[first].Turn) (first, second) = (n, first);
+            else if (nodes[n].Turn > nodes[second].Turn) second = n;
+        }
+        Side(nodes, first, second, side);
+        Side(nodes, second, first, side);
+    }
+
+    /// <summary>The part of a piece from one point on an edge to another.</summary>
+    private void Side(ReadOnlySpan<Node> nodes, int from, int to, Span<int> corners)
+    {
+        int length = 0;
+        corners[length++] = Add(nodes[from].After);
+        for (int n = (from + 1) % nodes.Length; n != to; n = (n + 1) % nodes.Length)
+            corners[length++] = nodes[n].IsEdge ? Add(nodes[n].Before) : nodes[n].Point;
+        corners[length++] = Add(nodes[to].Before);
+        Fan(corners[..length]);
+    }
+
+    private void Fan(ReadOnlySpan<int> corners)
+    {
+        if (corners.Length == 4)
+        {
+            Quad(corners[0], corners[1], corners[2], corners[3]);
+            return;
+        }
+        int from = corners.Length / 2;
+        for (int n = 1; n + 1 < corners.Length; n++)
+            Face(corners[from], corners[(from + n) % corners.Length], corners[(from + n + 1) % corners.Length]);
+    }
+
+    private int Add(in SurfacePoint point)
+    {
+        Points.Add(point);
+        return Points.Count - 1;
     }
 }

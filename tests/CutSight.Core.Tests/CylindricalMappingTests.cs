@@ -75,9 +75,21 @@ public class CylindricalMappingTests
         Assert.All(circle, p =>
         {
             Assert.Equal(19, p.Out, 6);
-            Assert.InRange(Math.Sqrt(p.X * p.X + p.Y * p.Y), radius - 1e-6, radius + 1e-6);
+            Assert.InRange(Math.Sqrt(p.X * p.X + p.Y * p.Y), radius - 0.005, radius + 1e-6); // chords of the circle, cut into pieces
         });
         Assert.True(circle.Max(p => p.Y) > radius - 0.1 && circle.Min(p => p.Y) < 0.1 - radius);
+    }
+
+    /// <summary>In larger pieces the side of a flat mill leaves a step on the floor at the end of each: 0.17 mm for D6 on R25 with 3 degrees.</summary>
+    [Fact]
+    public void A_cutting_tool_turns_in_small_pieces()
+    {
+        foreach (string program in new[] { $"G107 R20.\nG0 X0 Z25.\nG1 Z18. F100\nG1 X10. Y{Quarter}\nG107", "G0 X0 Y0 Z25.\nG1 Z18. F100\nG1 X10. A90.\nG0 Z30." })
+        {
+            var cuts = Run(program).Moves.Where(m => !m.IsRapid && m.Rotary is { Turns: true }).ToList();
+            Assert.Equal(90, Math.Abs(cuts[^1].Rotary!.EndA - cuts[0].Rotary!.StartA), 4);
+            Assert.All(cuts, m => Assert.True(Math.Abs(m.Rotary!.EndA - m.Rotary.StartA) < 0.5 + 1e-9));
+        }
     }
 
     [Fact]
