@@ -3,12 +3,12 @@ title: Install
 description: The installer for Windows, step by step, the packages for those who want no installation, and Linux.
 ---
 
-CutSight runs on 64-bit Windows and, from version 0.10 on, on [Linux](#linux), with a graphics card that has OpenGL 3.3. Everything is on the [releases page](https://github.com/movidiu64/CutSight/releases/latest).
+CutSight runs on 64-bit Windows and on [Linux](#linux), with a graphics card that has OpenGL 3.3. Everything is on the [releases page](https://github.com/movidiu64/CutSight/releases/latest).
 
 ## The installer
 
 1. Download `CutSight-…-setup-win-x64.exe` and start it. Windows asks for admin rights.
-2. It finds your Notepad++ (64-bit) and puts the plugin in it. For a portable Notepad++, press **Browse** and show its folder. Or choose **In CutSight, with its own editor**: the code and the 3D view are then in one window, without Notepad++. See [the editor](../../use/editor/). It comes with version 0.10; until then this choice is **Only the viewer**, which shows a program in 3D without its code. For the plugin later, start the installer again.
+2. It finds your Notepad++ (64-bit) and puts the plugin in it. For a portable Notepad++, press **Browse** and show its folder. Or choose **In CutSight, with its own editor**: the code and the 3D view are then in one window, without Notepad++. See [the editor](../../use/editor/). For the plugin later, start the installer again.
 3. If you want, tick that `.nc` and `.tap` files, or `.h` files too, open in CutSight by a double click.
 4. If Notepad++ is open, it asks you to save your work and close it.
 
@@ -28,7 +28,7 @@ These packages are ZIP files.
 |---|---|---|
 | Nothing yet, or you only want to try it | `CutSight-…-portable-win-x64.zip`: Notepad++, the plugin and all it needs | 92 MB |
 | Notepad++ (64-bit) | `CutSight-…-plugin-portable-win-x64.zip`: the plugin and all it needs | 83 MB |
-| Notepad++ (64-bit) and the [.NET 10 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/10.0) | `CutSight-…-win-x64.zip`: the plugin alone | up to 47 MB |
+| Notepad++ (64-bit) and the [.NET 10 Runtime](https://dotnet.microsoft.com/download/dotnet/10.0) | `CutSight-…-win-x64.zip`: the plugin alone | up to 47 MB |
 
 ## The portable package
 
@@ -62,13 +62,9 @@ For a second monitor, untick **CutSight → Dock viewer next to the text**: the 
 
 ## Without Notepad++
 
-Start **CutSight** from the Start menu and open a file with <kbd>Ctrl</kbd> + <kbd>O</kbd>, or drop one on the window. From version 0.10 on the program is beside the 3D view, in [an editor of its own](../../use/editor/).
+Start **CutSight** from the Start menu and open a file with <kbd>Ctrl</kbd> + <kbd>O</kbd>, or drop one on the window. The program is beside the 3D view, in [an editor of its own](../../use/editor/).
 
 ## Linux
-
-:::note
-The packages for Linux come with version 0.10, which is not released yet.
-:::
 
 It is CutSight with [its own editor](../../use/editor/), for 64-bit PCs and systems from 2020 or newer. Everything needed is inside, .NET too.
 

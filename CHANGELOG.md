@@ -5,6 +5,8 @@ a new major version may need changes on your side, minor versions add features, 
 
 ## [Unreleased]
 
+## [0.10.0] - 2026-12-28
+
 ### Added
 - **CutSight has its own editor.** Without Notepad++, the program is beside the 3D view, in an editor for CNC programs:
   - the colours of each control, and each operation with its colour beside its lines, folded with a click;

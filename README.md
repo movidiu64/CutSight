@@ -26,17 +26,17 @@ CutSight shows what a CNC program will do while you edit it. Write G-code in Not
 >
 > CutSight is a help for checking, not a proof. It comes without any warranty, and its author and contributors accept no liability for damage of any kind caused by errors in it or by wrong interpretation of a program, a manual or a result, to the extent the law allows (sections 15 and 16 of the [license](LICENSE)). Whoever runs a program is responsible for it.
 
-> **Status: early development.** Backplot, cutter compensation, material removal, tool models, comparison with a model (STEP or STL) or another program, turning on Fanuc and Haas lathes, and Sodick, Charmilles and Fanuc wire simulation are available. Machine kinematics are still pending. See the [roadmap](docs/roadmap.md).
+> **Status: early development.** Backplot, cutter compensation, material removal in 3 to 5 axes, tool models, comparison with a model (STEP or STL) or another program, turning on Fanuc and Haas lathes, and Sodick, Charmilles and Fanuc wire simulation are available. See the [roadmap](docs/roadmap.md).
 
 ## Quick start
 
-Take `CutSight-<version>-setup-win-x64.exe` from [Releases](https://github.com/movidiu64/CutSight/releases) and start it. It finds your Notepad++ (x64) and puts the plugin in it, or installs CutSight with its own editor, the code and the 3D view in one window (from version 0.10 on, not released yet; until then only the 3D view). Everything needed is inside, .NET too. A CutSight folder that you copied there by hand is replaced; your settings stay. The installer is not signed with a paid certificate, so Windows may warn about an unknown publisher: **More info → Run anyway**.
+Take `CutSight-<version>-setup-win-x64.exe` from [Releases](https://github.com/movidiu64/CutSight/releases) and start it. It finds your Notepad++ (x64) and puts the plugin in it, or installs CutSight with its own editor, the code and the 3D view in one window. Everything needed is inside, .NET too. A CutSight folder that you copied there by hand is replaced; your settings stay. The installer is not signed with a paid certificate, so Windows may warn about an unknown publisher: **More info → Run anyway**.
 
 On **Linux** see [below](#linux). Without an installation, choose one of the ZIPs:
 
 | Package | What you need |
 |---|---|
-| `CutSight-<version>-win-x64.zip` | Notepad++ x64 and the [.NET 10 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/10.0). Smallest download. |
+| `CutSight-<version>-win-x64.zip` | Notepad++ x64 and the [.NET 10 Runtime](https://dotnet.microsoft.com/download/dotnet/10.0). Smallest download. |
 | `CutSight-<version>-plugin-portable-win-x64.zip` | Notepad++ x64. Includes the same viewer and .NET runtime as the full portable package. |
 | `CutSight-<version>-portable-win-x64.zip` | Includes portable Notepad++ x64, the plugin, viewer and .NET runtime. |
 
@@ -54,7 +54,7 @@ A CutSight that you start by itself is apart from Notepad++, also while that is 
 
 ### Linux
 
-From version 0.10 on, not released yet. It is CutSight with its own editor; Notepad++ is not there. For 64-bit PCs, with a graphics card that has OpenGL 3.3 and a system from 2020 or newer:
+It is CutSight with its own editor; Notepad++ is not there. For 64-bit PCs, with a graphics card that has OpenGL 3.3 and a system from 2020 or newer:
 
 | Package | For |
 |---|---|
@@ -83,7 +83,7 @@ CutSight speaks English and Romanian. It follows the language of the system; **S
 
 - 🎨 **G-code colouring in Notepad++**: G0/G1/G2-G3/G40-G49, M-codes, axes, arc centres, feed/speed, tools, comments and macros each in their own colour; editable in the Style Configurator.
 - 🔗 **Live Notepad++ link**: the viewer follows the active document and the caret; a click on a move in 3D moves the caret to its line, and the lines of the current operation are marked in the margin.
-- 📝 **An editor of its own** (from version 0.10 on), for who does not use Notepad++: colours of each control, several programs in tabs, codes and `CUTSIGHT` comments that come up while you type, codes explained under the mouse, find and replace, operations folded and in their colours, and what is wrong underlined, with a button that puts it right where that is clear. A file keeps its encoding and line ends.
+- 📝 **An editor of its own** for who does not use Notepad++: colours of each control, several programs in tabs, codes and `CUTSIGHT` comments that come up while you type, codes explained under the mouse, find and replace, operations folded and in their colours, and what is wrong underlined, with a button that puts it right where that is clear. A file keeps its encoding and line ends.
 - ✏️ **Editing tools**: number the lines or remove the numbers (jumps follow), spaces between words, arcs R ↔ I J K, G90 ↔ G91, mm ↔ inch, feeds and speeds by percent, shift of the origin, mirror, rotate and scale. The changes are shown first, the path is checked move by move, and one Undo takes them back.
 - 🎬 **Tool simulation**: a 3D tool and holder run along the path at a chosen speed; step move by move, scrub the whole program on a bar that shows its operations, and let the Notepad++ caret follow the tool. Holders of your own (`D32 L50 D50 L30`), checked against stock and fixture, with every hit in red on the path, the clamp, the tool and the time bar; a double click on an operation shows only its path.
 - 🧱 **Setup**: stock, fixture and zero points in three steps beside the 3D view. Click where you took the zero, pull the arrows, put a clamp on an edge. What the tool would run into is said at once, with a button that moves the clamp to where it is free.
