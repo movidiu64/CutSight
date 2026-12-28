@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text;
 using System.Text.Json;
+using CutSight.Core.GCode;
 using CutSight.Core.Geometry;
 using CutSight.Core.Toolpaths;
 
@@ -81,7 +82,9 @@ public static class MoveList
     }
 
     /// <summary>The control, the messages and all paths, a move in a line.</summary>
-    public static void WriteJson(Stream stream, Toolpath path)
+    /// <param name="messages">All that was found, where more was checked than the reading of the program; else only what that says.</param>
+    /// <param name="done">What was checked, in words, and what was not: no message is not the same as checked.</param>
+    public static void WriteJson(Stream stream, Toolpath path, IReadOnlyList<Diagnostic>? messages = null, (IReadOnlyList<string> Checked, IReadOnlyList<string> NotChecked)? done = null)
     {
         // Moves one in a line: a file that can be read and compared, and still JSON.
         void Raw(string text) => stream.Write(Encoding.UTF8.GetBytes(text));
@@ -99,13 +102,15 @@ public static class MoveList
         }
 
         Raw($"{{\n  \"control\": {JsonSerializer.Serialize(path.Dialect.Name)},\n  \"machine\": \"{(path.IsWireEdm ? "wire" : path.IsTurning ? "lathe" : "mill")}\",\n  \"inch\": {(path.InchUnits ? "true" : "false")},\n  \"messages\": [");
-        Lines(path.Diagnostics, (json, d) =>
+        Lines(messages ?? path.Diagnostics, (json, d) =>
         {
             json.WriteNumber("line", d.Line + 1);
             json.WriteString("severity", d.Severity.ToString());
             json.WriteString("kind", d.Kind.ToString());
             json.WriteString("text", d.Message);
         });
+        if (done is var (looked, left))
+            Raw($",\n  \"checked\": {JsonSerializer.Serialize(looked)},\n  \"notChecked\": {JsonSerializer.Serialize(left)}");
         foreach (var (name, moves) in Paths(path))
         {
             Raw($",\n  \"{name}\": [");

@@ -77,6 +77,9 @@ public sealed record CheckInput
     /// <summary>How close each tool passes to it (<see cref="FixtureClearance"/>).</summary>
     public IReadOnlyList<FixturePass> FixturePasses { get; init; } = [];
 
+    /// <summary>There is more to pass than the chuck of a rotary table: how near a leaning tool comes to that is not in <see cref="FixturePasses"/>.</summary>
+    public bool FixtureOnTable { get; init; } = true;
+
     /// <summary>The check of the fixture is on its way.</summary>
     public bool FixtureRunning { get; init; }
 }
@@ -331,6 +334,8 @@ public static class ProgramChecks
         if (!table && toolpath.TurnsAxes && toolpath.Moves.Any(m => m.Axes?.Axes.Turn is { Head: false }))
             return new(name, CheckState.Limited, "no contact, but the table is not checked: its size is not given (Z and D after C TABLE)");
         IEnumerable<int> lines = assumed.Select(m => m.Line);
+        bool tilted = input.FixtureOnTable && toolpath.Moves.Any(FixtureClearance.LeavesOut);
+        LocalText Told(LocalText found) => tilted ? $"{found}; where the tool leans only contact is checked, not how near it passes" : found;
         if (input.FixturePasses.MinBy(p => p.Distance) is { } closest)
         {
             // The list then goes to that place: it is the one to look at.
@@ -341,13 +346,13 @@ public static class ProgramChecks
             {
                 LocalText limit = toolpath.InchUnits ? (LocalText)$"{FixtureClearance.Tight / 25.4:0.00} in" : $"{FixtureClearance.Tight:0.##} mm";
                 return new(name, new Finding(CheckState.Warning,
-                    $"no contact, but nearer than {limit}: T{closest.Tool} at {distance:0.0##} {(toolpath.InchUnits ? "in" : "mm")} on line {closest.Line + 1}", tight.Select(p => p.Line)));
+                    Told($"no contact, but nearer than {limit}: T{closest.Tool} at {distance:0.0##} {(toolpath.InchUnits ? "in" : "mm")} on line {closest.Line + 1}"), tight.Select(p => p.Line)));
             }
         }
         if (toolpath.Settings?.Fixture.Chuck is not null && TableChuck.LeavesOut(toolpath))
             return new(name, new Finding(CheckState.Limited, $"{no}, but the chuck is not checked where the tool is tilted towards X", toolpath.Moves.Where(TableChuck.LeavesOut).Select(m => m.Line)));
-        return assumed.Count == 0 ? new(name, new Finding(CheckState.InOrder, $"{no}, stick-out given for all tools", lines))
-            : new(name, new Finding(CheckState.Limited, $"{no}, but stick-out assumed for {Numbers(assumed.Select(m => m.Tool))}", lines));
+        return assumed.Count == 0 ? new(name, new Finding(tilted ? CheckState.Limited : CheckState.InOrder, Told($"{no}, stick-out given for all tools"), lines))
+            : new(name, new Finding(CheckState.Limited, Told($"{no}, but stick-out assumed for {Numbers(assumed.Select(m => m.Tool))}"), lines));
     }
 
     private static ProgramCheck Passes(Toolpath toolpath)

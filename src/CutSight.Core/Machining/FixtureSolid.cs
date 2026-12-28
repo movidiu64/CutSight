@@ -231,21 +231,15 @@ internal sealed class FixtureSolid
 
     private static double Dot(Vec3 a, Vec3 b) => a.X * b.X + a.Y * b.Y + a.Z * b.Z;
 
-    /// <summary>
-    /// The corners of the fixture's top in a square seen from above, a hair inside its outline: with them a tool that leans is held against
-    /// the edges of the fixture where they are, not only against the middle of a cell.
-    /// </summary>
-    public List<(double X, double Y, double Z, int Index)> CornersIn(double x0, double y0, double x1, double y1)
+    /// <summary>The triangles, except upright ones, in the boxes that something can meet.</summary>
+    /// <param name="meets">Whether it can meet what is under this box, which holds a group of triangles.</param>
+    public IEnumerable<int> Near(Func<Bounds3, bool> meets)
     {
-        const double inside = 0.03;
-        var corners = new List<(double, double, double, int)>();
-        var shape = new List<Vec3>(8);
-        var cut = new List<Vec3>(8);
         var open = new Stack<int>([0]);
         while (open.TryPop(out int at))
         {
             var node = _nodes[at];
-            if (node.Box.Max.X < x0 || node.Box.Min.X > x1 || node.Box.Max.Y < y0 || node.Box.Min.Y > y1)
+            if (!meets(node.Box))
                 continue;
             if (node.Count == 0)
             {
@@ -255,75 +249,10 @@ internal sealed class FixtureSolid
             }
             for (int k = node.First; k < node.First + node.Count; k++)
             {
-                var face = _faces[k];
-                if (face.Upright)
-                    continue;
-                shape.Clear();
-                shape.AddRange([face.A, face.B, face.C]);
-                Clip(p => p.X - x0);
-                Clip(p => x1 - p.X);
-                Clip(p => p.Y - y0);
-                Clip(p => y1 - p.Y);
-                if (shape.Count < 3)
-                    continue;
-                var middle = shape.Aggregate((a, b) => a + b) * (1.0 / shape.Count);
-                foreach (var p in shape)
-                {
-                    var to = middle - p;
-                    double length = Math.Sqrt(to.X * to.X + to.Y * to.Y);
-                    var corner = length < 1e-9 ? p : p + to * Math.Min(1, inside / length);
-                    corners.Add((corner.X, corner.Y, corner.Z, face.Index));
-                }
+                if (!_faces[k].Upright)
+                    yield return _faces[k].Index;
             }
         }
-        return corners;
-
-        void Clip(Func<Vec3, double> within)
-        {
-            cut.Clear();
-            for (int k = 0; k < shape.Count; k++)
-            {
-                var (p, q) = (shape[k], shape[(k + 1) % shape.Count]);
-                double a = within(p), b = within(q);
-                if (a >= 0)
-                    cut.Add(p);
-                if (a >= 0 != b >= 0)
-                    cut.Add(Vec3.Lerp(p, q, a / (a - b)));
-            }
-            (shape, cut) = (cut, shape);
-        }
-    }
-
-    /// <summary>The triangle that is the top at a place, or -1.</summary>
-    public int TopAt(double x, double y)
-    {
-        double top = double.NegativeInfinity;
-        int index = -1;
-        var open = new Stack<int>([0]);
-        while (open.TryPop(out int at))
-        {
-            var node = _nodes[at];
-            if (x < node.Box.Min.X || x > node.Box.Max.X || y < node.Box.Min.Y || y > node.Box.Max.Y || node.Box.Max.Z <= top)
-                continue;
-            if (node.Count == 0)
-            {
-                open.Push(node.Second);
-                open.Push(at + 1);
-                continue;
-            }
-            for (int k = node.First; k < node.First + node.Count; k++)
-            {
-                var (a, b, c, own, upright) = _faces[k];
-                if (upright)
-                    continue;
-                double area = (b.X - a.X) * (c.Y - a.Y) - (c.X - a.X) * (b.Y - a.Y);
-                double wa = ((b.X - x) * (c.Y - y) - (c.X - x) * (b.Y - y)) / area, wb = ((c.X - x) * (a.Y - y) - (a.X - x) * (c.Y - y)) / area, wc = 1 - wa - wb;
-                double z = wa * a.Z + wb * b.Z + wc * c.Z;
-                if (wa >= -1e-9 && wb >= -1e-9 && wc >= -1e-9 && z > top)
-                    (top, index) = (z, own);
-            }
-        }
-        return index;
     }
 
     private static double Beside(in Bounds3 box, Vec3 tip)

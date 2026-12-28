@@ -13,6 +13,7 @@ public sealed record FixturePass(int Tool, double Distance, int MoveIndex, int L
 /// <summary>
 /// The closest pass of each tool to the fixture, seen as in <see cref="FixtureCheck"/>: solid up to its top, and for a wire as it is.
 /// The distance changes no faster than the tool moves, so from a place that is 30 mm away the next 30 mm need no look.
+/// A tool that leans is not measured, only held against the fixture for contact: <see cref="LeavesOut"/> tells where.
 /// </summary>
 public static class FixtureClearance
 {
@@ -31,13 +32,16 @@ public static class FixtureClearance
             : [.. flat.Concat(TableChuck.Passes(toolpath, chuck, stock, cancel)).GroupBy(p => p.Tool).Select(g => g.MinBy(p => p.Distance)!).OrderBy(p => p.Tool)];
     }
 
+    /// <summary>On this move the tool leans: how near it passes is not known.</summary>
+    public static bool LeavesOut(Move move) => !move.NotCutting && move.Frame is { } frame && !FixtureCheck.IsUpright(frame);
+
     /// <summary>Along something at the same distance the tool is looked at again after this way, mm.</summary>
     private const double Step = 0.1;
 
-    /// <summary>The closest pass of every tool that moves, by tool number. Empty with a tool that leans.</summary>
+    /// <summary>The closest pass of every tool that moves, by tool number, on the moves where it stands upright.</summary>
     public static IReadOnlyList<FixturePass> Find(Toolpath toolpath, StlMesh fixture, CancellationToken cancel = default)
     {
-        if (fixture.Triangles.Count == 0 || fixture.Bounds.IsEmpty || toolpath.Moves.Any(m => m.Frame is { } frame && !FixtureCheck.IsUpright(frame)))
+        if (fixture.Triangles.Count == 0 || fixture.Bounds.IsEmpty)
             return [];
         var solid = new FixtureSolid(fixture);
         if (toolpath.IsWireEdm)
@@ -49,9 +53,9 @@ public static class FixtureClearance
         foreach (var move in toolpath.Moves)
         {
             cancel.ThrowIfCancellationRequested();
-            if (move.NotCutting)
+            if (move.NotCutting || LeavesOut(move))
             {
-                ahead = 0;
+                ahead = 0; // it can be anywhere after it
                 continue;
             }
             var tool = toolpath.ToolFor(move);

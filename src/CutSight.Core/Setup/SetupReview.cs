@@ -237,6 +237,8 @@ public sealed class SetupReview
             var near = passes.MinBy(p => p.Distance)!;
             notes.Add(new(near.Distance < Clear ? NoteState.Warning : NoteState.Good, $"Closest is T{near.Tool}, {L(near.Distance)} away", $"line {near.Line + 1}", near.Line));
         }
+        if (hits.Count == 0 && !_path.IsWireEdm && fixture.OnTable.Mesh(Draft.Stock, stl) is not null && _path.Moves.FirstOrDefault(FixtureClearance.LeavesOut) is { } leaning)
+            notes.Add(new(NoteState.Info, "How near a leaning tool passes is not measured", "Only contact is checked there.", leaning.Line));
         if (Draft.Vise is { } v && Draft.Stock is { } stock)
         {
             double hold = Math.Min(v.Top, stock.Max.Z) - stock.Min.Z;

@@ -14,10 +14,11 @@
 //   --moves [A-B]      the moves of the tool centre, of all lines or of lines A to B (as shown in the editor)
 //   --programmed       with --moves: the path as programmed, before compensation
 //   --csv FILE         all moves as a table, arcs as arcs (centre and plane): as programmed, of the tool centre, of the other face
-//   --json FILE        the same with the messages; - instead of FILE prints only that
+//   --json FILE        the same with the messages, those of --check and --stock too, and with what was checked
+//                      - instead of one FILE prints only that; the messages then go to the error output beside a table
 //   --png FILE         a picture of the path; --view top (default), front, right, iso or lathe (Z to the right, X up; the default for a lathe)
 //
-// The exit code is 1 when an error is printed (or, with - as the file, when the program has one), 2 when it could not be read.
+// The exit code is 1 when an error is found by what was asked for, whatever is written and where, 2 when it could not be read.
 // Without --stock nothing is said about collisions: the line "checked" tells what was looked at.
 
 using System.Globalization;
@@ -80,6 +81,9 @@ if (!File.Exists(file))
     return Fail($"{file}: no such file");
 if (view is not (null or "top" or "front" or "right" or "iso" or "lathe"))
     return Fail($"no view {view}: top, front, right, iso or lathe");
+bool bare = csv == "-" || json == "-"; // nothing but the table or the JSON on the output
+if (csv == "-" && json == "-" || bare && moves)
+    return Fail("only one of --csv -, --json - and --moves can be on the output");
 string id = ControlCatalog.Auto;
 if (control is not null)
 {
@@ -102,27 +106,6 @@ var options = new InterpreterOptions
     NamedSubprogramSource = name => Beside([name]),
 };
 var path = Interpreter.Run(text, cam?.Apply(options) ?? options);
-
-if (csv == "-" || json == "-")
-{
-    if (csv == "-")
-        MoveList.WriteCsv(Console.Out, path);
-    else
-        MoveList.WriteJson(Console.OpenStandardOutput(), path);
-    return path.Diagnostics.Any(d => d.Severity == DiagnosticSeverity.Error) ? 1 : 0;
-}
-
-view ??= path.IsTurning ? "lathe" : "top";
-Console.WriteLine($"control      {path.Dialect.Name}{(path.IsWireEdm ? ", wire EDM" : path.IsTurning ? ", X as a radius" : "")}{(path.InchUnits ? ", inch (shown in mm)" : "")}");
-Console.WriteLine($"lines        {path.LineCount}, {path.ProgrammedMoves.Count} moves programmed, {path.Moves.Count} of the tool centre");
-Console.WriteLine($"size         {Box(path.Bounds)}");
-if (path.Blank is { } blank)
-    Console.WriteLine($"blank        {Box(blank)}");
-Console.WriteLine($"feed, rapid  {path.Statistics.FeedLength:0.0} mm, {path.Statistics.RapidLength:0.0} mm; {path.Statistics.EstimatedTime:hh\\:mm\\:ss} without acceleration");
-foreach (var tool in path.Tools.Values.OrderBy(t => t.Number))
-    Console.WriteLine($"tool         T{tool.Number} {(tool.Turning is { } insert ? insert.Describe(path.InchUnits) : $"{tool.Shape} D{tool.Diameter:0.###} R{tool.CornerRadius:0.###}")} {tool.Description}");
-foreach (var op in path.Operations)
-    Console.WriteLine($"operation    {op.Number}: T{op.Tool} from line {op.StartLine + 1}, feed {op.FeedLength:0.0} mm, rapid {op.RapidLength:0.0} mm");
 
 var messages = check ? ProgramAnalyzer.Analyze(path, text.ReplaceLineEndings("\n").Split('\n')).All : path.Diagnostics;
 var done = new List<string> { "the path" };
@@ -149,6 +132,8 @@ else
     {
         messages = [.. messages, .. Fixture(path.Settings?.Fixture ?? SimpleFixture.None, piece, placed)];
         done.Add("the fixture");
+        if (!path.IsTurning && !path.IsWireEdm && ((path.Settings?.Fixture ?? SimpleFixture.None) with { Chuck = null } is { IsEmpty: false } || placed is not null) && path.Moves.Any(FixtureClearance.LeavesOut))
+            left.Add("how near a leaning tool passes the fixture (only contact)");
     }
     else
     {
@@ -157,12 +142,23 @@ else
 }
 if (cam is not null)
     messages = [.. cam.At(path.WorkPlaces.GetValueOrDefault(cam.WorkCode)).Check(path), .. messages];
-foreach (var same in messages.GroupBy(d => (d.Severity, d.Kind, d.Message)))
-    Console.WriteLine($"{same.Key.Severity.ToString().ToLowerInvariant(),-12} line {same.First().Line + 1}{(same.Count() > 1 ? $" and {same.Count() - 1} more" : "")} [{same.Key.Kind}]: {same.Key.Message}");
 
-Console.WriteLine($"checked      {string.Join(", ", done)}");
-if (left.Count > 0)
-    Console.WriteLine($"not checked  {string.Join(", ", left)}");
+view ??= path.IsTurning ? "lathe" : "top";
+if (!bare)
+{
+    Console.WriteLine($"control      {path.Dialect.Name}{(path.IsWireEdm ? ", wire EDM" : path.IsTurning ? ", X as a radius" : "")}{(path.InchUnits ? ", inch (shown in mm)" : "")}");
+    Console.WriteLine($"lines        {path.LineCount}, {path.ProgrammedMoves.Count} moves programmed, {path.Moves.Count} of the tool centre");
+    Console.WriteLine($"size         {Box(path.Bounds)}");
+    if (path.Blank is { } blank)
+        Console.WriteLine($"blank        {Box(blank)}");
+    Console.WriteLine($"feed, rapid  {path.Statistics.FeedLength:0.0} mm, {path.Statistics.RapidLength:0.0} mm; {path.Statistics.EstimatedTime:hh\\:mm\\:ss} without acceleration");
+    foreach (var tool in path.Tools.Values.OrderBy(t => t.Number))
+        Console.WriteLine($"tool         T{tool.Number} {(tool.Turning is { } insert ? insert.Describe(path.InchUnits) : $"{tool.Shape} D{tool.Diameter:0.###} R{tool.CornerRadius:0.###}")} {tool.Description}");
+    foreach (var op in path.Operations)
+        Console.WriteLine($"operation    {op.Number}: T{op.Tool} from line {op.StartLine + 1}, feed {op.FeedLength:0.0} mm, rapid {op.RapidLength:0.0} mm");
+}
+if (json != "-")
+    Tell(bare ? Console.Error : Console.Out);
 
 if (moves)
 {
@@ -175,24 +171,38 @@ if (moves)
 }
 if (csv is not null)
 {
-    using var writer = new StreamWriter(csv);
+    using var writer = csv == "-" ? Console.Out : new StreamWriter(csv);
     MoveList.WriteCsv(writer, path);
-    Console.WriteLine($"table        {csv}");
+    if (!bare)
+        Console.WriteLine($"table        {csv}");
 }
 if (json is not null)
 {
-    using var stream = File.Create(json);
-    MoveList.WriteJson(stream, path);
-    Console.WriteLine($"json         {json}");
+    using var stream = json == "-" ? Console.OpenStandardOutput() : File.Create(json);
+    MoveList.WriteJson(stream, path, messages, (done, left));
+    if (!bare)
+        Console.WriteLine($"json         {json}");
 }
 if (png is not null)
 {
     if (path.Moves.Count == 0)
         return Fail("no moves to draw");
     Draw(png);
-    Console.WriteLine($"picture      {png} ({view}; feed blue, arcs green, rapids light, programmed contour orange, other face of a wire violet)");
+    if (!bare)
+        Console.WriteLine($"picture      {png} ({view}; feed blue, arcs green, rapids light, programmed contour orange, other face of a wire violet)");
 }
 return messages.Any(d => d.Severity == DiagnosticSeverity.Error) ? 1 : 0;
+
+// The messages, and what was checked.
+void Tell(TextWriter to)
+{
+    foreach (var same in messages.GroupBy(d => (d.Severity, d.Kind, d.Message)))
+        to.WriteLine($"{same.Key.Severity.ToString().ToLowerInvariant(),-12} line {same.First().Line + 1}{(same.Count() > 1 ? $" and {same.Count() - 1} more" : "")} [{same.Key.Kind}]: {same.Key.Message}");
+
+    to.WriteLine($"checked      {string.Join(", ", done)}");
+    if (left.Count > 0)
+        to.WriteLine($"not checked  {string.Join(", ", left)}");
+}
 
 // What the viewer finds once the stock is cut: rapids, shanks and holders in the material, and what CutCheck / TurningCheck say.
 IEnumerable<Diagnostic> Cut(StockBox piece)

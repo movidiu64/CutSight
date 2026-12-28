@@ -43,6 +43,81 @@ public class FixtureShapeTests
         }
     }
 
+    /// <summary>A thin tool is as thin as it is, however wide the cells are that the whole fixture is seen in.</summary>
+    [Fact]
+    public void A_thin_leaning_tool_beside_a_clamp_is_clear_and_in_it_is_told()
+    {
+        foreach (double diameter in new[] { 0.2, 0.6, 1.5, 8 })
+        {
+            foreach (double? far in new double?[] { null, 180, 1300, 2300 })
+            {
+                SimpleFixture clamps = new(null, [Block(30, -6, -15, 42, 6, 4), .. far is double x ? new[] { Block(x - 8, 10, -15, x, 16, 4) } : []]);
+                foreach (double overlap in new[] { -0.4, -0.12, -0.04, 0.06, 0.12 })
+                {
+                    var past = Lean(diameter, $"G0 X{30 - diameter / 2 + overlap:0.###} Y-25. Z40.\nG0 Z0.\nG1 Y25. F100\nG0 Z40.");
+                    Assert.True(FixtureCheck.Run(past, clamps, null).Hits.Count > 0 == overlap > 0, $"D{diameter}, {overlap} mm in it, another at {far}");
+                }
+                var into = Lean(diameter, $"G0 X35.9 Y0 Z40.\nG1 Z1. F100\nG0 Z40.");
+                Assert.NotEmpty(FixtureCheck.Run(into, clamps, null).Hits);
+            }
+        }
+    }
+
+    private static Toolpath Lean(double diameter, FormattableString moves, string shape = "", string angles = "I0 J25.") => Interpreter.Run(FormattableString.Invariant(
+        $"(CUTSIGHT CONTROL fanuc)\n(CUTSIGHT T1 {shape} D{diameter} FL30 SH{diameter} SO50 HOLDER D16 L30)\nG21 G90 G17\nT1 M6\nG68.2 X0 Y0 Z0 {angles} K0\nG53.1\n") + FormattableString.Invariant(moves) + "\nM30",
+        new InterpreterOptions { Dialect = Dialect.Fanuc });
+
+    /// <summary>
+    /// Leaning tools that go down at random places round a clamp, against another way to work it out: how deep the deepest point of the
+    /// block is in the tool, looked for in the whole block. That is a hill with one top, since both are convex.
+    /// </summary>
+    [Fact]
+    public void A_leaning_tool_that_goes_down_meets_what_it_meets()
+    {
+        var random = new Random(28);
+        int inside = 0, clear = 0;
+        for (int k = 0; k < 300; k++)
+        {
+            double Number(double from, double to) => Math.Round(from + random.NextDouble() * (to - from), 3);
+            string shape = new[] { "", "BALL", "DRILL" }[k % 3];
+            double diameter = new[] { 0.2, 0.5, 1, 2, 4, 10 }[random.Next(6)];
+            var block = Block(40, -5, -12, 40 + Number(1, 12), Number(-4, 8), Number(2, 8));
+            SimpleFixture clamps = new(null, [block, .. random.Next(3) switch { 0 => Array.Empty<StockBox>(), 1 => [Block(390, 30, -12, 400, 35, 1)], _ => [Block(2090, 30, -12, 2100, 35, 1)] }]);
+            string angles = FormattableString.Invariant($"I{Number(-180, 180)} J{Number(8, 65)}");
+            var frame = Lean(diameter, $"G0 X0 Y0 Z90.", shape, angles).Moves[^1].Frame!;
+            var tip = frame.ToPlane(new Vec3(Number(38, block.Max.X + 2), Number(-7, block.Max.Y + 2), Number(block.Max.Z - 3, block.Max.Z + 1)));
+            var path = Lean(diameter, $"G0 X{tip.X:0.0###} Y{tip.Y:0.0###} Z90.\nG1 Z{tip.Z:0.0###} F100", shape, angles);
+            tip = frame.ToPlane(path.Moves[^1].End);
+            double cone = 1 / Math.Tan(path.Tools[1].EffectivePointAngle / 2 * Math.PI / 180), radius = diameter / 2;
+            double Deep(double x, double y, double z)
+            {
+                var p = frame.ToPlane(new Vec3(x, y, z)) - tip;
+                double beside = Math.Sqrt(p.X * p.X + p.Y * p.Y);
+                double end = shape switch { "BALL" => p.Z >= radius ? radius : radius - Math.Sqrt(beside * beside + (p.Z - radius) * (p.Z - radius)), "DRILL" => p.Z - beside * cone, _ => p.Z };
+                return Math.Max(Math.Min(radius - beside, end), Math.Min(8 - beside, p.Z - 50));
+            }
+            double deepest = Top(block.Min.X, block.Max.X, x => Top(block.Min.Y, block.Max.Y, y => Top(block.Min.Z, block.Max.Z, z => Deep(x, y, z))));
+            if (deepest is > 0 and < 0.03)
+                continue; // touching, more or less
+            bool told = FixtureCheck.Run(path, clamps, null).Hits.Count > 0;
+            Assert.True(told == deepest > 0, $"{k}: {shape} D{diameter} {angles}, {deepest:0.###} mm in the clamp, told: {told}");
+            (inside, clear) = told ? (inside + 1, clear) : (inside, clear + 1);
+        }
+        Assert.True(inside > 100 && clear > 60, $"{inside} in it, {clear} clear");
+
+        static double Top(double from, double to, Func<double, double> of)
+        {
+            double best = Math.Max(of(from), of(to));
+            for (int k = 0; k < 24; k++)
+            {
+                double a = from + (to - from) * 0.382, b = from + (to - from) * 0.618, at = of(a), bt = of(b);
+                best = Math.Max(best, Math.Max(at, bt));
+                (from, to) = at < bt ? (a, to) : (from, b);
+            }
+            return best;
+        }
+    }
+
     [Theory]
     [InlineData("")]
     [InlineData("G68.2 X0 Y0 Z0 I0 J20. K0\nG53.1\n")] // leaning

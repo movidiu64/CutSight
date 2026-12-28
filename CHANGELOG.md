@@ -5,6 +5,11 @@ a new major version may need changes on your side, minor versions add features, 
 
 ## [Unreleased]
 
+### Fixed
+- **A thin tool in a tilted plane was told to run into a clamp that it only passed.** The more room the fixture took on the table, the thicker a small cutter was taken: with a second clamp 100 mm away, one of 0.5 mm that passed at 0.05 mm was an error. A tool that leans is now held against the fixture exactly as it is. Contacts of up to some tenths of a millimetre, at an edge or with the rim of the tool, that went untold before are told now, and the check is several times faster.
+- **A program with a tilted plane anywhere in it lost the warnings about close passes**, those of its upright moves too. They stay now, and the list of checks says that a leaning tool is only checked for contact, not for how near it passes.
+- `tools/inspect.cs`: with `--json -` or `--csv -` it said nothing about the stock and the fixture and ended as if all was well, and a JSON file left those messages out. The exit code is now the same however the answer is written, and the JSON has all messages, and what was checked and what not.
+
 ## [0.10.0] - 2026-12-28
 
 ### Added

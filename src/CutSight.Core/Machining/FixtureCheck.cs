@@ -94,7 +94,7 @@ public static class FixtureCheck
             {
                 places.Clear();
                 leaning ??= new LeaningCheck(fixture, solid);
-                if (leaning.Along(move, frame, tool.AtLeast(0.71 * leaning.Cell), met, places) is var (deep, part))
+                if (leaning.Along(move, frame, tool, met, places) is var (deep, part))
                 {
                     Report(new FixtureHit(move.Index, move.Line, tool.Number, deep, part, Assumed: part == ToolPart.Spindle));
                     contacts.AddRange(Contact.Along(move.Index, places));
