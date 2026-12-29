@@ -5,6 +5,8 @@ a new major version may need changes on your side, minor versions add features, 
 
 ## [Unreleased]
 
+## [0.10.2] - 2026-12-29
+
 ### Changed
 - **The errors are counted over the list of messages**, with the warnings and the notes: *4 errors · 0 warnings · 3 notes*. The report of **Analyze** said *0 checks flagged* there, which was only what it had added itself. When the filters hide errors, a button says how many and shows them.
 - What the tools run into, in the stock and in the fixture, is now under **Checks** in that list, no longer under *General*.
