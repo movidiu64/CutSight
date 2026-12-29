@@ -11,7 +11,7 @@ namespace CutSight.Core.Tests;
 public class EarlierPartTests
 {
     /// <summary>A block 60 × 40 × 20 with a step 10 deep along its front (Y0 to Y12), and a pocket 20 × 10 × 5 in its top.</summary>
-    private const string Step = """
+    private static readonly string Step = """
         O1
         (CUTSIGHT STOCK X0 Y0 Z-20 X60 Y40 Z0)
         (CUTSIGHT T1 D10 FL30 SO50)
@@ -30,7 +30,7 @@ public class EarlierPartTests
         X35
         G0 Z50
         M30
-        """;
+        """.ReplaceLineEndings("\n"); // as Git has the file on Windows, it would have other ones
 
     private static EarlierProgram? Source(string name, params (string Name, string Text)[] programs)
     {
