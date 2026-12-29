@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using CutSight.Core.Geometry;
 using CutSight.Core.Toolpaths;
 
@@ -14,6 +15,9 @@ internal abstract class StockCut
     public abstract bool Takes(Vec3 p);
 
     public bool Has(Vec3 p) => p.X >= Min.X && p.X <= Max.X && p.Y >= Min.Y && p.Y <= Max.Y && p.Z >= Min.Z && p.Z <= Max.Z;
+
+    /// <summary>Whether the tool may take something within a distance of a point; yes too when that is not sure.</summary>
+    public virtual bool Reaches(Vec3 p, double distance) => Near(p.X, p.Y, distance) && p.Z >= Min.Z - distance && p.Z <= Max.Z + distance;
 
     public bool Near(double x, double y, double distance) =>
         x >= Min.X - distance && x <= Max.X + distance && y >= Min.Y - distance && y <= Max.Y + distance;
@@ -100,6 +104,9 @@ internal sealed class FramedCut : StockCut
     }
 
     public override bool Takes(Vec3 p) => _inPlane.Takes(_frame.ToPlane(p));
+
+    // Its box is that of a long tool that leans: far too large.
+    public override bool Reaches(Vec3 p, double distance) => base.Reaches(p, distance) && _inPlane.Reaches(_frame.ToPlane(p), distance);
 }
 
 /// <summary>A tool of a custom shape, upright or tilted. Seen from it, a point goes along a straight line.</summary>
@@ -161,14 +168,20 @@ internal sealed class LeaningCut : StockCut
 internal sealed class StockCuts
 {
     private const int Leaf = 6;
+    private const int MostBlocks = 20_000;
 
     private readonly StockCut[] _cuts;
     private readonly List<(Vec3 Min, Vec3 Max, int First, int Count, int Second)> _nodes = []; // Count 0: two nodes, the next one and Second
-    private StockCut? _last; // that took a point: the next one is mostly near it
+    private readonly double _block;
+    private readonly ConcurrentDictionary<(int, int, int), StockCut[]> _blocks = []; // those that reach into a cube, once a point in it was asked for
 
-    public StockCuts(List<StockCut> cuts)
+    [ThreadStatic]
+    private static (StockCuts Of, StockCut Cut) _last; // that took a point: the next one is mostly near it
+
+    /// <param name="block">The side of the cubes for which it is kept which cuts reach into them, mm.</param>
+    public StockCuts(List<StockCut> cuts, double block = 2)
     {
-        _cuts = [.. cuts];
+        (_cuts, _block) = ([.. cuts], block);
         if (_cuts.Length > 0)
             Build(0, _cuts.Length);
     }
@@ -213,24 +226,48 @@ internal sealed class StockCuts
     /// <summary>Whether any of them takes a point.</summary>
     public bool Take(Vec3 p)
     {
-        return _last is { } last && last.Has(p) && last.Takes(p) || _nodes.Count > 0 && In(0);
+        if (_last.Of == this && _last.Cut.Has(p) && _last.Cut.Takes(p))
+            return true;
+        foreach (var cut in BlockOf(p))
+        {
+            if (!cut.Has(p) || !cut.Takes(p))
+                continue;
+            _last = (this, cut);
+            return true;
+        }
+        return false;
+    }
 
-        bool In(int node)
+    private StockCut[] BlockOf(Vec3 p)
+    {
+        var key = ((int)Math.Floor(p.X / _block), (int)Math.Floor(p.Y / _block), (int)Math.Floor(p.Z / _block));
+        if (_blocks.TryGetValue(key, out var known))
+            return known;
+        if (_blocks.Count > MostBlocks)
+            _blocks.Clear();
+        var middle = new Vec3(key.Item1 + 0.5, key.Item2 + 0.5, key.Item3 + 0.5) * _block;
+        double reach = 0.8661 * _block; // to its corners
+        var found = new List<StockCut>();
+        if (_nodes.Count > 0)
+            In(0);
+        return _blocks[key] = [.. found];
+
+        void In(int node)
         {
             var (min, max, first, count, second) = _nodes[node];
-            if (p.X < min.X || p.X > max.X || p.Y < min.Y || p.Y > max.Y || p.Z < min.Z || p.Z > max.Z)
-                return false;
+            if (middle.X < min.X - reach || middle.X > max.X + reach || middle.Y < min.Y - reach || middle.Y > max.Y + reach || middle.Z < min.Z - reach || middle.Z > max.Z + reach)
+                return;
             if (count == 0)
-                return In(node + 1) || In(second);
+            {
+                In(node + 1);
+                In(second);
+                return;
+            }
             for (int k = first; k < first + count; k++)
             {
-                if (_cuts[k].Has(p) && _cuts[k].Takes(p))
-                {
-                    _last = _cuts[k];
-                    return true;
-                }
+                if (_cuts[k].Reaches(middle, reach))
+                    found.Add(_cuts[k]);
             }
-            return false;
         }
     }
 

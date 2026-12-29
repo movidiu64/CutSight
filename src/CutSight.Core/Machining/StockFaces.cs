@@ -11,7 +11,7 @@ using Triangle = SurfaceTiles.Triangle;
 /// far as the material goes along it, and the one that explains most of the surface is the face.
 /// Not for several threads at once.
 /// </summary>
-public sealed class StockFaces(StockProbe probe)
+public sealed partial class StockFaces(StockProbe probe)
 {
     /// <summary>How near the points must be to a surface, mm: as cut; an arc of a CAM made of short lines; rows of a ball mill.</summary>
     private static readonly double[] Tolerances = [0.0006, 0.003, 0.01, 0.03];
@@ -170,9 +170,15 @@ public sealed class StockFaces(StockProbe probe)
         public Vec3 Out(Vec3 p) => Hollow ? Model.Normal(p) * -1 : Model.Normal(p);
     }
 
-    private StockFace Find(Triangle start, Vec3 point, Vec3 normal, CancellationToken cancel)
+    private StockFace Find(Triangle start, Vec3 point, Vec3 normal, CancellationToken cancel) =>
+        RegionAt(start, point, normal, out var better, cancel) is { } region ? Face(region, point, cancel) : Free(start, point, better, cancel);
+
+    /// <summary>The largest part of the surface round a place that is one plane, cylinder and so on; null where it is none.</summary>
+    /// <param name="better">The direction out of the material there, exact where there is one.</param>
+    private Region? RegionAt(Triangle start, Vec3 point, Vec3 normal, out Vec3 better, CancellationToken cancel)
     {
         var seed = SampleAt(point, normal);
+        better = seed?.Normal ?? normal;
         Region? best = null;
         var tried = new List<(FaceModel Model, double Tolerance)>();
         // The plane through the place itself first: most faces are one, and then it is all found.
@@ -228,7 +234,7 @@ public sealed class StockFaces(StockProbe probe)
             best = Sharper(best);
         if (best is not null && best.Model.Shape != FaceShape.Plane)
             best = Flatter(best);
-        return best is null ? Free(start, point, seed?.Normal ?? normal, cancel) : Face(best, point, cancel);
+        return best;
 
         List<Vec3> Known(Region region) => [.. Spread(region.Triangles.All, 20, _ => true, t => region.Out(MiddleOf(t)), region.Model, 2 * region.Tolerance).Select(s => s.At)];
 
