@@ -26,7 +26,7 @@ While the simulation stands somewhere in the program, the stock is measured as i
 
 **Compare** colours the finished part against:
 
-- **a part (STEP or STL)**, in program coordinates: in tolerance, gouged, or material left, with a tolerance you choose;
+- **a part (STEP or STL)**, also one with [another zero](#a-model-with-another-zero): in tolerance, gouged, or material left, with a tolerance you choose;
 - **another program**, from a file or from the tabs you had open: the same, cut deeper here, or left higher here.
 
 Each program keeps its own comparison: in another tab it is off, and it is there again when you come back.
@@ -41,13 +41,27 @@ The place of the largest difference is given too. A milled part is compared from
 
 ### Models from CAD
 
-Give the STEP file (`.step`, `.stp`) as it comes from CAD, or an STL in millimetres. The model has to stand where the program cuts it: its zero is the zero of the program, with Z up.
+Give the STEP file (`.step`, `.stp`) as it comes from CAD, or an STL in millimetres.
 
 Most STEP files take a moment. A large assembly can take a minute or more, and **Stop** ends it: export only the part then. A file that did not change is there at once the next time. If something of the file could not be read, the page says how many bodies or faces are missing, so that a gap in the model is not taken for a mistake of the program.
 
 STEP files are read by [solidcore](https://github.com/tangency-labs/solidcraft), the open-source 3D kernel of SolidCraft. Nothing of the model leaves your computer.
 
 To try it, open `guide-plate.nc` from the [samples](https://github.com/movidiu64/CutSight/tree/main/samples) and compare it with `guide-plate.step` beside it.
+
+### A model with another zero
+
+A model is often drawn from another zero than the one of the program, or lies on another side. CutSight says so when the model does not lie where the program cuts. Press **Put it there…** (or **Change…**) at **Zero of the model**:
+
+- **Find the place** tries every side and every turn of 90°, and puts the model where it fits best on what the program cuts. When it fits equally well in two ways, as a symmetrical part does, the page says so: check which one is right.
+- **By points**, you choose it yourself: the side that is up, the turn on the table, then the point of the model where the zero of the program is. Click them on the page or on the model in the view. With **Moved from that point** the zero is beside it: X-5 when it is on a stock that is 5 mm larger there.
+- **As in its file**: the model has the zero of the program already.
+
+Look at the numbers when CutSight has found the place. They say where the zero is on the model, and a zero that is wrong in the program shows only there: the colours are right again, because the model went along.
+
+The place is kept for the program. For a [part in several clampings](../simulation/#a-part-in-several-clampings), do it in the first program only. In the others, the model is in the menu of **Compare**, already turned and moved with the part.
+
+On a lathe, choose the side of the model that is at the free end and where Z0 is; there is no search.
 
 ## Setup sheet
 

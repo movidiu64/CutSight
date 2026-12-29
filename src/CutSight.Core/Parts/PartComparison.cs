@@ -1,3 +1,4 @@
+using CutSight.Core.Geometry;
 using CutSight.Core.Machining;
 
 namespace CutSight.Core.Parts;
@@ -35,25 +36,32 @@ public sealed class PartTop : StockReference
     /// The part's top (NaN where there is none) in the rows from <paramref name="from"/> up to <paramref name="to"/>, taken beside the
     /// centre of each cell by the given distance.
     /// </summary>
-    private void Sample(Span<float> heights, int from, int to, double dx, double dy)
+    private void Sample(Span<float> heights, int from, int to, double dx, double dy) => Tops(_part, null, heights, _x0 + dx, _y0 + dy, _cell, _cell, Nx, from, to);
+
+    /// <summary>The top of a model (NaN where there is none) over the points of any grid, for its rows from <paramref name="from"/> up to <paramref name="to"/>.</summary>
+    /// <param name="move">Where the model is moved to first; null for where it is.</param>
+    /// <param name="x0">The first point of the grid.</param>
+    internal static void Tops(StlMesh part, Affine3? move, Span<float> heights, double x0, double y0, double cellX, double cellY, int nx, int from, int to)
     {
         heights.Fill(float.NaN);
-        double x0 = _x0 + dx, y0 = _y0 + dy;
-        foreach (var (a, b, c) in _part.Triangles)
+        foreach (var triangle in part.Triangles)
         {
+            var (a, b, c) = triangle;
+            if (move is { } by)
+                (a, b, c) = (by.Apply(a), by.Apply(b), by.Apply(c));
             double area = (b.X - a.X) * (c.Y - a.Y) - (c.X - a.X) * (b.Y - a.Y);
             if (Math.Abs(area) < 1e-12)
                 continue; // vertical (or degenerate) facets add nothing from above
-            int i0 = Math.Max(0, (int)Math.Ceiling((Math.Min(a.X, Math.Min(b.X, c.X)) - x0) / _cell));
-            int i1 = Math.Min(Nx - 1, (int)Math.Floor((Math.Max(a.X, Math.Max(b.X, c.X)) - x0) / _cell));
-            int j0 = Math.Max(from, (int)Math.Ceiling((Math.Min(a.Y, Math.Min(b.Y, c.Y)) - y0) / _cell));
-            int j1 = Math.Min(to - 1, (int)Math.Floor((Math.Max(a.Y, Math.Max(b.Y, c.Y)) - y0) / _cell));
+            int i0 = Math.Max(0, (int)Math.Ceiling((Math.Min(a.X, Math.Min(b.X, c.X)) - x0) / cellX));
+            int i1 = Math.Min(nx - 1, (int)Math.Floor((Math.Max(a.X, Math.Max(b.X, c.X)) - x0) / cellX));
+            int j0 = Math.Max(from, (int)Math.Ceiling((Math.Min(a.Y, Math.Min(b.Y, c.Y)) - y0) / cellY));
+            int j1 = Math.Min(to - 1, (int)Math.Floor((Math.Max(a.Y, Math.Max(b.Y, c.Y)) - y0) / cellY));
             for (int j = j0; j <= j1; j++)
             {
-                double y = y0 + j * _cell;
+                double y = y0 + j * cellY;
                 for (int i = i0; i <= i1; i++)
                 {
-                    double x = x0 + i * _cell;
+                    double x = x0 + i * cellX;
                     // Barycentric weights of the point; inside when all are ≥ 0 (with a hair for shared edges).
                     double wa = ((b.X - x) * (c.Y - y) - (c.X - x) * (b.Y - y)) / area;
                     double wb = ((c.X - x) * (a.Y - y) - (a.X - x) * (c.Y - y)) / area;
@@ -61,7 +69,7 @@ public sealed class PartTop : StockReference
                     if (wa < -1e-9 || wb < -1e-9 || wc < -1e-9)
                         continue;
                     float z = (float)(wa * a.Z + wb * b.Z + wc * c.Z);
-                    int k = (j - from) * Nx + i;
+                    int k = (j - from) * nx + i;
                     if (float.IsNaN(heights[k]) || z > heights[k])
                         heights[k] = z;
                 }

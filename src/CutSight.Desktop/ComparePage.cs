@@ -4,7 +4,7 @@ using CutSight.Core.Parts;
 namespace CutSight.Desktop;
 
 /// <summary>What the stock is compared with, the tolerance, how much is in it, and the places that are not, to go to one by one.</summary>
-internal sealed class ComparePage : SidePage
+internal sealed partial class ComparePage : SidePage
 {
     /// <summary>So many places are listed; past that the comparison is of two different parts.</summary>
     public const int Listed = 30;
@@ -26,7 +26,7 @@ internal sealed class ComparePage : SidePage
         With.FontWeight = FontWeight.Normal;
         With.TextTrimming = TextTrimming.CharacterEllipsis;
         With.TextWrapping = TextWrapping.NoWrap;
-        foreach (var part in new Control[] { _file, _tolerance, Figures, _places, _changes, Note })
+        foreach (var part in new Control[] { _file, _place, _tolerance, Figures, _places, _changes, Note })
             body.Children.Add(part);
         SecondPressed += Close;
         MainPressed += () => Go(_chosen + 1 < Math.Min(_list.Count, Listed) ? _chosen + 1 : 0);
@@ -91,6 +91,7 @@ internal sealed class ComparePage : SidePage
         DockPanel.SetDock(fields, Dock.Right);
         _tolerance.Children.Add(new DockPanel { Children = { fields, row } });
         Follow();
+        BuildPlace();
 
         void Set(double tolerance)
         {
@@ -116,6 +117,7 @@ internal sealed class ComparePage : SidePage
         (_list, _chosen) = (places, chosen);
         Main.IsEnabled = places.Count > 0;
         _places.Children.Clear();
+        _places.IsVisible = !Placing;
         if (say is null)
             return;
         var count = PageParts.Text(places.Count.ToString(System.Globalization.CultureInfo.InvariantCulture), 11.5, 0.75);

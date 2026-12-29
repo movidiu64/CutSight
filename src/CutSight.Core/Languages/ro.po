@@ -379,6 +379,128 @@ msgstr "{0}. CutSight: {1}{2}"
 msgid " … {0} {1:line|lines} "
 msgstr " … {0} {1:linie|linii|de linii} "
 
+# ---- ComparePage.Place.cs
+
+msgid "Zero of the model"
+msgstr "Zero modelului"
+
+msgid "The model does not lie where the program cuts: its zero is another one."
+msgstr "Modelul nu stă unde taie programul: are altă origine."
+
+msgid "Put it there…"
+msgstr "Așază-l…"
+
+msgid "By the points of the model, or found by itself"
+msgstr "După punctele modelului, sau găsit automat"
+
+msgid "as in its file"
+msgstr "ca în fișier"
+
+msgid "by points"
+msgstr "după puncte"
+
+msgid "Change…"
+msgstr "Schimbă…"
+
+msgid "For a model that has another zero than the program"
+msgstr "Pentru un model care are altă origine decât programul"
+
+msgid "Done"
+msgstr "Gata"
+
+msgid "As in its file"
+msgstr "Ca în fișier"
+
+msgid "By points"
+msgstr "După puncte"
+
+msgid "The model has the same zero as the program, with Z up."
+msgstr "Modelul are același zero ca programul, cu Z în sus."
+
+msgid "Looking for it…"
+msgstr "Caut locul…"
+
+msgid "Find the place"
+msgstr "Găsește locul"
+
+msgid "Tries every side and turn, and takes the place where the model fits best on what the program cuts"
+msgstr "Încearcă toate fețele și rotirile și ia locul în care modelul se potrivește cel mai bine pe ce taie programul"
+
+msgid "Which side of the model, as it stands in its file, is at the free end, towards Z+?"
+msgstr "Care față a modelului, așa cum stă în fișier, este la capătul liber, spre Z+?"
+
+msgid "Which side of the model, as it stands in its file, is up? Click it here or on the model."
+msgstr "Care față a modelului, așa cum stă în fișier, este în sus? Apasă pe ea aici sau pe model."
+
+msgid "Turned about Z"
+msgstr "Rotit în jurul lui Z"
+
+msgid "Turned on the table"
+msgstr "Rotită pe masă"
+
+msgid "Turns the model by 90°, against the clock"
+msgstr "Rotește modelul cu 90°, invers acelor de ceasornic"
+
+msgid "Turns the model by 90°, with the clock"
+msgstr "Rotește modelul cu 90°, în sensul acelor de ceasornic"
+
+msgid "The zero is at this point of the model"
+msgstr "Zero este în acest punct al modelului"
+
+msgid "Click the point of the model that the zero of the program is counted from, here or on the model."
+msgstr "Apasă pe punctul modelului de la care se măsoară zero al programului, aici sau pe model."
+
+msgid "at the free end"
+msgstr "la capătul liber"
+
+msgid "in the middle"
+msgstr "la mijloc"
+
+msgid "at the chuck"
+msgstr "la universal"
+
+msgid "on top"
+msgstr "sus"
+
+msgid "at the bottom"
+msgstr "jos"
+
+msgid "Z0 is"
+msgstr "Z0 este"
+
+msgid "Moved from that point"
+msgstr "Mutat față de punct"
+
+msgid "At the free end: {0}"
+msgstr "La capătul liber: {0}"
+
+msgid "Up: as in its file"
+msgstr "În sus: ca în fișier"
+
+msgid "Up: {0}"
+msgstr "În sus: {0}"
+
+msgid "turned {0}°"
+msgstr "rotit cu {0}°"
+
+msgid "at the left"
+msgstr "în stânga"
+
+msgid "at the right"
+msgstr "în dreapta"
+
+msgid "at the front"
+msgstr "în față"
+
+msgid "at the back"
+msgstr "în spate"
+
+msgid "half way up"
+msgstr "la jumătatea înălțimii"
+
+msgid "The zero is {0} from the point {1}."
+msgstr "Zero este la {0} de punctul {1}."
+
 # ---- ComparePage.cs
 
 msgid "Compare"
@@ -580,9 +702,6 @@ msgstr "Nu"
 
 msgid "Display"
 msgstr "Afișare"
-
-msgid "Done"
-msgstr "Gata"
 
 msgid "Everything"
 msgstr "Tot"
@@ -5310,6 +5429,15 @@ msgstr "Zero mutat cu"
 msgid "Which side of the part, as it stood there, is up now? Click it here or on the part."
 msgstr "Ce față a piesei, cum stătea acolo, este acum sus? Apasă aici sau pe piesă."
 
+msgid "Turns the part on the table by 90°, against the clock"
+msgstr "Rotește piesa pe masă cu 90°, invers acelor de ceasornic"
+
+msgid "Turns the part on the table by 90°, with the clock"
+msgstr "Rotește piesa pe masă cu 90°, în sensul acelor de ceasornic"
+
+msgid "Click the point where you took the zero, here or on the part."
+msgstr "Apasă pe punctul unde ai luat zero, aici sau pe piesă."
+
 msgid "Top side"
 msgstr "Sus"
 
@@ -5327,33 +5455,6 @@ msgstr "Stânga"
 
 msgid "Right side"
 msgstr "Dreapta"
-
-msgid "Turned on the table"
-msgstr "Rotită pe masă"
-
-msgid "Turns the part on the table by 90°, against the clock"
-msgstr "Rotește piesa pe masă cu 90°, invers acelor de ceasornic"
-
-msgid "Turns the part on the table by 90°, with the clock"
-msgstr "Rotește piesa pe masă cu 90°, în sensul acelor de ceasornic"
-
-msgid "Click the point where you took the zero, here or on the part."
-msgstr "Apasă pe punctul unde ai luat zero, aici sau pe piesă."
-
-msgid "Z0 is"
-msgstr "Z0 este"
-
-msgid "on top"
-msgstr "sus"
-
-msgid "in the middle"
-msgstr "la mijloc"
-
-msgid "at the bottom"
-msgstr "jos"
-
-msgid "Moved from that point"
-msgstr "Mutat față de punct"
 
 msgid "The zero is at this point of the part"
 msgstr "Zero este în acest punct al piesei"
@@ -5605,9 +5706,6 @@ msgstr "în dreapta"
 
 msgid "in front"
 msgstr "în față"
-
-msgid "at the back"
-msgstr "în spate"
 
 msgid "a block of its own"
 msgstr "un bloc aparte"
@@ -7510,11 +7608,20 @@ msgstr "Piesa din {0}"
 msgid "The model the program was made from, written by CAM"
 msgstr "Modelul după care s-a făcut programul, scris de CAM"
 
+msgid "As this program was compared before"
+msgstr "Cum a fost comparat programul înainte"
+
+msgid "Placed as in {0}"
+msgstr "Așezat ca în {0}"
+
 msgid "Part (STEP, STL)…"
 msgstr "Piesă (STEP, STL)…"
 
-msgid "The model, in program coordinates"
-msgstr "Modelul, în coordonatele programului"
+msgid "The model; it can have another zero"
+msgstr "Modelul; poate avea altă origine"
+
+msgid "Part to compare with"
+msgstr "Piesă cu care se compară"
 
 msgid "The stock it leaves"
 msgstr "Semifabricatul pe care îl lasă"
@@ -7543,9 +7650,6 @@ msgstr "Înainte de ce s-a schimbat sau încărcat de atunci"
 msgid "{0}, as first shown"
 msgstr "{0}, cum a fost prima dată"
 
-msgid "Part to compare with"
-msgstr "Piesă cu care se compară"
-
 msgid "The part could not be read: {0}"
 msgstr "Piesa nu a putut fi citită: {0}"
 
@@ -7566,6 +7670,9 @@ msgstr "Programul nu a putut fi citit: {0}"
 
 msgid "The part is not in the bar. It is turned about Z, with its zero where the program has it."
 msgstr "Piesa nu este în bară. Axa ei trebuie să fie Z, cu zero acolo unde îl are programul."
+
+msgid "The part is not in the bar where it was put."
+msgstr "Piesa nu este în bară acolo unde a fost așezată."
 
 msgid "(max {0:0.###} {1} at Ø{2:0.##} Z{3:0.##} C{4:0.#}°)"
 msgstr "(max {0:0.###} {1} la Ø{2:0.##} Z{3:0.##} C{4:0.#}°)"
@@ -7614,6 +7721,9 @@ msgstr "Semifabricatul lăsat de acest program față de cel lăsat de {0}, amâ
 
 msgid "Seen from above, cell by cell: the part in program coordinates (as exported from CAM). Undercuts are not compared."
 msgstr "Văzut de sus, celulă cu celulă: piesa în coordonatele programului (cum este exportată din CAM). Degajările de dedesubt nu se compară."
+
+msgid "Seen from above, cell by cell: the model where it was put. Undercuts are not compared."
+msgstr "Văzut de sus, celulă cu celulă: modelul acolo unde a fost așezat. Degajările de dedesubt nu se compară."
 
 msgid "Program"
 msgstr "Program"
@@ -7864,6 +7974,23 @@ msgstr "Mașina {0}"
 
 msgid "Machine {0}: {1} {2}"
 msgstr "Mașina {0}: {1} {2}"
+
+# ---- ViewerControl.ModelPlace.cs
+
+msgid "It lies on the part as in {0}."
+msgstr "Stă pe piesă ca în {0}."
+
+msgid "The stock is not cut yet. Try again in a moment."
+msgstr "Semifabricatul nu este tăiat încă. Încearcă din nou imediat."
+
+msgid "The model fits nowhere on what this program cuts. Put it there by its points."
+msgstr "Modelul nu se potrivește nicăieri pe ce taie acest program. Așază-l după puncte."
+
+msgid "Found where it fits best. Look at the numbers below: a zero that is wrong in the program shows only there, not in the colours."
+msgstr "Găsit unde se potrivește cel mai bine. Uită-te la numerele de mai jos: un zero greșit în program se vede doar acolo, nu în culori."
+
+msgid "It fits as well with another side up, or turned: check both. And look at the numbers below: a zero that is wrong in the program shows only there, not in the colours."
+msgstr "Se potrivește la fel de bine și cu altă față în sus, sau rotit: verifică-le. Uită-te și la numerele de mai jos: un zero greșit în program se vede doar acolo, nu în culori."
 
 # ---- ViewerControl.Models.cs
 

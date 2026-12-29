@@ -23,7 +23,7 @@ public partial class ViewerControl
     private sealed record Dimension3(string Id, Vec3 A, Vec3 B, Vec3 Out, string Text);
 
     private static readonly IBrush[] HandleColours = [PageParts.Brush("#FF7F7F"), PageParts.Brush("#6FDC86"), PageParts.Brush("#7FA6FF")];
-    private static readonly Pen SizeLine = Line("#B0E6EDF6", 1), HotLine = Line("#4FC3F7", 1.4), EdgeLine = Line("#804FC3F7", 1), GhostLine = Line("#90C9D2DE", 1);
+    private static readonly Pen SizeLine = Line("#B0E6EDF6", 1), HotLine = Line("#4FC3F7", 1.4), EdgeLine = Line("#804FC3F7", 1), GhostLine = Line("#90C9D2DE", 1), ModelLine = Line("#D0FFC857", 1.2);
 
     private static readonly IBrush DeepDot = PageParts.Fixed("#EB4D47"), LeftDot = PageParts.Fixed("#5994F2"), ZeroDot = PageParts.Fixed("#4FC3F7"), FreeDot = PageParts.Fixed("#F2F2F2");
 
@@ -69,7 +69,9 @@ public partial class ViewerControl
             else if (_side == SidePageKind.Edit && _edit.Tool == EditTool.Shift && !_toolpath.Bounds.IsEmpty)
                 DrawShift(_edit.Shift);
         }
-        if (_side == SidePageKind.Compare)
+        if (_side == SidePageKind.Compare && PlacesModel && w >= 1 && h >= 1)
+            DrawModel();
+        else if (_side == SidePageKind.Compare)
             DrawPlaces();
         HandleOverlay.Show(strokes, arrows, labels, dots);
 
@@ -173,6 +175,29 @@ public partial class ViewerControl
                 dots.Add(new(at, point == zero ? ZeroDot : FreeDot, point == zero));
             }
             Mark(T("Zero"), default);
+        }
+
+        // The model that is being put in its place: its edges, also through the stock, and the points that the zero can be on.
+        void DrawModel()
+        {
+            if (_model is null || _part is null)
+                return;
+            var to = _modelPlace?.From(_model.Bounds) ?? Affine3.Identity;
+            foreach (var (a, b) in ModelEdges())
+                Segment(to.Apply(a), to.Apply(b), ModelLine);
+            var box = new StockBox(_part.Bounds.Min, _part.Bounds.Max);
+            if (_modelPlace is not { } place)
+            {
+                Outline(box, default, EdgeLine);
+                Mark(T("Zero"), default);
+                return;
+            }
+            PartPoints(box, place);
+            if (_toolpath.IsTurning)
+            {
+                _partPoints.RemoveAll(p => (p.Point.X, p.Point.Y) != (0, 0)); // its axis is the axis of the lathe
+                dots.RemoveAll(d => !_partPoints.Exists(p => p.At == d.At));
+            }
         }
 
         void Segment(Vec3 a, Vec3 b, Pen pen)
@@ -508,11 +533,13 @@ public partial class ViewerControl
     }
 
     /// <summary>On a point the zero goes there; on a side of the part that side comes up.</summary>
-    private bool ClickPart(Point mouse, StockBox part)
+    private bool ClickPart(Point mouse, StockBox part) => ClickPart(mouse, part, _setup.PutZero, _setup.TurnUp);
+
+    private bool ClickPart(Point mouse, StockBox part, Func<ZeroPoint, bool> putZero, Func<Vec3, bool> turnUp)
     {
         var near = _partPoints.Where(p => p.At.DistanceTo(mouse) <= 11).OrderBy(p => p.At.DistanceTo(mouse)).ToList();
         if (near.Count > 0)
-            return _setup.PutZero(near[0].Point);
+            return putZero(near[0].Point);
         var (origin, direction) = RayAt(mouse);
         double way = Meets(part, origin, direction);
         if (double.IsInfinity(way))
@@ -521,7 +548,7 @@ public partial class ViewerControl
         var at = origin + direction * way;
         var side = Enumerable.Range(0, 3).SelectMany(axis => new[] { (Way: Unit(axis) * -1, Off: Math.Abs(StockEdit.On(at, axis) - StockEdit.On(part.Min, axis))), (Way: Unit(axis), Off: Math.Abs(StockEdit.On(at, axis) - StockEdit.On(part.Max, axis))) })
             .Where(s => s.Way.X * direction.X + s.Way.Y * direction.Y + s.Way.Z * direction.Z < 0).MinBy(s => s.Off);
-        return _setup.TurnUp(side.Way);
+        return turnUp(side.Way);
     }
 
     /// <summary>How far along the ray it meets the block; infinity when it does not.</summary>

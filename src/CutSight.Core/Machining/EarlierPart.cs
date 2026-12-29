@@ -24,7 +24,7 @@ internal sealed record RawPart(Vec3 Min, Vec3 Max, int Axis = -1, double Bore = 
         var box = Bounds3.Empty.Include(to.Apply(Min)).Include(to.Apply(Max));
         var along = to.ApplyLinear(new Vec3(Axis == 0 ? 1 : 0, Axis == 1 ? 1 : 0, Axis == 2 ? 1 : 0));
         return new(box.Min, box.Max, Axis < 0 ? -1 : Math.Abs(along.X) > 0.5 ? 0 : Math.Abs(along.Y) > 0.5 ? 1 : 2, Bore,
-            Mesh is null ? null : new StlMesh([.. Mesh.Triangles.Select(t => (to.Apply(t.A), to.Apply(t.B), to.Apply(t.C)))]));
+            Mesh?.Moved(to));
     }
 
     /// <summary>Whether a point is in it, and more than a hair inside its faces. Not for a model: only a grid tells that.</summary>
