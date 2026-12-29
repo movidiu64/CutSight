@@ -2045,7 +2045,7 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
             }
             else if (!_dragged && e.InitialPressMouseButton == MouseButton.Left)
             {
-                if (ClickSetup(e.GetPosition(ViewHost)) || ClickSection(e.GetPosition(ViewHost)))
+                if (ClickSetup(e.GetPosition(ViewHost)) || ClickModel(e.GetPosition(ViewHost)) || ClickSection(e.GetPosition(ViewHost)))
                     View.Draw();
                 else if (MeasureButton.IsChecked == true)
                     MeasureAt(e.GetPosition(ViewHost));

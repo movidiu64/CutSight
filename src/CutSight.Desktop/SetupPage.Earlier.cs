@@ -108,10 +108,7 @@ internal sealed partial class SetupPage
         }
 
         Add(PageParts.Tip(T("Which side of the part, as it stood there, is up now? Click it here or on the part.")));
-        AddChips(new[]
-        {
-            (PartFace.Top, T("Top side")), (PartFace.Bottom, T("Bottom side")), (PartFace.Front, T("Front side")), (PartFace.Back, T("Back side")), (PartFace.Left, T("Left side")), (PartFace.Right, T("Right side")),
-        }.Select(side => (side.Item2, (Func<bool>)(() => (Place.Up ?? PartFace.Top) == side.Item1), (Action)(() => PlacePart(Place with { Up = side.Item1, Turn = 0 })))));
+        AddChips(Sides().Select(side => (side.Item2, (Func<bool>)(() => (Place.Up ?? PartFace.Top) == side.Item1), (Action)(() => PlacePart(Place with { Up = side.Item1, Turn = 0 })))));
         AddRow(T("Turned on the table"), Quarter("⟲ 90°", 90, T("Turns the part on the table by 90°, against the clock")), Quarter("90° ⟳", 270, T("Turns the part on the table by 90°, with the clock")));
         if (ready)
         {
@@ -142,6 +139,10 @@ internal sealed partial class SetupPage
         }
     }
 
+    /// <summary>The sides of a part, with their names.</summary>
+    internal static (PartFace, string)[] Sides() =>
+        [(PartFace.Top, T("Top side")), (PartFace.Bottom, T("Bottom side")), (PartFace.Front, T("Front side")), (PartFace.Back, T("Back side")), (PartFace.Left, T("Left side")), (PartFace.Right, T("Right side"))];
+
     private Point Zero => Place.Zero ?? Point.Usual;
 
     private void DrawPart(SetupSketch sketch, DrawingContext dc, IReadOnlyList<ToggleButton> points)
@@ -170,18 +171,23 @@ internal sealed partial class SetupPage
 
     private ToggleButton PartPoint(int x, int y)
     {
+        var (point, mark) = PointOn(T("The zero is at this point of the part"), () => PutZero(new(x, y, Zero.Z)));
+        _follow.Add(() => mark(Draft?.Place is not null && (Zero.X, Zero.Y) == (x, y)));
+        return point;
+    }
+
+    /// <summary>A point on a drawing that can be chosen, and what marks it as the chosen one.</summary>
+    internal static (ToggleButton Point, Action<bool> Mark) PointOn(string tip, Action chosen)
+    {
         var dot = new Ellipse { Width = 9, Height = 9, StrokeThickness = 1.4 };
-        string tip = T("The zero is at this point of the part");
-        var point = PageParts.Toggle("Tile", dot, false, () => PutZero(new(x, y, Zero.Z)), tip, tip);
+        var point = PageParts.Toggle("Tile", dot, false, chosen, tip, tip);
         point.Template = BarePoint;
         (point.Width, point.Height) = (20, 20);
-        _follow.Add(() =>
+        return (point, on =>
         {
-            bool on = Draft?.Place is not null && (Zero.X, Zero.Y) == (x, y);
             Mark(dot, on);
             point.IsChecked = on;
         });
-        return point;
     }
 
     private static void Mark(Ellipse dot, bool on)

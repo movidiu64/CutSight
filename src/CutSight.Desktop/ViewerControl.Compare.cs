@@ -53,9 +53,11 @@ public partial class ViewerControl
     /// <summary>What a program is compared with, kept while another one is shown.</summary>
     /// <param name="On">The comparison was shown.</param>
     /// <param name="Page">Its page was open.</param>
+    /// <param name="Part">The model as it is in its file, or in the folder of CAM.</param>
+    /// <param name="Place">Where it lies in the program; null when it has the same zero.</param>
     /// <param name="CamPart">The part that CAM offered for it: the same as <paramref name="Part"/> unless another was chosen.</param>
     private sealed record KeptComparison(bool On, bool Page, StlMesh? Part, string? PartName, string? PartFile, IReadOnlyList<LocalText> Problems, StlMesh? CamPart,
-        string? OtherPath, string? OtherText, LocalText? OtherVersion);
+        string? OtherPath, string? OtherText, LocalText? OtherVersion, PartPlace? Place = null);
 
     private readonly Dictionary<string, KeptComparison> _comparisons = new(StringComparer.OrdinalIgnoreCase);
 
@@ -89,10 +91,12 @@ public partial class ViewerControl
         {
             _comparisons.Remove(from);
             if (_part is not null || _otherPath is not null)
-                _comparisons[from] = new(CompareButton.IsChecked == true, _side == SidePageKind.Compare, _part, _partName, ToolTip.GetTip(CompareTitle) as string, _partProblems, _camPart, _otherPath, _otherText, _otherVersion);
+                _comparisons[from] = new(CompareButton.IsChecked == true, _side == SidePageKind.Compare, _model, _partName, _modelFile, _partProblems, _camPart, _otherPath, _otherText, _otherVersion, _modelPlace);
         }
         var kept = to is null ? null : _comparisons.GetValueOrDefault(to);
-        (_part, _partName, _partProblems, _camPart) = (kept?.Part, kept?.PartName, kept?.Problems ?? [], kept?.CamPart);
+        (_model, _modelFile, _modelPlace) = (kept?.Part, kept?.PartFile, kept?.Place);
+        (_part, _partName, _partProblems, _camPart) = (_model is null ? null : ModelPlace.Placed(_model, _modelPlace), kept?.PartName, kept?.Problems ?? [], kept?.CamPart);
+        StopPlacing();
         (_otherPath, _otherText, _otherVersion, _otherRun) = (kept?.OtherPath, kept?.OtherText, kept?.OtherVersion, null);
         (_partTop, _turnedReference) = (null, null);
         CompareTitle.Text = kept is null ? "" : T($"Compare with {(_part is null ? OtherName : _partName)}");
@@ -129,6 +133,8 @@ public partial class ViewerControl
             OpenCompareMenu(CompareButton);
             return;
         }
+        if (!on)
+            StopPlacing();
         if (on)
             OpenSide(SidePageKind.Compare);
         else if (_side == SidePageKind.Compare)
@@ -151,8 +157,10 @@ public partial class ViewerControl
         menu.FlyoutPresenterTheme = Found<ControlTheme>("BarMenuStyle");
         menu.Items.Clear();
         if (Cam is { Part: { } model } cam)
-            Add(T($"The part of {cam.Name}"), "IconPart", T("The model the program was made from, written by CAM"), cam.Folder, ReferenceEquals(_part, model), () => { UsePart(model, cam.Name, cam.Folder); StartComparing(); });
-        Add(T("Part (STEP, STL)…"), "IconPart", T("The model, in program coordinates"), null, false, async () => { if (await OpenPart()) StartComparing(); });
+            Add(T($"The part of {cam.Name}"), "IconPart", T("The model the program was made from, written by CAM"), cam.Folder, ReferenceEquals(_model, model), () => { UsePart(model, cam.Name, cam.Folder); StartComparing(); });
+        foreach (var (file, from) in ModelsOfPart())
+            Add(Path.GetFileName(file), "IconPart", from is null ? T("As this program was compared before") : T($"Placed as in {from}"), file, _model is not null && SamePath(file, _modelFile), async () => { if (await OpenPart(file)) StartComparing(); });
+        Add(T("Part (STEP, STL)…"), "IconPart", T("The model; it can have another zero"), null, false, async () => { if (await Dialogs.Open(this, T("Part to compare with"), ModelFilter) is { } file && await OpenPart(file)) StartComparing(); });
         Add(T("Another program…"), "IconProgram", T("The stock it leaves"), null, false, async () =>
         {
             if (await Dialogs.Open(this, T("Program to compare with"), ProgramFilter) is { } file)
@@ -210,7 +218,8 @@ public partial class ViewerControl
         _otherText = text;
         _otherVersion = version;
         _otherRun = null;
-        _part = null;
+        (_part, _model, _modelFile, _modelPlace) = (null, null, null, null);
+        StopPlacing();
         CompareTitle.Text = T($"Compare with {OtherName}");
         ToolTip.SetTip(CompareTitle, path);
         StartComparing();
@@ -222,10 +231,8 @@ public partial class ViewerControl
         CompareButton_Click(this, new RoutedEventArgs());
     }
 
-    private async Task<bool> OpenPart()
+    private async Task<bool> OpenPart(string file)
     {
-        if (await Dialogs.Open(this, T("Part to compare with"), ModelFilter) is not { } file)
-            return false;
         string? program = _path;
         try
         {
@@ -235,7 +242,7 @@ public partial class ViewerControl
             if (shown)
                 LoadPart(file, problems);
             else if (program is not null) // another program is shown meanwhile: it is there when this one comes back
-                _comparisons[program] = new(true, true, ModelFile.Load(file), Path.GetFileName(file), file, problems, _comparisons.GetValueOrDefault(program)?.CamPart, null, null, null);
+                _comparisons[program] = new(true, true, ModelFile.Load(file), Path.GetFileName(file), file, problems, _comparisons.GetValueOrDefault(program)?.CamPart, null, null, null, KeptPlace(program, file));
             TellProblems(file, problems);
             return shown;
         }
@@ -256,11 +263,15 @@ public partial class ViewerControl
         else
             UsePart(ModelFile.Load(path), Path.GetFileName(path), path);
         _partProblems = problems;
+        KeepModelPlace();
     }
 
     private void UsePart(StlMesh part, string name, string tip)
     {
-        _part = part;
+        (_model, _modelFile) = (part, tip);
+        _modelPlace = PlaceFor(part, tip);
+        _part = ModelPlace.Placed(part, _modelPlace);
+        StopPlacing();
         _partProblems = [];
         _partName = name;
         _partTop = null;
@@ -416,7 +427,7 @@ public partial class ViewerControl
             if (_turnedReference.IsThere)
                 return _turnedReference;
             CompareFigures.IsVisible = false;
-            CompareNote.Text = T("The part is not in the bar. It is turned about Z, with its zero where the program has it.");
+            CompareNote.Text = _modelPlace is null ? T("The part is not in the bar. It is turned about Z, with its zero where the program has it.") : T("The part is not in the bar where it was put.");
             return null;
         }
         if (_otherPath is null)
@@ -497,7 +508,8 @@ public partial class ViewerControl
         CompareNote.Text = program
             ? T($"The stock of this program against the one {OtherName} leaves, both cut from this program's stock with the same zero. Walls are compared to within a grid cell ({shown.Cell / unit:0.###} {name}).")
                 + (_otherProblem is null ? "" : $" {OtherName}: {_otherProblem.Local}")
-            : T("Seen from above, cell by cell: the part in program coordinates (as exported from CAM). Undercuts are not compared.") + PartProblems;
+            : (_modelPlace is null ? T("Seen from above, cell by cell: the part in program coordinates (as exported from CAM). Undercuts are not compared.")
+                : T("Seen from above, cell by cell: the model where it was put. Undercuts are not compared.")) + PartProblems;
     }
 
     // ---------------------------------------------------------------- what changed, tool by tool
