@@ -30,7 +30,7 @@ public sealed record SurfaceOrigin(int MoveIndex, double Fraction)
         {
             cancel.ThrowIfCancellationRequested();
             int middle = (first + last) / 2;
-            var state = run.At(states.Values[middle].State);
+            var state = run.At(states.Values[middle]);
             if (state.SolidAt(i, j, z))
                 (map, at, first) = (state, states.Keys[middle], middle + 1);
             else

@@ -3212,6 +3212,9 @@ msgstr "Dă universalul, ca sculele să fie verificate față de bacurile lui."
 msgid "Show how the part is held, so that the tools are checked against it."
 msgstr "Arată cum e prinsă piesa, ca sculele să fie verificate față de prindere."
 
+msgid "Choose the machine, so that the program is checked against its travels."
+msgstr "Alege mașina, ca programul să fie verificat față de cursele ei."
+
 msgid "Choose the machine, so that travel and speeds are checked."
 msgstr "Alege mașina, ca să fie verificate cursele și turațiile."
 
@@ -7175,14 +7178,23 @@ msgstr "Mesaje"
 msgid "Analysis failed. {0}"
 msgstr "Analiza nu a reușit. {0}"
 
-msgid "Program report · {0} {1:check|checks} flagged"
-msgstr "Raportul programului · {0} {1:observație|observații|de observații}"
+msgid "Program report"
+msgstr "Raportul programului"
+
+msgid "{0} {1:error|errors} · {2} {3:warning|warnings}"
+msgstr "{0} {1:eroare|erori|de erori} · {2} {3:atenționare|atenționări|de atenționări}"
+
+msgid "{0} {1:note|notes}"
+msgstr "{0} {1:informație|informații|de informații}"
 
 msgid "Program report · No findings"
 msgstr "Raportul programului · nicio observație"
 
-msgid "{0} · {1} of {2} shown"
-msgstr "{0} · apar {1} din {2}"
+msgid "{0} of {1} shown"
+msgstr "apar {0} din {1}"
+
+msgid "{0} {1:error|errors} hidden by the filters · Show"
+msgstr "{0} {1:eroare ascunsă|erori ascunse|de erori ascunse} de filtre · Arată"
 
 # ---- ViewerControl.Checks.cs
 
@@ -7734,6 +7746,15 @@ msgstr "{0}, lipsesc dimensiuni la {1}"
 msgid "estimated"
 msgstr "estimat"
 
+msgid "Open a program in Notepad++, or here."
+msgstr "Deschide un program în Notepad++ sau aici."
+
+msgid "Open a program, drop its file here, or paste its text on the left."
+msgstr "Deschide un program, trage fișierul lui aici sau lipește textul în stânga."
+
+msgid "Open a program, or drop its file here."
+msgstr "Deschide un program sau trage fișierul lui aici."
+
 msgid "{0} {1:error|errors}"
 msgstr "{0} {1:eroare|erori|de erori}"
 
@@ -7754,6 +7775,9 @@ msgstr "EROARE · linia {0}"
 
 msgid "ERROR {0} OF {1} · line {2}"
 msgstr "EROAREA {0} DIN {1} · linia {2}"
+
+msgid "Open…"
+msgstr "Deschide…"
 
 msgid "Go to the line"
 msgstr "Mergi la linie"
@@ -8340,9 +8364,6 @@ msgstr "Mută cursorul din Notepad++ odată cu scula"
 msgid "Open a program (Ctrl+O), export its contour, make its setup sheet"
 msgstr "Deschide un program (Ctrl+O), exportă conturul, fă fișa de reglaj"
 
-msgid "Open…"
-msgstr "Deschide…"
-
 msgid "A program, also opened in Notepad++"
 msgstr "Un program, deschis și în Notepad++"
 
@@ -8806,9 +8827,6 @@ msgstr "Dimensiune Ø {0} · Z {1} {2}"
 
 msgid "Size X {0} · Y {1} · Z {2} {3}"
 msgstr "Mărime X {0} · Y {1} · Z {2} {3}"
-
-msgid "{0} {1:error|errors} · {2} {3:warning|warnings}"
-msgstr "{0} {1:eroare|erori|de erori} · {2} {3:atenționare|atenționări|de atenționări}"
 
 msgid "Lines {0}–{1}"
 msgstr "Liniile {0}–{1}"

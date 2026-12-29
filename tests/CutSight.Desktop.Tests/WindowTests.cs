@@ -12,6 +12,7 @@ using Avalonia.VisualTree;
 using AvaloniaEdit;
 using CutSight.Core.Bridge;
 using CutSight.Core.Editing;
+using CutSight.Core.GCode;
 using CutSight.Core.Geometry;
 using CutSight.Core.Machining;
 using CutSight.Core.Setup;
@@ -360,6 +361,120 @@ public sealed class WindowTests : IDisposable
             Dispatcher.UIThread.RunJobs();
             return view.GetVisualDescendants().OfType<SetupPage>().Single();
         }
+    }
+
+    /// <summary>Four plunges at rapid, 1 to 4 mm deep, as a loop or written out.</summary>
+    private static string Plunges(bool loop) => "(CUTSIGHT CONTROL fanuc)\n(CUTSIGHT STOCK X-10 Y-10 Z-15 X70 Y20 Z0)\n(CUTSIGHT T1 D6 FL20 SO35)\nG21 G90 G17\nT1 M6\nG0 X0 Y5. Z8.\n"
+        + (loop ? "#1=1\nWHILE [#1 LE 4] DO1\nG0 X[#1*12.]\nG0 Z[-#1]\nG0 Z8.\n#1=#1+1\nEND1\n"
+            : string.Concat(Enumerable.Range(1, 4).Select(i => $"G0 X{i * 12}.\nG0 Z-{i}.\nG0 Z8.\n"))) + "M30\n";
+
+    private static List<DiagnosticRow> Rows(ViewerControl view) => [.. view.DiagnosticsList.ItemsSource?.Cast<DiagnosticRow>() ?? []];
+
+    [AvaloniaFact]
+    public async Task Loop_written_out_in_the_editor_has_each_collision_on_its_own_line()
+    {
+        string file = Path.Combine(_folder, "plunges.nc");
+        File.WriteAllText(file, Plunges(loop: true));
+        var (window, view, text) = await Open(file, new() { Temporary = true, Language = "en", ShowStock = true, StockCells = 300 });
+        await Until(() => view.StockRunInUse is not null);
+        Assert.Single(Rows(view), r => r.Severity == DiagnosticSeverity.Error);
+        var before = view.StockRunInUse;
+        Editor(text).Document.Text = Plunges(loop: false);
+        await Until(() => view.StockRunInUse is { } now && now != before);
+        Assert.True(view.StockRunInUse!.ReusedMoves > 0);
+        Assert.Equal(["8", "11", "14", "17"], Rows(view).Where(r => r.Severity == DiagnosticSeverity.Error).Select(r => $"{r.Line + 1}"));
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public async Task Errors_are_counted_and_told_whatever_the_filters_hide()
+    {
+        string file = Path.Combine(_folder, "plunges.nc");
+        File.WriteAllText(file, Plunges(loop: false));
+        var (window, view, _) = await Open(file, new() { Temporary = true, Language = "en", ShowStock = true, StockCells = 300 });
+        await Until(() => view.StockRunInUse is not null);
+        Assert.StartsWith("Messages · 4 errors · 0 warnings · ", view.MessagesHeader.Text);
+        Assert.False(view.HiddenErrors.IsVisible);
+        view.AnalyzeButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        await Until(() => view.MessagesHeader.Text!.StartsWith("Program report · 4 errors · ", StringComparison.Ordinal));
+
+        view.CheckFilter.IsChecked = false;
+        view.CheckFilter.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        Assert.DoesNotContain(Rows(view), r => r.Severity == DiagnosticSeverity.Error);
+        Assert.StartsWith("Program report · 4 errors · ", view.MessagesHeader.Text);
+        Assert.True(view.HiddenErrors.IsVisible);
+        Assert.StartsWith("4 errors hidden", view.HiddenErrors.Content as string);
+
+        view.HiddenErrors.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        Assert.Equal(4, Rows(view).Count(r => r.IsMessage && r.Severity == DiagnosticSeverity.Error));
+        Assert.True(view.CheckFilter.IsChecked == true && !view.HiddenErrors.IsVisible);
+        window.Close();
+    }
+
+    /// <summary>The time can be dragged and the panels are not over each other, in every size of the window and of its texts.</summary>
+    [AvaloniaTheory]
+    [InlineData(1920, 1080, 1)]
+    [InlineData(1366, 768, 1.3)]
+    [InlineData(1280, 720, 1.3)]
+    [InlineData(1024, 640, 1.5)]
+    [InlineData(960, 650, 1.3)]
+    [InlineData(900, 600, 1)]
+    [InlineData(480, 360, 1)]
+    public async Task Time_bar_and_panels_have_room_in_every_window(double width, double height, double scale)
+    {
+        var (window, view, _) = await Open(Sample("turn-shaft-fanuc.nc"), new() { Temporary = true, Language = "ro", InterfaceScale = scale });
+        (window.Width, window.Height) = (width, height);
+        await Settle();
+        Assert.True(view.TimeSlider.Bounds.Width >= 119, $"the time has {view.TimeSlider.Bounds.Width:0}");
+        Assert.True(Right(view.SimBar.GetVisualDescendants().OfType<CheckBox>().Single()) <= window.Bounds.Width + 0.5, "the end of the bar is cut off");
+        Apart();
+
+        // The one that is asked for comes up, also where there is room only for one.
+        bool both = view.OpsPanel.IsVisible && view.InfoPanel.IsVisible;
+        foreach (var (key, panel) in new[] { (Key.O, view.OpsPanel), (Key.I, view.InfoPanel) })
+        {
+            if (panel.IsVisible)
+                await Press(key);
+            Assert.False(panel.IsVisible);
+            await Press(key);
+            Assert.True(panel.IsVisible);
+            Apart();
+        }
+        Assert.Equal(both, view.OpsPanel.IsVisible && view.InfoPanel.IsVisible);
+
+        // Back in a large window both are there again.
+        (window.Width, window.Height) = (1920, 1080);
+        await Settle();
+        Assert.True(view.OpsPanel.IsVisible && view.InfoPanel.IsVisible);
+        Assert.True(view.FollowText.IsVisible && view.ToEndButton.IsVisible && view.SpeedText.IsVisible && view.SpeedSlider is { IsVisible: true, Width: 120 });
+        window.Close();
+
+        double Right(Control c) => c.TranslatePoint(new Point(c.Bounds.Width, 0), window)!.Value.X;
+        void Apart() => Assert.True(!view.OpsPanel.IsVisible || !view.InfoPanel.IsVisible || Right(view.OpsPanel) <= view.InfoPanel.TranslatePoint(default, window)!.Value.X, "the panels are over each other");
+        async Task Press(Key key)
+        {
+            view.ViewHost.Focus();
+            window.KeyPress(key, RawInputModifiers.None, PhysicalKey.None, null);
+            await Settle();
+        }
+        static async Task Settle()
+        {
+            await Task.Delay(50, TestContext.Current.CancellationToken);
+            Dispatcher.UIThread.RunJobs();
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task Window_without_a_program_says_how_to_begin()
+    {
+        var (window, view, text) = await Open(null);
+        await Until(() => view.NextBox.IsVisible);
+        Assert.StartsWith("Open a program", view.NextText.Text);
+        Assert.False(view.OpsPanel.IsVisible || view.PropertiesCard.SetupPanel.IsVisible || view.NextOther.IsVisible);
+        Editor(text).Document.Text = Plunges(loop: false);
+        await Until(() => view.OpsPanel.IsVisible && view.PropertiesCard.SetupPanel.IsVisible);
+        await Until(() => !view.NextText.Text!.StartsWith("Open a program", StringComparison.Ordinal));
+        window.Close();
     }
 
     /// <summary>Every sample opens, runs to its end and closes: mills, lathes, wire.</summary>

@@ -96,13 +96,18 @@ internal sealed class OrbitCamera
     public void Fit(Vector3 min, Vector3 max, float aspect)
     {
         Target = (min + max) * 0.5f;
-        // Project the box onto each screen axis. A high Z retract should not shrink the top view.
+        var (across, up) = SizeOnScreen(min, max);
+        ViewHeight = 1.1f * Math.Max(Math.Max(up, across / Math.Max(aspect, 0.001f)), 2f);
+        Distance = Math.Max(1000f, (max - min).Length * 10f);
+    }
+
+    /// <summary>How wide and how high a box is seen from here. A high Z retract should not shrink the top view.</summary>
+    public (float Width, float Height) SizeOnScreen(Vector3 min, Vector3 max)
+    {
         var size = max - min;
         float Span(Vector3 axis) =>
             MathF.Abs(axis.X) * size.X + MathF.Abs(axis.Y) * size.Y + MathF.Abs(axis.Z) * size.Z;
-        float height = Math.Max(Span(Up), Span(Right) / Math.Max(aspect, 0.001f));
-        ViewHeight = 1.1f * Math.Max(height, 2f);
-        Distance = Math.Max(1000f, size.Length * 10f);
+        return (Span(Right), Span(Up));
     }
 }
 

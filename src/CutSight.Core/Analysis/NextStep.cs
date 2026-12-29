@@ -8,6 +8,9 @@ namespace CutSight.Core.Analysis;
 /// <summary>What there is to do with a program, in the order of the work.</summary>
 public enum StepKind
 {
+    /// <summary>There is no program yet.</summary>
+    Open,
+
     /// <summary>An error to look at.</summary>
     Error,
 
@@ -62,7 +65,7 @@ public sealed record NextStep(StepKind Kind, LocalText Text, int Line = -1, int 
                 : "Show how the part is held, so that the tools are checked against it."));
         }
         if (MachineCheck.Find(toolpath) is null)
-            steps.Add(new(StepKind.Machine, "Choose the machine, so that travel and speeds are checked."));
+            steps.Add(new(StepKind.Machine, toolpath.IsWireEdm ? "Choose the machine, so that the program is checked against its travels." : "Choose the machine, so that travel and speeds are checked."));
         if (!toolpath.IsWireEdm)
         {
             steps.AddRange(tools.Where(t => Needed(t)).Select(t => new NextStep(StepKind.ToolSize,

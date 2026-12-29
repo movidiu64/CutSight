@@ -206,7 +206,7 @@ public partial class ViewerControl
                 foreach (var one in all.Take(MostTold))
                     yield return one;
                 if (all.Count > MostTold)
-                    yield return new Diagnostic(all[MostTold].Line, same.Key, $"{all.Count - MostTold} more {all.Count - MostTold:line|lines} with a contact, the last one is line {all.Max(d => d.Line) + 1}.");
+                    yield return new Diagnostic(all[MostTold].Line, same.Key, $"{all.Count - MostTold} more {all.Count - MostTold:line|lines} with a contact, the last one is line {all.Max(d => d.Line) + 1}.", DiagnosticKind.Check);
             }
         }
 
@@ -227,7 +227,7 @@ public partial class ViewerControl
                     ToolPart.Shank => (LocalText)$"T{p.Tool}: the shank passes only {p.Distance:0.0#} mm from the fixture.",
                     _ => (LocalText)$"T{p.Tool}: the holder passes only {p.Distance:0.0#} mm from the fixture.",
                 };
-            return new Diagnostic(p.Line, DiagnosticSeverity.Warning, p.IfEachAxis ? NearerIfEachAxis(message) : message);
+            return new Diagnostic(p.Line, DiagnosticSeverity.Warning, p.IfEachAxis ? NearerIfEachAxis(message) : message, DiagnosticKind.Check);
         }
 
         Diagnostic Describe(FixtureHit h)
@@ -246,8 +246,8 @@ public partial class ViewerControl
                 ToolPart.Shank => (LocalText)$"T{h.Tool}: the shank runs into the fixture, {h.Depth:0.##} mm deep.",
                 _ => (LocalText)$"T{h.Tool}: the holder runs into the fixture, {h.Depth:0.##} mm deep.",
             };
-            return h.IfEachAxis ? new Diagnostic(h.Line, DiagnosticSeverity.Warning, OnlyIfEachAxis(message))
-                : new Diagnostic(h.Line, h.Assumed ? DiagnosticSeverity.Warning : DiagnosticSeverity.Error, message);
+            return h.IfEachAxis ? new Diagnostic(h.Line, DiagnosticSeverity.Warning, OnlyIfEachAxis(message), DiagnosticKind.Check)
+                : new Diagnostic(h.Line, h.Assumed ? DiagnosticSeverity.Warning : DiagnosticSeverity.Error, message, DiagnosticKind.Check);
         }
     }
 

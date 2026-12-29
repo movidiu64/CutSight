@@ -31,7 +31,7 @@ public partial class PropertiesCard : UserControl
     {
         (_row, _tool) = (null, null);
         SetupList.ItemsSource = setup;
-        SetupPanel.IsVisible = true;
+        SetupPanel.IsVisible = setup.Count > 0; // without a program there is nothing to set up or to click
         OperationPanel.IsVisible = false;
     }
 

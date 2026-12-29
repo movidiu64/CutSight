@@ -46,7 +46,7 @@ internal static class ShankClearance
             int end = operation.LastMove + 1;
             var (saved, state) = run.Saved.LastOrDefault(s => s.Key <= end);
             if (map is null || saved > at)
-                (map, at) = state.State is null ? (new Heightmap(run.Stock, run.Cells), 0) : (run.At(state.State), saved);
+                (map, at) = state is null ? (new Heightmap(run.Stock, run.Cells), 0) : (run.At(state), saved);
             for (; at < end; at++)
             {
                 if ((at & 63) == 0)

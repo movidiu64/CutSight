@@ -209,7 +209,7 @@
             <LayoutTransformControl DockPanel.Dock="Bottom" LayoutTransform="{DynamicResource InterfaceScale}">
                 <Border x:Name="SimBar" Background="{l:Ink #262A33}" Padding="6,4">
                     <DockPanel>
-                        <StackPanel DockPanel.Dock="Left" Orientation="Horizontal">
+                        <StackPanel x:Name="PlayButtons" DockPanel.Dock="Left" Orientation="Horizontal">
                             <StackPanel.Styles>
                                 <Style Selector="Button">
                                     <Setter Property="FontFamily" Value="{StaticResource Icons}" />
@@ -220,16 +220,16 @@
                                     <Setter Property="HorizontalContentAlignment" Value="Center" />
                                 </Style>
                             </StackPanel.Styles>
-                            <Button Content="" ToolTip.Tip="{l:T 'Back to the start (Home)'}" Click="SimStart_Click" />
+                            <Button x:Name="ToStartButton" Content="" ToolTip.Tip="{l:T 'Back to the start (Home)'}" Click="SimStart_Click" />
                             <Button Content="" ToolTip.Tip="{l:T 'Previous move (←)'}" Click="SimStepBack_Click" />
                             <Button x:Name="PlayButton" Content="" ToolTip.Tip="{l:T 'Play / pause (Space)'}" Click="SimPlay_Click" />
                             <Button Content="" ToolTip.Tip="{l:T 'Next move (→)'}" Click="SimStepForward_Click" />
-                            <Button Content="" ToolTip.Tip="{l:T 'To the end (End)'}" Click="SimEnd_Click" />
+                            <Button x:Name="ToEndButton" Content="" ToolTip.Tip="{l:T 'To the end (End)'}" Click="SimEnd_Click" />
                             <Button Content="" ToolTip.Tip="{l:T 'Stop: hide the tool and show the whole path (Esc)'}" Click="SimStop_Click" />
                         </StackPanel>
-                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                        <StackPanel x:Name="PlayChoices" DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
                             <!-- Speed: drag like a volume control; logarithmic, 0.1× to 500× for a mill, 1× to 10000× for a wire (UseSpeedOf). -->
-                            <TextBlock Text="" FontFamily="{StaticResource Icons}" FontSize="14" VerticalAlignment="Center" Margin="10,0,4,0"
+                            <TextBlock x:Name="SpeedIcon" Text="" FontFamily="{StaticResource Icons}" FontSize="14" VerticalAlignment="Center" Margin="10,0,4,0"
                                        Opacity="0.8" ToolTip.Tip="{l:T 'Simulation speed'}" />
                             <Slider x:Name="SpeedSlider" Width="120" VerticalAlignment="Center" Minimum="-1" Maximum="2.69897" SmallChange="0.05"
                                     LargeChange="0.25" ValueChanged="SpeedSlider_ValueChanged" PointerWheelChanged="SpeedSlider_MouseWheel"
@@ -237,12 +237,14 @@
                                     ToolTip.Tip="{l:T 'Simulation speed: drag, or use the mouse wheel. Milling and wire EDM keep each their own. Double-click: real time (1×) for a mill, the speed that fits the program for a wire. Keys: + and −'}" />
                             <TextBlock x:Name="SpeedText" Width="50" Margin="6,0,0,0" VerticalAlignment="Center" FontFamily="{StaticResource Mono}"
                                        Text="10×" />
-                            <CheckBox x:Name="FollowEditor" Content="{l:T 'Follow in editor'}" IsChecked="True" Margin="10,0,0,0"
-                                      VerticalAlignment="Center" ToolTip.Tip="{l:T 'Move the Notepad++ caret along with the tool'}" Click="Follow_Changed" />
+                            <CheckBox x:Name="FollowEditor" IsChecked="True" Margin="10,0,0,0" MinWidth="0" AutomationProperties.Name="{l:T 'Follow in editor'}"
+                                      VerticalAlignment="Center" ToolTip.Tip="{l:T 'Move the Notepad++ caret along with the tool'}" Click="Follow_Changed">
+                                <TextBlock x:Name="FollowText" Text="{l:T 'Follow in editor'}" />
+                            </CheckBox>
                         </StackPanel>
                         <TextBlock x:Name="SimClock" DockPanel.Dock="Right" Margin="10,0,4,0" VerticalAlignment="Center"
                                    FontFamily="{StaticResource Mono}" Text="00:00 / 00:00" />
-                        <!-- No least width: on a narrow view the bar gets shorter, its end is not cut off. -->
+                        <!-- No least width here: on a narrow view the things beside the bar make room for it (FitPlayBar). -->
                         <Grid Margin="6,0" ClipToBounds="True" Background="Transparent">
                             <!-- The bar itself: the operations, each in the colour of its tool, as long as it takes. -->
                             <local:OperationStrip x:Name="TimeStrip" Height="10" VerticalAlignment="Center" IsHitTestVisible="False" />
@@ -728,6 +730,9 @@
                                                       Margin="0,0,8,0" />
                                             <CheckBox x:Name="CheckFilter" IsChecked="True" Content="{l:T '⚑ Checks'}" Click="Filter_Click" />
                                         </WrapPanel>
+                                        <Button x:Name="HiddenErrors" Click="HiddenErrors_Click" IsVisible="False" FontSize="12" Padding="8,3" Margin="0,2,0,0"
+                                                HorizontalAlignment="Left" Background="{DynamicResource ErrorFill}" BorderBrush="{DynamicResource ErrorEdge}"
+                                                BorderThickness="1" />
                                     </StackPanel>
                                     <!-- Not synchronized: a list with a view of its own would choose its first message by itself, and choosing one
                                          moves the caret in Notepad++. -->
