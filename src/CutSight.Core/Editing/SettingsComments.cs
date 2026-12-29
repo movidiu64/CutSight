@@ -240,7 +240,7 @@ public static class SettingsComments
 
     private static string N(double mm, bool inch) => (inch ? mm / 25.4 : mm).ToString(inch ? "0.####" : "0.###", CultureInfo.InvariantCulture);
 
-    /// <summary>A block or a round bar as STOCK or CLAMP; null for a stock from an STL, which has no place in a comment.</summary>
+    /// <summary>A block or a round bar as STOCK or CLAMP; null for any other shape, which has no place in a comment.</summary>
     private static string? Piece(string key, StockBox piece, bool inch, bool onAxis = false) => piece.Shape switch
     {
         StockShape.Box => $"{key} X{N(piece.Min.X, inch)} Y{N(piece.Min.Y, inch)} Z{N(piece.Min.Z, inch)} X{N(piece.Max.X, inch)} Y{N(piece.Max.Y, inch)} Z{N(piece.Max.Z, inch)}",
@@ -250,7 +250,29 @@ public static class SettingsComments
     };
 
     /// <param name="onAxis">A bar along X stays round the axis of the rotary table: its middle is not written.</param>
-    public static SettingText? For(StockBox stock, bool inch, bool onAxis = false) => Piece(Stock, stock, inch, onAxis) is { } text ? new(Stock, text) : null;
+    public static SettingText? For(StockBox stock, bool inch, bool onAxis = false) => stock.Part?.Place is { } place ? For(place, inch)
+        : Piece(Stock, stock, inch, onAxis) is { } text ? new(Stock, text) : null;
+
+    /// <summary>The stock is what another program leaves; null when a comment cannot carry the name of its file.</summary>
+    public static SettingText? For(PartPlace place, bool inch) => place.Write(inch) is { } text ? new(Stock, $"{Stock} {text}") : null;
+
+    /// <summary>Whether a line has the comment that names the program before.</summary>
+    internal static bool NamesPart(string line) => ProgramSettings.Comment.Match(line) is { Success: true } comment && PartOf(comment) is not null;
+
+    private static string? PartOf(Match comment) =>
+        ProgramSettings.Entry.Match(comment.Groups["text"].Value.Trim()) is { Success: true } entry && entry.Groups["key"].Value.Equals(Stock, StringComparison.OrdinalIgnoreCase)
+            && PartPlace.Speaks(entry.Groups["rest"].Value) ? entry.Groups["rest"].Value.Trim() : null;
+
+    /// <summary>The line with another place of the part in its comment; as it is when that cannot be read.</summary>
+    /// <param name="to">The units it is written in afterwards.</param>
+    internal static string WithPart(string line, bool inch, bool to, Func<PartPlace, PartPlace> change) => ProgramSettings.Comment.Replace(line, m =>
+    {
+        if (PartOf(m) is not { } rest || PartPlace.Read(rest, inch ? 25.4 : 1) is not { } place || For(change(place), to) is not { } now)
+            return m.Value;
+        var text = m.Groups["text"];
+        string old = text.Value;
+        return m.Value[..(text.Index - m.Index)] + now.Text + old[old.TrimEnd().Length..] + m.Value[(text.Index - m.Index + text.Length)..];
+    });
 
     public static IReadOnlyList<SettingText> For(SimpleFixture fixture, bool inch)
     {
@@ -510,7 +532,7 @@ public static class SettingsComments
         {
             settings.Machine is { } machine ? ForMachine(machine) : null,
             settings.Control is { } control ? ForControl(control) : null,
-            settings.Stock is { } stock ? For(stock, inch, settings.StockOnAxis) : null,
+            settings.StockFrom is { } place ? For(place, inch) : settings.Stock is { } stock ? For(stock, inch, settings.StockOnAxis) : null,
             ForWire(settings.WireDiameter, settings.WireGap, settings.PartHeight, settings.WireFeed, inch),
             For(settings.WireMachine, inch),
             For(settings.WireRates, inch),

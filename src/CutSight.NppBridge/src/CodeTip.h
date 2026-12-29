@@ -58,6 +58,7 @@ inline const char* SettingTip(std::string_view line, size_t position) {
                 return "CUTSIGHT - A setting for the viewer: STOCK, FIXTURE, VISE, CLAMP, CHUCK, CHUCK2, TAILSTOCK, SPINDLE, POLAR, ROTARY, AXES, T1, G54, WIRE, GUIDES, RATE, MACHINE, CONTROL or TEMPLATE";
             auto rest = text.substr(at, close - at);
             auto starts = [&](std::string_view word) { return rest.substr(0, word.size()) == word; };
+            if (starts("STOCK FROM")) return "STOCK FROM - What the program before leaves: its file, UP the side that is up now (TOP, BOTTOM, FRONT, BACK, LEFT, RIGHT), TURN 90 when it is turned on the table, ZERO the corner or middle where the zero is, X Y Z from there: STOCK FROM OP1 UP BACK ZERO LEFT FRONT";
             if (starts("STOCK")) return "STOCK - Two corners: X0 Y0 Z-20 X100 Y80 Z0. A round bar: D60 L40 (top at Z0) or D60 Z-40 Z0, lying along X: D50 X-120 X0. On a lathe B is a hole: D50 B20 Z-80 Z1";
             if (starts("FIXTURE")) return "FIXTURE - FIXTURE NONE: nothing holds the part, also when the CAM folder or the viewer has fixtures";
             if (starts("VISE")) return "VISE - A vise that holds the stock: the axis it presses along, X or Y, Z top of the jaws, W width and T thickness of a jaw, C the position of their middle (not a distance): VISE Y Z-12 W150 T40";

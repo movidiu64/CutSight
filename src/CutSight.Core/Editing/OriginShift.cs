@@ -56,6 +56,12 @@ public static class OriginShift
             {
                 if (ProgramEdit.NamesTemplate(after[i]))
                     notes.Add(new EditNote(i, ProgramEdit.TemplateStays));
+                if (SettingsComments.NamesPart(after[i]))
+                {
+                    // It says where the zero is on the part, and that goes the other way.
+                    after[i] = SettingsComments.WithPart(after[i], path.InchUnits, path.InchUnits, p => p with { Shift = p.Shift - shift * (path.InchUnits ? 25.4 : 1) });
+                    continue;
+                }
                 after[i] = StockComment.Replace(after[i], m => KlartextWord.Replace(m.Value, w => Shifted(w, shift, path.Dialect)));
                 // C is the middle of the jaws along the side of the stock.
                 after[i] = ViseComment.Replace(after[i], m => ViseWord.Replace(m.Value, w => Shifted(w,

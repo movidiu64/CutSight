@@ -1,3 +1,4 @@
+using CutSight.Core.Editing;
 using CutSight.Core.GCode;
 using CutSight.Core.Geometry;
 using CutSight.Core.Machining;
@@ -42,6 +43,9 @@ public class EarlierPartTests
         }
         return null;
     }
+
+    /// <summary>Whatever its name is, for the tests that read all the examples.</summary>
+    internal static EarlierProgram Block(string _) => Source("OP1", ("OP1", Step))!;
 
     private static InterpreterOptions Options(params (string Name, string Text)[] programs) => new() { PartSource = name => Source(name, programs) };
 
@@ -303,5 +307,62 @@ public class EarlierPartTests
     {
         var lathe = Interpreter.Run("(CUTSIGHT STOCK FROM OP1)\nG21\nG0 X50 Z2\nG1 Z-10 F0.2", Options(("OP1", Step)) with { Dialect = Dialect.FanucLathe });
         Assert.Contains(lathe.Diagnostics, d => d.Severity == DiagnosticSeverity.Error && d.Message.Contains("only a milling program"));
+    }
+}
+
+/// <summary>The comment that names the program before, in the tools that change a program.</summary>
+public class EarlierPartCommentTests
+{
+    private const string Program = "O9\n(CUTSIGHT STOCK FROM PLATE X20 UP BACK ZERO LEFT FRONT X5)\n(CUTSIGHT T2 D6)\nG21 G90 G17\nT2 M6\nG0 X10 Y10\nZ5\nG1 Z-3 F200\nG0 Z50\nM30";
+
+    private static string Line(ProgramEdit edit)
+    {
+        Assert.Null(edit.Refusal);
+        return edit.Apply().Split('\n')[1];
+    }
+
+    [Fact]
+    public void It_is_written_from_the_stock_and_read_back()
+    {
+        var program = new EarlierProgram("OP1.nc", Interpreter.Run("(CUTSIGHT STOCK X0 Y0 Z-20 X60 Y40 Z0)\nG21\nT1 M6"), new StockBox(new(0, 0, -20), new(60, 40, 0)), false);
+        var stock = program.Placed(new PartPlace("OP1", PartFace.Left, 180, new(1, 0, -1), new(0, 0, 2)))!;
+        Assert.Equal("STOCK FROM OP1 UP LEFT TURN 180 ZERO RIGHT BOTTOM Z2", SettingsComments.For(stock, inch: false)!.Value.Text);
+        Assert.Null(SettingsComments.For(new PartPlace("OP (1)"), false));
+    }
+
+    [Fact]
+    public void A_shift_of_the_program_moves_the_zero_on_the_part()
+    {
+        string line = Line(OriginShift.Run(Program.Replace("PLATE X20", "\"PLATE X20\""), new Vec3(10, 0, -2)));
+        Assert.Equal("(CUTSIGHT STOCK FROM \"PLATE X20\" UP BACK ZERO LEFT FRONT X-5 Z2)", line);
+        // The part and the path stay as they were to each other.
+        var left = new Bounds3(new(0, 0, -20), new(60, 40, 0));
+        var before = PartPlace.Read("FROM \"PLATE X20\" UP BACK ZERO LEFT FRONT X5", 1)!.From(left);
+        Assert.Equal(before.T + new Vec3(10, 0, -2), PartPlace.Read(line["(CUTSIGHT STOCK ".Length..^1], 1)!.From(left).T);
+    }
+
+    [Fact]
+    public void Other_units_change_its_shift_and_not_its_name() =>
+        Assert.Equal("(CUTSIGHT STOCK FROM \"PLATE X20\" UP BACK ZERO LEFT FRONT X0.1969)", Line(UnitForm.ToInch(Program.Replace("PLATE X20", "\"PLATE X20\""))));
+
+    [Fact]
+    public void Mirrored_or_turned_it_stays_and_that_is_said()
+    {
+        string program = Program.Replace("PLATE X20", "PLATE");
+        foreach (var edit in new[] { PathTransform.Mirror(program, true), PathTransform.Rotate(program, 90) })
+        {
+            Assert.Equal(program.Split('\n')[1], Line(edit));
+            Assert.Contains(edit.Notes, n => n.Line == 1 && n.Text.English.Contains("part of the program before"));
+        }
+    }
+
+    [Fact]
+    public void It_is_explained_and_completed_only_for_mills()
+    {
+        var help = CutSight.Core.Help.HelpBook.In(CutSight.Core.Languages.Language.English);
+        Assert.Contains(help.For(ToolUse.Milling), c => c.Examples[0].StartsWith("STOCK FROM"));
+        Assert.DoesNotContain(help.For(ToolUse.Turning).Concat(help.For(ToolUse.Wire)), c => c.Examples[0].StartsWith("STOCK FROM"));
+        Assert.StartsWith("What another program leaves", CodeCompletion.SettingAt("(CUTSIGHT STOCK FROM OP7 UP LEFT)", 12, help)!.Text);
+        Assert.StartsWith("A block", CodeCompletion.SettingAt("(CUTSIGHT STOCK X0 Y0 Z-5 X10 Y10 Z0)", 12, help)!.Text);
     }
 }

@@ -67,7 +67,7 @@ public class HelpBookTests
             Assert.Null(edit.Refusal);
             string text = edit.Apply();
             Assert.Contains(SettingsComments.Comment(setting.Text, dialect), text);
-            var path = Interpreter.Run(text, new InterpreterOptions { Machines = MachineTemplates.All, Dialect = dialect, TemplateSource = _ => ("G21\n(CUTSIGHT CONTROL haas)\n", "Vise 150") });
+            var path = Interpreter.Run(text, new InterpreterOptions { Machines = MachineTemplates.All, Dialect = dialect, TemplateSource = _ => ("G21\n(CUTSIGHT CONTROL haas)\n", "Vise 150"), PartSource = EarlierPartTests.Block });
             Assert.Contains(path.Diagnostics, d => d.Line == 2 && d.Text.English.Contains("From the CUTSIGHT comment"));
             Assert.DoesNotContain(path.Diagnostics, d => d.Line == 2 && d.Severity != DiagnosticSeverity.Info);
         });
