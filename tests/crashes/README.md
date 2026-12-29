@@ -33,6 +33,8 @@ The test also asks that the list of checks has a warning or an error exactly whe
 A new program has invented geometry, short, with round numbers. Work out by hand what each mistake runs into before you run the
 test: what CutSight says is no proof here. Put in the safe twin that is only just clear, too.
 
+Not told, because no cell of the stock has it: a wall or a sliver thinner than a cell (an eighth of the thinnest tool, or more on a large part).
+
     dotnet test tests/CutSight.Core.Tests --filter CrashTests
 
 Crashes made at random are in `RandomCrashTests` (mills), `RandomTurnCollisionTests` (lathes) and `RandomSameCrashTests`: see

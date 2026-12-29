@@ -73,7 +73,7 @@ public partial class ViewerControl
             return new Diagnostic(c.Line, DiagnosticSeverity.Warning, OnlyIfXAndZ(message), DiagnosticKind.Check);
         if (c.Assumed)
             return new Diagnostic(c.Line, DiagnosticSeverity.Warning, $"T{c.Tool}: what holds the insert would run into the part, {c.Depth:0.##} mm deep, as it is drawn. Its size is not given: write it in the comment of the tool (SH25, or the code of the holder).", DiagnosticKind.Check);
-        return new Diagnostic(c.Line, c.Kind == CollisionKind.Holder && IsAssumed(tool, ToolPart.Holder) ? DiagnosticSeverity.Warning : DiagnosticSeverity.Error, message, DiagnosticKind.Check);
+        return new Diagnostic(c.Line, c.SeverityIn(_toolpath), message, DiagnosticKind.Check);
     }
 
     private static Diagnostic DescribeInChuck(FixtureHit h)

@@ -9,7 +9,10 @@ namespace CutSight.Core.Machining;
 /// <param name="Holder">How far material stood above the holder's lower face, inside its radius (0 = clear).</param>
 public readonly record struct CutResult(double Deepest, double Shank, double Holder)
 {
-    public CutResult Max(CutResult o) => new(Math.Max(Deepest, o.Deepest), Math.Max(Shank, o.Shank), Math.Max(Holder, o.Holder));
+    /// <summary>A rapid took something away, if only at the very edge of the tool, where it does not count as <see cref="Deepest"/>.</summary>
+    internal bool Grazes { get; init; }
+
+    public CutResult Max(CutResult o) => new(Math.Max(Deepest, o.Deepest), Math.Max(Shank, o.Shank), Math.Max(Holder, o.Holder)) { Grazes = Grazes || o.Grazes };
 }
 
 /// <summary>A point where a ray meets the stock, with the cell it is in.</summary>
@@ -690,7 +693,7 @@ public sealed partial class Heightmap
             // rapid that only grazes a finished wall (rounding in the program) is not a collision.
             var probe = CutPath(move, tool.Thinner(RapidSideTolerance), operation, from, fraction);
             var full = CutPath(move, tool, operation, from, fraction);
-            return new CutResult(probe.Deepest, Math.Max(probe.Shank, full.Shank), Math.Max(probe.Holder, full.Holder));
+            return new CutResult(probe.Deepest, Math.Max(probe.Shank, full.Shank), Math.Max(probe.Holder, full.Holder)) { Grazes = full.Deepest >= MaterialSimulation.CollisionTolerance };
         }
         return CutPath(move, tool, operation, from, fraction);
     }

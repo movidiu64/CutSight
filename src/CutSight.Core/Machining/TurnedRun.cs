@@ -178,7 +178,7 @@ public sealed class TurnedSimulation
 
         void Report(int index, Move move, CollisionKind kind, double depth, bool ifEachAxis = false, bool assumed = false)
         {
-            int same = collisions.FindIndex(c => c.Line == move.Line && c.Kind == kind && c.IfEachAxis == ifEachAxis && c.Assumed == assumed);
+            int same = collisions.FindIndex(c => c.Line == move.Line && c.Tool == move.Tool && c.Kind == kind && c.IfEachAxis == ifEachAxis && c.Assumed == assumed);
             if (same < 0)
                 collisions.Add(new Collision(index, move.Line, kind, depth, move.Tool, ifEachAxis, assumed));
             else if (depth > collisions[same].Depth)
