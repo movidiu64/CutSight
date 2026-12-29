@@ -51,6 +51,11 @@ internal sealed record FixtureOfFile
     public bool IsEmpty => Vise is null && Chuck is null && Clamps is not { Count: > 0 } && string.IsNullOrEmpty(Stl);
 }
 
+/// <summary>The model that a program was compared with last.</summary>
+/// <param name="Model">Its file.</param>
+/// <param name="Place">Where it lies, in the words of a STOCK FROM comment; null when it has the zero of the program.</param>
+internal sealed record ModelOfFile(string Model, string? Place);
+
 /// <summary>View options kept between runs, in %APPDATA%\CutSight\viewer.json.</summary>
 internal sealed class ViewerSettings
 {
@@ -192,6 +197,9 @@ internal sealed class ViewerSettings
     /// kept to put it back when the program is written anew by CAM.
     /// </summary>
     public Dictionary<string, string>? PartLineByFile { get; set; }
+
+    /// <summary>The model each program (its full path, upper case) was compared with last, and where it lies in it.</summary>
+    public Dictionary<string, ModelOfFile>? ModelByFile { get; set; }
 
     /// <summary>The fixture of a milling program (its full path, upper case) that is not written in it. It holds one part, so no other program has it.</summary>
     public Dictionary<string, FixtureOfFile>? FixtureByFile { get; set; }

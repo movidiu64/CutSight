@@ -26,7 +26,7 @@ Cât simularea stă undeva în program, semifabricatul se măsoară cum este în
 
 **Compară** colorează piesa terminată față de:
 
-- **o piesă (STEP sau STL)**, în coordonatele programului: în toleranță, tăiat prea mult sau material rămas, cu toleranța aleasă de tine;
+- **o piesă (STEP sau STL)**, și una cu [altă origine](#un-model-cu-altă-origine): în toleranță, tăiat prea mult sau material rămas, cu toleranța aleasă de tine;
 - **alt program**, dintr-un fișier sau din filele pe care le-ai avut deschise: la fel, tăiat mai adânc aici sau rămas mai sus aici.
 
 Fiecare program își păstrează comparația lui: pe alt tab este oprită, iar când te întorci apare din nou.
@@ -41,13 +41,27 @@ Primești și locul celei mai mari diferențe. O piesă frezată se compară de 
 
 ### Modele din CAD
 
-Dă fișierul STEP (`.step`, `.stp`) așa cum iese din CAD, sau un STL în milimetri. Modelul trebuie să stea acolo unde îl taie programul: zero al lui este zero al programului, cu Z în sus.
+Dă fișierul STEP (`.step`, `.stp`) așa cum iese din CAD, sau un STL în milimetri.
 
 Cele mai multe fișiere STEP durează o clipă. Un ansamblu mare poate dura un minut sau mai mult, iar **Oprește** îl întrerupe: atunci exportă doar piesa. Un fișier care nu s-a schimbat apare imediat data viitoare. Dacă ceva din fișier nu s-a putut citi, pagina spune câte corpuri sau fețe lipsesc, ca un gol din model să nu pară o greșeală a programului.
 
 Fișierele STEP sunt citite cu [solidcore](https://github.com/tangency-labs/solidcraft), nucleul 3D open source al lui SolidCraft. Nimic din model nu pleacă din calculatorul tău.
 
 Ca să încerci, deschide `guide-plate.nc` din [exemple](https://github.com/movidiu64/CutSight/tree/main/samples) și compară-l cu `guide-plate.step` de lângă el.
+
+### Un model cu altă origine
+
+Un model este desenat des de la alt zero decât cel al programului sau stă pe altă față. CutSight îți spune când modelul nu stă unde taie programul. Apasă **Așază-l…** (sau **Schimbă…**) la **Zero modelului**:
+
+- **Găsește locul** încearcă fiecare față și fiecare rotire de 90° și pune modelul unde se potrivește cel mai bine pe ce taie programul. Când se potrivește la fel de bine în două feluri, ca la o piesă simetrică, pagina îți spune: verifică tu care este cel bun.
+- **După puncte** îl așezi tu: fața de sus, rotirea pe masă, apoi punctul modelului unde este zero al programului. Apasă pe ele în pagină sau pe modelul din vedere. Cu **Mutat față de punct**, zero stă lângă el: X-5 când este pe un semifabricat cu 5 mm mai mare acolo.
+- **Ca în fișier**: modelul are deja zero al programului.
+
+Uită-te la numere după ce CutSight a găsit locul. Ele spun unde este zero pe model, iar un zero greșit în program se vede doar acolo: culorile ies iar bine, fiindcă modelul s-a mutat odată cu el.
+
+Locul se păstrează pentru program. La o [piesă în mai multe prinderi](../simulation/#o-piesă-în-mai-multe-prinderi) îl alegi doar în primul program. În celelalte, modelul este în meniul **Compară**, deja rotit și mutat odată cu piesa.
+
+La strung alegi fața modelului care este la capătul liber și unde este Z0; acolo nu există căutare.
 
 ## Fișa de reglaj
 

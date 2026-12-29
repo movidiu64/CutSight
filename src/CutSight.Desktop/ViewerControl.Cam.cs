@@ -73,7 +73,7 @@ public partial class ViewerControl
     private void TakePartOfCam(bool newFile)
     {
         var part = Cam?.Part;
-        bool had = _camPart is not null && ReferenceEquals(_part, _camPart);
+        bool had = _camPart is not null && ReferenceEquals(_model, _camPart);
         if (ReferenceEquals(part, _camPart) && (had || !newFile))
             return;
         _camPart = part;
@@ -87,6 +87,8 @@ public partial class ViewerControl
         {
             // The folder is gone, and its part with it.
             (_part, _partTop, _turnedReference) = (null, null, null);
+            (_model, _modelFile, _modelPlace) = (null, null, null);
+            StopPlacing();
             CompareButton.IsChecked = false;
             if (_side == SidePageKind.Compare)
                 CloseSide();

@@ -103,11 +103,11 @@ Exemplele `turn-two-spindles-haas.nc` și `turn-two-spindles-fanuc.nc` arată fi
 
 ## Compararea
 
-**Compară** colorează piesa strunjită față de un model (STEP sau STL) sau față de piesa altui program: verde este la fel, roșu este tăiat prea adânc, albastru a rămas. Modelul are axa pe Z și zero acolo unde îl are programul. Diferența se măsoară perpendicular pe suprafață, și în canale și alezaje, iar cea mai mare vine cu Ø și Z.
+**Compară** colorează piesa strunjită față de un model (STEP sau STL) sau față de piesa altui program: verde este la fel, roșu este tăiat prea adânc, albastru a rămas. Un model cu axa pe Z și zero acolo unde îl are programul se potrivește imediat; altul se [așază la locul lui](../measure/#un-model-cu-altă-origine) după fața de la capătul liber și după Z0. Diferența se măsoară perpendicular pe suprafață, și în canale și alezaje, iar cea mai mare vine cu Ø și Z.
 
 Filetele rămân gri, fiindcă un model are de obicei un cilindru simplu acolo, la fel și bara din spatele piesei. Unde piesa are fețe plane, canale de pană sau găuri transversale, contează cercul ei cel mai mare, cât timp programul doar strunjește: ce lasă strungul pentru frezare.
 
-Cu **scule antrenate** în program, fiecare loc al piesei se compară acolo unde este: găuri, fețe plane, canale și forme pe față, cu adâncimea și poziția lor. Cea mai mare diferență are atunci și unghiul C. Contează și unghiul modelului: C0 din program este axa lui X, C90 axa lui Y. Un model așezat la alt unghi arată găurile și fețele plane ca greșite; rotește-l întâi în programul CAD.
+Cu **scule antrenate** în program, fiecare loc al piesei se compară acolo unde este: găuri, fețe plane, canale și forme pe față, cu adâncimea și poziția lor. Cea mai mare diferență are atunci și unghiul C. Contează și unghiul modelului: C0 din program este axa lui X, C90 axa lui Y. Un model așezat la alt unghi arată găurile și fețele plane ca greșite; rotește-l în pași de 90° la **Zero modelului**, iar la alt unghi întâi în programul CAD.
 
 ## Încă nu
 

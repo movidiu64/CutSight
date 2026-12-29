@@ -27,6 +27,9 @@ public sealed class StlMesh
     /// <summary>A number for each triangle, the same for all those of one body (a clamp, a jaw).</summary>
     public IReadOnlyList<int> Pieces => _pieces.Value;
 
+    /// <summary>The same model somewhere else, turned and shifted.</summary>
+    public StlMesh Moved(Affine3 to) => new([.. Triangles.Select(t => (to.Apply(t.A), to.Apply(t.B), to.Apply(t.C)))], _pieces.IsValueCreated ? _pieces.Value : null);
+
     private int[] FindPieces()
     {
         // Triangles with a corner in common belong together.

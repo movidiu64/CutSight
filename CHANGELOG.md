@@ -5,6 +5,13 @@ a new major version may need changes on your side, minor versions add features, 
 
 ## [Unreleased]
 
+### Added
+- **Compare with a model that has another zero than the program.** The page of **Compare** has **Zero of the model**: choose the side that is up and the point of the model where the zero is, on the page or by a click on the model in the view, as for a part from the clamping before. Until now such a model gave nearly everything out of tolerance, and had to be moved in CAD.
+  - **Find the place** does it by itself for milling: it tries every side and every turn of 90°, and takes the place where the model fits best on what the program cuts. When two places fit equally well, it says so. The numbers of the place stay on the page: a zero that is wrong in the program shows there.
+  - The place is kept for the program. **In a part with several clampings it goes along**: put the model in its place once, in the first program, and choose it in the menu of **Compare** in the others.
+  - When a model does not lie where the program cuts, the page says so.
+  - On a lathe, choose the side of the model that is at the free end, and where Z0 is.
+
 ## [0.11.0] - 2026-12-29
 
 ### Added

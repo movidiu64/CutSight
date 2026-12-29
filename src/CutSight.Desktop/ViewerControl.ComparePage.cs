@@ -36,6 +36,14 @@ public partial class ViewerControl
         _compare.ToleranceChanged += UpdateStockView; // coloured again
         _compare.AnotherWanted += () => OpenCompareMenu(_compare);
         _compare.PlaceChosen += ShowPlace;
+        _compare.ModelPlaced += place => PlaceModel(place);
+        _compare.FitWanted += () => FitModel();
+        _compare.PlacingChanged += () =>
+        {
+            ShowModelPlace();
+            UpdateViewCursor();
+            View.Draw();
+        };
         _compare.LineChosen += line =>
         {
             if (_parseCancel is null)
@@ -47,6 +55,7 @@ public partial class ViewerControl
     private void FollowPlaces()
     {
         _compare.Use(_toolpath.InchUnits);
+        ShowModelPlace();
         if (!_placesTimer.IsEnabled)
             _placesTimer.Start();
     }

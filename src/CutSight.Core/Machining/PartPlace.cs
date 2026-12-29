@@ -79,6 +79,9 @@ public sealed record PartPlace(string File, PartFace? Up = null, int Turn = 0, Z
         return place with { Shift = new Vec3(shift[0], shift[1], shift[2]) };
     }
 
+    /// <summary>Reads what <see cref="Write"/> has written in mm; null when it cannot be read.</summary>
+    public static PartPlace? Read(string text) => Read(text, 1);
+
     /// <summary>What stands after STOCK; null when a comment cannot carry the name of the file.</summary>
     public string? Write(bool inch)
     {
@@ -142,9 +145,32 @@ public sealed record PartPlace(string File, PartFace? Up = null, int Turn = 0, Z
         }
     }
 
+    /// <summary>All ways a part can lie on one of its sides, turned by quarters.</summary>
+    internal static IEnumerable<PartPlace> Ways => Enum.GetValues<PartFace>().SelectMany(up => new[] { 0, 90, 180, 270 }.Select(turn => new PartPlace("", up, turn)));
+
+    /// <summary>
+    /// The place that puts a part where this map puts it: a map made of quarter turns and a shift. The zero is counted from the given point, or
+    /// from the one that is nearest to it.
+    /// </summary>
+    /// <param name="part">The box round the part, before it is moved.</param>
+    internal static PartPlace Of(Affine3 to, Bounds3 part, ZeroPoint? from = null)
+    {
+        var way = Ways.MinBy(w => Off(w.Rotation, to))!;
+        var turn = way.Rotation;
+        var box = Bounds3.Empty.Include(turn.Apply(part.Min)).Include(turn.Apply(part.Max));
+        var zero = to.T * -1; // on the turned part
+        var point = from ?? Points.MinBy(p => (p.On(box) - zero).Length);
+        var shift = zero - point.On(box);
+        return way with { Zero = point, Shift = new Vec3(Clean(shift.X), Clean(shift.Y), Clean(shift.Z)) };
+
+        static double Off(Affine3 a, Affine3 b) => Math.Abs(a.M00 - b.M00) + Math.Abs(a.M01 - b.M01) + Math.Abs(a.M02 - b.M02) + Math.Abs(a.M10 - b.M10) + Math.Abs(a.M11 - b.M11)
+            + Math.Abs(a.M12 - b.M12) + Math.Abs(a.M20 - b.M20) + Math.Abs(a.M21 - b.M21) + Math.Abs(a.M22 - b.M22);
+        static double Clean(double v) => Math.Round(v, 4) + 0.0; // a model is in single precision
+    }
+
     /// <summary>From the coordinates of the program before to those of this one.</summary>
     /// <param name="left">The box round what that program has left, in its coordinates.</param>
-    internal Affine3 From(Bounds3 left)
+    public Affine3 From(Bounds3 left)
     {
         if (IsSame)
             return Affine3.Identity with { T = Shift * -1 };
