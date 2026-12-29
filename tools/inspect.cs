@@ -213,8 +213,8 @@ IEnumerable<Diagnostic> Cut(StockBox piece)
     var hits = turned?.Collisions ?? [.. milled!.Collisions, .. milled.RapidCollisions];
     foreach (var hit in hits)
     {
-        yield return new Diagnostic(hit.Line, hit.Kind == CollisionKind.Rapid && !hit.IfEachAxis ? DiagnosticSeverity.Error : DiagnosticSeverity.Warning,
-            StockDoubt.After(path, hit, $"T{hit.Tool}: {hit.Kind} {hit.Depth:0.##} mm in the stock{(hit.IfEachAxis ? ", if each axis rapids at its own speed" : "")}."), DiagnosticKind.Check);
+        yield return new Diagnostic(hit.Line, hit.SeverityIn(path),
+            StockDoubt.After(path, hit, $"T{hit.Tool}: {hit.Kind} {hit.Depth:0.##} mm in the stock{(hit.IfEachAxis ? ", if each axis rapids at its own speed" : "")}{(!hit.IfEachAxis && hit.SeverityIn(path) == DiagnosticSeverity.Warning ? ", with a size that is assumed" : "")}."), DiagnosticKind.Check);
     }
     foreach (var found in turned is not null ? TurningCheck.Find(turned) : CutCheck.Find(milled!, StockBox.FromProgram(path) is null))
         yield return found;

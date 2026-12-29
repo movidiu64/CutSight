@@ -1,3 +1,4 @@
+using CutSight.Core.GCode;
 using CutSight.Core.Toolpaths;
 
 namespace CutSight.Core.Machining;
@@ -19,13 +20,31 @@ public enum CollisionKind
 }
 
 /// <summary>A move that ran into material.</summary>
-/// <param name="MoveIndex">First such move on the line (index in <see cref="Toolpath.Moves"/>).</param>
+/// <param name="MoveIndex">First such move of the tool on the line (index in <see cref="Toolpath.Moves"/>).</param>
 /// <param name="Line">Program line.</param>
-/// <param name="Depth">How deep into the material, mm (the most on that line).</param>
+/// <param name="Depth">How deep into the material, mm (the most of that tool on that line).</param>
 /// <param name="Tool">Tool number.</param>
 /// <param name="IfEachAxis">Not on the straight line, only if the axes of the machine run each at its own rapid speed (<see cref="RapidShape.NotKnown"/>).</param>
 /// <param name="Assumed">With a size that is not given, only a common one: a shank on a lathe (<see cref="TurnedStock.AssumedPartsOf"/>), the nose of the spindle on a mill.</param>
-public readonly record struct Collision(int MoveIndex, int Line, CollisionKind Kind, double Depth, int Tool, bool IfEachAxis = false, bool Assumed = false);
+public readonly record struct Collision(int MoveIndex, int Line, CollisionKind Kind, double Depth, int Tool, bool IfEachAxis = false, bool Assumed = false)
+{
+    /// <summary>
+    /// An error when it is sure. With a length that is only assumed (no FL or SO for the tool) or a rapid that may go another way it is a warning:
+    /// the real tool may well be longer. The viewer and <c>tools/inspect.cs</c> both go by this.
+    /// </summary>
+    public DiagnosticSeverity SeverityIn(Toolpath toolpath)
+    {
+        var tool = toolpath.Tools.GetValueOrDefault(Tool);
+        bool guessed = Kind switch
+        {
+            CollisionKind.Holder => ToolDefinition.IsAssumed(tool, ToolPart.Holder),
+            CollisionKind.Shank => !toolpath.IsTurning && ToolDefinition.IsAssumed(tool, ToolPart.Shank), // on a lathe it says so itself
+            CollisionKind.Spindle => true,
+            _ => false,
+        };
+        return IfEachAxis || Assumed || guessed ? DiagnosticSeverity.Warning : DiagnosticSeverity.Error;
+    }
+}
 
 /// <summary>One move that ran into material, before the ones of a line are put together to a <see cref="Collision"/>.</summary>
 internal readonly record struct MoveHit(int Move, CollisionKind Kind, double Depth, bool IfEachAxis, bool Assumed);
@@ -40,6 +59,9 @@ public sealed class MaterialSimulation
     public const double CollisionTolerance = 0.02;
 
     private const int Checkpoints = 32;
+
+    /// <summary>After so many hits, how deep a rapid goes is only taken from the grid: a program that runs through the material all along would take long.</summary>
+    private const int MostMeasured = 300;
 
     private readonly Toolpath _toolpath;
     private readonly byte[] _operation;
@@ -225,6 +247,7 @@ public sealed class MaterialSimulation
 
         // Spread over the program; fewer if they do not fit their memory.
         const int count = 24;
+        var history = new CutHistory(toolpath, stock, maxCellsPerSide);
         int every = Math.Max(1, toolpath.Moves.Count / count);
 
         void Report(int index, CollisionKind kind, double depth, bool ifEachAxis = false, bool assumed = false)
@@ -248,8 +271,12 @@ public sealed class MaterialSimulation
                 continue;
             // The other way the rapid may take, against the material as it is before the move.
             var other = toolpath.OtherRapid(i) is { } pieces ? map.Probe(pieces, toolpath.ToolFor(move)) : default;
+            foreach (var way in toolpath.OtherRapid(i) ?? [])
+                other = history.Complete(other, map, way, i, deeper: false);
             double nose = toolpath.ToolFor(move).Nose is var (radius, bottom) ? map.Stands(move, radius, bottom) : 0;
             var result = WireTaperCut.Cut(map, toolpath, i, operation[i]);
+            // Between the middles of the cells there may be more than the grid has seen, or something deeper.
+            result = history.Complete(result, map, move, i, deeper: hits.Count < MostMeasured);
             cuts[i] = result.Deepest >= CollisionTolerance;
             if (move.IsRapid)
                 Report(i, CollisionKind.Rapid, result.Deepest);
@@ -274,7 +301,7 @@ public sealed class MaterialSimulation
     }
 
     /// <summary>
-    /// The hits of the moves as they are told: one for each line and kind, with the most depth. Always made from all of them and the lines of
+    /// The hits of the moves as they are told: one for each line, tool and kind, with the most depth. Always made from all of them and the lines of
     /// the program as it is now, so that a run which goes on from an earlier one tells the same as a run from the start.
     /// </summary>
     private static List<Collision> CollisionsOf(List<MoveHit> hits, Toolpath toolpath)
@@ -283,10 +310,11 @@ public sealed class MaterialSimulation
         foreach (var hit in hits)
         {
             var move = toolpath.Moves[hit.Move];
-            // The same line and kind among the last six is one collision (only those: a full scan is slow
-            // on a program that runs through the material at rapid all along).
+            // The same line, tool and kind among the last six is one collision (only those: a full scan is slow
+            // on a program that runs through the material at rapid all along). Another tool can come to the same line in a subprogram.
             int same = collisions.Count - 1, last = Math.Max(0, collisions.Count - 6);
-            while (same >= last && !(collisions[same].Line == move.Line && collisions[same].Kind == hit.Kind && collisions[same].IfEachAxis == hit.IfEachAxis))
+            while (same >= last && !(collisions[same].Line == move.Line && collisions[same].Tool == move.Tool && collisions[same].Kind == hit.Kind
+                && collisions[same].IfEachAxis == hit.IfEachAxis && collisions[same].Assumed == hit.Assumed))
                 same--;
             if (same >= last)
                 collisions[same] = collisions[same] with { Depth = Math.Max(collisions[same].Depth, hit.Depth) };
@@ -369,7 +397,7 @@ public sealed class StockRun : EarlierRun
     /// <summary>On the straight line and the other way, in the order of the program.</summary>
     internal IReadOnlyList<Collision> AllCollisions { get; }
 
-    /// <summary>Every move that ran into material, in order; <see cref="AllCollisions"/> has one for each line and kind.</summary>
+    /// <summary>Every move that ran into material, in order; <see cref="AllCollisions"/> has one for each line, tool and kind.</summary>
     internal IEnumerable<(int Move, bool IfEachAxis)> HitMoves => Hits.Select(h => (h.Move, h.IfEachAxis)).Distinct();
 
     /// <summary>What the rapids would run into if the axes ran each at its own speed, where that is not known (<see cref="Collision.IfEachAxis"/>).</summary>
@@ -404,6 +432,7 @@ public sealed class StockRun : EarlierRun
     {
         var contacts = new List<Contact>();
         Heightmap? map = null;
+        var history = new CutHistory(Toolpath, Stock, Cells);
         int at = 0, divided = 0;
         foreach (var (index, ifEachAxis) in HitMoves)
         {
@@ -441,14 +470,20 @@ public sealed class StockRun : EarlierRun
                 var piece = count == 1 ? move : move with { Start = from, End = to };
                 bool nose = tool.Nose is var (radius, bottom) && map.Stands(piece, radius, bottom) >= MaterialSimulation.CollisionTolerance;
                 var cut = map.Cut(piece, tool, Operations[index]);
-                ToolPart? part = cut.Holder >= MaterialSimulation.CollisionTolerance ? ToolPart.Holder
-                    : cut.Shank >= MaterialSimulation.CollisionTolerance ? ToolPart.Shank
-                    : move.IsRapid && cut.Deepest >= MaterialSimulation.CollisionTolerance ? ToolPart.Cutter : nose ? ToolPart.Spindle : null;
-                places.Add(((k - 0.5) / count, part));
+                places.Add(((k - 0.5) / count, PartOf(cut) ?? (nose ? ToolPart.Spindle : null)));
                 from = to;
             }
+            // Only seen between the middles of the cells.
+            if (places.TrueForAll(p => p.Part is null))
+                places = [.. places.Select((p, k) => (p.At, PartOf(history.Complete(new CutResult { Grazes = true }, map, Piece(k), index, deeper: false))))];
             at = index + 1;
             contacts.AddRange(Contact.Along(index, places));
+
+            Move Piece(int k) => move with { Start = ToolpathTimeline.PointAt(move, (double)k / count), End = ToolpathTimeline.PointAt(move, (k + 1.0) / count) };
+
+            ToolPart? PartOf(CutResult cut) => cut.Holder >= MaterialSimulation.CollisionTolerance ? ToolPart.Holder
+                : cut.Shank >= MaterialSimulation.CollisionTolerance ? ToolPart.Shank
+                : move.IsRapid && cut.Deepest >= MaterialSimulation.CollisionTolerance ? ToolPart.Cutter : null;
         }
         return contacts;
     }

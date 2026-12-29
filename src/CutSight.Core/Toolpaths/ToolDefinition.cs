@@ -146,6 +146,15 @@ public sealed record ToolDefinition(
     /// <summary>Diameter of the shank above the flutes, mm; 0 when it is not given.</summary>
     public double ShankDiameter { get; init; }
 
+    /// <summary>The length that decides whether this part of the tool hits is not given for the tool, only assumed.</summary>
+    public static bool IsAssumed(ToolDefinition? tool, ToolPart part) => tool?.Turning is { } insert ? part == ToolPart.Shank && insert.Shank is null : part switch
+    {
+        ToolPart.Spindle => true, // its size is that of a common one
+        ToolPart.Shank => tool is null || tool.FluteLength <= 0,
+        ToolPart.Holder => tool is null || tool.StickOut <= 0,
+        _ => false,
+    };
+
     /// <summary>The shank as given, otherwise as the holder takes it, otherwise as thick as the tool cuts.</summary>
     public double EffectiveShankDiameter => Form is not null ? 2 * Form.RadiusAt(Math.Max(EffectiveStickOut - 1e-3, 0)) : ShankDiameter > 0 ? ShankDiameter : Holder?.Standard?.Shank ?? Diameter;
 

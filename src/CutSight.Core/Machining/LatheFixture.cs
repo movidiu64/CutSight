@@ -191,7 +191,7 @@ public static class LatheFixtureCheck
         var hits = new List<FixtureHit>();
         var contacts = new List<Contact>();
         var met = new HashSet<int>();
-        var known = new Dictionary<(int, bool, bool, bool, bool), int>();
+        var known = new Dictionary<(int, int, bool, bool, bool, bool), int>();
         // Below the axis too: a drill and the bar of a boring tool reach over it.
         var solids = pieces.SelectMany((p, k) => new[] { (Outline: p.Outline, k, p.Of), (p.Outline.Select(q => q with { R = -q.R }).Reverse().ToList(), k, p.Of) }).ToList();
         SpindleStage? stage = null;
@@ -247,7 +247,7 @@ public static class LatheFixtureCheck
         // A cycle has many moves on its line: the deepest one stands for them.
         void Report(FixtureHit hit)
         {
-            var key = (hit.Line, hit.Tailstock, hit.SecondChuck, hit.IfEachAxis, hit.Assumed);
+            var key = (hit.Line, hit.Tool, hit.Tailstock, hit.SecondChuck, hit.IfEachAxis, hit.Assumed);
             if (known.TryAdd(key, hits.Count))
                 hits.Add(hit);
             else if (known[key] is var same && hit.Depth > hits[same].Depth)

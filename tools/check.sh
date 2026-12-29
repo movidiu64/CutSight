@@ -90,6 +90,11 @@ inspector() {
         || { echo "error: '$out' does not have the rapid into the stock"; return 1; } ;;
     esac
   done
+  # A shank that rubs in the stock at a feed is one too, when the tool says how long its flutes are.
+  printf '%s\n' '(CUTSIGHT CONTROL fanuc)' '(CUTSIGHT STOCK X0 Y0 Z-15 X50 Y30 Z0)' '(CUTSIGHT T1 D8 FL5 SO35)' \
+    'G21 G90 G17' 'T1 M6' 'G0 X25. Y15. Z20.' 'G1 Z-9. F100' 'G0 Z20.' 'M30' > "$program"
+  dotnet run --no-cache tools/inspect.cs -- "$program" --stock > "$logs/inspector.out"
+  [ $? = 1 ] && grep -q '^error .*Shank' "$logs/inspector.out" || { echo "error: a shank in the stock is no error"; return 1; }
 }
 texts() {
   dotnet run --no-cache tools/texts.cs # every text that people see is translated; it reads the build of the viewer
