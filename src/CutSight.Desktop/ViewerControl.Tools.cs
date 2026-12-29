@@ -209,6 +209,7 @@ public partial class ViewerControl
     /// <summary>Runs the current program again, e.g. after a tool changed.</summary>
     private void Reload()
     {
+        _settingsAt++; // what the settings give counts for the programs before this one too
         if (_text is not null)
             Load(_text, _textPath);
     }

@@ -28,6 +28,9 @@ internal sealed class StockMesh(Heightmap map, Vec3 origin, Rgb stock, Rgb[] ope
     private static readonly Rgb Gouge = new(0.92f, 0.30f, 0.28f);
     private static readonly Rgb Left = new(0.35f, 0.58f, 0.95f);
 
+    /// <summary>A face far inside a part that was cut in an earlier clamping.</summary>
+    private static readonly Rgb Deep = new(0.36f, 0.44f, 0.56f);
+
     private readonly StockReference? _part = part is not null && part.Nx == map.Nx && part.Ny == map.Ny ? part : null;
 
     private sealed class Tile
@@ -108,7 +111,20 @@ internal sealed class StockMesh(Heightmap map, Vec3 origin, Rgb stock, Rgb[] ope
     /// <summary>The colour of a face: of the operation that cut it, or on top how it compares with the part.</summary>
     private Rgb Colour(SurfacePoint p) =>
         _part is not null ? p.IsTop ? CompareColour(_part.Deviation(map, p.I, p.J)) : CompareWall(_part, p.I, p.J)
-        : p.Operation == 0 ? stock : operationColours[p.Operation];
+        : p.Operation == 0 ? map.Stock.Part is null ? stock : Earlier(p) : operationColours[p.Operation];
+
+    /// <summary>
+    /// What earlier programs have cut has no operation of this one, and in one grey the floor of a pocket could not be told from the face round it:
+    /// so it is the darker, the farther a face lies in from the side of the part that it looks to.
+    /// </summary>
+    private Rgb Earlier(SurfacePoint p)
+    {
+        var (min, max) = (map.Stock.Min, map.Stock.Max);
+        double In(double at, double low, double high, double normal) => normal * normal * (normal < 0 ? at - low : high - at);
+        double deep = In(p.X, min.X, max.X, p.NormalX) + In(p.Y, min.Y, max.Y, p.NormalY) + In(p.Z, min.Z, max.Z, p.NormalZ);
+        float t = (float)(1 - Math.Exp(-Math.Max(0, deep) / (0.12 * Math.Max(map.Stock.Size.X, Math.Max(map.Stock.Size.Y, map.Stock.Size.Z)))));
+        return new(stock.R + (Deep.R - stock.R) * t, stock.G + (Deep.G - stock.G) * t, stock.B + (Deep.B - stock.B) * t);
+    }
 
     /// <summary>The wall of a hole cut through where the part has material: how much is missing there, or the stock's colour.</summary>
     private Rgb CompareWall(StockReference reference, int i, int j)

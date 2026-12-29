@@ -28,6 +28,9 @@ public sealed record PartPlace(string File, PartFace? Up = null, int Turn = 0, Z
     private static readonly Regex Whole = new($@"^FROM\b\s*(?:""(?<file>[^""]+)""|(?<file>[^\s""].*?))(?<words>(?:\s+(?:{Words}))*)\s*$", Options);
     private static readonly Regex Each = new(Words, Options);
 
+    /// <summary>All the points that a zero can be on: corners, middles of edges and of sides, and the middle of the part.</summary>
+    public static IReadOnlyList<ZeroPoint> Points { get; } = [.. Enumerable.Range(0, 27).Select(i => new ZeroPoint(i % 3 - 1, i / 3 % 3 - 1, i / 9 - 1))];
+
     /// <summary>The part was not taken out, and the zero is where it was.</summary>
     public bool IsSame => Up is null && Turn == 0 && Zero is null;
 
@@ -97,6 +100,16 @@ public sealed record PartPlace(string File, PartFace? Up = null, int Turn = 0, Z
                 text += $" {letter}{number}";
         }
         return text;
+    }
+
+    /// <summary>The place with another side up: the one that now looks this way. It is not turned on the table then.</summary>
+    /// <param name="way">A direction along one of the axes, in the coordinates of this clamping.</param>
+    public PartPlace WithUp(Vec3 way)
+    {
+        var there = Rotation.Inverse().ApplyLinear(way);
+        var face = Math.Abs(there.X) > 0.5 ? there.X > 0 ? PartFace.Right : PartFace.Left : Math.Abs(there.Y) > 0.5 ? there.Y > 0 ? PartFace.Back : PartFace.Front
+            : there.Z > 0 ? PartFace.Top : PartFace.Bottom;
+        return face == (Up ?? PartFace.Top) ? this : this with { Up = face, Turn = 0 };
     }
 
     /// <summary>What the turn does to directions of the clamping before.</summary>

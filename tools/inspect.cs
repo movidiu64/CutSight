@@ -220,7 +220,7 @@ IEnumerable<Diagnostic> Cut(StockBox piece)
         yield return new Diagnostic(hit.Line, hit.SeverityIn(path),
             StockDoubt.After(path, hit, $"T{hit.Tool}: {hit.Kind} {hit.Depth:0.##} mm in the stock{(hit.IfEachAxis ? ", if each axis rapids at its own speed" : "")}{(!hit.IfEachAxis && hit.SeverityIn(path) == DiagnosticSeverity.Warning ? ", with a size that is assumed" : "")}."), DiagnosticKind.Check);
     }
-    foreach (var found in turned is not null ? TurningCheck.Find(turned) : CutCheck.Find(milled!, StockBox.FromProgram(path) is null))
+    foreach (var found in turned is not null ? TurningCheck.Find(turned) : CutCheck.Find(milled!, StockBox.FromProgram(path) is null || path.Settings?.Before?.IsEstimated == true))
         yield return found;
 }
 

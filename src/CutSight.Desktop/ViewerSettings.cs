@@ -187,6 +187,12 @@ internal sealed class ViewerSettings
     /// <summary>The stock of a program (its full path, upper case) that is not written in it; none for the automatic one. It is one part, so no other program has it.</summary>
     public Dictionary<string, StockOfFile>? StockByFile { get; set; }
 
+    /// <summary>
+    /// What a program (its full path, upper case) says of the part it starts from: its STOCK FROM comment. The comment counts, not this; it is
+    /// kept to put it back when the program is written anew by CAM.
+    /// </summary>
+    public Dictionary<string, string>? PartLineByFile { get; set; }
+
     /// <summary>The fixture of a milling program (its full path, upper case) that is not written in it. It holds one part, so no other program has it.</summary>
     public Dictionary<string, FixtureOfFile>? FixtureByFile { get; set; }
 

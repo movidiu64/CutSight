@@ -214,8 +214,22 @@ public sealed class EarlierProgram
     /// <summary>In how many pieces that is.</summary>
     public int Pieces => Left?.Pieces ?? 0;
 
+    /// <summary>What may be wrong with the part that it leaves.</summary>
+    public IEnumerable<LocalText> Doubts
+    {
+        get
+        {
+            if (IsEstimated)
+                yield return $"the stock of {Name} is only estimated round its cuts, so the part that comes from it may have another size. Give that program its own stock.";
+            if (UnknownTool is { } tool)
+                yield return $"{Name} cuts with T{tool} and its size is not known, so what it leaves may be wrong.";
+            if (Pieces > 1)
+                yield return $"{Name} leaves {Pieces} pieces that do not hold together. All of them are taken over, and the zero is counted from the box round all of them.";
+        }
+    }
+
     /// <summary>The first tool that cuts without its size being known; null when all are.</summary>
-    public int? UnknownTool => Path.Moves.FirstOrDefault(m => !m.IsRapid && !m.NotCutting && m.CompensationRadius <= 0 && !Path.Tools.ContainsKey(m.Tool))?.Tool;
+    private int? UnknownTool => Path.Moves.FirstOrDefault(m => !m.IsRapid && !m.NotCutting && m.CompensationRadius <= 0 && !Path.Tools.ContainsKey(m.Tool))?.Tool;
 
     /// <summary>Read again, it does the same: what was worked out for this one holds for the other too.</summary>
     internal bool LeavesTheSame(EarlierProgram other) =>

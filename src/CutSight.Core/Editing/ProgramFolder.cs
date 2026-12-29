@@ -84,6 +84,8 @@ public static class ProgramFolder
 
     public static bool Same(string a, string b) => string.Equals(Path.GetFullPath(a), Path.GetFullPath(b), StringComparison.OrdinalIgnoreCase);
 
+    public static bool InSameFolder(string a, string b) => string.Equals(Path.GetDirectoryName(Path.GetFullPath(a)), Path.GetDirectoryName(Path.GetFullPath(b)), StringComparison.OrdinalIgnoreCase);
+
     /// <summary>When a file was written, and how long it is: to see that it is another one now. Empty when it is not there.</summary>
     internal static string Stamp(string file)
     {

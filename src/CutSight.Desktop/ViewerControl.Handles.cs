@@ -25,12 +25,15 @@ public partial class ViewerControl
     private static readonly IBrush[] HandleColours = [PageParts.Brush("#FF7F7F"), PageParts.Brush("#6FDC86"), PageParts.Brush("#7FA6FF")];
     private static readonly Pen SizeLine = Line("#B0E6EDF6", 1), HotLine = Line("#4FC3F7", 1.4), EdgeLine = Line("#804FC3F7", 1), GhostLine = Line("#90C9D2DE", 1);
 
-    private static readonly IBrush DeepDot = PageParts.Fixed("#EB4D47"), LeftDot = PageParts.Fixed("#5994F2");
+    private static readonly IBrush DeepDot = PageParts.Fixed("#EB4D47"), LeftDot = PageParts.Fixed("#5994F2"), ZeroDot = PageParts.Fixed("#4FC3F7"), FreeDot = PageParts.Fixed("#F2F2F2");
 
     private IReadOnlyList<Handle> _handles = [];
     private List<(Handle Handle, Point At, Vector Way, double PixelsPerMm)> _handlePlaces = [];
     private List<(string Id, Rect Place)> _sizeLabels = [];
     private string? _handleHover;
+
+    /// <summary>The points of the part that its zero can be on, and where they are on the screen.</summary>
+    private List<(ZeroPoint Point, Point At)> _partPoints = [];
 
     /// <summary>The arrow being pulled: where the mouse took it, and how the screen moves along its axis.</summary>
     private (Handle Handle, Point From, Vector Way, double PixelsPerMm)? _pull;
@@ -56,7 +59,7 @@ public partial class ViewerControl
         var arrows = new List<HandleLayer.Arrow>();
         var labels = new List<HandleLayer.Label>();
         var dots = new List<HandleLayer.Dot>();
-        (_handlePlaces, _sizeLabels, _handles) = ([], [], []);
+        (_handlePlaces, _sizeLabels, _handles, _partPoints) = ([], [], [], []);
         if (w >= 1 && h >= 1 && !_simActive)
         {
             if (SetupIsOpen && _setup.Draft is { } draft)
@@ -120,7 +123,11 @@ public partial class ViewerControl
             var sizes = new List<Dimension3>();
             switch (_setup.Step)
             {
-                case SetupStep.Stock when setup.Stock is { Shape: not StockShape.Mesh } stock:
+                case SetupStep.Stock when setup is { Source: StockSource.Earlier, Place: { } place }:
+                    if (setup.Stock is { Part: not null } part)
+                        PartPoints(part, place);
+                    break;
+                case SetupStep.Stock when setup.Stock is { Shape: not (StockShape.Mesh or StockShape.Part) } stock:
                     Outline(stock, default, EdgeLine);
                     _handles = StockHandles(stock);
                     sizes.AddRange(SizesOf(stock));
@@ -145,6 +152,27 @@ public partial class ViewerControl
                 Size(size);
             foreach (var handle in _handles)
                 Arrow(handle);
+        }
+
+        // The points that the zero can be on, on the box round what is left of the part.
+        void PartPoints(StockBox part, PartPlace place)
+        {
+            Outline(part, default, EdgeLine);
+            if (place.IsSame)
+            {
+                Mark(T("Zero"), default);
+                return;
+            }
+            var box = new Bounds3(part.Min, part.Max);
+            var zero = place.Zero ?? Core.Machining.ZeroPoint.Usual;
+            foreach (var point in PartPlace.Points)
+            {
+                if (OnScreen(point.On(box), vp, w, h) is not Point at || (point == default && zero != default))
+                    continue; // the one inside is chosen on the page
+                _partPoints.Add((point, at));
+                dots.Add(new(at, point == zero ? ZeroDot : FreeDot, point == zero));
+            }
+            Mark(T("Zero"), default);
         }
 
         void Segment(Vec3 a, Vec3 b, Pen pen)
@@ -457,6 +485,8 @@ public partial class ViewerControl
             return false;
         if (_sizeLabels.Find(l => l.Place.Contains(mouse)) is { Id: { } id } && _setup.Enter(id))
             return true;
+        if (_setup.Step == SetupStep.Stock && draft is { Source: StockSource.Earlier, Stock: { } part })
+            return ClickPart(mouse, part);
         if (_setup.Step != SetupStep.Fixture || draft.Stock is not { } stock)
             return false;
         var (origin, direction) = RayAt(mouse);
@@ -475,6 +505,23 @@ public partial class ViewerControl
             return false;
         _setup.Choose(clamp);
         return true;
+    }
+
+    /// <summary>On a point the zero goes there; on a side of the part that side comes up.</summary>
+    private bool ClickPart(Point mouse, StockBox part)
+    {
+        var near = _partPoints.Where(p => p.At.DistanceTo(mouse) <= 11).OrderBy(p => p.At.DistanceTo(mouse)).ToList();
+        if (near.Count > 0)
+            return _setup.PutZero(near[0].Point);
+        var (origin, direction) = RayAt(mouse);
+        double way = Meets(part, origin, direction);
+        if (double.IsInfinity(way))
+            return false;
+        // The side is the one that the ray comes in through.
+        var at = origin + direction * way;
+        var side = Enumerable.Range(0, 3).SelectMany(axis => new[] { (Way: Unit(axis) * -1, Off: Math.Abs(StockEdit.On(at, axis) - StockEdit.On(part.Min, axis))), (Way: Unit(axis), Off: Math.Abs(StockEdit.On(at, axis) - StockEdit.On(part.Max, axis))) })
+            .Where(s => s.Way.X * direction.X + s.Way.Y * direction.Y + s.Way.Z * direction.Z < 0).MinBy(s => s.Off);
+        return _setup.TurnUp(side.Way);
     }
 
     /// <summary>How far along the ray it meets the block; infinity when it does not.</summary>

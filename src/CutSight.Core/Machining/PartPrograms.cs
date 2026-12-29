@@ -1,3 +1,5 @@
+using System.Globalization;
+using System.Text.RegularExpressions;
 using CutSight.Core.Editing;
 using CutSight.Core.GCode;
 
@@ -17,7 +19,7 @@ public sealed record PartProgram(string File, int Clamping, PartPlace? Place, bo
 /// The programs of a part, in the order they cut it. No list of them is kept anywhere: each one says in its STOCK FROM comment what it comes
 /// after, so the list is found from any of them.
 /// </summary>
-public sealed class PartPrograms
+public sealed partial class PartPrograms
 {
     /// <summary>The comment stands at the top; long programs are not read whole for it.</summary>
     private const int Head = 64 * 1024;
@@ -25,9 +27,34 @@ public sealed class PartPrograms
     private readonly Dictionary<string, (string Stamp, PartPlace? From)> _seen = new(StringComparer.OrdinalIgnoreCase);
 
     /// <summary>What a program says it starts from; null when that is no other program.</summary>
-    public static PartPlace? FromOf(string text) =>
-        text.Contains(ProgramSettings.Keyword, StringComparison.OrdinalIgnoreCase) && SettingsComments.Of(text).LastOrDefault(s => s.Key == SettingsComments.Stock) is { } stock
-            && stock.Text[SettingsComments.Stock.Length..].Trim() is var rest && PartPlace.Speaks(rest) ? PartPlace.Read(rest, 1) : null;
+    public static PartPlace? FromOf(string text)
+    {
+        if (!text.Contains(ProgramSettings.Keyword, StringComparison.OrdinalIgnoreCase))
+            return null;
+        string? rest = SettingsComments.Of(text).Where(s => s.Key == SettingsComments.Stock).Select(s => s.Text[SettingsComments.Stock.Length..].Trim()).LastOrDefault();
+        return rest is not null && PartPlace.Speaks(rest) ? PartPlace.Read(rest, 1) : null;
+    }
+
+    /// <summary>
+    /// The program that seems to come before this one, as a comment names it: OP1 before OP2, 1203-10 before 1203-20. Only its name says so,
+    /// so it is a proposal; null when there is none.
+    /// </summary>
+    public static string? Before(string program)
+    {
+        // Only the last number may differ, or the program of another part would do.
+        static (string Around, decimal Number)? Read(string file) => Path.GetFileNameWithoutExtension(file) is var name && Number().Match(name) is { Success: true, Length: < 28 } last
+            ? (name[..last.Index] + "#" + name[(last.Index + last.Length)..], decimal.Parse(last.Value, CultureInfo.InvariantCulture)) : null;
+
+        if (Read(program) is not { } own)
+            return null;
+        return ProgramFolder.Programs(program).Select(f => (File: f, Read: Read(f)))
+            .Where(f => f.Read is { } other && other.Number < own.Number && other.Around.Equals(own.Around, StringComparison.OrdinalIgnoreCase))
+            .OrderByDescending(f => f.Read!.Value.Number).ThenBy(f => f.File, StringComparer.Ordinal).Select(f => ProgramFolder.NameFor(program, f.File)).FirstOrDefault();
+    }
+
+    /// <summary>The last number in a name.</summary>
+    [GeneratedRegex(@"\d+(?!.*\d)", RegexOptions.CultureInvariant)]
+    private static partial Regex Number();
 
     /// <summary>The programs of the part that this one cuts, itself among them; none when no program goes before or after it.</summary>
     /// <param name="text">The program as it stands in the editor: that counts, not its file.</param>

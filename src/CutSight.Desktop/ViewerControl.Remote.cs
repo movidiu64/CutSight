@@ -262,7 +262,7 @@ public partial class ViewerControl
             return @"Give the full path with the drive, such as C:\NC\O1001.nc. The person can open files of the network in CutSight.";
         string extension = Path.GetExtension(path).ToLowerInvariant();
         bool program = extension.Length == 0 ? NumberedProgram().IsMatch(Path.GetFileName(path))
-            : (extension != ".txt" && ProgramExtensions.Contains(extension)) || (parts && ModelFile.IsModel(path));
+            : (extension != ".txt" && ProgramFolder.Extensions.Contains(extension)) || (parts && ModelFile.IsModel(path));
         if (!program)
             return $"Only files that are NC programs{(parts ? " or parts (STEP, STL)" : "")} by their name can be opened this way. The person can open others in CutSight.";
         try
@@ -340,7 +340,7 @@ public partial class ViewerControl
         {
             var box = Box(stock.Min, stock.Max);
             box["shape"] = stock.Shape.ToString().ToLowerInvariant();
-            box["from"] = StockIsManual ? "set by the person" : CamStock is not null ? "the folder of the CAM program" : Core.Machining.StockBox.FromProgram(_toolpath) is null || StockIsFitted ? "estimated from the path" : "the program";
+            box["from"] = stock.Part is not null ? $"the part that {_toolpath.Settings?.Before?.Name} leaves" : StockIsManual ? "set by the person" : CamStock is not null ? "the folder of the CAM program" : Core.Machining.StockBox.FromProgram(_toolpath) is null || StockIsFitted ? "estimated from the path" : "the program";
             box["shown"] = StockCheck.IsChecked == true;
             status["stockMm"] = box;
         }

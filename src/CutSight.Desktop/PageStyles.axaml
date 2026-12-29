@@ -8,6 +8,7 @@
     <StreamGeometry x:Key="PartBar">M9,7 A4,9 0 1 0 9,25 A4,9 0 1 0 9,7 L35,7 A4,9 0 0 1 35,25 L9,25</StreamGeometry>
     <StreamGeometry x:Key="PartTube">M9,7 A4,9 0 1 0 9,25 A4,9 0 1 0 9,7 L35,7 A4,9 0 0 1 35,25 L9,25 M9,11.5 A1.8,4.5 0 1 0 9,20.5 A1.8,4.5 0 1 0 9,11.5</StreamGeometry>
     <StreamGeometry x:Key="PartCam">M7,8 L17,8 L20,12 L37,12 L37,28 L7,28 Z M13,24 L13,17 L18,17 L18,20 L26,20 L26,17 L31,17 L31,24 Z</StreamGeometry>
+    <StreamGeometry x:Key="PartBefore">M7,6 L30,6 L30,11 L37,11 L37,28 L7,28 Z M13,23 L13,14 L18,14 L18,18 L25,18 L25,14 L30,14 L30,23 Z</StreamGeometry>
     <StreamGeometry x:Key="PartNone">M9,13 L35,13 L35,24 L9,24 Z M5,28 L39,28</StreamGeometry>
     <StreamGeometry x:Key="TemplateIn">M12,3 L25,3 L31,9 L31,29 L12,29 L12,21 M12,13 L12,3 M25,3 L25,9 L31,9 M4,17 L22,17 M17,12 L22,17 L17,22</StreamGeometry>
     <StreamGeometry x:Key="TemplateEdit">M31,20 L31,29 L12,29 L12,3 L25,3 L31,9 M25,3 L25,9 L31,9 M16,14 L24,14 M16,19 L20,19 M34,11 L38,15 L26,27 L21,28 L22,23 Z</StreamGeometry>

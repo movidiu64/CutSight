@@ -313,6 +313,28 @@ public class EarlierPartTests
 /// <summary>The comment that names the program before, in the tools that change a program.</summary>
 public class EarlierPartCommentTests
 {
+    [Fact]
+    public void A_side_that_is_clicked_comes_up()
+    {
+        foreach (var up in Enum.GetValues<PartFace>())
+        {
+            foreach (int turn in new[] { 0, 90, 180, 270 })
+            {
+                var place = new PartPlace("OP1", up, turn, ZeroPoint.Usual);
+                Assert.Same(place, place.WithUp(new Vec3(0, 0, 1)));
+                foreach (var way in new[] { new Vec3(1, 0, 0), new Vec3(-1, 0, 0), new Vec3(0, 1, 0), new Vec3(0, -1, 0), new Vec3(0, 0, -1) })
+                {
+                    var now = place.WithUp(way);
+                    // What looked that way before looks up now.
+                    var there = now.Rotation.ApplyLinear(place.Rotation.Inverse().ApplyLinear(way));
+                    Assert.Equal(1, there.Z, 9);
+                    Assert.Equal((0, place.Zero), (now.Turn, now.Zero));
+                }
+            }
+        }
+        Assert.Equal(PartFace.Back, new PartPlace("OP1").WithUp(new Vec3(0, 1, 0)).Up);
+    }
+
     private const string Program = "O9\n(CUTSIGHT STOCK FROM PLATE X20 UP BACK ZERO LEFT FRONT X5)\n(CUTSIGHT T2 D6)\nG21 G90 G17\nT2 M6\nG0 X10 Y10\nZ5\nG1 Z-3 F200\nG0 Z50\nM30";
 
     private static string Line(ProgramEdit edit)

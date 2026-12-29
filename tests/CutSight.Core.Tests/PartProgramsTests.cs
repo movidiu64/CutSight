@@ -48,6 +48,24 @@ public sealed class PartProgramsTests : IDisposable
         Assert.Equal("OP1.nc", path.Settings.Before.Path.Settings!.Before!.Name);
     }
 
+    /// <summary>The programs that people try first: a plate of 80 × 60 × 30, faced to 29, then drilled from two sides.</summary>
+    [Fact]
+    public void Samples_of_three_clampings_follow_each_other()
+    {
+        string folder = Path.Combine(AppContext.BaseDirectory, "samples", "three-clampings");
+        foreach (string name in new[] { "OP1.nc", "OP2.nc", "OP3.nc" })
+        {
+            var path = Run(Programs(), Path.Combine(folder, name));
+            Assert.DoesNotContain(path.Diagnostics, d => d.Severity != DiagnosticSeverity.Info);
+            if (name == "OP1.nc")
+                continue;
+            var stock = path.Settings!.Stock!;
+            Assert.Equal((80, 29, 60), (Math.Round(stock.Size.X, 2), Math.Round(stock.Size.Y, 2), Math.Round(stock.Size.Z, 2)));
+            Assert.Empty(MaterialSimulation.RunAll(path, stock).Collisions);
+        }
+        Assert.Equal(3, new PartPrograms().Of(Path.Combine(folder, "OP1.nc"), File.ReadAllText(Path.Combine(folder, "OP1.nc"))).Count);
+    }
+
     [Fact]
     public void One_that_has_not_changed_is_not_read_again()
     {
@@ -134,6 +152,7 @@ public sealed class PartProgramsTests : IDisposable
     {
         Put("OP1.nc", First);
         Put("other.nc", First);
+        Put("no stock.nc", "(CUTSIGHT T1 D10)\nG0 X0\nM30\n");
         Put("PART.stp", "(CUTSIGHT STOCK FROM OP1)");
         Put("OP1 holes.nc", After("OP1", "G0 X1"));
         Put("OP2.nc", After("OP1 UP BACK ZERO LEFT FRONT"));
@@ -185,5 +204,20 @@ public sealed class PartProgramsTests : IDisposable
         Assert.Equal(found, Path.GetFileName(Editing.ProgramFolder.Named(own, name)));
         Assert.Equal("OP1", Editing.ProgramFolder.NameFor(own, Path.Combine(_folder, "OP1.nc")));
         Assert.Equal("OP1.tap", Editing.ProgramFolder.NameFor(own, Path.Combine(_folder, "OP1.tap")));
+    }
+
+    [Theory]
+    [InlineData("OP2.nc", "OP1")]
+    [InlineData("op10.nc", "OP9")]
+    [InlineData("OP1.nc", null)]
+    [InlineData("1203-20.nc", "1203-10")]
+    [InlineData("1204-20.nc", null)]
+    [InlineData("O0002", "O0001")]
+    [InlineData("plate.nc", null)]
+    public void The_program_before_is_proposed_by_its_name(string name, string? before)
+    {
+        foreach (string file in new[] { "OP1.nc", "OP3.nc", "OP9.nc", "OP10.nc", "1203-10.nc", "1203-20.nc", "O0001.nc", "O0001.tap", "plate.nc", "OP1.stl" })
+            Put(file, "");
+        Assert.Equal(before, PartPrograms.Before(Path.Combine(_folder, name)));
     }
 }

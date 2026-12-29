@@ -31,6 +31,25 @@ By itself, CutSight takes the blank written in the program (BLK FORM, G30 / G31,
 - How fine the stock is cut is in **Settings → View and mouse → Precision of the stock**. *Automatic* takes it from the thinnest tool.
 - **Apply** writes it [in the program](../../reference/settings-in-comments/), as a comment on top: `(CUTSIGHT STOCK X0 Y0 Z-20 X100 Y80 Z0)`. From then on you only change a number there. The tools and the machine do the same, and **Setup → Template** saves the setup on the screen for other programs, as comments or only by its name: `(CUTSIGHT TEMPLATE Vise 150)`. When your CAM writes that line, its programs open with the machine and the fixture already set.
 
+## A part in several clampings
+
+When each clamping has its own program, the next one can start from the part that the one before it leaves. No model is needed, only that the programs are in the same folder.
+
+1. Open the program of the second clamping, then **Setup → Stock → Clamping before**, and choose the program of the first.
+2. Say which side is **up now**, or click that side on the part in the view. The two arrows turn it on the table by 90°.
+3. Click the point of the part where the zero is: a corner, the middle of an edge or the centre. The points are on what is left of the part, not on the block it began as.
+4. **Apply** writes one line in the program: `(CUTSIGHT STOCK FROM OP1 UP BACK ZERO LEFT FRONT)`.
+
+For the third clamping do the same from the second. From then on the programs of the part are listed over the operations, in their order, and a click opens one. There is no group to make: the list comes from these lines.
+
+- When you change and save a program, the ones after it start from its new part, and a message says so.
+- When the program before is missing or has an error, that is an error here too. CutSight puts no full block in its place.
+- When your CAM writes the program anew and the line is gone, CutSight offers to put it back.
+- For a program that goes on in the same clamping, choose **Same clamping**: the zero stays the same too.
+- This is for milling, with turns of 90°.
+
+Three programs to try are in [samples/three-clampings](https://github.com/movidiu64/CutSight/tree/main/samples/three-clampings).
+
 ## From CAM, without setting anything
 
 When CAM writes a folder `NAME.sim` beside `NAME.nc`, CutSight takes over what is in it as soon as the program is opened: the part, the stock, the fixtures, the tools with their holders, and the place of the zero on the model. [CamCraft](https://github.com/NeoTech/Camcraft), an open-source CAM program, writes one with `camcraft-cli sim-job NAME.camproj -o NAME.sim`.

@@ -94,7 +94,7 @@ public partial class ViewerControl
     {
         var size = stock.Size;
         return (stock.IsRound ? $"Ø{Shown(stock.Diameter)} × {Shown(stock.Length)} {UnitName}" : $"{Shown(size.X)} × {Shown(size.Y)} × {Shown(size.Z)} {UnitName}")
-            + (StockIsEstimated(_toolpath) ? ", " + T("estimated") : "");
+            + (stock.Part is not null && _toolpath.Settings?.Before is { } before ? ", " + T($"from {before.Name}") : "") + (StockIsEstimated(_toolpath) ? ", " + T("estimated") : "");
     }
 
     // ---------------------------------------------------------------- the next step

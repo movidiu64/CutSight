@@ -991,9 +991,19 @@
                         <Grid>
                             <Grid.RowDefinitions>
                                 <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
                                 <RowDefinition Height="*" />
                             </Grid.RowDefinitions>
-                            <DockPanel Margin="10,6,4,4">
+                            <!-- The other programs of a part that is made in several clampings. -->
+                            <Border x:Name="PartPanel" IsVisible="False" BorderBrush="{l:Ink #24FFFFFF}" BorderThickness="0,0,0,1" Margin="0,0,0,2" Padding="4,7,4,5">
+                                <StackPanel>
+                                    <TextBlock x:Name="PartHeader" FontSize="13" FontWeight="SemiBold" Margin="6,0,6,5" />
+                                    <ScrollViewer MaxHeight="230" VerticalScrollBarVisibility="Auto">
+                                        <StackPanel x:Name="PartList" />
+                                    </ScrollViewer>
+                                </StackPanel>
+                            </Border>
+                            <DockPanel Grid.Row="1" Margin="10,6,4,4">
                                 <Button DockPanel.Dock="Right" Content="" Click="FoldOps_Click" FontFamily="{StaticResource Icons}" FontSize="11"
                                         Padding="6,4" MinWidth="0" Background="Transparent" BorderThickness="0"
                                         ToolTip.Tip="{l:T 'Hide the operations (O)'}" />
@@ -1004,7 +1014,7 @@
                                            Opacity="0.8" />
                                 <TextBlock x:Name="OpsHeader" Text="{l:T 'Operations'}" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center" />
                             </DockPanel>
-                            <ListBox x:Name="OperationsList" Tapped="Operation_Click" DoubleTapped="Operation_DoubleClick" Grid.Row="1" Margin="4,0,4,0" Background="Transparent" BorderThickness="0"
+                            <ListBox x:Name="OperationsList" Tapped="Operation_Click" DoubleTapped="Operation_DoubleClick" Grid.Row="2" Margin="4,0,4,0" Background="Transparent" BorderThickness="0"
                                      ScrollViewer.HorizontalScrollBarVisibility="Disabled">
                                 <ListBox.ItemContainerTheme>
                                     <ControlTheme TargetType="ListBoxItem" BasedOn="{StaticResource {x:Type ListBoxItem}}">

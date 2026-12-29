@@ -356,12 +356,8 @@ public sealed class ProgramSettings
         yield return new Diagnostic(_stockLine, DiagnosticSeverity.Info, $"From the {Keyword} comment: the stock is what {Before.Name} leaves, {box}, from {from}.", DiagnosticKind.Assumption);
         if (place is { IsSame: false, Zero: null })
             yield return Unsure($"where the zero is on the part of {Before.Name} is not said, so its left front corner on top is taken. Say it with ZERO, e.g. ZERO LEFT FRONT, or in Setup → Stock.");
-        if (Before.IsEstimated)
-            yield return Unsure($"the stock of {Before.Name} is only estimated round its cuts, so the part that comes from it may have another size. Give that program its own stock.");
-        if (Before.UnknownTool is { } tool)
-            yield return Unsure($"{Before.Name} cuts with T{tool} and its size is not known, so what it leaves may be wrong.");
-        if (Before.Pieces > 1)
-            yield return Unsure($"{Before.Name} leaves {Before.Pieces} pieces that do not hold together. All of them are taken over, and the zero is counted from the box round all of them.");
+        foreach (var doubt in Before.Doubts)
+            yield return Unsure(doubt);
 
         Diagnostic Wrong(LocalText why) => new(_stockLine, DiagnosticSeverity.Error, $"The part of the clamping before is missing: {why}. Material removal and collisions with the stock are not checked.");
         Diagnostic Unsure(LocalText what) => new(_stockLine, DiagnosticSeverity.Warning, $"{Keyword} comment: {what}", DiagnosticKind.Assumption);

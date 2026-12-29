@@ -256,6 +256,9 @@ public static class SettingsComments
     /// <summary>The stock is what another program leaves; null when a comment cannot carry the name of its file.</summary>
     public static SettingText? For(PartPlace place, bool inch) => place.Write(inch) is { } text ? new(Stock, $"{Stock} {text}") : null;
 
+    /// <summary>Whether a setting is the part of another program.</summary>
+    public static bool NamesEarlier(SettingText setting) => setting.Key == Stock && PartPlace.Speaks(setting.Text[Stock.Length..].Trim());
+
     /// <summary>Whether a line has the comment that names the program before.</summary>
     internal static bool NamesPart(string line) => ProgramSettings.Comment.Match(line) is { Success: true } comment && PartOf(comment) is not null;
 
