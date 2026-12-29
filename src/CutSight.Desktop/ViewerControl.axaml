@@ -283,7 +283,7 @@
                             Background="{l:Ink #C0181C24}" BorderBrush="{l:Ink #40FFFFFF}" BorderThickness="1" Padding="6,5,6,3">
                         <WrapPanel x:Name="CommandBarItems" HorizontalAlignment="Left">
                             <Button x:Name="FileMenuButton" Theme="{StaticResource BarButton}"
-                                    ToolTip.Tip="{l:T 'Open a program (Ctrl+O), export its contour, make its setup sheet'}">
+                                    ToolTip.Tip="{l:T 'Open a program (Ctrl+O), export its contour or the cut stock, make its setup sheet'}">
                                 <Button.Flyout>
                                     <MenuFlyout Placement="BottomEdgeAlignedLeft" FlyoutPresenterTheme="{StaticResource BarMenuStyle}">
                                         <MenuItem x:Name="OpenItem" Theme="{StaticResource BarMenuItem}" Header="{l:T 'Open…'}"
@@ -309,6 +309,9 @@
                                         <MenuItem x:Name="DxfItem" Theme="{StaticResource BarMenuItem}" Header="{l:T 'Export DXF…'}"
                                                   local:BarMenu.Icon="{StaticResource IconExport}"
                                                   local:BarMenu.Detail="{l:T 'The programmed contour as a drawing'}" Click="DxfItem_Click" />
+                                        <MenuItem x:Name="StockFileItem" Theme="{StaticResource BarMenuItem}" Header="{l:T 'Export stock…'}"
+                                                  local:BarMenu.Icon="{StaticResource IconSolid}"
+                                                  local:BarMenu.Detail="{l:T 'As it is cut: STEP, IGES, STL, 3MF, OBJ'}" Click="StockFileItem_Click" />
                                         <MenuItem x:Name="SheetItem" Theme="{StaticResource BarMenuItem}" Header="{l:T 'Setup sheet…'}"
                                                   local:BarMenu.Icon="{StaticResource IconSheet}"
                                                   local:BarMenu.Detail="{l:T 'PDF: part, stock, tools, operations'}" Click="SheetItem_Click" />
@@ -586,6 +589,34 @@
                         </Border>
                     </LayoutTransformControl>
                 </Popup>
+
+                <Popup x:Name="StockFilePopup" IsLightDismissEnabled="True" PlacementTarget="{Binding #FileMenuButton}" Placement="BottomEdgeAlignedLeft">
+                    <LayoutTransformControl LayoutTransform="{DynamicResource InterfaceScale}">
+                        <Border Theme="{StaticResource BarCard}">
+                            <StackPanel Width="370">
+                                <StackPanel Orientation="Horizontal" Margin="0,0,0,6">
+                                    <Path Theme="{StaticResource CardIcon}" Data="{StaticResource IconSolid}" />
+                                    <TextBlock Text="{l:T 'Export stock · mm'}" FontSize="14" FontWeight="SemiBold" />
+                                </StackPanel>
+                                <TextBlock x:Name="StockFileWhich" TextWrapping="Wrap" Opacity="0.8" Margin="0,4,0,8" />
+                                <StackPanel x:Name="StockFileFormats" />
+                                <Button Content="{l:T 'Save as…'}" Classes="accent" Click="SaveStockFile_Click" Margin="0,8,0,0" Padding="14,4"
+                                        HorizontalAlignment="Right" />
+                            </StackPanel>
+                        </Border>
+                    </LayoutTransformControl>
+                </Popup>
+
+                <LayoutTransformControl HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="10,10,10,116" LayoutTransform="{DynamicResource InterfaceScale}">
+                    <Border x:Name="StockFileBusy" IsVisible="False"
+                            CornerRadius="8" Background="{l:Ink #F2181C24}" BorderBrush="{l:Ink #4FC3F7}" BorderThickness="1" Padding="12,8">
+                        <StackPanel Orientation="Horizontal">
+                            <ProgressBar x:Name="StockFileProgress" Maximum="1" MinWidth="0" Width="90" VerticalAlignment="Center" Margin="0,0,10,0" />
+                            <TextBlock x:Name="StockFileBusyText" VerticalAlignment="Center" MaxWidth="320" TextTrimming="CharacterEllipsis" />
+                            <Button Content="{l:T 'Stop'}" Click="StopStockFile_Click" Margin="12,0,0,0" Padding="10,2" />
+                        </StackPanel>
+                    </Border>
+                </LayoutTransformControl>
 
                 <!-- A STEP file takes a while: it is read in the background. -->
                 <LayoutTransformControl HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="10,10,10,64" LayoutTransform="{DynamicResource InterfaceScale}">

@@ -41,6 +41,8 @@ public partial class ViewerControl
                 await viewer.TryDriven(Path.Combine(Path.GetDirectoryName(file)!, "turn-driven-tools-fanuc.nc"), folder);
             if (file is not null && viewer._toolpath.IsTurning)
                 await viewer.TrySecondSpindle(Path.Combine(Path.GetDirectoryName(file)!, "turn-two-spindles-haas.nc"), folder);
+            if (file is not null)
+                await viewer.TryStockFile(file, folder);
             if (Core.Parts.CamJob.Beside(file) is not null)
                 await viewer.TryCamFolder(file!, folder);
             if (file is not null && File.Exists(Path.ChangeExtension(file, ".step")) && File.Exists(Core.Parts.StepFile.Converter))
@@ -85,6 +87,9 @@ public partial class ViewerControl
         DxfPopup.IsOpen = true;
         await Save((Control)DxfPopup.Child!, "card-dxf");
         DxfPopup.IsOpen = false;
+        OpenStockFileCard();
+        await Save((Control)StockFilePopup.Child!, "card-export-stock");
+        StockFilePopup.IsOpen = false;
         foreach (var page in Enum.GetValues<SettingsPage>())
         {
             if (page == SettingsPage.Editor && !SettingsCard.HasEditor)
@@ -439,6 +444,30 @@ public partial class ViewerControl
             what.UpdateLayout();
             await File.WriteAllBytesAsync(Path.Combine(folder, name + ".png"), Png(PictureOf(what)));
         }
+    }
+
+    /// <summary>The stock of a program written as a STEP file, while the window stays usable.</summary>
+    private async Task TryStockFile(string file, string folder)
+    {
+        void Check(bool good, string what)
+        {
+            if (!good)
+                throw new InvalidOperationException("the export of the stock: " + what);
+        }
+
+        OpenProgram(file);
+        for (int i = 0; i < 100 && (_parseCancel is not null || StockIsPending); i++)
+            await Task.Delay(100);
+        Check(StockFileItem.IsEnabled && _stock is not null, "it cannot be asked for");
+        string path = Path.Combine(folder, Path.GetFileNameWithoutExtension(file) + "-stock.step");
+        var writing = ExportStock(path, Core.Export.StockFormat.Step, "STEP", "part", StockOfNow(_stock!));
+        Check(StockFileBusy.IsVisible && !StockFileItem.IsEnabled, "nothing says that it is being written");
+        await Task.Delay(700);
+        await File.WriteAllBytesAsync(Path.Combine(folder, "export-stock-busy.png"), Png(PictureOf(this)));
+        await writing;
+        Check(File.Exists(path) && !StockFileBusy.IsVisible && StockFileItem.IsEnabled, "it is not written: " + SelectionStatus.Text);
+        await File.WriteAllBytesAsync(Path.Combine(folder, "export-stock-done.png"), Png(PictureOf(this)));
+        File.Delete(path);
     }
 
     /// <summary>A program compared with the STEP file of its part beside it, and that file as the stock and the fixture of the settings.</summary>

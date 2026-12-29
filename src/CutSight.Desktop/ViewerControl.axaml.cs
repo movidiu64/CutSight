@@ -796,6 +796,7 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
         _stockContacts = [];
         ShowContacts();
         _stock = StockIsManual ? _toolpath.IsTurning ? ManualBar() : ManualStock() : AutomaticStock();
+        UpdateStockFileItem();
         KeepOldStock(edited && seen && !_simActive && _stock is not null && StockCheck.IsChecked == true);
         RefreshSection();
         if (StockIsManual && _stock is null && StockCheck.IsChecked == true)
