@@ -4,6 +4,7 @@
 // Reads an NC program the way the viewer does and prints what CutSight makes of it, without the viewer
 // (so also on Linux): the control found, tools, operations, sizes, time, messages and moves, or a picture of the path.
 // The folder NAME.sim that CAM wrote beside it gives its tools and is checked against it.
+// A program that it starts from (CUTSIGHT STOCK FROM) is read from the same folder, for the same control.
 //
 //   dotnet run tools/inspect.cs -- program.nc [options]
 //
@@ -94,16 +95,19 @@ if (control is not null)
 
 string text = ProgramFile.Read(File.ReadAllBytes(file)).Text;
 var (dialect, machine) = ControlCatalog.All[id];
-var cam = CamJob.Beside(Path.GetFullPath(file)) is { } folder ? CamJob.Load(folder) : null;
-var options = new InterpreterOptions
+string whole = Path.GetFullPath(file);
+var cam = CamJob.Beside(whole) is { } folder ? CamJob.Load(folder) : null;
+var earlier = new EarlierPrograms((other, _) => new(Options(other) with { CutterRadii = new Dictionary<int, double>() }, ProgramReading.Own));
+var options = Options(whole) with { PartSource = earlier.For(whole, default) };
+InterpreterOptions Options(string program) => new()
 {
     Dialect = dialect,
     Machine = machine,
     Machines = CutSight.Core.Machines.MachineTemplates.All,
     CutterRadii = radii,
     WireFeedIsAverage = true, // the viewer's setting unless it is changed there
-    SubprogramSource = number => Beside([$"O{number:0000}", $"O{number}", $"{number:0000}", $"{number}"]),
-    NamedSubprogramSource = name => Beside([name]),
+    SubprogramSource = number => ProgramFolder.Subprogram(program, number),
+    NamedSubprogramSource = name => ProgramFolder.Read(program, name),
 };
 var path = Interpreter.Run(text, cam?.Apply(options) ?? options);
 
@@ -247,23 +251,6 @@ static int Fail(string message)
 static string N(double v) => (Math.Abs(v) < 5e-5 ? 0 : v).ToString("0.####");
 
 static string Box(Bounds3 b) => b.IsEmpty ? "nothing" : $"X {N(b.Min.X)}..{N(b.Max.X)}  Y {N(b.Min.Y)}..{N(b.Max.Y)}  Z {N(b.Min.Z)}..{N(b.Max.Z)}";
-
-// Subprograms in files next to the program, as in ViewerControl.ProgramBeside.
-(string Text, string Name)? Beside(string[] names)
-{
-    string own = Path.GetExtension(file);
-    foreach (string other in Directory.EnumerateFiles(Path.GetDirectoryName(Path.GetFullPath(file))!)
-        .OrderBy(f => Path.GetExtension(f).Equals(own, StringComparison.OrdinalIgnoreCase) ? 0 : 1).ThenBy(f => f, StringComparer.Ordinal))
-    {
-        string name = Path.GetFileName(other), ext = Path.GetExtension(other).ToLowerInvariant();
-        string asked = ext == ".pnt" ? name : Path.GetFileNameWithoutExtension(name);
-        bool program = ext is "" or ".pnt" or ".nc" or ".ngc" or ".tap" or ".cnc" or ".gcode" or ".mpf" or ".spf" or ".eia" or ".iso"
-            or ".i" or ".pm" or ".prg" or ".ptp" or ".h" or ".hc" or ".txt";
-        if (program && names.Contains(asked, StringComparer.OrdinalIgnoreCase) && Path.GetFullPath(other) != Path.GetFullPath(file))
-            return (File.ReadAllText(other), name);
-    }
-    return null;
-}
 
 void Draw(string target)
 {

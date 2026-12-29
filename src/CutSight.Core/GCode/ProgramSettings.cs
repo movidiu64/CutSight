@@ -15,7 +15,7 @@ namespace CutSight.Core.GCode;
 public sealed class ProgramSettings
 {
     private const RegexOptions Options = RegexOptions.IgnoreCase | RegexOptions.CultureInvariant;
-    private const string Keyword = "CUTSIGHT";
+    internal const string Keyword = "CUTSIGHT";
 
     /// <summary>In parentheses, after a semicolon, or in a Klartext structure line (<c>* - CUTSIGHT …</c>).</summary>
     internal static readonly Regex Comment = new(

@@ -175,7 +175,7 @@ public sealed class EarlierProgram
     /// <param name="path">What it does.</param>
     /// <param name="stock">What it starts from.</param>
     /// <param name="estimated">That stock is only estimated round its cuts.</param>
-    public EarlierProgram(string name, Toolpath path, StockBox? stock, bool estimated) => (Name, Path, Stock, IsEstimated) = (name, path, stock, estimated);
+    public EarlierProgram(string name, Toolpath path, StockBox? stock, bool estimated) => (Name, Path, Stock, IsEstimated) = (name, path, stock, estimated || path.Settings?.Before?.IsEstimated == true);
 
     /// <summary>It was found, but not read.</summary>
     public EarlierProgram(string name, LocalText problem) : this(name, Toolpath.Empty, null, false) => _problem = problem;
@@ -188,7 +188,7 @@ public sealed class EarlierProgram
 
     public StockBox? Stock { get; }
 
-    /// <summary>Its stock is a guess, so what it leaves is one too.</summary>
+    /// <summary>Its stock is a guess, or that of a program before it: so what it leaves is one too.</summary>
     public bool IsEstimated { get; }
 
     /// <summary>Why nothing can start from it; null when all is well.</summary>
@@ -216,6 +216,14 @@ public sealed class EarlierProgram
 
     /// <summary>The first tool that cuts without its size being known; null when all are.</summary>
     public int? UnknownTool => Path.Moves.FirstOrDefault(m => !m.IsRapid && !m.NotCutting && m.CompensationRadius <= 0 && !Path.Tools.ContainsKey(m.Tool))?.Tool;
+
+    /// <summary>Read again, it does the same: what was worked out for this one holds for the other too.</summary>
+    internal bool LeavesTheSame(EarlierProgram other) =>
+        Name == other.Name && _problem is null && other._problem is null && IsEstimated == other.IsEstimated && Stock == other.Stock && Path.Dialect == other.Path.Dialect
+        && Path.Moves.Count == other.Path.Moves.Count && Path.Moves.SequenceEqual(other.Path.Moves) && Path.Diagnostics.Where(IsError).SequenceEqual(other.Path.Diagnostics.Where(IsError))
+        && Path.Tools.Count == other.Path.Tools.Count && Path.Tools.All(t => other.Path.Tools.TryGetValue(t.Key, out var tool) && tool == t.Value);
+
+    private static bool IsError(Diagnostic d) => d.Severity == DiagnosticSeverity.Error;
 
     private (Bounds3 Box, int Pieces)? Left
     {
