@@ -848,6 +848,9 @@ msgstr "Între puncte"
 msgid "ΔØ"
 msgstr "ΔØ"
 
+msgid "Distance"
+msgstr "Distanță"
+
 msgid "ΔX"
 msgstr "ΔX"
 
@@ -5533,9 +5536,6 @@ msgstr "Colțuri X Y Z"
 msgid "Along Z"
 msgstr "Pe Z"
 
-msgid "Along X"
-msgstr "Pe X"
-
 msgid "Height, Z"
 msgstr "Înălțimea, Z"
 
@@ -5658,9 +5658,6 @@ msgstr "Lățimea bacurilor"
 
 msgid "Other width, thickness and middle"
 msgstr "Altă lățime, grosimea și mijlocul"
-
-msgid "Width"
-msgstr "Lățime"
 
 msgid "Thickness of a jaw"
 msgstr "Grosimea unui bac"
@@ -6430,28 +6427,177 @@ msgstr "{0} Dar linia {1} nu se simulează: ce taie ea pe mașină a rămas aici
 msgid "The bar does not lie where the rotary table turns it: its middle is at Y{0:0.###} Z{1:0.###} mm, the axis of the table at Y{2:0.###} Z{3:0.###} mm. Correct this first: other messages about the stock may only follow from it. A bar without Y and Z in its STOCK comment lies round the axis."
 msgstr "Bara nu stă unde o rotește masa: mijlocul ei este la Y{0:0.###} Z{1:0.###} mm, iar axa mesei la Y{2:0.###} Z{3:0.###} mm. Corectează întâi asta: alte mesaje despre semifabricat pot veni doar de aici. O bară fără Y și Z în comentariul STOCK stă în jurul axei."
 
-# ---- StockMeasure.cs
+# ---- StockFaceMeasure.cs
 
-msgid "Gap"
-msgstr "Gol"
+msgid "Radius sure to ±"
+msgstr "Raza e sigură la ±"
+
+msgid "Arc angle"
+msgstr "Unghiul arcului"
+
+msgid "Ø of its circle"
+msgstr "Ø cercului ei"
+
+msgid "Angle between its sides"
+msgstr "Unghiul la vârf"
+
+msgid "Ø here"
+msgstr "Ø aici"
+
+msgid "Largest Ø"
+msgstr "Cel mai mare Ø"
+
+msgid "Smallest Ø"
+msgstr "Cel mai mic Ø"
+
+msgid "Length along its axis"
+msgstr "Lungime pe axă"
+
+msgid "Width"
+msgstr "Lățime"
+
+msgid "Along X"
+msgstr "Pe X"
+
+msgid "Along Y"
+msgstr "Pe Y"
+
+msgid "Angle to the horizontal"
+msgstr "Față de orizontală"
+
+msgid "Depth from the top"
+msgstr "Adâncime de sus"
+
+msgid "Pocket along X"
+msgstr "Buzunar pe X"
+
+msgid "Pocket along Y"
+msgstr "Buzunar pe Y"
+
+msgid "Gap in front"
+msgstr "Gol în față"
+
+msgid "Material under it"
+msgstr "Material dedesubt"
+
+msgid "Material behind"
+msgstr "Material în spate"
+
+msgid "Point to axis"
+msgstr "Punct și axă"
+
+msgid "Point to edge"
+msgstr "Punct și muchie"
+
+msgid "Point to plane"
+msgstr "Punct și plan"
+
+msgid "ΔR"
+msgstr "ΔR"
+
+msgid "Between axes"
+msgstr "Între axe"
+
+msgid "On the same axis"
+msgstr "Pe aceeași axă"
+
+msgid "To the axis"
+msgstr "Până la axă"
+
+msgid "Between two axes"
+msgstr "Între două axe"
+
+msgid "Edge to axis"
+msgstr "Muchie și axă"
+
+msgid "Between two edges"
+msgstr "Între două muchii"
+
+msgid "Shortest distance"
+msgstr "Distanța cea mai mică"
+
+msgid "Axis to plane"
+msgstr "De la axă la plan"
+
+msgid "Axis and plane"
+msgstr "Axă și plan"
+
+msgid "Edge and plane"
+msgstr "Muchie și plan"
+
+msgid "Between parallel planes"
+msgstr "Între plane paralele"
+
+msgid "Angle between planes"
+msgstr "Unghiul dintre plane"
+
+msgid "To the near side"
+msgstr "Până la marginea din față"
+
+msgid "To the far side"
+msgstr "Până la marginea opusă"
+
+msgid "The other side of it"
+msgstr "Partea cealaltă"
+
+# ---- StockPick.cs
+
+msgid "End of the edge"
+msgstr "Capăt de muchie"
+
+msgid "Corner"
+msgstr "Colț"
+
+msgid "Circle edge"
+msgstr "Muchie rotundă"
+
+msgid "Round edge"
+msgstr "Muchie în arc"
+
+msgid "Edge"
+msgstr "Muchie"
+
+msgid "Top"
+msgstr "Suprafață de sus"
+
+msgid "Floor"
+msgstr "Fund"
+
+msgid "Underside"
+msgstr "Suprafață de jos"
 
 msgid "Wall"
 msgstr "Perete"
 
-msgid "Material"
-msgstr "Material"
+msgid "Slope"
+msgstr "Suprafață înclinată"
 
-msgid "Pocket"
-msgstr "Buzunar"
+msgid "Inside radius"
+msgstr "Rază interioară"
 
-msgid "Wall to wall along {0}"
-msgstr "De la perete la perete pe {0}"
+msgid "Outside diameter"
+msgstr "Diametru exterior"
 
-msgid "Step in Z"
-msgstr "Treaptă pe Z"
+msgid "Outside radius"
+msgstr "Rază exterioară"
 
-msgid "Distance"
-msgstr "Distanță"
+msgid "Inside cone"
+msgstr "Con interior"
+
+msgid "Outside cone"
+msgstr "Con exterior"
+
+msgid "Sphere"
+msgstr "Sferă"
+
+msgid "Fillet"
+msgstr "Racordare"
+
+msgid "Rounded edge"
+msgstr "Muchie rotunjită"
+
+msgid "Free surface"
+msgstr "Suprafață liberă"
 
 # ---- TemplatePage.cs
 
@@ -7096,9 +7242,6 @@ msgstr "Perete rotund frezat"
 
 msgid "Milled wall"
 msgstr "Perete frezat"
-
-msgid "Corner"
-msgstr "Colț"
 
 msgid "Surface"
 msgstr "Suprafață"
@@ -8365,23 +8508,8 @@ msgstr "Setări mașină"
 
 # ---- ViewerControl.StockMeasure.cs
 
-msgid "Top edge"
-msgstr "Muchie de sus"
-
-msgid "Bottom edge"
-msgstr "Muchie de jos"
-
-msgid "Top corner"
-msgstr "Colț de sus"
-
-msgid "Floor corner"
-msgstr "Colț la fund"
-
-msgid "Top"
-msgstr "Suprafață de sus"
-
-msgid "Floor"
-msgstr "Fund"
+msgid "Measuring…"
+msgstr "Măsor…"
 
 msgid "This program has no feed moves, so there is no stock to measure."
 msgstr "Acest program nu are mișcări de lucru, deci nu există semifabricat de măsurat."
@@ -8392,20 +8520,14 @@ msgstr "Semifabricatul încă se taie…"
 msgid "Nothing to pick here: move onto the stock until an edge, a corner or a surface shows. Right click or Esc to stop."
 msgstr "Aici nu este nimic de ales: mută mouse-ul pe semifabricat până apare o muchie, un colț sau o suprafață. Clic dreapta sau Esc oprește."
 
-msgid "Move onto the stock: the edge or corner of a wall lights up (□ corner, ◇ edge); elsewhere the surface (wall, floor, top) is taken. A floor gives the pocket size, a wall the gap in front and the wall behind. Right click or Esc to stop."
-msgstr "Mută mouse-ul pe semifabricat: se aprinde muchia sau colțul unui perete (□ colț, ◇ muchie); în rest se ia suprafața (perete, fund, sus). Un fund dă mărimea buzunarului, un perete golul din față și peretele din spate. Clic dreapta sau Esc oprește."
+msgid "Move onto the stock: the surface under the mouse lights up, near an edge (◇) or a corner (□) that one is taken. Click for its radius, sizes and depth; click a second one for what is between the two. Right click or Esc to stop."
+msgstr "Mută mouse-ul pe semifabricat: suprafața de sub el se aprinde, iar lângă o muchie (◇) sau un colț (□) se ia acela. Clic pentru rază, dimensiuni și adâncime; clic pe încă una pentru ce este între ele. Clic dreapta sau Esc oprește."
 
-msgid "Wall height"
-msgstr "Înălțimea peretelui"
+msgid "Deviation: how far the surface that was cut is from the shape it is measured as."
+msgstr "Abatere: cât de departe este suprafața tăiată de forma după care se măsoară."
 
 msgid "Pick a second edge, corner or surface to measure between them."
 msgstr "Alege a doua muchie, colț sau suprafață ca să măsori între ele."
-
-msgid "Between · {0}"
-msgstr "Între · {0}"
-
-msgid "Across the wall"
-msgstr "Peste perete"
 
 # ---- ViewerControl.Surface.cs
 
@@ -9088,30 +9210,6 @@ msgstr "Bucata este încă prinsă de restul semifabricatului (aici nu este tăi
 
 msgid "Piece taken out ({0:0.#} mm²), {1} out in all."
 msgstr "Bucată scoasă ({0:0.#} mm²), {1} scoase în total."
-
-msgid "Wall at X {0}   (Y {1}, Z {2})"
-msgstr "Perete la X {0}   (Y {1}, Z {2})"
-
-msgid "Wall at Y {0}   (X {1}, Z {2})"
-msgstr "Perete la Y {0}   (X {1}, Z {2})"
-
-msgid "Wall at X {0} Y {1} Z {2}"
-msgstr "Perete la X {0} Y {1} Z {2}"
-
-msgid "POCKET  {0} × {1}   depth {2} {3}"
-msgstr "BUZUNAR  {0} × {1}   adâncime {2} {3}"
-
-msgid "Floor Z {0}   depth {1}   left under it {2}"
-msgstr "Fund Z {0}   adâncime {1}   rămas sub el {2}"
-
-msgid "Top Z {0}   stock height {1}"
-msgstr "Sus Z {0}   înălțimea semifabricatului {1}"
-
-msgid "at Z {0}"
-msgstr "la Z {0}"
-
-msgid "Open on the sides: no pocket size here."
-msgstr "Deschis pe laturi: aici nu există mărime de buzunar."
 
 msgid "A model is a part, stock or fixture: load it with Compare, or in Setup."
 msgstr "Un model este piesă, semifabricat sau dispozitiv: încarcă-l din Compară sau din Pregătire."

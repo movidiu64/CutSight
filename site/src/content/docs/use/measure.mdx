@@ -12,7 +12,7 @@ import compare from '../../../assets/view-compare.webp';
 Press **Measure** or <kbd>D</kbd>, then choose what to measure:
 
 - **Program**: the lines and arcs as written, exact to their digits. The one under the mouse lights up, with its ends, middle, centre, crossings and holes to snap to. One click on a line or an arc measures it; two picks give the distance, the angle or the gap between them.
-- **Stock**: walls, pockets and heights of the cut part.
+- **Stock**: any surface of the cut part, with its edges and corners.
 
 On a [lathe](../turning/) both give diameters.
 
@@ -21,6 +21,20 @@ While the simulation stands somewhere in the program, the stock is measured as i
 <Image src={measure} alt="The Measure page of the panel" />
 
 **Keep** a dimension to leave it in the view, and give it the size from the drawing: `30`, `30 ±0.02`, `30 +0.02 -0.01` or `30 H7`. The deviation is green within the tolerance and red outside. Dimensions of the program are measured again when you edit it.
+
+### On the cut part
+
+Move the mouse over the part: the surface under it lights up in green with its outline, and beside the mouse stands what it is and its radius. Near an edge or a corner, that one is taken. A click measures it:
+
+- **Radius**: rounded corners and holes in any direction, rounds at a floor, cones and spheres. You get the radius, the diameter, the centre and the length.
+- **Flat surface**: its length and width, its angle when it is tilted, the free space in front of it and the material behind it. A floor also gives its depth and the size of the pocket.
+- **Edge**: its length, or its radius when it is round.
+
+A click on a second one gives what is between the two: the distance or the angle. From a hole it is measured from its axis. The third click starts a new measurement.
+
+The numbers come from the paths of the tools, not from the picture. When a surface is not quite the shape it is measured as, for example an arc that CAM wrote in short lines, **Deviation** says how far off it is. For a short piece of an arc there is also **Radius sure to ±**.
+
+In a [part in several clampings](../simulation/#a-part-in-several-clampings), what the clampings before have cut is measured in the same way.
 
 ## Compare
 

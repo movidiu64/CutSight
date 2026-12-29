@@ -170,12 +170,34 @@ public class StockFaceTests
     }
 
     /// <summary>The part of the samples, laid on its long side in its third clamping: what the first one cut stands upright now.</summary>
-    [Fact]
-    public void What_an_earlier_clamping_cut_is_measured_lying_on_its_side()
+    private static Part Third(int cells)
     {
         string file = Path.Combine(AppContext.BaseDirectory, "samples", "three-clampings", "OP3.nc");
         var programs = new EarlierPrograms((_, _) => new(new InterpreterOptions(), ProgramReading.Own));
-        var part = new Part(Interpreter.Run(File.ReadAllText(file), new InterpreterOptions { PartSource = programs.For(file, default) }));
+        return new Part(Interpreter.Run(File.ReadAllText(file), new InterpreterOptions { PartSource = programs.For(file, default) }), cells: cells);
+    }
+
+    /// <summary>Where a side goes over into a round it ends at the same place however fine the grid is, and beside that place only one of the two is found.</summary>
+    [Theory]
+    [InlineData(300)]
+    [InlineData(450)]
+    [InlineData(600)]
+    public void A_side_ends_where_its_round_begins(int cells)
+    {
+        var part = Third(cells);
+        Assert.Equal(46, Value(part.Click(new(40, 2, -70), new(0, 0, 1)), "Along X"), 3); // between two rounds of R12
+        Assert.Equal(26, Value(part.Click(new(-10, 2, -30), new(1, 0, 0)), "Height"), 3);
+        for (double x = 16.8; x <= 17.1; x += 0.02)
+        {
+            var model = part.Faces.At(new(x, 3.03, -70), new(0, 0, 1))!.Model;
+            Assert.True(model.Shape == FaceShape.Plane || Math.Abs(model.Radius - 12) < 0.02, $"{x}: {model}");
+        }
+    }
+
+    [Fact]
+    public void What_an_earlier_clamping_cut_is_measured_lying_on_its_side()
+    {
+        var part = Third(400);
 
         // The pocket, 42 x 26 and 8 deep under the milled top, from the front.
         var floor = part.Click(new(40, -50, -30), new(0, 1, 0));

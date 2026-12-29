@@ -45,7 +45,7 @@ public sealed class StockFaces(StockProbe probe)
         }
         var face = Find(hit.Triangle, point, normal, cancel);
         Keep(face);
-        if (Off(face) > Tolerances[0] && Clearer(face, hit.Triangle, point, normal, cancel) is { } clear)
+        if (Off(face) > 1.5 * Tolerances[0] && Clearer(face, hit.Triangle, point, normal, cancel) is { } clear)
             return clear with { Point = point, Normal = clear.Out(point) };
         return face;
     }
@@ -61,15 +61,16 @@ public sealed class StockFaces(StockProbe probe)
         var (u, v) = FaceFit.Across(normal);
         foreach (var way in new[] { u, u * -1, v, v * -1 })
         {
-            var t = start;
-            for (int step = 0; step < 80 && (Vec3.Dot(MiddleOf(t) - point, way) < 5 * _cell || rough.Triangles!.Contains(t)); step++)
+            // As far as the rough one goes; over an edge there is another face for sure.
+            Triangle t = start, last = start;
+            for (int step = 0; step < 100 && rough.Triangles!.Contains(t); step++)
             {
                 var on = Enumerable.Range(0, 3).Select(side => _tiles.Over(t, side)).OfType<Triangle>().Select(n => (Triangle: n, Way: Vec3.Dot(MiddleOf(n) - MiddleOf(t), way))).ToList();
                 if (on.Count == 0 || on.Max(n => n.Way) <= 0)
                     break;
-                t = on.MaxBy(n => n.Way).Triangle;
+                (last, t) = (t, on.MaxBy(n => n.Way).Triangle);
             }
-            if (rough.Triangles!.Contains(t) || Vec3.Dot(NormalOf(t), normal) < 0.8)
+            if (rough.Triangles!.Contains(t) || Vec3.Dot(NormalOf(t), NormalOf(last)) < 0.99)
                 continue;
             var near = NormalOf(t);
             var other = _found.Find(f => f.Triangles!.Contains(t));

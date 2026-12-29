@@ -120,9 +120,10 @@ wire leaning with taper in the stock, comparison with an STL part, error / warni
 **Measuring**
 - ✅ Measures taken from the G-code geometry, exact to the program's digits, as in CAD: hover shows the element and the snap
   (end, middle, centre, intersection, hole, perpendicular); a line or arc as a whole; distances, angles, parallel gaps,
-  circle to circle; dimensions drawn in the view. On the stock: edges and corners of walls, made exact from the tool paths.
+  circle to circle; dimensions drawn in the view.
+- ✅ On the stock: every surface, lit up under the mouse, with its radius and sizes; its edges and corners; distances and angles between two. Exact from the
+  tool paths, also for what an earlier clamping cut.
 - ✅ Several dimensions kept on the view at once, each with a nominal value and tolerance (±, + / −, H7) and the deviation.
-- · Measures on the simulated stock (pocket size, wall thickness) always show the grid's accuracy.
 
 **Wire EDM**
 - ✅ Wire page: offsets (H registers, the differences between passes), cut length per contour and in total, start holes.
