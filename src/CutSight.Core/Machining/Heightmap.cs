@@ -49,6 +49,19 @@ public sealed partial class Heightmap
         _height = new float[Nx * Ny];
         _cutBy = new byte[Nx * Ny];
         Array.Fill(_height, (float)stock.Max.Z);
+        if (stock is { Shape: StockShape.Part, Part: { } part })
+        {
+            // Cutting it again takes as long as those programs do, so the result is kept.
+            var content = part.StateFor(stock, maxCellsPerSide, () =>
+            {
+                MarkAllDirty();
+                CutEarlier(part);
+                return Save(null);
+            }).Content;
+            (_height, _cutBy, _outside, _floor, _gapLow, _gapHigh, _kerf, _wireBy, _openedBy, _layers, PiecesOut) = content;
+            MarkAllDirty();
+            return;
+        }
         if (stock.Shape == StockShape.Bar)
         {
             LayBar(stock);
@@ -215,7 +228,7 @@ public sealed partial class Heightmap
     /// Only the material counts, not what the shank and the holder meet: for a program that plays, where nobody asks, and where these
     /// looks take as long as the cut. What is left of the stock is the same.
     /// </summary>
-    internal bool OnlyCuts { get; init; }
+    internal bool OnlyCuts { get; set; }
 
     /// <summary>About how much memory the grid takes (heights, marks, the outline of a round or mesh stock, layers).</summary>
     public long Bytes => (long)Nx * Ny * (sizeof(float) + sizeof(byte) + (_outside is null ? 0 : sizeof(bool))

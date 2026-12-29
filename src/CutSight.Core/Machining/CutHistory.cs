@@ -39,6 +39,7 @@ internal sealed class CutHistory(Toolpath toolpath, StockBox stock, int maxCells
     private int _own = -1; // a move that counts too, although it is not before
     private int _last = -1; // the move that took the last point away: most often it took the next one too
     private Heightmap? _blank; // of a stock with a shape of its own
+    private readonly CutHistory? _earlier = stock.Part is { Raw.Mesh: null } part ? new(part.Cuts, stock with { Shape = StockShape.Box, Part = null }, maxCellsPerSide) : null;
     private readonly Dictionary<(int Tool, double Radius), ToolProfile> _wide = [];
     private readonly Dictionary<(int Tool, double Radius), (IReadOnlyList<(ToolProfile, double)> Shank, IReadOnlyList<(ToolProfile, double)> Holder)> _bodies = [];
     private readonly Dictionary<int, IReadOnlyList<Vec3>> _chords = [];
@@ -301,7 +302,9 @@ internal sealed class CutHistory(Toolpath toolpath, StockBox stock, int maxCells
             case StockShape.Bar:
                 double dz = p.Z - stock.CentreZ, away2 = dy * dy + dz * dz, inside = stock.Bore > 0 ? stock.Bore / 2 + Hair : 0;
                 return away2 < outside * outside && away2 >= inside * inside;
-            case StockShape.Mesh:
+            case StockShape.Part when _earlier is not null:
+                return stock.Part!.Raw.Has(p, Hair) && !_earlier.IsGone(p, int.MaxValue);
+            case StockShape.Mesh or StockShape.Part:
                 // Only its grid tells its shape: all the cells round the point have to be that high.
                 _blank ??= new Heightmap(stock, maxCellsPerSide);
                 int i = (int)Math.Floor((p.X - stock.Min.X) / _blank.Cell), j = (int)Math.Floor((p.Y - stock.Min.Y) / _blank.Cell);
@@ -328,7 +331,7 @@ internal sealed class CutHistory(Toolpath toolpath, StockBox stock, int maxCells
             top = near;
         if (stock.Shape == StockShape.Bar)
             top = Math.Min(top, stock.CentreZ + Math.Sqrt(Math.Max(0, stock.Diameter * stock.Diameter / 4 - (y - stock.CentreY) * (y - stock.CentreY))));
-        else if (_blank?.HeightAt(x, y) is { } height)
+        else if ((stock.Shape == StockShape.Part ? _blank ??= new Heightmap(stock, maxCellsPerSide) : _blank)?.HeightAt(x, y) is { } height)
             top = Math.Min(top, height);
         Lower(1, 0, _leaves);
         return Math.Max(top, z);

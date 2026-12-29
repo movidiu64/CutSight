@@ -89,6 +89,11 @@ public sealed record InterpreterOptions
     /// </summary>
     public Func<string, (string Text, string Name)?>? TemplateSource { get; init; }
 
+    /// <summary>
+    /// The program that a CUTSIGHT STOCK FROM comment names, read as this one is; null when there is none of that name.
+    /// </summary>
+    public Func<string, Machining.EarlierProgram?>? PartSource { get; init; }
+
     /// <summary>Tool table: overrides what is read from the program's comments.</summary>
     public IReadOnlyDictionary<int, ToolDefinition> Tools { get; init; } = new Dictionary<int, ToolDefinition>();
 
@@ -927,6 +932,8 @@ public sealed partial class Interpreter
             for (int i = 0; i < own.Count; i++)
                 state.Moves[i] = own[i];
         }
+        if (settings is not null)
+            state.Diagnostics.AddRange(settings.FindPartBefore(_given.PartSource, onMill: !state.IsWire && !_dialect.Turning).ToList());
         var toolpath = Finished();
         if (state.IsWire)
         {

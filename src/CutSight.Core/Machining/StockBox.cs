@@ -17,6 +17,9 @@ public enum StockShape
 
     /// <summary>A part already shaped (casting, earlier operation) from an STL: its top seen from above.</summary>
     Mesh,
+
+    /// <summary>What other programs have left of their stock, in another clamping or in this one.</summary>
+    Part,
 }
 
 /// <summary>
@@ -33,10 +36,13 @@ public sealed record StockBox(Vec3 Min, Vec3 Max, StockShape Shape = StockShape.
     public bool IsValid => Max.X - Min.X > 1e-6 && Max.Y - Min.Y > 1e-6 && Max.Z - Min.Z > 1e-6
         && (Shape != StockShape.Cylinder || Math.Abs((Max.X - Min.X) - (Max.Y - Min.Y)) < 1e-6)
         && (Shape != StockShape.Bar || Math.Abs((Max.Y - Min.Y) - (Max.Z - Min.Z)) < 1e-6)
-        && (Shape != StockShape.Mesh || Mesh is not null) && Bore >= 0 && (Bore == 0 || Bore < Diameter);
+        && (Shape != StockShape.Mesh || Mesh is not null) && (Shape != StockShape.Part || Part is not null) && Bore >= 0 && (Bore == 0 || Bore < Diameter);
 
     /// <summary>For <see cref="StockShape.Mesh"/>: the shape, in program coordinates.</summary>
     public CutSight.Core.Parts.StlMesh? Mesh { get; init; }
+
+    /// <summary>For <see cref="StockShape.Part"/>: what the programs before have made of it.</summary>
+    public CutPart? Part { get; init; }
 
     /// <summary>Stock shaped like a mesh (only its top, seen from above, counts).</summary>
     public static StockBox FromMesh(CutSight.Core.Parts.StlMesh mesh) =>
@@ -76,7 +82,7 @@ public sealed record StockBox(Vec3 Min, Vec3 Max, StockShape Shape = StockShape.
         if (x < Min.X || x > Max.X || y < Min.Y || y > Max.Y)
             return false;
         if (Shape != StockShape.Cylinder)
-            return true; // a mesh's footprint is worked out on the grid
+            return true; // the footprint of a mesh or of a cut part is worked out on the grid
         double dx = x - CentreX, dy = y - CentreY, r = Diameter / 2;
         return dx * dx + dy * dy <= r * r;
     }
@@ -134,11 +140,12 @@ public sealed record StockBox(Vec3 Min, Vec3 Max, StockShape Shape = StockShape.
     }
 
     /// <summary>
-    /// The stock when none is set by hand: the one the program gives (cut down by <see cref="Fitted"/> when it is far
+    /// The stock when none is set by hand: none when it is to come from another program and that one does not give it, the one the program gives (cut down by <see cref="Fitted"/> when it is far
     /// larger than what is cut, unless <paramref name="wholeBlank"/>), otherwise <see cref="Auto"/>.
     /// </summary>
     public static StockBox? Automatic(Toolpath toolpath, bool wholeBlank = false) =>
-        toolpath.IsTurning ? toolpath.Settings?.Stock is { Shape: StockShape.Cylinder } bar ? bar : TurnedStock.Automatic(toolpath)
+        toolpath.Settings?.StockIsMissing == true ? null
+        : toolpath.IsTurning ? toolpath.Settings?.Stock is { Shape: StockShape.Cylinder } bar ? bar : TurnedStock.Automatic(toolpath)
         : (wholeBlank ? null : Fitted(toolpath)) ?? FromProgram(toolpath) ?? Auto(toolpath);
 
     /// <summary>The automatic stock as if the program had no CUTSIGHT comment for it: what is there when the comment is taken away.</summary>
