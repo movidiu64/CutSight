@@ -152,6 +152,11 @@ public partial class ViewerControl
             catch (OperationCanceledException)
             {
             }
+            catch (Exception ex)
+            {
+                Log.Error("while measuring the stock", ex);
+                done = true; // as where there is nothing
+            }
             finally
             {
                 _findingPick = null;

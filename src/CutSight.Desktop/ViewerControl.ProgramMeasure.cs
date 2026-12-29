@@ -125,6 +125,8 @@ public partial class ViewerControl
 
     private void View_MouseLeave(object sender, PointerEventArgs e)
     {
+        if (_findingPick is { Take: false } search)
+            search.Cancel.Cancel();
         if (_wantedPick is { Take: false })
             _wantedPick = null;
         Hover(null);
