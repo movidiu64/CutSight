@@ -68,11 +68,14 @@ internal static class Dialogs
     private static Avalonia.Controls.Primitives.OverlayLayer? OverlayLayerOf(Visual over) => Avalonia.Controls.Primitives.OverlayLayer.GetOverlayLayer(over);
 
     /// <summary>A file to open, or null. The filter is written as "Name|*.a;*.b|Name|*.*".</summary>
-    public static async Task<string?> Open(Visual over, string title, string filter)
+    public static async Task<string?> Open(Visual over, string title, string filter, string? folder = null)
     {
         if (TopLevel.GetTopLevel(over)?.StorageProvider is not { CanOpen: true } files)
             return null;
-        var chosen = await files.OpenFilePickerAsync(new FilePickerOpenOptions { Title = title, FileTypeFilter = Types(filter) });
+        var chosen = await files.OpenFilePickerAsync(new FilePickerOpenOptions
+        {
+            Title = title, FileTypeFilter = Types(filter), SuggestedStartLocation = folder is null ? null : await files.TryGetFolderFromPathAsync(folder),
+        });
         return chosen.Count == 0 ? null : chosen[0].TryGetLocalPath();
     }
 

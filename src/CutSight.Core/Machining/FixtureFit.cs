@@ -46,11 +46,11 @@ public static class FixtureFit
 
     /// <summary>
     /// How deep the stock stands in the fixture, mm: how far the piece that is deepest in it would have to go to be beside it. Zero when they
-    /// only touch, and for a stock from an STL, which is not a simple shape.
+    /// only touch, and for a stock that is not a simple shape: from an STL, or cut by an earlier program.
     /// </summary>
     public static double Overlap(StlMesh fixture, StockBox stock)
     {
-        if (stock.Shape == StockShape.Mesh || !stock.IsValid)
+        if (stock.Shape is StockShape.Mesh or StockShape.Part || !stock.IsValid)
             return 0;
         var depth = new Dictionary<int, (double X0, double X1, double Y0, double Y1, double Z0, double Z1, double Round)>();
         var polygon = new List<Vec3>();

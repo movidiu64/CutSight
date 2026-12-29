@@ -133,7 +133,7 @@ public partial class ViewerControl
     {
         string? source = _textPath;
         string name = source is null ? "program.nc" : $"{Path.GetFileNameWithoutExtension(source)}-edited{Path.GetExtension(source)}";
-        if (await Dialogs.Save(this, T("Save the changed program"), ProgramFilter, name, HasFolder(source) ? Path.GetDirectoryName(source) : null) is not { } file)
+        if (await Dialogs.Save(this, T("Save the changed program"), ProgramFilter, name, ProgramFolder.Exists(source) ? Path.GetDirectoryName(source) : null) is not { } file)
             return null;
         try
         {

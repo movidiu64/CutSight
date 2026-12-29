@@ -16,6 +16,9 @@ internal enum WriteChoice
     None,
     OverCam,
     OverComment,
+
+    /// <summary>What is chosen can only stand in the program.</summary>
+    InProgram,
 }
 
 internal enum SetupStep
@@ -34,14 +37,16 @@ internal enum SetupStep
 /// <param name="CamFixtures">The name of the CAM folder whose fixtures can hold the part, or null.</param>
 /// <param name="Offsets">G54 to G59 as they are set, mm; X of a lathe as a radius.</param>
 /// <param name="Used">The offsets that the program works in.</param>
+/// <param name="HasEarlier">The part of an earlier program can be the stock: this one is for a mill, and has a folder.</param>
+/// <param name="Before">The program that seems to be the one before, by its name; null when none does.</param>
 internal sealed record SetupContext(Toolpath Path, Func<bool, StockBox?> Automatic, string AutomaticText, string? Blank, bool HasStl, bool HasFixture, bool CamStock, string? CamFixtures,
-    IReadOnlyDictionary<int, Vec3> Offsets, IReadOnlyCollection<int> Used);
+    IReadOnlyDictionary<int, Vec3> Offsets, IReadOnlyCollection<int> Used, bool HasEarlier = false, string? Before = null);
 
 /// <summary>
 /// The stock, what holds it and the zero points, in the panel on the right: three steps of one page, and the templates at its end. What is changed here is seen at once
 /// in the drawing, in the 3D view and in the checks, and goes into the program with Apply.
 /// </summary>
-internal sealed class SetupPage : UserControl
+internal sealed partial class SetupPage : UserControl
 {
     private readonly StackPanel _body = new(), _notes = new(), _code = new();
     private readonly ContentControl _steps = new() { Focusable = false };
@@ -164,11 +169,14 @@ internal sealed class SetupPage : UserControl
         (_context, Draft, WholeBlank, StockStl, FixtureStl, Step, _review) = (context, draft, wholeBlank, stockStl, fixtureStl, step, null);
         Offsets = new(context.Offsets);
         Templates.Home();
+        (_before, _beforeProblem) = (context.Path.Settings?.Before, context.Path.Settings is { StockFrom: not null, Before: { } before } ? before.Problem?.Local : null);
         (Clamp, Adding, _more, _strapsOpen, _corners, _hot) = (0, false, false, draft.Clamps.Count > 0, false, "");
         _path = SetupSketch.Path(context.Path);
         _anchor = draft.Stock is { } stock ? StockEdit.NearestAnchor(stock) : (0, 0);
         Fail(null);
         Rebuild();
+        if (draft is { Source: StockSource.Earlier, Stock: null, Place: { } place })
+            EarlierWanted?.Invoke(place); // why there is none
     }
 
     /// <summary>What holds now, instead of what is on the page.</summary>
@@ -185,6 +193,8 @@ internal sealed class SetupPage : UserControl
         if (Draft is { FromCam: true } && context.CamFixtures is null)
             Draft = Draft with { FromCam = false };
         Rebuild();
+        if (Draft is { Source: StockSource.Earlier, Place: { } place })
+            EarlierWanted?.Invoke(place); // that program may be another one too
     }
 
     public void Show(SetupStep step)
@@ -310,7 +320,7 @@ internal sealed class SetupPage : UserControl
     /// <summary>What the page is made of: another form of it is built anew, the same one only gets its numbers.</summary>
     private string Form() => string.Join('|', Step, Draft!.Source, Draft.Stock is null, _corners, _more, Draft.Vise is not null, Draft.FromCam, _context!.CamFixtures, Draft.Clamps.Count, Clamp,
         string.Concat(Draft.Clamps.Select(c => c.Strap is null ? 'b' : 's')), _strapsOpen, Adding, Draft.Chuck is not null, Draft.SecondChuck is not null, Draft.Tailstock is not null, FixtureStl, StockStl,
-        Draft.Stock?.Bore > 0, Draft.Stock?.Shape == StockShape.Bar, string.Join(',', Offsets.Keys.Order()));
+        EarlierForm(), Draft.Stock?.Bore > 0, Draft.Stock?.Shape == StockShape.Bar, string.Join(',', Offsets.Keys.Order()));
 
     public void Refresh()
     {
@@ -339,6 +349,7 @@ internal sealed class SetupPage : UserControl
             (WriteCheck.IsChecked, WriteCheck.IsEnabled) = (writes.On, writes.Choice == WriteChoice.Free);
             ToolTip.SetTip(WriteCheck, writes switch
             {
+                (true, WriteChoice.InProgram) => T("What the part comes from always stands in the program: that is how the other programs of the part find it."),
                 (true, WriteChoice.OverCam) => T("A CAM folder beside the program wins over what is kept in the viewer: what differs from it can only stand in the program."),
                 (true, WriteChoice.OverComment) => T("The program has these values in a CUTSIGHT comment, which wins over what is kept in the viewer: Apply changes them there."),
                 _ => WriteTip,
@@ -437,6 +448,9 @@ internal sealed class SetupPage : UserControl
             case StockSource.Mesh:
                 StlWanted?.Invoke(true);
                 break;
+            case StockSource.Earlier:
+                ChooseEarlier();
+                return;
             case StockSource.Round:
                 Use(draft.WithStock(source, now.Shape == StockShape.Bar || TurnedTable is not null ? now.AsLyingBar(TurnedTable) : now.AsCylinder()));
                 break;
@@ -473,9 +487,16 @@ internal sealed class SetupPage : UserControl
             PageParts.Tile("PartRound", T("Round"), source == StockSource.Round, () => Source(StockSource.Round), T("A round bar, standing along Z or lying along X as a rotary table holds it")),
         };
         if (_context.HasStl || source == StockSource.Mesh)
-            tiles.Add(PageParts.Tile("PartMesh", T("3D model"), source == StockSource.Mesh, () => Source(StockSource.Mesh), T("A casting, or the part from the operation before; in program coordinates. Its top, seen from above, is the material.")));
+            tiles.Add(PageParts.Tile("PartMesh", T("3D model"), source == StockSource.Mesh, () => Source(StockSource.Mesh), T("A casting, or a part from elsewhere; in program coordinates. Its top, seen from above, is the material.")));
+        if (_context.HasEarlier || source == StockSource.Earlier)
+            tiles.Add(PageParts.Tile("PartBefore", T("Clamping before"), source == StockSource.Earlier, () => Source(StockSource.Earlier), T("The part as another program leaves it, turned as it is clamped now")));
         Add(PageParts.Tiles([.. tiles]));
 
+        if (source == StockSource.Earlier)
+        {
+            BuildEarlier();
+            return;
+        }
         if (source == StockSource.Automatic)
         {
             Add(PageParts.Tip(_context.AutomaticText));
@@ -588,8 +609,7 @@ internal sealed class SetupPage : UserControl
         _follow.Add(() =>
         {
             bool on = _anchor == (x, y);
-            dot.Fill = PageParts.Brush(on ? "#4FC3F7" : "#1B212B");
-            dot.Stroke = PageParts.Brush(on ? "#FFFFFF" : "#C9D2DE");
+            Mark(dot, on);
             point.IsChecked = on;
         });
         return point;

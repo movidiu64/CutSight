@@ -31,6 +31,25 @@ Singur, CutSight ia semifabricatul scris în program (BLK FORM, G30 / G31, G99).
 - Cât de fin se taie semifabricatul alegi din **Setări → Vedere și mouse → Precizia semifabricatului**. *Automat* o ia după scula cea mai subțire.
 - **Aplică** îl scrie [în program](../../reference/settings-in-comments/), într-un comentariu sus: `(CUTSIGHT STOCK X0 Y0 Z-20 X100 Y80 Z0)`. De acolo modifici doar un număr. La fel fac sculele și mașina, iar **Pregătire → Template** salvează pregătirea de pe ecran pentru alte programe, ca niște comentarii sau doar prin numele ei: `(CUTSIGHT TEMPLATE Vise 150)`. Dacă CAM-ul tău scrie linia aceasta, programele lui se deschid cu mașina și prinderea gata puse.
 
+## O piesă în mai multe prinderi
+
+Când fiecare prindere are programul ei, următoarea poate porni de la piesa pe care o lasă cea dinainte. Nu îți trebuie niciun model, doar ca programele să fie în același folder.
+
+1. Deschide programul prinderii a doua, apoi **Pregătire → Semifabricat → Prinderea dinainte** și alege programul primei prinderi.
+2. Spune ce față este **acum sus** sau apasă pe fața aceea, pe piesa din vedere. Cele două săgeți o rotesc pe masă cu câte 90°.
+3. Apasă pe punctul piesei unde este zero: un colț, mijlocul unei muchii sau centrul. Punctele sunt pe ce a rămas din piesă, nu pe blocul de la început.
+4. **Aplică** scrie un singur rând în program: `(CUTSIGHT STOCK FROM OP1 UP BACK ZERO LEFT FRONT)`.
+
+Pentru prinderea a treia faci la fel, pornind de la a doua. De atunci, programele piesei apar într-o listă deasupra operațiilor, în ordinea lor, și un clic deschide unul. Nu ai de făcut niciun grup: lista vine din aceste rânduri.
+
+- Când schimbi și salvezi un program, cele de după el pornesc de la piesa lui nouă și un mesaj o spune.
+- Când programul dinainte lipsește sau are o eroare, asta este o eroare și aici. CutSight nu pune un bloc întreg în loc.
+- Când CAM-ul scrie programul din nou și rândul a dispărut, CutSight îți propune să-l pună la loc.
+- Pentru un program care continuă în aceeași prindere alegi **Aceeași prindere**: și zero rămâne același.
+- Merge la frezare, cu întoarceri de 90°.
+
+Trei programe de încercat sunt în [samples/three-clampings](https://github.com/movidiu64/CutSight/tree/main/samples/three-clampings).
+
 ## Din CAM, fără să setezi nimic
 
 Când CAM-ul scrie un folder `NUME.sim` lângă `NUME.nc`, CutSight preia ce este în el imediat ce deschizi programul: piesa, semifabricatul, dispozitivele, sculele cu portsculele lor și locul originii pe model. [CamCraft](https://github.com/NeoTech/Camcraft), un program CAM cu sursă deschisă, îl scrie cu `camcraft-cli sim-job NUME.camproj -o NUME.sim`.

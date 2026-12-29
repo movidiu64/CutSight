@@ -54,6 +54,8 @@ inline const char* Romanian(std::string_view english) {
          "CUTSIGHT - O setare pentru CutSight: STOCK, FIXTURE, VISE, CLAMP, CHUCK, CHUCK2, TAILSTOCK, SPINDLE, POLAR, ROTARY, AXES, T1, G54, WIRE, GUIDES, RATE, MACHINE, CONTROL sau TEMPLATE"},
         {"MACHINE - The machine the program is for, as it is saved in CutSight or as a template: MACHINE Haas VF-2",
          "MACHINE - Mașina pentru care este programul, cum e salvată în CutSight sau ca șablon: MACHINE Haas VF-2"},
+        {"STOCK FROM - What the program before leaves: its file, UP the side that is up now (TOP, BOTTOM, FRONT, BACK, LEFT, RIGHT), TURN 90 when it is turned on the table, ZERO the corner or middle where the zero is, X Y Z from there: STOCK FROM OP1 UP BACK ZERO LEFT FRONT",
+         "STOCK FROM - Ce lasă programul dinainte: fișierul lui, UP fața care e acum sus (TOP sus, BOTTOM jos, FRONT față, BACK spate, LEFT stânga, RIGHT dreapta), TURN 90 dacă e rotită pe masă, ZERO colțul sau mijlocul unde e originea, X Y Z de acolo: STOCK FROM OP1 UP BACK ZERO LEFT FRONT"},
         {"STOCK - Two corners: X0 Y0 Z-20 X100 Y80 Z0. A round bar: D60 L40 (top at Z0) or D60 Z-40 Z0, lying along X: D50 X-120 X0. On a lathe B is a hole: D50 B20 Z-80 Z1",
          "STOCK - Semifabricatul, două colțuri: X0 Y0 Z-20 X100 Y80 Z0. O bară rotundă: D60 L40 (fața de sus la Z0) "
          "sau D60 Z-40 Z0, culcată pe X: D50 X-120 X0. La strung, B este o gaură: D50 B20 Z-80 Z1"},

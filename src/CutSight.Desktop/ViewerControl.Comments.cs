@@ -91,7 +91,7 @@ public partial class ViewerControl
     /// <summary>The program sets this itself. Kept in the viewer, another value would not count: Apply changes the comment, also when nothing else is written.</summary>
     private bool OwnInProgram(SetupStep step) => step switch
     {
-        SetupStep.Stock => _toolpath.Settings?.Stock is not null,
+        SetupStep.Stock => _toolpath.Settings?.SetsStock == true,
         SetupStep.Fixture => FixtureFromProgram,
         SetupStep.Zero => _toolpath.Settings?.WorkOffsets is { Count: > 0 },
         _ => false,
@@ -190,11 +190,12 @@ public partial class ViewerControl
 
     private void ShowTemplates()
     {
-        IReadOnlyList<SettingText> own = _text is { } text ? SettingsComments.Of(text) : [];
+        // What the part comes from is for this program alone, and no template.
+        IReadOnlyList<SettingText> own = _text is { } text ? [.. SettingsComments.Of(text).Where(s => !SettingsComments.NamesEarlier(s))] : [];
         // The view shows what was changed on the other parts of the page, also before Apply.
         var draft = _setup.Draft;
         var (stock, fixture, offsets) = SetupChanges();
-        var screen = SettingsComments.OnScreen(SettingsInUse(stock ? draft!.Stock : _stock, fixture ? draft!.Fixture : Clamping), own).ToList();
+        var screen = SettingsComments.OnScreen(SettingsInUse(stock ? draft!.Stock : _stock, fixture ? draft!.Fixture : Clamping), own).Where(s => !SettingsComments.NamesEarlier(s)).ToList();
         foreach (int code in offsets)
         {
             screen.RemoveAll(s => s.Key == SettingsComments.OffsetKey(code));
@@ -204,7 +205,7 @@ public partial class ViewerControl
         // An estimated stock, the zeros and the tools are mostly those of one program: they are only chosen when it says them itself.
         var chosen = screen.Select(s => SettingsComments.KindOf(s.Key)).Where(k => k switch
         {
-            SettingsKind.Stock => StockIsManual || _toolpath.Settings?.Stock is not null || (stock && draft!.Source != StockSource.Automatic) || own.Any(s => s.Key == SettingsComments.Stock),
+            SettingsKind.Stock => StockIsManual || _toolpath.Settings?.SetsStock == true || (stock && draft!.Source != StockSource.Automatic) || own.Any(s => s.Key == SettingsComments.Stock),
             SettingsKind.Zeros when offsets.Count > 0 => true,
             SettingsKind.Zeros or SettingsKind.Tools => own.Any(s => SettingsComments.KindOf(s.Key) == k),
             _ => true,

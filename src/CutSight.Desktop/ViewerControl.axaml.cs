@@ -73,6 +73,7 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
     internal ViewerControl(string? initialFile, ViewerSettings settings, ProgramText? text = null, KeptPrograms? kept = null, BridgeServer? link = null)
     {
         (_history, _bridge) = (kept, link);
+        _earlier = new(ReadingOf, StampOf);
         _settings = settings;
         CutSight.Core.Languages.Language.Use(_settings.Language); // before the first text is read
         Palette.Use(_settings.LightTheme);
@@ -83,6 +84,7 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
         SetUpProperties();
         SetUpShop();
         SetUpSetupPage();
+        SetUpClampings();
         SetUpSidePages();
         SetUpComments();
         SetUpText(text);
@@ -163,6 +165,7 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
     public async ValueTask DisposeAsync()
     {
         KeepLast();
+        _partWatch?.Stop();
         _history?.Dispose();
         _parseCancel?.Cancel();
         Pause();
@@ -701,7 +704,7 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
     /// </summary>
     private void ShowPanels()
     {
-        bool any = _toolpath.Operations.Count > 0, ops = _opsWanted && any;
+        bool any = _toolpath.Operations.Count > 0 || PartIsListed, ops = _opsWanted && any;
         bool room = Body.Bounds.Width <= 0 || (OpsPanel.Width + InfoPanel.Width) * InterfaceScale + 30 <= Body.Bounds.Width;
         OpsPanel.IsVisible = ops && (room || !_infoWanted || _opsCameLast);
         InfoPanel.IsVisible = _infoWanted && (room || !ops || !_opsCameLast);
@@ -760,12 +763,11 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
         }
     }
 
-    private StockBox? ManualStock()
+    private StockBox? ManualStock() => KeptStock is not { } kept ? null : kept.Source == StockSource.Mesh ? StlStock(kept.Model) : SimpleStock(kept);
+
+    /// <summary>A block or a round bar that was set in the viewer; null when it is none.</summary>
+    private static StockBox? SimpleStock(StockOfFile kept)
     {
-        if (KeptStock is not { } kept)
-            return null;
-        if (kept.Source == StockSource.Mesh)
-            return StlStock(kept.Model);
         if (kept.Source == StockSource.Round)
         {
             if (kept.Size is not { Length: 5 } c)
@@ -801,6 +803,8 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
     internal object? DrawnStock => (object?)_renderer.Turned ?? _renderer.StockMap;
 
     internal StockBox? StockInUse => _stock;
+
+    internal Toolpath ToolpathInUse => _toolpath;
 
     internal StockRun? StockRunInUse => _lastStockRun?.IsOf(_toolpath) == true ? _lastStockRun : null;
 
@@ -856,7 +860,7 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
     }
 
     /// <summary>The stock set in the viewer holds, unless the program gives its own in a CUTSIGHT comment or CAM wrote one beside it.</summary>
-    private bool StockIsManual => KeptStock is not null && _toolpath.Settings?.Stock is null && CamStock is null;
+    private bool StockIsManual => KeptStock is not null && _toolpath.Settings?.SetsStock != true && CamStock is null;
 
     /// <summary>The stock when none is set here; the whole blank of the program when that was asked for this file.</summary>
     private StockBox? AutomaticStock() => CamStock ?? StockBox.Automatic(_toolpath, WholeBlank);
@@ -921,7 +925,7 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
     }
 
     /// <summary>The stock is a guess from the path: neither the program, nor the folder of its CAM program, nor the user gives it.</summary>
-    private bool StockIsEstimated(Toolpath toolpath) => !StockIsManual && CamStock is null && (StockIsFitted || StockBox.FromProgram(toolpath) is null);
+    private bool StockIsEstimated(Toolpath toolpath) => !StockIsManual && CamStock is null && (StockIsFitted || StockBox.FromProgram(toolpath) is null || toolpath.Settings?.Before?.IsEstimated == true);
 
     /// <summary>For what is only hit if the rapids of the machine are not straight lines.</summary>
     private static LocalText OnlyIfEachAxis(LocalText message) =>
@@ -1052,59 +1056,19 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
             _ = _bridge.SendAsync(new OpenMessage(Path.GetFullPath(path)));
     }
 
-    /// <summary>Heidenhain point tables are asked for with their extension: NAME.PNT often stands beside NAME.H.</summary>
-    private const string PointTableExtension = ".pnt";
-
-    private static readonly string[] ProgramExtensions =
-        ["", ".nc", ".ngc", ".tap", ".cnc", ".gcode", ".mpf", ".spf", ".eia", ".iso", ".i", ".pm", ".prg", ".ptp", ".h", ".hc", ".txt"];
-
     private static string ProgramFilter =>
-        $"G-code|{string.Join(';', ProgramExtensions.Where(e => e.Length > 0).Select(e => "*" + e))}|{T("All files")} (*.*)|*.*";
+        $"G-code|{string.Join(';', ProgramFolder.Extensions.Where(e => e.Length > 0).Select(e => "*" + e))}|{T("All files")} (*.*)|*.*";
 
     /// <summary>
     /// Subprograms in files next to the program: O2001, O2001.nc, 2001.nc… (any case, the usual
     /// extensions). Null when the program has no folder (an unsaved document).
     /// </summary>
     private static Func<int, (string Text, string Name)?>? SubprogramFiles(string? path) =>
-        HasFolder(path) ? number => ProgramBeside(path!, [$"O{number:0000}", $"O{number}", $"{number:0000}", $"{number}"]) : null;
+        ProgramFolder.Exists(path) ? number => ProgramFolder.Subprogram(path!, number) : null;
 
     /// <summary>Programs called by name in files next to this one: LinuxCNC's o&lt;name&gt; call reads name.ngc, Heidenhain's CALL PGM NAME.H reads name.h, SEL PATTERN name.pnt.</summary>
     private static Func<string, (string Text, string Name)?>? NamedSubprogramFiles(string? path) =>
-        HasFolder(path) ? name => ProgramBeside(path!, [name]) : null;
-
-    private static bool HasFolder(string? path) => path is not null && Directory.Exists(Path.GetDirectoryName(path));
-
-    /// <summary>A program file with one of these names (without extension) in the folder of <paramref name="path"/>.</summary>
-    private static (string Text, string Name)? ProgramBeside(string path, string[] names)
-    {
-        try
-        {
-            // Several with this name (1.tap, 1.i): the one with the program's own extension first.
-            string own = Path.GetExtension(path);
-            foreach (string file in Directory.EnumerateFiles(Path.GetDirectoryName(path)!)
-                .OrderBy(f => Path.GetExtension(f).Equals(own, StringComparison.OrdinalIgnoreCase) ? 0 : 1))
-            {
-                string name = Path.GetFileName(file);
-                string ext = Path.GetExtension(name);
-                string stem = Path.GetFileNameWithoutExtension(name);
-                if (PointTableExtension.Equals(ext, StringComparison.OrdinalIgnoreCase))
-                {
-                    if (names.Contains(name, StringComparer.OrdinalIgnoreCase))
-                        return (File.ReadAllText(file), name);
-                    continue;
-                }
-                if (!ProgramExtensions.Contains(ext, StringComparer.OrdinalIgnoreCase))
-                    continue;
-                if (names.Any(n => string.Equals(n, stem, StringComparison.OrdinalIgnoreCase))
-                    && !string.Equals(file, path, StringComparison.OrdinalIgnoreCase))
-                    return (File.ReadAllText(file), name);
-            }
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-        }
-        return null;
-    }
+        ProgramFolder.Exists(path) ? name => ProgramFolder.Read(path!, name) : null;
 
     /// <summary>How a program is read: its control, the tools, offsets and wire set in the viewer, and the tools that CAM wrote beside the program shown.</summary>
     private InterpreterOptions OptionsFor(string? path, CancellationToken cancel) =>
@@ -1123,6 +1087,7 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
         SubprogramSource = SubprogramFiles(path),
         NamedSubprogramSource = NamedSubprogramFiles(path),
         TemplateSource = SettingsTemplates.Named,
+        PartSource = _earlier.For(path, cancel),
         OutsideCorners = _settings.StraightOutsideCorners ? OutsideCorners.Straight : OutsideCorners.Arc,
         HaasDiameterOffsets = _settings.HaasDiameterOffsets,
         WorkOffsets = (_settings.WorkOffsets ?? new())
@@ -1146,6 +1111,8 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
         var lastCam = _camRead;
         CamRead? cam = null;
         RememberProgram(path, tooLarge ? null : text);
+        if (newFile && !tooLarge && text.Contains("CUTSIGHT STOCK FROM", StringComparison.OrdinalIgnoreCase))
+            TellPartIsCut(path);
         Toolpath toolpath;
         try
         {
@@ -1207,6 +1174,7 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
         _piecesApplied.Clear();
         string? before = _path;
         _path = path;
+        FollowPart(text, tooLarge);
         UpdateControlMenu();
         FindPasses();
         _renderer.SetToolpath(toolpath);
@@ -1275,6 +1243,7 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
         }
         if (newFile)
             UpdateLayout(); // the fit that waits goes by the panels of this program, not by those of the one before
+        TellPartChanged();
         View.Draw();
     }
 
@@ -1350,7 +1319,7 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
     private string StockSummary(StockBox stock)
     {
         var size = stock.Size;
-        LocalText from = CamStock is not null ? (LocalText)$"from {Cam!.Name}" : stock.Shape == StockShape.Mesh ? (LocalText)$"model {Path.GetFileName(KeptStock?.Model)}"
+        LocalText from = CamStock is not null ? (LocalText)$"from {Cam!.Name}" : stock.Part is not null ? (LocalText)$"the part from {_toolpath.Settings?.Before?.Name}" : stock.Shape == StockShape.Mesh ? (LocalText)$"model {Path.GetFileName(KeptStock?.Model)}"
             : StockIsManual ? "set" : StockBox.FromProgram(_toolpath) is null ? "auto" : StockIsFitted ? "around the cuts" : "from the program";
         return (stock.IsRound ? T($"Stock Ø{stock.Diameter:0.###} × {stock.Length:0.###} mm ({from})")
                 : T($"Stock {size.X:0.###} × {size.Y:0.###} × {size.Z:0.###} mm ({from})"))
@@ -1542,7 +1511,7 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
         if (_fitPending != FitTarget.None && ViewHost.Bounds.Width > 0 && ViewHost.Bounds.Height > 0)
         {
             var (min, max) = _renderer.LocalBounds;
-            if (_stock is { } stock && (_fitPending == FitTarget.Stock || StockCheck.IsChecked == true))
+            if ((SetupIsOpen ? _setup.Draft?.Stock ?? _stock : _stock) is { } stock && (_fitPending == FitTarget.Stock || StockCheck.IsChecked == true))
             {
                 var bounds = new Bounds3(stock.Min, stock.Max);
                 if (_fitPending == FitTarget.Toolpath)
@@ -2007,6 +1976,7 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
         _settings.ShowStock = StockCheck.IsChecked == true;
         _settings.StockOpacity = _renderer.StockOpacity;
         _settings.Save();
+        _settingsAt++;
     }
 
     // ---------------------------------------------------------------- input
@@ -2018,6 +1988,7 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
         _mouseDown = _mouseLast = e.GetPosition(ViewHost);
         _dragButton = e.Properties.PointerUpdateKind.GetMouseButton();
         _dragged = false;
+        _camera.BeginOrbit();
         e.Pointer.Capture(ViewHost);
         ViewHost.Focus();
         if (_dragButton == MouseButton.Left)
@@ -2055,7 +2026,7 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
             return;
 
         if (_dragButton == MouseButton.Left && Keyboard.Modifiers != KeyModifiers.Shift)
-            _camera.Orbit((float)d.X, (float)d.Y);
+            _camera.Orbit((float)d.X, (float)d.Y, TurnsAbout());
         else
             _camera.Pan((float)d.X, (float)d.Y, (float)ViewHost.Bounds.Height);
         View.Draw();

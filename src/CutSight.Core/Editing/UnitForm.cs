@@ -107,6 +107,8 @@ public static class UnitForm
 
         string Comments(string line)
         {
+            if (SettingsComments.NamesPart(line))
+                return SettingsComments.WithPart(line, !toInch, toInch, p => p);
             foreach (var m in Comment.Matches(line).Reverse())
             {
                 var text = m.Groups["text"];

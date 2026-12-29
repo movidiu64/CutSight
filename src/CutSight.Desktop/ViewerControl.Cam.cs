@@ -27,7 +27,7 @@ public partial class ViewerControl
 
     private CamJob? Cam => _camRead?.Placed;
 
-    private StockBox? CamStock => _toolpath.Settings?.Stock is null ? Cam?.Stock : null;
+    private StockBox? CamStock => _toolpath.Settings?.SetsStock != true ? Cam?.Stock : null;
 
     /// <summary>At the stock that holds: CAM made the fixtures for its own, and they go with the sides of another one.</summary>
     private StlMesh? CamFixture => FixtureFromProgram ? null : KeptCamFixture();

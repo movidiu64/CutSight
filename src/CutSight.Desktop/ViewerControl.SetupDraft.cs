@@ -29,7 +29,7 @@ public partial class ViewerControl
 
     private void SetUpSetupPage()
     {
-        _setup.Writes = step => HoldsInProgram(step) ? (CanWrite, WriteChoice.OverCam) : OwnInProgram(step) ? (CanWrite, WriteChoice.OverComment) : (WritesInProgram, CanWrite ? WriteChoice.Free : WriteChoice.None);
+        _setup.Writes = step => step == SetupStep.Stock && _setup.Draft?.Source == StockSource.Earlier ? (CanWrite, WriteChoice.InProgram) : HoldsInProgram(step) ? (CanWrite, WriteChoice.OverCam) : OwnInProgram(step) ? (CanWrite, WriteChoice.OverComment) : (WritesInProgram, CanWrite ? WriteChoice.Free : WriteChoice.None);
         _setup.HoldsInstead = HeldByProgram;
         _setup.Lines = () => [.. SetupTexts(_setup.Step).Select(t => $"(CUTSIGHT {t.Text})")];
         _setup.Changed += pageOnly =>
@@ -45,6 +45,8 @@ public partial class ViewerControl
         _setup.LineChosen += line => HighlightLine(line, fromEditor: false);
         _setup.StlWanted += ChooseSetupStl;
         _setup.RepairChosen += Repair;
+        _setup.EarlierWanted += TakeEarlier;
+        _setup.ProgramWanted += ChooseEarlier;
     }
 
     private void StockSetup_Click(object sender, RoutedEventArgs e)
@@ -77,17 +79,25 @@ public partial class ViewerControl
         _setup.UsualChuck = _settings.TableChuck;
         _setup.Open(context, _setupBefore.Draft, WholeBlank, KeptStock?.Model, _setupBefore.Stl, step);
         OpenSide(SidePageKind.Setup);
-        SelectionStatus.Text = _toolpath.InchUnits ? T("Pull an arrow: in steps of 0.02 in; with Alt, 0.005.") : T("Pull an arrow: in steps of 0.5 mm; with Alt, 0.1.");
+        SelectionStatus.Text = _setup.Draft is { Source: StockSource.Earlier, Stock: not null } && step == SetupStep.Stock ? PartHint : _toolpath.InchUnits ? T("Pull an arrow: in steps of 0.02 in; with Alt, 0.005.") : T("Pull an arrow: in steps of 0.5 mm; with Alt, 0.1.");
         ReviewSetup();
-        // The arrows are of no use beside the view.
+        FitIfBeside(_stock); // the arrows are of no use there
+    }
+
+    /// <summary>Shows all of the stock when a corner of it lies beside the view.</summary>
+    /// <param name="right">What is covered at the right side does not count as seen, in pixels.</param>
+    private void FitIfBeside(StockBox? shown, double right = 0)
+    {
         var (vp, w, h) = Screen();
-        if (_stock is { } stock && new[] { stock.Min, stock.Max, new Vec3(stock.Min.X, stock.Max.Y, stock.Min.Z), new Vec3(stock.Max.X, stock.Min.Y, stock.Min.Z) }
-            .Any(p => OnScreen(p, vp, w, h) is not Point at || at.X < 20 || at.Y < 20 || at.X > w - 20 || at.Y > h - 20))
+        if (shown is { } stock && new[] { stock.Min, stock.Max, new Vec3(stock.Min.X, stock.Max.Y, stock.Min.Z), new Vec3(stock.Max.X, stock.Min.Y, stock.Min.Z) }
+            .Any(p => OnScreen(p, vp, w, h) is not Point at || at.X < 20 || at.Y < 20 || at.X > w - 20 - right || at.Y > h - 20))
             Fit(FitTarget.Stock);
     }
 
     private StockSource StockSourceNow()
     {
+        if (_toolpath.Settings?.StockFrom is not null)
+            return StockSource.Earlier;
         if (_toolpath.Settings?.Stock is { } own)
             return own.IsRound ? StockSource.Round : StockSource.Block;
         if (!StockIsManual)
@@ -107,10 +117,11 @@ public partial class ViewerControl
             : lathe ? T("A bar a little larger than what is cut, estimated from the program")
             : StockByItselfIsEstimated(false) ? T("Around what the program cuts, with its top at Z0 or at the highest cut") : T("The blank written in the program");
         string? blank = null;
-        if (!lathe && Cam?.Stock is null && _path is not null && _toolpath.Settings?.Stock is null && StockBox.Fitted(_toolpath) is not null && StockBox.FromProgram(_toolpath) is { } whole)
+        if (!lathe && Cam?.Stock is null && _path is not null && _toolpath.Settings?.SetsStock != true && StockBox.Fitted(_toolpath) is not null && StockBox.FromProgram(_toolpath) is { } whole)
             blank = T($"The whole blank of the program ({L(whole.Size.X)} × {L(whole.Size.Y)} × {L(whole.Size.Z)} {UnitName})");
         var used = _toolpath.Modes.Select(m => m.WorkCode).Distinct().ToHashSet();
-        return new(_toolpath, StockByItself, automatic, blank, HasStl: !lathe, HasFixture: !wire || CanWrite, Cam?.Stock is not null, Cam?.Fixture is not null ? Cam.Name : null, WorkOffsetsNow(), used);
+        return new(_toolpath, StockByItself, automatic, blank, HasStl: !lathe, HasFixture: !wire || CanWrite, Cam?.Stock is not null, Cam?.Fixture is not null ? Cam.Name : null, WorkOffsetsNow(), used,
+            HasEarlier: !lathe && !wire && ProgramFolder.Exists(_path), ProgramFolder.Exists(_path) ? PartPrograms.Before(_path!) : null);
     }
 
     /// <summary>G54 to G59 as they hold for this program, mm; X of a lathe as a radius.</summary>
@@ -153,7 +164,7 @@ public partial class ViewerControl
 
     /// <summary>What holds for the program now, to know later what was changed.</summary>
     private void BeginSetup() =>
-        _setupBefore = (SetupDraft.Of(StockSourceNow(), _stock, Clamping) with { FromCam = CamFixture is not null }, FixtureStlPath, WorkOffsetsNow());
+        _setupBefore = (SetupDraft.Of(StockSourceNow(), _stock, Clamping) with { FromCam = CamFixture is not null, Place = _toolpath.Settings?.StockFrom }, FixtureStlPath, WorkOffsetsNow());
 
     /// <summary>What was changed on the page since it was opened.</summary>
     private (bool Stock, bool Fixture, List<int> Offsets) SetupChanges()
@@ -162,7 +173,7 @@ public partial class ViewerControl
             return (false, false, []);
         var before = _setupBefore;
         bool inch = _toolpath.InchUnits;
-        return (draft.Source != before.Draft.Source || draft.Stock != before.Draft.Stock || _setup.WholeBlank != WholeBlank,
+        return (draft.Source != before.Draft.Source || draft.Stock != before.Draft.Stock || draft.Place != before.Draft.Place || _setup.WholeBlank != WholeBlank,
             _setup.FixtureStl != before.Stl || draft.FromCam != before.Draft.FromCam || !SettingsComments.For(draft.Fixture, inch).SequenceEqual(SettingsComments.For(before.Draft.Fixture, inch)),
             [.. Enumerable.Range(54, 6).Where(c => _setup.Offsets.TryGetValue(c, out var now) != before.Offsets.TryGetValue(c, out var then) || now != then)]);
     }
@@ -336,7 +347,7 @@ public partial class ViewerControl
 
     // ---------------------------------------------------------------- Apply
 
-    private static IReadOnlyList<SettingText> StockTexts(SetupDraft draft, bool inch) =>
+    private static IReadOnlyList<SettingText> StockTexts(SetupDraft draft, bool inch) => draft.Source == StockSource.Earlier ? PartText(draft.Place, inch) is { } part ? [part] : [] :
         draft.Source is StockSource.Block or StockSource.Round && draft.Stock is { } stock && SettingsComments.For(stock, inch) is { } text ? [text] : [];
 
     private List<SettingText> SetupTexts(SetupStep step)
@@ -365,6 +376,12 @@ public partial class ViewerControl
             _setup.Fail(T("This model could not be read as a stock."));
             return;
         }
+        bool fromEarlier = draft.Source == StockSource.Earlier;
+        if (stockChanged && fromEarlier && PartProblem(draft.Place) is { } problem)
+        {
+            _setup.Fail(problem);
+            return;
+        }
         bool InProgram(SetupStep step) => HoldsInProgram(step) || OwnInProgram(step);
         bool OwnOffset(int code) => _toolpath.Settings?.WorkOffsets.ContainsKey(code) == true;
         bool stockHeld = stockChanged && InProgram(SetupStep.Stock);
@@ -383,13 +400,15 @@ public partial class ViewerControl
         if (stockChanged)
         {
             // The stock of the CAM program, and that of a comment, win over the settings of the viewer: another one can only go into the program.
-            bool cam = HoldsInProgram(SetupStep.Stock), write = writes || InProgram(SetupStep.Stock);
+            bool cam = HoldsInProgram(SetupStep.Stock), write = writes || fromEarlier || InProgram(SetupStep.Stock);
             var text = StockTexts(draft, inch);
             if (write)
             {
                 texts.AddRange(text);
                 keys.Add(SettingsComments.Stock);
             }
+            if (!fromEarlier)
+                ForgetPartLine(); // another stock was chosen: that line is not missed
             if (write && text.Count > 0)
                 KeepStockOfFile(null); // or it would come back when the comment is taken out
             else if (!cam)

@@ -84,7 +84,7 @@ public sealed partial class HelpBook
     private static bool OnlyMilling(HelpComment comment, ToolUse use) => comment.Use is null
         && (SettingsComments.KindOf(comment.Key) == SettingsKind.Tools || comment.Key is SettingsComments.Rotary or SettingsComments.Axes
             || (use == ToolUse.Wire && SettingsComments.KindOf(comment.Key) == SettingsKind.Fixture)
-            || (use == ToolUse.Turning && comment.Examples.Any(e => NotTurned().IsMatch(e))));
+            || comment.Examples[0].StartsWith("STOCK FROM", StringComparison.Ordinal) || (use == ToolUse.Turning && comment.Examples.Any(e => NotTurned().IsMatch(e))));
 
     private static ToolUse? UseOf(string text) => text.StartsWith("On a lathe", StringComparison.Ordinal) ? ToolUse.Turning
         : text.StartsWith("Wire EDM", StringComparison.Ordinal) ? ToolUse.Wire : null;

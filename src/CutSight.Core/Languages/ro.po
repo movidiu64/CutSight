@@ -761,6 +761,43 @@ msgstr "{0} este o sculă antrenată și nimic nu spune cum stă: se presupune d
 msgid "{0} is a driven tool, and nothing says how it stands: along the spindle's axis (Z) is assumed, as it first goes into the part. Write RADIAL or AXIAL in its comment, such as (CUTSIGHT T{1} D10 AXIAL)."
 msgstr "{0} este o sculă antrenată și nimic nu spune cum stă: se presupune în lungul axului (pe Z), cum intră prima dată în piesă. Scrie RADIAL sau AXIAL în comentariul ei, de exemplu (CUTSIGHT T{1} D10 AXIAL)."
 
+# ---- EarlierPart.cs
+
+msgid "{0} is a lathe program, and only the part of a milling program can be taken over so far"
+msgstr "{0} este un program de strung, iar deocamdată se poate prelua doar piesa unui program de frezare"
+
+msgid "{0} is a wire EDM program, and only the part of a milling program can be taken over so far"
+msgstr "{0} este un program de electroeroziune cu fir, iar deocamdată se poate prelua doar piesa unui program de frezare"
+
+msgid "{0} has an error in line {1}: {2}"
+msgstr "{0} are o eroare în linia {1}: {2}"
+
+msgid "{0} has no stock and cuts nothing that one could be estimated from"
+msgstr "{0} nu are semifabricat și nu taie nimic după care să fie estimat unul"
+
+msgid "{0} leaves nothing of its stock"
+msgstr "{0} nu lasă nimic din semifabricat"
+
+msgid "the stock of {0} is only estimated round its cuts, so the part that comes from it may have another size. Give that program its own stock."
+msgstr "semifabricatul lui {0} este doar estimat în jurul tăierilor, deci piesa care vine de acolo poate avea altă mărime. Pune-i acelui program semifabricatul lui."
+
+msgid "{0} cuts with T{1} and its size is not known, so what it leaves may be wrong."
+msgstr "{0} taie cu T{1}, a cărei mărime nu se știe, deci ce rămâne din piesă poate fi greșit."
+
+msgid "{0} leaves {1} pieces that do not hold together. All of them are taken over, and the zero is counted from the box round all of them."
+msgstr "{0} lasă {1} bucăți care nu se țin una de alta. Sunt preluate toate, iar zero se socotește față de cutia din jurul lor."
+
+# ---- EarlierPrograms.cs
+
+msgid "the programs name each other in a circle: {0}"
+msgstr "programele se numesc unul pe altul în cerc: {0}"
+
+msgid "{0} is too large"
+msgstr "{0} este prea mare"
+
+msgid "{0} could not be read: {1}"
+msgstr "{0} nu a putut fi citit: {1}"
+
 # ---- EditPage.cs
 
 msgid "Move"
@@ -3583,6 +3620,9 @@ msgstr "Linia {0} merge la o poziție pe {1} cât timp cealaltă axă nu este î
 msgid "Line {0} gives only one coordinate of a centre: the program is not turned."
 msgstr "Linia {0} dă doar o coordonată a centrului: programul nu este rotit."
 
+msgid "The part of the program before stays as it is: check how it stands here."
+msgstr "Piesa din programul dinainte rămâne cum este: verifică cum stă aici."
+
 msgid "The stock of this comment stays as it is: check it."
 msgstr "Semifabricatul din acest comentariu rămâne cum este: verifică-l."
 
@@ -4317,6 +4357,30 @@ msgstr "primește numele unei mașini, cum e salvată în CutSight sau ca șablo
 msgid "it takes the name of a template, as it is saved in the viewer (Setup → Template), e.g. TEMPLATE Vise 150"
 msgstr "primește numele unui template, cum e salvat în CutSight (Pregătire → Template), de ex. TEMPLATE Vise 150"
 
+msgid "only a milling program can start from the part of another program so far"
+msgstr "deocamdată doar un program de frezare poate porni de la piesa altui program"
+
+msgid "no other program can be looked for here"
+msgstr "aici nu se poate căuta alt program"
+
+msgid "there is no program \"{0}\" beside this one"
+msgstr "nu există un program \"{0}\" lângă acesta"
+
+msgid "it leaves nothing"
+msgstr "nu lasă nimic"
+
+msgid "From the {0} comment: the stock is what {1} leaves, {2}, from {3}."
+msgstr "Din comentariul {0}: semifabricatul este ce rămâne din {1}, {2}, de la {3}."
+
+msgid "where the zero is on the part of {0} is not said, so its left front corner on top is taken. Say it with ZERO, e.g. ZERO LEFT FRONT, or in Setup → Stock."
+msgstr "nu se spune unde este zero pe piesa din {0}, așa că s-a luat colțul din stânga-față, sus. Spune-l cu ZERO, de ex. ZERO LEFT FRONT, sau în Pregătire → Semifabricat."
+
+msgid "The part of the clamping before is missing: {0}. Material removal and collisions with the stock are not checked."
+msgstr "Lipsește piesa din prinderea dinainte: {0}. Îndepărtarea materialului și coliziunile cu semifabricatul nu sunt verificate."
+
+msgid "{0} comment: {1}"
+msgstr "Comentariul {0}: {1}"
+
 msgid "From the {0} comment: the machine is {1}."
 msgstr "Din comentariul {0}: mașina este {1}."
 
@@ -4406,6 +4470,9 @@ msgstr "spune doar că nu este niciunul: FIXTURE NONE. Pentru ce există sunt VI
 
 msgid "no fixture"
 msgstr "fără dispozitiv"
+
+msgid "after FROM stands the program before, then how its part stands here: UP and the side that is up now (TOP, BOTTOM, FRONT, BACK, LEFT or RIGHT), TURN 90, 180 or 270 when it is turned on the table, ZERO and the corner or middle the zero is at, and X Y Z for how far it is from there, e.g. STOCK FROM OP1 UP BACK ZERO LEFT FRONT"
+msgstr "după FROM vine programul dinainte, apoi cum stă aici piesa lui: UP și fața care este acum sus (TOP, BOTTOM, FRONT, BACK, LEFT sau RIGHT), TURN 90, 180 sau 270 dacă este rotită pe masă, ZERO și colțul sau mijlocul unde este zero, și X Y Z cu cât este mutat de acolo, de ex. STOCK FROM OP1 UP BACK ZERO LEFT FRONT"
 
 msgid "after the first word only letters with numbers are read, e.g. X10 Y-5"
 msgstr "după primul cuvânt se citesc numai litere cu numere, de exemplu X10 Y-5"
@@ -5211,6 +5278,86 @@ msgstr "Compensarea firului (G41 / G42)"
 msgid "Cutter compensation (G41 / G42)"
 msgstr "Compensarea razei (G41 / G42)"
 
+# ---- SetupPage.Earlier.cs
+
+msgid "not chosen yet"
+msgstr "încă neales"
+
+msgid "The part comes from"
+msgstr "Piesa vine din"
+
+msgid "Choose…"
+msgstr "Alege…"
+
+msgid "Another program…"
+msgstr "Alt program…"
+
+msgid "The program that cut the part in the clamping before. It stands in the same folder as this one."
+msgstr "Programul care a tăiat piesa în prinderea dinainte. Stă în același folder cu acesta."
+
+msgid "Clamped again"
+msgstr "Prinsă din nou"
+
+msgid "Same clamping"
+msgstr "Aceeași prindere"
+
+msgid "The part was not taken out between the two programs, and the zero is where it was."
+msgstr "Piesa nu a fost scoasă între cele două programe, iar zero este unde era."
+
+msgid "Zero moved by"
+msgstr "Zero mutat cu"
+
+msgid "Which side of the part, as it stood there, is up now? Click it here or on the part."
+msgstr "Ce față a piesei, cum stătea acolo, este acum sus? Apasă aici sau pe piesă."
+
+msgid "Top side"
+msgstr "Sus"
+
+msgid "Bottom side"
+msgstr "Jos"
+
+msgid "Front side"
+msgstr "Față"
+
+msgid "Back side"
+msgstr "Spate"
+
+msgid "Left side"
+msgstr "Stânga"
+
+msgid "Right side"
+msgstr "Dreapta"
+
+msgid "Turned on the table"
+msgstr "Rotită pe masă"
+
+msgid "Turns the part on the table by 90°, against the clock"
+msgstr "Rotește piesa pe masă cu 90°, invers acelor de ceasornic"
+
+msgid "Turns the part on the table by 90°, with the clock"
+msgstr "Rotește piesa pe masă cu 90°, în sensul acelor de ceasornic"
+
+msgid "Click the point where you took the zero, here or on the part."
+msgstr "Apasă pe punctul unde ai luat zero, aici sau pe piesă."
+
+msgid "Z0 is"
+msgstr "Z0 este"
+
+msgid "on top"
+msgstr "sus"
+
+msgid "in the middle"
+msgstr "la mijloc"
+
+msgid "at the bottom"
+msgstr "jos"
+
+msgid "Moved from that point"
+msgstr "Mutat față de punct"
+
+msgid "The zero is at this point of the part"
+msgstr "Zero este în acest punct al piesei"
+
 # ---- SetupPage.cs
 
 msgid "Write it in the program"
@@ -5218,6 +5365,9 @@ msgstr "Scrie în program"
 
 msgid "Apply puts the values in a CUTSIGHT comment at the top of the program, or changes the one that is there. After that a number can be changed right in the text. Undo in the text takes it back. Off: the stock and what holds it are kept in the viewer for this program alone; work offsets and a chuck for every program without such a comment."
 msgstr "Aplică pune valorile într-un comentariu CUTSIGHT sus în program sau îl schimbă pe cel care există. După aceea ajunge să modifici un număr direct în text. Undo în text anulează schimbarea. Debifat: semifabricatul și prinderea lui rămân în CutSight doar pentru acest program; originile și universalul, pentru toate programele fără un astfel de comentariu."
+
+msgid "What the part comes from always stands in the program: that is how the other programs of the part find it."
+msgstr "De unde vine piesa stă mereu scris în program: așa o găsesc celelalte programe ale piesei."
 
 msgid "A CAM folder beside the program wins over what is kept in the viewer: what differs from it can only stand in the program."
 msgstr "Folderul CAM de lângă program contează înaintea celor ținute în vizualizator: ce este altfel decât în el poate sta doar în program."
@@ -5252,8 +5402,14 @@ msgstr "O bară rotundă, în picioare pe Z sau culcată pe X, cum o ține o mas
 msgid "3D model"
 msgstr "Model 3D"
 
-msgid "A casting, or the part from the operation before; in program coordinates. Its top, seen from above, is the material."
-msgstr "O piesă turnată, sau piesa de la operația dinainte, în coordonatele programului. Materialul este ce se vede de sus."
+msgid "A casting, or a part from elsewhere; in program coordinates. Its top, seen from above, is the material."
+msgstr "O piesă turnată sau o piesă din altă parte; în coordonatele programului. Materialul este partea ei de sus, văzută de deasupra."
+
+msgid "Clamping before"
+msgstr "Prinderea dinainte"
+
+msgid "The part as another program leaves it, turned as it is clamped now"
+msgstr "Piesa cum o lasă alt program, întoarsă cum este prinsă acum"
 
 msgid "The blank in this program is far larger than what it cuts, so the stock goes around the cuts. On: the blank as written, for this file."
 msgstr "Semifabricatul din acest program este mult mai mare decât ce taie, așa că se ia în jurul tăierilor. Bifat: semifabricatul cum este scris, pentru acest fișier."
@@ -5560,6 +5716,9 @@ msgstr "Programul nu taie nimic din acest semifabricat"
 msgid "It does not lie where the tools work."
 msgstr "Nu stă unde lucrează sculele."
 
+msgid "The tools work beside it, or where the programs before have cut already."
+msgstr "Sculele lucrează pe lângă el sau unde au tăiat deja programele dinainte."
+
 msgid "Take the automatic one"
 msgstr "Ia-l pe cel automat"
 
@@ -5860,6 +6019,9 @@ msgstr "Semifabricat"
 
 msgid "{0} (estimated)"
 msgstr "{0} (estimat)"
+
+msgid "{0}, the part from {1}"
+msgstr "{0}, piesa din {1}"
 
 msgid "{0}, from a model"
 msgstr "{0}, dintr-un model"
@@ -7213,6 +7375,95 @@ msgstr "S-au găsit probleme: vezi Mesaje"
 msgid "Being checked…"
 msgstr "Se verifică…"
 
+# ---- ViewerControl.Clampings.cs
+
+msgid "the stock that was set for it in Setup cannot be read"
+msgstr "semifabricatul pus pentru el în Pregătire nu poate fi citit"
+
+msgid "There is no program \"{0}\" beside this one."
+msgstr "Nu există un program \"{0}\" lângă acesta."
+
+msgid "Click a point of the part to put the zero there, or a side of it to bring that side up."
+msgstr "Apasă pe un punct al piesei ca să pui zero acolo, sau pe o față a ei ca să vină sus."
+
+msgid "The program of the clamping before"
+msgstr "Programul din prinderea dinainte"
+
+msgid "That is this program itself."
+msgstr "Acesta este chiar programul deschis."
+
+msgid "{0} is in another folder. The programs of a part stand beside each other: put it into the folder of this one."
+msgstr "{0} este în alt folder. Programele unei piese stau unul lângă altul: pune-l în folderul acestuia."
+
+msgid "Choose the program that the part comes from."
+msgstr "Alege programul din care vine piesa."
+
+msgid "A comment cannot carry the name \"{0}\". Give that file a name without brackets, quotes and semicolons."
+msgstr "Un comentariu nu poate conține numele \"{0}\". Dă-i fișierului un nume fără paranteze, ghilimele și punct și virgulă."
+
+msgid "{0} is not there any more."
+msgstr "{0} nu mai este acolo."
+
+msgid "{0} was changed: this program starts from its new part."
+msgstr "{0} s-a schimbat: acest program pornește de la piesa lui nouă."
+
+msgid "The programs of the clampings before are being cut…"
+msgstr "Se taie piesa din prinderile dinainte…"
+
+msgid "Click a move or a cut surface to find its line."
+msgstr "Clic pe o mișcare sau pe o suprafață tăiată ca să îi găsești linia."
+
+msgid "Part ({0} {1:clamping|clampings})"
+msgstr "Piesa ({0} {1:prindere|prinderi|de prinderi})"
+
+msgid "Open {0}"
+msgstr "Deschide {0}"
+
+msgid "not in this folder"
+msgstr "nu este în acest folder"
+
+msgid "first clamping"
+msgstr "prima prindere"
+
+msgid "same clamping, goes on"
+msgstr "aceeași prindere, continuă"
+
+msgid "turned over"
+msgstr "întoarsă cu fundul în sus"
+
+msgid "front side up"
+msgstr "fața în sus"
+
+msgid "back side up"
+msgstr "spatele în sus"
+
+msgid "left side up"
+msgstr "stânga în sus"
+
+msgid "right side up"
+msgstr "dreapta în sus"
+
+msgid "same side up"
+msgstr "la fel în sus"
+
+msgid "{0}, turned {1}°"
+msgstr "{0}, rotită {1}°"
+
+msgid "This program started from the part of another one, and the line that says so is gone:"
+msgstr "Acest program pornea de la piesa altuia, iar rândul care spune asta a dispărut:"
+
+msgid "Put it back"
+msgstr "Pune-l la loc"
+
+msgid "Leave it out"
+msgstr "Nu-l mai pune"
+
+msgid "The program has another stock now, and this is not asked again"
+msgstr "Programul are acum alt semifabricat, iar asta nu se mai întreabă"
+
+msgid "The program cannot be written into now."
+msgstr "Acum nu se poate scrie în program."
+
 # ---- ViewerControl.Comments.cs
 
 msgid "Nothing is chosen for the template."
@@ -7264,9 +7515,6 @@ msgstr "Piesă (STEP, STL)…"
 
 msgid "The model, in program coordinates"
 msgstr "Modelul, în coordonatele programului"
-
-msgid "Another program…"
-msgstr "Alt program…"
 
 msgid "The stock it leaves"
 msgstr "Semifabricatul pe care îl lasă"
@@ -7532,6 +7780,9 @@ msgstr "Dispozitivul {0} nu a putut fi citit: {1}"
 
 # ---- ViewerControl.Handles.cs
 
+msgid "Zero"
+msgstr "Zero"
+
 msgid "holds {0}"
 msgstr "prinde {0}"
 
@@ -7743,6 +7994,9 @@ msgstr "{0}, cu toate dimensiunile date"
 msgid "{0}, sizes missing for {1}"
 msgstr "{0}, lipsesc dimensiuni la {1}"
 
+msgid "from {0}"
+msgstr "din {0}"
+
 msgid "estimated"
 msgstr "estimat"
 
@@ -7790,9 +8044,6 @@ msgstr "Universal…"
 
 msgid "Vise and clamps…"
 msgstr "Menghină și bride…"
-
-msgid "Choose…"
-msgstr "Alege…"
 
 msgid "Fill in"
 msgstr "Completează"
@@ -7953,9 +8204,6 @@ msgstr "Semifabricat (STEP, STL)"
 
 msgid "Fixture (STEP, STL)"
 msgstr "Dispozitiv (STEP, STL)"
-
-msgid "{0} could not be read: {1}"
-msgstr "{0} nu a putut fi citit: {1}"
 
 msgid "This model could not be read as a stock."
 msgstr "Acest model nu a putut fi citit ca semifabricat."
@@ -8777,8 +9025,8 @@ msgstr "Fir · {0} {1:registru de corecție|registre de corecție|de registre de
 msgid "Path at or above stock top Z{0} {1}. No material removed."
 msgstr "Traseul este la nivelul de sus al semifabricatului, Z{0} {1}, sau peste el. Nu se îndepărtează material."
 
-msgid "from {0}"
-msgstr "din {0}"
+msgid "the part from {0}"
+msgstr "piesa din {0}"
 
 msgid "model {0}"
 msgstr "modelul {0}"
@@ -8830,9 +9078,6 @@ msgstr "Mărime X {0} · Y {1} · Z {2} {3}"
 
 msgid "Lines {0}–{1}"
 msgstr "Liniile {0}–{1}"
-
-msgid "Click a move or a cut surface to find its line."
-msgstr "Clic pe o mișcare sau pe o suprafață tăiată ca să îi găsești linia."
 
 msgid "Line {0}: no motion"
 msgstr "Linia {0}: fără mișcare"

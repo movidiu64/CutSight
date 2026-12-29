@@ -363,7 +363,11 @@ public static class PathTransform
             for (int i = 0; i < Lines.Length; i++)
             {
                 string code = ProgramEdit.Code(Lines[i], klartext);
-                if (Lines[i].Contains("CUTSIGHT", StringComparison.OrdinalIgnoreCase) && StockComment.Match(Lines[i]) is { Success: true } stock)
+                if (Lines[i].Contains("CUTSIGHT", StringComparison.OrdinalIgnoreCase) && SettingsComments.NamesPart(Lines[i]))
+                {
+                    Notes.Add(new EditNote(i, "The part of the program before stays as it is: check how it stands here."));
+                }
+                else if (Lines[i].Contains("CUTSIGHT", StringComparison.OrdinalIgnoreCase) && StockComment.Match(Lines[i]) is { Success: true } stock)
                 {
                     string only = new string(' ', stock.Index) + stock.Value;
                     var x = Place.Matches(only).Where(m => char.ToUpperInvariant(m.Groups["letter"].Value[0]) == 'X').ToList();

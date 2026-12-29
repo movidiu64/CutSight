@@ -15,7 +15,7 @@ namespace CutSight.Core.GCode;
 public sealed class ProgramSettings
 {
     private const RegexOptions Options = RegexOptions.IgnoreCase | RegexOptions.CultureInvariant;
-    private const string Keyword = "CUTSIGHT";
+    internal const string Keyword = "CUTSIGHT";
 
     /// <summary>In parentheses, after a semicolon, or in a Klartext structure line (<c>* - CUTSIGHT …</c>).</summary>
     internal static readonly Regex Comment = new(
@@ -37,6 +37,21 @@ public sealed class ProgramSettings
 
     /// <summary>The raw material, in program coordinates (mm).</summary>
     public StockBox? Stock { get; private set; }
+
+    /// <summary>The raw material is what another program leaves, and how it stands here; null when the program does not say that.</summary>
+    public PartPlace? StockFrom { get; private set; }
+
+    /// <summary>That other program, once it was found; null when there is none of that name.</summary>
+    public EarlierProgram? Before { get; private set; }
+
+    /// <summary>The raw material should come from another program and that one does not give it: nothing else may stand for it.</summary>
+    public bool StockIsMissing => (StockFrom is not null || _fromUnread) && Stock is null;
+
+    /// <summary>The program says itself what it is made of, whether that is found or not.</summary>
+    public bool SetsStock => Stock is not null || StockFrom is not null || _fromUnread;
+
+    /// <summary>It names a program before, but in a way that cannot be read.</summary>
+    private bool _fromUnread;
 
     /// <summary>The vise and the clamps, for the check of the tool against them.</summary>
     public SimpleFixture Fixture { get; private set; } = SimpleFixture.None;
@@ -194,8 +209,8 @@ public sealed class ProgramSettings
         foreach (var message in template.Messages.Where(m => m.Severity != DiagnosticSeverity.Info))
             Messages.Add(message with { Line = line, Text = $"Template \"{Template}\", line {message.Line + 1}: {message.Text}" });
 
-        if (Stock is null && template.Stock is not null)
-            (Stock, StockFromTemplate, StockOnAxis) = (template.Stock, true, template.StockOnAxis);
+        if (!SetsStock && template.SetsStock)
+            (Stock, StockFrom, _fromUnread, _stockLine, StockFromTemplate, StockOnAxis) = (template.Stock, template.StockFrom, template._fromUnread, line, true, template.StockOnAxis);
         if (!SetsFixture && template.SetsFixture)
             (Fixture, NoFixture, FixtureFromTemplate) = (template.Fixture, template.NoFixture, true);
         PolarRadius ??= template.PolarRadius;
@@ -308,7 +323,45 @@ public sealed class ProgramSettings
         return (line, name);
     }
 
-    private int _machineLine;
+    private int _machineLine, _stockLine;
+
+    /// <summary>
+    /// Finds what the program before leaves, once it is known what this one is. Without it there is no stock and an error: a full block would
+    /// look right and be wrong.
+    /// </summary>
+    /// <param name="onMill">This program is for a mill.</param>
+    internal IEnumerable<Diagnostic> FindPartBefore(Func<string, EarlierProgram?>? source, bool onMill)
+    {
+        if (StockFrom is not { } place)
+            yield break;
+        if (!onMill)
+        {
+            yield return Wrong("only a milling program can start from the part of another program so far");
+            yield break;
+        }
+        Before = source?.Invoke(place.File);
+        if (Before is null)
+        {
+            yield return Wrong(source is null ? "no other program can be looked for here" : (LocalText)$"there is no program \"{place.File}\" beside this one");
+            yield break;
+        }
+        if (Before.Placed(place) is not { } part)
+        {
+            yield return Wrong(Before.Problem ?? "it leaves nothing");
+            yield break;
+        }
+        Stock = part;
+        var size = part.Size;
+        string box = FormattableString.Invariant($"{size.X:0.###} × {size.Y:0.###} × {size.Z:0.###} mm"), from = FormattableString.Invariant($"X{part.Min.X:0.###} Y{part.Min.Y:0.###} Z{part.Min.Z:0.###}");
+        yield return new Diagnostic(_stockLine, DiagnosticSeverity.Info, $"From the {Keyword} comment: the stock is what {Before.Name} leaves, {box}, from {from}.", DiagnosticKind.Assumption);
+        if (place is { IsSame: false, Zero: null })
+            yield return Unsure($"where the zero is on the part of {Before.Name} is not said, so its left front corner on top is taken. Say it with ZERO, e.g. ZERO LEFT FRONT, or in Setup → Stock.");
+        foreach (var doubt in Before.Doubts)
+            yield return Unsure(doubt);
+
+        Diagnostic Wrong(LocalText why) => new(_stockLine, DiagnosticSeverity.Error, $"The part of the clamping before is missing: {why}. Material removal and collisions with the stock are not checked.");
+        Diagnostic Unsure(LocalText what) => new(_stockLine, DiagnosticSeverity.Warning, $"{Keyword} comment: {what}", DiagnosticKind.Assumption);
+    }
 
     /// <summary>The tools are those of a lathe.</summary>
     private bool _lathe;
@@ -440,6 +493,19 @@ public sealed class ProgramSettings
             return;
         }
 
+        if (key == "STOCK" && PartPlace.Speaks(rest))
+        {
+            if (PartPlace.Read(rest, scale) is not { } place)
+            {
+                _fromUnread = true;
+                Refuse(line, text, "after FROM stands the program before, then how its part stands here: UP and the side that is up now (TOP, BOTTOM, FRONT, BACK, LEFT or RIGHT), TURN 90, 180 or 270 when it is turned on the table, ZERO and the corner or middle the zero is at, and X Y Z for how far it is from there, e.g. STOCK FROM OP1 UP BACK ZERO LEFT FRONT");
+                return;
+            }
+            Given(line, key);
+            (Stock, StockOnAxis, StockFrom, _stockLine) = (null, false, place, line);
+            return;
+        }
+
         bool? alongX = null;
         if (key == "VISE" && Regex.Match(rest, @"^(?<axis>[XY])(?=\s+[A-Z]|\s*$)\s*", Options) is { Success: true } axis)
             (alongX, rest) = (axis.Groups["axis"].Value.Equals("X", StringComparison.OrdinalIgnoreCase), rest[axis.Length..]);
@@ -471,13 +537,13 @@ public sealed class ProgramSettings
                 Refuse(line, text, "a lathe turns a round bar: its diameter and length (D50 L80, face at Z0; or D50 Z-80 Z1), and B for a hole along the axis (D50 B20 Z-80 Z1)");
                 return;
             }
-            if (StockFrom() is not { IsValid: true } stock)
+            if (PieceFrom() is not { IsValid: true } stock)
             {
                 Refuse(line, text, "a block needs two corners (X0 Y0 Z-20 X100 Y80 Z0), a round bar its diameter and length (D60 L40, top at Z0; or D60 Z-40 Z0; X Y = centre); one that lies along X its diameter and both ends (D60 X0 X120; Y Z = centre)");
                 return;
             }
             Given(line, key);
-            Stock = stock;
+            (Stock, StockFrom) = (stock, null);
             StockOnAxis = stock.Shape == StockShape.Bar && One('Y') is null && One('Z') is null;
             Used(line, stock.Shape == StockShape.Bar ? (LocalText)$"stock Ø{stock.Diameter:0.###} × {stock.Length:0.###} mm along X, X{stock.Min.X:0.###} to X{stock.Max.X:0.###}"
                 : stock.Bore > 0
@@ -487,7 +553,7 @@ public sealed class ProgramSettings
         }
         else if (key == "CLAMP")
         {
-            if (StockFrom() is not { IsValid: true } clamp)
+            if (PieceFrom() is not { IsValid: true } clamp)
             {
                 Refuse(line, text, "a clamp needs two corners (X-20 Y10 Z-20 X15 Y40 Z12); a round one its diameter, centre, bottom and top (D20 X-10 Y25 Z0 Z30)");
                 return;
@@ -612,7 +678,7 @@ public sealed class ProgramSettings
             Used(line, $"{name} at X{offset.X:0.###} Y{offset.Y:0.###} Z{offset.Z:0.###} mm");
         }
 
-        StockBox? StockFrom()
+        StockBox? PieceFrom()
         {
             double[] x = All('X'), y = All('Y'), z = All('Z');
             if (!_lathe && key == "STOCK" && x.Length == 2 && One('D') is double across)

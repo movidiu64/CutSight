@@ -15,6 +15,9 @@ public enum StockSource
 
     /// <summary>From an STL.</summary>
     Mesh,
+
+    /// <summary>The part as the program of the clamping before leaves it.</summary>
+    Earlier,
 }
 
 /// <summary>
@@ -23,6 +26,9 @@ public enum StockSource
 /// </summary>
 public sealed record SetupDraft(StockSource Source, StockBox? Stock)
 {
+    /// <summary>How the part of the program before stands here, for <see cref="StockSource.Earlier"/>. It is known also when that program is not found.</summary>
+    public PartPlace? Place { get; init; }
+
     public Vise? Vise { get; init; }
     public IReadOnlyList<ClampItem> Clamps { get; init; } = [];
     public Chuck? Chuck { get; init; }
@@ -44,7 +50,7 @@ public sealed record SetupDraft(StockSource Source, StockBox? Stock)
     /// <summary>Another stock; what holds it goes with its sides, and with the bottom that it stands on.</summary>
     public SetupDraft WithStock(StockSource source, StockBox? stock)
     {
-        var next = this with { Source = source, Stock = stock };
+        var next = this with { Source = source, Stock = stock, Place = source == StockSource.Earlier ? stock?.Part?.Place ?? Place : null };
         if (stock is null || Stock is not { } from || stock == from)
             return next;
         return next with

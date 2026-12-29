@@ -21,5 +21,6 @@
   </ItemGroup>
   <ItemGroup>
     <None Include="..\..\samples\*.nc" LinkBase="samples" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\samples\three-clampings\*.nc" LinkBase="samples\three-clampings" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

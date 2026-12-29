@@ -275,7 +275,7 @@ public partial class ViewerControl
             if (path is null)
             {
                 string name = tab.Path is null ? "program.nc" : Path.GetFileName(tab.Path);
-                path = await Dialogs.Save(this, T("Save the program"), ProgramFilter, name, HasFolder(tab.Path) ? Path.GetDirectoryName(tab.Path) : null);
+                path = await Dialogs.Save(this, T("Save the program"), ProgramFilter, name, ProgramFolder.Exists(tab.Path) ? Path.GetDirectoryName(tab.Path) : null);
                 if (path is null)
                     return false;
                 if (_own!.TabOf(path) is { } other && other != tab)

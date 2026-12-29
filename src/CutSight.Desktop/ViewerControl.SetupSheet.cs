@@ -42,7 +42,7 @@ public partial class ViewerControl
                     ?? (toolpath.Dialect.CharmillesWire || toolpath.Dialect.FanucWire ? toolpath.Tools.Values.FirstOrDefault()?.Diameter : null),
                 Dimensions = [.. _kept],
                 // From above the large picture would be the small one again.
-                View = _camera.Pitch > 1.3f ? SetupSheetSource.Isometric : (_camera.Yaw, _camera.Pitch),
+                View = _camera.Pitch is > 1.3f or < -MathF.PI / 2 ? SetupSheetSource.Isometric : (_camera.Yaw, _camera.Pitch),
                 Version = typeof(ViewerControl).Assembly.GetName().Version?.ToString(3) ?? "",
             };
             // The finished part as shown (pieces may be taken out of it), or cut now when the stock is not shown.
