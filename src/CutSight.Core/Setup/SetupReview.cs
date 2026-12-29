@@ -94,7 +94,7 @@ public sealed class SetupReview
         var cuts = Enumerable.Range(0, _path.Moves.Count).Where(i => run.Cuts[i] && !_path.Moves[i].IsRapid).Select(i => _path.Moves[i]).ToList();
         if (cuts.Count == 0)
         {
-            notes.Add(new(NoteState.Error, "The program cuts nothing of this stock", "It does not lie where the tools work.",
+            notes.Add(new(NoteState.Error, "The program cuts nothing of this stock", stock.Part is null ? "It does not lie where the tools work." : "The tools work beside it, or where the programs before have cut already.",
                 Repair: new("Take the automatic one", _ => Draft.WithStock(StockSource.Automatic, StockBox.WithoutComment(_path)))));
             return notes;
         }

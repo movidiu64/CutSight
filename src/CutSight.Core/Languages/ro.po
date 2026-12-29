@@ -5716,6 +5716,9 @@ msgstr "Programul nu taie nimic din acest semifabricat"
 msgid "It does not lie where the tools work."
 msgstr "Nu stă unde lucrează sculele."
 
+msgid "The tools work beside it, or where the programs before have cut already."
+msgstr "Sculele lucrează pe lângă el sau unde au tăiat deja programele dinainte."
+
 msgid "Take the automatic one"
 msgstr "Ia-l pe cel automat"
 

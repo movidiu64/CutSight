@@ -147,7 +147,7 @@ internal sealed partial class SetupPage
     private void DrawPart(SetupSketch sketch, DrawingContext dc, IReadOnlyList<ToggleButton> points)
     {
         if (Draft?.Stock is { } stock)
-            SetupSketch.DrawStock(sketch, dc, stock, _path, new(null, null, null), points);
+            SetupSketch.DrawStock(sketch, dc, stock, _path, new(null, null, null), points, (N(stock.Size.X), N(stock.Size.Y), N(stock.Size.Z)));
     }
 
     private void AddShift(string name)

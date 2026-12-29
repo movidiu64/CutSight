@@ -84,6 +84,13 @@ internal sealed class SetupSketch : Panel
     private void Write(DrawingContext dc, string text, double x, double y) =>
         dc.DrawText(new FormattedText(text, CultureInfo.InvariantCulture, FlowDirection.LeftToRight, Typeface.Default, 11, Words), new Point(x, y));
 
+    /// <summary>A text with its middle on this height; before says how much of it is left of the place.</summary>
+    private void WriteAt(DrawingContext dc, string text, double x, double y, double before)
+    {
+        var words = new FormattedText(text, CultureInfo.InvariantCulture, FlowDirection.LeftToRight, Typeface.Default, 11, Words);
+        dc.DrawText(words, new Point(x - words.Width * before, y - words.Height / 2));
+    }
+
     private static void Across(DrawingContext dc, Pen pen, double x1, double x2, double y, double from)
     {
         dc.DrawLine(pen, new(x1, from), new(x1, y + 4));
@@ -108,7 +115,9 @@ internal sealed class SetupSketch : Panel
 
     /// <param name="path">The feed moves from above, in program coordinates.</param>
     /// <param name="points">The nine points that the zero can be in, or none.</param>
-    public static void DrawStock(SetupSketch s, DrawingContext dc, StockBox stock, Geometry? path, Fields fields, IReadOnlyList<ToggleButton> points)
+    /// <param name="sizes">The sizes as text, where no field has them.</param>
+    public static void DrawStock(SetupSketch s, DrawingContext dc, StockBox stock, Geometry? path, Fields fields, IReadOnlyList<ToggleButton> points,
+        (string X, string Y, string Z)? sizes = null)
     {
         double wide = s.Room.Width, left = 78, room = wide - left - 34, high = 104;
         var size = stock.Size;
@@ -147,6 +156,12 @@ internal sealed class SetupSketch : Panel
         s.Write(dc, "Z0", Math.Min(x + w + 13, wide - 18), zero - 8);
         Down(dc, Of(fields.Hot == "z"), x - 11, top, top + front, x - 4);
         s.Put(fields.C, x - 46, top + front / 2);
+        if (sizes is var (along, deep, tall)) // no fields: they are not for changing
+        {
+            s.WriteAt(dc, along, x + w / 2, y + d + 21, 0.5);
+            s.WriteAt(dc, deep, x - 18, y + d / 2, 1);
+            s.WriteAt(dc, tall, x - 18, top + front / 2, 1);
+        }
     }
 
     private static void Arrow(DrawingContext dc, Pen pen, Point from, Point to)
