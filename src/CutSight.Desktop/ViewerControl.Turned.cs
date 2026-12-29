@@ -154,7 +154,7 @@ public partial class ViewerControl
     private TurnedPicks? _turnedPicks;
 
     /// <summary>What a click here would take on the part: a corner near the cursor, else the surface.</summary>
-    private StockPick? FindTurnedPick(Point mouse)
+    private PartPick? FindTurnedPick(Point mouse)
     {
         var (vp, w, h) = Screen();
         // While the second spindle is away with the part, its lines are not on it.
@@ -170,7 +170,7 @@ public partial class ViewerControl
             string name = TurnedPicks.Name(milled).Local;
             if (milled.Snap == SnapKind.Hole)
                 name += $" Ø{L(_toolpath.ToolFor(_toolpath.Moves[hit.By]).Diameter)}";
-            return new StockPick(name, milled.Kind == PickKind.Point && milled.Snap != SnapKind.Hole ? milled.Position : hit.Point, null, null, null) { Turned = milled };
+            return new PartPick(name, milled.Kind == PickKind.Point && milled.Snap != SnapKind.Hole ? milled.Position : hit.Point) { Turned = milled };
         }
         double radius = Math.Sqrt(hit.Point.X * hit.Point.X + hit.Point.Y * hit.Point.Y);
         double near = SnapPixels * _camera.ViewHeight / Math.Max(1, h);
@@ -187,7 +187,7 @@ public partial class ViewerControl
             if (pick.Kind == PickKind.Line && ToScreen(there, vp, w, h) is Point s && s.DistanceTo(mouse) < best)
                 (best, picked) = (s.DistanceTo(mouse), PathPick.Point(SnapKind.End, end, pick.Move));
         }
-        return new StockPick(TurnedPicks.Name(picked).Local, picked.Position, null, null, null) { Turned = picked };
+        return new PartPick(TurnedPicks.Name(picked).Local, picked.Position) { Turned = picked };
     }
 
     private void UpdateTurnedMeasure()

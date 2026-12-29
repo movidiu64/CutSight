@@ -61,7 +61,8 @@ public partial class ViewerControl
             StockCheck_Click(this, e);
         }
         _hover = null;
-        _stockHover = null;
+        Hover(null);
+        ForgetFaces();
         ClearMeasure();
         ViewHost.Focus();
     }
@@ -124,10 +125,14 @@ public partial class ViewerControl
 
     private void View_MouseLeave(object sender, PointerEventArgs e)
     {
-        if (_hover is null && _stockHover is null)
+        if (_findingPick is { Take: false } search)
+            search.Cancel.Cancel();
+        if (_wantedPick is { Take: false })
+            _wantedPick = null;
+        Hover(null);
+        if (_hover is null)
             return;
         _hover = null;
-        _stockHover = null;
         View.Draw();
     }
 

@@ -1,6 +1,7 @@
 using CutSight.Core.GCode;
 using CutSight.Core.Geometry;
 using CutSight.Core.Machining;
+using CutSight.Core.Measure;
 using CutSight.Core.Toolpaths;
 
 namespace CutSight.Core.Tests;
@@ -43,10 +44,10 @@ public class PiecesOutMeasureTests
         Assert.Equal(0, probe.SurfaceAt(2, 2)!.Value, 6);
         Assert.Equal(20, probe.SurfaceAt(-15, 2)!.Value, 6);
         // As a click on the wall from inside.
-        var hit = map.Raycast(new Vec3(0, 3, 10), new Vec3(-1, 0, 0))!.Value;
-        var result = StockMeasure.Probe(probe, map, hit, new Vec3(-1, 0, 0));
-        Assert.Equal(ProbeKind.Wall, result.Kind);
-        Assert.Equal(2 * wall, result.Dimensions.Single(d => d.Label == "Gap").Span.Length, 2);
+        var face = new StockFaces(probe).At(new Vec3(0, 3, 10), new Vec3(-1, 0, 0))!;
+        Assert.Equal(FaceShape.Plane, face.Shape);
+        Assert.Equal(-wall, face.Point.X, 3);
+        Assert.Equal(2 * wall, StockFaceMeasure.Of(new StockPick(face.Point, face), probe).Values.Single(v => v.Label == "Gap in front").Value, 3);
     }
 
     [Theory]
@@ -92,7 +93,9 @@ public class PiecesOutMeasureTests
         // Over the leaning wall the top is whole; the opening is empty to the bottom.
         Assert.Equal(20, probe.SurfaceAt(-wall - 0.5, 3)!.Value, 6);
         Assert.Equal(0, probe.SurfaceAt(-wall + 0.5, 3)!.Value, 6);
-        var hit = map.Raycast(new Vec3(0, 3, 10), new Vec3(-1, 0, 0))!.Value;
-        Assert.Equal(-wall - 10 * tan, StockMeasure.Probe(probe, map, hit, new Vec3(-1, 0, 0)).Point.X, 2);
+        var face = new StockFaces(probe).At(new Vec3(0, 3, 10), new Vec3(-1, 0, 0))!;
+        Assert.Equal(FaceShape.Plane, face.Shape);
+        Assert.Equal(-wall - 10 * tan, face.Point.X, 3);
+        Assert.Equal(5, Math.Asin(Math.Abs(face.Normal.Z)) * 180 / Math.PI, 3); // it leans as the wire
     }
 }

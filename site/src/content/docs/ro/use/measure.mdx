@@ -12,7 +12,7 @@ import compare from '../../../../assets/view-compare.webp';
 Apasă **Măsoară** sau <kbd>D</kbd>, apoi alege ce măsori:
 
 - **Program**: liniile și arcele cum sunt scrise, exact la cifrele lor. Cea de sub mouse se aprinde, cu capetele, mijlocul, centrul, intersecțiile și găurile de care te poți prinde. Un clic pe o linie sau pe un arc o măsoară; două alegeri dau distanța, unghiul sau spațiul dintre ele.
-- **Semifabricat**: pereți, buzunare și înălțimi ale piesei tăiate.
+- **Semifabricat**: orice suprafață a piesei tăiate, cu muchiile și colțurile ei.
 
 La [strung](../turning/) amândouă dau diametre.
 
@@ -21,6 +21,20 @@ Cât simularea stă undeva în program, semifabricatul se măsoară cum este în
 <Image src={measure} alt="Pagina Măsoară din panou" />
 
 **Păstrează** o cotă ca să rămână în imagine și dă-i mărimea din desen: `30`, `30 ±0.02`, `30 +0.02 -0.01` sau `30 H7`. Abaterea este verde în toleranță și roșie în afara ei. Cotele programului se măsoară din nou când îl modifici.
+
+### Pe piesa tăiată
+
+Mută mouse-ul pe piesă: suprafața de sub el se aprinde în verde, cu conturul ei, iar lângă mouse scrie ce este și ce rază are. Aproape de o muchie sau de un colț se ia acela. Un clic o măsoară:
+
+- **Rază**: colțuri rotunjite și găuri în orice direcție, racordări, conuri și sfere. Primești raza, diametrul, centrul și lungimea.
+- **Suprafață plană**: lungimea și lățimea ei, unghiul când este înclinată, golul din față și materialul din spate. Un fund dă și adâncimea, și mărimea buzunarului.
+- **Muchie**: lungimea, sau raza când este rotundă.
+
+Un clic pe încă una dă ce este între ele: distanța sau unghiul. De la o gaură se măsoară de la axa ei. Al treilea clic începe o măsurătoare nouă.
+
+Cifrele vin din traseul sculelor, nu din imagine. Când suprafața nu este chiar forma după care se măsoară, de exemplu un arc scris de CAM în linii scurte, apare **Abatere**: cât de departe este de ea. La o bucată scurtă de arc apare și **Raza e sigură la ±**.
+
+La o [piesă în mai multe prinderi](../simulation/#o-piesă-în-mai-multe-prinderi) se măsoară la fel și ce au tăiat prinderile dinainte.
 
 ## Compară
 

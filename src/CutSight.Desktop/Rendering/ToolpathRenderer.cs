@@ -994,6 +994,7 @@ internal sealed partial class ToolpathRenderer : IDisposable
             _shader.Set("uOnLight", OnLight ? 1f : 0f);
             _shader.Set("uAlpha", 1f);
         }
+        DrawFaces(viewProjection);
         DrawContacts(viewProjection);
         GL.Disable(EnableCap.DepthTest);
         _ghost.Draw(PrimitiveType.Lines);
@@ -1276,6 +1277,8 @@ internal sealed partial class ToolpathRenderer : IDisposable
         _measureLines.Dispose();
         _measurePoints.Dispose();
         _contactLines.Dispose();
+        foreach (var lines in new[] { _pickedFaces, _pickedOutline, _hoverFace, _hoverOutline })
+            lines.Dispose();
         _shader?.Dispose();
         (_shader, _meshShader) = (null, null);
         _retiredTurned.Clear();

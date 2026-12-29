@@ -19,6 +19,8 @@ internal sealed class LineBuffer : IDisposable
     public void Clear()
     {
         _data.Clear();
+        if (_data.Capacity > 1 << 20)
+            _data.Capacity = 0; // a face of the stock can have a hundred thousand triangles
         _dirty = true;
     }
 

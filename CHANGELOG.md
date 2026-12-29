@@ -11,6 +11,17 @@ a new major version may need changes on your side, minor versions add features, 
   - The place is kept for the program. **In a part with several clampings it goes along**: put the model in its place once, in the first program, and choose it in the menu of **Compare** in the others.
   - When a model does not lie where the program cuts, the page says so.
   - On a lathe, choose the side of the model that is at the free end, and where Z0 is.
+- **Every surface of the cut stock can be measured, and you see which one it is.** With **Measure → Stock**, the surface under the mouse lights up in green with its outline, also where it goes on behind the material; the ones you click stay lit.
+  - **Radius**: rounded corners and holes in any direction, also on a part that lies on its side and in what an earlier clamping cut; rounds at a floor, cones, spheres. With it come the diameter, the centre, the length and how far it goes round.
+  - **Sizes**: a surface gives its length and width, its angle when it is tilted, the free space in front of it and the material behind it. A floor also gives its depth from the top and the pocket round it.
+  - **Edges and corners** are exact, with the length of a straight edge and the radius of a round one.
+  - **Between two**: distance and angle between two surfaces, edges, corners or axes, in any direction; from a hole to a wall or to another hole it is measured from the axes.
+  - The sizes are drawn as dimensions on the part, and can be kept in the view as before.
+  - A surface that is not quite the shape it is measured as, such as an arc that CAM wrote in short lines, says how far off it is.
+
+### Fixed
+- **Measuring in a later clamping knows what the clampings before have cut.** It took their walls and pockets as steps of the grid, or missed them.
+- With **Section** open, a click while measuring takes the surface and no longer moves the section.
 
 ## [0.11.0] - 2026-12-29
 

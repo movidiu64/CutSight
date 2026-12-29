@@ -29,6 +29,7 @@ public sealed partial class StockSurface
     private readonly List<byte> _cutBy;
     private readonly float _step;               // higher between two columns: a wall
     private readonly StockContour _contour;     // where each column is drawn
+    private bool _joined;
     private readonly int[] _right, _left, _back, _front; // the face each one joins, towards +X, −X, +Y and −Y
 
     /// <summary>
@@ -131,9 +132,10 @@ public sealed partial class StockSurface
     /// space beside the stock, so tiles from −1 to Nx together close it all round.
     /// </summary>
     /// <param name="everyCell">Four corners for each cell also where it is flat, for a colour of its own on each.</param>
-    public static StockSurface Tile(Heightmap map, int i0, int j0, int i1, int j1, bool everyCell = false)
+    /// <param name="joined">The underside meets what is beside it corner to corner too, so that one triangle leads to the next. For drawing it need not.</param>
+    public static StockSurface Tile(Heightmap map, int i0, int j0, int i1, int j1, bool everyCell = false, bool joined = false)
     {
-        var surface = new StockSurface(map, i0, j0, i1, j1);
+        var surface = new StockSurface(map, i0, j0, i1, j1) { _joined = joined };
         if (!everyCell)
             surface.FindPlanes(i0, j0, i1, j1);
         surface.Build(i0, j0, i1, j1);
@@ -301,6 +303,7 @@ public sealed partial class StockSurface
         var loop = new List<(int Corner, int Face)>();
         foreach (var (i, j, size) in _planes)
             Plane(i, j, size);
+        var underside = _joined ? new bool[(i1 - i0) * (j1 - j0)] : null;
         for (int j = j0; j < j1; j++)
         {
             int flatFrom = -1; // a run of cells whose underside is the bottom of the block
@@ -309,13 +312,16 @@ public sealed partial class StockSurface
                 int c = (j - _j0) * _width + i - _i0;
                 if (_inPlane is not null && _inPlane[c])
                 {
-                    if (flatFrom < 0) flatFrom = i;
+                    if (_joined) underside![(j - j0) * (i1 - i0) + i - i0] = true;
+                    else if (flatFrom < 0) flatFrom = i;
                     continue;
                 }
                 (corner[0], corner[1], corner[2], corner[3]) = (c, c + 1, c + 1 + _width, c + _width); // counterclockwise from above
                 bool flat = IsBottom(corner);
                 bool alone = flat && (IsMoved(corner[0]) || IsMoved(corner[1]) || IsMoved(corner[2]) || IsMoved(corner[3]));
-                if (flat && !alone && flatFrom < 0) flatFrom = i;
+                if (_joined && flat && !alone)
+                    underside![(j - j0) * (i1 - i0) + i - i0] = true;
+                if (flat && !alone && !_joined && flatFrom < 0) flatFrom = i;
                 if ((!flat || alone) && flatFrom >= 0)
                 {
                     Bottom(flatFrom, i, j);
@@ -351,6 +357,66 @@ public sealed partial class StockSurface
             }
             if (flatFrom >= 0)
                 Bottom(flatFrom, i1, j);
+        }
+        if (underside is not null)
+            Underside(underside, i0, j0, i1, j1);
+    }
+
+    /// <summary>The underside in squares as large as they come, each with the corners of all the cells at its rim.</summary>
+    private void Underside(bool[] cells, int i0, int j0, int i1, int j1)
+    {
+        for (int j = j0; j < j1; j += LargestPlane)
+        {
+            for (int i = i0; i < i1; i += LargestPlane)
+                Divide(i, j, LargestPlane);
+        }
+
+        void Divide(int i, int j, int size)
+        {
+            if (i >= i1 || j >= j1)
+                return;
+            if (size == 1)
+            {
+                if (cells[(j - j0) * (i1 - i0) + i - i0])
+                    Bottom(i, i + 1, j);
+                return;
+            }
+            int half = size / 2;
+            if (i + size <= i1 && j + size <= j1 && IsWhole(i, j, size))
+            {
+                int middle = Add(At(i + half, j + half));
+                for (int n = 0; n < 4 * size; n++) // clockwise from above
+                    Triangle(middle, Add(Rim(n)), Add(Rim(n + 1)));
+                return;
+            }
+            Divide(i, j, half);
+            Divide(i + half, j, half);
+            Divide(i, j + half, half);
+            Divide(i + half, j + half, half);
+
+            SurfacePoint Rim(int n) => (n / size % 4, n % size) switch
+            {
+                (0, var k) => At(i, j + k),
+                (1, var k) => At(i + k, j + size),
+                (2, var k) => At(i + size, j + size - k),
+                (_, var k) => At(i + size - k, j),
+            };
+        }
+
+        bool IsWhole(int i, int j, int size)
+        {
+            for (int row = j; row < j + size; row++)
+            {
+                if (cells.AsSpan((row - j0) * (i1 - i0) + i - i0, size).Contains(false))
+                    return false;
+            }
+            return true;
+        }
+
+        SurfacePoint At(int i, int j)
+        {
+            var place = Place((j - _j0) * _width + i - _i0);
+            return new SurfacePoint(place.X, place.Y, (float)_map.Bottom, 0, 0, -1, 0, i, j, false);
         }
     }
 

@@ -228,59 +228,6 @@ public class ExactMeasureTests
     }
 
     [Fact]
-    public void Floor_click_gives_the_pocket_size_exactly()
-    {
-        var (_, map, probe) = Pocket();
-        var hit = map.Raycast(new Vec3(50.1, 30.1, 50), new Vec3(0, 0, -1))!.Value;
-        var result = StockMeasure.Probe(probe, map, hit);
-
-        Assert.Equal(ProbeKind.Floor, result.Kind);
-        Assert.Equal(-5, result.Point.Z, 6);
-        var x = result.Dimensions.Single(d => d.Axis == "X");
-        var y = result.Dimensions.Single(d => d.Axis == "Y");
-        Assert.Equal(40, x.Span.Length, 3);   // grid is 0.25 mm; exact to 0.001
-        Assert.Equal(20, y.Span.Length, 3);
-    }
-
-    [Fact]
-    public void Wall_click_gives_the_gap_and_the_wall_behind_it()
-    {
-        var (_, map, probe) = Pocket();
-        // Looking at the wall at X 70 from inside the pocket, 2 mm below the top.
-        var hit = map.Raycast(new Vec3(50.1, 30.1, -2), new Vec3(1, 0, 0))!.Value;
-        Assert.True(hit.OnSide);
-        var result = StockMeasure.Probe(probe, map, hit);
-
-        Assert.Equal(ProbeKind.Wall, result.Kind);
-        Assert.Equal(70, result.Point.X, 3);
-        Assert.Equal((-1.0, 0.0), result.Normal);
-        Assert.Equal(40, result.Dimensions.Single(d => d.Label == "Gap").Span.Length, 3);
-        Assert.Equal(30, result.Dimensions.Single(d => d.Label == "Wall").Span.Length, 3); // 70 to the block's side at 100
-    }
-
-    [Fact]
-    public void Top_click_gives_the_material_under_it()
-    {
-        var (_, map, probe) = Pocket();
-        var hit = map.Raycast(new Vec3(85.1, 30.1, 50), new Vec3(0, 0, -1))!.Value;
-        var result = StockMeasure.Probe(probe, map, hit);
-
-        Assert.Equal(ProbeKind.Top, result.Kind);
-        Assert.Equal(30, result.Dimensions.Single(d => d.Axis == "X").Span.Length, 3); // X 70..100
-    }
-
-    [Fact]
-    public void Two_opposite_walls_measure_along_the_normal()
-    {
-        var (_, map, probe) = Pocket();
-        var left = StockMeasure.Probe(probe, map, map.Raycast(new Vec3(50.1, 30.1, -2), new Vec3(-1, 0, 0))!.Value);
-        var right = StockMeasure.Probe(probe, map, map.Raycast(new Vec3(50.1, 33.1, -3), new Vec3(1, 0, 0))!.Value);
-        var (label, value) = StockMeasure.Between(left, right);
-        Assert.StartsWith("Wall to wall along X", label.English);
-        Assert.Equal(40, value, 3);
-    }
-
-    [Fact]
     public void Exact_surface_follows_a_ball_groove()
     {
         var tp = Interpreter.Run(string.Join("\n", "T2 M6 (D10 BALL)", "G0 X20 Y30 Z5", "G1 Z-5 F100", "X80", "G0 Z5"));
