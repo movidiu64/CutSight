@@ -1,125 +1,187 @@
+using System.Diagnostics;
+using Avalonia.Controls.Shapes;
 using CutSight.Core.Geometry;
 using CutSight.Core.Machining;
 using CutSight.Core.Measure;
+using CutSight.Core.Toolpaths;
 using OpenTK.Mathematics;
-using MeasureDimension = CutSight.Core.Measure.Dimension;
 
 namespace CutSight.Desktop;
 
 /// <summary>
-/// Measuring the stock as the program is measured: under the cursor the edge or corner of a wall
-/// (top or bottom) lights up and snaps, else the surface (wall, floor, top) is taken. Points are made
-/// exact from the tool paths; the result is drawn as dimensions in the view.
+/// Measuring the stock: the face under the mouse lights up, or the edge or corner of it that is near, with its radius or length. A click takes
+/// it. Faces are found in the background, exact from the tool paths; the sizes are drawn as dimensions in the view.
 /// </summary>
 public partial class ViewerControl
 {
-    /// <summary>A pick on the stock: an edge or corner (Snap), or a surface (Surface).</summary>
-    private sealed record StockPick(string Name, Vec3 Point, (double X, double Y)? Normal, StockSnap? Snap,
-        ProbeResult? Surface, double High = double.NaN, double Low = double.NaN)
+    /// <summary>A pick on the part: a face, an edge or a corner of the cut stock, or an element of a turned part.</summary>
+    private sealed record PartPick(string Name, Vec3 Point)
     {
         /// <summary>On a turned part: the surface or corner, measured as an element of the program is.</summary>
         public PathPick? Turned { get; init; }
+
+        public StockPick? Cut { get; init; }
+
+        /// <summary>The sizes of <see cref="Cut"/> by itself.</summary>
+        public PathMeasureResult? Own { get; init; }
     }
 
-    private readonly List<StockPick> _stockPicks = new(2);
-    private StockPick? _stockHover;
-
-    private static string SnapName(StockSnap snap) => snap.Kind switch
+    /// <summary>Finds what is under the mouse on the stock of one moment. Not for two threads at once.</summary>
+    private sealed class PartFinder(Toolpath toolpath, Heightmap shown, bool changes, (int Moves, double Partial, double Swing) at, int piecesOut)
     {
-        StockSnapKind.TopEdge => T("Top edge"),
-        StockSnapKind.BottomEdge => T("Bottom edge"),
-        StockSnapKind.TopCorner => T("Top corner"),
-        _ => T("Floor corner"),
-    };
+        private readonly Heightmap _map = changes ? shown.Clone() : shown; // the simulation goes on cutting its own
+        private StockProbe? _probe;
+        private StockFaces? _faces;
+        private (IReadOnlyList<FaceLoop>? Of, IReadOnlyList<StockEdge> Edges) _edges = (null, []);
 
-    /// <summary>What a click here would take on the stock; <paramref name="exact"/> makes it exact (on a click).</summary>
-    private StockPick? FindStockPick(Point mouse, bool exact)
-    {
-        if (_toolpath.IsTurning)
-            return FindTurnedPick(mouse);
-        var map = ReadyStock;
-        var (vp, w, h) = Screen();
-        if (map is null || w < 1 || h < 1)
-            return null;
-        var (origin, direction) = RayAt(mouse);
-        if (map.Raycast(origin, direction) is not StockHit hit)
-            return null;
+        public bool IsOf(Toolpath path, Heightmap map, (int, double, double) moment, int pieces) =>
+            ReferenceEquals(path, toolpath) && ReferenceEquals(map, shown) && moment == at && pieces == piecesOut;
 
-        // Edges and corners within about 12 pixels of the hit.
-        double pixel = _camera.ViewHeight / Math.Max(1, h);
-        int radius = Math.Clamp((int)Math.Ceiling(12 * pixel / map.Cell), 2, 25);
-        StockSnap? best = null;
-        double bestDistance = SnapPixels;
-        int bestRank = int.MaxValue;
-        foreach (var snap in StockSnaps.Near(map, hit.I, hit.J, radius, Math.Max(0.02, map.Cell * 0.2)))
+        /// <param name="nearest">How far a stretch of an edge is from the mouse on the screen, and where on it.</param>
+        public (StockPick Pick, PathMeasureResult? Own)? Find(Vec3 origin, Vec3 direction, Func<Vec3, Vec3, (double Away, Vec3 At)?> nearest, bool take, CancellationToken cancel)
         {
-            Point? s = snap.IsCorner ? ToScreen(snap.Point, vp, w, h)
-                : NearestOnSegment(snap.RunA, snap.RunB, mouse, vp, w, h, out var on) is Point at ? at : null;
-            if (s is not Point screen)
-                continue;
-            double d = screen.DistanceTo(mouse);
-            int rank = snap.IsCorner ? 0 : 1;
-            if (d < bestDistance - 1 || (d <= bestDistance + 1 && rank < bestRank))
+            _probe ??= new StockProbe(toolpath, _map, at.Moves, at.Partial, at.Swing);
+            _faces ??= new StockFaces(_probe);
+            if (_faces.At(origin, direction, cancel) is not { } face)
+                return null;
+            var pick = EdgeOf(face, nearest) ?? new StockPick(face.Point, face);
+            if (!take)
+                return (pick, null);
+            // What is taken is measured: its ends then are where it touches the next faces.
+            if (_faces.Refined(face, cancel) is var exact && !ReferenceEquals(exact, face))
+                pick = pick.Edge is null ? pick with { Face = exact } : EdgeOf(exact, nearest) ?? pick;
+            return (pick, StockFaceMeasure.Of(pick, _probe));
+        }
+
+        private StockPick? EdgeOf(StockFace face, Func<Vec3, Vec3, (double Away, Vec3 At)?> nearest)
+        {
+            if (!ReferenceEquals(_edges.Of, face.Loops))
+                _edges = (face.Loops, StockEdges.Of(face, _map.Cell));
+            (StockEdge Edge, double Away, Vec3 At)? best = null;
+            foreach (var edge in _edges.Edges)
             {
-                best = snap;
-                bestDistance = Math.Min(d, bestDistance);
-                bestRank = rank;
+                double limit = edge.IsCorner ? SnapPixels : best is { Edge.IsCorner: true } ? 0 : EdgePixels;
+                if (edge.IsCorner)
+                {
+                    if (nearest(edge.A, edge.A) is { } corner && corner.Away < limit && (best is not { Edge.IsCorner: true } known || corner.Away < known.Away))
+                        best = (edge, corner.Away, edge.A);
+                    continue;
+                }
+                for (int k = 1; k < edge.Points.Count; k++)
+                {
+                    if (nearest(edge.Points[k - 1], edge.Points[k]) is { } on && on.Away < limit && (best is null || on.Away < best.Value.Away))
+                        best = (edge, on.Away, edge.Nearest(on.At));
+                }
+            }
+            return best is { } b ? new StockPick(b.At, face, b.Edge) : null;
+        }
+    }
+
+    /// <summary>Nearer than this to an edge, the edge is meant and not the face.</summary>
+    private const double EdgePixels = 6;
+
+    private readonly List<PartPick> _stockPicks = new(2);
+    private PartPick? _stockHover;
+    private PartFinder? _finder;
+    private (Point Mouse, bool Take)? _wantedPick; // the last one asked for, while another is being found
+    private (Point Mouse, bool Take, long Since, CancellationTokenSource Cancel)? _findingPick;
+
+    private bool MeasuringStock => MeasureButton.IsChecked == true && !MeasuringProgram;
+
+    /// <summary>Which stock is shown: that of a moment of the simulation, or the finished part.</summary>
+    private (int Moves, double Partial, double Swing) MomentOf(Heightmap map)
+    {
+        if (!_simActive || !ReferenceEquals(map, _material?.Current))
+            return (_toolpath.Moves.Count, 0, 1);
+        var position = _timeline.Locate(_simTime);
+        return position.IsDone ? (position.MoveIndex + 1, 0, 1) : (position.MoveIndex, position.Fraction, position.Swing);
+    }
+
+    private void AskForPick(Point mouse, bool take)
+    {
+        if (_wantedPick is { Take: true } && !take)
+            return; // the click goes first
+        _wantedPick = (mouse, take);
+        if (_findingPick is not { } now)
+            _ = FindPicks();
+        else if (!now.Take && Stopwatch.GetElapsedTime(now.Since).TotalMilliseconds > 250 && (take || Far(now.Mouse, mouse)))
+            now.Cancel.Cancel(); // a face that takes long, and the mouse has gone on
+    }
+
+    private async Task FindPicks()
+    {
+        while (_wantedPick is { } wanted)
+        {
+            _wantedPick = null;
+            var (vp, w, h) = Screen();
+            if (!MeasuringStock || _toolpath.IsTurning || _playing || ReadyStock is not { } map || w < 1 || h < 1)
+            {
+                Hover(null);
+                continue;
+            }
+            var (ray, direction) = RayAt(wanted.Mouse);
+            if (_renderer.ToSection(ray, direction) is not { } origin)
+            {
+                Hover(null);
+                continue;
+            }
+            var moment = MomentOf(map);
+            if (_finder?.IsOf(_toolpath, map, moment, _piecesOut.Count) != true)
+                _finder = new PartFinder(_toolpath, map, _simActive && ReferenceEquals(map, _material?.Current), moment, _piecesOut.Count);
+            var finder = _finder;
+            using var cancel = new CancellationTokenSource();
+            _findingPick = (wanted.Mouse, wanted.Take, Stopwatch.GetTimestamp(), cancel);
+            if (wanted.Take)
+                MeasureNote.Text = T("Measuring…");
+            (StockPick Pick, PathMeasureResult? Own)? found = null;
+            bool done = false;
+            try
+            {
+                found = await Task.Run(() => finder.Find(origin, direction, Nearest, wanted.Take, cancel.Token));
+                done = true;
+            }
+            catch (OperationCanceledException)
+            {
+            }
+            finally
+            {
+                _findingPick = null;
+            }
+            if (!done || !ReferenceEquals(finder, _finder) || !MeasuringStock)
+                continue;
+            var pick = found is { } f ? new PartPick(f.Pick.Name(map.Top).Local, f.Pick.Point) { Cut = f.Pick, Own = f.Own } : null;
+            if (wanted.Take)
+                Take(pick);
+            else
+                Hover(pick);
+
+            (double, Vec3)? Nearest(Vec3 a, Vec3 b)
+            {
+                if (ToScreen(a, vp, w, h) is not Point sa || ToScreen(b, vp, w, h) is not Point sb)
+                    return null;
+                var ab = sa.To(sb);
+                double t = ab.SquaredLength < 1e-9 ? 0 : Math.Clamp(Vector.Dot(sa.To(wanted.Mouse), ab) / ab.SquaredLength, 0, 1);
+                return ((sa + ab * t).DistanceTo(wanted.Mouse), Vec3.Lerp(a, b, t));
             }
         }
-        if (best is { IsCorner: false })
-        {
-            // The whole edge, and the point on it where the cursor is (not the cell it was found in).
-            best = StockSnaps.Extend(map, best, Math.Max(0.02, map.Cell * 0.2));
-            best = best with { Point = PointOnRun(best, mouse, vp, w, h) };
-        }
-
-        var probe = exact ? ProbeFor(map) : null;
-        if (best is not null)
-        {
-            if (probe is null)
-                return new StockPick(SnapName(best), best.Point, (best.NormalX, best.IsCorner ? best.SecondNormalY : best.NormalY), best, null);
-            var point = StockSnaps.Refine(probe, map, best);
-            // The exact levels on both sides of the wall.
-            double nx = best.NormalX, ny = best.IsCorner ? best.SecondNormalY : best.NormalY, reach = 0.5 * map.Cell;
-            double high = probe.SurfaceAt(point.X - nx * reach, point.Y - ny * reach) ?? best.High;
-            double low = probe.SurfaceAt(point.X + nx * reach, point.Y + ny * reach) ?? best.Low;
-            return new StockPick(SnapName(best), point, best.IsCorner ? null : (best.NormalX, best.NormalY), best, null, high, low);
-        }
-
-        if (probe is null)
-        {
-            string name = hit.OnSide ? T("Wall") : hit.Point.Z >= map.Top - 1e-6 ? T("Top") : T("Floor");
-            return new StockPick(name, hit.Point, null, null, null);
-        }
-        var surface = StockMeasure.Probe(probe, map, hit, direction);
-        string kind = surface.Kind switch { ProbeKind.Wall => T("Wall"), ProbeKind.Top => T("Top"), _ => T("Floor") };
-        return new StockPick(kind, surface.Point, surface.Kind == ProbeKind.Wall ? surface.Normal : null, null, surface);
-    }
-
-    private Point? NearestOnSegment(Vec3 a, Vec3 b, Point mouse, Matrix4 vp, float w, float h, out double t)
-    {
-        t = 0;
-        if (ToScreen(a, vp, w, h) is not Point sa || ToScreen(b, vp, w, h) is not Point sb)
-            return null;
-        var ab = sa.To(sb);
-        t = ab.SquaredLength < 1e-9 ? 0 : Math.Clamp(Vector.Dot(sa.To(mouse), ab) / ab.SquaredLength, 0, 1);
-        return sa + ab * t;
-    }
-
-    private Vec3 PointOnRun(StockSnap snap, Point mouse, Matrix4 vp, float w, float h)
-    {
-        NearestOnSegment(snap.RunA, snap.RunB, mouse, vp, w, h, out double t);
-        return Vec3.Lerp(snap.RunA, snap.RunB, t);
     }
 
     private void UpdateStockHover(Point mouse)
     {
-        var hover = MeasureButton.IsChecked == true && !MeasuringProgram ? FindStockPick(mouse, exact: false) : null;
+        if (_toolpath.IsTurning)
+            Hover(FindTurnedPick(mouse));
+        else
+            AskForPick(mouse, take: false);
+    }
+
+    private void Hover(PartPick? hover)
+    {
         bool same = hover is null ? _stockHover is null
             : _stockHover is not null && hover.Name == _stockHover.Name && hover.Point.ApproximatelyEquals(_stockHover.Point, 1e-6);
         if (same)
             return;
         _stockHover = hover;
+        _renderer.SetFaceUnderMouse(hover?.Cut is { Edge: null } cut && !_stockPicks.Any(p => ReferenceEquals(p.Cut?.Face.Corners, cut.Face.Corners)) ? cut.Face : null);
         View.Draw();
     }
 
@@ -131,7 +193,15 @@ public partial class ViewerControl
             MeasureNote.Text = _stock is null ? T("This program has no feed moves, so there is no stock to measure.") : T("The stock is still being cut…");
             return;
         }
-        if (FindStockPick(mouse, exact: true) is not { } pick)
+        if (_toolpath.IsTurning)
+            Take(FindTurnedPick(mouse));
+        else
+            AskForPick(mouse, take: true);
+    }
+
+    private void Take(PartPick? pick)
+    {
+        if (pick is null)
         {
             MeasureNote.Text = T("Nothing to pick here: move onto the stock until an edge, a corner or a surface shows. Right click or Esc to stop.");
             return;
@@ -140,12 +210,13 @@ public partial class ViewerControl
             _stockPicks.Clear();
         _stockPicks.Add(pick);
         _stockPickedAt = StockMoment;
+        Hover(null);
         UpdateMeasure();
     }
 
     private double _stockPickedAt;
 
-    /// <summary>Which stock is shown: that of a moment of the simulation, or the finished part.</summary>
+    /// <summary>The time in the simulation of the stock that is shown; −1 for the finished part.</summary>
     private double StockMoment => _simActive ? _simTime : -1;
 
     /// <summary>What was picked on the stock of another moment is not its size now.</summary>
@@ -153,104 +224,56 @@ public partial class ViewerControl
     {
         if (_stockPicks.Count > 0 && _stockPickedAt != StockMoment)
             ClearMeasure();
+        if (_finder is not null && !(ReadyStock is { } map && _finder.IsOf(_toolpath, map, MomentOf(map), _piecesOut.Count)))
+            ForgetFaces();
+    }
+
+    /// <summary>The faces found, and what they were found with, are not needed any more.</summary>
+    private void ForgetFaces()
+    {
+        _finder = null;
+        _wantedPick = null;
+        _findingPick?.Cancel.Cancel();
+        if (_stockHover?.Cut is not null)
+            Hover(null);
     }
 
     private void UpdateMeasure()
     {
         _renderer.SetMeasure([], []); // drawn over the view now
+        _renderer.SetPickedFaces(_stockPicks.Select(p => p.Cut).OfType<StockPick>().Where(p => p.Edge is null).Select(p => p.Face));
         if (_toolpath.IsTurning)
         {
             UpdateTurnedMeasure();
             return;
         }
-        var map = ReadyStock;
-        var lines = new List<string>();
-        var dims = new List<MeasureDimension>();
-        var values = new List<MeasureValue>(); // the names of the dimensions, for keeping them
-        switch (_stockPicks.Count)
+        if (_stockPicks.Count == 0)
         {
-            case 0:
-                MeasureText.Text = T("Stock") + " · " + UnitName;
-                MeasureNote.Text = T("Move onto the stock: the edge or corner of a wall lights up (□ corner, ◇ edge); elsewhere the surface "
-                    + "(wall, floor, top) is taken. A floor gives the pocket size, a wall the gap in front and the wall behind. Right click or Esc to stop.");
-                _measured = null;
-                UpdateKeepChoices();
-                View.Draw();
-                return;
-            case 1:
-            {
-                var p = _stockPicks[0];
-                if (p.Surface is { } surface)
-                {
-                    lines.Add(Describe(surface, map));
-                    foreach (var d in surface.Dimensions)
-                    {
-                        dims.Add(new MeasureDimension(DimensionKind.Linear, d.Span.A, d.Span.B, d.Span.B, d.Span.Length));
-                        values.Add(new MeasureValue(d.Label, d.Span.Length));
-                    }
-                }
-                else
-                {
-                    lines.Add($"{p.Name} · {UnitName}");
-                    lines.Add($"{"X",-24}{L(p.Point.X),12}");
-                    lines.Add($"{"Y",-24}{L(p.Point.Y),12}");
-                    lines.Add($"{"Z",-24}{L(p.Point.Z),12}");
-                    if (double.IsFinite(p.High) && double.IsFinite(p.Low))
-                    {
-                        lines.Add($"{T("Wall height"),-24}{L(p.High - p.Low),12}");
-                        var top = p.Point with { Z = p.High };
-                        var bottom = p.Point with { Z = p.Low };
-                        dims.Add(new MeasureDimension(DimensionKind.Linear, bottom, top, top, p.High - p.Low));
-                        values.Add(new MeasureValue("Wall height", p.High - p.Low));
-                    }
-                }
-                MeasureNote.Text = T("Pick a second edge, corner or surface to measure between them.");
-                break;
-            }
-            default:
-            {
-                var a = _stockPicks[0];
-                var b = _stockPicks[1];
-                var delta = b.Point - a.Point;
-                lines.Add($"1  {a.Name}");
-                lines.Add($"2  {b.Name}");
-                lines.Add(T($"Between · {UnitName}"));
-                // Across walls: the size a caliper would read, along the wall's normal.
-                if ((a.Normal ?? b.Normal) is (double nx, double ny))
-                {
-                    double across = Math.Abs(delta.X * nx + delta.Y * ny);
-                    lines.Add($"{T("Across the wall"),-24}{L(across),12}");
-                    var from = a.Normal is null ? b.Point : a.Point;
-                    double sign = a.Normal is null ? -1 : 1;
-                    double signed = (delta.X * nx + delta.Y * ny) * sign;
-                    var to = new Vec3(from.X + nx * signed, from.Y + ny * signed, from.Z);
-                    dims.Add(new MeasureDimension(DimensionKind.Linear, from, to, to, across));
-                    values.Add(new MeasureValue("Across the wall", across));
-                }
-                else if (a.Snap is null && b.Snap is null)
-                {
-                    lines.Add($"{T("Step in Z"),-24}{L(delta.Z),12}");
-                }
-                double plan = Math.Sqrt(delta.X * delta.X + delta.Y * delta.Y);
-                lines.Add($"{T("Distance"),-24}{L(delta.Length),12}");
-                lines.Add($"{T("Distance XY"),-24}{L(plan),12}");
-                lines.Add($"{"ΔX",-24}{L(delta.X),12}");
-                lines.Add($"{"ΔY",-24}{L(delta.Y),12}");
-                lines.Add($"{"ΔZ",-24}{L(delta.Z),12}");
-                if (dims.Count == 0)
-                {
-                    dims.Add(new MeasureDimension(DimensionKind.Linear, a.Point, b.Point, b.Point, delta.Length));
-                    values.AddRange([new("Distance", delta.Length), new("ΔX", delta.X), new("ΔY", delta.Y), new("ΔZ", delta.Z)]);
-                }
-                MeasureNote.Text = T("Click again to start a new measurement. Right click or Esc clears.");
-                break;
-            }
+            MeasureText.Text = T("Stock") + " · " + UnitName;
+            MeasureNote.Text = T("Move onto the stock: the surface under the mouse lights up, near an edge (◇) or a corner (□) that one is taken. "
+                + "Click for its radius, sizes and depth; click a second one for what is between the two. Right click or Esc to stop.");
+            _measured = null;
         }
-        MeasureText.Text = string.Join(Environment.NewLine, lines);
-        _measured = new PathMeasureResult("", values, dims);
+        else
+        {
+            bool one = _stockPicks.Count == 1;
+            _measured = one ? _stockPicks[0].Own : StockFaceMeasure.Between(_stockPicks[0].Cut!, _stockPicks[1].Cut!);
+            var lines = new List<string>();
+            if (!one)
+                lines.AddRange(_stockPicks.Select((p, i) => $"{i + 1}  {WithSize(p)}"));
+            lines.Add($"{(one ? _stockPicks[0].Name : _measured!.Title.Local)} · {UnitName}");
+            foreach (var v in _measured!.Values)
+                lines.Add($"{v.Label.Local,-24}{(v.IsAngle ? Angle(v.Value) : L(v.Value)),12}");
+            MeasureText.Text = string.Join(Environment.NewLine, lines);
+            MeasureNote.Text = (_measured.Values.Any(v => v.Label == "Deviation") ? T("Deviation: how far the surface that was cut is from the shape it is measured as.") + " " : "")
+                + (one ? T("Pick a second edge, corner or surface to measure between them.") : T("Click again to start a new measurement. Right click or Esc clears."));
+        }
         UpdateKeepChoices();
         View.Draw();
     }
+
+    /// <summary>What it is called, with its radius, diameter or length.</summary>
+    private string WithSize(PartPick pick) => pick.Cut?.Size is { } size ? $"{pick.Name} {size.Sign}{L(size.Value)}" : pick.Name;
 
     private void DrawStockOverlay(Matrix4 vp, float w, float h)
     {
@@ -261,8 +284,8 @@ public partial class ViewerControl
                 Element(surface.Move, vp, w, h, PickBrush, 3);
                 continue;
             }
-            if (pick.Snap is { IsCorner: false } edge)
-                DrawRun(edge, vp, w, h, PickBrush, 3);
+            if (pick.Cut?.Edge is { IsCorner: false } edge)
+                DrawEdge(edge, vp, w, h, PickBrush);
             if (ToScreen(pick.Point, vp, w, h) is Point p)
                 Marker(p, PointBrush);
         }
@@ -273,18 +296,24 @@ public partial class ViewerControl
         }
         if (_stockHover is { } hover && ToScreen(hover.Point, vp, w, h) is Point s)
         {
-            if (hover.Snap is { IsCorner: false } run)
-                DrawRun(run, vp, w, h, HoverBrush, 3);
+            if (hover.Cut?.Edge is { IsCorner: false } run)
+                DrawEdge(run, vp, w, h, HoverBrush);
             if (hover.Turned is { Kind: not PickKind.Point } surface)
                 Element(surface.Move, vp, w, h, HoverBrush, 3);
-            Glyph(hover.Snap is { IsCorner: true } || hover.Turned is { Snap: SnapKind.End } ? SnapKind.End : SnapKind.Nearest, s);
-            Label(new Point(s.X + 14, s.Y + 14), hover.Name, SnapBrush, centred: false);
+            if (hover.Cut?.Edge is not null || hover.Turned is not null)
+                Glyph(hover.Cut?.Edge is { IsCorner: true } || hover.Turned is { Snap: SnapKind.End } ? SnapKind.End : SnapKind.Nearest, s);
+            Label(new Point(s.X + 14, s.Y + 14), WithSize(hover), SnapBrush, centred: false);
         }
     }
 
-    private void DrawRun(StockSnap edge, Matrix4 vp, float w, float h, IBrush brush, double thickness)
+    private void DrawEdge(StockEdge edge, Matrix4 vp, float w, float h, IBrush brush)
     {
-        if (ToScreen(edge.RunA, vp, w, h) is Point a && ToScreen(edge.RunB, vp, w, h) is Point b)
-            Segment(a, b, brush, thickness);
+        var line = new Polyline { Stroke = brush, StrokeThickness = 3, StrokeJoin = PenLineJoin.Round };
+        foreach (var p in edge.Points)
+        {
+            if (ToScreen(p, vp, w, h) is Point s)
+                line.Points.Add(s);
+        }
+        MeasureOverlay.Children.Add(line);
     }
 }

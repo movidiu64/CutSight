@@ -83,17 +83,19 @@ internal sealed partial class ToolpathRenderer
         }
     }
 
-    /// <summary>Three pixels wide; also through what is in front of it (a clamp hides the path inside it), but fainter there.</summary>
-    private void DrawContacts(Matrix4 viewProjection)
+    private void DrawContacts(Matrix4 viewProjection) => DrawWide(viewProjection, _contactLines, through: 0.5f); // a clamp hides the path inside it
+
+    /// <summary>Three pixels wide; also through what is in front of it, but fainter there.</summary>
+    private void DrawWide(Matrix4 viewProjection, LineBuffer lines, float through)
     {
-        if (_contactLines.VertexCount == 0)
+        if (lines.VertexCount == 0)
             return;
         var viewport = new int[4];
         GL.GetInteger(GetPName.Viewport, viewport);
         float pixel = Math.Max(1f, viewport[3] / 900f); // wider on a screen with small pixels
         float x = 2f * pixel / Math.Max(viewport[2], 1), y = 2f * pixel / Math.Max(viewport[3], 1);
         GL.Disable(EnableCap.DepthTest);
-        _shader!.Set("uAlpha", 0.5f);
+        _shader!.Set("uAlpha", through);
         Draw();
         GL.Enable(EnableCap.DepthTest);
         _shader.Set("uAlpha", 1f);
@@ -105,7 +107,7 @@ internal sealed partial class ToolpathRenderer
             foreach (var (dx, dy) in new[] { (0f, 0f), (x, 0f), (-x, 0f), (0f, y), (0f, -y) })
             {
                 _shader!.Set("uMvp", viewProjection * Matrix4.CreateTranslation(dx, dy, 0));
-                _contactLines.Draw(PrimitiveType.Lines);
+                lines.Draw(PrimitiveType.Lines);
             }
         }
     }

@@ -1018,14 +1018,14 @@ public sealed partial class Heightmap
         : tool.Form is { CutsUnder: true } ? CutLevelUnder(a.X, a.Y, b.X, b.Y, Math.Min(a.Z, b.Z), rise ?? Math.Abs(b.Z - a.Z), tool, operation)
         : CutUpright(a, b, tool, operation);
 
-    internal static IEnumerable<Vec3> Polyline(Move move, double fraction, double from = 0)
+    internal static IEnumerable<Vec3> Polyline(Move move, double fraction, double from = 0, double chord = 0.002)
     {
         if (!move.IsArc)
         {
             yield return fraction >= 1 ? move.End : Vec3.Lerp(move.Start, move.End, fraction);
             yield break;
         }
-        int pieces = Math.Max(1, ArcMath.SegmentCount(move, 0.002));
+        int pieces = Math.Max(1, ArcMath.SegmentCount(move, chord));
         int n = Math.Max(1, (int)Math.Ceiling(pieces * (fraction - from)));
         for (int k = 1; k <= n; k++)
             yield return ArcMath.PointAt(move, from + (fraction - from) * k / n);

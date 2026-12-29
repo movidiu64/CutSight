@@ -1,4 +1,5 @@
 using CutSight.Core.Geometry;
+using CutSight.Core.Parts;
 using CutSight.Core.Toolpaths;
 
 namespace CutSight.Core.Machining;
@@ -21,13 +22,16 @@ public sealed class StockProbe
     /// <summary>Precision of found boundaries, mm.</summary>
     public const double Tolerance = 1e-4;
 
+    /// <summary>How far from the true arc the chords of one that is not level may be, mm.</summary>
+    private const double Chord = 0.0005;
+
     private readonly Heightmap _map;
     private readonly StockBox _stock;
-    private readonly List<Sweep> _sweeps = new();
-    private readonly List<LeaningSweep> _leaning = new();
-    private readonly List<TiltedCut> _tilted = new();
-    private readonly List<FormCut> _forms = new();
-    private readonly double _smallestRadius = double.MaxValue;
+    private readonly StockCuts _cuts;
+    private readonly RawPart _raw;
+    private readonly MeshColumns? _model; // the raw material, when it has the shape of a model
+    private readonly double _smallestRadius;
+    private readonly List<Vec3> _axes = [new(0, 0, 1), new(1, 0, 0), new(0, 1, 0)];
 
     /// <param name="map">The heightmap of the same cut, used to search.</param>
     /// <param name="moveCount">Moves cut completely (from the start of <see cref="Toolpath.Moves"/>).</param>
@@ -37,43 +41,99 @@ public sealed class StockProbe
     {
         _map = map;
         _stock = map.Stock;
+        var cuts = new List<StockCut>();
+        double smallest = double.MaxValue;
+        // What the programs before have cut is not in this one.
+        if (_stock is { Shape: StockShape.Part, Part: { } part })
+        {
+            _raw = part.Raw;
+            foreach (var move in part.Cuts.Moves)
+                Add(part.Cuts, move, 1);
+        }
+        else
+        {
+            _raw = RawPart.Of(_stock);
+        }
+        _model = _raw.Mesh is { } mesh ? new MeshColumns(mesh, topOnly: _stock.Shape == StockShape.Mesh) : null;
+
         var moves = toolpath.Moves;
         int count = Math.Min(moveCount, moves.Count);
         for (int i = 0; i <= count && i < moves.Count; i++)
         {
             double fraction = i < count ? 1 : partial;
-            if (fraction <= 0)
+            if (fraction <= 0 || moves[i].NotCutting)
                 continue;
-            var move = moves[i];
-            if (move.NotCutting)
-                continue;
-            var profile = new ToolProfile(toolpath.ToolFor(move));
-            _smallestRadius = Math.Min(_smallestRadius, Math.Max(profile.Radius, 1e-3));
             if (WireRuledCut.Applies(toolpath, i) && toolpath.Wire is { TableToProgram: double tp, TableToNext: double tn } && Math.Abs(tn - tp) > 1e-9)
             {
+                double radius = new ToolProfile(toolpath.ToolFor(moves[i])).Radius;
+                smallest = Math.Min(smallest, Math.Max(radius, 1e-3));
                 foreach (var piece in WireRuledCut.Pieces(toolpath, i, fraction, map.Cell, tolerance: 0.001, swing: i < count ? 1 : swing))
-                    _leaning.Add(new LeaningSweep(piece, tp, tn, profile.Radius, _stock));
+                    cuts.Add(new LeaningCut(piece, tp, tn, radius, _stock));
                 continue;
             }
-            var previous = move.Start;
-            foreach (var point in Heightmap.Polyline(move, fraction))
+            Add(toolpath, moves[i], fraction);
+        }
+        _cuts = new StockCuts(cuts);
+        _smallestRadius = smallest;
+        CutsUnder = _cuts.HasUnder || _stock.Shape is StockShape.Bar or StockShape.Mesh or StockShape.Part;
+
+        void Add(Toolpath path, Move move, double fraction)
+        {
+            var tool = new ToolProfile(path.ToolFor(move));
+            smallest = Math.Min(smallest, Math.Max(tool.Radius, 1e-3));
+            if (move.Frame is { } leaning && !_axes.Exists(a => Math.Abs(Vec3.Dot(a, leaning.Z)) > 1 - 1e-9) && _axes.Count < 40)
+                _axes.Add(leaning.Z);
+            if (tool.Form is { } form && (move.Frame is not null || form.CutsUnder))
             {
-                if (profile.Form is { } form && (move.Frame is not null || form.CutsUnder))
+                var last = move.Start;
+                foreach (var point in Heightmap.Polyline(move, fraction, chord: Chord))
                 {
-                    if (move.Frame is not null || Math.Min(previous.Z, point.Z) < _stock.Max.Z)
-                        _forms.Add(new FormCut(previous, point, move.Frame, form, _stock));
+                    if (move.Frame is not null || Math.Min(last.Z, point.Z) < _stock.Max.Z)
+                        cuts.Add(new FormCut(last, point, move.Frame, form, _stock));
+                    last = point;
                 }
-                else if (move.Frame is { } frame)
+                return;
+            }
+
+            // In the plane the tool goes over, with the tool along Z.
+            var frame = move.Frame;
+            Vec3 Into(Vec3 p) => frame?.ToPlane(p) ?? p;
+            double far = frame is null ? 0 : _stock.Size.Length + ((_stock.Min + _stock.Max) * 0.5 - move.Start).Length + move.Length + tool.Radius;
+            if (move.IsArc && fraction >= 1 && move.Plane == Plane.XY && Into(move.Start) is var start && Into(move.End) is var end && Math.Abs(end.Z - start.Z) < 1e-9
+                && ArcMath.Radii(move) is var (r0, r1) && Math.Abs(r0 - r1) < 0.002 && r0 > 1e-9)
+            {
+                Take(new ArcCut(start, end, Into(move.Center), (r0 + r1) / 2, ArcMath.Sweep(move), tool), start.Z);
+                return;
+            }
+            var previous = Into(move.Start);
+            foreach (var point in Heightmap.Polyline(move, fraction, chord: Chord))
+            {
+                var next = Into(point);
+                Take(new StraightCut(previous, next, tool), Math.Min(previous.Z, next.Z));
+                previous = next;
+            }
+
+            void Take(UprightCut cut, double low)
+            {
+                if (frame is not null)
                 {
-                    if (TiltedSweep.Cutter(previous, point, frame, profile).Over(_stock) is { } area)
-                        _tilted.Add(new TiltedCut(previous, point, frame, profile, area));
+                    var framed = new FramedCut(cut, frame, far);
+                    if (framed.Min.X <= _stock.Max.X && framed.Max.X >= _stock.Min.X && framed.Min.Y <= _stock.Max.Y && framed.Max.Y >= _stock.Min.Y
+                        && framed.Min.Z <= _stock.Max.Z && framed.Max.Z >= _stock.Min.Z)
+                        cuts.Add(framed);
                 }
-                else if (Math.Min(previous.Z, point.Z) < _stock.Max.Z || profile.IsWire)
-                    _sweeps.Add(new Sweep(previous, point, profile));
-                previous = point;
+                else if (low < _stock.Max.Z || tool.IsWire)
+                {
+                    cuts.Add(cut);
+                }
             }
         }
     }
+
+    /// <summary>The directions that tools stood in, and those of the stock: what is round is most often round one of them.</summary>
+    internal IReadOnlyList<Vec3> Axes => _axes;
+
+    internal Heightmap Map => _map;
 
     /// <summary>The probe for the whole program.</summary>
     public static StockProbe ForAll(Toolpath toolpath, Heightmap map) => new(toolpath, map, toolpath.Moves.Count);
@@ -114,39 +174,21 @@ public sealed class StockProbe
         return bottom;
     }
 
-    /// <summary>Whether something cut under material: a leaning wire, a tilted tool or a custom shape.</summary>
-    private bool CutsUnder => _leaning.Count > 0 || _tilted.Count > 0 || _forms.Count > 0;
+    /// <summary>Whether there can be free space under material: from a leaning wire, a tilted tool, a custom shape or the programs before.</summary>
+    private bool CutsUnder { get; }
 
     /// <summary>How low the upright tools cut at a point.</summary>
-    private double CutTo(double x, double y)
-    {
-        double h = _stock.Max.Z;
-        foreach (var sweep in _sweeps)
-            h = Math.Min(h, sweep.LowestAt(x, y, h));
-        return Math.Max(h, _stock.Min.Z);
-    }
+    private double CutTo(double x, double y) => Math.Max(_cuts.LowestAt(x, y, _stock.Max.Z), _stock.Min.Z);
 
-    public bool IsMaterial(Vec3 p)
+    public bool IsMaterial(Vec3 p) => p.Z >= _stock.Min.Z && p.Z < _stock.Max.Z && _stock.ContainsXY(p.X, p.Y) && IsRaw(p) && !_cuts.Take(p)
+        && (!_map.PiecesOut || !IsOut(p));
+
+    /// <summary>Whether a point in the box of the stock is in the raw material.</summary>
+    private bool IsRaw(Vec3 p) => _stock.Shape switch
     {
-        if (p.Z < _stock.Min.Z || !_stock.ContainsXY(p.X, p.Y) || p.Z >= CutTo(p.X, p.Y))
-            return false;
-        foreach (var sweep in _leaning)
-        {
-            if (sweep.Cuts(p.X, p.Y, p.Z))
-                return false;
-        }
-        foreach (var sweep in _tilted)
-        {
-            if (sweep.Cuts(p))
-                return false;
-        }
-        foreach (var sweep in _forms)
-        {
-            if (sweep.Cuts(p))
-                return false;
-        }
-        return !_map.PiecesOut || !IsOut(p);
-    }
+        StockShape.Box or StockShape.Cylinder => true,
+        _ => _model?.Has(p) ?? _raw.Has(p, 0),
+    };
 
     /// <summary>
     /// Whether a point no tool cut belongs to a piece taken out. The heightmap knows the pieces by cells; the
@@ -156,16 +198,16 @@ public sealed class StockProbe
     {
         const int around = 3;
         double reach = (around + 1) * _map.Cell;
-        var sweeps = _sweeps.Where(s => s.Near(p.X, p.Y, reach)).ToList();
-        var leaning = _leaning.Where(s => s.Near(p.X, p.Y, reach)).ToList();
-        var tilted = _tilted.Where(s => s.Near(p.X, p.Y, reach)).ToList();
-        var forms = _forms.Where(s => s.Near(p.X, p.Y, reach)).ToList();
+        var near = _cuts.Near(p.X, p.Y, reach);
         bool Cut(double x, double y)
         {
-            double h = _stock.Max.Z;
-            foreach (var sweep in sweeps)
-                h = Math.Min(h, sweep.LowestAt(x, y, h));
-            return p.Z >= h || leaning.Any(s => s.Cuts(x, y, p.Z)) || tilted.Any(s => s.Cuts(new Vec3(x, y, p.Z))) || forms.Any(s => s.Cuts(new Vec3(x, y, p.Z)));
+            var q = new Vec3(x, y, p.Z);
+            foreach (var cut in near)
+            {
+                if (cut.Has(q) && cut.Takes(q))
+                    return true;
+            }
+            return false;
         }
 
         int ci = (int)Math.Floor((p.X - _stock.Min.X) / _map.Cell), cj = (int)Math.Floor((p.Y - _stock.Min.Y) / _map.Cell);
@@ -213,6 +255,37 @@ public sealed class StockProbe
         dirY /= length;
         bool material = IsMaterial(p);
         return (Boundary(p, -dirX, -dirY, material), Boundary(p, dirX, dirY, material), material);
+    }
+
+    /// <summary>The next place along any direction where material starts or ends; null when it runs out of the stock in free space.</summary>
+    public Vec3? Next(Vec3 p, Vec3 direction)
+    {
+        bool material = IsMaterial(p);
+        double step = 0.25 * _map.Cell, far = 2 * _stock.Size.Length;
+        direction = direction.Unit();
+        for (double s = step; s <= far; s += step)
+        {
+            var at = p + direction * s;
+            if (IsMaterial(at) != material)
+            {
+                double a = s - step, b = s;
+                while (b - a > 1e-6)
+                {
+                    double middle = (a + b) / 2;
+                    if (IsMaterial(p + direction * middle) == material) a = middle;
+                    else b = middle;
+                }
+                return p + direction * ((a + b) / 2);
+            }
+            if (!material && (at.X < _stock.Min.X || at.X > _stock.Max.X || at.Y < _stock.Min.Y || at.Y > _stock.Max.Y || at.Z < _stock.Min.Z || at.Z > _stock.Max.Z)
+                && !Comes(at))
+                return null;
+        }
+        return null;
+
+        // Whether it goes into the box of the stock yet.
+        bool Comes(Vec3 at) => !(direction.X >= 0 && at.X > _stock.Max.X || direction.X <= 0 && at.X < _stock.Min.X || direction.Y >= 0 && at.Y > _stock.Max.Y
+            || direction.Y <= 0 && at.Y < _stock.Min.Y || direction.Z >= 0 && at.Z > _stock.Max.Z || direction.Z <= 0 && at.Z < _stock.Min.Z);
     }
 
     /// <summary>First point from p along a horizontal direction where material starts or ends.</summary>
@@ -317,167 +390,5 @@ public sealed class StockProbe
         if (Math.Abs(nx) >= snap) return (Math.Sign(nx), 0);
         if (Math.Abs(ny) >= snap) return (0, Math.Sign(ny));
         return (nx, ny);
-    }
-
-    /// <summary>One short piece of a leaning wire's sweep.</summary>
-    private readonly struct LeaningSweep
-    {
-        private readonly RuledPiece _piece;
-        private readonly double _plane, _span, _radius;
-        private readonly double _minX, _minY, _maxX, _maxY;
-
-        public LeaningSweep(RuledPiece piece, double programPlane, double otherPlane, double radius, StockBox stock)
-        {
-            (_piece, _plane, _span, _radius) = (piece, programPlane, otherPlane - programPlane, radius);
-            // The wire runs straight on above and below the two planes, to the ends of the stock.
-            var (x0, y0, x1, y1) = piece.Bounds((stock.Min.Z - _plane) / _span, (stock.Max.Z - _plane) / _span);
-            (_minX, _minY, _maxX, _maxY) = (x0 - radius, y0 - radius, x1 + radius, y1 + radius);
-        }
-
-        public bool Near(double x, double y, double distance) =>
-            x >= _minX - distance && x <= _maxX + distance && y >= _minY - distance && y <= _maxY + distance;
-
-        public bool Cuts(double x, double y, double z) =>
-            Near(x, y, 0) && _piece.Distance(x, y, (z - _plane) / _span) <= _radius;
-    }
-
-    /// <summary>One straight piece of a tilted tool's sweep: an upright one in the coordinates of its plane.</summary>
-    private readonly struct TiltedCut(Vec3 a, Vec3 b, PlaneFrame frame, ToolProfile tool, TiltedSweep.Shadow area)
-    {
-        private readonly Sweep _inPlane = new(frame.ToPlane(a), frame.ToPlane(b), tool);
-
-        public bool Near(double x, double y, double distance) =>
-            x >= area.MinX - distance && x <= area.MaxX + distance && y >= area.MinY - distance && y <= area.MaxY + distance;
-
-        public bool Cuts(Vec3 p)
-        {
-            if (!Near(p.X, p.Y, 0))
-                return false;
-            var q = frame.ToPlane(p);
-            return q.Z >= _inPlane.LowestAt(q.X, q.Y, double.MaxValue);
-        }
-    }
-
-    /// <summary>One straight piece of the way of a custom shape, upright or tilted.</summary>
-    private readonly struct FormCut
-    {
-        private readonly PlaneFrame? _frame;
-        private readonly FormProfile _form;
-        private readonly Vec3 _a, _way;
-        private readonly double _minX, _minY, _maxX, _maxY;
-
-        public FormCut(Vec3 a, Vec3 b, PlaneFrame? frame, FormProfile form, StockBox stock)
-        {
-            (_frame, _form) = (frame, form);
-            (_minX, _minY, _maxX, _maxY) = (Math.Min(a.X, b.X) - form.Radius, Math.Min(a.Y, b.Y) - form.Radius, Math.Max(a.X, b.X) + form.Radius, Math.Max(a.Y, b.Y) + form.Radius);
-            if (frame is { } tilted)
-            {
-                var area = TiltedSweep.Cylinder(a, b, tilted, form.Radius, 0).Over(stock);
-                (_minX, _minY, _maxX, _maxY) = area is { } s ? (s.MinX, s.MinY, s.MaxX, s.MaxY) : (double.MaxValue, double.MaxValue, double.MinValue, double.MinValue);
-                (a, b) = (tilted.ToPlane(a), tilted.ToPlane(b));
-            }
-            (_a, _way) = (a, b - a);
-        }
-
-        public bool Near(double x, double y, double distance) =>
-            x >= _minX - distance && x <= _maxX + distance && y >= _minY - distance && y <= _maxY + distance;
-
-        /// <summary>Whether the tool goes over a point: seen from the tool, the point goes along a straight line.</summary>
-        public bool Cuts(Vec3 p)
-        {
-            if (!Near(p.X, p.Y, 0))
-                return false;
-            var q = (_frame is { } frame ? frame.ToPlane(p) : p) - _a;
-            bool stays = _way.Length < 1e-9;
-            foreach (var slab in _form.Slabs)
-            {
-                double from = 0, to = 1;
-                if (stays ? q.Z >= slab.Bottom && q.Z <= slab.Top && FormProfile.RadiusAlong(slab, q.Z, 0).At is var r && q.X * q.X + q.Y * q.Y <= r * r
-                    : FormProfile.Meets(slab, q.X, q.Y, q.Z, -_way.X, -_way.Y, -_way.Z, ref from, ref to))
-                    return true;
-            }
-            return false;
-        }
-    }
-
-    /// <summary>One straight piece of a tool's sweep.</summary>
-    private readonly struct Sweep
-    {
-        private readonly Vec3 _a, _b;
-        private readonly ToolProfile _tool;
-        private readonly double _minX, _minY, _maxX, _maxY, _lowZ;
-
-        public Sweep(Vec3 a, Vec3 b, ToolProfile tool)
-        {
-            _a = a;
-            _b = b;
-            _tool = tool;
-            double r = tool.Radius;
-            _minX = Math.Min(a.X, b.X) - r;
-            _maxX = Math.Max(a.X, b.X) + r;
-            _minY = Math.Min(a.Y, b.Y) - r;
-            _maxY = Math.Max(a.Y, b.Y) + r;
-            _lowZ = Math.Min(a.Z, b.Z);
-        }
-
-        public bool Near(double x, double y, double distance) =>
-            x >= _minX - distance && x <= _maxX + distance && y >= _minY - distance && y <= _maxY + distance;
-
-        /// <summary>Lowest the tool reaches at (x, y) along this piece; <paramref name="current"/> if it does not go lower.</summary>
-        public double LowestAt(double x, double y, double current)
-        {
-            if (x < _minX || x > _maxX || y < _minY || y > _maxY || (_lowZ >= current && !_tool.IsWire))
-                return current;
-            double dz = _b.Z - _a.Z;
-            if (Math.Abs(dz) < 1e-12)
-                return Math.Min(current, Level(x, y, _a.X, _a.Y, _b.X, _b.Y, _a.Z));
-
-            double ux = _b.X - _a.X, uy = _b.Y - _a.Y;
-            if (_tool.IsFlat)
-            {
-                // Flat bottom: the lowest point is at an end of the part of the line within reach.
-                double px = x - _a.X, py = y - _a.Y, r = _tool.Radius;
-                double qa = ux * ux + uy * uy, qb = -2 * (px * ux + py * uy), qc = px * px + py * py - r * r;
-                double t0, t1;
-                if (qa < 1e-18)
-                {
-                    if (qc > 0) return current;
-                    t0 = 0;
-                    t1 = 1;
-                }
-                else
-                {
-                    double disc = qb * qb - 4 * qa * qc;
-                    if (disc < 0) return current;
-                    double sq = Math.Sqrt(disc);
-                    t0 = Math.Max((-qb - sq) / (2 * qa), 0);
-                    t1 = Math.Min((-qb + sq) / (2 * qa), 1);
-                    if (t0 > t1) return current;
-                }
-                return Math.Min(current, Math.Min(_a.Z + dz * t0, _a.Z + dz * t1));
-            }
-
-            // Shaped tools on a slope: fine level steps (at most 2 µm high each).
-            int steps = (int)Math.Clamp(Math.Ceiling(Math.Abs(dz) / 0.002), 1, 4000);
-            double best = current;
-            for (int k = 0; k < steps; k++)
-            {
-                double ta = (double)k / steps, tb = (double)(k + 1) / steps;
-                double z = Math.Min(_a.Z + dz * ta, _a.Z + dz * tb);
-                if (z >= best) continue;
-                best = Math.Min(best, Level(x, y, _a.X + ux * ta, _a.Y + uy * ta, _a.X + ux * tb, _a.Y + uy * tb, z));
-            }
-            return best;
-        }
-
-        private double Level(double x, double y, double ax, double ay, double bx, double by, double z)
-        {
-            double ux = bx - ax, uy = by - ay, px = x - ax, py = y - ay;
-            double len2 = ux * ux + uy * uy;
-            double t = len2 > 0 ? Math.Clamp((px * ux + py * uy) / len2, 0, 1) : 0;
-            double ex = px - t * ux, ey = py - t * uy;
-            double d = Math.Sqrt(ex * ex + ey * ey);
-            return d > _tool.Radius ? double.MaxValue : z + _tool.HeightAt(d);
-        }
     }
 }

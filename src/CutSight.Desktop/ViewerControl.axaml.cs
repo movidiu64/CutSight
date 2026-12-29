@@ -538,12 +538,7 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
     /// <summary>The exact probe for the stock shown now (rebuilt when the cut moves on).</summary>
     private StockProbe? ProbeFor(Heightmap map)
     {
-        (int, double, double) at = (_toolpath.Moves.Count, 0, 1);
-        if (_simActive && ReferenceEquals(map, _material?.Current))
-        {
-            var position = _timeline.Locate(_simTime);
-            at = position.IsDone ? (position.MoveIndex + 1, 0, 1) : (position.MoveIndex, position.Fraction, position.Swing);
-        }
+        var at = MomentOf(map);
         if (_probe is null || !ReferenceEquals(_probeMap, map) || _probeAt != at)
         {
             _probe = new StockProbe(_toolpath, map, at.Item1, at.Item2, at.Item3);
@@ -569,47 +564,6 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
         : mm.ToString("0.000", CultureInfo.InvariantCulture);
 
     private string UnitName => _toolpath.InchUnits ? "in" : "mm";
-
-    private string Describe(ProbeResult r, Heightmap? map)
-    {
-        var lines = new List<string>();
-        var p = r.Point;
-        double top = map?.Top ?? 0, bottom = map?.Bottom ?? p.Z;
-        switch (r.Kind)
-        {
-            case ProbeKind.Wall:
-                lines.Add(r.Normal.Y == 0 ? T($"Wall at X {L(p.X)}   (Y {L(p.Y)}, Z {L(p.Z)})")
-                    : r.Normal.X == 0 ? T($"Wall at Y {L(p.Y)}   (X {L(p.X)}, Z {L(p.Z)})")
-                    : T($"Wall at X {L(p.X)} Y {L(p.Y)} Z {L(p.Z)}"));
-                break;
-            case ProbeKind.Floor:
-                var px = r.Dimensions.FirstOrDefault(d => d.Axis == "X");
-                var py = r.Dimensions.FirstOrDefault(d => d.Axis == "Y");
-                if (px.Label is not null && py.Label is not null)
-                    lines.Add(T($"POCKET  {L(px.Span.Length)} × {L(py.Span.Length)}   depth {L(top - p.Z)} {UnitName}"));
-                lines.Add(T($"Floor Z {L(p.Z)}   depth {L(top - p.Z)}   left under it {L(p.Z - bottom)}"));
-                break;
-            default:
-                lines.Add(T($"Top Z {L(p.Z)}   stock height {L(p.Z - bottom)}"));
-                break;
-        }
-        foreach (var d in r.Dimensions)
-        {
-            var a = d.Span.A;
-            var b = d.Span.B;
-            string from = d.Axis switch
-            {
-                "X" => $"X {L(Math.Min(a.X, b.X))} → {L(Math.Max(a.X, b.X))}",
-                "Y" => $"Y {L(Math.Min(a.Y, b.Y))} → {L(Math.Max(a.Y, b.Y))}",
-                _ => "",
-            };
-            lines.Add(string.Format(CultureInfo.InvariantCulture, "{0,-9}{1,-3}{2,10}   {3}{4}", d.Label.Local, d.Axis.Length == 1 ? d.Axis : "",
-                L(d.Span.Length), from, r.Kind == ProbeKind.Floor ? "   " + T($"at Z {L(a.Z)}") : ""));
-        }
-        if (r.Dimensions.Count == 0 && r.Kind == ProbeKind.Floor)
-            lines.Add(T("Open on the sides: no pocket size here."));
-        return string.Join(Environment.NewLine, lines);
-    }
 
     private string? _textPath;
 
@@ -1158,7 +1112,8 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
         // Program picks are moves of the old path; stock points stay while editing the same file.
         _picks.Clear();
         _hover = null;
-        _stockHover = null;
+        Hover(null);
+        ForgetFaces();
         _recentArcs.Clear();
         if (MeasuringProgram)
             ShowProgramMeasure();

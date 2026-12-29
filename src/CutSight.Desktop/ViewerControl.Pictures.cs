@@ -605,7 +605,7 @@ public partial class ViewerControl
             Pick(Lathe.Turned(new Vec3(33, 0, -24), 30), Lathe.Turned(new Vec3(0, side, 0), 30))).ToArray()) })
         {
             _stockPicks.Clear();
-            _stockPicks.AddRange(taken.Select(p => new StockPick(TurnedPicks.Name(p).Local, p.Position, null, null, null) { Turned = p }));
+            _stockPicks.AddRange(taken.Select(p => new PartPick(TurnedPicks.Name(p).Local, p.Position) { Turned = p }));
             UpdateTurnedMeasure();
             await Task.Delay(300);
             await File.WriteAllBytesAsync(Path.Combine(folder, $"panel-measure-{name}.png"), Png(PictureOf(InfoPanel)));
