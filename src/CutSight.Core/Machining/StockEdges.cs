@@ -10,6 +10,9 @@ public sealed record StockEdge(Vec3 A, Vec3 B, IReadOnlyList<Vec3> Points)
 {
     public bool IsCorner => Points.Count == 0;
 
+    /// <summary>Of a corner: the two edges go over smoothly into each other there, as a side into a round.</summary>
+    public bool IsSmooth { get; init; }
+
     /// <summary>Of an arc or a circle; 0 for a straight edge.</summary>
     public double Radius { get; init; }
 
@@ -142,7 +145,7 @@ public static class StockEdges
                 continue;
             runs[k] = one with { Edge = one.Edge with { B = corner } };
             runs[next] = other with { Edge = other.Edge with { A = corner } };
-            all.Add(new(corner, corner, []));
+            all.Add(new(corner, corner, []) { IsSmooth = AreInLine(one.Edge, other.Edge, corner) });
         }
         foreach (var (edge, _, _, _) in runs)
         {
@@ -243,11 +246,18 @@ public static class StockEdges
         return angle <= 0 ? angle + 360 : angle;
     }
 
+    private static bool AreInLine(StockEdge one, StockEdge other, Vec3 p)
+    {
+        return Math.Abs(Vec3.Dot(Way(one), Way(other))) > 0.98;
+
+        Vec3 Way(StockEdge edge) => edge.IsRound ? Vec3.Cross(edge.Axis, p - edge.Centre).Unit() : edge.Axis;
+    }
+
     /// <summary>Where the end of one edge meets the start of the next; null when they do not.</summary>
     private static Vec3? Meet(StockEdge one, StockEdge other, double cell)
     {
         var p = (one.B + other.A) * 0.5;
-        if (Math.Abs(Vec3.Dot(Way(one, p), Way(other, p))) > 0.98)
+        if (AreInLine(one, other, p))
         {
             // They go over into each other: where one is beside the centre of the other.
             if (!one.IsRound && !other.IsRound)
@@ -276,8 +286,6 @@ public static class StockEdges
         }
         var (a, b) = (Foot(one, p), Foot(other, p));
         return Vec3.Distance(a, b) < 4 * Off && Vec3.Distance(p, one.B) < 6 * cell && Vec3.Distance(p, other.A) < 6 * cell ? (a + b) * 0.5 : null;
-
-        static Vec3 Way(StockEdge edge, Vec3 p) => edge.IsRound ? Vec3.Cross(edge.Axis, p - edge.Centre).Unit() : edge.Axis;
 
         // On a circle in the direction of a line through its centre, on the side of a point.
         static Vec3 Foot(StockEdge edge, Vec3 p, Vec3? along = null) => along is { } way

@@ -18,7 +18,6 @@ public static class StockFaceMeasure
 
     public static PathMeasureResult Of(StockPick pick, StockProbe probe)
     {
-        var stock = probe.Map;
         var values = new List<MeasureValue>();
         var dimensions = new List<Dimension>();
         if (pick.Edge is { } edge)
@@ -30,10 +29,14 @@ public static class StockFaceMeasure
         double deviation = pick.Edge?.Deviation ?? pick.Face.Deviation;
         if (deviation > Exact)
             values.Add(new("Deviation", deviation));
+        // A short piece of an arc hardly bends: a little off there is a lot at its centre.
+        double turn = pick.Edge is { IsRound: true } arc ? arc.Turn : pick.Edge is null && pick.Face.Shape == FaceShape.Cylinder ? pick.Face.Turn : 360;
+        if (turn < 180 && deviation / (1 - Math.Cos(turn * Math.PI / 360)) is > 0.005 and var unsure)
+            values.Add(new("Radius sure to ±", unsure));
         if (pick.Edge is null && pick.Face.Shape is FaceShape.Plane or FaceShape.Free)
             Beside(pick, probe, values, dimensions);
         values.AddRange([new("X", pick.Point.X), new("Y", pick.Point.Y), new("Z", pick.Point.Z)]);
-        return new(pick.Name(stock.Top), values, dimensions);
+        return new(pick.Name(probe.Highest), values, dimensions);
     }
 
     private static Dimension Line(Vec3 a, Vec3 b) => new(DimensionKind.Linear, a, b, b, Vec3.Distance(a, b));
@@ -120,8 +123,17 @@ public static class StockFaceMeasure
             values.Add(new("Length along its axis", face.Length));
             if (model.Shape == FaceShape.Cylinder)
             {
-                double along = Vec3.Dot(p - model.Centre, model.Axis);
-                dimensions.Add(Line(p + model.Axis * (face.Low - along), p + model.Axis * (face.High - along)));
+                // At the end of the round that is farther from the point, clear of the radius drawn there.
+                var out_ = (p - beside).Unit();
+                var (u, v) = face.Across;
+                Vec3 At(double angle) => u * Math.Cos(angle) + v * Math.Sin(angle);
+                var side = At(face.From);
+                if (face.IsAllRound)
+                    side = Vec3.Cross(model.Axis, out_);
+                else if (At(face.From + face.Turn * Math.PI / 180) is var end && Vec3.Dot(end, out_) < Vec3.Dot(side, out_))
+                    side = end;
+                var on = model.Centre + side * model.Radius;
+                dimensions.Add(Line(on + model.Axis * face.Low, on + model.Axis * face.High));
             }
         }
     }
@@ -137,8 +149,9 @@ public static class StockFaceMeasure
         var points = face.Loops.SelectMany(l => l.Points).Select(p => p - face.Model.Centre).ToList();
         if (points.Count > 2)
         {
-            var straight = Box(points, u, v);
+            var straight = Box(face, u, v);
             var (turned, tu, tv) = Smallest(points, u, v);
+            turned = Box(face, tu, tv);
             LocalText first = "Length", second = "Width";
             if (turned.Area < 0.97 * straight.Area)
             {
@@ -160,7 +173,7 @@ public static class StockFaceMeasure
             values.Add(new("Angle to the horizontal", Math.Acos(Math.Clamp(Math.Abs(normal.Z), 0, 1)) * 180 / Math.PI, true));
         if (!level || normal.Z < 0)
             return;
-        if (probe.Map.Top - pick.Point.Z is > 1e-4 and var deep)
+        if (probe.Highest - pick.Point.Z is > 1e-3 and var deep)
             values.Add(new("Depth from the top", deep));
 
         // The pocket round it halfway up its walls, clear of a round at the floor.
@@ -170,7 +183,7 @@ public static class StockFaceMeasure
             var low = probe.Extent(pick.Point + new Vec3(0, 0, over), way.X, way.Y);
             if (low.Material || low.A is not { } a || low.B is not { } b)
                 continue; // open on a side
-            double up = Math.Min(probe.SurfaceAt(a.X - way.X * 0.05, a.Y - way.Y * 0.05) ?? probe.Map.Top, probe.SurfaceAt(b.X + way.X * 0.05, b.Y + way.Y * 0.05) ?? probe.Map.Top);
+            double up = Math.Min(probe.SurfaceAt(a.X - way.X * 0.05, a.Y - way.Y * 0.05) ?? probe.Highest, probe.SurfaceAt(b.X + way.X * 0.05, b.Y + way.Y * 0.05) ?? probe.Highest);
             var middle = probe.Extent(pick.Point with { Z = pick.Point.Z + (up - pick.Point.Z) / 2 }, way.X, way.Y);
             if (!middle.Material && middle.A is { } from && middle.B is { } to && !values.Any(x => Math.Abs(x.Value - Vec3.Distance(from, to)) < 0.002))
             {
@@ -204,6 +217,37 @@ public static class StockFaceMeasure
 
     private static Rectangle Box(List<Vec3> points, Vec3 u, Vec3 v) =>
         new(points.Min(p => Vec3.Dot(p, u)), points.Max(p => Vec3.Dot(p, u)), points.Min(p => Vec3.Dot(p, v)), points.Max(p => Vec3.Dot(p, v)));
+
+    private static Rectangle Box(StockFace face, Vec3 u, Vec3 v) => new(-Reach(face, u * -1, v), Reach(face, u, v), -Reach(face, v * -1, u), Reach(face, v, u));
+
+    /// <summary>How far a face goes one way. On a round edge that is between two points of it: where the curve through its points turns back.</summary>
+    private static double Reach(StockFace face, Vec3 way, Vec3 across)
+    {
+        double most = double.NegativeInfinity;
+        foreach (var loop in face.Loops)
+        {
+            var (points, n) = (loop.Points, loop.Points.Count);
+            int far = 0;
+            for (int k = 1; k < n; k++)
+            {
+                if (Vec3.Dot(points[k], way) > Vec3.Dot(points[far], way))
+                    far = k;
+            }
+            (double Along, double Out) At(int by) => points[(far + by + n) % n] - face.Model.Centre is var p ? (Vec3.Dot(p, across), Vec3.Dot(p, way)) : default;
+            var (a, b, c) = (At(-1), At(0), At(1));
+            double reach = b.Out;
+            if (n > 8 && (c.Along - b.Along) * (b.Along - a.Along) > 1e-9)
+            {
+                double left = (b.Out - a.Out) / (b.Along - a.Along), bend = ((c.Out - b.Out) / (c.Along - b.Along) - left) / (c.Along - a.Along);
+                double Curve(double x) => a.Out + (x - a.Along) * (left + bend * (x - b.Along));
+                // A corner is no such curve: the next points are far from it.
+                if (bend < -1e-6 && new[] { At(-2), At(2) }.All(p => Math.Abs(Curve(p.Along) - p.Out) < 1e-3))
+                    reach = Math.Max(reach, Curve((a.Along + b.Along) / 2 - left / (2 * bend)));
+            }
+            most = Math.Max(most, reach);
+        }
+        return most;
+    }
 
     /// <summary>The smallest rectangle round points: one of its sides lies along two of their hull.</summary>
     private static (Rectangle Box, Vec3 U, Vec3 V) Smallest(List<Vec3> points, Vec3 u, Vec3 v)
@@ -331,9 +375,9 @@ public static class StockFaceMeasure
             case (Kind.Line, Kind.Line):
             {
                 var (p, q) = Nearest(a, b);
-                Corner((p + q) * 0.5, Towards(a, p), Towards(b, q));
                 if (Vec3.Distance(p, q) > 0.002)
                     Distance("Shortest distance", p, q);
+                Corner((p + q) * 0.5, Towards(a, p), Towards(b, q));
                 return new(a.Radius > 0 && b.Radius > 0 ? "Between two axes" : a.Radius + b.Radius > 0 ? "Edge to axis" : "Between two edges", values, dimensions);
 
                 static Vec3 Towards(Element line, Vec3 from) => line.Foot(line.Picked) - from is var way && way.Length > 1e-3 ? way : line.Way * 10;
@@ -402,7 +446,8 @@ public static class StockFaceMeasure
         {
             double size = Math.Acos(Math.Clamp(Vec3.Dot(one.Unit(), other.Unit()), -1, 1)) * 180 / Math.PI;
             values.Add(new("Angle", size, true));
-            values.Add(new("The other side of it", 180 - size, true));
+            if (Math.Abs(size - 90) > 5e-4)
+                values.Add(new("The other side of it", 180 - size, true));
             dimensions.Add(new(DimensionKind.Angle, at, at + one, at + other, size));
         }
     }

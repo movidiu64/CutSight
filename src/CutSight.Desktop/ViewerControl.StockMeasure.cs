@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using Avalonia.Controls.Shapes;
 using CutSight.Core.Geometry;
+using CutSight.Core.Languages;
 using CutSight.Core.Machining;
 using CutSight.Core.Measure;
 using CutSight.Core.Toolpaths;
@@ -38,7 +39,7 @@ public partial class ViewerControl
             ReferenceEquals(path, toolpath) && ReferenceEquals(map, shown) && moment == at && pieces == piecesOut;
 
         /// <param name="nearest">How far a stretch of an edge is from the mouse on the screen, and where on it.</param>
-        public (StockPick Pick, PathMeasureResult? Own)? Find(Vec3 origin, Vec3 direction, Func<Vec3, Vec3, (double Away, Vec3 At)?> nearest, bool take, CancellationToken cancel)
+        public (StockPick Pick, LocalText Name, PathMeasureResult? Own)? Find(Vec3 origin, Vec3 direction, Func<Vec3, Vec3, (double Away, Vec3 At)?> nearest, bool take, CancellationToken cancel)
         {
             _probe ??= new StockProbe(toolpath, _map, at.Moves, at.Partial, at.Swing);
             _faces ??= new StockFaces(_probe);
@@ -46,11 +47,11 @@ public partial class ViewerControl
                 return null;
             var pick = EdgeOf(face, nearest) ?? new StockPick(face.Point, face);
             if (!take)
-                return (pick, null);
+                return (pick, pick.Name(_probe.Highest), null);
             // What is taken is measured: its ends then are where it touches the next faces.
             if (_faces.Refined(face, cancel) is var exact && !ReferenceEquals(exact, face))
                 pick = pick.Edge is null ? pick with { Face = exact } : EdgeOf(exact, nearest) ?? pick;
-            return (pick, StockFaceMeasure.Of(pick, _probe));
+            return (pick, pick.Name(_probe.Highest), StockFaceMeasure.Of(pick, _probe));
         }
 
         private StockPick? EdgeOf(StockFace face, Func<Vec3, Vec3, (double Away, Vec3 At)?> nearest)
@@ -85,6 +86,8 @@ public partial class ViewerControl
     private PartFinder? _finder;
     private (Point Mouse, bool Take)? _wantedPick; // the last one asked for, while another is being found
     private (Point Mouse, bool Take, long Since, CancellationTokenSource Cancel)? _findingPick;
+
+    private Point? _searchedAt;
 
     private bool MeasuringStock => MeasureButton.IsChecked == true && !MeasuringProgram;
 
@@ -133,11 +136,17 @@ public partial class ViewerControl
             _findingPick = (wanted.Mouse, wanted.Take, Stopwatch.GetTimestamp(), cancel);
             if (wanted.Take)
                 MeasureNote.Text = T("Measuring…");
-            (StockPick Pick, PathMeasureResult? Own)? found = null;
+            (StockPick Pick, LocalText Name, PathMeasureResult? Own)? found = null;
             bool done = false;
             try
             {
-                found = await Task.Run(() => finder.Find(origin, direction, Nearest, wanted.Take, cancel.Token));
+                var search = Task.Run(() => finder.Find(origin, direction, Nearest, wanted.Take, cancel.Token));
+                if (await Task.WhenAny(search, Task.Delay(300)) != search)
+                {
+                    _searchedAt = wanted.Mouse; // it takes long: something shows that it is on its way
+                    View.Draw();
+                }
+                found = await search;
                 done = true;
             }
             catch (OperationCanceledException)
@@ -146,10 +155,15 @@ public partial class ViewerControl
             finally
             {
                 _findingPick = null;
+                if (_searchedAt is not null)
+                {
+                    _searchedAt = null;
+                    View.Draw();
+                }
             }
             if (!done || !ReferenceEquals(finder, _finder) || !MeasuringStock)
                 continue;
-            var pick = found is { } f ? new PartPick(f.Pick.Name(map.Top).Local, f.Pick.Point) { Cut = f.Pick, Own = f.Own } : null;
+            var pick = found is { } f ? new PartPick(f.Name.Local, f.Pick.Point) { Cut = f.Pick, Own = f.Own } : null;
             if (wanted.Take)
                 Take(pick);
             else
@@ -294,7 +308,9 @@ public partial class ViewerControl
             foreach (var d in _measured.Dimensions)
                 DrawDimension(d, vp, w, h, DimensionBrush);
         }
-        if (_stockHover is { } hover && ToScreen(hover.Point, vp, w, h) is Point s)
+        if (_searchedAt is { } wait)
+            Label(new Point(wait.X + 14, wait.Y + 14), "…", SnapBrush, centred: false);
+        else if (_stockHover is { } hover && ToScreen(hover.Point, vp, w, h) is Point s)
         {
             if (hover.Cut?.Edge is { IsCorner: false } run)
                 DrawEdge(run, vp, w, h, HoverBrush);

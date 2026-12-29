@@ -560,8 +560,8 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
 
     /// <summary>A length in the program's units (inch programs: inches with 4 decimals).</summary>
     private string L(double mm) => _toolpath.InchUnits
-        ? (mm / 25.4).ToString("0.0000", CultureInfo.InvariantCulture)
-        : mm.ToString("0.000", CultureInfo.InvariantCulture);
+        ? (Math.Round(mm / 25.4, 4) + 0.0).ToString("0.0000", CultureInfo.InvariantCulture)
+        : (Math.Round(mm, 3) + 0.0).ToString("0.000", CultureInfo.InvariantCulture); // + 0: never "-0.000"
 
     private string UnitName => _toolpath.InchUnits ? "in" : "mm";
 

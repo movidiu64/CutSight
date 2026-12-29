@@ -75,7 +75,7 @@ public partial class ViewerControl
     /// <summary>A click on the part puts the section there.</summary>
     private bool ClickSection(Point mouse)
     {
-        if (_side != SidePageKind.Section || _simActive)
+        if (_side != SidePageKind.Section || _simActive || MeasureButton.IsChecked == true)
             return false;
         var (origin, direction) = RayAt(mouse);
         var map = StockCheck.IsChecked == true ? ReadyStock : null;

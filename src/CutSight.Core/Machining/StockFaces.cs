@@ -32,7 +32,9 @@ public sealed class StockFaces(StockProbe probe)
         if (Solid(origin))
             return null; // it looks at the face of a section: nothing has cut that
         _tiles.Trim();
-        if (_map.Raycast(origin, direction) is not { } rough || _tiles.Hit(origin, direction, rough.Point, 4) is not { } hit)
+        // The columns meet it near to where the drawn surface does; not so near where a wall leans.
+        if (_map.Raycast(origin, direction) is not { } rough
+            || (_tiles.Hit(origin, direction, rough.Point, 4) ?? _tiles.Hit(origin, direction, rough.Point, 24)) is not { } hit)
             return null;
         var normal = NormalOf(hit.Triangle);
         var point = Along(hit.At, direction) ?? Exact(hit.At, normal) ?? hit.At;
@@ -43,7 +45,40 @@ public sealed class StockFaces(StockProbe probe)
         }
         var face = Find(hit.Triangle, point, normal, cancel);
         Keep(face);
+        if (Off(face) > Tolerances[0] && Clearer(face, hit.Triangle, point, normal, cancel) is { } clear)
+            return clear with { Point = point, Normal = clear.Out(point) };
         return face;
+    }
+
+    private static double Off(StockFace face) => Math.Max(face.Tolerance, face.Deviation);
+
+    /// <summary>
+    /// Where two faces go over into each other some surface between the two is always near to both. So one that is known only roughly is
+    /// asked for again a little to the sides, and what is found there and goes through the place exactly is meant.
+    /// </summary>
+    private StockFace? Clearer(StockFace rough, Triangle start, Vec3 point, Vec3 normal, CancellationToken cancel)
+    {
+        var (u, v) = FaceFit.Across(normal);
+        foreach (var way in new[] { u, u * -1, v, v * -1 })
+        {
+            var t = start;
+            for (int step = 0; step < 80 && (Vec3.Dot(MiddleOf(t) - point, way) < 5 * _cell || rough.Triangles!.Contains(t)); step++)
+            {
+                var on = Enumerable.Range(0, 3).Select(side => _tiles.Over(t, side)).OfType<Triangle>().Select(n => (Triangle: n, Way: Vec3.Dot(MiddleOf(n) - MiddleOf(t), way))).ToList();
+                if (on.Count == 0 || on.Max(n => n.Way) <= 0)
+                    break;
+                t = on.MaxBy(n => n.Way).Triangle;
+            }
+            if (rough.Triangles!.Contains(t) || Vec3.Dot(NormalOf(t), normal) < 0.8)
+                continue;
+            var near = NormalOf(t);
+            var other = _found.Find(f => f.Triangles!.Contains(t));
+            if (other is null)
+                Keep(other = Find(t, Exact(MiddleOf(t), near) ?? MiddleOf(t), near, cancel));
+            if (other.Shape != FaceShape.Free && Off(other) < Off(rough) && Math.Abs(other.Model.Distance(point)) <= 1.5 * other.Tolerance)
+                return other;
+        }
+        return null;
     }
 
     private void Keep(StockFace face)
@@ -580,8 +615,26 @@ public sealed class StockFaces(StockProbe probe)
 
     private bool IsSoft(Region region, Triangle own, Triangle next)
     {
-        // Without a direction there it is an edge itself; still on the same surface, it is only drawn roughly.
-        return SampleAt(MiddleOf(next), NormalOf(next)) is { } beside && Math.Abs(region.Model.Distance(beside.At)) > region.Tolerance && Vec3.Dot(beside.Normal, region.Out(region.Model.Foot(MiddleOf(own)))) > 0.9;
+        // Without a direction there it is an edge itself.
+        if (SampleAt(MiddleOf(next), NormalOf(next)) is not { } beside)
+            return false;
+        var foot = region.Model.Foot(MiddleOf(own));
+        var out_ = region.Out(foot);
+        if (Math.Abs(region.Model.Distance(beside.At)) > region.Tolerance)
+            return Vec3.Dot(beside.Normal, out_) > 0.9;
+        // Still on the surface: a round leaves it slowly, and an edge that is drawn roughly has nothing farther on.
+        var way = MiddleOf(next) - foot;
+        way -= out_ * Vec3.Dot(way, out_);
+        if (way.Length < 1e-9)
+            return false;
+        for (int cells = 1; cells <= 4; cells *= 2)
+        {
+            if (SampleAt(beside.At + way.Unit() * (cells * _cell), out_) is not { } farther)
+                return false;
+            if (Math.Abs(region.Model.Distance(farther.At)) is var gone && gone > region.Tolerance)
+                return gone < 0.3 * cells * _cell && Vec3.Dot(farther.Normal, out_) > 0.9;
+        }
+        return false;
     }
 
     private (SurfaceTiles.Corner A, SurfaceTiles.Corner B) Side(Triangle t, int side)
@@ -654,20 +707,37 @@ public sealed class StockFaces(StockProbe probe)
             int n = loop.Points.Count;
             var points = loop.Points.ToArray();
             var over = new bool[n];
+            var touches = new (Vec3 At, Vec3 Way)?[n];
             for (int k = 0; k < n; k++)
             {
                 if (loop.Smooth[k] is not var (next, outwards))
                     continue;
                 cancel.ThrowIfCancellationRequested();
-                if (Beside(next) is not { Shape: not FaceShape.Free } other || Touch(face, other, points[k], outwards) is not { } touch)
+                if (Beside(next, outwards) is not { Shape: not FaceShape.Free } other || Touch(face, other, points[k], outwards) is not { } touch)
+                    continue;
+                touches[k] = (touch, (points[k] - touch).Unit());
+                points[k] = touch;
+            }
+            for (int k = 0; k < n; k++)
+            {
+                var touch = touches[k];
+                if (touch is null)
+                {
+                    // It ends as beside it: what is farther out is only drawn there.
+                    if (loop.Smooth[k] is null)
+                        continue;
+                    touch = Enumerable.Range(1, Math.Min(12, n / 2)).SelectMany(by => new[] { touches[(k + by) % n], touches[(k + n - by) % n] }).FirstOrDefault(t => t is not null);
+                    over[k] = Math.Abs(face.Model.Distance(points[k])) > 3 * face.Tolerance || touch is { } t && Vec3.Dot(points[k] - t.At, t.Way) > 1e-5;
+                    if (!over[k])
+                        continue;
+                }
+                if (touch is not var (end, way))
                     continue;
                 // The edges that end there have gone too far as well.
-                var way = (points[k] - touch).Unit();
-                points[k] = touch;
                 foreach (int step in new[] { 1, n - 1 })
                 {
-                    for (int at = (k + step) % n; loop.Sharp[at] && Vec3.Distance(points[at], touch) < 8 * _cell; at = (at + step) % n)
-                        over[at] |= Vec3.Dot(points[at] - touch, way) > 1e-5;
+                    for (int at = (k + step) % n; loop.Sharp[at] && Vec3.Distance(points[at], end) < 8 * _cell; at = (at + step) % n)
+                        over[at] |= Vec3.Dot(points[at] - end, way) > 1e-5;
                 }
             }
             var kept = Enumerable.Range(0, n).Where(k => !over[k]).ToList();
@@ -676,7 +746,25 @@ public sealed class StockFaces(StockProbe probe)
         var refined = face with { Loops = loops };
         return face.Shape == FaceShape.Plane ? refined : Reach(refined);
 
-        StockFace? Beside(Triangle next)
+        // A round leaves a plane so slowly that its first triangles still lie on the plane, and say little: those farther on are asked.
+        StockFace? Beside(Triangle next, Vec3 outwards)
+        {
+            for (int step = 0; step < 12; step++)
+            {
+                var middle = MiddleOf(next);
+                if (Math.Abs(face.Model.Distance(middle)) > Math.Max(4 * face.Tolerance, 0.1 * _cell) && FaceOf(next) is var other
+                    && (other is null || other.Shape == FaceShape.Free || !Same(face.Model, other.Model, Math.Max(face.Tolerance, other.Tolerance), middle, 4 * _cell)))
+                    return other;
+                var on = Enumerable.Range(0, 3).Select(side => _tiles.Over(next, side)).OfType<Triangle>().Where(t => !face.Triangles!.Contains(t))
+                    .Select(t => (Triangle: t, Way: Vec3.Dot(MiddleOf(t) - middle, outwards))).Where(t => t.Way > 0).ToList();
+                if (on.Count == 0)
+                    return FaceOf(next);
+                next = on.MaxBy(t => t.Way).Triangle;
+            }
+            return null;
+        }
+
+        StockFace? FaceOf(Triangle next)
         {
             if ((beside.Find(f => f.Triangles!.Contains(next)) ?? _found.Find(f => f.Triangles!.Contains(next))) is { } known)
                 return known;
@@ -700,7 +788,7 @@ public sealed class StockFaces(StockProbe probe)
         if (over.Length > 1e-4)
             way = over.Unit();
         double step = 0.5 * _cell, gone = 0;
-        for (int round = 0; round < 4; round++)
+        for (int round = 0; round < 8; round++)
         {
             // One goes away from the other with the square of the way: three of its points give the lowest.
             double a = Off(-step), b = Off(0), c = Off(step), bend = a - 2 * b + c;
@@ -713,10 +801,14 @@ public sealed class StockFaces(StockProbe probe)
                 break;
             step = Math.Clamp(Math.Abs(by), 0.05 * _cell, 0.5 * _cell);
         }
-        return Math.Abs(gone) < Math.Max(8 * _cell, 1) && Math.Abs(other.Model.Distance(at)) < 3 * Math.Max(face.Tolerance, other.Tolerance)
+        // Upright, the last column that is drawn of one of the two can be a long way from the other.
+        double bent = Math.Max(Bend(face.Model), Bend(other.Model)), far = Math.Max(8 * _cell, Math.Max(1, 1.5 * Math.Sqrt(2 * bent * _cell)));
+        return Math.Abs(gone) < far && Math.Abs(other.Model.Distance(at)) < 3 * Math.Max(face.Tolerance, other.Tolerance)
             && Math.Abs(Vec3.Dot(face.Model.Normal(at), other.Model.Normal(at))) > 0.998 ? at : null;
 
         double Off(double by) => other.Model.Distance(face.Model.Foot(at + way * by));
+
+        static double Bend(FaceModel model) => model.Shape switch { FaceShape.Plane or FaceShape.Free => 0, FaceShape.Torus => model.Round, _ => Math.Abs(model.Radius) };
     }
 
     /// <summary>How far a round face goes along its axis and round it: by its triangles, to its edges where they are near.</summary>
@@ -760,12 +852,25 @@ public sealed class StockFaces(StockProbe probe)
         turn = 2 * Math.PI - gap;
         double radius = model.Shape == FaceShape.Torus ? model.Radius : Math.Max(Math.Abs(model.Radius), 1e-9), before, after,
             step = Math.Min(Math.Max(near / radius, 1.2 * Math.Sqrt(2 * _cell / radius)), 0.6); // where it stands upright one column is a long way round
-        if (gap < Math.Min(near / radius, 1.2))
+        // Where a round wall runs along the columns it has long triangles, with a gap between their corners. Its edge tells: it goes round the axis.
+        if (gap < Math.Min(near / radius, 1.2) || face.Loops.Any(GoesRound))
             return face with { Low = from, High = to, Turn = 360 };
         var ends = edges.Select(e => Math.IEEERemainder(e.Angle - start - turn / 2, 2 * Math.PI) + turn / 2).ToList(); // from the start on, both ways as far
         before = ends.Where(e => Math.Abs(e) < step).DefaultIfEmpty(0).Min();
         after = ends.Where(e => Math.Abs(e - turn) < step).DefaultIfEmpty(turn).Max();
         return face with { Low = from, High = to, Turn = Math.Min((after - before) * 180 / Math.PI, 360), From = start + before };
+
+        bool GoesRound(FaceLoop loop)
+        {
+            double round = 0, last = Of(loop.Points[^1]).Angle;
+            foreach (var p in loop.Points)
+            {
+                double angle = Of(p).Angle;
+                round += Math.IEEERemainder(angle - last, 2 * Math.PI);
+                last = angle;
+            }
+            return Math.Abs(round) > Math.PI;
+        }
 
         (double Along, double Angle, double Away) Of(Vec3 p)
         {
@@ -858,6 +963,18 @@ public sealed class StockFaces(StockProbe probe)
                 isEdge.Add(sharp);
                 var over = corners[k].Sharp ? last : corners[k];
                 smooth.Add(!over.Sharp && over.Beside is { } beside ? (beside, over.Outwards) : null);
+
+                // Along a column the drawn edge is one long line, whatever the real one does there.
+                var (one, way) = (corners[k], corners[(k + 1) % corners.Count].At - corners[k].At);
+                int pieces = Math.Min((int)(way.Length / _cell), 400);
+                for (int piece = 1; piece < pieces; piece++)
+                {
+                    if (place(one.At + way * ((double)piece / pieces), one.Outwards) is not { } on)
+                        continue;
+                    points.Add(on);
+                    isEdge.Add(one.Sharp);
+                    smooth.Add(!one.Sharp && one.Beside is { } next ? (next, one.Outwards) : null);
+                }
             }
             // The drawn edge turns back a little here and there; the real one does not.
             for (int k = points.Count - 2; k > 0 && points.Count > 8; k--)

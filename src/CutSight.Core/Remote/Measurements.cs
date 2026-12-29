@@ -20,6 +20,9 @@ public static class Measurements
     /// <summary>How far a wall may be from a circle to be called round, mm: arcs are cut as short straight pieces.</summary>
     private const double Roundness = 0.01;
 
+    /// <summary>How far from a surface the sizes are taken (above a floor, below the top), mm.</summary>
+    private const double Clearance = 0.01;
+
     /// <summary>A number for JSON, which has none for infinity.</summary>
     public static JsonNode? Number(double value, int digits = 4) =>
         double.IsFinite(value) ? JsonValue.Create(Math.Round(value, digits) + 0.0) : null; // + 0.0: no "-0"
@@ -187,7 +190,7 @@ public static class Measurements
         if (surface < stock.Max.Z - 1e-6 && Halfway(probe, stock, x, y, surface) is double middle)
             answer["freeSpace"] = Section(probe, new Vec3(x, y, middle));
         if (!through)
-            answer["materialUnder"] = Section(probe, new Vec3(x, y, surface - StockMeasure.Clearance));
+            answer["materialUnder"] = Section(probe, new Vec3(x, y, surface - Clearance));
         return answer;
     }
 
@@ -197,7 +200,7 @@ public static class Measurements
         double lowest = double.MaxValue;
         foreach (var (dx, dy) in new[] { (1.0, 0.0), (0.0, 1.0) })
         {
-            var low = probe.Extent(new Vec3(x, y, floor + StockMeasure.Clearance), dx, dy);
+            var low = probe.Extent(new Vec3(x, y, floor + Clearance), dx, dy);
             if (low.Material)
                 return null;
             if (low.A is Vec3 a)
@@ -205,7 +208,7 @@ public static class Measurements
             if (low.B is Vec3 b)
                 lowest = Math.Min(lowest, Rim(probe, b, dx, dy) ?? stock.Max.Z);
         }
-        return lowest < double.MaxValue && lowest > floor + 2 * StockMeasure.Clearance ? floor + (lowest - floor) / 2 : null;
+        return lowest < double.MaxValue && lowest > floor + 2 * Clearance ? floor + (lowest - floor) / 2 : null;
     }
 
     /// <summary>

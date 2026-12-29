@@ -588,6 +588,18 @@ public sealed partial class Heightmap
         return i < 0 || j < 0 || i >= Nx || j >= Ny || IsOutside(i, j) ? null : _height[j * Nx + i];
     }
 
+    /// <summary>The highest place that is left of the stock.</summary>
+    internal double Highest()
+    {
+        float highest = (float)Bottom;
+        for (int c = 0; c < _height.Length; c++)
+        {
+            if (_height[c] > highest && _outside?[c] != true)
+                highest = _height[c];
+        }
+        return highest;
+    }
+
     /// <summary>
     /// Where a ray (program coordinates; the direction need not be unit length) first meets the
     /// material: on a column's top or on its side. Walls are found to within one cell. Null when

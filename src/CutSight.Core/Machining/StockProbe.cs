@@ -23,7 +23,7 @@ public sealed class StockProbe
     public const double Tolerance = 1e-4;
 
     /// <summary>How far from the true arc the chords of one that is not level may be, mm.</summary>
-    private const double Chord = 0.0005;
+    private const double Chord = 0.0001;
 
     private readonly Heightmap _map;
     private readonly StockBox _stock;
@@ -134,6 +134,11 @@ public sealed class StockProbe
     internal IReadOnlyList<Vec3> Axes => _axes;
 
     internal Heightmap Map => _map;
+
+    /// <summary>The highest place that is left of the stock: the top of the part, once the raw top is milled off.</summary>
+    public double Highest => _highest ??= _map.Highest();
+
+    private double? _highest;
 
     /// <summary>The probe for the whole program.</summary>
     public static StockProbe ForAll(Toolpath toolpath, Heightmap map) => new(toolpath, map, toolpath.Moves.Count);

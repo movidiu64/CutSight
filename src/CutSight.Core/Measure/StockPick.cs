@@ -9,16 +9,17 @@ namespace CutSight.Core.Measure;
 /// <param name="Edge">The edge or corner; null when the face itself is meant.</param>
 public sealed record StockPick(Vec3 Point, StockFace Face, StockEdge? Edge = null)
 {
-    /// <summary>What it is called; <paramref name="top"/> is the height of the untouched stock.</summary>
+    /// <summary>What it is called; <paramref name="top"/> is the highest place left of the stock.</summary>
     public LocalText Name(double top) => Edge switch
     {
+        { IsCorner: true, IsSmooth: true } => "End of the edge",
         { IsCorner: true } => "Corner",
         { IsCircle: true } => "Circle edge",
         { IsRound: true } => "Round edge",
         not null => "Edge",
         _ => Face.Shape switch
         {
-            FaceShape.Plane when Face.Normal.Z > 0.9999 => Point.Z >= top - 1e-4 ? "Top" : "Floor",
+            FaceShape.Plane when Face.Normal.Z > 0.9999 => Point.Z >= top - 1e-3 ? "Top" : "Floor",
             FaceShape.Plane when Face.Normal.Z < -0.9999 => "Underside",
             FaceShape.Plane when Math.Abs(Face.Normal.Z) < 1e-4 => "Wall",
             FaceShape.Plane => "Slope",
