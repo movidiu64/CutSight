@@ -5,6 +5,8 @@ a new major version may need changes on your side, minor versions add features, 
 
 ## [Unreleased]
 
+## [0.11.0] - 2026-12-29
+
 ### Added
 - **A part in several clampings, each with its own program: a program can start from the part that the one before it leaves.** No model is needed in between. In **Setup → Stock → Clamping before**, choose the program, the side that is up now (or click that side on the part) and the point of the part where the zero is. It is one line in the program: `(CUTSIGHT STOCK FROM OP1 UP BACK ZERO LEFT FRONT)`. For milling, with turns of 90°; the programs stand in the same folder.
   - The program before is cut again on the part as it lies now, so walls, pockets and holes are as exact from every side, and collisions and measures count with them.
@@ -12,7 +14,7 @@ a new major version may need changes on your side, minor versions add features, 
   - **All programs of the part are listed over the operations**, in their order, as soon as one names another. A click opens a program, in Notepad++ too.
   - When a program before is changed and saved, the ones after it start from its new part, and a message says so. When it is missing or has an error, that is an error here too, and there is no full block in its place.
   - When CAM writes the program anew and the line is gone, CutSight offers to put it back.
-  - There are [three programs to try](samples/three-clampings).
+  - There are [three programs to try](https://github.com/movidiu64/CutSight/tree/main/samples/three-clampings).
 
 ### Changed
 - **The view turns over the top and under the bottom without an end.** It stopped when it looked straight down or straight up, which came in the way of a part that lies on another side. On a mill it now turns about the middle of the stock, and no longer about that of the path with its high retracts, so a part turns in the same way in every clamping.
