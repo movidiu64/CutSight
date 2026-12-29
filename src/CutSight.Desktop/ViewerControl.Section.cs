@@ -279,6 +279,7 @@ public partial class ViewerControl
             return;
         _cubeDown = _cubeLast = e.GetPosition(ViewCube);
         _cubeDragged = false;
+        _camera.BeginOrbit();
         e.Pointer.Capture(ViewCube);
         e.Handled = true;
     }
@@ -292,7 +293,7 @@ public partial class ViewerControl
             _cubeDragged = true;
         if (_cubeDragged)
         {
-            _camera.Orbit((float)(p.X - _cubeLast.X) * 2, (float)(p.Y - _cubeLast.Y) * 2);
+            _camera.Orbit((float)(p.X - _cubeLast.X) * 2, (float)(p.Y - _cubeLast.Y) * 2, TurnsAbout());
             View.Draw();
         }
         _cubeLast = p;
@@ -319,22 +320,36 @@ public partial class ViewerControl
         }
     }
 
+    /// <summary>
+    /// What the view turns about: the middle of the stock, as long as that is in the view. A path with high retracts has its middle elsewhere,
+    /// and in each clamping somewhere else.
+    /// </summary>
+    private Vector3? TurnsAbout()
+    {
+        double w = ViewHost.Bounds.Width, h = ViewHost.Bounds.Height;
+        if (_stock is not { } stock || _toolpath.IsTurning || w < 1 || h < 1)
+            return null;
+        var middle = _renderer.ToLocal((stock.Min + stock.Max) * 0.5);
+        var away = middle - _camera.Target;
+        float half = _camera.ViewHeight / 2;
+        return Math.Abs(Vector3.Dot(away, _camera.Up)) < half && Math.Abs(Vector3.Dot(away, _camera.Right)) < half * w / h ? middle : null;
+    }
+
     /// <summary>The arrows around the cube: 90° about Z (left, right), or 90° over the top (up, down).</summary>
     private void TurnView(string turn)
     {
         const float quarter = MathF.PI / 2;
-        float limit = 89.9f * MathF.PI / 180f;
         switch (turn)
         {
             case "home":
                 SetView(StandardView.Isometric);
                 return;
             case "left" or "right":
-                _camera.Yaw = MathF.Round(_camera.Yaw / quarter) * quarter + (turn == "left" ? quarter : -quarter);
+                _camera.Yaw = MathF.Round(_camera.Yaw / quarter) * quarter + (turn == "left" == MathF.Cos(_camera.Pitch) > -1e-3f ? quarter : -quarter);
                 break;
             default:
                 float pitch = MathF.Round(_camera.Pitch / quarter) * quarter + (turn == "up" ? quarter : -quarter);
-                _camera.Pitch = Math.Clamp(pitch, -limit, limit);
+                _camera.Pitch = MathF.IEEERemainder(pitch, 2 * MathF.PI);
                 break;
         }
         View.Draw();

@@ -14,6 +14,9 @@ a new major version may need changes on your side, minor versions add features, 
   - When CAM writes the program anew and the line is gone, CutSight offers to put it back.
   - There are [three programs to try](samples/three-clampings).
 
+### Changed
+- **The view turns over the top and under the bottom without an end.** It stopped when it looked straight down or straight up, which came in the way of a part that lies on another side. On a mill it now turns about the middle of the stock, and no longer about that of the path with its high retracts, so a part turns in the same way in every clamping.
+
 ## [0.10.2] - 2026-12-29
 
 ### Changed

@@ -7407,6 +7407,12 @@ msgstr "{0} nu mai este acolo."
 msgid "{0} was changed: this program starts from its new part."
 msgstr "{0} s-a schimbat: acest program pornește de la piesa lui nouă."
 
+msgid "The programs of the clampings before are being cut…"
+msgstr "Se taie piesa din prinderile dinainte…"
+
+msgid "Click a move or a cut surface to find its line."
+msgstr "Clic pe o mișcare sau pe o suprafață tăiată ca să îi găsești linia."
+
 msgid "Part ({0} {1:clamping|clampings})"
 msgstr "Piesa ({0} {1:prindere|prinderi|de prinderi})"
 
@@ -9072,9 +9078,6 @@ msgstr "Mărime X {0} · Y {1} · Z {2} {3}"
 
 msgid "Lines {0}–{1}"
 msgstr "Liniile {0}–{1}"
-
-msgid "Click a move or a cut surface to find its line."
-msgstr "Clic pe o mișcare sau pe o suprafață tăiată ca să îi găsești linia."
 
 msgid "Line {0}: no motion"
 msgstr "Linia {0}: fără mișcare"

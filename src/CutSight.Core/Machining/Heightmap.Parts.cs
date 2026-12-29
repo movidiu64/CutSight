@@ -7,17 +7,6 @@ namespace CutSight.Core.Machining;
 public sealed partial class Heightmap
 {
     /// <summary>Lays the raw material and cuts the earlier moves in it. What they leave counts as raw: no operation of this program has cut it.</summary>
-    private void CutEarlier(CutPart part)
-    {
-        LayRaw(part.Raw);
-        OnlyCuts = true;
-        foreach (var move in part.Cuts.Moves)
-            Cut(move, part.Cuts.ToolFor(move), 0);
-        OnlyCuts = false;
-        Array.Clear(_cutBy);
-        _openedBy = null;
-    }
-
     private void LayRaw(RawPart raw)
     {
         if (raw.Mesh is { } mesh)

@@ -1111,6 +1111,8 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
         var lastCam = _camRead;
         CamRead? cam = null;
         RememberProgram(path, tooLarge ? null : text);
+        if (newFile && !tooLarge && text.Contains("CUTSIGHT STOCK FROM", StringComparison.OrdinalIgnoreCase))
+            TellPartIsCut(path);
         Toolpath toolpath;
         try
         {
@@ -1986,6 +1988,7 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
         _mouseDown = _mouseLast = e.GetPosition(ViewHost);
         _dragButton = e.Properties.PointerUpdateKind.GetMouseButton();
         _dragged = false;
+        _camera.BeginOrbit();
         e.Pointer.Capture(ViewHost);
         ViewHost.Focus();
         if (_dragButton == MouseButton.Left)
@@ -2023,7 +2026,7 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
             return;
 
         if (_dragButton == MouseButton.Left && Keyboard.Modifiers != KeyModifiers.Shift)
-            _camera.Orbit((float)d.X, (float)d.Y);
+            _camera.Orbit((float)d.X, (float)d.Y, TurnsAbout());
         else
             _camera.Pan((float)d.X, (float)d.Y, (float)ViewHost.Bounds.Height);
         View.Draw();

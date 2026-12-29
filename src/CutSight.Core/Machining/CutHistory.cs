@@ -39,7 +39,7 @@ internal sealed class CutHistory(Toolpath toolpath, StockBox stock, int maxCells
     private int _own = -1; // a move that counts too, although it is not before
     private int _last = -1; // the move that took the last point away: most often it took the next one too
     private Heightmap? _blank; // of a stock with a shape of its own
-    private readonly CutHistory? _earlier = stock.Part is { Raw.Mesh: null } part ? new(part.Cuts, stock with { Shape = StockShape.Box, Part = null }, maxCellsPerSide) : null;
+    private IReadOnlyList<(Affine3 To, CutHistory Cuts)>? _earlier; // of the programs before, one for each side that they have cut from
     private readonly Dictionary<(int Tool, double Radius), ToolProfile> _wide = [];
     private readonly Dictionary<(int Tool, double Radius), (IReadOnlyList<(ToolProfile, double)> Shank, IReadOnlyList<(ToolProfile, double)> Holder)> _bodies = [];
     private readonly Dictionary<int, IReadOnlyList<Vec3>> _chords = [];
@@ -55,7 +55,7 @@ internal sealed class CutHistory(Toolpath toolpath, StockBox stock, int maxCells
         var tool = toolpath.ToolFor(move);
         if (toolpath.IsWireEdm || tool.Shape is ToolShape.Wire or ToolShape.Turning)
             return found;
-        if (move.IsRapid && (deeper || found.Deepest < Tolerance))
+        if (move.IsRapid && (deeper || found.Deepest < Tolerance) && !GoesBackUp(move, index))
         {
             var thin = new ToolProfile(tool.Diameter > 4 * Heightmap.RapidSideTolerance ? tool.Thinner(Heightmap.RapidSideTolerance) : tool);
             found = found with { Deepest = Math.Max(found.Deepest, Meets(map, move, thin, 0, index, everywhere: found.Grazes)) };
@@ -81,6 +81,11 @@ internal sealed class CutHistory(Toolpath toolpath, StockBox stock, int maxCells
             return deepest;
         }
     }
+
+    /// <summary>Straight up from where the same tool has just come to: it takes nothing on its way out, as after each peck of a drill.</summary>
+    private bool GoesBackUp(Move move, int index) =>
+        index > 0 && !move.IsArc && move.Frame is null && move.End.Z >= move.Start.Z && move.End.X == move.Start.X && move.End.Y == move.Start.Y
+        && toolpath.Moves[index - 1] is { NotCutting: false, Frame: null } last && last.End == move.Start && last.Tool == move.Tool && last.CompensationRadius == move.CompensationRadius;
 
     /// <summary>What of a tool is wider than its cutter, as cylinders that start at a height over the tip: the rest goes where the cutter has been.</summary>
     private (IReadOnlyList<(ToolProfile, double)> Shank, IReadOnlyList<(ToolProfile, double)> Holder) Body(Move move)
@@ -302,8 +307,15 @@ internal sealed class CutHistory(Toolpath toolpath, StockBox stock, int maxCells
             case StockShape.Bar:
                 double dz = p.Z - stock.CentreZ, away2 = dy * dy + dz * dz, inside = stock.Bore > 0 ? stock.Bore / 2 + Hair : 0;
                 return away2 < outside * outside && away2 >= inside * inside;
-            case StockShape.Part when _earlier is not null:
-                return stock.Part!.Raw.Has(p, Hair) && !_earlier.IsGone(p, int.MaxValue);
+            case StockShape.Part when stock.Part is { Raw.Mesh: null } part:
+                if (!part.Raw.Has(p, Hair))
+                    return false;
+                foreach (var (to, cuts) in _earlier ??= part.BySide(maxCellsPerSide))
+                {
+                    if (cuts.IsGone(to.Apply(p)))
+                        return false;
+                }
+                return true;
             case StockShape.Mesh or StockShape.Part:
                 // Only its grid tells its shape: all the cells round the point have to be that high.
                 _blank ??= new Heightmap(stock, maxCellsPerSide);
@@ -353,6 +365,9 @@ internal sealed class CutHistory(Toolpath toolpath, StockBox stock, int maxCells
             }
         }
     }
+
+    /// <summary>Whether any of the moves has been at a point, or within a hair of it.</summary>
+    internal bool IsGone(Vec3 p) => IsGone(p, int.MaxValue);
 
     private bool IsGone(Vec3 p, int before)
     {

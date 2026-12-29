@@ -110,16 +110,61 @@ public sealed class CutPart : IEquatable<CutPart>
     }
 
     /// <summary>
+    /// The moves of each side that the part was cut from, with the part turned so that this side is up: there it is told at once whether a tool
+    /// has been at a point, and from its side that would be a search. Those that lean stay as they are.
+    /// </summary>
+    internal IReadOnlyList<(Affine3 To, CutHistory Cuts)> BySide(int cells)
+    {
+        var sides = new List<(Affine3, CutHistory)>();
+        foreach (var group in Cuts.Moves.GroupBy(move => UpFrom(move.Frame?.Z ?? new Vec3(0, 0, 1))))
+        {
+            var to = group.Key is { } up ? new PartPlace("", up).Rotation : Affine3.Identity;
+            var box = Bounds3.Empty.Include(to.Apply(Raw.Min)).Include(to.Apply(Raw.Max));
+            var part = new CutPart(Raw, new Toolpath([.. group], [], Cuts.LineCount, 0, tools: Cuts.Tools)).Turned(to);
+            sides.Add((to, new CutHistory(part.Cuts, new StockBox(box.Min, box.Max), cells)));
+        }
+        return sides;
+
+        static PartFace? UpFrom(Vec3 axis)
+        {
+            const double most = 1 - 1e-12;
+            return axis.X > most ? PartFace.Right : axis.X < -most ? PartFace.Left : axis.Y > most ? PartFace.Back : axis.Y < -most ? PartFace.Front
+                : axis.Z > most ? PartFace.Top : axis.Z < -most ? PartFace.Bottom : null;
+        }
+    }
+
+    /// <summary>
     /// The box round what is left, and in how many pieces it is; null when nothing is. In a grid the height of a face is exact, but where a wall
-    /// stands is only known to a cell: so it is cut three times, with each of its axes up once.
+    /// stands is only known to a cell: so it is cut up to three times, with each of its axes up once.
     /// </summary>
     /// <param name="within">What is known already to have all of it.</param>
     internal (Bounds3 Box, int Pieces)? Left(Bounds3 within)
     {
         (double Low, double High)?[] ends = [null, null, null];
-        int pieces = 1;
         PartPlace[] ways = [new("", PartFace.Right), new("", PartFace.Back), new("")];
-        Parallel.For(0, 3, axis =>
+        // From above first. Mostly some of the raw sides still stands, below what was cut: then they need no look of their own.
+        var above = Seen(2);
+        int pieces = above.CountPieces();
+        if (Raw.Mesh is null && Raw.Axis < 0)
+        {
+            var sides = BySide(LeastCells);
+            for (int axis = 0; axis < 2; axis++)
+            {
+                if (StandsAtBothEnds(above, axis, sides))
+                    ends[axis] = axis == 0 ? (Raw.Min.X, Raw.Max.X) : (Raw.Min.Y, Raw.Max.Y);
+            }
+        }
+        Parallel.For(0, 2, axis =>
+        {
+            if (ends[axis] is null)
+                Seen(axis);
+        });
+        if (ends is not [{ } x, { } y, { } z])
+            return null;
+        return (new(new(Near(x.Low, within.Min.X), Near(y.Low, within.Min.Y), Near(z.Low, within.Min.Z)),
+            new(Near(x.High, within.Max.X), Near(y.High, within.Max.Y), Near(z.High, within.Max.Z))), pieces);
+
+        Heightmap Seen(int axis)
         {
             var turn = ways[axis].Rotation;
             var box = Bounds3.Empty.Include(turn.Apply(within.Min)).Include(turn.Apply(within.Max));
@@ -127,16 +172,37 @@ public sealed class CutPart : IEquatable<CutPart>
             var stock = new StockBox(box.Min, box.Max, StockShape.Part) { Part = part };
             var map = new Heightmap(stock, Math.Clamp(StockGrid.Automatic(part.Cuts, stock) / 2, LeastCells, MostCells));
             ends[axis] = map.Reach(Thinnest);
-            if (axis == 2)
-                pieces = map.CountPieces();
-        });
-        if (ends is not [{ } x, { } y, { } z])
-            return null;
-        return (new(new(Near(x.Low, within.Min.X), Near(y.Low, within.Min.Y), Near(z.Low, within.Min.Z)),
-            new(Near(x.High, within.Max.X), Near(y.High, within.Max.Y), Near(z.High, within.Max.Z))), pieces);
+            return map;
+        }
 
         // The grid counts in single precision.
         static double Near(double found, double face) => Math.Abs(found - face) < 2e-3 ? face : Math.Round(found, 4);
+    }
+
+    /// <summary>Whether something of the raw block stands at its left and its right side (axis 0), or at the front and the back (1).</summary>
+    private bool StandsAtBothEnds(Heightmap above, int axis, IReadOnlyList<(Affine3 To, CutHistory Cuts)> sides)
+    {
+        const double hair = 0.001;
+        int across = axis == 0 ? above.Ny : above.Nx, last = (axis == 0 ? above.Nx : above.Ny) - 1, step = Math.Max(1, across / 100);
+        return Stands(0, axis == 0 ? Raw.Min.X + 1.5 * hair : Raw.Min.Y + 1.5 * hair) && Stands(last, axis == 0 ? Raw.Max.X - 1.5 * hair : Raw.Max.Y - 1.5 * hair);
+
+        bool Stands(int end, double at)
+        {
+            for (int k = step / 2; k < across; k += step)
+            {
+                var (i, j) = axis == 0 ? (end, k) : (k, end);
+                int n = above.LayersOf(i, j, out var layer, out var all);
+                for (int l = 0; l < n; l++)
+                {
+                    if (!all.IsEmpty) layer = all[l];
+                    double z = (layer.Low + layer.High) / 2;
+                    var p = axis == 0 ? new Vec3(at, above.CellY(j), z) : new Vec3(above.CellX(i), at, z);
+                    if (Raw.Has(p, hair) && sides.All(s => !s.Cuts.IsGone(s.To.Apply(p))))
+                        return true;
+                }
+            }
+            return false;
+        }
     }
 
     /// <summary>The state of a grid of this part, cut once and kept.</summary>

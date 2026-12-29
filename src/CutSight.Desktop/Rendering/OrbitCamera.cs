@@ -16,7 +16,7 @@ internal sealed class OrbitCamera
     /// <summary>Azimuth of the eye around Z, radians.</summary>
     public float Yaw { get; set; }
 
-    /// <summary>Elevation of the eye above the XY plane, radians.</summary>
+    /// <summary>Elevation of the eye above the XY plane, radians. Past a quarter of a turn the view stands on its head: there is no end to it.</summary>
     public float Pitch { get; set; }
 
     /// <summary>Height of the visible area in mm.</summary>
@@ -47,11 +47,11 @@ internal sealed class OrbitCamera
         }
     }
 
-    public Vector3 Right => Vector3.Normalize(Vector3.Cross(Forward, ToProgram(Vector3.UnitZ)));
+    public Vector3 Right => ToProgram(new Vector3(-MathF.Sin(Yaw), MathF.Cos(Yaw), 0));
 
-    public Vector3 Up => Vector3.Cross(Right, Forward);
+    public Vector3 Up => ToProgram(new Vector3(-MathF.Sin(Pitch) * MathF.Cos(Yaw), -MathF.Sin(Pitch) * MathF.Sin(Yaw), MathF.Cos(Pitch)));
 
-    public Matrix4 View => Matrix4.LookAt(Target - Forward * Distance, Target, ToProgram(Vector3.UnitZ));
+    public Matrix4 View => Matrix4.LookAt(Target - Forward * Distance, Target, Up);
 
     public Matrix4 Projection(float aspect) =>
         Matrix4.CreateOrthographic(ViewHeight * aspect, ViewHeight, 0.01f, Distance * 2);
@@ -71,10 +71,21 @@ internal sealed class OrbitCamera
         };
     }
 
-    public void Orbit(float dxPixels, float dyPixels)
+    /// <summary>Before a drag: on its head, the view has to go round the other way to follow the mouse. During the drag that does not change.</summary>
+    public void BeginOrbit() => _side = MathF.Cos(Pitch) < 0 ? -1 : 1;
+
+    private int _side = 1;
+
+    /// <summary>Turns the view with the mouse, over the top and under the bottom as far as one likes.</summary>
+    /// <param name="about">What stays where it is on the screen, as the middle of the part; else the middle of the view.</param>
+    public void Orbit(float dxPixels, float dyPixels, Vector3? about = null)
     {
-        Yaw -= dxPixels * 0.01f;
-        Pitch = Math.Clamp(Pitch + dyPixels * 0.01f, -MaxPitch, MaxPitch);
+        var still = about ?? Target;
+        var away = still - Target;
+        var (right, up, forward) = (Vector3.Dot(away, Right), Vector3.Dot(away, Up), Vector3.Dot(away, Forward));
+        Yaw -= dxPixels * 0.01f * _side;
+        Pitch = MathF.IEEERemainder(Pitch + dyPixels * 0.01f, 2 * MathF.PI);
+        Target = still - Right * right - Up * up - Forward * forward;
     }
 
     public void Pan(float dxPixels, float dyPixels, float viewportHeightPixels)

@@ -160,6 +160,24 @@ public partial class ViewerControl
         }
     }
 
+    /// <summary>Long programs before this one take a few seconds: then the line below says what it waits for, until the part is there.</summary>
+    private async void TellPartIsCut(string? path)
+    {
+        await Task.Delay(400);
+        string text = T("The programs of the clampings before are being cut…");
+        string usual = T("Click a move or a cut surface to find its line.");
+        while (Waits())
+        {
+            if (SelectionStatus.Text == usual)
+                SelectionStatus.Text = text; // again too, once the program is read
+            await Task.Delay(100);
+        }
+        if (SelectionStatus.Text == text)
+            SelectionStatus.Text = usual;
+
+        bool Waits() => SamePath(path, _textPath) && (_parseCancel is not null || StockIsPending);
+    }
+
     /// <summary>The whole part is to be seen once the program is read again.</summary>
     private bool _fitPart;
 
