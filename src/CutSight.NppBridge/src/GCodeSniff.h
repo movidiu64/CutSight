@@ -34,7 +34,7 @@ inline bool LooksLikeGCode(std::string_view text) {
     while (start < text.size() && lines < 60) {
         size_t end = text.find('\n', start);
         if (end == std::string_view::npos) end = text.size();
-        std::string line(text.substr(start, end - start));
+        std::string line(text.substr(start, std::min<size_t>(end - start, 200))); // a search through a long line of blanks takes seconds
         if (!line.empty() && line.back() == '\r') line.pop_back();
         start = end + 1;
         if (line.find_first_not_of(" \t") == std::string::npos) continue;
