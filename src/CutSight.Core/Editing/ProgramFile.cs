@@ -61,4 +61,76 @@ public sealed record ProgramFile(string Text, Encoding Encoding, bool HasMark)
 
     /// <summary>The bytes of another text (the program after an edit), written as this file is.</summary>
     public byte[] Write(string text) => [.. HasMark ? Encoding.GetPreamble() : StrayMark, .. Encoding.GetBytes(text)];
+
+    /// <summary>
+    /// Writes a file whole or not at all: beside the one that is there, and then in its place. On a full disk, or with a network that goes away
+    /// half-way, the old file stays as it is. It keeps its rights, and a link stays a link. Where the folder takes no new file, it is written
+    /// where it is.
+    /// </summary>
+    /// <exception cref="IOException"/>
+    /// <exception cref="UnauthorizedAccessException"/>
+    public static void WriteWhole(string path, byte[] bytes) => WriteWhole(path, file => file.Write(bytes));
+
+    internal static void WriteWhole(string path, Action<Stream> write)
+    {
+        bool replaces = File.Exists(path);
+        path = (replaces ? File.ResolveLinkTarget(path, returnFinalTarget: true)?.FullName : null) ?? Path.GetFullPath(path);
+        if (replaces) // one that must not be written, or that another program holds, is not replaced either
+            new FileStream(path, FileMode.Open, FileAccess.Write, FileShare.Read).Dispose();
+        // With the name of the program in front: a message about it is understood.
+        string beside = Path.Combine(Path.GetDirectoryName(path)!, $"{string.Concat(Path.GetFileName(path).Take(40))}.{Path.GetRandomFileName()}.tmp");
+        FileStream file;
+        try
+        {
+            file = new FileStream(beside, FileMode.CreateNew, FileAccess.Write, FileShare.None);
+        }
+        catch (UnauthorizedAccessException)
+        {
+            using var there = new FileStream(path, FileMode.Create, FileAccess.Write, FileShare.Read);
+            write(there);
+            return;
+        }
+        try
+        {
+            using (file)
+            {
+                write(file);
+                file.Flush(flushToDisk: true);
+            }
+            if (replaces)
+                Replace(beside, path);
+            else
+                File.Move(beside, path);
+        }
+        catch when (!replaces || File.Exists(path))
+        {
+            File.Delete(beside);
+            throw;
+        }
+    }
+
+    private static void Replace(string beside, string path)
+    {
+        if (!OperatingSystem.IsWindows())
+        {
+            try
+            {
+                File.SetUnixFileMode(beside, File.GetUnixFileMode(path));
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                // A disk without rights of its own.
+            }
+            File.Move(beside, path, overwrite: true);
+            return;
+        }
+        try
+        {
+            File.Replace(beside, path, null, ignoreMetadataErrors: true); // with the rights of the old one
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            File.Move(beside, path, overwrite: true); // not every network drive can do that
+        }
+    }
 }

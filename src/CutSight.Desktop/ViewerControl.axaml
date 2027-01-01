@@ -1005,10 +1005,11 @@
                                                Margin="0,2,0,0" ToolTip.Tip="{Binding $self.Text}" />
                                     <TextBlock x:Name="NextCode" FontFamily="{StaticResource Mono}" FontSize="12" Background="{l:Ink #66000000}" Padding="7,3"
                                                Margin="0,5,0,0" TextTrimming="CharacterEllipsis" />
-                                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,7,0,0">
-                                        <Button x:Name="NextOther" Click="NextOther_Click" FontSize="12" Padding="10,3" Margin="0,0,6,0" />
+                                    <!-- One below the other where large texts leave no room for both in a row. -->
+                                    <WrapPanel HorizontalAlignment="Right" Margin="0,7,0,0" ItemSpacing="6" LineSpacing="5" ItemsAlignment="End">
+                                        <Button x:Name="NextOther" Click="NextOther_Click" FontSize="12" Padding="10,3" />
                                         <Button x:Name="NextButton" Classes="accent" Click="Next_Click" FontSize="12" Padding="12,3" />
-                                    </StackPanel>
+                                    </WrapPanel>
                                 </StackPanel>
                             </Border>
                         </Grid>

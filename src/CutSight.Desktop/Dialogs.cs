@@ -22,7 +22,7 @@ internal static class Dialogs
             return answers.Length - 1;
         var answer = new TaskCompletionSource<int>();
         var words = new ScrollViewer { MaxHeight = 320, Content = new SelectableTextBlock { Text = text, TextWrapping = TextWrapping.Wrap, FontSize = 13 } };
-        var buttons = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Spacing = 8, Margin = new Thickness(0, 14, 0, 0) };
+        var buttons = new WrapPanel { HorizontalAlignment = HorizontalAlignment.Right, ItemSpacing = 8, LineSpacing = 6, Margin = new Thickness(0, 14, 0, 0) };
         for (int i = answers.Length - 1; i >= 0; i--)
         {
             int chosen = i;
@@ -32,14 +32,20 @@ internal static class Dialogs
         }
         var good = buttons.Children[^1];
         good.Classes.Add("accent");
+        var title = new TextBlock { Text = "CutSight", FontWeight = FontWeight.SemiBold, Margin = new Thickness(0, 0, 0, 8) };
+        DockPanel.SetDock(title, Dock.Top);
+        DockPanel.SetDock(buttons, Dock.Bottom); // seen in a low window too, where the words scroll
         var card = new Border
         {
             Background = PageParts.Brush("#20252E"), BorderBrush = PageParts.Brush("#3DFFFFFF"), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(9),
-            Padding = new Thickness(18, 14), Margin = new Thickness(16), MaxWidth = 460, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center,
-            Child = new StackPanel { Children = { new TextBlock { Text = "CutSight", FontWeight = FontWeight.SemiBold, Margin = new Thickness(0, 0, 0, 8) }, words, buttons } },
+            Padding = new Thickness(18, 14), Margin = new Thickness(16), MaxWidth = 460,
+            Child = new DockPanel { Children = { title, buttons, words } },
         };
         // Dark over all the rest, which takes no click meanwhile.
-        var cover = new Border { Background = PageParts.Brush("#99000000"), Child = card };
+        var cover = new Border { Background = PageParts.Brush("#99000000") };
+        var sized = new LayoutTransformControl { Child = card, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
+        sized[!LayoutTransformControl.LayoutTransformProperty] = new Avalonia.Markup.Xaml.MarkupExtensions.DynamicResourceExtension("InterfaceScale"); // the size of the texts in the settings
+        cover.Child = sized;
         KeyboardNavigation.SetTabNavigation(cover, KeyboardNavigationMode.Cycle);
         cover.KeyDown += (_, e) =>
         {

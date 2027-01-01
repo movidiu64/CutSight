@@ -78,7 +78,10 @@ internal sealed partial class ProgramText
     public void Save(CodeTab tab, string path)
     {
         bool other = path != tab.Path;
+        var (name, hadFile) = (tab.Path ?? tab.Name, tab.Path is not null);
         tab.Save(path);
+        if (other)
+            Renamed?.Invoke(name, path, hadFile);
         ShowHeads();
         if (tab == Tab && other)
             Tell(); // what belongs to the file, its tools and what CAM wrote beside it, is that of the new one
@@ -140,6 +143,9 @@ internal sealed partial class ProgramText
         if (Tab is not null)
             Tab.Place = (Editor.CaretOffset, Editor.SelectionStart, Editor.SelectionLength, area.TextView.ScrollOffset);
         bool other = tab != Tab;
+        if (other)
+            SetInside(null); // lines of the program before
+        _toolLine = null;
         _typed.Stop();
         _quiet = true;
         Tab = tab;
@@ -180,6 +186,8 @@ internal sealed partial class ProgramText
         if (at < 0)
             return;
         _tabs.RemoveAt(at);
+        if (tab.Path is null)
+            Renamed?.Invoke(tab.Name, null, false);
         if (tab != Tab)
         {
             ShowHeads();
@@ -206,8 +214,11 @@ internal sealed partial class ProgramText
     public void Retake(CodeTab tab, ProgramFile file)
     {
         var (line, scrolled) = (Editor.TextArea.Caret.Line, Editor.TextArea.TextView.ScrollOffset);
+        var inside = tab == Tab ? InsideLines() : null;
         _quiet = true;
         tab.Take(file);
+        if (inside is not null)
+            SetInside(inside);
         if (tab == Tab) // the eyes and the caret stay at their line
         {
             Editor.TextArea.ClearSelection();

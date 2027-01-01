@@ -5,10 +5,11 @@ using CutSight.Core.GCode;
 
 namespace CutSight.Desktop;
 
-/// <summary>What lies behind the text: lines with a problem, what was searched, and the word that is chosen wherever it stands again.</summary>
+/// <summary>What lies behind the text: lines with a problem, the line of the tool, what was searched, and the word that is chosen wherever it stands again.</summary>
 internal sealed class CodeMarks(ProgramText text) : IBackgroundRenderer
 {
     private static readonly IBrush Error = PageParts.Brush("#2EFF5A5A"), Warning = PageParts.Brush("#1FFFC857"), Same = PageParts.Brush("#337BD88F");
+    private static readonly IBrush Tool = PageParts.Brush("#3D4FC3F7");
     private static readonly Pen SameEdge = new(PageParts.Brush("#667BD88F")), ErrorLine = new(PageParts.Brush("#FF6B63"), 1.1), WarningLine = new(PageParts.Brush("#E0A92E"), 1.1);
     public static readonly IBrush Hit = PageParts.Brush("#66E6B800"), HitNow = PageParts.Brush("#B3FF9D2E");
 
@@ -21,6 +22,8 @@ internal sealed class CodeMarks(ProgramText text) : IBackgroundRenderer
         foreach (var visual in view.VisualLines)
         {
             var line = visual.FirstDocumentLine;
+            if (text.ToolLine >= line.LineNumber && text.ToolLine <= visual.LastDocumentLine.LineNumber)
+                context.FillRectangle(Tool, new Rect(0, visual.VisualTop - view.VerticalOffset, view.Bounds.Width, visual.Height));
             if (!tab.Problems.TryGetValue(line, out var problems) || line.IsDeleted)
                 continue;
             bool error = problems[0].Severity == DiagnosticSeverity.Error;

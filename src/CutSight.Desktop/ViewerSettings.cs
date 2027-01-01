@@ -229,10 +229,7 @@ internal sealed class ViewerSettings
         try
         {
             if (File.Exists(FilePath))
-            {
-                var settings = JsonSerializer.Deserialize<ViewerSettings>(File.ReadAllText(FilePath), Json) ?? new ViewerSettings();
-                return settings.Known();
-            }
+                return Read(File.ReadAllText(FilePath));
         }
         catch (JsonException)
         {
@@ -242,6 +239,91 @@ internal sealed class ViewerSettings
         {
         }
         return new ViewerSettings().Known();
+    }
+
+    /// <summary>
+    /// The settings in the text of the file. A value that this version does not know, such as one of a newer version, is left out, and the
+    /// others count. It stays in the file until another one is chosen here.
+    /// </summary>
+    /// <exception cref="JsonException">It is no such file at all.</exception>
+    internal static ViewerSettings Read(string text)
+    {
+        try
+        {
+            return (JsonSerializer.Deserialize<ViewerSettings>(text, Json) ?? new ViewerSettings()).Known();
+        }
+        catch (JsonException) when (Parsed(text) is not null)
+        {
+        }
+        var all = Parsed(text)!;
+        foreach (var (name, value) in all.ToList())
+        {
+            if (IsReadable(name, value))
+                continue;
+            Log.Write($"The setting {name} has a value that this version does not know");
+            if (ByKey(name) && value is JsonObject entries)
+            {
+                foreach (var (key, entry) in entries.ToList())
+                {
+                    if (!IsReadable(name, new JsonObject { [key] = entry?.DeepClone() }))
+                        entries.Remove(key);
+                }
+            }
+            else
+            {
+                all.Remove(name);
+            }
+        }
+        return (all.Deserialize<ViewerSettings>(Json) ?? new ViewerSettings()).Known();
+    }
+
+    private static bool IsReadable(string name, JsonNode? value)
+    {
+        try
+        {
+            new JsonObject { [name] = value?.DeepClone() }.Deserialize<ViewerSettings>(Json);
+            return true;
+        }
+        catch (JsonException)
+        {
+            return false;
+        }
+    }
+
+    /// <summary>
+    /// What is kept for a program is kept under another name now: it was saved for the first time, or as another file.
+    /// </summary>
+    /// <param name="from">As the program was known, and <paramref name="to"/> as it is known now: null when nobody has it any more.</param>
+    /// <param name="keep">It is still there under the first name too.</param>
+    /// <returns>Whether something was changed.</returns>
+    public bool Rename(string from, string? to, bool keep)
+    {
+        (from, to) = (ControlChoice.Key(from), to is null ? null : ControlChoice.Key(to));
+        bool whole = WholeBlankFiles?.Contains(from) == true, wasWhole = to is not null && WholeBlankFiles?.Contains(to) == true;
+        if (whole && !keep)
+            WholeBlankFiles!.Remove(from);
+        if (to is not null && whole != wasWhole)
+        {
+            if (whole)
+                WholeBlankFiles!.Add(to);
+            else
+                WholeBlankFiles!.Remove(to);
+        }
+        return (whole && !keep) | (to is not null && whole != wasWhole) | Rename(ControlByFile, from, to, keep) | Rename(StockByFile, from, to, keep)
+            | Rename(PartLineByFile, from, to, keep) | Rename(ModelByFile, from, to, keep) | Rename(FixtureByFile, from, to, keep);
+    }
+
+    /// <summary>The same for one list, with the keys as they are in it. What was there under the new name belonged to a program that is replaced.</summary>
+    public static bool Rename<T>(Dictionary<string, T>? files, string from, string? to, bool keep, Func<T, T>? copy = null) where T : class
+    {
+        if (files is null || from == to)
+            return false;
+        bool found = files.TryGetValue(from, out var value);
+        bool changed = (to is not null && files.Remove(to)) | (found && !keep && files.Remove(from));
+        if (!found || to is null)
+            return changed;
+        files[to] = copy is null ? value! : copy(value!);
+        return true;
     }
 
     /// <summary>The settings as this window read or wrote them last.</summary>
@@ -280,11 +362,13 @@ internal sealed class ViewerSettings
         }
     }
 
-    private static JsonObject? InFile()
+    private static JsonObject? InFile() => File.Exists(FilePath) ? Parsed(File.ReadAllText(FilePath)) : null;
+
+    private static JsonObject? Parsed(string text)
     {
         try
         {
-            return File.Exists(FilePath) ? JsonNode.Parse(File.ReadAllText(FilePath)) as JsonObject : null;
+            return JsonNode.Parse(text) as JsonObject;
         }
         catch (JsonException)
         {
