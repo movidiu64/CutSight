@@ -65,7 +65,8 @@ public sealed record ProgramFile(string Text, Encoding Encoding, bool HasMark)
         path = (replaces ? File.ResolveLinkTarget(path, returnFinalTarget: true)?.FullName : null) ?? Path.GetFullPath(path);
         if (replaces) // one that must not be written, or that another program holds, is not replaced either
             new FileStream(path, FileMode.Open, FileAccess.Write, FileShare.Read).Dispose();
-        string beside = Path.Combine(Path.GetDirectoryName(path)!, Path.GetRandomFileName());
+        // With the name of the program in front: a message about it is understood.
+        string beside = Path.Combine(Path.GetDirectoryName(path)!, $"{string.Concat(Path.GetFileName(path).Take(40))}.{Path.GetRandomFileName()}.tmp");
         FileStream file;
         try
         {

@@ -68,6 +68,7 @@ public sealed class PlayingTests : IDisposable
     public async Task What_is_typed_while_the_program_plays_stays_together()
     {
         var (window, view, text) = await Play();
+        Press(window, Key.Right); // from here on the caret is that of the keys
         text.Editor.CaretOffset = text.Editor.Document.GetLineByNumber(500).EndOffset;
         foreach (char c in "(CHECK THIS LINE)")
         {
