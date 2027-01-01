@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text;
+using System.Text.RegularExpressions;
 using CutSight.Core.GCode;
 using CutSight.Core.Toolpaths;
 
@@ -14,7 +15,7 @@ public sealed record EditNote(int Line, LocalText Text);
 /// shown first and applied only when the user says so. Lines are added or taken away only for the settings of the
 /// program (<see cref="SettingsComments"/>).
 /// </summary>
-public sealed class ProgramEdit
+public sealed partial class ProgramEdit
 {
     private static readonly char[] LineEnds = ['\r', '\n'];
 
@@ -129,6 +130,113 @@ public sealed class ProgramEdit
         string text = (value == 0 ? 0 : value).ToString("0." + new string('#', decimals), CultureInfo.InvariantCulture);
         return text.Contains('.') ? text : text + ".";
     }
+
+    /// <summary>
+    /// Where the "/" stands from which on the skip switch leaves a block out, or -1. On Fanuc and Haas it may stand anywhere; one in
+    /// [ ] or in a formula is a division. Other controls have it only at the head of a block.
+    /// </summary>
+    /// <param name="code">The line without its comments (<see cref="Code"/>).</param>
+    internal static int SkipAt(string code, bool onlyAtHead)
+    {
+        if (onlyAtHead)
+            return SkipHead().Match(code) is { Success: true } head ? head.Length - 1 : -1;
+        int depth = 0;
+        for (int i = 0; i < code.Length; i++)
+        {
+            switch (code[i])
+            {
+                case '[': depth++; break;
+                case ']': depth--; break;
+                case '=': return -1;
+                case '/' when depth <= 0: return i;
+            }
+        }
+        return -1;
+    }
+
+    private static bool SkipsOnlyAtHead(Dialect dialect, bool klartext) => klartext || dialect.HeidenhainCycles || dialect.PhilipsCycles || dialect.LinuxCnc;
+
+    /// <summary>Which lines the skip switch leaves out, whole or from some place on; null when there are none.</summary>
+    internal static bool[]? Optional(string[] lines, Dialect dialect, bool klartext)
+    {
+        bool onlyAtHead = SkipsOnlyAtHead(dialect, klartext), goesOn = false;
+        var optional = new bool[lines.Length];
+        for (int i = 0; i < lines.Length; i++)
+        {
+            optional[i] = goesOn || (lines[i].Contains('/') && SkipAt(Code(lines[i], klartext), onlyAtHead) >= 0);
+            goesOn = klartext && optional[i] && lines[i].TrimEnd().EndsWith('~');
+        }
+        return optional.Contains(true) ? optional : null;
+    }
+
+    /// <summary>The program as the machine runs it with the skip switch on.</summary>
+    private static string[] WithSwitchOn(string[] lines, bool[] optional, Dialect dialect, bool klartext) =>
+        [.. lines.Select((line, i) => !optional[i] ? line : klartext ? "" : line[..SkipAt(Code(line, false), SkipsOnlyAtHead(dialect, false))])];
+
+    /// <summary>
+    /// The proof once more for a machine with the skip switch on, which leaves out the blocks with a "/": both ways of the program
+    /// have to stay right, for the operator chooses between them.
+    /// </summary>
+    /// <param name="check">What is wrong between the path before and the path after, or null.</param>
+    internal static LocalText? CheckSkipped(string[] before, string[] after, Toolpath path, InterpreterOptions? options, InterpreterOptions? optionsAfter, Func<Toolpath, Toolpath, LocalText?> check)
+    {
+        bool klartext = IsKlartext(before);
+        if (Optional(before, path.Dialect, klartext) is not { } optional)
+            return null;
+        var (a, b) = (Read(WithSwitchOn(before, optional, path.Dialect, klartext), options), Read(WithSwitchOn(after, optional, path.Dialect, klartext), optionsAfter));
+        return a.ProgrammedMoves.Count + b.ProgrammedMoves.Count > 0 && check(a, b) is { } wrong
+            ? $"With the skip switch on, when the blocks with \"/\" are left out: {wrong}" : null;
+    }
+
+    /// <summary>The lines between G10 L50 / L52 and G11: there N is the number of a parameter and R its value (Fanuc B-64604EN/01, 18.2).</summary>
+    internal static bool[] ParameterLines(IReadOnlyList<string> code)
+    {
+        var lines = new bool[code.Count];
+        bool inside = false;
+        for (int i = 0; i < code.Count; i++)
+        {
+            if (ParametersEnd().IsMatch(code[i]))
+                inside = false;
+            lines[i] = inside;
+            if (ParametersBegin().IsMatch(code[i]))
+                inside = true;
+        }
+        return lines;
+    }
+
+    /// <summary>The lines that call a program or a part of one that is not there.</summary>
+    internal static IEnumerable<int> MissingCalls(Toolpath path) =>
+        path.Diagnostics.Where(d => d.Severity == DiagnosticSeverity.Error
+            && (d.Message.Contains("the call is skipped") || d.Message.Contains("the call is left out") || d.Message.Contains("there is neither N")))
+            .Select(d => d.Line).Distinct().Order();
+
+    /// <summary>
+    /// An edit that moves places does not reach into a program that is not there, which is said at each call. Where such a call is handed
+    /// places (G65 X50. Y30.), nobody knows what it makes of them, and nothing is changed.
+    /// </summary>
+    internal static LocalText? MissingCall(Toolpath path, string[] lines, List<EditNote> notes)
+    {
+        bool klartext = IsKlartext(lines);
+        foreach (int line in MissingCalls(path).Where(l => l < lines.Length))
+        {
+            if (!klartext && PlacesForMacro().IsMatch(Code(lines[line], false)))
+                return $"Line {line + 1} hands places to a program that is not found, so they cannot be changed with the rest: nothing is changed. Put that program beside this one first.";
+            notes.Add(new EditNote(line, "The program that it calls is not found: what stands in there stays as it is. Check it."));
+        }
+        return null;
+    }
+
+    [GeneratedRegex(@"(?<![A-Z\d])G\s*6[56](?![\d.]).*(?<![A-Z])[XYZ]\s*[-+\d.#\[]", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex PlacesForMacro();
+
+    [GeneratedRegex(@"^\s*(?:N?\s*\d+\s*)?/", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex SkipHead();
+
+    [GeneratedRegex(@"(?<![A-Z\d])G\s*0*10(?![\d.]).*(?<![A-Z])L\s*0*5[02](?![\d.])", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex ParametersBegin();
+
+    [GeneratedRegex(@"(?<![A-Z\d])G\s*0*11(?![\d.])|^\s*(?:%|:|O\s*\d)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex ParametersEnd();
 
     internal static Toolpath Read(string[] lines, InterpreterOptions? options) => Interpreter.Run(string.Join('\n', lines), options);
 }

@@ -16,7 +16,7 @@ public static class UnitForm
     private const string Value = @"(?<value>[-+]?(?:\d+\.?\d*|\.\d+))";
 
     /// <summary>A number of an inch program has 4 decimals: each is off by up to 0.0013 mm. Distances add up.</summary>
-    private const double Tolerance = 0.005;
+    private const double Tolerance = 0.005, Rounding = 0.0013;
 
     private static readonly Regex Code = new(@"(?<![A-Z])G\s*(?<number>\d+(?:\.\d+)?)", Options);
     private static readonly Regex UnitWord = new(@"(?<![A-Z])G\s*0*2(?<unit>[01])(?![\d.])", Options);
@@ -24,8 +24,8 @@ public static class UnitForm
     private static readonly Regex Variable = new(@"[#\[]", Options);
     private static readonly Regex OrientSpindle = new(@"(?<![A-Z])M\s*19(?!\d)", Options);
     private static readonly Regex Comment = new(@"\((?<text>[^()]*)\)|;(?<text>.*)$", Options);
-    private static readonly Regex SettingLength = new(@"(?:(?<![A-Z])(?:X|Y|Z|D|R|CR|FL|SO|SH|L|J|W|T|C)\s*=?|(?<=D\s*[\d.]+\s*)/)\s*" + Value, Options);
-    private static readonly Regex ToolSetting = new(@"^\s*CUTSIGHT[\s:]+(?:STOCK|VISE|CLAMP|CHUCK|ROTARY|T\d+|G5\d(?:\.1\s*P\d+)?)\b", Options);
+    private static readonly Regex SettingLength = new(@"(?:(?<![A-Z])(?:X|Y|Z|D|R|CR|FL|SO|SH|L|J|W|T|C)\s*=?|(?<=D\s*[\d.,]+\s*)/)\s*" + SettingsPlaces.Value, Options);
+    private static readonly Regex ToolSetting = new(@"^\s*CUTSIGHT[\s:]+(?:STOCK|VISE|CLAMP|CHUCK|ROTARY|AXES|T\s*\d+|G\s*(?:54\.1|154|5[4-9])\s*(?:P\s*\d+)?)\b", Options);
 
     public static ProgramEdit ToInch(string program, InterpreterOptions? options = null) => Run(program, true, options);
 
@@ -54,13 +54,19 @@ public static class UnitForm
         if (units[0] == toInch)
             return ProgramEdit.Refuse(program, toInch ? "The program is in inches already (G20)." : "The program is in millimetres already (G21).");
 
+        string[] codes = [.. before.Select(l => ProgramEdit.Code(l, false))];
+        int parameter = Array.IndexOf(ProgramEdit.ParameterLines(codes), true);
+        if (parameter >= 0)
+            return ProgramEdit.Refuse(program, $"Line {parameter + 1} writes a parameter of the control (G10 L50 or L52), and nothing says if it is a length: the program is not changed.");
+
         double factor = toInch ? 1 / 25.4 : 25.4;
         int decimals = toInch ? 4 : 3;
         string[] after = [.. before];
-        bool cycle = false, inverseTime = false;
+        bool cycle = false, tapping = false, inverseTime = false;
+        var cycles = new HashSet<int>(); // the lines that drill
         for (int i = 0; i < before.Length; i++)
         {
-            string code = ProgramEdit.Code(before[i], false);
+            string code = codes[i];
             after[i] = Comments(before[i]);
             if (Variable.IsMatch(code))
                 return ProgramEdit.Refuse(program, $"Line {i + 1} has a variable or a formula, and nothing says if it is a length: the program is not changed.");
@@ -71,8 +77,12 @@ public static class UnitForm
             {
                 if (n is "0" or "1" or "2" or "3" or "80") cycle = false;
                 if (n is "73" or "74" or "76" || (n.Length == 2 && n[0] == '8' && n[1] is >= '1' and <= '9')) cycle = true;
+                if (n is "0" or "1" or "2" or "3" or "73" or "76" || (n.Length == 2 && n[0] == '8')) tapping = false;
+                if (n is "74" or "84") tapping = true;
                 if (n is "93" or "94" or "95") inverseTime = n == "93";
             }
+            if (cycle)
+                cycles.Add(i);
             foreach (var m in Word.Matches(code).Reverse())
             {
                 char letter = char.ToUpperInvariant(m.Groups["letter"].Value[0]);
@@ -83,6 +93,11 @@ public static class UnitForm
                     'F' when !inverseTime => Feed(part.Value),
                     'X' or 'U' when g.Contains("4") => null, // a dwell
                     'R' when g.Contains("68") || OrientSpindle.IsMatch(code) => null, // an angle
+                    'P' or 'Q' when g.Contains("64") && dialect.LinuxCnc => Length(part.Value, false), // how far from the path
+                    'E' when g.Contains("187") => Length(part.Value, false), // the same on Haas
+                    'R' when g.Contains("5.1") => null, // the level of smoothness
+                    'J' when dialect.HaasRules != false && tapping => null, // how many times faster it goes back
+                    'D' when dialect.LinuxCnc && g.Overlaps(["41.1", "42.1"]) => Length(part.Value, false),
                     'Q' when !cycle && !g.Overlaps(["12", "13", "150"]) => null,
                     // The number of holes; a depth has a point.
                     'K' when cycle && !part.Value.Contains('.') => null,
@@ -95,7 +110,7 @@ public static class UnitForm
             }
         }
         var changed = ProgramEdit.Read(after, options);
-        if (Check(path, changed) is { } wrong)
+        if ((Check(path, changed, cycles) ?? ProgramEdit.CheckSkipped(before, after, path, options, options, (a, b) => Check(a, b, cycles))) is { } wrong)
             return ProgramEdit.Refuse(program, wrong);
         var notes = new List<EditNote>();
         foreach (var (number, tool) in path.Tools)
@@ -123,7 +138,7 @@ public static class UnitForm
 
         string Length(string text, bool increments)
         {
-            double value = double.Parse(text, NumberStyles.Float, CultureInfo.InvariantCulture);
+            double value = SettingsPlaces.Number(text);
             if (value == 0)
                 return text;
             if (increments && !text.Contains('.'))
@@ -139,19 +154,31 @@ public static class UnitForm
         }
     }
 
-    private static LocalText? Check(Toolpath before, Toolpath after)
+    /// <param name="cycles">The lines of drilling cycles. The pecks of a hole are steps, so their roundings add up; the bottom of the hole does not.</param>
+    private static LocalText? Check(Toolpath before, Toolpath after, HashSet<int> cycles)
     {
         LocalText advice = "The program is not changed.";
         if (before.ProgrammedMoves.Count == 0)
             return "There are no moves in this program.";
         if (before.ProgrammedMoves.Count != after.ProgrammedMoves.Count)
             return $"The changed program would not run the same number of moves. {advice}";
+        int pecks = 0;
+        double bottom = double.MaxValue, bottomAfter = double.MaxValue; // of the hole
         for (int i = 0; i < before.ProgrammedMoves.Count; i++)
         {
             var (a, b) = (before.ProgrammedMoves[i], after.ProgrammedMoves[i]);
+            if (i == 0 || before.ProgrammedMoves[i - 1].Line != a.Line || Math.Abs(a.End.X - a.Start.X) + Math.Abs(a.End.Y - a.Start.Y) > 0)
+                (pecks, bottom, bottomAfter) = (0, double.MaxValue, double.MaxValue);
+            double deep = Tolerance;
+            if (cycles.Contains(a.Line))
+            {
+                deep += pecks++ * Rounding;
+                (bottom, bottomAfter) = (Math.Min(bottom, a.End.Z), Math.Min(bottomAfter, b.End.Z));
+            }
+            bool last = i == before.ProgrammedMoves.Count - 1 || before.ProgrammedMoves[i + 1].Line != a.Line;
             bool same = a.Line == b.Line && a.Kind == b.Kind && a.Plane == b.Plane && a.Tool == b.Tool && a.Compensation == b.Compensation
                 && Math.Abs(a.Feed - b.Feed) <= 0.002 * Math.Max(1, a.Feed)
-                && PathCheck.Near(a.Start, b.Start, Tolerance) && PathCheck.Near(a.End, b.End, Tolerance)
+                && Near(a.Start, b.Start, deep) && Near(a.End, b.End, deep) && (!last || Math.Abs(bottom - bottomAfter) <= Tolerance)
                 && (!a.IsArc || PathCheck.Near(ArcMath.PointAt(a, 0.5), ArcMath.PointAt(b, 0.5), 4 * Tolerance));
             if (!same)
                 return $"Line {a.Line + 1} would not run the same move in the other units (more than {Tolerance.ToString(CultureInfo.InvariantCulture)} mm off, or another feed). {advice}";
@@ -159,5 +186,7 @@ public static class UnitForm
         if (after.Diagnostics.Count(d => d.Severity == DiagnosticSeverity.Error) > before.Diagnostics.Count(d => d.Severity == DiagnosticSeverity.Error))
             return $"The changed program would have new errors. {advice}";
         return null;
+
+        static bool Near(Vec3 a, Vec3 b, double deep) => PathCheck.Near(a with { Z = 0 }, b with { Z = 0 }, Tolerance) && Math.Abs(a.Z - b.Z) <= deep;
     }
 }

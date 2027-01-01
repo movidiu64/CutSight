@@ -33,6 +33,8 @@ public static class PathTransform
 
     private static readonly Regex BlankLine = new(@"BLK\s+FORM\s+0\.(?<corner>[12])", Options);
     private static readonly Regex StockComment = new(@"(?<=CUTSIGHT[\s:]+(?:STOCK|CLAMP)\b)[^();]*", Options);
+    private static readonly Regex RoundPiece = new(@"(?<![A-Z])D\s*=?\s*[\d.,]", Options);
+    private static readonly Regex RotaryComment = new(@"CUTSIGHT[\s:]+(?:ROTARY|AXES)\b", Options);
     private static readonly Regex ViseComment = new(@"CUTSIGHT[\s:]+VISE\b", Options);
     private static readonly Regex ChuckComment = new(@"CUTSIGHT[\s:]+CHUCK\b", Options);
 
@@ -85,12 +87,14 @@ public static class PathTransform
         if (path.IsTurning)
             return ProgramEdit.Refuse(program, ProgramEdit.NotForLathes);
         var writer = new Writer([.. before], map, degrees, path, klartext);
-        LocalText? refusal = klartext ? writer.Klartext() : writer.Iso();
+        LocalText? refusal = ProgramEdit.MissingCall(path, before, writer.Notes) ?? (klartext ? writer.Klartext() : writer.Iso());
         if (refusal is not null)
             return ProgramEdit.Refuse(program, refusal);
         writer.Blank();
         var changed = ProgramEdit.Read(writer.Lines, options with { InitialPosition = map.Of(start) });
-        return Check(path, changed, map) is { } wrong ? ProgramEdit.Refuse(program, wrong)
+        var wrong = Check(path, changed, map)
+            ?? ProgramEdit.CheckSkipped(before, writer.Lines, path, options with { InitialPosition = start }, options with { InitialPosition = map.Of(start) }, (a, b) => Check(a, b, map));
+        return wrong is not null ? ProgramEdit.Refuse(program, wrong)
             : ProgramEdit.Between(program, before, writer.Lines, writer.Notes);
     }
 
@@ -136,6 +140,8 @@ public static class PathTransform
     {
         private readonly Dialect _dialect = path.Dialect;
         private double? _x, _y; // the last place written, for a turn: it needs both
+        private readonly bool[]? _optional = ProgramEdit.Optional(lines, path.Dialect, klartext);
+        private bool _unsure; // a place was given by a block that the skip switch may leave out
 
         public string[] Lines { get; } = lines;
 
@@ -145,8 +151,11 @@ public static class PathTransform
         {
             bool absolute = true, arc = false, cycle = false;
             char plane = 'Z';
+            bool[] parameters = ProgramEdit.ParameterLines([.. Lines.Select(l => ProgramEdit.Code(l, false))]);
             for (int i = 0; i < Lines.Length; i++)
             {
+                if (parameters[i])
+                    continue;
                 string code = ProgramEdit.Code(Lines[i], false);
                 var g = Code.Matches(code).Select(m => m.Groups["number"].Value.TrimStart('0') is { Length: > 0 } n ? n : "0").ToHashSet();
                 foreach (string n in g)
@@ -259,8 +268,11 @@ public static class PathTransform
             double? toX = x is null ? (absolute ? _x : 0) : Number(x.Groups["value"].Value);
             double? toY = y is null ? (absolute ? _y : 0) : Number(y.Groups["value"].Value);
             if (toX is not double px || toY is not double py)
-                return $"Line {i + 1} goes to a place in {(toX is null ? "Y" : "X")} while the other axis is not known yet: the program is not turned.";
+                return _unsure ? $"Line {i + 1} goes to a place in {(toX is null ? "Y" : "X")}, and where the other axis stands hangs on a block before it that the skip switch (/) may leave out: the program is not turned."
+                    : $"Line {i + 1} goes to a place in {(toX is null ? "Y" : "X")} while the other axis is not known yet: the program is not turned.";
             (_x, _y) = absolute ? (px, py) : (_x + px, _y + py);
+            if (_optional?[i] == true)
+                (_x, _y, _unsure) = (x is null ? _x : null, y is null ? _y : null, true);
             string step = ReferenceEquals(words, KlartextStep) ? "I" : "";
             Pair(i, code, x, y, map.Of(px, py), step + "X", step + "Y", both: absolute);
             return null;
@@ -370,11 +382,11 @@ public static class PathTransform
                 else if (Lines[i].Contains("CUTSIGHT", StringComparison.OrdinalIgnoreCase) && StockComment.Match(Lines[i]) is { Success: true } stock)
                 {
                     string only = new string(' ', stock.Index) + stock.Value;
-                    var x = Place.Matches(only).Where(m => char.ToUpperInvariant(m.Groups["letter"].Value[0]) == 'X').ToList();
-                    var y = Place.Matches(only).Where(m => char.ToUpperInvariant(m.Groups["letter"].Value[0]) == 'Y').ToList();
+                    var x = SettingsPlaces.Place.Matches(only).Where(m => char.ToUpperInvariant(m.Groups["letter"].Value[0]) == 'X').ToList();
+                    var y = SettingsPlaces.Place.Matches(only).Where(m => char.ToUpperInvariant(m.Groups["letter"].Value[0]) == 'Y').ToList();
                     if (x.Count == 2 && y.Count == 2)
                         Box((i, x[0]), (i, y[0]), (i, x[1]), (i, y[1]));
-                    else if (x.Count > 0 || y.Count > 0)
+                    else if (x.Count > 0 || y.Count > 0 || (map.Size != 1 && RoundPiece.IsMatch(only)))
                         Notes.Add(new EditNote(i, "The stock of this comment stays as it is: check it."));
                 }
                 else if (ProgramEdit.NamesTemplate(Lines[i]))
@@ -388,6 +400,14 @@ public static class PathTransform
                 else if (ChuckComment.IsMatch(Lines[i]))
                 {
                     Notes.Add(new EditNote(i, "The chuck of this comment stays as it is: check it."));
+                }
+                else if (RotaryComment.IsMatch(Lines[i]))
+                {
+                    Notes.Add(new EditNote(i, "The rotary axes of this comment stay as they are: check them."));
+                }
+                else if (klartext && OriginShift.OtherBlank.Match(code) is { Success: true } other && (map.Size != 1 || other.Groups["kind"].Value.Equals("FILE", StringComparison.OrdinalIgnoreCase)))
+                {
+                    Notes.Add(new EditNote(i, "The blank stays as it is: check it."));
                 }
                 else if (klartext ? BlankLine.IsMatch(code) : _dialect.HeidenhainCycles && Regex.IsMatch(code, @"(?<![A-Z])G\s*3[01](?!\d)", Options))
                 {
@@ -415,13 +435,13 @@ public static class PathTransform
         {
             var words = new[] { x0, y0, x1, y1 };
             // In a comment and in a blank a number without a point is a size, on every control.
-            double[] v = [.. words.Select(w => double.Parse(w.Word.Groups["value"].Value, NumberStyles.Float, CultureInfo.InvariantCulture))];
+            double[] v = [.. words.Select(w => SettingsPlaces.Number(w.Word.Groups["value"].Value))];
             var corners = new[] { map.Of(v[0], v[1]), map.Of(v[2], v[1]), map.Of(v[0], v[3]), map.Of(v[2], v[3]) };
             double[] to = [corners.Min(c => c.X), corners.Min(c => c.Y), corners.Max(c => c.X), corners.Max(c => c.Y)];
             foreach (var (word, value) in words.Zip(to).OrderByDescending(p => p.First.Word.Index))
             {
                 var part = word.Word.Groups["value"];
-                Lines[word.Line] = Lines[word.Line][..part.Index] + Write(value, part.Value, inComment: true) + Lines[word.Line][(part.Index + part.Length)..];
+                Lines[word.Line] = Lines[word.Line][..part.Index] + Write(value, part.Value.Replace(',', '.'), inComment: true) + Lines[word.Line][(part.Index + part.Length)..];
             }
             if (degrees != 0 && degrees % 90 != 0)
                 Notes.Add(new EditNote(x1.Line, "The blank is now the box round the turned one."));

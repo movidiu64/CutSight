@@ -28,9 +28,8 @@ public static class OriginShift
     private static readonly Regex KlartextPlaces = new(@"^\s*/?\s*\d*\s*/?\s*(?:L|C|CC|CR|CT|APPR|DEP|BLK\s+FORM|PATTERN\s+DEF)(?![A-Z])", Options);
     private static readonly Regex KlartextCycle = new(@"^\s*\d*\s*(?:CYCL\s+DEF\s+(?<number>\d+)|PLANE(?<plane>))", Options);
 
-    private static readonly Regex StockComment = new(@"(?<=CUTSIGHT[\s:]+(?:STOCK|CLAMP|CHUCK|ROTARY)\b)[^();]*", Options);
-    private static readonly Regex ViseComment = new(@"(?<=CUTSIGHT[\s:]+VISE\s+(?<along>[XY])\s)[^();]*", Options);
-    private static readonly Regex ViseWord = new(@"(?<![A-Z])(?<letter>[ZC])\s*" + Value, Options);
+    /// <summary>A blank of Klartext that is no block: it always stands round the zero, or is described elsewhere.</summary>
+    internal static readonly Regex OtherBlank = new(@"(?<![A-Z])BLK\s+FORM\s+(?<kind>CYLINDER|ROTATION|FILE)(?![A-Z])", Options);
 
     /// <param name="shift">What is added to X, Y and Z, in the program's units.</param>
     public static ProgramEdit Run(string program, Vec3 shift, InterpreterOptions? options = null)
@@ -47,9 +46,10 @@ public static class OriginShift
         string[] after = [.. before];
         var edited = new Dictionary<int, HashSet<char>>();
         var notes = new List<EditNote>();
-        LocalText? refusal = klartext ? Klartext() : Iso();
+        LocalText? refusal = ProgramEdit.MissingCall(path, before, notes) ?? (klartext ? Klartext() : Iso());
         if (refusal is not null)
             return ProgramEdit.Refuse(program, refusal);
+        bool hasRotary = SettingsPlaces.HasRotary(before);
         for (int i = 0; i < after.Length; i++)
         {
             if (after[i].Contains("CUTSIGHT", StringComparison.OrdinalIgnoreCase))
@@ -62,16 +62,19 @@ public static class OriginShift
                     after[i] = SettingsComments.WithPart(after[i], path.InchUnits, path.InchUnits, p => p with { Shift = p.Shift - shift * (path.InchUnits ? 25.4 : 1) });
                     continue;
                 }
-                after[i] = StockComment.Replace(after[i], m => KlartextWord.Replace(m.Value, w => Shifted(w, shift, path.Dialect)));
-                // C is the middle of the jaws along the side of the stock.
-                after[i] = ViseComment.Replace(after[i], m => ViseWord.Replace(m.Value, w => Shifted(w,
-                    w.Groups["letter"].Value is "Z" or "z" ? shift.Z : m.Groups["along"].Value is "X" or "x" ? shift.Y : shift.X, path.Dialect)));
+                after[i] = SettingsPlaces.Shifted(after[i], shift, hasRotary);
+            }
+            else if (klartext && OtherBlank.IsMatch(ProgramEdit.Code(after[i], true)))
+            {
+                notes.Add(new EditNote(i, "The blank stays as it is: check it."));
             }
         }
 
         double unit = path.InchUnits ? 25.4 : 1;
         var moved = ProgramEdit.Read(after, (options ?? new InterpreterOptions()) with { InitialPosition = start + shift * unit });
-        LocalText? wrong = Check(path, moved, shift * unit, edited);
+        LocalText? wrong = Check(path, moved, shift * unit, edited)
+            ?? ProgramEdit.CheckSkipped(before, after, path, (options ?? new InterpreterOptions()) with { InitialPosition = start }, (options ?? new InterpreterOptions()) with { InitialPosition = start + shift * unit },
+                (a, b) => Check(a, b, shift * unit, edited));
         if (wrong is not null)
             return ProgramEdit.Refuse(program, wrong);
         return ProgramEdit.Between(program, before, after, notes);
@@ -79,8 +82,11 @@ public static class OriginShift
         LocalText? Iso()
         {
             bool absolute = true, cycle = false, arc = false;
+            bool[] parameters = ProgramEdit.ParameterLines([.. before.Select(l => ProgramEdit.Code(l, false))]);
             for (int i = 0; i < before.Length; i++)
             {
+                if (parameters[i])
+                    continue;
                 string code = ProgramEdit.Code(before[i], false);
                 var g = Code.Matches(code).Select(m => m.Groups["number"].Value.TrimStart('0') is { Length: > 0 } n ? n : "0").ToHashSet();
                 if (g.Contains("90")) absolute = true;
@@ -170,14 +176,6 @@ public static class OriginShift
     }
 
     private static double Along(Vec3 v, char axis) => char.ToUpperInvariant(axis) switch { 'X' => v.X, 'Y' => v.Y, _ => v.Z };
-
-    private static string Shifted(Match word, Vec3 shift, Dialect dialect) => Shifted(word, Along(shift, word.Groups["letter"].Value[0]), dialect);
-
-    private static string Shifted(Match word, double by, Dialect dialect)
-    {
-        var value = word.Groups["value"];
-        return by == 0 ? word.Value : word.Value[..(value.Index - word.Index)] + Add(value.Value, by, dialect with { NumbersWithoutPointAreIncrements = false }, inComment: true);
-    }
 
     /// <summary>A number with something added, written the way it was: its sign, its digits after the point.</summary>
     internal static string Add(string number, double by, Dialect dialect, bool inComment = false)
