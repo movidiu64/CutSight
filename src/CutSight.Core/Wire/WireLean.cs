@@ -111,19 +111,24 @@ public sealed record WireLean(WirePeak Angle, WirePeak U, WirePeak V, double Spa
 
     /// <summary>The lower and the upper face of the part, above the table.</summary>
     private static (double Bottom, double Top)? Heights(Toolpath toolpath) =>
-        toolpath.Wire is { Thickness: not null, TableToProgram: double tp, TableToNext: double tn } ? (Math.Min(tp, tn), Math.Max(tp, tn)) : null;
+        toolpath.Wire is { Thickness: not null, TableToProgram: double tp, TableToNext: double tn }
+            ? (toolpath.WirePlanes.Select(p => Math.Min(p.Program, p.Next)).Append(Math.Min(tp, tn)).Min(),
+                toolpath.WirePlanes.Select(p => Math.Max(p.Program, p.Next)).Append(Math.Max(tp, tn)).Max())
+            : null;
 
     /// <summary>How far the wire goes sideways for each millimetre of height (X, Y), at points along each move where it leans.</summary>
     private static List<(int Line, Vec3 Slope)> Leaning(Toolpath toolpath)
     {
         var found = new List<(int, Vec3)>();
-        if (toolpath.Wire is not { Thickness: not null, TableToProgram: double tp, TableToNext: double tn })
+        if (toolpath.Wire is not { Thickness: not null })
             return found;
         for (int i = 0; i < toolpath.Moves.Count; i++)
         {
             if (!toolpath.WireLeans(i))
                 continue;
             var move = toolpath.Moves[i];
+            if (toolpath.PlanesOf(move.ProgramIndex) is not var (tp, tn) || Math.Abs(tn - tp) < 1e-9)
+                continue;
             // Between two straight lines it is largest at an end.
             int steps = move.IsArc || toolpath.OtherMoves(i).Skip(1).Any() || toolpath.OtherMoves(i).Any(m => m.IsArc) ? 16 : 1;
             for (int k = 0; k <= steps; k++)

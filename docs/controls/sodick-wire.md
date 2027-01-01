@@ -10,15 +10,15 @@ machine practice. None is the full LN2W programming manual: rows they do not cov
 
 | Item | On the control | CutSight | Status |
 |---|---|---|---|
-| Header: `H000 = …` offsets, `C000 = …` conditions, TP / TN heights | H registers in the header, C the cutting condition, TP / TN table to program / table to next (p. 56–57, 61, 69–70) | Simulated | ✅ |
+| Header: `H000 = …` offsets, `C000 = …` conditions, TP / TN heights | H registers in the header, C the cutting condition, TP / TN table to program / table to next (p. 56–57, 61, 69–70) | Simulated. TP / TN that change for a later contour count from their line on for the angle of the wire and the travel of U / V; the part is drawn, cut and measured between the first ones, with a warning. Whether the control takes other heights within a program is not in the manual | ⚠️ |
 | G00–G03, G90 / G91 | Rapid, cutting, arcs with I / J from the start point (p. 56, 58) | Simulated | ✅ |
 | G92 X Y | Assigns values to the axis displays: the start point (p. 58) | Simulated | ✅ |
 | G97 | As G92, in all work coordinates (p. 58) | Simulated as G92 | ✅ |
-| FLAG7D value (also written FLAG7 D…) | Adds the value to every H register (all passes) until M02 or OFF; may be given more than once (p. 63) | Added to every H register of the program; several FLAG7D add up (the manual does not say how they combine) | ✅ |
+| FLAG7D value (also written FLAG7 D…) | Adds the value to every H register (all passes) until M02 or OFF; may be given more than once (p. 63) | Added to every H register from its line on; after M02 it changes nothing. Several FLAG7D add up, with a note (the manual does not say how they combine) | ✅ |
 | G41 / G42 H… | Wire left / right of the path seen in the direction of travel, by the H register; G40 cancels during a move (p. 60–61) | Simulated | ✅ |
 | T84 / T85, T90 / T91 | High / low flushing, cut / thread the wire (p. 58) | Moves before T91 do not cut | ✅ |
 | G50 / G51 / G52 A… | Taper off / upper guide left / right seen in the direction of travel, angle A per side; it sets in during the move to the first surface, G50 brings the wire upright on the next X / Y move; size held at TP, the other end at TN (p. 65–70) | Simulated (upper and lower profile drawn and measured, walls lean) | ✅ |
-| G01 with R | Corner round at the end of the move (p. 56); with taper the same radius on both faces, where G02 / G03 open into a cone (p. 75, Mk25 p. 5-5) | Simulated | ✅ |
+| G01 with R | Corner round at the end of the move (p. 56); with taper the same radius on both faces, where G02 / G03 open into a cone. R needs G41 or G42 in the program, with H000 when there is no offset (p. 75, Mk25 p. 5-5) | Simulated; without G41 / G42 still drawn round, with a warning | ✅ |
 | G26 RA / G27 | Rotation about the G92 point, counter-clockwise positive / cancel (p. 57) | Simulated; with a mirror on, the figure is mirrored first and then turned as written (an assumption, with a note) | ✅ |
 | G05 / G06 / G08 / G09 | Mirror X / Y, axis exchange, cancel; with a mirror G41 / G42 swap by themselves, the taper side does not (Mk25 p. 10-10–10-12) | Simulated | ✅ |
 | M98 P L, M99, M199, Q routines | Subprogram at N P, L times; return; end of a Q routine (p. 56–59) | Simulated | ✅ |

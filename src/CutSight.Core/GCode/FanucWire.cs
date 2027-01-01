@@ -58,11 +58,21 @@ public sealed partial class Interpreter
         foreach (char letter in "SHBWECAZ")
             words.Remove(letter); // cutting conditions and settings of M codes
 
-        if (Take(100) && words.TryGetValue('P', out var p) && words.Remove('R', out var value))
+        if (Take(100))
         {
-            // G10 P1 R0.144: the offset of D1.
-            int number = (int)Math.Round(p.Value);
-            s.RegisterOverrides[number] = s.Absolute ? Length(value, s) : s.RegisterOverrides.GetValueOrDefault(number) + Length(value, s);
+            if (words.TryGetValue('P', out var p) && words.Remove('R', out var value))
+            {
+                // G10 P1 R0.144: the offset of D1.
+                int number = (int)Math.Round(p.Value);
+                s.RegisterOverrides[number] = s.Absolute ? Length(value, s) : s.RegisterOverrides.GetValueOrDefault(number) + Length(value, s);
+            }
+            else
+            {
+                s.WarnOnce("fanuc-wire-g10", line, "G10 without P and R (an offset register and its value) is not simulated: it gives the control data, such as cutting conditions in X and Y, and does not move the wire.");
+            }
+            // All words of the block are data: none of them is a place for the G01 in force.
+            foreach (char letter in "XYIJKLRUVPQT")
+                words.Remove(letter);
         }
         Take(110);
 

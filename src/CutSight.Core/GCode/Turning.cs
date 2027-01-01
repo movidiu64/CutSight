@@ -30,6 +30,9 @@ public sealed partial class Interpreter
 
         public bool Haas { get; init; }
 
+        /// <summary>Haas G171: X is a radius, until G170 (as set in the control), G172 (a diameter) or the end of the program.</summary>
+        public bool RadiusX { get; set; }
+
         /// <summary>Where home is drawn: outside everything the program does.</summary>
         public double HomeX { get; set; }
         public double HomeZ { get; init; }
@@ -223,6 +226,7 @@ public sealed partial class Interpreter
     {
         double highest = 0, furthest = 0, lowest = 0;
         double scale = inch ? 25.4 : 1;
+        bool radius = _dialect.HaasRules == true && lines.Any(l => RadiusCode.IsMatch(CodeOf(l)));
         foreach (string text in lines)
         {
             string code = CodeOf(text);
@@ -231,7 +235,7 @@ public sealed partial class Interpreter
             double Value(string number) => double.TryParse(number, NumberStyles.Float, CultureInfo.InvariantCulture, out double v)
                 ? v * scale * (_numbersWithoutPointAreIncrements && !number.Contains('.') ? inch ? _dialect.LeastIncrementInch : _dialect.LeastIncrementMetric : 1) : 0;
             foreach (Match m in XWord.Matches(code))
-                highest = Math.Max(highest, Value(m.Groups[1].Value) / 2);
+                highest = Math.Max(highest, Value(m.Groups[1].Value) / (radius ? 1 : 2));
             foreach (Match m in ZWord.Matches(code))
                 (furthest, lowest) = (Math.Max(furthest, Value(m.Groups[1].Value)), Math.Min(lowest, Value(m.Groups[1].Value)));
         }
@@ -252,12 +256,13 @@ public sealed partial class Interpreter
             s.Position = Lathe.Point(s.Lathe.HomeZ, s.Lathe.HomeX);
     }
 
+    private static readonly Regex RadiusCode = new(@"(?<![A-Z])G\s*171(?![\d.])", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
     private static readonly Regex DwellCode = new(@"(?<![A-Z])G\s*0*4(?![\d.])", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
 
     // ---------------------------------------------------------------- one block
 
-    /// <summary>A length that is a diameter in the program, as a radius in mm.</summary>
-    private double FromDiameter(Word w, State s) => Length(w, s) / 2;
+    /// <summary>A length that is a diameter in the program, as a radius in mm. After G171 of a Haas it is a radius already.</summary>
+    private double FromDiameter(Word w, State s) => s.Lathe is { RadiusX: true } ? Length(w, s) : Length(w, s) / 2;
 
     /// <summary>A length in thousandths without a point (P and Q of G74–G76, Q of G83).</summary>
     private static double FromThousandths(Word w, State s) =>
@@ -309,6 +314,22 @@ public sealed partial class Interpreter
         var lathe = s.Lathe!;
         if (lathe.Haas && (mCodes.Contains(23) || mCodes.Contains(24)))
             lathe.RunOut = mCodes.Contains(24) ? 0 : 1; // the run-out of threads off and on
+        if (lathe.Haas)
+        {
+            // Before any word of the block is read: X and U of this block count already.
+            if (gCodes.Remove(1700))
+            {
+                lathe.RadiusX = false;
+                s.InfoOnce("g170", line, "G170 (X as set in the control): Setting 285 is not known here, X is read as a diameter, its usual value.");
+            }
+            if (gCodes.Remove(1710))
+            {
+                lathe.RadiusX = true;
+                s.InfoOnce("g171", line, "G171: X and U are radii from here on, until G170, G172 or the end of the program. U of the roughing cycles (the finishing allowance) is assumed to be one too.");
+            }
+            if (gCodes.Remove(1720))
+                lathe.RadiusX = false;
+        }
         if (lathe.Haas && (mCodes.Contains(21) || mCodes.Contains(22)))
             s.TailstockBack = mCodes.Contains(22);
         if (lathe.SystemB)
@@ -657,6 +678,8 @@ public sealed partial class Interpreter
                     break;
             }
         }
+        if (gCodes.Contains(310))
+            s.SkipLine = line;
         if ((hasX || hasZ) && once is not (500 or 520))
             CallModalMacro(s);
     }

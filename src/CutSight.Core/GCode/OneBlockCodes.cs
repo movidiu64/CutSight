@@ -84,6 +84,7 @@ public sealed partial class Interpreter
                 RequireFeed(line, s);
                 AddLinear(MoveKind.Linear, Target(words, s), line, s);
             }
+            s.SkipLine = line;
             return true;
         }
         return false;
