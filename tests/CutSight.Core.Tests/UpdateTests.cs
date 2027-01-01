@@ -173,6 +173,21 @@ public sealed class UpdateTests : IDisposable
             Directory.EnumerateFiles(_folder, "*", SearchOption.AllDirectories).Select(f => Path.GetFileName(f)!).Order(StringComparer.Ordinal));
     }
 
+    [Fact]
+    public void An_update_that_was_cut_off_is_ended_for_the_file_that_is_missing()
+    {
+        Write("cut/CutSight.exe", "new");
+        Write("cut/a.dll.cutsight-old", "old");
+        Write("cut/a.dll.cutsight-new", "new");
+        Write("cut/b.dll", "old");
+        Write("cut/b.dll.cutsight-new", "new");
+        Write("cut/left.dll.cutsight-old", "from the update before");
+        string folder = Path.Combine(_folder, "cut");
+        Assert.Empty(new UpdateInstaller(folder).CleanUp());
+        Assert.Equal(["CutSight.exe", "a.dll", "b.dll"], Directory.GetFiles(folder).Select(f => Path.GetFileName(f)).Order(StringComparer.Ordinal));
+        Assert.Equal("new", ReadBack("cut/a.dll"));
+    }
+
     /// <summary>A package that does something each time it is read from.</summary>
     private sealed class Watched(byte[] package, Action read) : MemoryStream(package)
     {

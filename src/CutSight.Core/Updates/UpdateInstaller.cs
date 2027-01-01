@@ -121,6 +121,13 @@ public sealed class UpdateInstaller
             return still;
         Alone(TimeSpan.Zero, () => Try(() =>
         {
+            // An update that was cut off between its two steps: the old file has stepped aside and the new one is whole, but not in its place.
+            foreach (string file in Left().Where(f => f.EndsWith(New, StringComparison.Ordinal)))
+            {
+                string target = file[..^New.Length];
+                if (!File.Exists(target) && File.Exists(target + Old))
+                    Try(() => File.Move(file, target));
+            }
             foreach (string file in Left())
                 Try(() => File.Delete(file));
             still = Left();

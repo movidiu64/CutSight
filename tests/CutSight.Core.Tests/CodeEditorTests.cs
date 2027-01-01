@@ -339,4 +339,26 @@ public class CodeEditorTests
         Assert.Null(Fixed("G1 F100\nX5", rapid, 1)); // the G0 is in another line
         Assert.Null(Fixed("G1 F100\nG53 G0 Z0", rapid, 1));
     }
+
+    [Theory]
+    [InlineData(false, "G1 X5.", "N10 #101=5.", "G0 Z5.")]
+    [InlineData(false, "N10 #101=5. (DEPTH)")]
+    [InlineData(false, "WHILE [#1 LT 5] DO1", "#1=#1+1", "/END1", "N20 END 2", "IF [#1 EQ 2] GOTO 5", "N5 GOTO 10")]
+    [InlineData(false, "POPEN", "DPRNT[X#101[42]]", "N5 PCLOS", "M98 <SIDE> (BOTH)", "#<depth> = 5", "o<pocket> call [1]", "N10 G1 X5. /Y3.")]
+    [InlineData(true, "5 L X+10 FMAX", "6 Q5 = Q1 + 2", "7 STOP", "8 STOP M6", "9 CP IPA+90", "10 END PGM A MM")]
+    public void Every_line_comes_back_from_its_comment(bool semicolon, params string[] lines)
+    {
+        string[] off = LineCommands.ToggleComment(lines, semicolon);
+        Assert.All(off, l => Assert.True(LineCommands.IsWholeComment(l)));
+        Assert.Equal(lines, LineCommands.ToggleComment(off, semicolon));
+        foreach (string line in lines)
+            Assert.Equal(["G1 X1", line], LineCommands.ToggleComment(LineCommands.ToggleComment(["G1 X1", line], semicolon), semicolon));
+    }
+
+    [Theory]
+    [InlineData("(END OF THE ROUGHING)")]
+    [InlineData("(STOP HERE)")]
+    [InlineData("(C AXIS IS LOCKED)")]
+    public void A_note_that_begins_like_a_code_stays_a_note(string note) =>
+        Assert.Equal([note, "G1 X5"], LineCommands.ToggleComment([note, "(G1 X5)"], semicolon: false));
 }

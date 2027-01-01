@@ -725,7 +725,7 @@ public sealed class ProgramSettings
         return text[at..].Trim().Length == 0 ? words : null;
     }
 
-    private static readonly Regex AxisOf = new(@"\G\s*(?<letter>[ABC])\s+(?<kind>TABLE|HEAD)\b(?<places>(?:\s*[XYZD]\s*=?\s*[+-]?[\d.,]+)*)(?<more>(?:\s*(?:FROM\s*[+-]?[\d.,]+|TO\s*[+-]?[\d.,]+|REVERSED?))*)\s*,?", Options);
+    internal static readonly Regex AxisOf = new(@"\G\s*(?<letter>[ABC])\s+(?<kind>TABLE|HEAD)\b(?<places>(?:\s*[XYZD]\s*=?\s*[+-]?[\d.,]+)*)(?<more>(?:\s*(?:FROM\s*[+-]?[\d.,]+|TO\s*[+-]?[\d.,]+|REVERSED?))*)\s*,?", Options);
     private static readonly Regex Limit = new(@"(?<which>FROM|TO)\s*(?<value>[+-]?[\d.,]+)", Options);
 
     /// <summary>The axes of a mill with five of them: A TABLE Y0 Z-50 FROM -30 TO 120 C TABLE X0 Y0 Z-80 D400. Null when it is not one tilting axis and C, or either.</summary>

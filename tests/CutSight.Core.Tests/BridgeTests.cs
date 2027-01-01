@@ -185,4 +185,21 @@ public class BridgeServerTests
         await again.ConnectAsync((int)Timeout.TotalMilliseconds);
         await second.Task.WaitAsync(Timeout);
     }
+
+    [Fact]
+    public async Task The_link_ends_when_the_editor_does_not_read()
+    {
+        string name = "CutSight.Test." + Guid.NewGuid().ToString("N");
+        var server = new BridgeServer(name);
+        var connected = new TaskCompletionSource();
+        server.ConnectionChanged += on => { if (on) connected.TrySetResult(); };
+        server.Start();
+        using var editor = new System.IO.Pipes.NamedPipeClientStream(".", name, System.IO.Pipes.PipeDirection.InOut, System.IO.Pipes.PipeOptions.Asynchronous);
+        await editor.ConnectAsync(5000);
+        await connected.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        var send = server.SendAsync(new EditMessage("a", new string('x', 4_000_000), 1));
+        await server.DisposeAsync().AsTask().WaitAsync(TimeSpan.FromSeconds(10));
+        Assert.False(await send.WaitAsync(TimeSpan.FromSeconds(5)));
+        Assert.False(await server.SendAsync(new GotoMessage(1)));
+    }
 }

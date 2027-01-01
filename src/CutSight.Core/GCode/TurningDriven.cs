@@ -264,7 +264,7 @@ public sealed partial class Interpreter
         }
         if (radius <= 0)
         {
-            if (words.Count > 0 && lathe.Haas)
+            if (lathe.Haas && words.Keys.Any(letter => letter != 'N'))
                 s.Error(line, "G107 needs R, the radius of the cylinder, or Q, its diameter; it is left out.");
             return;
         }

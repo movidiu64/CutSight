@@ -270,4 +270,12 @@ public class DrivenToolTests
         Assert.True(Vec3.Distance(On(19, 0, -12, 135), cuts[1].End) < 1e-6);
         Assert.Equal(500, cuts[0].Feed, 6);
     }
+
+    [Fact]
+    public void The_end_of_a_cylinder_may_have_a_block_number()
+    {
+        const string program = "G21 G18 G40 G99\nT404\nG0 X70. Z-20. C0.\nM133 P2400\nG107 C0. Q32.\nG98 G1 X58. F120.\nG1 Z-28. Y12. F240.\nN5 G107\nG0 X80.\nM30\n";
+        Assert.DoesNotContain(Interpreter.Run(program, new InterpreterOptions { Dialect = Dialect.HaasLathe }).Diagnostics, d => d.Message.Contains("G107 needs R"));
+        Assert.Contains(Interpreter.Run(program.Replace("N5 G107", "N5 G107 C0."), new InterpreterOptions { Dialect = Dialect.HaasLathe }).Diagnostics, d => d.Message.Contains("G107 needs R"));
+    }
 }

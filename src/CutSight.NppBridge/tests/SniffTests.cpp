@@ -1,5 +1,6 @@
 // CutSight Notepad++ bridge - tests for telling a CNC program from another language's file.
 // Copyright (C) 2026 Ovidiu (movidiu64). GPL-3.0-only.
+#include <chrono>
 #include <cstdio>
 
 #include "GCodeSniff.h"
@@ -43,6 +44,12 @@ int main() {
     CHECK(!LooksLikeGCode("# m h dom mon dow command\n0 5 * * 1 tar -zcf /var/backups/home.tgz /home/\n"));
     CHECK(!LooksLikeGCode(""));
     CHECK(!LooksLikeGCode("Generic text\nwith a G1 inside a line\n"));
+
+    // A long line of blanks does not hold up the editor.
+    auto begin = std::chrono::steady_clock::now();
+    CHECK(!LooksLikeGCode(std::string(20000, ' ') + "x\nplain text\n"));
+    CHECK(!MayBeGCode(std::string(20000, ' ') + "x\nplain text\n"));
+    CHECK(std::chrono::steady_clock::now() - begin < std::chrono::seconds(1));
 
     // One line is enough where no other language claims the document.
     for (const char* program : {"G0 X0", "g90", "N10", "O1001", "%", "%01 G71", "X10. Y-5", "(NAME)\nT1 M6", "(PART 2) G54 G90\n", "/M8",
