@@ -4,7 +4,7 @@ using CutSight.Core.Toolpaths;
 namespace CutSight.Core.GCode;
 
 /// <summary>Where CYCL CALL POS calls the cycle: X and Y in the program's coordinates; Z as a place of the tool, and as the datum shift it is for the cycle.</summary>
-/// <param name="FeedBefore">The feed before this block: that of the block holds for the way to the position only.</param>
+/// <param name="FeedBefore">The feed before this block: that of the block is taken to hold for the way to the position only.</param>
 internal readonly record struct CycleCallPosition(Vec3 Point, double Shift, MoveKind Travel, double FeedBefore);
 
 /// <summary>
@@ -76,10 +76,10 @@ public sealed partial class Interpreter
             return;
         }
 
-        // A start point of the cycle's own counts from the position of the call (p. 62).
+        // A start point of the cycle's own is taken to count from the position of the call: not confirmed by a page of the manual.
         bool hasOwnStart = cycle == 232 || (cycle == 254 && (int)Math.Round(CycleValue(s, 367, 0)) == 0);
         if (hasOwnStart && isAside)
-            s.InfoOnce($"hh-pos-start-{cycle}", line, $"CYCL CALL POS with G{cycle}: the start point in the cycle counts from the position of the call.");
+            s.InfoOnce($"hh-pos-start-{cycle}", line, $"CYCL CALL POS with G{cycle}: the start point in the cycle is taken to count from the position of the call (assumed). Check it on the control.");
         var shift = hasOwnStart ? new Vec3(at.Point.X, at.Point.Y, at.Shift) : new Vec3(0, 0, at.Shift);
         var before = s.LocalShift;
         s.ShiftDatum(before + s.Transform.ApplyLinear(shift));
