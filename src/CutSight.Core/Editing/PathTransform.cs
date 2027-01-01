@@ -23,7 +23,7 @@ public static class PathTransform
     private static readonly Regex VariableWord = new(@"(?<![A-Z])(?<letter>[XYIJ])\s*[-+]?\s*(?:[#\[]|Q\s*L?R?\d)", Options);
     private static readonly Regex Direction = new(@"(?<![A-Z])G\s*0*(?<number>[23]|[45][12])(?![\d.])", Options);
 
-    private static readonly Regex KlartextPlaces = new(@"^\s*/?\s*\d*\s*/?\s*(?:L|LP|C|CC|CP|CR|CT|CTP|RND|CHF|APPR|DEP|PATTERN\s+DEF)(?![A-Z])", Options);
+    private static readonly Regex KlartextPlaces = new(@"^\s*/?\s*\d*\s*/?\s*(?:L|LP|C|CC|CP|CR|CT|CTP|RND|CHF|APPR|DEP|PATTERN\s+DEF|CYCL\s+CALL\s+POS)(?![A-Z])", Options);
     private static readonly Regex KlartextTool = new(@"^\s*\d*\s*(?:TOOL|CYCL\s+DEF|FN)(?![A-Z])", Options);
     private static readonly Regex KlartextZero = new(@"^\s*\d*\s*(?:CYCL\s+DEF\s+(?:7|8|10|19|26|247)(?!\d)|PLANE|TRANS)", Options);
     private static readonly Regex KlartextSide = new(@"(?<![A-Z])(?:R(?<side>[LR])|DR\s*(?<side>[-+]))(?![A-Z0-9.])", Options);

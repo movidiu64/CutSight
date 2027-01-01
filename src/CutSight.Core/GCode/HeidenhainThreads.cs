@@ -36,8 +36,8 @@ public sealed partial class Interpreter
             return;
         }
 
-        double millFeed = CycleLength(s, 207), moveFeed = CycleLength(s, 253), sinkFeed = CycleLength(s, 254);
-        double approachFeed = s.HhCycleGiven.Contains(512) ? CycleLength(s, 512) : 0;
+        double millFeed = CycleFeed(s, 207), moveFeed = CycleFeed(s, 253), sinkFeed = CycleFeed(s, 254);
+        double approachFeed = s.HhCycleGiven.Contains(512) ? CycleFeed(s, 512) : 0;
         if (millFeed <= 0)
             millFeed = s.Feed;
         if (moveFeed <= 0)
@@ -77,7 +77,7 @@ public sealed partial class Interpreter
             }
             if (hole > depth - pitch / 3 + 1e-6)
                 s.Warning(line, "G264: the thread depth Q201 must be at least a third of the pitch less than the hole depth Q356.");
-            HeidenhainHole(peck > 0 && peck < -hole - 1e-9 ? 830 : 810, surface, hole, peck, CycleLength(s, 206), line, s);
+            HeidenhainHole(peck > 0 && peck < -hole - 1e-9 ? 830 : 810, surface, hole, peck, CycleFeed(s, 206), line, s);
             AddLinear(MoveKind.Rapid, s.Position with { Z = above }, line, s);
         }
         else if (cycle == 263 && CycleLength(s, 356) is double sink && sink != 0)

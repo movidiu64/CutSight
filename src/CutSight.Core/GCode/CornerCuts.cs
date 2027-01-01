@@ -36,6 +36,9 @@ internal readonly record struct CornerCut(double Size, CornerKind Kind, double? 
 {
     /// <summary>Wire, 4 axes: the radius on the other face of the part.</summary>
     public double OtherSize { get; init; }
+
+    /// <summary>The line of the program it belongs to, when that is not the line of the move before it.</summary>
+    public int? Line { get; init; }
 }
 
 public sealed partial class Interpreter
@@ -229,6 +232,7 @@ public sealed partial class Interpreter
             End = to,
             Center = arc.Centre with { Z = a.End.Z },
             Feed = corner.Feed ?? a.Feed,
+            Line = corner.Line ?? a.Line,
         };
     }
 
@@ -367,7 +371,7 @@ public sealed partial class Interpreter
     private void HeidenhainCorner(int g, Dictionary<char, Word> words, int line, State s)
     {
         bool given = words.Remove('R', out var size);
-        double? feed = words.Remove('F', out var f) && f.Value > 0 ? (s.Inch ? f.Value * 25.4 : f.Value) : null;
+        double? feed = words.Remove('F', out var f) && f.Value > 0 ? HeidenhainFeed(f.Value, s) : null;
         if (!given || size.Value <= 0)
         {
             s.Error(line, $"{FormatG(g)} needs R ({(g == 240 ? (LocalText)"the length of the chamfer" : "the radius of the arc")}).");
