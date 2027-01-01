@@ -81,6 +81,50 @@ public sealed class NotepadLinkTests : IDisposable
     }
 
     [AvaloniaFact]
+    public async Task Caret_in_Notepad_stays_where_somebody_puts_it_while_the_program_plays()
+    {
+        string file = Path.Combine(_folder, "rows.nc");
+        File.WriteAllText(file, "G21 G90\nT1 M6 (D10 END MILL)\n" + string.Concat(Enumerable.Range(1, 600).Select(i => $"G1 X{i % 2 * 20}. Y{i}. F500\n")) + "M30\n");
+        await using var link = new BridgeServer("CutSight.Test." + Guid.NewGuid().ToString("N"));
+        var (window, view, _) = await Open(null, link: link);
+        link.Start();
+        await using var notepad = await Notepad(link.PipeName, file);
+        await Until(() => view.FileTitle.Text == "rows.nc");
+        var sent = new System.Collections.Concurrent.ConcurrentQueue<string>();
+        _ = Task.Run(async () =>
+        {
+            using var reader = new StreamReader(notepad, leaveOpen: true);
+            while (await reader.ReadLineAsync(TestContext.Current.CancellationToken) is { } line)
+                sent.Enqueue(line);
+        }, TestContext.Current.CancellationToken);
+
+        view.SpeedSlider.Value = Math.Log10(100);
+        view.PlayButton.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+        await PlayUntil(() => sent.Count(IsFollow) >= 3);
+
+        await notepad.WriteAsync(BridgeProtocol.Encoding.GetBytes(BridgeProtocol.Serialize(new CaretMessage(500)) + "\n"), TestContext.Current.CancellationToken);
+        double time = view.TimeSlider.Value;
+        await PlayUntil(() => view.TimeSlider.Value > time + 50); // it has come by now
+        sent.Clear();
+        await PlayUntil(() => view.TimeSlider.Value > time + 120);
+        Assert.DoesNotContain(sent, IsFollow);
+
+        view.PlayButton.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent)); // pause, and on
+        view.PlayButton.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+        await PlayUntil(() => sent.Any(IsFollow));
+        window.Close();
+
+        static bool IsFollow(string message) => message.Contains("\"goto\"") && message.Contains("follow");
+
+        static Task PlayUntil(Func<bool> done) => Until(() =>
+        {
+            Avalonia.Headless.AvaloniaHeadlessPlatform.ForceRenderTimerTick();
+            Dispatcher.UIThread.RunJobs();
+            return done();
+        });
+    }
+
+    [AvaloniaFact]
     public async Task A_window_opened_by_itself_does_not_speak_of_Notepad()
     {
         var (window, view, _) = await Open(Write("own.nc", 2));

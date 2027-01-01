@@ -65,6 +65,8 @@ internal sealed partial class ProgramText : UserControl
                 ShowStatus();
         };
         PlaceStatus.PointerPressed += (_, _) => OpenGoTo();
+        foreach (RoutedEvent use in new RoutedEvent[] { KeyDownEvent, TextInputEvent, PointerPressedEvent, PointerWheelChangedEvent })
+            AddHandler(use, new EventHandler<RoutedEventArgs>((_, _) => (_caretIsTaken, _lastUsed) = (true, Environment.TickCount64)), RoutingStrategies.Tunnel, handledEventsToo: true);
         SetUpKeys();
         SetUpFind();
         SetUpTips();
@@ -82,6 +84,12 @@ internal sealed partial class ProgramText : UserControl
 
     /// <summary>A tab came, went, or came in front.</summary>
     public event Action? TabsChanged;
+
+    /// <summary>
+    /// A program has another name now, its file; or none any more, when it was closed without one. The last: it is still there under the
+    /// name before too. Comes before the viewer is told of the program.
+    /// </summary>
+    public event Action<string, string?, bool>? Renamed;
 
     /// <summary>The file of a tab cannot be read any more, and why.</summary>
     public event Action<CodeTab, LocalText>? Unreadable;
@@ -261,6 +269,9 @@ internal sealed partial class ProgramText : UserControl
     {
         switch (message)
         {
+            case GotoMessage { Follow: true } follow when _caretIsTaken:
+                ShowToolLine(follow.Line);
+                return true;
             case GotoMessage go:
                 GoTo(go.Line);
                 return true;
@@ -292,8 +303,39 @@ internal sealed partial class ProgramText : UserControl
         ShowMarks();
     }
 
+    /// <summary>Somebody works in the text since the simulation was started or moved: the caret and what is chosen are theirs.</summary>
+    private bool _caretIsTaken;
+    private long _lastUsed;
+    private DocumentLine? _toolLine;
+
+    /// <summary>The line of the tool (from 1) while the caret does not go along with it, or 0.</summary>
+    public int ToolLine => _toolLine is { IsDeleted: false } line ? line.LineNumber : 0;
+
+    /// <summary>The simulation was started or moved by hand: the caret goes with the tool, until the text is used again.</summary>
+    public void LetCaretFollow() => _caretIsTaken = false;
+
+    public void LeaveToolLine()
+    {
+        if (_toolLine is null)
+            return;
+        _toolLine = null;
+        ShowMarks();
+    }
+
+    /// <summary>Marks the line of the tool, and shows it unless the text was used in the last seconds or something is chosen in it.</summary>
+    private void ShowToolLine(int line)
+    {
+        if (line < 0 || line >= Editor.Document.LineCount)
+            return;
+        _toolLine = Editor.Document.GetLineByNumber(line + 1);
+        if (Editor.SelectionLength == 0 && Environment.TickCount64 - _lastUsed > 5000)
+            ShowLine(line + 1);
+        ShowMarks();
+    }
+
     private void GoTo(int line)
     {
+        _toolLine = null;
         if (line < 0 || line >= Editor.Document.LineCount)
             return;
         _quiet = true;

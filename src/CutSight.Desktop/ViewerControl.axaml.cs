@@ -567,6 +567,9 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
 
     private string? _textPath;
 
+    /// <summary>The files beside the program that it was read with.</summary>
+    private SubprogramFiles? _subprograms;
+
     private void ShowAllOps_Click(object sender, RoutedEventArgs e)
     {
         _renderer.HiddenOperations.Clear();
@@ -1057,12 +1060,13 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
         using var cancel = new CancellationTokenSource();
         _parseCancel = cancel;
         UpdateDxfItem();
-        bool newFile = !string.Equals(path, _path, StringComparison.OrdinalIgnoreCase);
+        bool newFile = !ProgramHistory.Same(path, _path);
         _text = tooLarge ? null : text;
         _textPath = path; // Reload runs this text with its own path, even while it is still being read
         if (newFile)
             (_highlightLine, _selectedLast) = (-1, -1); // the line was one of the program before; the editor may still say its own
-        var options = OptionsWithoutCam(path, cancel.Token);
+        var subprograms = ProgramFolder.Exists(path) ? new SubprogramFiles(path!) : null;
+        var options = OptionsWithoutCam(path, cancel.Token) with { SubprogramSource = subprograms is null ? null : subprograms.Subprogram, NamedSubprogramSource = subprograms is null ? null : subprograms.Named };
         var lastCam = _camRead;
         CamRead? cam = null;
         RememberProgram(path, tooLarge ? null : text);
@@ -1103,6 +1107,7 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
         _documentTooLarge = tooLarge;
         // The time belongs to the moves: whatever looks for the current move from here on finds one of this program.
         _toolpath = toolpath;
+        _subprograms = subprograms;
         (_camRead, _camPath) = (cam, path);
         (_fixtureHits, _fixturePasses, _fixtureMessages) = (null, [], []); // those of the program before
         (_stockContacts, _fixtureContacts) = ([], []);
@@ -1396,6 +1401,8 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
 
     private void OnBridgeMessage(BridgeMessage message)
     {
+        if (message is DocumentMessage or CaretMessage or SelectionMessage) // never the answer to a line sent there
+            _notepadIsUsed = true;
         switch (message)
         {
             case HelloMessage hello:
@@ -1560,10 +1567,20 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
         View.Draw();
     }
 
-    /// <summary>Moves the Notepad++ caret with the tool, at most ten times a second while playing.</summary>
+    /// <summary>Somebody writes or chooses lines in Notepad++ since the simulation was started or moved: the caret there is theirs.</summary>
+    private bool _notepadIsUsed;
+
+    /// <summary>The simulation was started or moved by hand: the caret goes with the tool, until the text is used again.</summary>
+    private void LetCaretFollow()
+    {
+        _notepadIsUsed = false;
+        _own?.LetCaretFollow();
+    }
+
+    /// <summary>The caret of the editor goes with the tool, at most ten times a second while playing; not while the text is used.</summary>
     private void FollowInEditor(bool force)
     {
-        if (_staysInEditor || FollowEditor.IsChecked != true || _simLine < 0)
+        if (_staysInEditor || (_notepadIsUsed && !OwnTextInUse) || FollowEditor.IsChecked != true || _simLine < 0)
             return;
         long now = Environment.TickCount64;
         if (!force && now - _lastFollowTicks < 100)
@@ -1589,6 +1606,7 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
         _simActive = true;
         if (_playing)
             return;
+        LetCaretFollow();
         _playing = true;
         LogPlay();
         StartPace();
@@ -1622,6 +1640,7 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
         _simActive = false;
         _simTime = 0; // stepping after Stop starts from the beginning, as the clock shows
         _simLine = -1;
+        _own?.LeaveToolLine();
         _settingSlider = true;
         TimeSlider.Value = 0;
         _settingSlider = false;
@@ -1659,6 +1678,7 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
 
     private void JumpTo(double seconds)
     {
+        LetCaretFollow();
         _simActive = true;
         _simTime = Math.Clamp(seconds, 0, _timeline.TotalSeconds);
         ApplySimulation();
@@ -1670,7 +1690,9 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
         if (_timeline.MoveCount == 0)
             return;
         var p = _timeline.Locate(_simActive ? _simTime : 0);
-        int index = _simActive && p.Fraction >= 1 - 1e-6 && p.Swing >= 1 - 1e-6 ? p.MoveIndex + 1 : p.MoveIndex;
+        // By the time where the step before stopped: of a very short move, a part that can be told is left there.
+        bool done = (p.Fraction >= 1 - 1e-6 && p.Swing >= 1 - 1e-6) || _simTime >= EndOf(p.MoveIndex);
+        int index = _simActive && done ? p.MoveIndex + 1 : p.MoveIndex;
         Pause();
         JumpTo(EndOf(Math.Min(index, _timeline.MoveCount - 1)));
     }
@@ -1714,6 +1736,7 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
     {
         if (_settingSlider || !IsLoaded)
             return;
+        LetCaretFollow();
         _simActive = true;
         _simTime = e.NewValue;
         ApplySimulation(fromSlider: true);
