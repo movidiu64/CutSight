@@ -345,6 +345,29 @@ internal sealed class FormProfile
         return span < 1e-12 ? _height[low] : _height[low] + (_height[high] - _height[low]) * (d - _outward[low]) / span;
     }
 
+    /// <summary>The least of its lower side at a place less what the tip comes lower until it is there, for a point that the tool still goes up to.</summary>
+    /// <param name="beside2">The square of the distance of the point from the line of the way.</param>
+    /// <param name="slope">How much the tip goes up per mm of the way.</param>
+    /// <param name="from">The places ahead of the tip that the point can be at: from here</param>
+    /// <param name="to">to here.</param>
+    public double LowestAhead(double beside2, double slope, double from, double to)
+    {
+        double least = double.PositiveInfinity;
+        // Each straight piece of the lower side is a flat ring or a cone: lowest at one of its ends, or where it rises as steeply as the way.
+        for (int i = 1; i < _outward.Length; i++)
+        {
+            double inner = _outward[i - 1], outer = _outward[i], low = _height[i - 1];
+            if (outer * outer < beside2 || outer - inner < 1e-12)
+                continue;
+            double rise = (_height[i] - low) / (outer - inner), first = Math.Sqrt(Math.Max(0, inner * inner - beside2)), last = Math.Sqrt(outer * outer - beside2);
+            double steep = rise > slope ? slope * Math.Sqrt(beside2 / (rise * rise - slope * slope)) : last;
+            double ahead = Math.Clamp(Math.Clamp(steep, first, last), from, Math.Max(from, to)), d = Math.Sqrt(beside2 + ahead * ahead);
+            if (d >= inner - 1e-9 && d <= outer + 1e-9)
+                least = Math.Min(least, low + rise * Math.Max(0, d - inner) - slope * ahead);
+        }
+        return double.IsInfinity(least) ? _height[^1] - slope * Math.Clamp(0, from, Math.Max(from, to)) : least;
+    }
+
     /// <summary>The first slab from the tip up that reaches as far out as a distance from the axis: a round side has hundreds of them. As many as there are when none does.</summary>
     public int FirstAt(double d)
     {

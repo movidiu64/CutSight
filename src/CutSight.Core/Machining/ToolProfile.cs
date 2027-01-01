@@ -63,7 +63,7 @@ internal readonly struct ToolProfile
 
     /// <summary>
     /// The lowest that the tool's surface comes over a point while the tip goes a straight way, over the height of the tip where the way starts.
-    /// Not for wires and custom shapes.
+    /// Not for wires.
     /// </summary>
     /// <param name="past">How far along the way the point is, seen along the axis.</param>
     /// <param name="beside2">The square of its distance from the line of the way. Somewhere on the way the point is within the radius.</param>
@@ -75,6 +75,8 @@ internal readonly struct ToolProfile
             return slope * length + LowestAt(length - past, beside2, length, -slope);
         // The farther the tip still has to go to the point, the lower it is, but the higher is the surface at that distance.
         double farthest = Math.Sqrt(Math.Max(0, Radius * Radius - beside2)), ahead;
+        if (_form is not null)
+            return slope * past + _form.LowestAhead(beside2, slope, past - length, past);
         if (_shape == ToolShape.Drill)
             ahead = _coneSlope > slope ? Math.Min(farthest, slope * Math.Sqrt(beside2 / (_coneSlope * _coneSlope - slope * slope))) : farthest;
         else if (_corner <= 0)

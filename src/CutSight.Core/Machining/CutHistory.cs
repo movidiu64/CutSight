@@ -479,7 +479,7 @@ internal sealed partial class CutHistory(Toolpath toolpath, StockBox stock, int 
         if (move.NotCutting)
             return false;
         if (move.Frame is not { } frame || FixtureCheck.IsUpright(frame))
-            return Math.Min(move.Start.Z, move.End.Z) <= p.Z + 0.001 && SurfaceOver(move, p.X, p.Y, hair, p.Z) <= p.Z;
+            return LowestOf(move) <= p.Z + 0.001 && SurfaceOver(move, p.X, p.Y, hair, p.Z) <= p.Z;
         var tool = Wide(move, hair);
         var points = PointsOf(move);
         for (int k = 1; k < points.Count; k++)
@@ -490,6 +490,9 @@ internal sealed partial class CutHistory(Toolpath toolpath, StockBox stock, int 
         }
         return false;
     }
+
+    /// <summary>An arc that stands upright can go lower than both of its ends.</summary>
+    private static double LowestOf(Move move) => move.IsArc && !move.IsLevel ? ArcMath.Bounds(move).Min.Z : Math.Min(move.Start.Z, move.End.Z);
 
     private (double R0, double R1, double Sweep, double Start) ArcOf(Move move)
     {
@@ -556,7 +559,7 @@ internal sealed partial class CutHistory(Toolpath toolpath, StockBox stock, int 
         if (away2 > tool.Radius * tool.Radius)
             return double.PositiveInfinity;
         double length = Math.Sqrt(length2);
-        if (length < 1e-9 || Math.Abs(b.Z - a.Z) < 1e-9 || tool.Form is not null)
+        if (length < 1e-9 || Math.Abs(b.Z - a.Z) < 1e-9)
             return Math.Min(a.Z, b.Z) + tool.HeightAt(Math.Sqrt(away2));
         double beside = (px * uy - py * ux) / length;
         return a.Z + tool.LowestAt((px * ux + py * uy) / length, beside * beside, length, (b.Z - a.Z) / length);
