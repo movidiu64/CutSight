@@ -1,7 +1,10 @@
+using CutSight.Core.Analysis;
+using CutSight.Core.Editing;
 using CutSight.Core.GCode;
 using CutSight.Core.Geometry;
 using CutSight.Core.Toolpaths;
 using CutSight.Core.Wire;
+using System.Text.RegularExpressions;
 
 namespace CutSight.Core.Tests;
 
@@ -157,6 +160,26 @@ public class ControlAuditTests
         Assert.True(Says(path, DiagnosticSeverity.Warning, "macro variable in the outline"));
         Assert.Equal(65, Top(path), 3);
         Assert.False(Says(Pocket(Outline("N300", "70.")), DiagnosticSeverity.Warning, "macro variable"));
+    }
+
+    [Fact]
+    public void The_outline_at_N_is_known_to_the_checks_and_to_new_block_numbers()
+    {
+        string Program(string label) => "(CUTSIGHT CONTROL HAAS)\nT1 M6 (D10 END MILL)\nG90 G17 G40 G0 X50. Y40. Z20.\nG150 P300 Z-4. Q5. R2. J6. G41 D1 F500.\nG40 G1 X50. Y40.\nG0 Z20.\nM30\n" + Outline(label, "70.");
+        string inside = Program("N300");
+        Assert.DoesNotContain(ProgramAnalyzer.Analyze(Interpreter.Run(inside), inside.Split('\n')).Findings, d => d.Message.Contains("never run"));
+
+        var edit = Renumber.Run(inside, new(Start: 5, Step: 5));
+        Assert.Null(edit.Refusal);
+        string call = edit.Apply().Split('\n').Single(l => l.Contains("G150"));
+        string to = Regex.Match(call, @"P(\d+)").Groups[1].Value;
+        Assert.NotEqual("300", to);
+        Assert.Contains(edit.Apply().Split('\n'), l => l.TrimEnd() == "N" + to);
+        Assert.Equal(65, Top(Interpreter.Run(edit.Apply())), 3);
+
+        edit = Renumber.Run(Program("O300"), new());
+        Assert.Null(edit.Refusal);
+        Assert.Empty(edit.Notes);
     }
 
     [Fact]
