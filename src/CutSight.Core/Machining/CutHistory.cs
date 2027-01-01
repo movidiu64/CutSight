@@ -41,7 +41,7 @@ internal sealed partial class CutHistory(Toolpath toolpath, StockBox stock, int 
     private Heightmap? _blank; // of a stock with a shape of its own
     private IReadOnlyList<(Affine3 To, CutHistory Cuts)>? _earlier; // of the programs before, one for each side that they have cut from
     private readonly Dictionary<(int Tool, double Radius, double Hair), ToolProfile> _wide = [];
-    private readonly Dictionary<(int Tool, double Radius), (IReadOnlyList<(ToolProfile, double)> Shank, IReadOnlyList<(ToolProfile, double)> Holder)> _bodies = [];
+    private readonly Dictionary<(int Tool, double Radius), (IReadOnlyList<BodyPart> Shank, IReadOnlyList<BodyPart> Holder)> _bodies = [];
     private readonly Dictionary<int, IReadOnlyList<Vec3>> _chords = [];
     private (double R0, double R1, double Sweep, double Start)[]? _arcs;
 
@@ -71,34 +71,46 @@ internal sealed partial class CutHistory(Toolpath toolpath, StockBox stock, int 
             found = found with { Holder = Math.Max(found.Holder, Deepest(body.Holder)) };
         return found;
 
-        double Deepest(IReadOnlyList<(ToolProfile Cylinder, double Bottom)> parts)
+        double Deepest(IReadOnlyList<BodyPart> parts)
         {
             double deepest = 0;
-            foreach (var (cylinder, bottom) in parts)
+            foreach (var (shape, bottom, length) in parts)
             {
                 if (lowest + bottom < stock.Max.Z)
-                    deepest = Math.Max(deepest, Meets(map, move, cylinder, bottom, index, everywhere: false, unseen: true));
+                    deepest = Math.Max(deepest, Meets(map, move, shape, bottom, index, everywhere: false, unseen: true, length));
             }
             return deepest;
         }
     }
+
+    /// <summary>A cylinder or a cone over the cutter: its lower side, how high over the tip it starts, and how long it is.</summary>
+    private readonly record struct BodyPart(ToolProfile Shape, double Bottom, double Length);
 
     /// <summary>Straight up from where the same tool has just come to: it takes nothing on its way out, as after each peck of a drill.</summary>
     private bool GoesBackUp(Move move, int index) =>
         index > 0 && !move.IsArc && move.Frame is null && move.End.Z >= move.Start.Z && move.End.X == move.Start.X && move.End.Y == move.Start.Y
         && toolpath.Moves[index - 1] is { NotCutting: false, Frame: null } last && last.End == move.Start && last.Tool == move.Tool && last.CompensationRadius == move.CompensationRadius;
 
-    /// <summary>What of a tool is wider than its cutter, as cylinders that start at a height over the tip: the rest goes where the cutter has been.</summary>
-    private (IReadOnlyList<(ToolProfile, double)> Shank, IReadOnlyList<(ToolProfile, double)> Holder) Body(Move move)
+    /// <summary>What of a tool is wider than its cutter: the rest goes where the cutter has been.</summary>
+    private (IReadOnlyList<BodyPart> Shank, IReadOnlyList<BodyPart> Holder) Body(Move move)
     {
         if (_bodies.TryGetValue(KeyOf(move), out var known))
             return known;
         var tool = new ToolProfile(toolpath.ToolFor(move));
-        var shank = tool.Form is null ? [(tool.ShankRadius, tool.FluteLength)] : tool.Shank;
+        var shank = tool.Form is null ? [OutlinePiece.From(tool.ShankRadius, tool.FluteLength)] : tool.Shank;
         return _bodies[KeyOf(move)] = (Wider(shank), Wider(tool.Holder));
 
-        List<(ToolProfile, double)> Wider(IReadOnlyList<(double Radius, double Bottom)> cylinders) => [.. cylinders.Where(c => c.Radius > tool.Radius + 2 * Tolerance)
-            .Select(c => (new ToolProfile(new ToolDefinition(0, ToolShape.Flat, 2 * (c.Radius - Heightmap.RapidSideTolerance))), c.Bottom))];
+        List<BodyPart> Wider(IReadOnlyList<OutlinePiece> pieces) => [.. pieces.Where(p => p.Radius > tool.Radius + 2 * Tolerance).Select(p => new BodyPart(new ToolProfile(ShapeOf(p)), p.Bottom,
+            // Of one that gets thinner only the lower side is looked at.
+            p.RadiusTop < p.RadiusBottom ? 0 : p.End - p.Bottom))];
+
+        static ToolDefinition ShapeOf(in OutlinePiece piece)
+        {
+            const double less = Heightmap.RapidSideTolerance;
+            return piece.RadiusTop > piece.RadiusBottom + less && ToolForm.Of([new FormStep(2 * Math.Max(0, piece.RadiusBottom - less), 2 * (piece.RadiusTop - less), piece.Top - piece.Bottom)]) is { } cone
+                ? new ToolDefinition(0, ToolShape.Form, 0).WithForm(cone, cone.Length, cone.Length)
+                : new ToolDefinition(0, ToolShape.Flat, 2 * (piece.Radius - less));
+        }
     }
 
     /// <summary>How deep a tool, or a part of it that starts at a height over its tip, goes into what the moves before have left; 0 when it is clear.</summary>

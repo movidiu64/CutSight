@@ -15,7 +15,7 @@ internal readonly struct TiltedSweep
     private readonly PlaneFrame _frame;
     private readonly ToolProfile _tool;
     private readonly bool _flat, _ball;
-    private readonly double _radius;
+    private readonly double _radius, _end; // the height up to which it goes, in the plane
     private readonly double _ax, _ay, _bx, _by;     // the axis at both ends, in the plane
     private readonly double _ux, _uy, _length;      // the way from one to the other
     private readonly double _start, _slope;         // the height of the tip at the start, and how it goes up along the way
@@ -35,11 +35,12 @@ internal readonly struct TiltedSweep
     /// <param name="a">The tip at the start, on the part.</param>
     /// <param name="b">The tip at the end.</param>
     /// <param name="slopes">The piece goes from the height of the one to that of the other; else the lower of the two counts for all of it.</param>
-    private TiltedSweep(Vec3 a, Vec3 b, PlaneFrame frame, in ToolProfile tool, bool flat, double radius, double lift, bool slopes)
+    private TiltedSweep(Vec3 a, Vec3 b, PlaneFrame frame, in ToolProfile tool, bool flat, double radius, double lift, bool slopes, double end = double.PositiveInfinity)
     {
         (_frame, _tool, _flat, _ball, _radius) = (frame, tool, flat, !flat && tool.IsBall, radius);
         var (pa, pb) = (frame.ToPlane(a), frame.ToPlane(b));
         Level = Math.Min(pa.Z, pb.Z) + lift;
+        _end = Math.Max(pa.Z, pb.Z) + end;
         (_ax, _ay, _bx, _by) = (pa.X, pa.Y, pb.X, pb.Y);
         double x = _bx - _ax, y = _by - _ay;
         _length = Math.Sqrt(x * x + y * y);
@@ -58,8 +59,9 @@ internal readonly struct TiltedSweep
         new(a, b, frame, tool, tool.IsFlat, tool.Radius, 0, slopes: true);
 
     /// <summary>A cylinder about the tool's axis (a shank, a holder) that starts at a height above the tip, level at the lower end of the piece.</summary>
-    public static TiltedSweep Cylinder(Vec3 a, Vec3 b, PlaneFrame frame, double radius, double height) =>
-        new(a, b, frame, default, true, radius, height, slopes: false);
+    /// <param name="end">The height above the tip where it ends.</param>
+    public static TiltedSweep Cylinder(Vec3 a, Vec3 b, PlaneFrame frame, double radius, double height, double end = double.PositiveInfinity) =>
+        new(a, b, frame, default, true, radius, height, slopes: false, end);
 
     /// <summary>Height of the tip along the tool's axis (in the frame's coordinates), at the lower end of the piece.</summary>
     public double Level { get; }
@@ -162,8 +164,8 @@ internal readonly struct TiltedSweep
         }
         if (high <= low)
             return false;
-        // Above its end along the axis.
-        if (!Clip(p.Z, _dz, Level, double.PositiveInfinity, ref low, ref high) || Math.Max(low, bottom) >= Math.Min(high, top))
+        // Above its end along the axis, and under the other one.
+        if (!Clip(p.Z, _dz, Level, _end, ref low, ref high) || Math.Max(low, bottom) >= Math.Min(high, top))
             return false;
         // The ends are searched for between places that do not depend on what is left of the stock: the same tool always finds the same ones.
         if (!_flat || _slope != 0)

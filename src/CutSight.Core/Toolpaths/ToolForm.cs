@@ -280,31 +280,14 @@ internal sealed class FormProfile
         Groups = [.. Slabs.Chunk(together).Select((g, i) => new FormGroup(g[0].Bottom, g[^1].Top, g.Max(s => Math.Max(s.RadiusBottom, s.RadiusTop)), i * together, i * together + g.Length))];
 
         // The shank a hair thinner: a neck goes along the wall of the slot that was cut for it.
-        Shank = flutes < stickOut - 1e-9 ? CylindersOf(form.Between(flutes, stickOut), 0.02) : [];
-        Cutter = CylindersOf(cutter, 0);
+        Shank = flutes < stickOut - 1e-9 ? OutlinePiece.Of(form.Between(flutes, stickOut), 0.02) : [];
+        Cutter = [.. OutlinePiece.Of([.. cutter, .. flutes < stickOut - 1e-9 ? form.Between(flutes, stickOut) : []]).Where(p => p.Bottom < flutes - 1e-9)];
 
         void Add(double r, double z)
         {
             outward.Add(r);
             height.Add(z);
         }
-    }
-
-    /// <summary>An outline as cylinders, each from its height on and wider than those under it; a cone in slices as wide as their upper ends.</summary>
-    private static List<(double Radius, double Bottom)> CylindersOf(IReadOnlyList<FormSlab> outline, double thinner)
-    {
-        var cylinders = new List<(double Radius, double Bottom)>();
-        foreach (var s in outline)
-        {
-            int slices = Math.Clamp((int)Math.Ceiling(2 * (s.RadiusTop - s.RadiusBottom)), 1, 8);
-            for (int i = 0; i < slices; i++)
-            {
-                double radius = Math.Max(s.RadiusBottom, s.RadiusBottom + (s.RadiusTop - s.RadiusBottom) * (i + 1) / slices) - thinner;
-                if (radius > 0 && (cylinders.Count == 0 || radius > cylinders[^1].Radius + 1e-6))
-                    cylinders.Add((radius, s.Bottom + (s.Top - s.Bottom) * i / slices));
-            }
-        }
-        return cylinders;
     }
 
     public double Flutes { get; }
@@ -323,11 +306,10 @@ internal sealed class FormProfile
     /// <summary>Somewhere it is thinner than below: material can stay above it.</summary>
     public bool CutsUnder { get; }
 
-    /// <summary>The shank as cylinders, each from its height on and wider than those under it.</summary>
-    public IReadOnlyList<(double Radius, double Bottom)> Shank { get; }
+    public IReadOnlyList<OutlinePiece> Shank { get; }
 
-    /// <summary>What cuts, in the same way: for what stands in its way.</summary>
-    public IReadOnlyList<(double Radius, double Bottom)> Cutter { get; }
+    /// <summary>What cuts, for what stands in its way.</summary>
+    public IReadOnlyList<OutlinePiece> Cutter { get; }
 
     /// <summary>Height of the lower side over the tip, at a distance from the axis.</summary>
     public double HeightAt(double d)

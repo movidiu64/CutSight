@@ -23,7 +23,7 @@ internal readonly struct ToolProfile
         _coneSlope = tool.Shape == ToolShape.Drill ? 1 / Math.Tan(tool.EffectivePointAngle / 2 * Math.PI / 180) : 0;
         FluteLength = tool.EffectiveFluteLength;
         StickOut = tool.EffectiveStickOut;
-        Holder = tool.HolderCylinders;
+        Holder = tool.HolderPieces;
         _form = tool.Form?.Profile(FluteLength, StickOut);
         ShankRadius = _form is not null ? 0 : tool.Shape == ToolShape.Wire ? Radius : tool.EffectiveShankDiameter / 2;
     }
@@ -34,8 +34,8 @@ internal readonly struct ToolProfile
     /// <summary>The outline of a custom shape; null for the usual ones, which only cut from above.</summary>
     public FormProfile? Form => _form;
 
-    /// <summary>The shank of a custom shape as cylinders, each from a height on; empty for the others, which have <see cref="ShankRadius"/>.</summary>
-    public IReadOnlyList<(double Radius, double Bottom)> Shank => _form?.Shank ?? [];
+    /// <summary>The shank of a custom shape; empty for the others, which have <see cref="ShankRadius"/>.</summary>
+    public IReadOnlyList<OutlinePiece> Shank => _form?.Shank ?? [];
 
     /// <summary>Radius of the shank. A thicker one than the cutter reaches past what the cutter takes away; beside a thinner one there is room.</summary>
     public double ShankRadius { get; }
@@ -43,8 +43,7 @@ internal readonly struct ToolProfile
     /// <summary>Height of the holder's lower face over the tip.</summary>
     public double StickOut { get; }
 
-    /// <summary>The cylinders of the holder, by their radius and the height of their lower face over the tip.</summary>
-    public IReadOnlyList<(double Radius, double Bottom)> Holder { get; }
+    public IReadOnlyList<OutlinePiece> Holder { get; }
 
     public double Radius { get; }
 
