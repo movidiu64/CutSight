@@ -96,7 +96,7 @@ internal sealed class FinishedRun : EarlierRun
                 last = tool;
             }
             Whole(number);
-            Whole((int)move.Kind | (move.NotCutting ? 0x100 : 0) | (move.Frame is not null ? 0x200 : 0) | operations[i] << 16);
+            Whole((int)move.Kind | (move.NotCutting ? 0x100 : 0) | (move.Frame is not null ? 0x200 : 0) | (move.WithoutPower ? 0x400 : 0) | operations[i] << 16);
             Point(move.Start);
             Point(move.End);
             Number(move.Taper);

@@ -104,7 +104,7 @@ public static class FixtureClearance
         foreach (var move in toolpath.Moves)
         {
             cancel.ThrowIfCancellationRequested();
-            if (move.NotCutting)
+            if (move is { NotCutting: true, WithoutPower: false })
                 continue;
             var wire = new WireLine(toolpath, move.Index, solid.Bounds);
             double best = closest.TryGetValue(move.Tool, out var known) ? known.Distance : double.PositiveInfinity;

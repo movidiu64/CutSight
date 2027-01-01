@@ -47,7 +47,7 @@ public sealed partial class Interpreter
         if (mCodes.Remove(60))
             s.WireThreaded = true;
         if (mCodes.Remove(50))
-            s.WireThreaded = false;
+            s.CutWire();
         // The others switch machine functions: tank, flushing, conditions, corner control, the taper mode (M15).
         mCodes.RemoveAll(m => m is not (0 or 1 or 2 or 30 or 98 or 99));
         if (mCodes.Contains(98) || gCodes.Any(g => g is 650 or 660))
@@ -125,7 +125,12 @@ public sealed partial class Interpreter
         double du = u ? Length(uw, s) : s.SecondaryOffset.X, dv = v ? Length(vw, s) : s.SecondaryOffset.Y;
         if (s.TaperAngle != 0)
         {
-            if (du != 0 || dv != 0)
+            if (du == 0 && dv == 0 && s.SecondaryOffset != Vec3.Zero)
+            {
+                s.SecondaryOffset = Vec3.Zero; // U0 V0: upright again, and from there on the angle leans the wire
+                return true;
+            }
+            if ((du != 0 || dv != 0) && s.SecondaryOffset == Vec3.Zero)
                 s.WarnOnce("fanuc-wire-uv-taper", line, "U / V with a taper angle (G51 / G52 T): the angle gives the lean, U / V are left out.");
             return false;
         }
