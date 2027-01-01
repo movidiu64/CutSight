@@ -16,7 +16,7 @@ public sealed partial class Interpreter
         if (!FanucOrHaas(s))
             return;
         bool lathe = s.Lathe is not null, haas = _dialect.HaasRules != false, fanuc = _dialect.HaasRules != true;
-        for (int i = 0; i < mCodes.Count; i++)
+        for (int i = 0; i < mCodes.Count && !gCodes.Exists(g => g is 650 or 660); i++) // M is an argument of the macro there
         {
             mCodes[i] = mCodes[i] switch
             {
@@ -134,10 +134,15 @@ public sealed partial class Interpreter
     }
 
     /// <summary>I, J, K or R in a straight move: nearly always an arc whose G02 / G03 is missing, so the path would be another one.</summary>
-    private void WordsOfAnArc(Dictionary<char, Word> words, int line, State s)
+    private void WordsOfAnArc(Dictionary<char, Word> words, bool endsOffset, int line, State s)
     {
         if (!FanucOrHaas(s) || s.Compensation != CutterCompensation.Off || s.HasTilted)
             return; // with G40 – G42 they can be the direction of the offset
+        if (endsOffset && string.Join(", ", "IJK".Where(words.ContainsKey)) is { Length: > 0 } vector)
+        {
+            s.WarnOnce("g40-vector", line, $"G40 with {vector}: that is the direction in which the tool leaves the contour (Fanuc B-64604EN-2). It is not simulated: the tool is drawn leaving from the end of the last offset move.");
+            return;
+        }
         string given = string.Join(", ", "IJKR".Where(words.ContainsKey));
         if (given.Length > 0)
             s.Warning(line, $"{given} in a straight move (G00 / G01) has no meaning: it is left out. Is a G02 or G03 missing, or the comma of ',R'?");

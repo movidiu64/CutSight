@@ -38,7 +38,7 @@ the 15 levels.
 | G05.1 | AI contour control, nano smoothing; X0 Y0 Z0 in its block name axes and are no move (p. 19) | Accepted | ✅ |
 | G06.2 | NURBS curve (30i) | Not simulated | ❌ |
 | G07, G07.1, G107 | Hypothetical axis, cylindrical interpolation (common p. 48) | Not simulated | ❌ |
-| G10 | Set offsets: L12 / L13 geometry and wear of D, memory C (p. 271); L2 P0 external, P1–P6 G54–G59; L20 P G54.1 P; G91 adds (common §7.2) | Simulated; an offset changed between two cuts draws the second one where the new offset puts it | ✅ |
+| G10 | Set offsets: L12 / L13 geometry and wear of D, memory C (p. 271); L2 P0 external, P1–P6 G54–G59; L20 P G54.1 P; G91 adds (common §7.2) | Simulated; an offset changed between two cuts draws the second one where the new offset puts it, and a new A, B or C turns the table. Other forms (without L or P) are left out with a warning | ✅ |
 | G10.6, G10.9 | Tool retract and recover; diameter or radius of an axis | Not simulated | ❌ |
 | G11 | End of the data input of G10 L50 / L52 | Accepted | ✅ |
 | G12.1 / G13.1, G112 / G113 | Polar coordinate interpolation (30i) | Not simulated | ❌ |
@@ -59,7 +59,7 @@ the 15 levels.
 | G37 | Tool length measured automatically (p. 140) | Not simulated | ❌ |
 | G38 | A move that keeps the vector of the compensation (p. 213) | The move is drawn with the usual vector, with a message | ❌ |
 | G39 | An arc round a corner with G41 / G42 (p. 214) | Not simulated: the corner is drawn as chosen in the machine setup | ❌ |
-| G40 / G41 / G42 | Cutter compensation off, left, right. Start-up and cancel: type A by default (No. 5003 SUP = SUV = 0): the vector at right angles to the next / previous block; on G00 / G01 only (p. 218–221) | Simulated (type A) | ✅ |
+| G40 / G41 / G42 | Cutter compensation off, left, right. Start-up and cancel: type A by default (No. 5003 SUP = SUV = 0): the vector at right angles to the next / previous block; on G00 / G01 only (p. 218–221). I, J, K in the block of G40 are the direction in which the tool leaves | Simulated (type A); I, J, K with G40 and a new plane in its block get a warning | ✅ |
 | G40.1 / G41.1 / G42.1 | A rotary axis keeps the tool at right angles to the path (p. 231) | The path is drawn, the turning of the tool is not simulated | ❌ |
 | G41.2–G41.6, G42.2, G42.4–G42.6 | Compensation in space, for 5 axes (30i) | Not simulated: drawn on the programmed path | ❌ |
 | G43 / G44, G49 | Tool length + / −, off (p. 127) | Path at the programmed tip; a warning for a tool that comes down without a length or with the H of another tool; the lengths of the control are not known | ⚠️ |
@@ -71,11 +71,11 @@ the 15 levels.
 | G50 / G51 | Scaling off / on: P (or I / J / K) without a point in 0.001 or 0.00001 steps (No. 5400 SCR), the centre the position when left out (§6.11) | Simulated: P from 10 to 99999 in 0.001, from 100000 in 0.00001, with a note; a point gets a warning | ✅ |
 | G50.1 / G51.1 | Mirror off / on: G02 / G03, G41 / G42 and rotation swap, before scaling and rotation and cancelled after them (common §15.1) | Simulated; a mirror inside scaling / rotation gets a warning | ✅ |
 | G50.2, G51.2, G50.4–G50.6, G51.4–G51.6 | Polygon turning, axes that move together | Not simulated | ❌ |
-| G52 | A local system in all of G54–G59, G52 IP0 cancels (common §7.3) | Simulated | ✅ |
+| G52 | A local system in all of G54–G59, G52 IP0 cancels, and so does G92 for the axes that it names (common §7.3) | Simulated | ✅ |
 | G53 | Machine coordinates, this block (common p. 101) | Z as a move home, X / Y left out | ⚠️ |
 | G53.1 | Turns the rotary axes until the tool stands square on the tilted plane; the slides stand still. Of the two ways the one with the smaller turn of the axis that carries the other, then of the other (B-64484EN/05, 22.6.3) | Simulated in programs with B or C, or with tool centre point control, or with the `AXES` comment; in others the tool is drawn tilted and how the axes turn is not known | ✅ |
 | G53.6 | The same with the tip staying on its place of the part, or a point R above it; X Y Z are where the tip ends (22.6.3.2, p. 905–909) | Simulated | ✅ |
-| G54–G59, G54.1 | Work offsets, G54 P = G54.1 P (common p. 104–112) | Simulated | ✅ |
+| G54–G59, G54.1 | Work offsets, G54 P = G54.1 P (common p. 104–112) | Simulated; a P beside G54 belongs to a cycle, a call or another code of the block that takes one | ✅ |
 | G54.2 | The offset of the part turns with the rotary table (30i) | Not simulated | ❌ |
 | G54.4 | Workpiece setting error compensation | P0 accepted; P1… not simulated, with a message | ❌ |
 | G60 | Single direction positioning: past the point and back (p. 16) | Ends at the point; going past and back is not drawn (a note) | ⚠️ |
@@ -93,14 +93,14 @@ the 15 levels.
 | G84.2 / G84.3 | Rigid tapping, right / left, in the format of series 10/11 | As G84 / G74 | ✅ |
 | G76, G87 | Fine boring, back boring: the oriented spindle steps aside by Q (p. 46, 65) | Simulated, the step aside is not shown | ⚠️ |
 | G75, G77, G78, G79, G160, G161 | Grinding (p. 94–109) | Not simulated | ❌ |
-| G80, G81, G82, G85, G86, G89 | Drilling and boring cycles (p. 48–70); K repeats | Simulated | ✅ |
+| G80, G81, G82, G85, G86, G89 | Drilling and boring cycles (p. 48–70); K repeats; P of G82 and G89 is a pause at the bottom. The tool offsets (G41 / G42) are ignored in a cycle (§5) | Simulated, the pause in the time; a note when a cycle stands in G41 / G42 | ✅ |
 | G88 | Boring with a retract by hand (p. 67) | Shown as a feed down and a rapid out | ⚠️ |
 | G80.4, G80.5, G81.1, G81.4, G81.5 | Electronic gear box, chopping | Not simulated | ❌ |
 | G90 / G91 | Absolute / incremental (common p. 120) | Simulated | ✅ |
 | G91.1 | Checks how far an incremental move may go | Accepted | ✅ |
-| G92 | The position gets the coordinates given and every workpiece system shifts by the same amount (common §7.2) | Simulated | ✅ |
+| G92 | The position gets the coordinates given and every workpiece system shifts by the same amount (common §7.2). It ends the G52 of its axes (common §7.3) | Simulated | ✅ |
 | G92.1 | The workpiece system back to what it is without G92 and G52 (common p. 110) | The shift of G92 is taken off | ✅ |
-| G93 / G94 / G95 | Inverse time / per minute / per revolution (common p. 75) | Simulated | ✅ |
+| G93 / G94 / G95 | Inverse time / per minute / per revolution (common p. 75). G93 needs F in every cutting block, alarm PS1202 (common p. 79) | Simulated; a cutting block in G93 without F is an error | ✅ |
 | G93.2 | Rate feed (30i) | Not simulated | ❌ |
 | G96, G97 | Constant surface speed on / off: S in m/min, by the X of the tool (common p. 127) | S of G96 is not worked out into a speed, with a message; the path is the same | ⚠️ |
 | G96.1–G96.4 | Turning the spindle to an angle, as an axis | Not simulated | ❌ |
@@ -117,7 +117,7 @@ are in the second row. One that is not here gets a note once: CutSight does not 
 | M03, M04, M05, M06, M07, M08, M09, M19 | Spindle, tool change, coolant, spindle at an angle, as nearly all builders have them | Simulated; coolant accepted | 🔸 |
 | M10, M11 | Brake of a rotary table on / off, on many machines | Nothing to show | 🔸 |
 | M29 | Rigid tapping before G84 / G74 (p. 75) | Accepted | ✅ |
-| M98 / M99 | Subprogram call P (ttttpppp or P with L) / return, M99 P to block N (common p. 223) | Simulated | ✅ |
+| M98 / M99 | Subprogram call P (ttttpppp or P with L) / return, M99 P to block N; in the main program M99 P goes on at N (common p. 223, §13.3). M98 <NAME> and G65 <NAME> call a program by its name (30i) | Simulated; M99 that would repeat the main program without an end ends the simulation | ✅ |
 | M198 | Call of a program from outside the memory (common p. 593) | As M98, from a file next to the program | ✅ |
 
 ## Other rules
@@ -132,6 +132,10 @@ are in the second row. One that is not here gets a note once: CutSight does not 
 | Look-ahead of G41 / G42, interference checks (PS0033 / PS0041) | Direction check: a compensated path whose direction differs by 90° or more from the programmed one is an interference, also when nothing is overcut (a step smaller than the radius); circular angle check on arcs; up to No. 19625 blocks ahead; CAV (No. 19607) avoids instead of stopping (§6.7.6) | Each move's direction against its offset (an error); a reversal of a hair from CAM rounding is joined as tangent with a warning; blocks further apart are not compared | ⚠️ |
 | Outside corners | Linear or circular connection of the vectors, bit 2 (CCC) of No. 19607 (p. 217); the linear type: intersection at an obtuse angle, extra vectors at an acute one (p. 221–) | Option in the machine setup: straight or arc | ✅ |
 | Order of mirror, scaling, rotation | Mirror, then scaling, then rotation (common §15.1) | Simulated in that order | ✅ |
+| Optional block skip: /, /1 to /9 | At the head of a block, also several of them (/1 /3 N123), the block is left out with the switch on; further on, what stands between the slash and the end of the block. In [ ] it is a division (common p. 221–223) | Run as with the switches off, with a note | ✅ |
+| Names of programs: <NAME> | Up to 32 letters, digits, _ and . in place of O and a number (30i, B-64484EN/05, 12.2) | Read, in the file or as NAME.nc beside it; a name with - or + gets a note | ✅ |
+| POPEN, PCLOS, BPRNT[ ], DPRNT[ ] | Write values to a file or a printer (common §16.11) | Accepted: nothing moves | ✅ |
+| DO m without WHILE | Goes round without an end until a GOTO leaves it (common §16) | Simulated; a loop that nothing leaves ends the simulation with a warning | ✅ |
 | WHILE / IF / GOTO, #1–#33, #100–#999 | Macro statements, local and common variables (common §16) | Simulated | ✅ |
 | System variables #4001–#4120, #5001–#5043, #5221…, #7001… | Modal codes, positions, work offsets (common p. 252) | Partly simulated; others vacant with a message | ⚠️ |
 | Two codes of one group in a block | The last one counts (G code list, note 4) | A warning; the last one counts | ✅ |

@@ -39,16 +39,17 @@ public sealed partial class Interpreter
                 StandSquare(g, words, line, s, axes);
             return s.Axes is not null || g != 531;
         }
-        double u = s.Inch ? 25.4 : 1;
         double W(char letter) => words.TryGetValue(letter, out var w) ? w.Value : 0;
+        double L(char letter) => words.TryGetValue(letter, out var w) ? Length(w, s) : 0;
+        double A(char letter) => words.TryGetValue(letter, out var w) ? Angle(w) : 0;
         int kind = (int)Math.Round(W('P'));
-        var origin = new Vec3(W('X'), W('Y'), W('Z')) * u;
+        var origin = new Vec3(L('X'), L('Y'), L('Z'));
         Affine3? turn = null;
         if (g == 683)
-            turn = ToolPlane(kind == 1, W('R'), line, s);
+            turn = ToolPlane(kind == 1, A('R'), line, s);
         else if (g == 2680)
             turn = words.ContainsKey('I') || words.ContainsKey('J') || words.ContainsKey('K')
-                ? InOrder(W('I'), W('J'), W('K'), words.ContainsKey('Q') ? W('Q') : 123) : MachinePlane(s);
+                ? InOrder(A('I'), A('J'), A('K'), words.ContainsKey('Q') ? W('Q') : 123) : MachinePlane(s);
         else if (kind is 2 or 3)
         {
             if (!PlaneOfBlocks(kind, words, origin, line, s, ref turn, ref origin))
@@ -58,9 +59,9 @@ public sealed partial class Interpreter
         {
             turn = kind switch
             {
-                0 => Euler(W('I'), W('J'), W('K')),
-                1 => InOrder(W('I'), W('J'), W('K'), words.ContainsKey('Q') ? W('Q') : 123),
-                4 => Projected(W('I'), W('J'), W('K')),
+                0 => Euler(A('I'), A('J'), A('K')),
+                1 => InOrder(A('I'), A('J'), A('K'), words.ContainsKey('Q') ? W('Q') : 123),
+                4 => Projected(A('I'), A('J'), A('K')),
                 _ => null,
             };
         }
@@ -117,16 +118,16 @@ public sealed partial class Interpreter
     private static Vec3 Cross(Vec3 a, Vec3 b) => new(a.Y * b.Z - a.Z * b.Y, a.Z * b.X - a.X * b.Z, a.X * b.Y - a.Y * b.X);
 
     /// <summary>G68.2 P2 and P3 stand in several blocks. True once all of them are there, with the plane they give (null for none).</summary>
-    private static bool PlaneOfBlocks(int kind, Dictionary<char, Word> words, Vec3 place, int line, State s, ref Affine3? turn, ref Vec3 origin)
+    private bool PlaneOfBlocks(int kind, Dictionary<char, Word> words, Vec3 place, int line, State s, ref Affine3? turn, ref Vec3 origin)
     {
         var blocks = s.PlaneBlocks ??= new PlaneBlocks();
         int q = words.TryGetValue('Q', out var qw) ? (int)Math.Round(qw.Value) : -1;
-        double W(char letter) => words.TryGetValue(letter, out var w) ? w.Value : 0;
+        double A(char letter) => words.TryGetValue(letter, out var w) ? Angle(w) : 0;
         if (kind == 3)
         {
             if (q == 1)
                 blocks.Points[1] = place;
-            blocks.Vectors[q] = new Vec3(W('I'), W('J'), W('K'));
+            blocks.Vectors[q] = new Vec3(A('I'), A('J'), A('K'));
             if (!blocks.Vectors.ContainsKey(1) || !blocks.Vectors.ContainsKey(2))
                 return false;
             var (x, z) = (blocks.Vectors[1], blocks.Vectors[2]);
@@ -139,7 +140,7 @@ public sealed partial class Interpreter
         }
         blocks.Points[q] = place;
         if (words.ContainsKey('R'))
-            blocks.Rotation = W('R');
+            blocks.Rotation = A('R');
         if (!blocks.Points.ContainsKey(1) || !blocks.Points.ContainsKey(2) || !blocks.Points.ContainsKey(3))
             return false;
         // X from the first point to the second, the third on the side of +Y; Q0 moves the zero in the plane.

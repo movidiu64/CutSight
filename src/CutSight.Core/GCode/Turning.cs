@@ -219,7 +219,7 @@ public sealed partial class Interpreter
     private static string CodeOf(string line)
     {
         int semicolon = line.IndexOf(';');
-        return Regex.Replace(semicolon >= 0 ? line[..semicolon] : line, @"\([^)]*\)?", " ");
+        return Lexer.WithoutOutput(Regex.Replace(semicolon >= 0 ? line[..semicolon] : line, @"\([^)]*\)?", " "));
     }
 
     private void StartLathe(string[] lines, bool inch, State s)

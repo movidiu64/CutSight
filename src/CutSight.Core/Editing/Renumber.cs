@@ -35,8 +35,8 @@ public static class Renumber
     private static readonly Regex Head = new(@"^(?<skip>\s*(?:/\d?\s*)*)(?:N\s*(?<number>\d+)(?<space>\s*))?", Options);
     private static readonly Regex KlartextHead = new(@"^(?<skip>\s*)(?<number>\d+)(?=\s|$)", Options);
 
-    /// <summary>What starts a program: O1000, or Philips N9001 after %PM.</summary>
-    private static readonly Regex ProgramStart = new(@"^\s*(?::|O\s*\d)", Options);
+    /// <summary>What starts a program: O1000, a name of Fanuc in &lt; &gt;, or Philips N9001 after %PM.</summary>
+    private static readonly Regex ProgramStart = new(@"^\s*(?::|O\s*\d|<)", Options);
     private static readonly Regex Memory = new(@"^\s*%\s*(?<kind>[A-Z])M\b", Options);
     private static readonly Regex Jump = new(@"(?<word>GOTO\s*)(?<to>\d+)", Options);
     private static readonly Regex JumpToValue = new(@"GOTO\s*[#\[]", Options);
@@ -55,7 +55,7 @@ public static class Renumber
     private static readonly Regex FigureEnds = new(@"(?<word>(?<![A-Z])[PQ]\s*)(?<to>\d+)", Options);
 
     /// <summary>A line of a header, not a block: Sodick's H001 = +0.150 and C001 = …; LinuxCNC's O-codes.</summary>
-    private static readonly Regex HeaderLine = new(@"^\s*(?:[A-Z]\w*\s*=|O)", Options);
+    private static readonly Regex HeaderLine = new(@"^\s*(?:[A-Z]\w*\s*=|O|<)", Options);
 
     public static ProgramEdit Run(string program, RenumberOptions settings, InterpreterOptions? options = null)
     {
@@ -157,7 +157,7 @@ public static class Renumber
         if (philips && numbered && Regex.IsMatch(code, @"^\s*N\s*9\d{3,}\s*$", Options))
             return false; // the number of the program
         if (numbered)
-            return !Regex.IsMatch(rest, @"^\s*O\s*\d", Options);
+            return !Regex.IsMatch(rest, @"^\s*(?:O\s*\d|<)", Options);
         return !string.IsNullOrWhiteSpace(rest.Replace("*", "")) && !HeaderLine.IsMatch(rest);
     }
 
