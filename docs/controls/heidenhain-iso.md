@@ -55,7 +55,7 @@ Klartext: HEIDENHAIN TNC 640 User's Manual, HEIDENHAIN Conversational Programmin
 | G70 / G71 | Inch / mm, at the start | Simulated | ✅ |
 | G72 | Scaling, factor F | Simulated about the datum | ✅ |
 | G73 | Rotation, angle H, in the working plane (p. 287 of the iTNC 530 Cycle Programming manual, NC software 340 49x-07) | Simulated about the datum | ✅ |
-| G79 | Cycle call | Simulated | ✅ |
+| G79 | Cycle call; with G00 / G01 and X Y Z at that position, as CYCL CALL POS below | Simulated | ✅ |
 | G80 | Tilted working plane (cycle 19): G80 A B C tilts, G80 alone resets (9/2016 manual, p. 753, 757) | Simulated like CYCL DEF 19 below; with a mirror on there is a warning, because the control does not turn the plane round then (p. 459) | ⚠️ |
 | G83 P01–P05 | Older cycle 1, pecking: P01 set-up clearance, P02 depth, P03 peck, P04 dwell, P05 feed | Simulated from where the tool is at the call; out at rapid after each peck, back to 0.6 mm above the last depth, over 30 mm deep a 50th of the depth, 7 mm at most (TNC 410 manual p. 125; not confirmed for the TNC 640) | 🔸 |
 | G84 / G86 | Older cycles: tapping with a floating holder, thread cutting | Not simulated | ❌ |
@@ -116,7 +116,8 @@ Klartext: HEIDENHAIN TNC 640 User's Manual, HEIDENHAIN Conversational Programmin
 | FSELECT | Picks one of several contours that fit the data, by a number the control gives them | The number is not used: the simplest contour is drawn, with a warning where there was a choice | ⚠️ |
 | LBL, CALL LBL, REP | Labels by number or name; REP repeats the section, without it a subprogram | Simulated | ✅ |
 | TOOL CALL / TOOL DEF | Tool by number or name, S, F | Simulated; the name is read as the tool's comment (`"D8 BALL MILL"`); the oversize DR gets a message | ✅ |
-| CYCL DEF 2xx, CYCL CALL, CYCL CALL POS, M99 | Cycles as in the G table, called at the position / at the given one | Simulated for the same cycles | ✅ |
+| CYCL DEF 2xx, CYCL CALL, M99 | Cycles as in the G table, called where the tool is | Simulated for the same cycles | ✅ |
+| CYCL CALL POS | The cycle at a position: from above the surface (Q203) first in the plane, then in the tool axis; from below it first up to the clearance height. Z is one more datum shift for that call, F holds for the way there only (Cycle Programming 10/2017, p. 61–62) | Simulated; the start point of cycles 232 and 254 counts from the position. An SL contour is shifted in Z only, with a message when X or Y is not 0 | ✅ |
 | CYCL DEF 14, 20–25, 275 | SL cycles: contour, contour data, pilot drilling, rough-out, finishing, contour train, trochoidal slot | Simulated, see G37, G120–G125 and G275 | ✅ |
 | SEL CONTOUR, DECLARE CONTOUR, QC formula | A program with the subcontours, each one a program of its own, and the formula that puts them together: `&`, `\|`, `^`, `\` and brackets (Cycle Programming 3/2014, 9.1) | Simulated with the files next to the program, for cycles 21–24. A subcontour is read with the Q parameters it is declared with; different operators without brackets are read from left to right, with a warning. Opened on its own, the program shows the outline its formula gives, and a subcontour its path | ✅ |
 | CONTOUR DEF | Up to 9 pockets (P) and islands (I), from the deepest pocket on (9.2) | Simulated with files or labels (LBL, of newer software; not yet checked against its manual) | ✅ |
@@ -140,7 +141,7 @@ Klartext: HEIDENHAIN TNC 640 User's Manual, HEIDENHAIN Conversational Programmin
 | M00 / M01 / M02 / M30 | Stop, optional stop, end | Simulated | ✅ |
 | M03 / M04 / M05, M08 / M09, M13 / M14 | Spindle, coolant | Accepted; a cut with the spindle stopped gets a warning | ✅ |
 | M06 | Tool change | Simulated | ✅ |
-| M89 | Free M function or modal cycle call, by machine parameter (9/2016 manual, p. 718, 751) | Simulated as the modal cycle call, until M99 | ⚠️ |
+| M89 | Free M function or modal cycle call, by machine parameter (9/2016 manual, p. 718, 751); ends with M99 or with a new machining cycle (Cycle Programming 10/2017, p. 61–62) | Simulated as the modal cycle call, until M99 or the next cycle | ⚠️ |
 | M91 / M92 | Coordinates from the machine datum / a machine point, this block only; incremental from the last M91 position (p. 217–218) | Z as a move home, X / Y left out | ⚠️ |
 | M97 | Small contour steps (this block): goes over the crossing of the offsets, outside the corner too (9/2016, p. 396) | Simulated | ✅ |
 | M98 | Open contour corners (this block): both sides of an inside corner are cut to their end (9/2016, p. 397) | Simulated: on to beside the end of the block, then straight to the end of the next one, with a message; the manual shows that only in a picture | ⚠️ |

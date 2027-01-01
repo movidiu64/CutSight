@@ -1888,14 +1888,17 @@ public sealed partial class Interpreter
             s.PhilipsProgrammed = null;
         }
         ownMoves?.Invoke();
-        if (_dialect.HeidenhainCycles && (s.CycleCallNow || (s.ModalCycleCall && movesXY && s.Motion is MotionRapid or MotionLinear)))
+        if (_dialect.HeidenhainCycles && (s.CycleCallNow || (s.ModalCycleCall && movesXY && !skipMotion && s.Motion is MotionRapid or MotionLinear)))
         {
             if (_heidenhain?.Klartext?.PatternCalls.TryGetValue(line, out bool rapid) == true)
                 HeidenhainAtPattern(rapid, line, s);
+            else if (s.CycleCallAt is { } at)
+                HeidenhainAtPosition(at, line, s);
             else
                 HeidenhainDrill(line, s);
         }
         s.CycleCallNow = false;
+        s.CycleCallAt = null;
 
         if (_dialect.HaasRules == true && !s.IsWire && s.Compensation != CutterCompensation.Off && mCodes.Any(m => m is 0 or 1 or 2 or 30))
             s.Warning(line, "Haas: a program may not stop or end (M00, M01, M02, M30) with cutter compensation on; the control stops with an alarm. Cancel it with G40 first.");
@@ -2141,8 +2144,8 @@ public sealed partial class Interpreter
                 s.Warning(line, "G04 without F: dwell time not known.");
             skip = true;
         }
-        if (gCodes.Remove(790))
-            s.CycleCallNow = true;
+        bool calls = gCodes.Remove(790);
+        s.CycleCallNow |= calls;
         if (gCodes.Remove(200) | gCodes.Remove(210))
             s.WarnOnce("hh-g20", line, "G20 / G21 have no units meaning here (G70 / G71 set the units); left out.");
         if (gCodes.Remove(510))
@@ -2153,6 +2156,7 @@ public sealed partial class Interpreter
         {
             // A program as a cycle: it runs at the cycle calls. Its label comes from HeidenhainIsoPrograms.
             s.HeidenhainCycle = ProgramCycle;
+            s.ModalCycleCall = false;
             s.CycleProgram = words.Remove('L', out var asCycle) ? (int)Math.Round(asCycle.Value) : null;
             skip = true;
         }
@@ -2229,6 +2233,7 @@ public sealed partial class Interpreter
             {
                 gCodes.Remove(g);
                 s.HeidenhainCycle = cycle;
+                s.ModalCycleCall = false;
                 if (cycle == 1)
                     s.InfoOnce($"hh-old-{g}", line, "G83 P01 … (pecking, an older cycle): from where the tool is at the cycle call, P01 set-up clearance above the surface, P02 depth, P03 peck, P05 feed. It feeds again from 0.6 mm above the last depth (over 30 mm deep: a 50th of the depth), as in the manual of the TNC 410; a later control may keep another distance.");
                 else
@@ -2297,6 +2302,9 @@ public sealed partial class Interpreter
         if (s.HhTangent && !skip && (words.ContainsKey('X') || words.ContainsKey('Y')))
             HeidenhainTangentArc(gCodes, words, absolute, line, s);
 
+        if (calls && !skip && s.Plane == Plane.XY && !gCodes.Any(g => g is 20 or 30 or 530))
+            TakeCallPosition(gCodes, words, absolute, steps.Contains('Z'), line, s);
+
         if (gCodes.Remove(370) && s.Contour is null)
             s.WarnOnce("hh-370", line, "G37 without label numbers (P01 …): there is no contour for the SL cycles.");
         gCodes.Remove(1200); // the contour data, Q1 … Q9: in force as soon as they are read
@@ -2310,7 +2318,10 @@ public sealed partial class Interpreter
             else if (g is 2200 or 2210)
                 s.HhPattern = (g / 10, line); // not a cycle of its own: it repeats the one before it
             else
+            {
                 s.HeidenhainCycle = g / 10;
+                s.ModalCycleCall = false; // M89 holds until M99 or the next machining cycle
+            }
         }
         if (gCodes.Remove(990) && words.ContainsKey('T'))
         {
@@ -4238,6 +4249,9 @@ public sealed partial class Interpreter
         public bool ModalCycleCall { get; set; }
         public bool CycleCallNow { get; set; }
 
+        /// <summary>CYCL CALL POS, or G79 with a position: where the cycle of this block runs.</summary>
+        public CycleCallPosition? CycleCallAt { get; set; }
+
         /// <summary>A Heidenhain G220 / G221 read, but not run yet.</summary>
         public (int Pattern, int Line)? HhPattern { get; set; }
 
@@ -4596,7 +4610,10 @@ public sealed partial class Interpreter
                     return true;
                 case >= HeidenhainIsoReader.QBase:
                     if (value is double known && !UndefinedRead)
+                    {
                         Q[n - HeidenhainIsoReader.QBase] = known;
+                        HhCycleGiven.Add(n - HeidenhainIsoReader.QBase); // a cycle's Q374=+Q5 on a line of its own
+                    }
                     else
                         Undefine(n - HeidenhainIsoReader.QBase); // Q2 = Q1, and Q1 is undefined
                     return true;
