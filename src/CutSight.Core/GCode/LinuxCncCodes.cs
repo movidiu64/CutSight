@@ -75,6 +75,13 @@ public sealed partial class Interpreter
             s.WarnOnce("lcnc-g7", line, "G7 (X as a diameter) is for lathes and is not simulated: X is read as it is written.");
         gCodes.Remove(80);
         LinuxCncCompensation(gCodes, words, line, s);
+        // G40, G41 and G42 come before the codes below, G93 to G95 before the motion.
+        bool compensated = !gCodes.Contains(400) && (s.Compensation != CutterCompensation.Off || gCodes.Contains(410) || gCodes.Contains(420));
+        bool inverseTime = gCodes.Contains(930) || (s.FeedMode == InverseTimeFeed && !gCodes.Contains(940) && !gCodes.Contains(950));
+        if (gCodes.Contains(530) && compensated)
+            LinuxCncNotCompensated(530, line, s);
+        if (gCodes.Contains(430) && words.TryGetValue('H', out var register) && register.Value < 0)
+            s.Error(line, "G43 with a negative H: LinuxCNC stops with an error.");
         foreach (int code in gCodes.Where(g => g is 431 or 432).ToList())
         {
             s.InfoOnce("length-offset", line, "G43.1 / G43.2: the path shows the tool tip. The length given is assumed to be the right one.");
@@ -90,6 +97,8 @@ public sealed partial class Interpreter
         foreach (int code in gCodes.Where(g => LinuxCncGroups.GetValueOrDefault(g) == "coordinate system").ToList())
         {
             int system = code > 590 ? code : code / 10;
+            if (compensated)
+                LinuxCncNotCompensated(code, line, s);
             if (system != 54 && !s.WorkTable.ContainsKey(system))
                 s.WarnOnce($"work-{system}", line, system < 60
                     ? (LocalText)$"{FormatG(code)}: its offset is not known, so this part is drawn on top of G54. Set it with G10 L2 / L20 in the program or in the viewer (Setup)."
@@ -143,6 +152,9 @@ public sealed partial class Interpreter
             p.Nurbs = null;
         }
 
+        if (inverseTime && now is 10 or 20 or 30 && (axes || now != 10) && !words.ContainsKey('F'))
+            s.Error(line, $"G93 (inverse time): every line with G1, G2 or G3 needs its own F. LinuxCNC stops with an error; {(s.Feed > 0 ? (LocalText)"the F of before is used" : "the time of the move is not known")}.");
+
         switch (now)
         {
             case null:
@@ -183,7 +195,7 @@ public sealed partial class Interpreter
                 s.WarnOnce($"lcnc-{now}", line, $"{FormatG(now.Value)} is a lathe cycle in LinuxCNC; it is not simulated.");
                 break;
             case >= 730 and <= 890:
-                if (LinuxCncCycle(now.Value, before, words, line, s))
+                if (LinuxCncCycle(now.Value, before, compensated, inverseTime, words, line, s))
                     return null;
                 break;
             default:
@@ -200,6 +212,9 @@ public sealed partial class Interpreter
         skip = true;
         return null;
     }
+
+    private static void LinuxCncNotCompensated(int code, int line, State s) =>
+        s.Error(line, $"{FormatG(code)} with cutter compensation on: LinuxCNC stops with an error.");
 
     /// <summary>Codes LinuxCNC does not have, and two codes of one group in a block: it stops there with an error.</summary>
     private static void LinuxCncConflicts(List<int> gCodes, int line, State s)
@@ -457,6 +472,8 @@ public sealed partial class Interpreter
     /// <summary>G28 / G30: through the block's point, to the position kept with G28.1 / G30.1, or up to the head's home.</summary>
     private void LinuxCncHome(int code, Dictionary<char, Word> words, int line, State s)
     {
+        if (s.Compensation != CutterCompensation.Off)
+            LinuxCncNotCompensated(code, line, s);
         bool x = words.ContainsKey('X'), y = words.ContainsKey('Y'), z = words.ContainsKey('Z');
         if (x || y || z)
             AddLinear(MoveKind.Rapid, Target(words, s), line, s);
@@ -478,13 +495,17 @@ public sealed partial class Interpreter
     /// A drilling cycle's R and Z, kept from block to block; with G91 R counts from the tool and Z from R. False when
     /// nothing can be drilled. The hole itself is the common <see cref="ExecuteCycle"/>.
     /// </summary>
-    private bool LinuxCncCycle(int code, int? before, Dictionary<char, Word> words, int line, State s)
+    private bool LinuxCncCycle(int code, int? before, bool compensated, bool inverseTime, Dictionary<char, Word> words, int line, State s)
     {
         var p = s.LinuxCnc!;
         if (before != code)
             (p.Cycle, s.CycleDwell) = ((null, null), 0);
         if (words.Remove('P', out var pause))
+        {
             s.CycleDwell = Math.Max(0, pause.Value);
+            if (pause.Value < 0 && code is 820 or 860 or 890)
+                s.Error(line, $"{FormatG(code)} with a negative P: LinuxCNC stops with an error; there is no pause.");
+        }
         foreach (char letter in "IJK")
             words.Remove(letter);
         if (!"XYZ".Any(words.ContainsKey))
@@ -492,8 +513,12 @@ public sealed partial class Interpreter
             s.Error(line, $"{FormatG(code)} without X, Y or Z: LinuxCNC stops with an error; the hole is left out.");
             return false;
         }
-        if (s.Compensation != CutterCompensation.Off)
-            s.Error(line, $"{FormatG(code)} with cutter compensation on: LinuxCNC stops with an error.");
+        if (compensated)
+            LinuxCncNotCompensated(code, line, s);
+        if (inverseTime)
+            s.Error(line, $"{FormatG(code)} in inverse time (G93): LinuxCNC stops with an error.");
+        if (code == 860 && s.Turn == SpindleTurn.Stopped)
+            s.Error(line, "G86 with the spindle stopped (no M3 or M4): LinuxCNC stops with an error.");
         if (words.TryGetValue('L', out var times) && (times.Value < 1 || Math.Abs(times.Value - Math.Round(times.Value)) > 1e-6))
         {
             s.Error(line, $"{FormatG(code)}: L (the repeats) must be a whole number above 0; the hole is left out.");
@@ -551,6 +576,8 @@ public sealed partial class Interpreter
         }
         if (IsLinuxCncProbe(code))
         {
+            if (s.Compensation != CutterCompensation.Off)
+                LinuxCncNotCompensated(code, line, s);
             if (end.ApproximatelyEquals(start))
                 s.Error(line, $"{FormatG(code)} to the point where the tool is: LinuxCNC stops with an error.");
             RequireFeed(line, s);

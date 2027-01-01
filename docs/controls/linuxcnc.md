@@ -37,30 +37,30 @@ or something else. `tools/linuxcnc_compare.py` compares its moves with those of 
 | G17, G18, G19 | Planes XY, ZX, YZ (*G*) | Simulated; drilling cycles in G17 only | ✅ |
 | G17.1, G18.1, G19.1 | Planes of the axes U, V, W (*G*) | Left out with a warning | ❌ |
 | G20, G21 | Inch, millimetre (*G*) | Simulated; a program without them is read in millimetres | ✅ |
-| G28, G30 | Through the block's point to the position kept with G28.1 / G30.1; all axes without a point (*G*) | Simulated when the program keeps the position; otherwise Z as a move home, X / Y left out | ⚠️ |
+| G28, G30 | Through the block's point to the position kept with G28.1 / G30.1; all axes without a point (*G*) | Simulated when the program keeps the position; otherwise Z as a move home, X / Y left out. With cutter compensation on: an error | ⚠️ |
 | G28.1, G30.1 | Keep the position (*G*) | Simulated | ✅ |
 | G33 | Move with K per turn of the spindle, for threads (*G*) | A feed move at K times the speed | ✅ |
 | G33.1 | Rigid tapping: in and back out with the spindle reversed, I times faster (*G*) | Simulated; the way the spindle needs to stop is not drawn | ✅ |
-| G38.2, G38.3, G38.4, G38.5 | Probing: moves until the probe touches or lets go; the point is in #5061–#5069, and #5070 is 1 when it worked, 0 when not. G38.2 and G38.4 stop the program when it did not, G38.3 and G38.5 go on (*G*) | Where it touches is not known: the move is drawn to its programmed end without cutting. #5070 is 1; after G38.3 and G38.5 a warning says so when it is read | ⚠️ |
-| G40 | Cutter compensation off (*G*) | Simulated | ✅ |
+| G38.2, G38.3, G38.4, G38.5 | Probing: moves until the probe touches or lets go; the point is in #5061–#5069, and #5070 is 1 when it worked, 0 when not. G38.2 and G38.4 stop the program when it did not, G38.3 and G38.5 go on (*G*) | Where it touches is not known: the move is drawn to its programmed end without cutting. #5070 is 1; after G38.3 and G38.5 a warning says so when it is read. With cutter compensation on: an error | ⚠️ |
+| G40 | Cutter compensation off; the next move in the plane is a straight one, not shorter than the cutter diameter (*G*) | Simulated, with an error for an arc or a shorter move | ✅ |
 | G41, G42 | Compensation with the radius of tool D, or of the tool in the spindle; the lead-in ends beside the point it is programmed to and is longer than the radius (*G*); the corners as its interpreter 2.10 makes them | Simulated, compared with that interpreter; a lead-in that is too short gets an error | ✅ |
 | G41.1, G42.1 | Compensation with the diameter D (*G*); below zero it is the other side (interpreter 2.10) | Simulated in the same way | ✅ |
-| G43, G43.1, G43.2, G49 | Tool length offsets; G43 without H, or with H0, takes the tool in the spindle (*G*) | The path shows the tool tip; a warning for a tool that comes down without a length or with that of another tool | ⚠️ |
+| G43, G43.1, G43.2, G49 | Tool length offsets; G43 without H, or with H0, takes the tool in the spindle; H not below 0 (*G*) | The path shows the tool tip; an error for a negative H, a warning for a tool that comes down without a length or with that of another tool | ⚠️ |
 | G52 | Shift of the coordinate system, in the same registers as G92 (*coordinates*) | Simulated | ✅ |
-| G53 | Move in machine coordinates (*G*) | Z as a move home, X / Y left out | ⚠️ |
-| G54–G59, G59.1, G59.2, G59.3 | Nine coordinate systems (*G*) | Simulated from G10 or the setup (G54–G59), as differences to G54 | ✅ |
+| G53 | Move in machine coordinates, not with cutter compensation on (*G*) | Z as a move home, X / Y left out; with compensation on an error | ⚠️ |
+| G54–G59, G59.1, G59.2, G59.3 | Nine coordinate systems; not changed with cutter compensation on (*G*) | Simulated from G10 or the setup (G54–G59), as differences to G54; with compensation on an error | ✅ |
 | G61, G61.1, G64 | Exact path or blending within P and Q (*G*) | Accepted: the path is drawn exactly | ⚠️ |
 | G70, G71, G71.1, G71.2, G72, G72.1, G72.2, G76 | Lathe cycles (*G*) | Left out with a warning | ❌ |
 | G73, G83 | Peck drilling with Q; back 0.254 mm, or to R and down to 0.254 mm above the last depth (*G*); newer versions 1 mm (*rs274*) | Simulated with 0.254 mm | ⚠️ |
 | G74, G84 | Tapping, left and right hand, out at feed (*G*) | Simulated | ✅ |
-| G81, G82, G85, G86, G89 | Drilling and boring, with a pause P (*G*) | Simulated | ✅ |
-| Cycle rules | R and Z stay; with G91 R counts from where the tool was when the cycles began (*rs274*), Z from R, and L repeats, with `^` round the circle (*rs274*); from below R up to it first; G98 back to where the cycle began if that is higher than R (*G*) | Simulated | ✅ |
+| G81, G82, G85, G86, G89 | Drilling and boring, with a pause P, not below 0; G86 needs the spindle turning (*G*) | Simulated, with an error for these | ✅ |
+| Cycle rules | R and Z stay; with G91 R counts from where the tool was when the cycles began (*rs274*), Z from R, and L repeats, with `^` round the circle (*rs274*); from below R up to it first; G98 back to where the cycle began if that is higher than R; not with cutter compensation or inverse time (G93) on (*G*) | Simulated, with an error for these | ✅ |
 | G80 | Cycle off; no motion code in force after it (*G*) | Simulated, axes after it are an error | ✅ |
 | G87, G88 | Do not exist (*G*) | An error | ✅ |
 | G90, G91, G90.1, G91.1 | Absolute and incremental positions and arc centres (*G*) | Simulated | ✅ |
 | G92 | The tool gets the coordinates given; an axis that is not given has no offset (*G*) | Simulated | ✅ |
 | G92.1, G92.2, G92.3 | The G92 offset off and forgotten, off, and on again (*G*) | Simulated | ✅ |
-| G93, G94, G95 | Feed as inverse time, per minute, per turn (*G*) | Simulated | ✅ |
+| G93, G94, G95 | Feed as inverse time, per minute, per turn; with G93 every line with G1, G2 or G3 needs its own F (*G*) | Simulated; without the F an error, and the one of before is used | ✅ |
 | G96 | Constant surface speed (*G*) | Left out with a warning | ❌ |
 | G97 | Spindle speed in rpm (*G*) | Simulated | ✅ |
 | G98, G99 | Cycles: back to the first level or to R (*G*). G99 when the program has neither (*rs274*) | Simulated, with a note when the program has neither: the machine may have G98 from its settings or from the program before | ✅ |

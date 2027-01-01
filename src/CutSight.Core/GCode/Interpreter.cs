@@ -1337,7 +1337,8 @@ public sealed partial class Interpreter
                     if (plane != s.Plane && Math.Abs(s.RotationDegrees % 360) > 1e-12 && !s.IsWire)
                         s.Warning(line, "The plane changes while coordinate rotation (G68) is on: the control does not allow it. Choose the plane before G68.");
                     if (plane != s.Plane && s.Compensation != CutterCompensation.Off)
-                        s.Warning(line, "The plane changes while cutter compensation (G41 / G42) is on: the control stops with an alarm (Fanuc PS0037). Cancel it with G40 first.");
+                        s.Warning(line, _dialect.LinuxCnc ? "The plane changes while cutter compensation (G41 / G42) is on: LinuxCNC stops with an error. Cancel it with G40 first."
+                            : "The plane changes while cutter compensation (G41 / G42) is on: the control stops with an alarm (Fanuc PS0037). Cancel it with G40 first.");
                     s.Plane = plane;
                     break;
                 }
@@ -3330,7 +3331,8 @@ public sealed partial class Interpreter
         var plan = s.CyclePecks;
         if (cycle is 730 or 830 && plan is null && s.CycleQ is not > 0)
         {
-            s.Error(line, $"{FormatG(cycle)} needs a peck depth Q (Fanuc alarm PS0045); the hole is drilled in one go.");
+            s.Error(line, _dialect.LinuxCnc ? (LocalText)$"{FormatG(cycle)} needs a peck depth Q above 0: LinuxCNC stops with an error; the hole is drilled in one go."
+                : $"{FormatG(cycle)} needs a peck depth Q (Fanuc alarm PS0045); the hole is drilled in one go.");
             cycle = 810;
         }
         if (cycle is 730 or 830 && plan is { First: <= 0 } && s.CycleQ is not > 0)
