@@ -15,7 +15,8 @@ public sealed partial class Heightmap
     /// <summary>A level piece of the way of an upright tool that also cuts under material.</summary>
     /// <param name="z">Its lower end.</param>
     /// <param name="rise">How much higher the tip is at the other end of the piece.</param>
-    private CutResult CutLevelUnder(double ax, double ay, double bx, double by, double z, double rise, in ToolProfile tool, byte operation)
+    /// <param name="highest">As high as the tip comes on the whole piece: what the head passed there, it has opened, in however many parts it is cut.</param>
+    private CutResult CutLevelUnder(double ax, double ay, double bx, double by, double z, double rise, double highest, in ToolProfile tool, byte operation)
     {
         if (z >= Top)
             return default;
@@ -49,7 +50,7 @@ public sealed partial class Heightmap
                 int first = form.FirstAt(d);
                 if (first == form.Slabs.Length || (float)(z + FormProfile.LowestAt(form.Slabs[first], d)) >= _height[c])
                     continue;
-                double taken = TakeOut(c, stretches[..form.HeightsAt(d, first, stretches)], z, z + rise, z + rise + form.Flutes, operation);
+                double taken = TakeOut(c, stretches[..form.HeightsAt(d, first, stretches)], z, z + rise, highest + form.Flutes, operation);
                 if (taken <= 0)
                     continue;
                 deepest = Math.Max(deepest, taken);

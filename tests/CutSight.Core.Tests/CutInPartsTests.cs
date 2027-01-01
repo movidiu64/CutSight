@@ -24,7 +24,8 @@ public class CutInPartsTests
             for (int i = 0; i < a.Nx; i++)
             {
                 int n = a.LayersOf(i, j, out var one, out var all), m = b.LayersOf(i, j, out var other, out var others);
-                if (n != m || (n > 0 && one != other) || !all.SequenceEqual(others) || a.Gap(i, j) != b.Gap(i, j) || a[i, j] != b[i, j] || a.IsKerf(i, j) != b.IsKerf(i, j))
+                if (n != m || (n > 0 && one != other) || !all.SequenceEqual(others) || a.Gap(i, j) != b.Gap(i, j) || a[i, j] != b[i, j] || a.IsKerf(i, j) != b.IsKerf(i, j)
+                    || a.OpenedBy(i, j) != b.OpenedBy(i, j))
                     return $"cell {i}, {j}: {string.Join(" ", all.IsEmpty ? [one] : all.ToArray())} is {string.Join(" ", others.IsEmpty ? [other] : others.ToArray())}, of {n} and {m} layers";
             }
         }
@@ -66,6 +67,17 @@ public class CutInPartsTests
             straight.AdvanceTo(i, 1);
             Assert.True(Difference(straight.Current, jumps.Current) is null, $"after a jump, move {i} of {count}, line {path.Moves[i].Line + 1}: {Difference(straight.Current, jumps.Current)}");
         }
+    }
+
+    /// <summary>The wall over a T-slot has the colour of the operation that opened it, also when the cutter goes down in several pictures.</summary>
+    [Theory]
+    [InlineData("G0 X20 Y30\nG0 Z-12\nG1 X80 F300")]
+    [InlineData("G0 X50 Y30\nG1 Z-16 F300\nX70\nZ5")]
+    public void A_wall_over_a_T_slot_belongs_to_the_same_operation(string moves)
+    {
+        var path = Interpreter.Run("(CUTSIGHT STOCK X0 Y0 Z-20 X100 Y60 Z0)\n(CUTSIGHT T1 D20 FL30 SO40)\n(CUTSIGHT T2 FORM D18 L4 D8 L30 FL4 SO34)\nG21 G90\nT1 M6\nG0 X-20 Y30 Z5\nG0 Z-10\nG1 X120 F500\nG0 Z50\n"
+            + $"T2 M6\n{moves}\nG0 Z50\nM30");
+        Same(path, StockBox.Automatic(path)!);
     }
 
     [Theory]

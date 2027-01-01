@@ -1008,7 +1008,7 @@ public sealed partial class Heightmap
             (p, q) = (p + axis * (Math.Min(way, 0) - Height(p)), q + axis * (Math.Min(way, 0) - Height(q)));
         // What a tool leaves over it has an upper end too: that one is not moved.
         var up = thinner.Form.CutsUnder ? default : axis * Hair;
-        return CutStep(p + up, q + up, frame, thinner, operation, rise);
+        return CutStep(p + up, q + up, frame, thinner, operation, rise, Math.Max(a.Z, b.Z));
     }
 
     /// <summary>
@@ -1025,9 +1025,10 @@ public sealed partial class Heightmap
     }
 
     /// <param name="rise">How much higher than the lower end the tool also was, when the two ends do not tell.</param>
-    private CutResult CutStep(Vec3 a, Vec3 b, PlaneFrame? frame, in ToolProfile tool, byte operation, double? rise = null) =>
+    /// <param name="highest">The height of the tip at the higher end of the whole step, when this is a part of it.</param>
+    private CutResult CutStep(Vec3 a, Vec3 b, PlaneFrame? frame, in ToolProfile tool, byte operation, double? rise = null, double? highest = null) =>
         frame is { } tilted ? CutTilted(a, b, tilted, tool, operation, rise)
-        : tool.Form is { CutsUnder: true } ? CutLevelUnder(a.X, a.Y, b.X, b.Y, Math.Min(a.Z, b.Z), rise ?? Math.Abs(b.Z - a.Z), tool, operation)
+        : tool.Form is { CutsUnder: true } ? CutLevelUnder(a.X, a.Y, b.X, b.Y, Math.Min(a.Z, b.Z), rise ?? Math.Abs(b.Z - a.Z), highest ?? Math.Max(a.Z, b.Z), tool, operation)
         : CutUpright(a, b, tool, operation);
 
     internal static IEnumerable<Vec3> Polyline(Move move, double fraction, double from = 0, double chord = 0.002)
