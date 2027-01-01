@@ -325,6 +325,9 @@ public sealed class ProgramSettings
 
     private int _machineLine, _stockLine;
 
+    /// <summary>The line of the comment that gives the stock.</summary>
+    internal int StockLine => _stockLine;
+
     /// <summary>
     /// Finds what the program before leaves, once it is known what this one is. Without it there is no stock and an error: a full block would
     /// look right and be wrong.

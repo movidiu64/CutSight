@@ -241,7 +241,9 @@ public sealed class EarlierProgram
     /// <param name="path">What it does.</param>
     /// <param name="stock">What it starts from.</param>
     /// <param name="estimated">That stock is only estimated round its cuts.</param>
-    public EarlierProgram(string name, Toolpath path, StockBox? stock, bool estimated) => (Name, Path, Stock, IsEstimated) = (name, path, stock, estimated || path.Settings?.Before?.IsEstimated == true);
+    /// <param name="held">What holds the part there; null for what the program says itself.</param>
+    public EarlierProgram(string name, Toolpath path, StockBox? stock, bool estimated, PartHold? held = null) =>
+        (Name, Path, Stock, IsEstimated, Held) = (name, path, stock, estimated || path.Settings?.Before?.IsEstimated == true, held ?? PartHold.Own(path));
 
     /// <summary>It was found, but not read.</summary>
     public EarlierProgram(string name, LocalText problem) : this(name, Toolpath.Empty, null, false) => _problem = problem;
@@ -253,6 +255,9 @@ public sealed class EarlierProgram
     public Toolpath Path { get; }
 
     public StockBox? Stock { get; }
+
+    /// <summary>What holds the part there.</summary>
+    internal PartHold Held { get; }
 
     /// <summary>Its stock is a guess, or that of a program before it: so what it leaves is one too.</summary>
     public bool IsEstimated { get; }
@@ -297,11 +302,23 @@ public sealed class EarlierProgram
     /// <summary>The first tool that cuts without its size being known; null when all are.</summary>
     private int? UnknownTool => Path.Moves.FirstOrDefault(m => !m.IsRapid && !m.NotCutting && m.CompensationRadius <= 0 && !Path.Tools.ContainsKey(m.Tool))?.Tool;
 
-    /// <summary>Read again, it does the same: what was worked out for this one holds for the other too.</summary>
+    private readonly Lock _checking = new();
+    private EarlierContacts? _contacts;
+
+    /// <summary>What it runs into by itself: cut once more for that, in its own grid, and kept. Only for one without a <see cref="Problem"/>.</summary>
+    internal EarlierContacts Contacts(CancellationToken cancel)
+    {
+        lock (_checking)
+            return _contacts ??= EarlierCheck.Of(this, cancel);
+    }
+
+    /// <summary>Read again, it does the same and is held in the same way: what was worked out for this one holds for the other too.</summary>
     internal bool LeavesTheSame(EarlierProgram other) =>
         Name == other.Name && _problem is null && other._problem is null && IsEstimated == other.IsEstimated && Stock == other.Stock && Path.Dialect == other.Path.Dialect
         && Path.Moves.Count == other.Path.Moves.Count && Path.Moves.SequenceEqual(other.Path.Moves) && Path.Diagnostics.Where(IsError).SequenceEqual(other.Path.Diagnostics.Where(IsError))
-        && Path.Tools.Count == other.Path.Tools.Count && Path.Tools.All(t => other.Path.Tools.TryGetValue(t.Key, out var tool) && tool == t.Value);
+        && Path.Tools.Count == other.Path.Tools.Count && Path.Tools.All(t => other.Path.Tools.TryGetValue(t.Key, out var tool) && tool == t.Value)
+        && Path.Rapids == other.Path.Rapids && Path.RapidSpeeds == other.Path.RapidSpeeds && Path.TableDisc == other.Path.TableDisc && Held.IsSame(other.Held)
+        && ReferenceEquals(Path.Settings?.Before, other.Path.Settings?.Before);
 
     private static bool IsError(Diagnostic d) => d.Severity == DiagnosticSeverity.Error;
 

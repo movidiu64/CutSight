@@ -883,6 +883,50 @@ msgstr "{0} este o sculă antrenată și nimic nu spune cum stă: se presupune d
 msgid "{0} is a driven tool, and nothing says how it stands: along the spindle's axis (Z) is assumed, as it first goes into the part. Write RADIAL or AXIAL in its comment, such as (CUTSIGHT T{1} D10 AXIAL)."
 msgstr "{0} este o sculă antrenată și nimic nu spune cum stă: se presupune în lungul axului (pe Z), cum intră prima dată în piesă. Scrie RADIAL sau AXIAL în comentariul ei, de exemplu (CUTSIGHT T{1} D10 AXIAL)."
 
+# ---- EarlierCheck.cs
+
+msgid "{0} has a collision of its own on {1} {2:line|lines}, the first on line {3}: {4}. Correct that program first: its part is taken over here as if nothing had been hit."
+msgstr "{0} are el însuși coliziuni, pe {1} {2:linie|linii|de linii}, prima la linia {3}: {4}. Corectează întâi programul acela: piesa lui este preluată aici ca și cum nu s-ar fi lovit nimic."
+
+msgid "{0} may have a collision of its own on {1} {2:line|lines}, the first on line {3}: {4}. Something in that is only assumed: open that program to see what."
+msgstr "{0} poate avea el însuși coliziuni, pe {1} {2:linie|linii|de linii}, prima la linia {3}: {4}. Ceva din asta este doar presupus: deschide programul acela ca să vezi ce."
+
+msgid "T{0} goes {1:0.##} mm deep into the stock at rapid"
+msgstr "T{0} intră {1:0.##} mm în semifabricat la mișcarea rapidă"
+
+msgid "the shank of T{0} goes {1:0.##} mm deep into the stock"
+msgstr "coada lui T{0} intră {1:0.##} mm în semifabricat"
+
+msgid "the spindle above T{0} goes {1:0.##} mm deep into the stock"
+msgstr "arborele de deasupra lui T{0} intră {1:0.##} mm în semifabricat"
+
+msgid "the holder of T{0} goes {1:0.##} mm deep into the stock"
+msgstr "suportul lui T{0} intră {1:0.##} mm în semifabricat"
+
+msgid "T{0} goes {1:0.##} mm deep into the table"
+msgstr "T{0} intră {1:0.##} mm în masă"
+
+msgid "the shank of T{0} goes {1:0.##} mm deep into the table"
+msgstr "coada lui T{0} intră {1:0.##} mm în masă"
+
+msgid "the spindle above T{0} goes {1:0.##} mm deep into the table"
+msgstr "arborele de deasupra lui T{0} intră {1:0.##} mm în masă"
+
+msgid "the holder of T{0} goes {1:0.##} mm deep into the table"
+msgstr "suportul lui T{0} intră {1:0.##} mm în masă"
+
+msgid "T{0} goes {1:0.##} mm deep into the fixture"
+msgstr "T{0} intră {1:0.##} mm în dispozitiv"
+
+msgid "the shank of T{0} goes {1:0.##} mm deep into the fixture"
+msgstr "coada lui T{0} intră {1:0.##} mm în dispozitiv"
+
+msgid "the spindle above T{0} goes {1:0.##} mm deep into the fixture"
+msgstr "arborele de deasupra lui T{0} intră {1:0.##} mm în dispozitiv"
+
+msgid "the holder of T{0} goes {1:0.##} mm deep into the fixture"
+msgstr "suportul lui T{0} intră {1:0.##} mm în dispozitiv"
+
 # ---- EarlierPart.cs
 
 msgid "{0} is a lathe program, and only the part of a milling program can be taken over so far"
@@ -4330,6 +4374,21 @@ msgstr "H are alt număr decât scula: vezi Mesaje"
 
 msgid "H of the same number as the tool; its value is not known"
 msgstr "H are numărul sculei; valoarea lui nu se știe"
+
+msgid "Programs of the clampings before"
+msgstr "Programele prinderilor dinainte"
+
+msgid "collisions of their own: {0}"
+msgstr "au coliziuni: {0}"
+
+msgid "possible collisions of their own, with something assumed: {0}"
+msgstr "coliziuni posibile, cu ceva presupus: {0}"
+
+msgid "no collision, but not all is given in {0}: its own list of checks says what"
+msgstr "nicio coliziune, dar nu este dat totul în {0}: lista lui de verificări spune ce"
+
+msgid "no collision with the stock or the fixture"
+msgstr "nicio coliziune cu semifabricatul sau cu dispozitivul"
 
 msgid "Wire against the fixture"
 msgstr "Firul față de dispozitiv"

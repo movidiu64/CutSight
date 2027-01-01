@@ -121,7 +121,7 @@ public partial class ViewerControl
         }
         // Its messages come last. Without them the rest is still worth an answer: the check in status says that it is running.
         end = Math.Min(end, Environment.TickCount64 + (long)FixtureTime.TotalMilliseconds);
-        while (_fixture is not null && _fixtureHits is null && Environment.TickCount64 < end)
+        while (((_fixture is not null && _fixtureHits is null) || BeforeIsPending) && Environment.TickCount64 < end)
             await Task.Delay(50);
         return true;
     }
@@ -386,7 +386,7 @@ public partial class ViewerControl
         };
     }
 
-    private IEnumerable<Diagnostic> AllMessages() => _toolpath.Diagnostics.Concat(_camRead?.Messages ?? []).Concat(_stockMessages).Concat(_fixtureMessages);
+    private IEnumerable<Diagnostic> AllMessages() => _toolpath.Diagnostics.Concat(_camRead?.Messages ?? []).Concat(_stockMessages).Concat(_beforeMessages).Concat(_fixtureMessages);
 
     private RemoteAnswer MessagesForTool(RemoteRequest request)
     {

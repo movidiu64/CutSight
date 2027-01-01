@@ -11,7 +11,8 @@
 //   --control ID       read it for this control (ids as in a CUTSIGHT CONTROL comment)
 //   --radius D=R       the cutter radius of offset D (or of tool D), mm, as set on the machine; again for each
 //   --check            also run Messages -> Analyze
-//   --stock            also cut the stock, as the viewer does, hold the tools against the fixture and say what is hit
+//   --stock            also cut the stock, as the viewer does, hold the tools against the fixture and say what is hit,
+//                      and the same for the programs that it starts from
 //   --moves [A-B]      the moves of the tool centre, of all lines or of lines A to B (as shown in the editor)
 //   --programmed       with --moves: the path as programmed, before compensation
 //   --csv FILE         all moves as a table, arcs as arcs (centre and plane): as programmed, of the tool centre, of the other face
@@ -130,6 +131,11 @@ else
     {
         messages = [.. messages, .. Cut(piece)];
         done.Add("the stock");
+        if (path.Settings?.Before is { Problem: null })
+        {
+            messages = [.. messages, .. EarlierCheck.Tell(path, EarlierCheck.Run(path))];
+            done.Add("the programs of the clampings before");
+        }
     }
     var placed = cam?.At(path.WorkPlaces.GetValueOrDefault(cam.WorkCode)).Fixture;
     if (path.Settings?.Fixture is { IsEmpty: false } || path.TableDisc is not null || placed is not null)

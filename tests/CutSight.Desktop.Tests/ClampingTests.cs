@@ -63,6 +63,37 @@ public sealed class ClampingTests : IDisposable
     }
 
     [AvaloniaFact]
+    public async Task A_collision_of_the_program_before_is_told_until_it_is_corrected()
+    {
+        string first = File.ReadAllText(At("OP1.nc"));
+        File.WriteAllText(At("OP1.nc"), first.Replace("G0 Z50. M9", "G0 Z50. M9\nG0 X40. Y30.\nG0 Z-15."));
+        var (window, view, text) = await Open(At("OP3.nc"), new() { Temporary = true, Language = "en", ShowStock = true });
+        bool Told() => view.DiagnosticsList.ItemsSource?.OfType<DiagnosticRow>().Any(r => r.Severity == DiagnosticSeverity.Warning && r.Message.StartsWith("OP1.nc has a collision of its own")) == true;
+        bool Checked(string icon) => view.ChecksList.ItemsSource?.OfType<CheckRow>().Any(c => c.Name == "Programs of the clampings before" && c.Icon == icon) == true;
+        await Until(() => Told() && Checked("⚠"));
+
+        // An edit of this program changes nothing in that.
+        text.Editor.Document.Text = text.Text.Replace("M30", "(END)\nM30");
+        await Until(() => view.ToolpathInUse.LineCount > 0 && view.StockRunInUse is not null && Told());
+
+        File.WriteAllText(At("OP1.nc"), first);
+        await Until(() => view.StockRunInUse is not null && !Told() && !Checked("…") && !Checked("⚠"));
+        Assert.Contains(view.ChecksList.ItemsSource!.OfType<CheckRow>(), c => c.Name == "Programs of the clampings before");
+        window.Close();
+    }
+
+    /// <summary>The fixture that CutSight keeps for the program before counts as when that one is open.</summary>
+    [AvaloniaFact]
+    public async Task A_clamp_set_for_the_program_before_counts_in_the_later_one()
+    {
+        var settings = new ViewerSettings { Temporary = true, Language = "en", ShowStock = true, FixtureByFile = [] };
+        settings.FixtureByFile[ControlChoice.Key(At("OP1.nc"))] = new() { Clamps = [[30, -6, -30, 45, 8, 10]] };
+        var (window, view, _) = await Open(At("OP2.nc"), settings);
+        await Until(() => view.DiagnosticsList.ItemsSource?.OfType<DiagnosticRow>().Any(r => r.Message.StartsWith("OP1.nc has a collision of its own") && r.Message.Contains("into the fixture")) == true);
+        window.Close();
+    }
+
+    [AvaloniaFact]
     public async Task Line_that_CAM_leaves_out_is_put_back_with_a_click()
     {
         var (window, view, text) = await Open(At("OP2.nc"));

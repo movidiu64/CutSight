@@ -82,6 +82,12 @@ public sealed record CheckInput
 
     /// <summary>The check of the fixture is on its way.</summary>
     public bool FixtureRunning { get; init; }
+
+    /// <summary>What the programs of the clampings before run into by themselves (<see cref="EarlierCheck"/>); null when that is not known (yet).</summary>
+    public IReadOnlyList<EarlierContacts>? Before { get; init; }
+
+    /// <summary>They are still being checked.</summary>
+    public bool BeforeRunning { get; init; }
 }
 
 /// <summary>
@@ -131,6 +137,8 @@ public static class ProgramChecks
             checks.Add(InStock("Tools below the part", toolpath, run, input, r => Under(r, input)));
             checks.Add(InStock("Spindle turning (M03, S)", toolpath, run, input, Spindle));
             checks.Add(InStock("Tool length (G43, H)", toolpath, run, input, Length));
+            if (toolpath.Settings?.Before is { Problem: null })
+                checks.Add(Before(toolpath, input));
             checks.Add(InStock("Operations that cut nothing", toolpath, run, input, r => Found(CutCheck.Heights(r, input.StockEstimated)) ?? Estimated(input)));
         }
         checks.AddRange(Machine(toolpath));
@@ -290,6 +298,26 @@ public static class ProgramChecks
         return Found(found) ?? (found.Count > 0
             ? new Finding(CheckState.Limited, "H of another number than the tool: see Messages", found.Select(d => d.Line))
             : new Finding(CheckState.InOrder, "H of the same number as the tool; its value is not known"));
+    }
+
+    /// <summary>Whether all that can be hit was checked and found in order: rapids, shanks and holders against the stock, and all of it against the fixture.</summary>
+    internal static bool ContactsAreInOrder(StockRun run, CheckInput input) =>
+        Rapids(run, input).State == CheckState.InOrder && Reach(run, CollisionKind.Shank, input).State == CheckState.InOrder && Reach(run, CollisionKind.Holder, input).State == CheckState.InOrder
+        && ((run.Toolpath.Settings?.NoFixture == true && run.Toolpath.TableDisc is null) || Fixture(run.Toolpath, input).State == CheckState.InOrder);
+
+    private static ProgramCheck Before(Toolpath toolpath, CheckInput input)
+    {
+        LocalText name = "Programs of the clampings before";
+        if (input.Before is not { } before)
+            return input.StockRunning || input.BeforeRunning ? new(name, CheckState.Running) : new(name, CheckState.NotChecked, "the stock is off or not set");
+        int line = toolpath.Settings!.StockLine;
+        if (before.Where(b => b is { First: not null, IsCertain: true }).Select(b => b.Name).ToList() is { Count: > 0 } hit)
+            return new(name, CheckState.Warning, $"collisions of their own: {string.Join(", ", hit)}", line);
+        if (before.Where(b => b.First is not null).Select(b => b.Name).ToList() is { Count: > 0 } possible)
+            return new(name, CheckState.Limited, $"possible collisions of their own, with something assumed: {string.Join(", ", possible)}", line);
+        return before.Where(b => !b.IsWhole).Select(b => b.Name).ToList() is { Count: > 0 } open
+            ? new(name, CheckState.Limited, $"no collision, but not all is given in {string.Join(", ", open)}: its own list of checks says what", line)
+            : new(name, CheckState.InOrder, "no collision with the stock or the fixture", line);
     }
 
     private static ProgramCheck Fixture(Toolpath toolpath, CheckInput input)

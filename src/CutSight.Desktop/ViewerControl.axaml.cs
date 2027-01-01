@@ -793,6 +793,7 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
         (_turnedRun, _turnedSimulation) = (null, null);
         ForgetOtherPart();
         _stockMessages = [];
+        FollowBefore();
         _stockContacts = [];
         ShowContacts();
         _stock = StockIsManual ? _toolpath.IsTurning ? ManualBar() : ManualStock() : AutomaticStock();
@@ -867,6 +868,7 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
             _stockMessages = messages;
             ShowMessages();
             UpdateStockView();
+            CheckBefore();
 
             var contacts = await Task.Run(() => run.FindContacts(cancel.Token));
             if (cancel.IsCancellationRequested || !ReferenceEquals(toolpath, _toolpath))

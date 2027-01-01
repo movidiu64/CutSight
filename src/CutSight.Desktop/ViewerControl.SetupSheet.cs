@@ -65,6 +65,12 @@ public partial class ViewerControl
                 if (_stockMessages.Count == 0)
                     messages.AddRange([.. run.Collisions.Select(DescribeCollision), .. run.RapidCollisions.Select(DescribeCollision), .. CutCheck.Find(run, StockIsEstimated(toolpath))]);
             }
+            if (checks.Before is null && toolpath.Settings?.Before is { Problem: null })
+            {
+                var before = await Task.Run(() => EarlierCheck.Run(toolpath));
+                messages.AddRange(EarlierCheck.Tell(toolpath, before));
+                checks = checks with { Before = before, BeforeRunning = false };
+            }
             await Task.Run(() => SaveWhole(path, SetupSheet.Create(source with { Part = part, Turned = turned?.Result, Clamping = clamping, Messages = messages, Checks = ProgramChecks.Find(toolpath, checks) }).Save));
             SelectionStatus.Text = T($"Setup sheet saved to {path}");
             Process.Start(new ProcessStartInfo(path) { UseShellExecute = true })?.Dispose();

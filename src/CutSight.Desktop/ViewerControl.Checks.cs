@@ -31,6 +31,8 @@ public partial class ViewerControl
         FixturePasses = _fixturePasses,
         FixtureOnTable = CamFixture is not null || !string.IsNullOrEmpty(FixtureStlPath) || !(Clamping with { Chuck = null }).IsEmpty,
         FixtureRunning = _fixture is not null && _fixtureHits is null,
+        Before = _before,
+        BeforeRunning = BeforeIsPending,
     };
 
     private async void UpdateChecks(IReadOnlyList<Diagnostic> messages)

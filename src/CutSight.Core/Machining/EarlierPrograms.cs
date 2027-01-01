@@ -10,6 +10,9 @@ namespace CutSight.Core.Machining;
 /// <param name="Stock">That stock, and whether it is only estimated.</param>
 public sealed record ProgramReading(InterpreterOptions Options, Func<Toolpath, (StockBox? Stock, bool Estimated)> Stock)
 {
+    /// <summary>What holds the part on its stock; when it is not given, what the program says itself.</summary>
+    public Func<Toolpath, StockBox?, PartHold>? Held { get; init; }
+
     /// <summary>The stock of the program itself, as when nothing else gives one.</summary>
     public static (StockBox? Stock, bool Estimated) Own(Toolpath path) =>
         (StockBox.Automatic(path), path.Settings?.SetsStock != true && (StockBox.Fitted(path) is not null || StockBox.FromProgram(path) is null));
@@ -126,7 +129,7 @@ public sealed class EarlierPrograms(Func<string, CancellationToken, ProgramReadi
                 PartSource = n => Seen(now => Find(file, n, now)),
             });
             var (stock, estimated) = how.Stock(path);
-            return new(shown, path, stock, estimated);
+            return new(shown, path, stock, estimated, how.Held?.Invoke(path, stock));
         }
 
         T? Seen<T>(Func<Asking, T?> look)
