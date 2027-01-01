@@ -68,7 +68,9 @@ public sealed partial class Interpreter
                 LeadShape.Arc => CornerKind.ApproachArc,
                 _ => lead.Approach ? CornerKind.Approach : CornerKind.Departure,
             };
-            s.Corners[at - 1] = new CornerCut(size * (s.Inch ? 25.4 : 1), kind, null, angle);
+            // The arc of DEP LCT has the feed of its own block, as the straight line after it; at rapid there is no cut, so the contour's stays.
+            double? feed = !lead.Approach && s.Moves[at] is { IsRapid: false } away ? away.Feed : null;
+            s.Corners[at - 1] = new CornerCut(size * (s.Inch ? 25.4 : 1), kind, feed, angle) { Line = lead.Approach ? null : line };
         }
     }
 

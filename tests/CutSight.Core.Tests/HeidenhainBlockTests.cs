@@ -99,4 +99,57 @@ public class HeidenhainBlockTests
         Assert.Empty(Problems(tp));
         Assert.Equal((MoveKind.Linear, 200.0, 40.0), (tp.Moves[^1].Kind, tp.Moves[^1].Feed, tp.Moves[^1].End.Z));
     }
+
+    [Fact]
+    public void A_string_parameter_does_not_change_the_Q_parameter_of_its_number()
+    {
+        var tp = Run("Q1 = 20", "QS1 = \"MILL\"", "L X+Q1 Y+0 Z+5 R0 FMAX");
+        Assert.Equal(20, tp.Moves[^1].End.X);
+        Assert.Contains("QS1", Assert.Single(Problems(tp)));
+    }
+
+    [Theory]
+    [InlineData("QS13=\"D8 MILL\"")]
+    [InlineData("QS13=\"D8 MILL\" ;ROUGH-OUT TOOL")]
+    public void The_tool_of_a_cycle_by_its_name_is_read_on_a_line_of_its_own(string name)
+    {
+        var tp = Run("CYCL DEF 14.0 CONTOUR", "CYCL DEF 14.1 CONTOUR LABEL1", "CYCL DEF 20 CONTOUR DATA Q1=-4 Q2=1 Q3=+0 Q4=+0 Q5=+0 Q6=2 Q7=+20 Q8=0 Q9=+1",
+            "TOOL CALL \"D8 MILL\" Z S2000", "TOOL CALL \"D6 DRILL\" Z S2000", "CYCL DEF 21 PILOT DRILLING ~", "Q10=-4 ;PLUNGING DEPTH ~", "Q11=100 ~", name, "L X+0 Y+0 Z+50 R0 FMAX M3",
+            "CYCL CALL", "L Z+50 FMAX M30", "LBL 1", "L X-20 Y-20 RR", "L Y+20", "L X+20", "L Y-20", "L X-20", "LBL 0");
+        Assert.Empty(Problems(tp));
+        Assert.Equal(-4, tp.Moves.Min(m => m.End.Z), 6);
+    }
+
+    [Fact]
+    public void Names_of_labels_and_tools_are_not_mixed_with_numbers()
+    {
+        var tp = Run("TOOL CALL \"D6 END MILL\" Z S2000", "L X+0 Y+0 Z+50 R0 FMAX M3", "CALL LBL \"SUB\"", "CALL LBL 5002", "TOOL CALL 1001 Z S2000", "L X+9 Z+50 R0 FMAX M30",
+            "LBL \"SUB\"", "L X+1 FMAX", "LBL 0", "LBL 5002", "L X+2 FMAX", "LBL 0");
+        Assert.Empty(Problems(tp));
+        Assert.Equal([1.0, 2, 9], tp.Moves.Where(m => m.End.X != m.Start.X).Select(m => m.End.X));
+        Assert.Equal(2, tp.Moves.Where(m => m.End.X != m.Start.X).Select(m => m.Tool).Distinct().Count());
+        Assert.Equal(1001, tp.Moves[^1].Tool);
+    }
+
+    [Theory]
+    [InlineData("; a note\n")]
+    [InlineData("\n  ; a note\n;\n0 ; another\n")]
+    public void Comments_before_the_program_are_passed_over(string before)
+    {
+        var tp = Interpreter.Run(before + "0 BEGIN PGM T MM\n1 TOOL CALL 1 Z S1000 F100\n2 L X+5 Y+0 Z+10 R0 FMAX M3\n3 END PGM T MM");
+        Assert.Empty(Problems(tp));
+        Assert.Contains(tp.Diagnostics, d => d.Message.Contains("Klartext"));
+        Assert.Equal(5, tp.Moves[^1].End.X);
+    }
+
+    [Theory]
+    [InlineData("F500", 500)]
+    [InlineData("FMAX", 100)]
+    public void The_arc_of_dep_lct_has_the_feed_and_the_line_of_its_block(string feed, double expected)
+    {
+        var tp = Run("L X-30 Y-30 Z-5 R0 FMAX M3", "APPR LCT X+0 Y+0 R10 RL F100", "L Y+50", "L X+50", "L Y+0", "L X+0", "DEP LCT X-30 Y-30 R10 " + feed);
+        Assert.Empty(Problems(tp));
+        var arc = tp.Moves.Last(m => m.IsArc);
+        Assert.Equal((8, expected), (arc.Line, arc.Feed));
+    }
 }

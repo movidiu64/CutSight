@@ -36,6 +36,9 @@ internal readonly record struct CornerCut(double Size, CornerKind Kind, double? 
 {
     /// <summary>Wire, 4 axes: the radius on the other face of the part.</summary>
     public double OtherSize { get; init; }
+
+    /// <summary>The line of the program it belongs to, when that is not the line of the move before it.</summary>
+    public int? Line { get; init; }
 }
 
 public sealed partial class Interpreter
@@ -229,6 +232,7 @@ public sealed partial class Interpreter
             End = to,
             Center = arc.Centre with { Z = a.End.Z },
             Feed = corner.Feed ?? a.Feed,
+            Line = corner.Line ?? a.Line,
         };
     }
 
