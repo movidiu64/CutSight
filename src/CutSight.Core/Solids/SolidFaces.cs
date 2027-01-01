@@ -94,7 +94,10 @@ internal sealed partial class SolidFaces
         double open = all;
         int found = 0, failed = 0, looks = 0;
         bool isFree = false;
-        foreach (int seed in FromTheMiddle(piece))
+        var seeds = new Stack<int>(Enumerable.Reverse(FromTheMiddle(piece)));
+        var divided = new HashSet<int>();
+        int sorted = 0;
+        while (seeds.TryPop(out int seed))
         {
             if (Of[seed] != None || _areas[seed] < 1e-4 * _cell * _cell || _faces.SampleOf(_triangles[seed]) is not { } sample)
                 continue;
@@ -122,7 +125,25 @@ internal sealed partial class SolidFaces
             }
             var region = Sharpest(seed);
             looks++;
+            // A place on the rounded rim of a shallow flat is near to its floor and to the top: each level is looked at by itself first.
+            if (region is not null && region.Tolerance > StockFaces.Finest && divided.Count < 2 * Tries && divided.Add(seed) && Levels(region) is { Count: > 0 } levels)
+            {
+                levels.ForEach(seeds.Push);
+                continue;
+            }
             int number = region is null ? None : NumberOf(region);
+            // Taken for a face that is known better, though the place itself does not lie on that: it is beside it, and there what is far from it says more.
+            bool isBeside = region is not null && number < Models.Count && region.Tolerance > Models[number].Tolerance;
+            if (isBeside && sorted < Models.Count)
+            {
+                (sorted, looks) = (Models.Count, 0);
+                List<int> still = [.. piece.Where(t => Of[t] == None)];
+                open = still.Sum(t => _areas[t]);
+                _piece++;
+                still.ForEach(t => _mark[t] = _piece);
+                seeds = new(Enumerable.Reverse(FromTheMiddle(still)));
+                continue;
+            }
             double area = 0, own = 0;
             if (region is not null)
             {
@@ -136,9 +157,17 @@ internal sealed partial class SolidFaces
             }
             // Rows of a ball mill beside each other, or a place on a freely curved surface that a round one is near to.
             bool isNarrow = region is not null && Width(region, area) < (region.Tolerance < 0.005 ? 10 : 25) * _cell;
-            if (region is null || own < 0.4 * area || (isNarrow && region.Tolerance > StockFaces.Finest))
+            if (isBeside)
             {
-                _wasted++;
+                foreach (var t in region!.Triangles)
+                {
+                    if (_numbers[t] is var n && Of[n] == None)
+                        Take(n, Free);
+                }
+            }
+            if (region is null || isBeside || own < 0.4 * area || (isNarrow && region.Tolerance > StockFaces.Finest))
+            {
+                _wasted += isBeside ? 0 : 1;
                 foreach (int t in Around(seed, 3 << Math.Min(failed++, 5))) // farther each time: where one place is freely curved, those round it are too
                     Take(t, Free);
                 continue;
@@ -252,6 +281,32 @@ internal sealed partial class SolidFaces
         return Models.Count;
     }
 
+    /// <summary>
+    /// The middles of the levels in a rough flat region, that of the largest last: parts of it that lie exactly as it does, one higher than the
+    /// other. Rows of a ball mill lean against it and give none.
+    /// </summary>
+    private List<int> Levels(StockRegion region)
+    {
+        if (region.Model.Shape != FaceShape.Plane)
+            return [];
+        var way = region.Out(region.Model.Centre);
+        var flat = region.Triangles.Select(t => _numbers[t]).Where(t => Of[t] == None && Vec3.Dot(_normals[t], way) > 1 - 1e-6)
+            .Select(t => (Triangle: t, At: Vec3.Dot(Mesh.Middle(t), way))).OrderBy(t => t.At).ThenBy(t => t.Triangle).ToList();
+        var found = new List<(List<int> Triangles, double Area)>();
+        for (int k = 0; k < flat.Count;)
+        {
+            int first = k;
+            while (++k < flat.Count && flat[k].At - flat[first].At < LeastStep) { }
+            List<int> level = [.. flat[first..k].Select(t => t.Triangle)];
+            if (level.Sum(t => _areas[t]) is var area && area > Least)
+                found.Add((level, area));
+        }
+        // Where rows of a ball mill have a flat triangle beside the next one, it is a line and no level.
+        return [.. found.OrderBy(l => l.Area).Select(l => MiddleOf(l.Triangles)).Where(t => _depth[t] > 2)];
+
+        int MiddleOf(List<int> level) => FromTheMiddle(Pieces(level, Smooth).ToList().MaxBy(p => p.Sum(t => _areas[t]))!)[0];
+    }
+
     /// <summary>The triangles of a piece, those farthest from its rim first; of those as far, the large ones.</summary>
     private int[] FromTheMiddle(List<int> piece)
     {
@@ -291,18 +346,18 @@ internal sealed partial class SolidFaces
     {
         for (int k = 3 * t; k < 3 * t + 3; k++)
         {
-            if (Of[Mesh.Over[k] / 3] is >= 0 and var number && IsOn(number))
+            if (Of[Mesh.Over[k] / 3] is >= 0 and var number && IsOn(number, at, normal))
                 return number;
         }
         for (int number = Models.Count - 1; number >= 0; number--)
         {
-            if (IsOn(number))
+            if (IsOn(number, at, normal))
                 return number;
         }
         return None;
-
-        bool IsOn(int number) => Math.Abs(Models[number].Model.Distance(at)) < 1.5 * Models[number].Tolerance && Vec3.Dot(Models[number].Out(at), normal) > 0.99;
     }
+
+    private bool IsOn(int number, Vec3 at, Vec3 normal) => Math.Abs(Models[number].Model.Distance(at)) < 1.5 * Models[number].Tolerance && Vec3.Dot(Models[number].Out(at), normal) > 0.99;
 
     private IEnumerable<int> Around(int start, int rings)
     {

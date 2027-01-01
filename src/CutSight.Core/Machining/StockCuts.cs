@@ -238,6 +238,38 @@ internal sealed class StockCuts
         return false;
     }
 
+    /// <summary>
+    /// How far along a line one cut that takes a point of it goes on without a break; the point itself where none does. What stands right after
+    /// that is found however thin it is, if no other cut takes it.
+    /// </summary>
+    /// <param name="step">How close the places are that are looked at: in a straight cut there are no gaps, in others there can be.</param>
+    public double Along(Vec3 p, Vec3 way, double from, double step, double far)
+    {
+        var start = p + way * from;
+        if (Array.Find(BlockOf(start), c => c.Has(start) && c.Takes(start)) is not { } cut)
+            return from;
+        double last = from;
+        while (last < far)
+        {
+            double next = last + step;
+            if (Takes(next))
+            {
+                last = next;
+                continue;
+            }
+            while (next - last > 1e-6)
+            {
+                double middle = (last + next) / 2;
+                if (Takes(middle)) last = middle;
+                else next = middle;
+            }
+            break;
+        }
+        return last;
+
+        bool Takes(double at) => p + way * at is var q && cut.Has(q) && cut.Takes(q);
+    }
+
     private StockCut[] BlockOf(Vec3 p)
     {
         var key = ((int)Math.Floor(p.X / _block), (int)Math.Floor(p.Y / _block), (int)Math.Floor(p.Z / _block));

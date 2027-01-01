@@ -65,7 +65,7 @@ public static class StockExport
             return Solid(to, format, shape, name, Roughly(faces), progress, cancel);
         }
         var triangles = SolidBuilder.Triangles(faces, stock, Within, cancel);
-        return Mesh(to, format, triangles, name, [], progress, cancel);
+        return Mesh(to, format, triangles, name, Roughly(faces), progress, cancel);
     }
 
     /// <summary>Of a turned part, cut as far as a move and a fraction of it.</summary>
