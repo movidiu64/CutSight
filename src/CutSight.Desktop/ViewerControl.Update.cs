@@ -27,6 +27,7 @@ public partial class ViewerControl
     private LocalText? _updateText;
     private CancellationTokenSource? _updateCancel;
     private bool _updateFailed;
+    private bool? _inPlace; // the files of the new version are there and this one still runs; true: with another plugin
     private Task<bool>? _installing; // files being exchanged: not to be stopped half way
 
     private static RunningBuild ReadRunning()
@@ -62,7 +63,7 @@ public partial class ViewerControl
     /// <param name="quiet">Not asked for by the user: without a network nothing is said.</param>
     private async Task FindUpdate(bool quiet)
     {
-        if (_updateCancel is not null)
+        if (_updateCancel is not null || _inPlace is not null)
             return;
         if (!HasOpenSsl())
         {
@@ -133,6 +134,11 @@ public partial class ViewerControl
             running.Cancel();
             return;
         }
+        if (_inPlace is not null)
+        {
+            await RestartWhenSaved();
+            return;
+        }
         if (!InReleases)
         {
             _updateText = "This CutSight was built from its source, and does not update itself. The list of versions has the packages.";
@@ -170,7 +176,6 @@ public partial class ViewerControl
         {
             Say($"Downloading {file.Size / 1048576.0:0} MB…");
             SettingsCard.UpdateProgress.Value = 0;
-            bool plugin;
             var keep = installer.BySetup ? FileOptions.Asynchronous : FileOptions.DeleteOnClose | FileOptions.Asynchronous;
             await using (var download = new FileStream(package, FileMode.CreateNew, FileAccess.ReadWrite, FileShare.None, 1 << 16, keep))
             {
@@ -193,9 +198,8 @@ public partial class ViewerControl
                 _installing = RunSetup(package, file);
                 Say("Putting the new version in place. Windows asks for your permission first.");
             }
-            plugin = await _installing!;
-            await Restart(plugin);
-            return;
+            _inPlace = await _installing!;
+            await RestartWhenSaved();
         }
         catch (OperationCanceledException) when (cancel.IsCancellationRequested)
         {
@@ -275,6 +279,20 @@ public partial class ViewerControl
         await Task.WhenAny(_installing);
     }
 
+    /// <summary>
+    /// The text could be changed all the time while the new version came: it is asked for again. With Cancel this version goes on, and the
+    /// new one starts the next time.
+    /// </summary>
+    internal async Task RestartWhenSaved()
+    {
+        if (await MayLeaveText())
+        {
+            await Restart(_inPlace == true);
+            return;
+        }
+        Say("The new version is in place. It starts with the next start of CutSight.");
+    }
+
     /// <summary>Starts the new version where this one is, with the same program, and ends this one.</summary>
     private async Task Restart(bool plugin)
     {
@@ -301,7 +319,7 @@ public partial class ViewerControl
         {
             Log.Error("at the start of the new version", ex);
             Fail($"The new version is in place, but it did not start. {ex.Reason()}");
-            _update = null;
+            (_update, _inPlace) = (null, null);
             ShowUpdate();
             return;
         }
@@ -347,9 +365,9 @@ public partial class ViewerControl
         card.UpdateText.Text = _updateText?.Local ?? "";
         card.UpdateText.Foreground = _updateFailed ? PageParts.Brush(PageParts.Red) : Foreground;
         card.UpdateText.IsVisible = _updateText is not null;
-        card.UpdateProgress.IsVisible = busy && _update is not null;
+        card.UpdateProgress.IsVisible = busy && _update is not null && _inPlace is null;
         card.UpdateButton.IsEnabled = _installing is null;
-        card.UpdateButton.Content = busy ? T("Cancel") : _update is not null ? ByPackage ? T("Download the package…") : T("Update and restart") : T("Look now");
+        card.UpdateButton.Content = busy ? T("Cancel") : _inPlace is not null ? T("Restart now") : _update is not null ? ByPackage ? T("Download the package…") : T("Update and restart") : T("Look now");
         UpdateDot.IsVisible = _update is not null;
     }
 
@@ -360,7 +378,7 @@ public partial class ViewerControl
         _settings.UpdateChannel = channel;
         _settings.UpdatesAsked = null;
         SaveSettings();
-        if (_updateCancel is not null)
+        if (_updateCancel is not null || _inPlace is not null)
             return; // the one that is running is finished first
         _update = null;
         _updateText = null;

@@ -75,6 +75,14 @@ internal sealed class ToolTable
         SaveOfFiles();
     }
 
+    /// <summary>The tools of one program are now those of another one too, or go with its name. Null: nobody has them any more.</summary>
+    public void Rename(string from, string? to, bool keep)
+    {
+        ReadOfFiles();
+        if (ViewerSettings.Rename(_ofFiles, ControlChoice.Key(from), to is null ? null : ControlChoice.Key(to), keep, tools => new(tools)))
+            SaveOfFiles();
+    }
+
     public static ToolTable Load()
     {
         var table = new ToolTable();
@@ -87,27 +95,33 @@ internal sealed class ToolTable
 
     private void ReadTools()
     {
-        if (Read<List<Entry>>(FilePath) is not { } entries)
+        if (Read<List<Entry?>>(FilePath) is not { } entries)
             return;
         _tools.Clear();
-        foreach (var tool in entries.Where(e => e.IsTool).Select(e => e.Tool))
+        foreach (var tool in Usable(entries))
             _tools[tool.Number] = tool;
     }
 
     private void ReadOfFiles()
     {
-        if (Read<Dictionary<string, List<Entry>>>(OfFilesPath) is not { } files)
+        if (Read<Dictionary<string, List<Entry?>?>>(OfFilesPath) is not { } files)
             return;
         _ofFiles.Clear();
         foreach (var (file, entries) in files)
         {
             var tools = new Dictionary<int, ToolDefinition>();
-            foreach (var entry in (entries ?? []).Where(e => e.IsTool))
-                tools[entry.Number] = entry.Tool;
+            foreach (var tool in Usable(entries ?? []))
+                tools[tool.Number] = tool;
             if (tools.Count > 0)
                 _ofFiles[file] = tools;
         }
     }
+
+    /// <summary>A file that was changed by hand may have anything in it.</summary>
+    private static IEnumerable<ToolDefinition> Usable(List<Entry?> entries) => entries.OfType<Entry>().Where(e => e.IsTool).Select(e => e.Tool);
+
+    /// <summary>The tools in the text of such a file.</summary>
+    internal static IReadOnlyList<ToolDefinition> In(string json) => [.. Usable(JsonSerializer.Deserialize<List<Entry?>>(json, Json) ?? [])];
 
     private static T? Read<T>(string path) where T : class
     {
