@@ -87,7 +87,7 @@ public sealed partial class Interpreter
         if (roughing && radius > tool + 1e-6)
             s.Warning(line, "G275: the slot is wider than twice the tool's diameter (without the allowance Q368); the control limits the roughing width to that.");
 
-        double feed = CycleLength(s, 207), plungeFeed = CycleLength(s, 206), finishFeed = CycleLength(s, 385);
+        double feed = CycleFeed(s, 207), plungeFeed = CycleFeed(s, 206), finishFeed = CycleFeed(s, 385);
         if (feed <= 0)
             feed = s.MinuteFeed(line);
         if (feed <= 0)

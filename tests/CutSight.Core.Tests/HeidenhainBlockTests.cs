@@ -152,4 +152,42 @@ public class HeidenhainBlockTests
         var arc = tp.Moves.Last(m => m.IsArc);
         Assert.Equal((8, expected), (arc.Line, arc.Feed));
     }
+
+    [Fact]
+    public void Feeds_of_inch_programs_are_tenths_of_an_inch_per_minute()
+    {
+        var tp = Interpreter.Run("BEGIN PGM T INCH\nTOOL CALL 1 Z S1000 F100\nL X+0 Y+0 Z+2 R0 FMAX M3\nCYCL DEF 200 D Q200=0.1 Q201=-0.5 Q206=50 Q202=1 Q210=0 Q203=+0 Q204=1 Q211=0\n"
+            + "CYCL CALL\nL Z+0.5 F AUTO\nL X+1 F200\nRND R0.1 F30\nL Y+1\nL X+2 M136 F0.01\nEND PGM T INCH");
+        Assert.Empty(Problems(tp));
+        double FeedOf(int line) => tp.Moves.Last(m => m.Line == line && !m.IsRapid && !m.IsArc).Feed;
+        Assert.Equal((254.0, 508.0, 127.0), (FeedOf(5), FeedOf(6), FeedOf(4)));
+        Assert.Equal(76.2, tp.Moves.Single(m => m.IsArc).Feed, 6);
+        var iso = Interpreter.Run("%T G70 *\nN10 T1 G17 S1000 *\nN20 G00 G90 X+0 Y+0 Z+1 M03 *\nN30 G01 X+1 F100 *\nN40 G83 P01 .1 P02 -.5 P03 1 P04 0 P05 40 *\nN50 G79 *\nN99999999 %T G70 *");
+        Assert.Equal([254.0, 101.6], iso.Moves.Where(m => !m.IsRapid).Select(m => Math.Round(m.Feed, 6)));
+    }
+
+    [Fact]
+    public void Subprograms_are_nested_up_to_19_levels()
+    {
+        Toolpath Nested(int levels) => Run(["L X+0 Y+0 Z+5 R0 FMAX", "CALL LBL 1", "L M30",
+            .. Enumerable.Range(1, levels).SelectMany(n => new[] { $"LBL {n}", $"L X+{n} FMAX", n < levels ? $"CALL LBL {n + 1}" : "L Y+1 FMAX", "LBL 0" })]);
+        Assert.Empty(Problems(Nested(19)));
+        Assert.Equal(19, Nested(19).Moves[^1].End.X);
+        string said = Assert.Single(Problems(Nested(20)));
+        Assert.StartsWith("Error: Subprograms nested more than 19 deep", said);
+        Assert.DoesNotContain("Fanuc", said);
+    }
+
+    [Fact]
+    public void Programs_call_each_other_up_to_19_levels_beside_the_subprograms()
+    {
+        Toolpath Nested(int levels) => Interpreter.Run("BEGIN PGM T MM\nL X+0 Y+0 Z+5 R0 FMAX\nCALL LBL 1\nL M30\nLBL 1\nCALL PGM P1\nLBL 0\nEND PGM T MM", new InterpreterOptions
+        {
+            NamedSubprogramSource = name => int.TryParse(name.TrimStart('P').Split('.')[0], out int n) && n <= levels
+                ? ($"BEGIN PGM {name} MM\nL X+{n} FMAX\n{(n < levels ? $"CALL PGM P{n + 1}" : "")}\nEND PGM {name} MM", $"{name}.H") : null,
+        });
+        Assert.Empty(Problems(Nested(19)));
+        Assert.Equal(19, Nested(19).Moves[^1].End.X);
+        Assert.Contains("Programs that call each other more than 19 deep", Assert.Single(Problems(Nested(20))));
+    }
 }

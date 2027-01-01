@@ -22,6 +22,12 @@ public sealed partial class Interpreter
     private static double CycleLength(State s, int number) =>
         s.Q.TryGetValue(number, out double value) && double.IsFinite(value) ? value * (s.Inch ? 25.4 : 1) : 0;
 
+    /// <summary>The millimetres per minute of an F: in inch programs the control counts it in tenths of an inch per minute (TNC 640 ISO manual 9/2016).</summary>
+    private static double HeidenhainFeed(double value, State s) => s.Inch ? value * 2.54 : value;
+
+    /// <summary>A feed of a cycle, mm/min: in inch programs taken as the F of the blocks.</summary>
+    private static double CycleFeed(State s, int number) => s.Q.TryGetValue(number, out double value) && double.IsFinite(value) ? HeidenhainFeed(value, s) : 0;
+
     private static double CycleValue(State s, int number, double missing) =>
         s.Q.TryGetValue(number, out double value) && double.IsFinite(value) ? value : missing;
 
@@ -165,8 +171,8 @@ public sealed partial class Interpreter
     private static void MillBore(double surface, double depth, double tool, int line, State s)
     {
         double radius = Math.Abs(CycleLength(s, 335)) / 2 - tool, turn = Math.Abs(CycleLength(s, 334));
-        if (CycleLength(s, 206) > 0)
-            s.Feed = CycleLength(s, 206);
+        if (CycleFeed(s, 206) > 0)
+            s.Feed = CycleFeed(s, 206);
         RequireFeed(line, s);
         var centre = s.Position;
         double bottom = surface + depth;
@@ -425,7 +431,7 @@ public sealed partial class Interpreter
             s.InfoOnce("hh-plunge", line, "Q366: the tool goes down on a helix or to and fro. The angle (ANGLE in the control's tool table) is not in the program; 3° is drawn.");
         }
 
-        double millFeed = CycleLength(s, 207), plungeFeed = CycleLength(s, 206), finishFeed = CycleLength(s, 385);
+        double millFeed = CycleFeed(s, 207), plungeFeed = CycleFeed(s, 206), finishFeed = CycleFeed(s, 385);
         if (millFeed <= 0)
             millFeed = s.Feed;
         if (plungeFeed <= 0)

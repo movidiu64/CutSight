@@ -61,6 +61,7 @@ Klartext: HEIDENHAIN TNC 640 User's Manual, HEIDENHAIN Conversational Programmin
 | G84 / G86 | Older cycles: tapping with a floating holder, thread cutting | Not simulated | ❌ |
 | G56, G57, G58, G59, G74, G75, G76, G77, G78 | Cycles of older controls: grooves, pockets, SL cycles I | Not simulated | ❌ |
 | G85 P01–P03 | Older cycle 17, rigid tapping: P03 the pitch | Simulated, feed = S × pitch, out at feed | 🔸 |
+| F | Feed: mm/min in programs in mm, 1/10 inch/min in programs in inches (9/2016 manual) | Read so, the feeds of the cycles (Q206, Q207 …) too; that these count in the same unit is assumed. After M136 inches per revolution | ⚠️ |
 | G90 / G91 | Absolute / incremental | Simulated, also for I / J | ✅ |
 | G98 | Label: `G98 L n`; `G98 L0` ends a subprogram (p. 236–239) | Simulated | ✅ |
 | G99 | Tool definition T L R | Simulated (radius) | ✅ |
@@ -188,6 +189,6 @@ Klartext: HEIDENHAIN TNC 640 User's Manual, HEIDENHAIN Conversational Programmin
 
 | Item | On the control | CutSight | Status |
 |---|---|---|---|
-| Subprogram | After M2 / M30, `G98 L n` … `G98 L0`, called with `L n,0` (p. 237) | Simulated | ✅ |
+| Subprogram | After M2 / M30, `G98 L n` … `G98 L0`, called with `L n,0` (p. 237); nested up to 19 levels (9/2016, p. 319) | Simulated; an error for a deeper call, which is left out | ✅ |
 | Section repeat | `G98 L n` … `L n,m`: runs m + 1 times (p. 239) | Simulated | ✅ |
-| Program call | `%name` (.I), or `%:PGM:` name and `%<>%`: runs from where the tool is and returns; Q parameters and coordinate changes stay in force (p. 317–318 of the 9/2016 manual) | Simulated for ISO files next to the program; its moves are shown on the line of the call. A Klartext file (.H) is left out with a message | ✅ |
+| Program call | `%name` (.I), or `%:PGM:` name and `%<>%`: runs from where the tool is and returns; Q parameters and coordinate changes stay in force; up to 19 levels (p. 317–319 of the 9/2016 manual) | Simulated for ISO files next to the program; its moves are shown on the line of the call. A Klartext file (.H) is left out with a message | ✅ |

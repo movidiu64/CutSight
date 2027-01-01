@@ -371,7 +371,7 @@ public sealed partial class Interpreter
     private void HeidenhainCorner(int g, Dictionary<char, Word> words, int line, State s)
     {
         bool given = words.Remove('R', out var size);
-        double? feed = words.Remove('F', out var f) && f.Value > 0 ? (s.Inch ? f.Value * 25.4 : f.Value) : null;
+        double? feed = words.Remove('F', out var f) && f.Value > 0 ? HeidenhainFeed(f.Value, s) : null;
         if (!given || size.Value <= 0)
         {
             s.Error(line, $"{FormatG(g)} needs R ({(g == 240 ? (LocalText)"the length of the chamfer" : "the radius of the arc")}).");

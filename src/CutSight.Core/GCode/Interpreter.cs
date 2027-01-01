@@ -190,6 +190,9 @@ public sealed partial class Interpreter
     /// </summary>
     public const int MaxSubprogramDepth = 15;
 
+    /// <summary>Heidenhain: 19 levels of subprograms, and 19 of main programs called by others (TNC 640 ISO manual 9/2016, p. 319).</summary>
+    private const int HeidenhainDepth = 19;
+
     /// <summary>Turns of one Heidenhain polar helix (G12 / G13 with G91 H) that are drawn.</summary>
     private const int MaxHelixTurns = 1000;
 
@@ -438,6 +441,7 @@ public sealed partial class Interpreter
             pc = philips.Main.Start;
         // The lines of other Klartext programs are shown on the line that called them, or on the first that names them.
         bool IsProgram(int at) => programsUsed?.IsStart(at) == true;
+        bool IsTooDeep(int at) => _dialect.HeidenhainCycles ? calls.Count(c => c.IsProgram == IsProgram(at)) >= HeidenhainDepth : calls.Count >= MaxSubprogramDepth;
         int? selectedProgram = null; // %:PGM: / SEL PGM
         int foreignMoves = 0, foreignMessages = 0;
         void ShowOnOwnLines(int? callLine)
@@ -462,7 +466,7 @@ public sealed partial class Interpreter
         {
             while (NextSubcontour(state) is int label)
             {
-                if (_heidenhain?.Labels.TryGetValue(label, out int at) != true || calls.Count >= MaxSubprogramDepth)
+                if (_heidenhain?.Labels.TryGetValue(label, out int at) != true || IsTooDeep(at))
                 {
                     state.Error(cycle.Line, $"The contour's subprogram LBL {label} is not in this program; nothing is machined.");
                     cycle.Failed = true;
@@ -596,7 +600,7 @@ public sealed partial class Interpreter
             if (state.Declared is { } declared)
             {
                 // DECLARE CONTOUR: its subprogram runs now, with the Q parameters as they are.
-                if (_heidenhain?.Labels.TryGetValue(declared.Label, out int at) != true || calls.Count >= MaxSubprogramDepth)
+                if (_heidenhain?.Labels.TryGetValue(declared.Label, out int at) != true || IsTooDeep(at))
                 {
                     state.Error(line, "DECLARE CONTOUR: the contour's subprogram is not in this program, or programs are nested too deep.");
                     pc++;
@@ -632,9 +636,10 @@ public sealed partial class Interpreter
                         pc++;
                     }
                 }
-                else if (calls.Count >= MaxSubprogramDepth)
+                else if (IsTooDeep(at))
                 {
-                    state.Error(line, $"Subprograms nested more than {MaxSubprogramDepth} deep (Fanuc alarm PS0077); the call is skipped.");
+                    state.Error(line, IsProgram(at) ? (LocalText)$"Programs that call each other more than {HeidenhainDepth} deep: the control stops; the call is skipped."
+                        : $"Subprograms nested more than {HeidenhainDepth} deep: the control stops; the call is skipped.");
                     pc++;
                 }
                 else
@@ -1490,7 +1495,7 @@ public sealed partial class Interpreter
         }
 
         if (words.TryGetValue('F', out var f))
-            s.Feed = s.Inch && s.FeedMode != InverseTimeFeed ? f.Value * 25.4 : f.Value;
+            s.Feed = _dialect.HeidenhainCycles && s.FeedMode != FeedPerRevolution ? HeidenhainFeed(f.Value, s) : s.Inch && s.FeedMode != InverseTimeFeed ? f.Value * 25.4 : f.Value;
         if (words.TryGetValue('S', out var sw) && !s.SurfaceSpeedOn)
             s.Spindle = sw.Value;
         if (words.TryGetValue('T', out var t) && !s.IsWire) // on a wire machine T84, T91… are machine functions
@@ -2458,7 +2463,7 @@ public sealed partial class Interpreter
             return;
         }
 
-        double feed = Q(206);
+        double feed = CycleFeed(s, 206);
         if (cycle is 207 or 209)
             feed = Math.Abs(Q(239)) > 0 && s.Spindle > 0 ? s.Spindle * Math.Abs(Q(239)) : 0; // rigid tapping: the speed times the pitch
         HeidenhainHole(fanuc, surface, depth, Q(202), feed, line, s);
@@ -2513,9 +2518,9 @@ public sealed partial class Interpreter
             if (third > 0 && s.Spindle > 0)
                 s.Feed = s.Spindle * third; // rigid tapping: the speed times the pitch
         }
-        else if (P(5) > 0)
+        else if (s.Q.GetValueOrDefault(HeidenhainIsoReader.OldCycleParameter(5)) is > 0 and double given)
         {
-            s.Feed = P(5);
+            s.Feed = HeidenhainFeed(given, s);
         }
         // Advanced stop distance (TNC 410 user's manual p. 125): 0.6 mm, for more than 30 mm of depth a 50th of it, 7 mm at most.
         double? above = cycle == 1 ? Math.Abs(depth) <= 30 ? 0.6 : Math.Min(Math.Abs(depth) / 50, 7) : null;

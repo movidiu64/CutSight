@@ -354,8 +354,8 @@ public sealed partial class Interpreter
         s.InfoOnce("hh-stud", line, $"G256 / G257 / G258: at each depth the stud is milled round from the blank's edge inwards, from a start point 2 mm beside the blank; "
             + $"the way between the rounds is an assumption. {(finishes ? "" : (LocalText)"The allowance Q368 stays on the stud.")}");
 
-        double millFeed = CycleLength(s, 207), plungeFeed = CycleLength(s, 206);
-        double finishFeed = s.HhCycleGiven.Contains(385) ? CycleLength(s, 385) : 0;
+        double millFeed = CycleFeed(s, 207), plungeFeed = CycleFeed(s, 206);
+        double finishFeed = s.HhCycleGiven.Contains(385) ? CycleFeed(s, 385) : 0;
         if (millFeed <= 0)
             millFeed = s.Feed;
         if (plungeFeed <= 0)
