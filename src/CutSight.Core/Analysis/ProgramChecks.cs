@@ -177,7 +177,11 @@ public static class ProgramChecks
             return new Finding(CheckState.Warning, "contact if each axis rapids at its own speed", hits.Select(c => c.Line));
         hits.RemoveAll(c => c.IfEachAxis);
         if (hits.Count > 0 && hits.TrueForAll(c => c.Assumed))
-            return Drawn(hits.Select(c => c.Tool), hits.Select(c => c.Line));
+        {
+            return kind == CollisionKind.Rapid
+                ? new(CheckState.Warning, $"contact with the insert of {Numbers(hits.Select(c => c.Tool).Distinct())} beside its thread: its width is assumed", hits.Select(c => c.Line))
+                : Drawn(hits.Select(c => c.Tool), hits.Select(c => c.Line));
+        }
         hits.RemoveAll(c => c.Assumed);
         return hits.Count == 0 ? null : Problem(hits.Exists(c => kind == CollisionKind.Rapid || SizeKnown(run.Toolpath, c.Tool)), hits.Select(c => c.Line));
     }

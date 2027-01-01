@@ -28,28 +28,40 @@ internal static class TurningPath
         return path;
     }
 
-    /// <summary>
-    /// The tip direction when nobody says it, from the side of the path the part is on: outside (3) or inside (2) towards the chuck, 4 and 1 the other way.
-    /// </summary>
-    public static int TipOf(IEnumerable<Move> moves)
+    /// <summary>On which side of the cuts the part is: how far towards the axis and towards the chuck, mm, and how far the tool went towards the chuck.</summary>
+    internal readonly record struct PartSide(double ToAxis, double ToChuck, double Way)
     {
-        double toAxis = 0, toChuck = 0;
-        foreach (var m in moves)
-        {
-            if (m.Compensation == CutterCompensation.Off || m.IsRapid)
-                continue;
-            // With G42 the part is on the left of the travel, with G41 on the right (seen with Z to the right and X up).
-            double side = m.Compensation == CutterCompensation.Right ? 1 : -1;
-            toAxis -= side * (m.End.Z - m.Start.Z);
-            toChuck += side * (m.End.X - m.Start.X);
-        }
-        return (toAxis >= 0, toChuck >= 0) switch
+        public static PartSide operator +(PartSide a, PartSide b) => new(a.ToAxis + b.ToAxis, a.ToChuck + b.ToChuck, a.Way + b.Way);
+
+        /// <summary>
+        /// The tip direction when nobody says it: outside (3) or inside (2) towards the chuck, 4 and 1 the other way. A tool that goes to the chuck
+        /// along a part that gets thinner there is still an ordinary one.
+        /// </summary>
+        public int Tip => (ToAxis >= 0, ToChuck >= 0 || (Way > 0 && -ToChuck <= Math.Abs(ToAxis))) switch
         {
             (true, true) => 3,
             (true, false) => 4,
             (false, true) => 2,
             (false, false) => 1,
         };
+    }
+
+    /// <summary>The side of the part along the moves with G41 / G42. The one that switches it on is only the way in, and tells nothing.</summary>
+    /// <param name="before">The move before the first one.</param>
+    internal static PartSide SideOf(IEnumerable<Move> moves, Move? before = null)
+    {
+        var found = default(PartSide);
+        foreach (var m in moves)
+        {
+            bool on = before is not null && before.Compensation == m.Compensation;
+            before = m;
+            if (m.Compensation == CutterCompensation.Off || m.IsRapid || !on)
+                continue;
+            // With G42 the part is on the left of the travel, with G41 on the right (seen with Z to the right and X up).
+            double side = m.Compensation == CutterCompensation.Right ? 1 : -1, z = m.End.Z - m.Start.Z;
+            found += new PartSide(-side * z, side * (m.End.X - m.Start.X), -z);
+        }
+        return found;
     }
 
     /// <summary>
@@ -73,7 +85,12 @@ internal static class TurningPath
             }
             var tool = known?.Turning ?? new TurningTool(run.Any(m => m.Turning is { IsThread: true }) ? TurningToolKind.Thread : TurningToolKind.Insert);
             double nose = run.Max(m => m.CompensationRadius);
-            tool = tool with { NoseRadius = nose > 0 ? nose : tool.NoseRadius, Tip = tool.Tip ?? (tips.TryGetValue(run.Key, out int tip) ? tip : null) };
+            tool = tool with
+            {
+                NoseRadius = nose > 0 ? nose : tool.NoseRadius,
+                Tip = tool.Tip ?? run.Select(m => m.Turning?.Tip).FirstOrDefault(t => t is not null) ?? (tips.TryGetValue(run.Key, out int tip) ? tip : null),
+                ThreadLead = tool.Kind == TurningToolKind.Thread ? run.Max(m => m.Turning?.Lead ?? 0) : 0,
+            };
             tools[run.Key] = (known ?? new ToolDefinition(run.Key, ToolShape.Turning, 0, Description: "assumed")) with { Diameter = 2 * (tool.NoseRadius ?? 0), Turning = tool };
             if (tool.ShapeUnknown)
             {

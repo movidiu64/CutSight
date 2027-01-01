@@ -43,7 +43,7 @@ point that the program gives. The codes are those of G code system A; system B i
 | G38, G39 | Compensation that keeps its vector; an arc round a corner (p. 153) | Not simulated | ❌ |
 | G36 / G37 | Automatic tool offset by a probe | Left out: its result is only on the machine | ❌ |
 | G37.1, G37.2 | Automatic tool offset in X / Z, the other numbers for it | Left out | ❌ |
-| G40 / G41 / G42 | Nose radius compensation off, left, right, with the radius and the tip direction of the offset (p. 153) | Simulated, from G10, a CUTSIGHT comment or the comment of the tool; without a direction it is worked out from the side of the part, with a message; written between P and Q it is for G70 only, with a message (p. 61) | ✅ |
+| G40 / G41 / G42 | Nose radius compensation off, left, right, with the radius and the tip direction of the offset (p. 153) | Simulated, from G10, a CUTSIGHT comment or the comment of the tool; without a direction it is worked out from the side of the part along the cuts (not the way in), with a message; written between P and Q it is for G70 only, with a message (p. 61) | ✅ |
 | G43.7, G44.7, G49, G49.1 | Tool offset as on a mill (bit 3 of parameter 5040) | Not simulated | ❌ |
 | G50 | With S the highest spindle speed for G96; with X Z the coordinates of the place where the tool is | Simulated; at home it leaves the part where it is | ✅ |
 | G50.1 / G51.1 | Mirror off / on (common §15.1) | Simulated for the second spindle only (Z0); any other is not simulated, with a message | ⚠️ |

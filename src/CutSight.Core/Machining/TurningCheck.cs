@@ -6,7 +6,7 @@ namespace CutSight.Core.Machining;
 /// <summary>What the finished run of a lathe's stock tells besides the collisions: the back edge of an insert, the spindle, tools beside the axis.</summary>
 public static class TurningCheck
 {
-    public static IReadOnlyList<Diagnostic> Find(TurnedRun run) => [.. BackEdge(run), .. Holders(run.Toolpath), .. Spindle(run), .. Beside(run), .. ToolChanges(run)];
+    public static IReadOnlyList<Diagnostic> Find(TurnedRun run) => [.. BackEdge(run), .. Holders(run.Toolpath), .. Spindle(run), .. Beside(run), .. CutOff(run), .. ToolChanges(run)];
 
     /// <summary>The path goes down steeper than the insert can: one message for each line.</summary>
     internal static IEnumerable<Diagnostic> BackEdge(TurnedRun run) =>
@@ -59,6 +59,11 @@ public static class TurningCheck
             before = operation.Tool;
         }
     }
+
+    /// <summary>A part that is cut off falls down: without a second spindle nothing holds it for the next tool.</summary>
+    internal static IEnumerable<Diagnostic> CutOff(TurnedRun run) =>
+        run.Simulation.Gone.OrderBy(g => g.Key).Take(1).Select(g => new Diagnostic(run.Toolpath.Moves[g.Key].Line, DiagnosticSeverity.Info,
+            $"The part is cut off at Z{g.Value:0.##} before T{run.Toolpath.Moves[g.Key].Tool}: it is taken away here, for nothing holds it any more.", DiagnosticKind.Assumption));
 
     internal static IEnumerable<Diagnostic> Beside(TurnedRun run) =>
         run.BesideAxis.Take(1).Select(line => new Diagnostic(line, DiagnosticSeverity.Info,

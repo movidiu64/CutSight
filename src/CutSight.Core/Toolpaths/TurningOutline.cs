@@ -18,7 +18,7 @@ public static class TurningOutline
     /// <summary>Width of a grooving blade that nobody describes, mm.</summary>
     public const double AssumedWidth = 3;
 
-    private const double DefaultEdge = 12, BladeLength = 25, ThreadHeight = 6;
+    private const double DefaultEdge = 12, BladeLength = 25, ThreadTop = 12;
 
     // A common shank and bar, for the drawing of a tool that does not say its own.
     private const double AssumedShank = 20, AssumedBar = 12, ShankLength = 80;
@@ -72,12 +72,22 @@ public static class TurningOutline
         bool neutral = tip is 5 or 6 or 7 or 8;
         var shape = tool.Kind switch
         {
-            TurningToolKind.Thread => Thread(tool.Angle is > 0 and < 180 and var flank ? flank : 60, nose),
-            TurningToolKind.Groove => Blade(tool.Width ?? AssumedWidth, nose, neutral, tool.Face, tool.Inside ? BladeLength : tool.StickOut ?? BladeLength),
+            TurningToolKind.Thread => Thread(tool, double.PositiveInfinity),
+            TurningToolKind.Groove => Blade(tool.Width ?? AssumedWidth, nose, neutral, tool.Face, WorksInside(tool) ? BladeLength : tool.StickOut ?? BladeLength),
             _ when tool.Angle >= 180 => Round(Math.Max(nose, 0.1), neutral),
             _ => Corner(tool, nose, neutral),
         };
         return [.. shape.Select(p => Place(tool, tip, p))];
+    }
+
+    /// <summary>
+    /// The tooth of a threading insert: what of it is sure, for its width is only that of the usual sizes. As high as the thread is deep, or up to
+    /// where the flanks end.
+    /// </summary>
+    internal static IReadOnlyList<TurnPoint> Tooth(TurningTool tool, bool toFlankEnds)
+    {
+        int tip = tool.Tip ?? DefaultTip(tool);
+        return [.. Thread(tool, toFlankEnds || tool.ThreadLead <= 0 ? 0 : 0.65 * tool.ThreadLead).Select(p => Place(tool, tip, p))];
     }
 
     /// <summary>
@@ -98,10 +108,17 @@ public static class TurningOutline
         else
         {
             var insert = Insert(tool with { Tip = neutral ? 8 : 3, Inside = false, Backward = false });
-            double top = insert.Max(p => p.R), side = insert.Max(p => p.Z), left = neutral ? -shank / 2 : 0;
-            double length = along ? Math.Max((tool.StickOut ?? ShankLength) - side, 1) : ShankLength;
-            shape = along && !neutral ? Box(side, side + length, (BarOffset - 0.5) * bar, (BarOffset + 0.5) * bar)
-                : along ? Box(-6, length, top, top + bar) : Box(left, left + shank, top, top + length);
+            double top = insert.Max(p => p.R), left = tool.HeadOffset - shank ?? (neutral ? -shank / 2 : 0);
+            if (along && tip is not (5 or 7))
+            {
+                // The insert lies in the end of the bar, which is no further ahead than it.
+                double from = neutral ? insert.Min(p => p.Z) : insert.Max(p => p.Z), middle = tool.HeadOffset ?? BarOffset * bar;
+                shape = Box(from, Math.Max(tool.StickOut ?? ShankLength, from + 1), middle - bar / 2, middle + bar / 2);
+            }
+            else
+            {
+                shape = along ? Box(-6, tool.StickOut ?? ShankLength, top, top + bar) : Box(left, left + shank, top, top + ShankLength);
+            }
         }
         return [.. shape.Select(p => Place(tool, tip, p))];
 
@@ -169,7 +186,10 @@ public static class TurningOutline
     }
 
     /// <summary>The insert is held by a bar along the axis, not by a shank across it.</summary>
-    public static bool IsBar(TurningTool tool) => tool.Kind == TurningToolKind.Groove ? tool.Face || tool.Inside : tool.Inside;
+    public static bool IsBar(TurningTool tool) => WorksInside(tool) || (tool.Kind == TurningToolKind.Groove && tool.Face);
+
+    /// <summary>The comment says so, or the tip points outwards and no square holder is named.</summary>
+    private static bool WorksInside(TurningTool tool) => tool.Inside || (tool.Tip is 1 or 2 or 6 && tool.Holder is null or { IsBar: true });
 
     /// <summary>What the bar of a tool that works inside is clamped in, when it is known how far it stands out; empty otherwise.</summary>
     public static IReadOnlyList<TurnPoint> Clamping(TurningTool tool)
@@ -294,18 +314,31 @@ public static class TurningOutline
         return shape;
     }
 
-    private static List<TurnPoint> Thread(double angle, double nose)
+    /// <summary>How far a threading insert reaches to each side of its point, mm: as the usual ones of its size do, or of the size for the lead.</summary>
+    private static double ThreadReach(TurningTool tool)
     {
-        double half = angle / 2 * Math.PI / 180, r = Math.Min(nose, 1);
+        double size = tool.Edge ?? (tool.ThreadLead switch { <= 3 => 16, <= 5 => 22, _ => 27 });
+        return Math.Max(size switch { <= 11 => 0.9, <= 16 => 1.7, <= 22 => 2.5, _ => 3.1 }, tool.ThreadLead / 2);
+    }
+
+    /// <param name="height">Only the tooth, up to here but not over the end of the flanks (0: up to there); infinite for the whole insert.</param>
+    private static List<TurnPoint> Thread(TurningTool tool, double height)
+    {
+        double angle = tool.Angle is > 0 and < 180 and var flank ? flank : 60, half = angle / 2 * Math.PI / 180, r = Math.Min(Math.Max(tool.NoseRadius ?? 0, 0), 1);
         // The nose touches the point; the flanks would meet a little under it.
-        double wide = (ThreadHeight - r + r / Math.Sin(half)) * Math.Tan(half);
-        var shape = new List<TurnPoint> { new(-wide, 2 * ThreadHeight), new(-wide, ThreadHeight) };
+        double under = r / Math.Sin(half) - r, ends = Math.Min(Math.Max(ThreadReach(tool) / Math.Tan(half) - under, r), ThreadTop - 1);
+        bool whole = double.IsInfinity(height);
+        double top = whole || height <= 0 ? ends : Math.Min(Math.Max(height, r), ends), wide = (top + under) * Math.Tan(half);
+        var shape = new List<TurnPoint> { new(-wide, top) };
+        if (whole)
+            shape.Insert(0, new(-wide, ThreadTop));
         for (int i = 0; i <= ArcSteps && r > 1e-9; i++)
             shape.Add(new TurnPoint(0, r) + Along(-angle / 2 - 90 - (180 - angle) * i / ArcSteps, r));
         if (r <= 1e-9)
             shape.Add(new(0, 0));
-        shape.Add(new(wide, ThreadHeight));
-        shape.Add(new(wide, 2 * ThreadHeight));
+        shape.Add(new(wide, top));
+        if (whole)
+            shape.Add(new(wide, ThreadTop));
         return shape;
     }
 }

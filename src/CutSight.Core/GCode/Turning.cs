@@ -98,6 +98,9 @@ public sealed partial class Interpreter
 
         public TurningFigure? Figure { get; set; }
 
+        /// <summary>By tool: on which side of the figures that it roughed the part is. Their own moves are not in the path.</summary>
+        public Dictionary<int, TurningPath.PartSide> FigureSides { get; } = [];
+
         /// <summary>A block with only an angle (,A): where it ends, the next block says.</summary>
         public (double Angle, int Line, MoveKind Kind, CornerCut? Corner)? OpenAngle { get; set; }
 
@@ -1266,11 +1269,13 @@ public sealed partial class Interpreter
         if (s.Corners.Keys.Any(k => k >= figure.FirstMove))
             CutTurningCorners(s, figure.FirstMove);
         var shape = s.Moves.GetRange(figure.FirstMove, s.Moves.Count - figure.FirstMove);
+        var side = TurningPath.SideOf(shape, s.Moves.ElementAtOrDefault(figure.FirstMove - 1));
+        lathe.FigureSides[shape[0].Tool] = lathe.FigureSides.GetValueOrDefault(shape[0].Tool) + side;
         bool departs = shape[^1].Compensation == CutterCompensation.Off && shape.Exists(m => m.Compensation != CutterCompensation.Off); // G40 in the last block
         RemoveMoves(figure.FirstMove, s);
         if (shape.Exists(m => m.Compensation != CutterCompensation.Off && m.CompensationRadius > 0))
             shape = TurningPath.Compensate(shape, s.Diagnostics, _options.OutsideCorners == OutsideCorners.Straight,
-                m => m.Turning?.Tip ?? ToolTip(m.Tool, s) ?? TurningPath.TipOf(shape)).ToList();
+                m => m.Turning?.Tip ?? ToolTip(m.Tool, s) ?? side.Tip).ToList();
         s.Position = figure.Start;
         TakeBack();
         if (figure.Feed <= 0)

@@ -859,7 +859,7 @@ public sealed partial class Interpreter
                 return said;
             if (!tips.TryGetValue(move.Tool, out int guessed))
             {
-                tips[move.Tool] = guessed = TurningPath.TipOf(state.Moves.Where(m => m.Tool == move.Tool));
+                tips[move.Tool] = guessed = (TurningPath.SideOf(state.Moves.Where(m => m.Tool == move.Tool)) + (state.Lathe?.FigureSides.GetValueOrDefault(move.Tool) ?? default)).Tip;
                 state.Info(move.Line, $"The tip direction of T{move.Tool:00} is not given: {guessed} is assumed, from the side of the path the part is on. Write another in a comment, such as (CUTSIGHT T{move.Tool} R0.8 TIP3).");
             }
             return guessed;
