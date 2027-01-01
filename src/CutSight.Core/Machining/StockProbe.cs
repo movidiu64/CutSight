@@ -73,7 +73,7 @@ public sealed class StockProbe
             }
             Add(toolpath, moves[i], fraction);
         }
-        _cuts = new StockCuts(cuts);
+        _cuts = new StockCuts(cuts, Math.Max(1.5, 6 * map.Cell));
         _smallestRadius = smallest;
         CutsUnder = _cuts.HasUnder || _stock.Shape is StockShape.Bar or StockShape.Mesh or StockShape.Part;
 

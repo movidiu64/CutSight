@@ -17,6 +17,8 @@ It writes a binary STL in millimetres, each body placed where the assembly has i
 - `problems`: `left_out` (a body), `face_left_out`, `open` (surfaces, not a solid), `unit` (not said clearly, taken as mm).
 - When it fails, the reason is on the error output and the exit code is 1.
 
+With an output that ends in `.igs`, the same solids are written as IGES in place of triangles (`cutsight-step part.step part.igs`): the export of the cut stock, which makes the STEP file itself.
+
 In the viewer, `StepFile` (`src/CutSight.Core/Parts`) starts it and keeps the triangles.
 
 ## Build

@@ -17,12 +17,14 @@ public sealed class TurnedSimulation
     private readonly double[] _turns; // of the spindle before each threading move, since its mark at the start of the thread
     private readonly SortedList<int, TurnedStock> _saved = [];
     private readonly int _every;
+    private readonly double _chord;
     private int _done;
     private double _partial;
 
-    public TurnedSimulation(Toolpath toolpath, StockBox bar)
+    /// <param name="chord">How far the chords that an arc is cut in may be from it, mm.</param>
+    public TurnedSimulation(Toolpath toolpath, StockBox bar, double chord = 0.005)
     {
-        _toolpath = toolpath;
+        (_toolpath, _chord) = (toolpath, chord);
         Current = new TurnedStock(bar);
         _saved[0] = Current.Clone();
         _every = Math.Max(1, toolpath.Moves.Count / Checkpoints);
@@ -136,9 +138,9 @@ public sealed class TurnedSimulation
     /// The sweeps to cut a part of a move with. An arc is cut in the chords of the whole move, and one that the tool gets through is cut whole:
     /// the part comes out the same in however many parts the move was cut.
     /// </summary>
-    private static IEnumerable<IReadOnlyList<TurnPoint>> Chords(Move move, IReadOnlyList<TurnPoint> shape, double from, double to)
+    private IEnumerable<IReadOnlyList<TurnPoint>> Chords(Move move, IReadOnlyList<TurnPoint> shape, double from, double to)
     {
-        int chords = move.IsArc ? Math.Max(1, ArcMath.Tessellate(move).Count - 1) : 1;
+        int chords = move.IsArc ? Math.Max(1, ArcMath.SegmentCount(move, _chord)) : 1;
         var a = move.Start;
         for (int k = 1; k <= chords; k++)
         {

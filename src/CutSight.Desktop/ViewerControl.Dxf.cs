@@ -15,6 +15,7 @@ public partial class ViewerControl
     private void UpdateDxfItem()
     {
         UpdateSheetItem();
+        UpdateStockFileItem();
         DxfItem.IsEnabled = !_exportingDxf && _parseCancel is null && _toolpath.ProgrammedMoves.Count > 0;
         if (!DxfItem.IsEnabled)
             DxfPopup.IsOpen = false;

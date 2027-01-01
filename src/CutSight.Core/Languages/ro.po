@@ -6462,6 +6462,26 @@ msgstr "{0} Dar linia {1} nu se simulează: ce taie ea pe mașină a rămas aici
 msgid "The bar does not lie where the rotary table turns it: its middle is at Y{0:0.###} Z{1:0.###} mm, the axis of the table at Y{2:0.###} Z{3:0.###} mm. Correct this first: other messages about the stock may only follow from it. A bar without Y and Z in its STOCK comment lies round the axis."
 msgstr "Bara nu stă unde o rotește masa: mijlocul ei este la Y{0:0.###} Z{1:0.###} mm, iar axa mesei la Y{2:0.###} Z{3:0.###} mm. Corectează întâi asta: alte mesaje despre semifabricat pot veni doar de aici. O bară fără Y și Z în comentariul STOCK stă în jurul axei."
 
+# ---- StockExport.cs
+
+msgid "What the driven tools cut is not in the file: only the turned shape is."
+msgstr "Ce taie sculele antrenate nu este în fișier: doar forma strunjită."
+
+msgid "Faces that are only nearly what was cut, as where a ball mill leaves rows: {0}, up to {1:0.###} mm from it."
+msgstr "Fețe care sunt doar aproape ce s-a tăiat, ca acolo unde o freză sferică lasă dungi: {0}, până la {1:0.###} mm diferență."
+
+msgid "There is no material left to export."
+msgstr "Nu a rămas material de exportat."
+
+msgid "No closed solid could be made of this stock. Export it as STL or 3MF."
+msgstr "Din semifabricatul acesta nu s-a putut face un solid închis. Exportă-l ca STL sau 3MF."
+
+msgid "Freely curved surfaces are written as {0} small flat faces, about {1:0.###} mm from the real ones."
+msgstr "Suprafețele curbate liber sunt scrise ca {0} fețe plane mici, la aproximativ {1:0.###} mm de cele reale."
+
+msgid "Not all faces of this stock could be written as IGES. Export it as STEP."
+msgstr "Nu toate fețele semifabricatului au putut fi scrise ca IGES. Exportă-l ca STEP."
+
 # ---- StockFaceMeasure.cs
 
 msgid "Radius sure to ±"
@@ -8547,6 +8567,50 @@ msgstr "Mașini"
 msgid "Machine setup"
 msgstr "Setări mașină"
 
+# ---- ViewerControl.StockFile.cs
+
+msgid "A solid with real faces, for CAD and CAM"
+msgstr "Un solid cu fețe adevărate, pentru CAD și CAM"
+
+msgid "The same faces, for programs without STEP"
+msgstr "Aceleași fețe, pentru programe fără STEP"
+
+msgid "Triangles: stock in another program, printing"
+msgstr "Triunghiuri: semifabricat în alt program, printare"
+
+msgid "Triangles with their unit, for printing"
+msgstr "Triunghiuri cu unitatea lor, pentru printare"
+
+msgid "Triangles, for pictures"
+msgstr "Triunghiuri, pentru imagini"
+
+msgid "The stock as the simulation shows it now, at {0} of {1}: not the finished part."
+msgstr "Semifabricatul așa cum îl arată acum simularea, la {0} din {1}: nu piesa terminată."
+
+msgid "The stock after the whole program."
+msgstr "Semifabricatul după tot programul."
+
+msgid "Export stock"
+msgstr "Exportă semifabricatul"
+
+msgid "Exporting the stock as {0}…"
+msgstr "Export semifabricatul ca {0}…"
+
+msgid "Stock saved to {0}: {1} triangles."
+msgstr "Semifabricat salvat în {0}: {1} triunghiuri."
+
+msgid "Stock saved to {0}: {1} solids, {2} faces."
+msgstr "Semifabricat salvat în {0}: {1} solide, {2} fețe."
+
+msgid "Stock saved to {0}: a solid with {1} faces."
+msgstr "Semifabricat salvat în {0}: un solid cu {1} fețe."
+
+msgid "Export of the stock stopped."
+msgstr "Exportul semifabricatului a fost oprit."
+
+msgid "Could not export the stock. {0}"
+msgstr "Semifabricatul nu a putut fi exportat. {0}"
+
 # ---- ViewerControl.StockMeasure.cs
 
 msgid "Measuring…"
@@ -8899,8 +8963,8 @@ msgstr "Viteza simulării: trage sau folosește rotița mouse-ului. Frezarea și
 msgid "Move the Notepad++ caret along with the tool"
 msgstr "Mută cursorul din Notepad++ odată cu scula"
 
-msgid "Open a program (Ctrl+O), export its contour, make its setup sheet"
-msgstr "Deschide un program (Ctrl+O), exportă conturul, fă fișa de reglaj"
+msgid "Open a program (Ctrl+O), export its contour or the cut stock, make its setup sheet"
+msgstr "Deschide un program (Ctrl+O), exportă conturul sau semifabricatul tăiat, fă fișa de reglaj"
 
 msgid "A program, also opened in Notepad++"
 msgstr "Un program, deschis și în Notepad++"
@@ -8925,6 +8989,12 @@ msgstr "Exportă DXF…"
 
 msgid "The programmed contour as a drawing"
 msgstr "Conturul programat, ca desen"
+
+msgid "Export stock…"
+msgstr "Exportă semifabricatul…"
+
+msgid "As it is cut: STEP, IGES, STL, 3MF, OBJ"
+msgstr "Așa cum e tăiat: STEP, IGES, STL, 3MF, OBJ"
 
 msgid "Setup sheet…"
 msgstr "Fișă de reglaj…"
@@ -9108,6 +9178,9 @@ msgstr "Cu traseul centrului sculei sau al firului"
 
 msgid "Include rapid moves"
 msgstr "Cu mișcările rapide"
+
+msgid "Export stock · mm"
+msgstr "Exportă semifabricatul · mm"
 
 msgid "Hide the information (I)"
 msgstr "Ascunde informațiile (I)"

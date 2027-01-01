@@ -1,0 +1,466 @@
+using CutSight.Core.Geometry;
+using CutSight.Core.Machining;
+
+namespace CutSight.Core.Solids;
+
+/// <summary>
+/// Divides all of the drawn surface of the stock into its faces: each triangle gets the number of the plane, cylinder and so on that it lies on,
+/// or <see cref="Free"/>. The triangles along an edge are drawn roughly and belong to the face they are nearest to.
+/// </summary>
+internal sealed partial class SolidFaces
+{
+    public const int Free = -1;
+    private const int None = -2;
+
+    /// <summary>Two triangles that turn by less go over into each other smoothly.</summary>
+    private const double Smooth = 0.85;
+
+    /// <summary>So many places in one piece of the surface are tried in vain before the rest of it is taken as freely curved.</summary>
+    private const int Tries = 12;
+
+    /// <summary>So often a face is looked for in vain, on all of the part. Counted and not timed: the same stock gives the same file each time.</summary>
+    private const int Patience = 14;
+
+    private readonly StockFaces _faces;
+    private readonly IReadOnlyList<SurfaceTiles.Triangle> _triangles;
+    private readonly Dictionary<SurfaceTiles.Triangle, int> _numbers;
+    private readonly double _cell;
+    private readonly CancellationToken _cancel;
+    private readonly Action<double>? _progress;
+    private readonly double[] _areas;
+    private readonly Vec3[] _normals;
+    private readonly int[] _mark; // the piece of the surface that a triangle was last put in
+    private readonly int[] _depth;
+    private readonly bool[] _isStep; // the wall of a low step, and its face
+    private readonly int[] _stepOf;
+    private int _piece;
+    private int _wasted;
+    private readonly double _all;
+    private double _done;
+
+    public SolidFaces(StockFaces faces, Action<double>? progress, CancellationToken cancel)
+    {
+        (_faces, _cancel, _progress, _cell) = (faces, cancel, progress, faces.Probe.Map.Cell);
+        var (points, corners, triangles) = faces.Tiles.Whole(cancel);
+        Mesh = new SolidMesh(points, [.. corners]);
+        _triangles = triangles;
+        _numbers = new(triangles.Count);
+        for (int t = 0; t < triangles.Count; t++)
+            _numbers[triangles[t]] = t;
+        (_areas, _normals) = (new double[Mesh.Count], new Vec3[Mesh.Count]);
+        for (int t = 0; t < Mesh.Count; t++)
+            (_areas[t], _normals[t]) = (Mesh.AreaOf(t), Mesh.NormalOf(t));
+        _all = _areas.Sum();
+        Of = new int[Mesh.Count];
+        Array.Fill(Of, None);
+        (_mark, _depth, _isStep, _stepOf) = (new int[Mesh.Count], new int[Mesh.Count], new bool[Mesh.Count], new int[Mesh.Count]);
+        Find();
+        FindSteps();
+        Absorb();
+        (Mesh, Of) = SolidStrips.Add(Mesh, Of, Models, faces, cancel);
+    }
+
+    public SolidMesh Mesh { get; }
+
+    /// <summary>The surface of each triangle, by its number in <see cref="Models"/>.</summary>
+    public int[] Of { get; }
+
+    public List<StockRegion> Models { get; } = [];
+
+    /// <summary>How far a point is from a surface, to compare it with others; the direction counts too.</summary>
+    private double Off(int model, Vec3 at, Vec3 normal)
+    {
+        var m = Models[model];
+        return Math.Abs(m.Model.Distance(at)) / _cell + (1 - Vec3.Dot(m.Out(at), normal));
+    }
+
+    private void Find()
+    {
+        foreach (var piece in Pieces(Enumerable.Range(0, Mesh.Count), Smooth).ToList().OrderByDescending(p => p.Sum(t => _areas[t])))
+        {
+            if (piece.Count < 200 && piece.Sum(t => _areas[t]) < Least)
+                continue;
+            Find(piece);
+        }
+    }
+
+    /// <summary>Less than this is too little of a surface to tell what it is, mm².</summary>
+    private double Least => 6 * _cell * _cell;
+
+    /// <summary>The faces in a piece of the surface that has no sharp edge in it, from the places far from its rim on.</summary>
+    private void Find(List<int> piece)
+    {
+        double all = piece.Sum(t => _areas[t]);
+        double open = all;
+        int found = 0, failed = 0, looks = 0;
+        bool isFree = false;
+        foreach (int seed in FromTheMiddle(piece))
+        {
+            if (Of[seed] != None || _areas[seed] < 1e-4 * _cell * _cell || _faces.SampleOf(_triangles[seed]) is not { } sample)
+                continue;
+            _cancel.ThrowIfCancellationRequested();
+            if (Known(seed, sample.At, sample.Normal) is >= 0 and var known)
+            {
+                Of[seed] = known;
+                continue;
+            }
+            if (!IsEnough(seed))
+                continue;
+            // Of a freely curved surface each look finds only a little more, however many follow.
+            if (looks == Tries)
+            {
+                double left = piece.Sum(t => Of[t] == None ? _areas[t] : 0);
+                isFree = left > 0.8 * open;
+                (looks, open) = (0, left);
+                if (isFree)
+                    break;
+            }
+            if ((failed > 0 && failed >= Tries + found) || (_wasted > Patience && (failed > 0 || all < 0.02 * _all)))
+            {
+                Take(seed, Free);
+                continue;
+            }
+            var region = Sharpest(seed);
+            looks++;
+            int number = region is null ? None : NumberOf(region);
+            double area = 0, own = 0;
+            if (region is not null)
+            {
+                foreach (var t in region.Triangles)
+                {
+                    int n = _numbers[t];
+                    area += _areas[n];
+                    if (Of[n] == None || Of[n] == number)
+                        own += _areas[n];
+                }
+            }
+            // Rows of a ball mill beside each other, or a place on a freely curved surface that a round one is near to.
+            bool isNarrow = region is not null && Width(region, area) < (region.Tolerance < 0.005 ? 10 : 25) * _cell;
+            if (region is null || own < 0.4 * area || (isNarrow && region.Tolerance > StockFaces.Finest))
+            {
+                _wasted++;
+                foreach (int t in Around(seed, 3 << Math.Min(failed++, 5))) // farther each time: where one place is freely curved, those round it are too
+                    Take(t, Free);
+                continue;
+            }
+            if (number == Models.Count)
+                Models.Add(region);
+            foreach (var t in region.Triangles)
+            {
+                if (_numbers[t] is var n && Of[n] == None)
+                    Take(n, number);
+            }
+            // One row after the other is exact, but hundreds of them would take minutes, and nobody wants them as faces.
+            if (isNarrow && own < 0.03 * all)
+                (failed, _wasted) = (failed + 1, _wasted + 1);
+            else
+                found++;
+        }
+        if (isFree)
+        {
+            int[] left = [.. piece.Where(t => Of[t] == None)];
+            var numbers = new int[left.Length];
+            Parallel.For(0, left.Length, new ParallelOptions { CancellationToken = _cancel }, k =>
+                numbers[k] = _areas[left[k]] >= 1e-4 * _cell * _cell && Models.Exists(m => Math.Abs(m.Model.Distance(Mesh.Middle(left[k]))) < 0.3 * _cell) && _faces.SampleOf(_triangles[left[k]]) is { } s ? Known(left[k], s.At, s.Normal) : None);
+            for (int k = 0; k < left.Length; k++)
+                Take(left[k], numbers[k] >= 0 ? numbers[k] : Free);
+        }
+
+        double Width(StockRegion region, double area)
+        {
+            var own = region.Triangles.Select(t => _numbers[t]).ToHashSet();
+            double rim = 0;
+            foreach (int t in own)
+            {
+                for (int k = 3 * t; k < 3 * t + 3; k++)
+                {
+                    if (!own.Contains(Mesh.Over[k] / 3))
+                        rim += Vec3.Distance(Mesh.Points[Mesh.Corners[k]], Mesh.Points[Mesh.Corners[SolidMesh.Next(k)]]);
+                }
+            }
+            return rim > 0 ? 2 * area / rim : double.PositiveInfinity;
+        }
+
+        void Take(int t, int number)
+        {
+            Of[t] = number;
+            _done += _areas[t];
+            _progress?.Invoke(_done / _all);
+        }
+    }
+
+    /// <summary>Whether enough of the surface round a triangle is still open to be a face of its own.</summary>
+    private bool IsEnough(int start)
+    {
+        var seen = new HashSet<int> { start };
+        var queue = new Queue<int>([start]);
+        double area = 0;
+        while (queue.TryDequeue(out int t))
+        {
+            area += _areas[t];
+            if (area > Least)
+                return true;
+            for (int k = 3 * t; k < 3 * t + 3; k++)
+            {
+                int next = Mesh.Over[k] / 3;
+                if (Of[next] == None && Vec3.Dot(_normals[next], _normals[t]) > Smooth && seen.Add(next))
+                    queue.Enqueue(next);
+            }
+        }
+        return false;
+    }
+
+    /// <summary>
+    /// The face at a triangle. Beside another one that it goes over into, a place may show it only roughly: then others on it are looked at too.
+    /// </summary>
+    private StockRegion? Sharpest(int seed)
+    {
+        var best = _faces.RegionOf(_triangles[seed], _cancel);
+        if (best is null || best.Tolerance <= StockFaces.Finest)
+            return best;
+        var first = best;
+        foreach (int part in new[] { 2, 4, 1 })
+        {
+            if (_faces.RegionOf(first.Triangles[first.Triangles.Count * part / 5], _cancel) is { } other && other.Tolerance < best.Tolerance
+                && other.Triangles.Count > first.Triangles.Count / 2 && other.Triangles.Contains(_triangles[seed]))
+                best = other;
+            if (best.Tolerance <= StockFaces.Finest)
+                break;
+        }
+        return best;
+    }
+
+    /// <summary>The number of a surface that was found before in another place, or a new one.</summary>
+    private int NumberOf(StockRegion region)
+    {
+        int step = Math.Max(region.Triangles.Count / 40, 1);
+        for (int k = 0; k < Models.Count; k++)
+        {
+            var other = Models[k];
+            if (other.Model.Shape != region.Model.Shape || other.Hollow != region.Hollow)
+                continue;
+            bool same = true;
+            double near = 0.5 * Math.Max(other.Tolerance, region.Tolerance);
+            for (int n = 0; same && n < region.Triangles.Count; n += step)
+            {
+                var foot = region.Model.Foot(Mesh.Middle(_numbers[region.Triangles[n]]));
+                same = Math.Abs(other.Model.Distance(foot)) < near && Vec3.Dot(other.Out(foot), region.Out(foot)) > 0.999;
+            }
+            if (same)
+                return k;
+        }
+        return Models.Count;
+    }
+
+    /// <summary>The triangles of a piece, those farthest from its rim first; of those as far, the large ones.</summary>
+    private int[] FromTheMiddle(List<int> piece)
+    {
+        int mark = _mark[piece[0]];
+        var queue = new Queue<int>();
+        foreach (int t in piece)
+        {
+            _depth[t] = -1;
+            for (int k = 3 * t; k < 3 * t + 3 && _depth[t] < 0; k++)
+            {
+                if (_mark[Mesh.Over[k] / 3] != mark || Vec3.Dot(_normals[Mesh.Over[k] / 3], _normals[t]) < Smooth)
+                {
+                    _depth[t] = 0;
+                    queue.Enqueue(t);
+                }
+            }
+        }
+        while (queue.TryDequeue(out int t))
+        {
+            for (int k = 3 * t; k < 3 * t + 3; k++)
+            {
+                int next = Mesh.Over[k] / 3;
+                if (_mark[next] == mark && _depth[next] < 0)
+                {
+                    _depth[next] = _depth[t] + 1;
+                    queue.Enqueue(next);
+                }
+            }
+        }
+        var order = piece.ToArray();
+        Array.Sort([.. order.Select(t => (-_depth[t], -_areas[t], t))], order);
+        return order;
+    }
+
+    /// <summary>The surface found before that a point of a triangle lies on too: that of one beside it, or another one.</summary>
+    private int Known(int t, Vec3 at, Vec3 normal)
+    {
+        for (int k = 3 * t; k < 3 * t + 3; k++)
+        {
+            if (Of[Mesh.Over[k] / 3] is >= 0 and var number && IsOn(number))
+                return number;
+        }
+        for (int number = Models.Count - 1; number >= 0; number--)
+        {
+            if (IsOn(number))
+                return number;
+        }
+        return None;
+
+        bool IsOn(int number) => Math.Abs(Models[number].Model.Distance(at)) < 1.5 * Models[number].Tolerance && Vec3.Dot(Models[number].Out(at), normal) > 0.99;
+    }
+
+    private IEnumerable<int> Around(int start, int rings)
+    {
+        var found = new HashSet<int> { start };
+        List<int> rim = [start];
+        for (int ring = 0; ring < rings; ring++)
+        {
+            var next = new List<int>();
+            foreach (int t in rim)
+            {
+                for (int k = 3 * t; k < 3 * t + 3; k++)
+                {
+                    int over = Mesh.Over[k] / 3;
+                    if (Of[over] == None && Vec3.Dot(_normals[over], _normals[t]) > Smooth && found.Add(over))
+                        next.Add(over);
+                }
+            }
+            rim = next;
+        }
+        return found;
+    }
+
+    /// <summary>Divides triangles into those that hang together, over sides that turn no more than so much.</summary>
+    private IEnumerable<List<int>> Pieces(IEnumerable<int> triangles, double like)
+    {
+        var all = triangles.ToList();
+        int wanted = ++_piece;
+        foreach (int t in all)
+            _mark[t] = wanted;
+        foreach (int start in all)
+        {
+            if (_mark[start] != wanted)
+                continue;
+            int own = ++_piece;
+            var piece = new List<int> { start };
+            _mark[start] = own;
+            for (int n = 0; n < piece.Count; n++)
+            {
+                int t = piece[n];
+                for (int k = 3 * t; k < 3 * t + 3; k++)
+                {
+                    int next = Mesh.Over[k] / 3;
+                    if (_mark[next] == wanted && Vec3.Dot(_normals[next], _normals[t]) > like)
+                    {
+                        _mark[next] = own;
+                        piece.Add(next);
+                    }
+                }
+            }
+            yield return piece;
+        }
+    }
+
+    /// <summary>What is left are the triangles along edges, and small pieces that are no face: each goes to the face beside it that it is nearest to.</summary>
+    private void Absorb()
+    {
+        for (int round = 0; round < 4; round++)
+        {
+            var queue = new PriorityQueue<(int Triangle, int Number), double>();
+            for (int t = 0; t < Of.Length; t++)
+            {
+                if (Of[t] == None)
+                    Offer(t);
+            }
+            while (queue.TryDequeue(out var next, out _))
+            {
+                if (Of[next.Triangle] != None)
+                    continue;
+                Of[next.Triangle] = next.Number;
+                for (int k = 3 * next.Triangle; k < 3 * next.Triangle + 3; k++)
+                {
+                    if (Of[Mesh.Over[k] / 3] == None)
+                        Offer(Mesh.Over[k] / 3);
+                }
+            }
+            for (int t = 0; t < Of.Length; t++)
+            {
+                if (Of[t] == None)
+                    Of[t] = Free;
+            }
+            // Islands of a few triangles, drawn in the middle of another face or at its rim.
+            int small = 0;
+            var pieces = SameFaces().ToList();
+            var largest = new Dictionary<int, double>();
+            foreach (var piece in pieces)
+                largest[Of[piece[0]]] = Math.Max(largest.GetValueOrDefault(Of[piece[0]]), piece.Sum(t => _areas[t]));
+            foreach (var piece in pieces)
+            {
+                if (piece.Exists(t => _isStep[t] && Of[t] == _stepOf[t]))
+                    continue; // known exactly, though it is drawn as a slope
+                // Where a face runs out in a point, it is drawn in some triangles that no longer hang together.
+                bool isRest = Of[piece[0]] >= 0 && piece.Sum(t => _areas[t]) is var area && area < 4 * Least && 10 * area < largest[Of[piece[0]]];
+                if (isRest || IsIsland(piece))
+                {
+                    small++;
+                    foreach (int t in piece)
+                        Of[t] = None;
+                }
+            }
+            if (small == 0)
+                return;
+
+            void Offer(int t)
+            {
+                var at = Mesh.Middle(t);
+                for (int k = 3 * t; k < 3 * t + 3; k++)
+                {
+                    int number = Of[Mesh.Over[k] / 3];
+                    if (number >= 0)
+                        queue.Enqueue((t, number), Off(number, at, _areas[t] > 1e-6 * _cell * _cell ? _normals[t] : Models[number].Out(at)));
+                    else if (number == Free)
+                        queue.Enqueue((t, number), 3);
+                }
+            }
+        }
+    }
+
+    /// <summary>The triangles of each face: those of one surface that hang together.</summary>
+    public IEnumerable<List<int>> SameFaces()
+    {
+        var seen = new bool[Of.Length];
+        for (int start = 0; start < Of.Length; start++)
+        {
+            if (seen[start])
+                continue;
+            var piece = new List<int> { start };
+            seen[start] = true;
+            for (int n = 0; n < piece.Count; n++)
+            {
+                for (int k = 3 * piece[n]; k < 3 * piece[n] + 3; k++)
+                {
+                    int next = Mesh.Over[k] / 3;
+                    if (!seen[next] && Of[next] == Of[start])
+                    {
+                        seen[next] = true;
+                        piece.Add(next);
+                    }
+                }
+            }
+            yield return piece;
+        }
+    }
+
+    /// <summary>No triangle of it really lies on its surface; or, of a free one, away from those beside it.</summary>
+    private bool IsIsland(List<int> piece)
+    {
+        double area = piece.Sum(t => _areas[t]);
+        if (area > 400 * _cell * _cell)
+            return false;
+        int number = Of[piece[0]];
+        if (number == Free)
+        {
+            var beside = piece.SelectMany(t => new[] { 3 * t, 3 * t + 1, 3 * t + 2 }).Select(k => Of[Mesh.Over[k] / 3]).Where(n => n >= 0).Distinct().Select(n => Models[n]).ToList();
+            return beside.Count > 0 && (area < 4 * Least || !piece.Exists(t => _areas[t] > 1e-3 * _cell * _cell && _faces.SampleOf(_triangles[t]) is { } s
+                && beside.TrueForAll(m => Math.Abs(m.Model.Distance(s.At)) > 1.5 * m.Tolerance)));
+        }
+        var model = Models[number];
+        return !piece.Exists(t => _areas[t] > 1e-3 * _cell * _cell && _faces.SampleOf(_triangles[t]) is { } s
+            && Math.Abs(model.Model.Distance(s.At)) < 1.5 * model.Tolerance && Vec3.Dot(model.Out(s.At), s.Normal) > 0.99);
+    }
+}

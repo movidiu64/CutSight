@@ -11,7 +11,7 @@ using Triangle = SurfaceTiles.Triangle;
 /// far as the material goes along it, and the one that explains most of the surface is the face.
 /// Not for several threads at once.
 /// </summary>
-public sealed class StockFaces(StockProbe probe)
+public sealed partial class StockFaces(StockProbe probe)
 {
     /// <summary>How near the points must be to a surface, mm: as cut; an arc of a CAM made of short lines; rows of a ball mill.</summary>
     private static readonly double[] Tolerances = [0.0006, 0.003, 0.01, 0.03];
@@ -127,14 +127,17 @@ public sealed class StockFaces(StockProbe probe)
     }
 
     /// <summary>The surface beside a point with its direction; null at an edge, which has none.</summary>
-    private Sample? SampleAt(Vec3 near, Vec3 normal)
+    /// <remarks>A low step is narrower than what is looked at usually: then the directions are taken nearer to the point.</remarks>
+    private Sample? SampleAt(Vec3 near, Vec3 normal) => SampleAt(near, normal, _beside) ?? SampleAt(near, normal, 0.12 * _beside);
+
+    private Sample? SampleAt(Vec3 near, Vec3 normal, double beside)
     {
         for (int round = 0; round < 3; round++)
         {
             if (Exact(near, normal) is not { } at)
                 return null;
             var (u, v) = FaceFit.Across(normal);
-            if (Slope(at, u, normal) is not { } along || Slope(at, v, normal) is not { } across)
+            if (Slope(at, u, normal, beside) is not { } along || Slope(at, v, normal, beside) is not { } across)
                 return null;
             var better = (normal - u * along - v * across).Unit();
             if (Vec3.Dot(better, normal) > 0.98)
@@ -144,12 +147,12 @@ public sealed class StockFaces(StockProbe probe)
         return null;
     }
 
-    private double? Slope(Vec3 at, Vec3 way, Vec3 normal)
+    private double? Slope(Vec3 at, Vec3 way, Vec3 normal, double beside)
     {
-        if (Exact(at + way * _beside, normal, 2 * _beside) is not { } next || Exact(at - way * _beside, normal, 2 * _beside) is not { } last)
+        if (Exact(at + way * beside, normal, 2 * beside) is not { } next || Exact(at - way * beside, normal, 2 * beside) is not { } last)
             return null;
         double up = Vec3.Dot(next - at, normal), down = Vec3.Dot(last - at, normal);
-        return Math.Abs(up + down) > 0.12 * _beside ? null : (up - down) / (2 * _beside);
+        return Math.Abs(up + down) > 0.12 * beside ? null : (up - down) / (2 * beside);
     }
 
     private Vec3 NormalOf(Triangle t) => _tiles.NormalOf(t);
@@ -170,9 +173,15 @@ public sealed class StockFaces(StockProbe probe)
         public Vec3 Out(Vec3 p) => Hollow ? Model.Normal(p) * -1 : Model.Normal(p);
     }
 
-    private StockFace Find(Triangle start, Vec3 point, Vec3 normal, CancellationToken cancel)
+    private StockFace Find(Triangle start, Vec3 point, Vec3 normal, CancellationToken cancel) =>
+        RegionAt(start, point, normal, out var better, cancel) is { } region ? Face(region, point, cancel) : Free(start, point, better, cancel);
+
+    /// <summary>The largest part of the surface round a place that is one plane, cylinder and so on; null where it is none.</summary>
+    /// <param name="better">The direction out of the material there, exact where there is one.</param>
+    private Region? RegionAt(Triangle start, Vec3 point, Vec3 normal, out Vec3 better, CancellationToken cancel)
     {
         var seed = SampleAt(point, normal);
+        better = seed?.Normal ?? normal;
         Region? best = null;
         var tried = new List<(FaceModel Model, double Tolerance)>();
         // The plane through the place itself first: most faces are one, and then it is all found.
@@ -186,6 +195,8 @@ public sealed class StockFaces(StockProbe probe)
             {
                 cancel.ThrowIfCancellationRequested();
                 var samples = seed is { } middle && cells < 10 ? Around(middle, cells * _cell, 60) : Samples(start, point, cells * _cell, 60);
+                if (samples.Count < 12 && seed is not null && cells < 10) // a low step: most places round it are on other faces
+                    samples = Samples(start, point, cells * _cell, 60);
                 if (samples.Count < 12)
                     continue;
                 int order = 0;
@@ -220,7 +231,7 @@ public sealed class StockFaces(StockProbe probe)
                     continue;
                 tried.Add((region.Model, c.Tolerance));
                 double more = best is null ? 0 : best.Tolerance < c.Tolerance ? 2 : 1.3;
-                if (region.Area > more * (best?.Area ?? 0) && IsDistinct(region))
+                if (region.Area > more * (best?.Area ?? 0) && IsDistinct(region) && !(best is not null && Steps(best, region)))
                     (best, known) = (region, Known(region));
             }
         }
@@ -228,7 +239,7 @@ public sealed class StockFaces(StockProbe probe)
             best = Sharper(best);
         if (best is not null && best.Model.Shape != FaceShape.Plane)
             best = Flatter(best);
-        return best is null ? Free(start, point, seed?.Normal ?? normal, cancel) : Face(best, point, cancel);
+        return best;
 
         List<Vec3> Known(Region region) => [.. Spread(region.Triangles.All, 20, _ => true, t => region.Out(MiddleOf(t)), region.Model, 2 * region.Tolerance).Select(s => s.At)];
 
@@ -274,6 +285,21 @@ public sealed class StockFaces(StockProbe probe)
             return null;
         }
     }
+
+    /// <summary>
+    /// Whether a rough surface takes two levels for one: a pocket of some hundredths and the face round it. Both are then exactly as the rough one
+    /// lies, only higher or lower; rows of a ball mill and the short lines of an arc lean against it.
+    /// </summary>
+    private bool Steps(Region exact, Region rough)
+    {
+        if (exact.Tolerance > Tolerances[0] || rough.Tolerance <= Tolerances[0])
+            return false;
+        return Spread(rough.Triangles.All, 160, _ => true, t => rough.Out(MiddleOf(t)), rough.Model).Count(s =>
+            Vec3.Dot(s.Normal, rough.Out(s.At)) > 1 - 1e-6 && Vec3.Dot(s.Normal, exact.Out(s.At)) > 1 - 1e-6 && Math.Abs(exact.Model.Distance(s.At)) > LeastStep) > 4;
+    }
+
+    /// <summary>A lower step than this is none, mm.</summary>
+    private const double LeastStep = 0.0025;
 
     /// <summary>Whether two surfaces are as good as one all over a region.</summary>
     private bool Same(FaceModel a, FaceModel b, double tolerance, Region over)

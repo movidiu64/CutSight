@@ -108,6 +108,9 @@ internal sealed class ViewerSettings
     /// <summary>Simulation speed of wire programs; null for the one that fits each program (<see cref="WirePace"/>).</summary>
     public double? WireSpeed { get; set; }
 
+    /// <summary>What the cut stock was exported as last.</summary>
+    public CutSight.Core.Export.StockFormat StockFormat { get; set; }
+
     public bool FollowEditor { get; set; } = true;
 
     /// <summary>Without Notepad++: the text of the program is shown beside the 3D view.</summary>

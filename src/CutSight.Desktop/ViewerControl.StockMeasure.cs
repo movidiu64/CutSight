@@ -96,8 +96,7 @@ public partial class ViewerControl
     {
         if (!_simActive || !ReferenceEquals(map, _material?.Current))
             return (_toolpath.Moves.Count, 0, 1);
-        var position = _timeline.Locate(_simTime);
-        return position.IsDone ? (position.MoveIndex + 1, 0, 1) : (position.MoveIndex, position.Fraction, position.Swing);
+        return Moment();
     }
 
     private void AskForPick(Point mouse, bool take)
