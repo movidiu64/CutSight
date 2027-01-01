@@ -1355,6 +1355,8 @@ public sealed partial class Interpreter
         if (!s.IsWire && !gCodes.Exists(g => g is 650 or 660)) // there M is a number for the macro
             s.StartSpindle(mCodes);
         bool otherFaceMoves = false;
+        if (s.IsWire)
+            WireModes(gCodes, line, s);
         if (s.IsWire && _dialect.CharmillesWire)
             otherFaceMoves = CharmillesCodes(gCodes, mCodes, words, line, s);
         else if (s.IsWire && _dialect.FanucWire)
@@ -1408,8 +1410,7 @@ public sealed partial class Interpreter
                     // Fanuc B-64604EN §8.2: G20 / G21 in a block of their own (G17–G19, G90, G91 may
                     // join them), before the coordinate system is set; never switched during a program.
                     bool inch = g == 200;
-                    if (inch != s.Inch && s.Moves.Count > 0)
-                        s.Warning(line, "G20 / G21 switch the units during the program: the control does not allow it (set them once, at the start).");
+                    CheckUnitChange(inch, line, s);
                     if (!_dialect.FanucWire && (words.Keys.Any(k => k is 'X' or 'Y' or 'Z' or 'A' or 'B' or 'C' or 'I' or 'J' or 'K' or 'R')
                         || gCodes.Any(o => o is not (200 or 210 or 170 or 180 or 190 or 900 or 910))))
                         s.WarnOnce("units-block", line, "G20 / G21 belong in a block of their own (only G17–G19, G90, G91 may join them): with moves or other codes in it the machine may behave unexpectedly.");
@@ -1426,7 +1427,8 @@ public sealed partial class Interpreter
                     if (plane != s.Plane && offsetBefore && s.Compensation == CutterCompensation.Off && FanucOrHaas(s))
                         s.Warning(line, "The plane changes in the block that ends the cutter compensation (G40): how the control takes the offset off then is not known. It is drawn with the next move. Give G40 with a move in the old plane first.");
                     if (plane != s.Plane && s.Compensation != CutterCompensation.Off)
-                        s.Warning(line, "The plane changes while cutter compensation (G41 / G42) is on: the control stops with an alarm (Fanuc PS0037). Cancel it with G40 first.");
+                        s.Warning(line, _dialect.LinuxCnc ? "The plane changes while cutter compensation (G41 / G42) is on: LinuxCNC stops with an error. Cancel it with G40 first."
+                            : "The plane changes while cutter compensation (G41 / G42) is on: the control stops with an alarm (Fanuc PS0037). Cancel it with G40 first.");
                     s.Plane = plane;
                     break;
                 }
@@ -2623,6 +2625,36 @@ public sealed partial class Interpreter
         (s.Cycle, s.CycleQ, s.CyclePecks, s.ReturnToInitial, s.CycleInitialZ, s.Feed) = saved;
     }
 
+    private static void CheckUnitChange(bool inch, int line, State s)
+    {
+        if (inch != s.Inch && s.Moves.Count > 0)
+            s.Warning(line, "G20 / G21 switch the units during the program: the control does not allow it (set them once, at the start).");
+    }
+
+    /// <summary>
+    /// The units and G90 / G91 of a block hold for all its words, also for those that the codes of a wire control take before the
+    /// motion (U / V, the value of an offset).
+    /// </summary>
+    private void WireModes(List<int> gCodes, int line, State s)
+    {
+        foreach (int g in gCodes)
+        {
+            switch (g)
+            {
+                case 200 or 210 when _dialect.FanucWire:
+                    CheckUnitChange(g == 200, line, s);
+                    s.Inch = g == 200;
+                    break;
+                case 700 or 710 when _dialect.UnitsG70G71:
+                    s.Inch = g == 700;
+                    break;
+                case 900 or 910:
+                    s.Absolute = g == 900;
+                    break;
+            }
+        }
+    }
+
     /// <summary>
     /// Codes of the Sodick wire dialect, taken out of the list before the milling meaning of
     /// the same numbers applies (G50–G52 are taper here, G80 a sensor touch, G97 a G92 for all
@@ -2773,7 +2805,7 @@ public sealed partial class Interpreter
         if (words.TryGetValue('T', out var tw))
         {
             if ((int)Math.Round(tw.Value) == 91) s.WireThreaded = true;  // thread (AWT)
-            if ((int)Math.Round(tw.Value) == 90) s.WireThreaded = false; // cut the wire
+            if ((int)Math.Round(tw.Value) == 90) s.CutWire();
         }
         mCodes.RemoveAll(m => m is 0 or 1 or 3 or 5 or 33 or 36 or 43 or 46); // stops, AWT jump, sensor touch off, wire tip arm, tank door
     }
@@ -2948,7 +2980,7 @@ public sealed partial class Interpreter
         if (mCodes.Remove(6))
             s.WireThreaded = true;
         if (mCodes.Remove(12))
-            s.WireThreaded = false;
+            s.CutWire();
         mCodes.RemoveAll(m => m is not (0 or 1 or 2));
         return otherEnd;
     }
@@ -3431,7 +3463,8 @@ public sealed partial class Interpreter
         var plan = s.CyclePecks;
         if (cycle is 730 or 830 && plan is null && s.CycleQ is not > 0)
         {
-            s.Error(line, $"{FormatG(cycle)} needs a peck depth Q (Fanuc alarm PS0045); the hole is drilled in one go.");
+            s.Error(line, _dialect.LinuxCnc ? (LocalText)$"{FormatG(cycle)} needs a peck depth Q above 0: LinuxCNC stops with an error; the hole is drilled in one go."
+                : $"{FormatG(cycle)} needs a peck depth Q (Fanuc alarm PS0045); the hole is drilled in one go.");
             cycle = 810;
         }
         if (cycle is 730 or 830 && plan is { First: <= 0 } && s.CycleQ is not > 0)
@@ -4603,6 +4636,9 @@ public sealed partial class Interpreter
         /// <summary>Whether the wire is through the part (after T91, before T90).</summary>
         public bool WireThreaded { get; set; } = true;
 
+        /// <summary>The program has cut the wire: from there on it cuts only after threading.</summary>
+        public bool WireWasCut { get; set; }
+
         /// <summary>Corners asked for at the end of a move (Sodick G01 … R; Fanuc and Haas ,R and ,C; Heidenhain G24–G27).</summary>
         public Dictionary<int, CornerCut> Corners { get; } = new();
 
@@ -4942,13 +4978,51 @@ public sealed partial class Interpreter
                 }
             }
             CarryPart();
+            if (IsWire && kind != MoveKind.Rapid && !NoDischarge)
+                CheckWireCut(compensation, other is null ? taper : 0, other is null ? 0 : taper, other is not null, mirrored, line);
+            else
+                (_cutLeans, _cutHasShape) = (false, false);
             var move = new Move(Moves.Count, line, kind, start, end, center, Plane,
                 feed, Tool, Spindle, compensation, radius, NotCutting: Probing || IsTurning || (IsWire && (!WireThreaded || NoDischarge)),
-                Taper: other is null ? taper : 0, Other: other) { EstimatedFeed = estimated, Turning = turning };
+                Taper: other is null ? taper : 0, Other: other)
+            {
+                EstimatedFeed = estimated,
+                Turning = turning,
+                WithoutPower = IsWire && WireThreaded && NoDischarge,
+                UprightSide = IsWire && other is null && taper == 0 && (TaperSide != 0 || TaperMode),
+            };
             if (FeedMode == InverseTimeFeed && kind != MoveKind.Rapid)
                 move = move with { Feed = Feed * move.Length }; // F is one over the minutes the move takes
             LastProgrammed = move with { Kind = programmedKind, Start = programmedStart, End = programmedEnd, Center = programmedCentre };
             return Append(move);
+        }
+
+        /// <summary>The wire is cut: nothing cuts until it is threaded again.</summary>
+        public void CutWire() => (WireThreaded, WireWasCut) = (false, true);
+
+        // The cut that runs: does the wire lean by an angle in it, has the other face a shape of its own.
+        private bool _cutLeans, _cutHasShape;
+
+        /// <summary>A move that cuts with the wire: whether it is threaded, and whether its taper angle can be followed.</summary>
+        /// <param name="taper">The angle that the wire leans by.</param>
+        /// <param name="unused">The angle that is in force while the other face has a shape of its own.</param>
+        /// <param name="hasShape">The other face has a shape of its own on this move.</param>
+        private void CheckWireCut(CutterCompensation compensation, double taper, double unused, bool hasShape, bool mirrored, int line)
+        {
+            if (!WireThreaded && !WireWasCut && compensation != CutterCompensation.Off)
+            {
+                string thread = Fanuc ? "M60" : WireOffsetsOnMachine ? "M06" : "T91";
+                Warning(line, $"A contour with G41 / G42 before the wire is threaded in the program ({thread}): it is assumed to be threaded by hand, so this cuts.");
+                WireThreaded = true;
+            }
+            if (!WireThreaded)
+                return;
+            _cutLeans |= taper != 0 || unused != 0;
+            _cutHasShape |= hasShape;
+            if (_cutLeans && _cutHasShape && !OffsetMode && !ContourMode)
+                WarnOnce("lean-taper", line, "A taper angle in the same cut as U / V or a shape of its own for the other face: the two together are not simulated. The angle is left out of this cut, the wire leans by U / V or by that shape only.");
+            if (taper != 0 && mirrored && !WireOffsetsOnMachine)
+                WarnOnce("wire-mirror-taper", line, "Taper with a mirror or an axis exchange (G05, G06, G08) on: the wire is drawn leaning to the mirrored side, as the contour. The manual says the machine may not turn the taper over by itself: check the direction of the angle on a dry run.");
         }
 
         private double UsableWireFeed => double.IsFinite(_options.WireFeedRate) && _options.WireFeedRate > 0 ? _options.WireFeedRate : 3;

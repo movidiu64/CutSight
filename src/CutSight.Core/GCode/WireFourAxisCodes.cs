@@ -23,6 +23,8 @@ public sealed partial class Interpreter
                 s.InfoOnce("flag7d-again", line, "FLAG7D is given more than once: the values are assumed to add up. The manual does not say whether they do, or only the last one counts.");
             s.OffsetsChanged = true;
             s.Wire = header.WithOffsetsChanged(change);
+            foreach (int register in s.RegisterOverrides.Keys.ToList())
+                s.RegisterOverrides[register] += change; // also those that G83 has set
         }
         if (header is { TableToProgram: double tp, TableToNext: double tn } && header.PlanesByLine.TryGetValue(line, out var given))
         {
