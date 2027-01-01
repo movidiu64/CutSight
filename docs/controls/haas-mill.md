@@ -21,7 +21,7 @@ row does not exist on the control: it is an error in the program, and its block 
 | G20 / G21 | Inch / mm (p. 323) | Simulated | ✅ |
 | G28 | Return to machine zero (p. 323) | Z as a move home, A back to its zero, X / Y left out | ⚠️ |
 | G29 | Return from the reference point: through the point of the last G28 to the point given (p. 324) | Simulated | ✅ |
-| G31 | Skip: feed until a signal comes (p. 324) | Drawn to the programmed end, with a message | ⚠️ |
+| G31 | Skip: feed until a signal comes (p. 324) | Drawn to the programmed end, with a message. #5061–#5063 are that end, as if no signal came, with a warning; an alarm (#3000) or a jump that depends on them is told as such, and does not end the simulation | ⚠️ |
 | G35–G37, G136 | Tool or part measured with a probe (p. 325–329, 374) | Not simulated | ❌ |
 | G40–G42 | Cutter compensation (p. 331); a negative offset works as the other side; no program stop or end with it on (p. 200) | Simulated; M00 / M01 / M02 / M30 with compensation on get a warning | ✅ |
 | G43 / G44 / G49 | Tool length (p. 331; 2025 edition p. 346, 353): H0 and M30 cancel it too; H should be the number of the tool, with Setting 15 on alarm 332 otherwise (p. 209, 475); from NGC 100.21.000.1100 the length changes with the tool by itself | Path shown at the programmed tip; a warning for a tool that comes down without a length or with another H than its number; the lengths of the control are not known | ⚠️ |
@@ -32,7 +32,7 @@ row does not exist on the control: it is an error in the program, and its block 
 | G54–G59 | Work offsets (p. 343) | Simulated | ✅ |
 | G60 | Uni-directional positioning, this block: past the point by Setting 35 and back from the positive side (p. 344, 454) | Ends at the point; going past and back is not drawn (a note) | ⚠️ |
 | G61 / G64 | Exact stop mode / off (p. 344) | Accepted | ✅ |
-| G65 | Macro call (p. 344) | Simulated | ✅ |
+| G65 | Macro call (p. 344); I, J and K more than once are sets for #4–#6, #7–#9 … #31–#33 (alternate addressing, Haas macro manual) | Simulated | ✅ |
 | G66 / G67 | Macro after every block that moves / off (2025 manual p. 361) | Simulated | ✅ |
 | G68 / G69 | Rotation (p. 345) | Simulated | ✅ |
 | G70 / G71 | Bolt hole circle / arc around the current position, with the active drilling cycle (p. 349–350) | Simulated | ✅ |
@@ -41,7 +41,7 @@ row does not exist on the control: it is an error in the program, and its block 
 | G74 | Reverse tap (p. 353) | Simulated | ✅ |
 | G76 | Fine boring; Q or I / J shift before retracting (p. 353) | Simulated, the shift not shown | ⚠️ |
 | G77 | Back bore (p. 355) | Simulated (as Fanuc G87) | ✅ |
-| G80–G86, G89 | Canned cycles (G83: Q, or I / J / K — not both) (p. 357–366) | Simulated | ✅ |
+| G80–G86, G89 | Canned cycles (G83: Q, or I / J / K — not both) (p. 357–366) | Simulated; G83 feeds again from 0.5 mm above the last depth, not Setting 22 | ✅ |
 | G87, G88 | Boring with a retract by hand; not in the 2025 list any more | Read as Fanuc's G87 / G88 | ❔ |
 | G90 / G91 | Absolute / incremental (p. 367) | Simulated | ✅ |
 | G92 | Work coordinate shift (p. 367) | Simulated | ✅ |
@@ -53,7 +53,7 @@ row does not exist on the control: it is an error in the program, and its block 
 | G110–G129 | Work offsets #7–#26 (p. 374) | Simulated (= G154 P1–P20) | ✅ |
 | G141 | 3D+ cutter compensation, with I J K the direction to the part (p. 376) | Not simulated: drawn on the programmed path | ❌ |
 | G143 | Tool length for 5 axes (p. 379) | Not simulated: X, Y, Z are drawn as programmed | ❌ |
-| G150 | General pocket: the closed outline is a subprogram (P, at most 40 moves), started from inside; Q depth of each pass from the R plane, I or J step between strokes, K left for a finishing pass at the final depth, G41 / G42 with D (p. 381) | Simulated, with islands traced in the same outline; at each depth the outline first, then the strokes; the way between the strokes is an assumption (the finished pocket is the same) | ✅ |
+| G150 | General pocket: the closed outline is a subprogram (P, at most 40 moves): N of this program first, then O, otherwise alarm 314; no macro variables in it (Haas's page on G150); started from inside; Q depth of each pass from the R plane, I or J step between strokes, K left for a finishing pass at the final depth, G41 / G42 with D (p. 381) | Simulated, with islands traced in the same outline; at each depth the outline first, then the strokes; the way between the strokes is an assumption (the finished pocket is the same). A macro variable in the outline gets a warning | ✅ |
 | G154 | Work offsets P1–P99 (p. 388) | Simulated | ✅ |
 | G156 | Broaching cycle (p. 390) | Not simulated | ❌ |
 | G167 | Changes a setting of the control: P which, Q its value (2025 manual p. 412) | Not simulated: the settings are not known here | ❌ |

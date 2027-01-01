@@ -697,6 +697,8 @@ public static class HeidenhainKlartext
                 string id = LabelNumber(label.Groups[1], label.Groups[2]).ToString(c);
                 return $"D{number:00} P01 {jump.Groups[1].Value} P02 {jump.Groups[3].Value} P03 {id}";
             }
+            if (fn == 0 && Regex.Match(body, @"^(Q\s*\d+)\s*(?:=\s*)?SET\s+UNDEFINED$", Options) is { Success: true } none)
+                return $"D00 {Tight(none.Groups[1].Value)} SET UNDEFINED";
             var assign = Assign.Match(body);
             if (!assign.Success || fn is not ((>= 0 and <= 8) or 13))
                 return null;

@@ -258,10 +258,43 @@ public class WireEdmTests
         string[] lines = ["H000 = + 00000.00000 (Approach.);", "H001 = + 00000.00843 (1ST OFFSET);",
             "H002 = + 00000.00587 (2ND OFFSET);", "FLAG7D.01250", "G92X0Y0", "M02"];
         var setup = WireEdmDialect.Read(lines, (_, message) => Assert.Fail(message.English));
+        Assert.Equal(0.0125, setup.OffsetChanges[3], 9);
+        setup = setup.WithOffsetsChanged(setup.OffsetChanges[3]);
         Assert.Equal(0.0125, setup.Offsets[0].Value, 9);
         Assert.Equal(0.02093, setup.Offsets[1].Value, 9);
         Assert.Equal(0.01837, setup.Offsets[2].Value, 9);
         Assert.DoesNotContain("FLAG", lines[3]);
+    }
+
+    /// <summary>The X at which a wall at X10 is cut, with H001 = 0.15, and FLAG7D at the line given.</summary>
+    private static double WallWithFlag(int at, string flag = "FLAG7D 0.04")
+    {
+        List<string> lines = ["H001 = +0.15", "G90", "G92 X0 Y0", "G41 H001", "G01 X10.", "Y8.", "G40 X0", "M02"];
+        lines.Insert(at, flag);
+        var path = Run([.. lines]);
+        Assert.DoesNotContain(path.Diagnostics, d => d.Severity == DiagnosticSeverity.Error);
+        return path.Moves.First(m => m.Start.X == m.End.X).Start.X;
+    }
+
+    [Fact]
+    public void FLAG7D_counts_from_its_line_until_M02()
+    {
+        // Training manual p. 63: cancelled by M02 or OFF.
+        Assert.Equal(9.81, WallWithFlag(1), 6);
+        Assert.Equal(9.81, WallWithFlag(3), 6);
+        Assert.Equal(9.85, WallWithFlag(8), 6); // after M02: nothing is cut with it
+        Assert.Equal(9.83, WallWithFlag(1, "FLAG7D 0.04\nFLAG7D -0.02"), 6);
+    }
+
+    [Theory]
+    [InlineData("G42 H001", false)]
+    [InlineData("G41 H000", false)]
+    [InlineData("", true)]
+    public void R_needs_a_G41_or_G42(string code, bool warned)
+    {
+        var path = Run("H000 = +0.0", "H001 = +0.15", "G90", "G92 X0 Y0", code, "G01 X12. R2.", "Y9.", "M02");
+        Assert.Single(path.Moves, m => m.IsArc);
+        Assert.Equal(warned, path.Diagnostics.Any(d => d.Severity == DiagnosticSeverity.Warning && d.Message.Contains("without G41 or G42")));
     }
 
     [Fact]

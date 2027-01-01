@@ -428,10 +428,44 @@ public class LinuxCncTests
     [Fact]
     public void Probing_does_not_cut_and_gives_the_end_point()
     {
-        var path = Clean("G0 X0 Y0 Z5\nG38.2 Z-20 F50\nG10 L20 P1 Z0\nG0 Z5\nG0 X#5063 Y#5070");
+        var path = Run("G0 X0 Y0 Z5\nG38.2 Z-20 F50\nG10 L20 P1 Z0\nG0 Z5\nG0 X#5063 Y#5070");
         Assert.True(path.Moves[1].NotCutting);
         At(-20, 1, -15, path.Moves[^1].End);
+        var warning = Assert.Single(path.Diagnostics, d => d.Severity != DiagnosticSeverity.Info);
+        Assert.Contains("#5063 is where the probe changed", warning.Message);
     }
+
+    [Theory]
+    [InlineData("G38.2", false)] // they stop the program when the probe does not touch: what follows has 1
+    [InlineData("G38.4", false)]
+    [InlineData("G38.3", true)]
+    [InlineData("G38.5", true)]
+    public void Whether_a_probing_move_worked_is_only_known_when_it_stops_the_program(string code, bool unknown)
+    {
+        var path = Run($"G0 X0 Y0 Z5\n{code} Z-20 F50\nG0 Z5\nG0 X#5070");
+        Assert.Equal(1, path.Moves[^1].End.X, 6);
+        Assert.Equal(unknown, path.Diagnostics.Any(d => d.Severity == DiagnosticSeverity.Warning && d.Message.Contains("both are possible")));
+    }
+
+    /// <summary>
+    /// The M codes of the LinuxCNC 2.9 M-code page, written down here on their own: the program reads its table in docs/controls,
+    /// and a code that is missing there was an error in a right program.
+    /// </summary>
+    [Theory]
+    [InlineData("0 1 2 3 4 5 6 7 8 9 19 30 48 49 50 51 52 53 60 61 62 63 64 65 66 67 68 70 71 72 73 98 99 100 142 199")]
+    public void Every_M_code_of_its_list_is_known(string codes)
+    {
+        foreach (string code in codes.Split(' '))
+        {
+            var path = Run($"G0 X0 Y0 Z5\nS500 T1\nM{code} P0 Q0\nG0 X1");
+            Assert.DoesNotContain(path.Diagnostics, d => d.Message.Contains("does not exist"));
+            var known = CodeReference.For(Dialect.LinuxCncNgc, wire: false);
+            Assert.True(known.ContainsKey($"M{code}") || int.Parse(code) >= 100, $"M{code}");
+        }
+    }
+
+    [Fact]
+    public void Coolant_codes_are_no_errors() => Assert.Equal(3, Clean("G21 G90\nG0 X0 Y0 Z5\nM3 S900\nM7\nM8\nG0 X4\nM9\nM5\nG0 Z9").Moves.Count);
 
     [Fact]
     public void Dwell_is_in_seconds()

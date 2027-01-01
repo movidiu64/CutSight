@@ -339,6 +339,26 @@ public sealed class Toolpath
         return pieces[^1].End;
     }
 
+    /// <summary>Sodick: the heights TP and TN that the program gives on its way, each from a move of <see cref="ProgrammedMoves"/> on.</summary>
+    public IReadOnlyList<(int FirstMove, double Program, double Next)> WirePlanes { get; init; } = [];
+
+    /// <summary>
+    /// The heights that U / V of a programmed move count between. A taper angle does not need them: it leans the wire between
+    /// the heights of <see cref="Wire"/>, in which the part is drawn.
+    /// </summary>
+    public (double Program, double Next)? PlanesOf(int programmedMove)
+    {
+        if (programmedMove >= 0 && programmedMove < ProgrammedMoves.Count && ProgrammedMoves[programmedMove].Other is not null)
+        {
+            for (int i = WirePlanes.Count - 1; i >= 0; i--)
+            {
+                if (WirePlanes[i].FirstMove <= programmedMove)
+                    return (WirePlanes[i].Program, WirePlanes[i].Next);
+            }
+        }
+        return Wire is { TableToProgram: double tp, TableToNext: double tn } ? (tp, tn) : null;
+    }
+
     /// <summary>True when compensation changed the path somewhere.</summary>
     public bool HasCompensation { get; init; }
 

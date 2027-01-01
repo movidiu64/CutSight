@@ -22,7 +22,7 @@ public enum NumberedLines
 public sealed record RenumberOptions(NumberedLines Lines = NumberedLines.All, int Start = 10, int Step = 10, bool Space = true);
 
 /// <summary>
-/// Block numbers (N) written anew, or taken out. Jumps to a number (GOTO, Haas M97, Philips G14 / G29) and the figure of a turning cycle (G71 P Q) follow it.
+/// Block numbers (N) written anew, or taken out. Jumps to a number (GOTO, Haas M97 and G150, Philips G14 / G29) and the figure of a turning cycle (G71 P Q) follow it.
 /// The numbering starts again at each program of the file. A Klartext program gets its own numbers: 0, 1, 2…
 /// </summary>
 public static class Renumber
@@ -41,6 +41,7 @@ public static class Renumber
     private static readonly Regex Jump = new(@"(?<word>GOTO\s*)(?<to>\d+)", Options);
     private static readonly Regex JumpToValue = new(@"GOTO\s*[#\[]", Options);
     private static readonly Regex LocalCall = new(@"(?<![A-Z])M\s*0*97(?!\d)", Options);
+    private static readonly Regex Pocket = new(@"(?<![A-Z])G\s*150(?![\d.])", Options);
     private static readonly Regex Return = new(@"(?<![A-Z])M\s*0*99(?!\d)", Options);
     private static readonly Regex PWord = new(@"(?<word>(?<![A-Z])P\s*)(?<to>\d+)", Options);
     private static readonly Regex PhilipsRepeat = new(@"(?<![A-Z\d])G\s*0*14(?!\d)", Options);
@@ -122,6 +123,8 @@ public static class Renumber
                 int old = Number(to);
                 if (!renamed.TryGetValue(old, out int now))
                 {
+                    if (Pocket.IsMatch(code[i]))
+                        continue; // its outline is a program O then
                     notes.Add(new EditNote(i, $"It jumps to N{old}, which is not in this program."));
                     continue;
                 }
@@ -188,7 +191,7 @@ public static class Renumber
         }
         foreach (Match m in Jump.Matches(code))
             yield return m.Groups["to"];
-        if (LocalCall.IsMatch(code) || Return.IsMatch(code))
+        if (LocalCall.IsMatch(code) || Return.IsMatch(code) || Pocket.IsMatch(code))
         {
             foreach (Match m in PWord.Matches(code))
                 yield return m.Groups["to"];

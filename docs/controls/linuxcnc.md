@@ -16,7 +16,7 @@ or something else. `tools/linuxcnc_compare.py` compares its moves with those of 
 | Lines | Upper and lower case, blanks anywhere; comments in ( ) and after `;`; a program ends at M2, M30 or the second % (*overview*) | Simulated | ✅ |
 | Numbered parameters | #1–#30 belong to the subroutine; the others are 0 until they get a value; parameters set on a line change after all its values are read; `##2` (*overview*) | Simulated; the values a machine keeps from one program to the next are not known (0) | ✅ |
 | Named parameters | `#<name>` belongs to the subroutine and must have a value; `#<_name>` is global; EXISTS, also of a number (*overview*, *rs274*) | Simulated | ✅ |
-| Predefined parameters | `#<_x>`, `#<_metric>`, `#<_feed>`, `#<_current_tool>`, `#<_task>` …; #5211–#5390 offsets, #5061–#5070 probe, #5420 position (*overview*) | Simulated, `#<_task>` is 0 (a preview); `#<_ini[…]>` and `#<_hal[…]>` are read as 0, with a warning | ⚠️ |
+| Predefined parameters | `#<_x>`, `#<_metric>`, `#<_feed>`, `#<_current_tool>`, `#<_task>` …; #5211–#5390 offsets, #5061–#5070 probe, #5420 position (*overview*) | Simulated, `#<_task>` is 0 (a preview); `#<_ini[…]>` and `#<_hal[…]>` are read as 0, with a warning. #5061–#5063 after a probing move are its programmed end, with a warning when they are read | ⚠️ |
 | Expressions | `**`, then `* / MOD`, `+ -`, comparisons, and AND OR XOR (logical); FIX rounds down, FUP up; ATAN[ ]/[ ] in four quadrants (*overview*) | Simulated | ✅ |
 | `sub`, `endsub`, `return`, `call` | Up to 30 values become #1–#30, the others are the caller's; a value comes back in `#<_value>`; 10 levels (*O*) | Simulated; also the number worked out: `o[#1 + 100] call` | ✅ |
 | `o<name> call` from a file | name.ngc in the machine's subroutine folders (*O*) | The file is looked for in the folder of the program | ✅ |
@@ -29,7 +29,7 @@ or something else. `tools/linuxcnc_compare.py` compares its moves with those of 
 | G4 | Pause, P in seconds (*G*) | Simulated | ✅ |
 | G5 | Cubic spline: I / J the first control point from the start, P / Q the second from the end; without I and J it goes on from the G5 before (*G*) | Simulated, in straight pieces within 0.002 mm | ✅ |
 | G5.1 | Quadratic spline with one control point I / J (*G*) | Simulated, in straight pieces within 0.002 mm | ✅ |
-| G5.2, G5.3 | NURBS: points X / Y with their weight P, order L; marked as experimental (*G*) | Simulated with an even knot vector, which the page does not describe | ❔ |
+| G5.2, G5.3 | NURBS: points X / Y with their weight P, order L; marked as experimental (*G*) | Simulated with the knots of its own source (2.9.4, `knot_vector_creator`), which the page does not describe | ✅ |
 | G7 | Lathe: X as a diameter (*G*) | Left out with a warning | ❌ |
 | G8 | X as a radius, as at the start (*G*) | Accepted | ✅ |
 | G10 L1, L10, L11 | Tool table (*G*) | R (the radius) is used by G41 / G42; the lengths are not | ⚠️ |
@@ -41,7 +41,7 @@ or something else. `tools/linuxcnc_compare.py` compares its moves with those of 
 | G28.1, G30.1 | Keep the position (*G*) | Simulated | ✅ |
 | G33 | Move with K per turn of the spindle, for threads (*G*) | A feed move at K times the speed | ✅ |
 | G33.1 | Rigid tapping: in and back out with the spindle reversed, I times faster (*G*) | Simulated; the way the spindle needs to stop is not drawn | ✅ |
-| G38.2, G38.3, G38.4, G38.5 | Probing: moves until the probe touches or lets go; the point is in #5061–#5069 (*G*) | Where it touches is not known: the move is drawn to its programmed end without cutting | ⚠️ |
+| G38.2, G38.3, G38.4, G38.5 | Probing: moves until the probe touches or lets go; the point is in #5061–#5069, and #5070 is 1 when it worked, 0 when not. G38.2 and G38.4 stop the program when it did not, G38.3 and G38.5 go on (*G*) | Where it touches is not known: the move is drawn to its programmed end without cutting. #5070 is 1; after G38.3 and G38.5 a warning says so when it is read | ⚠️ |
 | G40 | Cutter compensation off (*G*) | Simulated | ✅ |
 | G41, G42 | Compensation with the radius of tool D, or of the tool in the spindle; the lead-in ends beside the point it is programmed to and is longer than the radius (*G*); the corners as its interpreter 2.10 makes them | Simulated, compared with that interpreter; a lead-in that is too short gets an error | ✅ |
 | G41.1, G42.1 | Compensation with the diameter D (*G*); below zero it is the other side (interpreter 2.10) | Simulated in the same way | ✅ |
@@ -68,6 +68,7 @@ or something else. `tools/linuxcnc_compare.py` compares its moves with those of 
 | M2, M30 | Program end (*M*) | Simulated | ✅ |
 | M3, M4, M5, M19 | Spindle; $ picks one (*M*) | S is used for the feed; one spindle; a cut with it stopped gets a warning | ⚠️ |
 | M6, M61 | Tool change; the number of the tool in the spindle (*M*) | Simulated; Z is drawn going up before a change; a cut after it without a new Z gets a warning | ✅ |
+| M7, M8, M9 | Mist on, flood on, both off (*M*) | Accepted | ✅ |
 | M48–M53 | Feed and speed override (*M*) | Accepted | ✅ |
 | M62–M68 | Digital and analog outputs and inputs (*M*) | Left out with a note; #5399 is 0 after M66 | ❌ |
 | M70–M73 | Keep and bring back units, plane, distance mode, offsets, F, S …; M73 at the end of the subroutine (*M*) | Simulated | ✅ |

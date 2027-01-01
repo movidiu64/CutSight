@@ -1163,6 +1163,9 @@ msgstr "G47 nu are caracterul \"{0}\": se ignoră din text."
 
 # ---- FanucWire.cs
 
+msgid "G10 without P and R (an offset register and its value) is not simulated: it gives the control data, such as cutting conditions in X and Y, and does not move the wire."
+msgstr "G10 fără P și R (un registru de corecție și valoarea lui) nu se simulează: dă date controlului, cum ar fi regimuri de tăiere în X și Y, și nu mișcă firul."
+
 msgid "Taper (G51 / G52 with T): the size is held on the program plane (J of G92); the contour on the auxiliary plane, I from it, is drawn beside it. G51 is read as leaning left of the travel, G52 as right."
 msgstr "Conicitate (G51 / G52 cu T): cota se ține în planul programului (J din G92); conturul din planul auxiliar, la distanța I, este desenat lângă el. G51 se citește ca înclinare la stânga sensului de mers, G52 la dreapta."
 
@@ -2025,6 +2028,9 @@ msgstr "Subprogramul de contur LBL {0} nu este în acest program; nu se prelucre
 msgid "More than {0:N0} blocks executed: the simulation stops here (endless loop?)."
 msgstr "Peste {0:N0} blocuri executate: simularea se oprește aici (buclă fără sfârșit?)."
 
+msgid "G150: a macro variable in the outline of the pocket, which Haas does not allow. The pocket is drawn with its value; the control may stop."
+msgstr "G150: o variabilă macro în conturul buzunarului, ceea ce Haas nu permite. Buzunarul este desenat cu valoarea ei; controlul se poate opri."
+
 msgid "The selected program is called, but none is selected before it (or it is not there): the call is left out."
 msgstr "Se apelează programul selectat, dar niciunul nu este selectat înainte (sau nu există): apelul se ignoră."
 
@@ -2039,6 +2045,9 @@ msgstr "L{0}: nu există eticheta G98 L{1} în acest program; apelul se ignoră.
 
 msgid "Subprograms nested more than {0} deep (Fanuc alarm PS0077); the call is skipped."
 msgstr "Subprograme apelate pe mai mult de {0} niveluri (alarma Fanuc PS0077); apelul se ignoră."
+
+msgid "G150 P{0}: there is neither N{1} in this program nor O{2} in this file or next to it: the control stops (alarm 314). The pocket is left out."
+msgstr "G150 P{0}: nu există nici N{1} în acest program, nici O{2} în acest fișier sau lângă el: controlul se oprește (alarma 314). Buzunarul este lăsat deoparte."
 
 msgid "M97 P{0}: there is no N{1} in this program; the call is skipped."
 msgstr "M97 P{0}: nu există N{1} în acest program; apelul se ignoră."
@@ -2120,6 +2129,9 @@ msgstr "Avans după schimbarea sculei, fără Z dat înainte: se desenează sus,
 
 msgid "Macro: {0}"
 msgstr "Macro: {0}"
+
+msgid "This move takes a Q parameter that the program has made undefined (SET UNDEFINED): the control does not make it, so it is left out."
+msgstr "Mișcarea folosește un parametru Q pe care programul l-a făcut nedefinit (SET UNDEFINED): controlul nu o execută, deci este lăsată deoparte."
 
 msgid "Address {0} appears more than once."
 msgstr "Adresa {0} apare de mai multe ori."
@@ -2226,6 +2238,9 @@ msgstr "M140 într-un bloc care are și o mișcare: scula este desenată întâi
 msgid "{0} on an arc is not simulated: the arc is drawn as programmed, without the offset."
 msgstr "{0} pe un arc nu se simulează: arcul este desenat cum este programat, fără corecție."
 
+msgid "R (corner round) without G41 or G42 in force: the control needs one of them for R to work, with H000 when there is no offset. The corner is drawn round, on the machine it may stay sharp."
+msgstr "R (colț rotunjit) fără G41 sau G42 activ: controlul are nevoie de unul dintre ele pentru R, cu H000 când nu există corecție. Colțul este desenat rotunjit, pe mașină poate rămâne ascuțit."
+
 msgid "',C' and ',R' (chamfer and round at the end of a block) are Fanuc and Haas words; they are left out here."
 msgstr "',C' și ',R' (teșitură și rotunjire la sfârșitul blocului) sunt cuvinte Fanuc și Haas; aici se ignoră."
 
@@ -2274,20 +2289,11 @@ msgstr "M98 (colț deschis): scula merge până în dreptul capătului acestui b
 msgid "{0}: an arc without a direction needs an arc before it to take the direction from."
 msgstr "{0}: un arc fără direcție are nevoie de un arc înaintea lui, de la care să ia direcția."
 
-msgid "pecking"
-msgstr "găurire cu retrageri"
+msgid "G83 P01 … (pecking, an older cycle): from where the tool is at the cycle call, P01 set-up clearance above the surface, P02 depth, P03 peck, P05 feed. It feeds again from 0.6 mm above the last depth (over 30 mm deep: a 50th of the depth), as in the manual of the TNC 410; a later control may keep another distance."
+msgstr "G83 P01 … (găurire cu retrageri, ciclu mai vechi): de unde se află scula la apel, P01 distanța de siguranță deasupra suprafeței, P02 adâncimea, P03 pasul, P05 avansul. Avansul reîncepe cu 0,6 mm deasupra ultimei adâncimi (peste 30 mm adâncime: a 50-a parte din adâncime), ca în manualul TNC 410; un control mai nou poate păstra altă distanță."
 
-msgid "rigid tapping"
-msgstr "filetare rigidă"
-
-msgid "{0} P01 … ({1}, an older cycle): from where the tool is at the cycle call, P01 set-up clearance above the surface, P02 depth, {2}. Read as programs have it; not yet checked against the manual."
-msgstr "{0} P01 … ({1}, ciclu mai vechi): de unde se află scula la apel, P01 distanța de siguranță deasupra suprafeței, P02 adâncimea, {2}. Citit cum apare în programe; încă neverificat în manual."
-
-msgid "P03 peck, P05 feed"
-msgstr "P03 pasul de găurire, P05 avansul"
-
-msgid "P03 pitch"
-msgstr "P03 pasul filetului"
+msgid "G85 P01 … (rigid tapping, an older cycle): from where the tool is at the cycle call, P01 set-up clearance above the surface, P02 depth, P03 pitch. Read as programs have it; not yet checked against the manual."
+msgstr "G85 P01 … (filetare rigidă cu tarod, ciclu mai vechi): de unde se află scula la apel, P01 distanța de siguranță deasupra suprafeței, P02 adâncimea, P03 pasul filetului. Citit cum apare în programe; încă neverificat în manual."
 
 msgid "{0} (an older Heidenhain cycle) is not simulated."
 msgstr "{0} (ciclu Heidenhain mai vechi) nu se simulează."
@@ -2408,6 +2414,12 @@ msgstr "Z dă înălțimea ghidajului de sus; firul nu se mișcă, iar blocul se
 
 msgid "G04 without F: the wait is not known."
 msgstr "G04 fără F: durata pauzei nu este cunoscută."
+
+msgid "G65 / G66 with more than ten sets of I, J and K: there are no variables for them (#4 to #33); they are left out."
+msgstr "G65 / G66 cu mai mult de zece seturi de I, J și K: nu există variabile pentru ele (#4 până la #33); sunt lăsate deoparte."
+
+msgid "I, J and K more than once: read as argument specification II (#4–#6, #7–#9 …). A Fanuc control does so while bit 7 (IJK) of parameter 6008 is 0."
+msgstr "I, J și K de mai multe ori: citite ca specificația de argumente II (#4–#6, #7–#9 …). Un control Fanuc face așa cât timp bitul 7 (IJK) al parametrului 6008 este 0."
 
 msgid "G65 without a program number (P)."
 msgstr "G65 fără numărul programului (P)."
@@ -2568,6 +2580,9 @@ msgstr "{0} Nu are volum și se ignoră."
 msgid "A transformation (cycle 7, 8, 10, 11) is changed while one programmed after it is on: it is taken to keep its place in the order. Resetting them in reverse order first leaves no doubt."
 msgstr "O transformare (ciclul 7, 8, 10, 11) se schimbă cât timp una programată după ea este activă: se presupune că își păstrează locul în ordine. Dacă le anulezi întâi, în ordine inversă, nu rămâne nicio îndoială."
 
+msgid "Q{0} is undefined here (SET UNDEFINED): 0 is used in this block."
+msgstr "Q{0} este nedefinit aici (SET UNDEFINED): în acest bloc se folosește 0."
+
 msgid "Q108 is the radius of the tool, and that of T{0} is not known here: 0 is used, so the path is another one than on the machine. Set the tool, for example (CUTSIGHT T{1} D10)."
 msgstr "Q108 este raza sculei, iar cea a lui T{0} nu se știe aici: se folosește 0, deci traseul este altul decât pe mașină. Setați scula, de exemplu (CUTSIGHT T{1} D10)."
 
@@ -2585,6 +2600,9 @@ msgstr "E{0} nu are valoare aici (poate este dat la comandă)."
 
 msgid "#{0} is a system variable that is not simulated: it is read as vacant."
 msgstr "#{0} este o variabilă de sistem care nu se simulează: se citește ca goală."
+
+msgid "Alarm {0} (#3000): whether the program comes here depends on the skip signal (line {1}), which is not known here. The machine may stop; the simulation goes on."
+msgstr "Alarma {0} (#3000): dacă programul ajunge aici depinde de semnalul de oprire (linia {1}), care nu este cunoscut aici. Mașina se poate opri; simularea merge mai departe."
 
 msgid "Alarm {0} (#3000): the machine would stop here."
 msgstr "Alarma {0} (#3000): mașina s-ar opri aici."
@@ -3025,6 +3043,12 @@ msgid "{0} is not closed ({1} is missing)."
 msgstr "{0} nu este închis (lipsește {1})."
 
 # ---- LinuxCncRun.cs
+
+msgid "#{0} is where the probe changed, which is not known here: the programmed end of the move is used. What follows may be another path on the machine."
+msgstr "#{0} este locul în care palpatorul și-a schimbat starea, necunoscut aici: se folosește capătul programat al mișcării. Ce urmează poate fi alt traseu pe mașină."
+
+msgid "#5070 says whether G38.{0} worked, 1 or 0: both are possible and it is not known here. 1 is used, so what the program does at 0 is not simulated."
+msgstr "#5070 spune dacă G38.{0} a reușit, 1 sau 0: ambele sunt posibile, iar aici nu se știe. Se folosește 1, deci ce face programul la 0 nu se simulează."
 
 msgid "#{0} cannot be set."
 msgstr "#{0} nu poate fi schimbată."
@@ -6382,6 +6406,17 @@ msgstr "păpușă mobilă la Z{0:0.###}"
 msgid "{0} {1:clamp|clamps}"
 msgstr "{0} {1:bridă|bride|de bride}"
 
+# ---- SkipSignal.cs
+
+msgid "This alarm (#3000) depends on where the skip signal came (G31), which is not known here. The machine may stop here; the simulation goes on."
+msgstr "Această alarmă (#3000) depinde de locul în care a venit semnalul de oprire (G31), necunoscut aici. Mașina se poate opri aici; simularea merge mai departe."
+
+msgid "This condition depends on where the skip signal came (G31), which is not known here: it is decided as if no signal came. From here on the machine may run other lines."
+msgstr "Această condiție depinde de locul în care a venit semnalul de oprire (G31), necunoscut aici: se decide ca și cum nu ar fi venit niciun semnal. De aici încolo mașina poate executa alte linii."
+
+msgid "#{0} is where the skip signal stopped the G31 of line {1}, which is not known here: the programmed end of that move is used, as if no signal came. With a tool length on, the value of the control has the length in it too."
+msgstr "#{0} este locul în care semnalul de oprire a oprit G31 din linia {1}, necunoscut aici: se folosește capătul programat al mișcării, ca și cum nu ar fi venit niciun semnal. Cu o corecție de lungime activă, valoarea de pe control o include și pe ea."
+
 # ---- Spacing.cs
 
 msgid "Klartext is written by the control itself: its spacing stays."
@@ -7271,6 +7306,12 @@ msgstr "Raza vârfului pentru T{0:00} nu este cunoscută, așa că traseul progr
 
 msgid "Read in G code system B, because of {0}: G90 / G91 are absolute and incremental, G94 / G95 the feed, G77, G78 and G79 the cycles."
 msgstr "Citit în sistemul B de coduri G, din cauza lui {0}: G90 / G91 sunt absolut și incremental, G94 / G95 avansul, G77, G78 și G79 ciclurile."
+
+msgid "G170 (X as set in the control): Setting 285 is not known here, X is read as a diameter, its usual value."
+msgstr "G170 (X cum este setat în control): setarea 285 nu este cunoscută aici, X se citește ca diametru, valoarea ei obișnuită."
+
+msgid "G171: X and U are radii from here on, until G170, G172 or the end of the program. U of the roughing cycles (the finishing allowance) is assumed to be one too."
+msgstr "G171: X și U sunt raze de aici încolo, până la G170, G172 sau sfârșitul programului. Se presupune că și U din ciclurile de degroșare (adaosul de finisare) este rază."
 
 msgid "G105 (bar feeder) is left out: the bar stays where the program began with it."
 msgstr "G105 (alimentatorul de bare) este omis: bara rămâne unde era la începutul programului."
@@ -9412,6 +9453,12 @@ msgstr "Cealaltă față a piesei: {0}"
 
 # ---- WireFourAxisCodes.cs
 
+msgid "FLAG7D is given more than once: the values are assumed to add up. The manual does not say whether they do, or only the last one counts."
+msgstr "FLAG7D apare de mai multe ori: se presupune că valorile se adună. Manualul nu spune dacă se adună sau contează numai ultima."
+
+msgid "TP / TN are {0:0.###} / {1:0.###} for this cut, and {2:0.###} / {3:0.###} for the first one. The angle of the wire and the travel of U / V are checked with its own heights, but the part is drawn, cut and measured between the first ones only: that is not simulated. Whether the control takes other heights within a program is not in the manual."
+msgstr "TP / TN sunt {0:0.###} / {1:0.###} pentru această tăiere și {2:0.###} / {3:0.###} pentru prima. Unghiul firului și cursa U / V sunt verificate cu înălțimile ei, dar piesa este desenată, tăiată și măsurată numai între primele: acest lucru nu se simulează. Manualul nu spune dacă controlul acceptă alte înălțimi în cursul unui program."
+
 msgid "G74 (4-axis cutting)"
 msgstr "G74 (tăiere în 4 axe)"
 
@@ -9664,8 +9711,8 @@ msgstr "poziția de acasă este desenată în afara a tot ce face programul"
 msgid "Skip: feed until a signal comes"
 msgstr "Salt: avans până vine un semnal"
 
-msgid "drawn to the programmed end"
-msgstr "desenat până la capătul programat"
+msgid "drawn to the programmed end, with a message. #5061 and #5062 are that end, as if no signal came, with a warning; an alarm (#3000) or a jump that depends on them is told as such, and does not end the simulation"
+msgstr "desenat până la capătul programat, cu mesaj. #5061 și #5062 sunt acel capăt, ca și cum nu ar fi venit niciun semnal, cu avertisment; o alarmă (#3000) sau un salt care depinde de ele este semnalat ca atare și nu încheie simularea"
 
 msgid "Threading at the lead F, along Z, X or a cone; Q is the angle at which it starts, for threads with several starts"
 msgstr "Filetare cu pasul F, pe Z, pe X sau pe con; Q este unghiul de la care începe, pentru filete cu mai multe începuturi"
@@ -9742,8 +9789,8 @@ msgstr "Origini piesă"
 msgid "Additional work offsets P1…"
 msgstr "Origini piesă suplimentare P1…"
 
-msgid "Macro call"
-msgstr "Apel de macro"
+msgid "Macro call, with argument specification I or II as on the mill"
+msgstr "Apel de macro, cu specificația de argumente I sau II, ca la freză"
 
 msgid "Modal macro call: after every block that moves an axis, until G67"
 msgstr "Apel modal de macro: după fiecare bloc care mișcă o axă, până la G67"
@@ -9997,8 +10044,8 @@ msgstr "ca G28 / G30"
 msgid "Feed until a signal comes"
 msgstr "Avans până vine un semnal"
 
-msgid "drawn to the programmed end, with a message"
-msgstr "desenat până la capătul programat, cu mesaj"
+msgid "drawn to the programmed end, with a message. #5061–#5063 are that end, as if no signal came, with a warning; an alarm (#3000) or a jump that depends on them is told as such, and does not end the simulation"
+msgstr "desenat până la capătul programat, cu mesaj. #5061–#5063 sunt acel capăt, ca și cum nu ar fi venit niciun semnal, cu avertisment; o alarmă (#3000) sau un salt care depinde de ele este semnalat ca atare și nu încheie simularea"
 
 msgid "Threading at the lead F: straight, with the spindle at one speed"
 msgstr "Filetare cu pasul F: dreaptă, cu arborele la o singură turație"
@@ -10123,8 +10170,8 @@ msgstr "se termină în punct; depășirea și revenirea nu se desenează (o not
 msgid "Macro call: argument specification I (A #1 … Z #26, without G, L, N, O, P) or II (I, J, K up to ten times, #4–#33); without a point an argument is in the least input increment of its address"
 msgstr "Apel de macro: argumente de tipul I (A #1 … Z #26, fără G, L, N, O, P) sau II (I, J, K de până la zece ori, #4–#33); fără punct, un argument este în cel mai mic increment al adresei lui"
 
-msgid "specification I, with the increments in standard notation; specification II (repeated I / J / K) not read"
-msgstr "tipul I, cu incrementele din notația standard; tipul II (I / J / K repetate) nu se citește"
+msgid "simulated, with the increments in standard notation. I, J or K more than once: specification II, with a note, because bit 7 of parameter 6008 can switch it off"
+msgstr "simulat, cu incrementele din notația standard. I, J sau K de mai multe ori: specificația II, cu notă, pentru că bitul 7 al parametrului 6008 o poate opri"
 
 msgid "Macro after every block that moves / off"
 msgstr "Macro după fiecare bloc cu mișcare / oprit"
@@ -10249,8 +10296,11 @@ msgstr "Corecție oprită / la stânga / la dreapta, prin registrul D; 0 fără 
 msgid "A register the program does not set: half the wire diameter plus the gap from Tools; the wire is Ø0.25 unless a comment of its own such as (D0.30) or Tools says otherwise. Each D is a pass in the operations list"
 msgstr "Un registru pe care programul nu îl dă: jumătate din diametrul firului plus jocul din Scule; firul este Ø0.25 dacă un comentariu ca (D0.30) sau Scule nu dau altul. Fiecare D este o trecere în lista de operații"
 
-msgid "Offset register P gets the value R"
-msgstr "Registrul de corecție P primește valoarea R"
+msgid "Offset register P gets the value R; G10 with other words gives the control other data, such as cutting conditions"
+msgstr "Registrul de corecție P primește valoarea R; G10 cu alte cuvinte dă controlului alte date, cum ar fi regimuri de tăiere"
+
+msgid "P with R simulated; other data left out with a warning. No word of the block moves the wire"
+msgstr "P cu R simulat; celelalte date sunt lăsate deoparte, cu avertisment. Niciun cuvânt din bloc nu mișcă firul"
 
 msgid "Taper off / to the left / to the right seen in the direction of travel; T the angle in degrees, 0 brings the wire upright"
 msgstr "Conicitate oprită / la stânga / la dreapta în sensul de mers; T unghiul în grade, 0 aduce firul vertical"
@@ -10339,6 +10389,9 @@ msgstr "simulat; G114 = G154 P5 … după numerele lor"
 msgid "Work offsets P1–P99"
 msgstr "Origini piesă P1–P99"
 
+msgid "Macro call; I, J and K more than once as on the mill"
+msgstr "Apel de macro; I, J și K de mai multe ori, ca la freză"
+
 msgid "Rotation on / off"
 msgstr "Rotație pornită / oprită"
 
@@ -10414,8 +10467,8 @@ msgstr "Poziții absolute / incrementale"
 msgid "X as set in the control / as a radius / as a diameter"
 msgstr "X cum este setat în comandă / ca rază / ca diametru"
 
-msgid "not simulated: X is read as a diameter"
-msgstr "nu se simulează: X se citește ca diametru"
+msgid "simulated, for X and U from the block on, until another of them or the end of the program. G170: Setting 285 is not known, a diameter is taken, with a note. U of G71–G73 is assumed to be a radius too after G171, with a note"
+msgstr "simulat, pentru X și U, din acest bloc până la alt cod dintre ele sau până la sfârșitul programului. G170: setarea 285 nu este cunoscută, se ia diametrul, cu notă. După G171 se presupune, cu notă, că și U din G71–G73 este rază"
 
 msgid "Broaching cycle"
 msgstr "Ciclu de broșare"
@@ -10672,6 +10725,9 @@ msgstr "Poziționare dintr-un singur sens, numai în acest bloc: dincolo de punc
 msgid "Exact stop mode / off"
 msgstr "Mod cu oprire exactă / oprit"
 
+msgid "Macro call; I, J and K more than once are sets for #4–#6, #7–#9 … #31–#33 (alternate addressing, Haas macro manual)"
+msgstr "Apel de macro; I, J și K de mai multe ori sunt seturi pentru #4–#6, #7–#9 … #31–#33 (adresare alternativă, manualul Haas pentru macro)"
+
 msgid "Rotation"
 msgstr "Rotație"
 
@@ -10707,6 +10763,9 @@ msgstr "simulat (ca G87 la Fanuc)"
 
 msgid "Canned cycles (G83: Q, or I / J / K — not both)"
 msgstr "Cicluri fixe (G83: Q, sau I / J / K — nu amândouă)"
+
+msgid "simulated; G83 feeds again from 0.5 mm above the last depth, not Setting 22"
+msgstr "simulat; la G83 avansul reîncepe cu 0,5 mm deasupra ultimei adâncimi, nu după setarea 22"
 
 msgid "Boring with a retract by hand; not in the 2025 list any more"
 msgstr "Alezare cu retragere manuală; nu mai este în lista din 2025"
@@ -10750,11 +10809,11 @@ msgstr "Lungimea sculei pentru 5 axe"
 msgid "not simulated: X, Y, Z are drawn as programmed"
 msgstr "nu se simulează: X, Y, Z sunt desenate cum sunt programate"
 
-msgid "General pocket: the closed outline is a subprogram (P, at most 40 moves), started from inside; Q depth of each pass from the R plane, I or J step between strokes, K left for a finishing pass at the final depth, G41 / G42 with D"
-msgstr "Buzunar general: conturul închis este un subprogram (P, cel mult 40 de mișcări), pornit din interior; Q adâncimea fiecărei treceri de la planul R, I sau J pasul dintre curse, K adaosul pentru o trecere de finisare la adâncimea finală, G41 / G42 cu D"
+msgid "General pocket: the closed outline is a subprogram (P, at most 40 moves): N of this program first, then O, otherwise alarm 314; no macro variables in it (Haas's page on G150); started from inside; Q depth of each pass from the R plane, I or J step between strokes, K left for a finishing pass at the final depth, G41 / G42 with D"
+msgstr "Buzunar general: conturul închis este un subprogram (P, cel mult 40 de mișcări): întâi N din acest program, apoi O, altfel alarma 314; fără variabile macro în el (pagina Haas despre G150); pornit din interior; Q adâncimea fiecărei treceri de la planul R, I sau J pasul dintre curse, K adaosul pentru o trecere de finisare la adâncimea finală, G41 / G42 cu D"
 
-msgid "simulated, with islands traced in the same outline; at each depth the outline first, then the strokes; the way between the strokes is an assumption (the finished pocket is the same)"
-msgstr "simulat, cu insule trasate în același contur; la fiecare adâncime întâi conturul, apoi cursele; drumul dintre curse este o presupunere (buzunarul final este același)"
+msgid "simulated, with islands traced in the same outline; at each depth the outline first, then the strokes; the way between the strokes is an assumption (the finished pocket is the same). A macro variable in the outline gets a warning"
+msgstr "simulat, cu insule trasate în același contur; la fiecare adâncime întâi conturul, apoi cursele; drumul dintre curse este o presupunere (buzunarul final este același). O variabilă macro în contur primește un avertisment"
 
 msgid "Rigid tapping at an angle to the Z axis, left / right"
 msgstr "Tarodare rigidă la un unghi față de axa Z, stânga / dreapta"
@@ -11002,8 +11061,8 @@ msgstr "simulat ca CYCL DEF 19 de mai jos; cu oglindirea activă apare o atenți
 msgid "Older cycle 1, pecking: P01 set-up clearance, P02 depth, P03 peck, P04 dwell, P05 feed"
 msgstr "Ciclu mai vechi 1, găurire cu retrageri: P01 distanța de siguranță, P02 adâncimea, P03 pasul, P04 pauza, P05 avansul"
 
-msgid "simulated from where the tool is at the call; out at rapid after each peck"
-msgstr "simulat de unde se află scula la apel; ieșire în rapid după fiecare pas"
+msgid "simulated from where the tool is at the call; out at rapid after each peck, back to 0.6 mm above the last depth, over 30 mm deep a 50th of the depth, 7 mm at most (TNC 410 manual p. 125; not confirmed for the TNC 640)"
+msgstr "simulat de unde se află scula la apel; ieșire în rapid după fiecare pas, înapoi la 0,6 mm deasupra ultimei adâncimi, peste 30 mm adâncime a 50-a parte din ea, cel mult 7 mm (manualul TNC 410, p. 125; neconfirmat pentru TNC 640)"
 
 msgid "Older cycles: tapping with a floating holder, thread cutting"
 msgstr "Cicluri mai vechi: filetare cu compensator, tăiere de filet"
@@ -11347,8 +11406,8 @@ msgstr "Spline pătratic cu un punct de control I / J (*G*)"
 msgid "NURBS: points X / Y with their weight P, order L; marked as experimental (*G*)"
 msgstr "NURBS: puncte X / Y cu ponderea P, ordinul L; marcat ca experimental (*G*)"
 
-msgid "simulated with an even knot vector, which the page does not describe"
-msgstr "simulat cu un vector de noduri uniform, pe care pagina nu îl descrie"
+msgid "simulated with the knots of its own source (2.9.4, knot_vector_creator), which the page does not describe"
+msgstr "simulat cu nodurile din codul sursă propriu (2.9.4, knot_vector_creator), pe care pagina nu le descrie"
 
 msgid "Lathe: X as a diameter (*G*)"
 msgstr "Strung: X ca diametru (*G*)"
@@ -11398,11 +11457,11 @@ msgstr "Filetare rigidă: intrare și ieșire cu arborele inversat, de I ori mai
 msgid "simulated; the way the spindle needs to stop is not drawn"
 msgstr "simulat; drumul de care are nevoie arborele ca să se oprească nu este desenat"
 
-msgid "Probing: moves until the probe touches or lets go; the point is in #5061–#5069 (*G*)"
-msgstr "Palpare: se mișcă până când palpatorul atinge sau se desprinde; punctul este în #5061–#5069 (*G*)"
+msgid "Probing: moves until the probe touches or lets go; the point is in #5061–#5069, and #5070 is 1 when it worked, 0 when not. G38.2 and G38.4 stop the program when it did not, G38.3 and G38.5 go on (*G*)"
+msgstr "Palpare: se mișcă până când palpatorul atinge sau se desprinde; punctul este în #5061–#5069, iar #5070 este 1 când a reușit, 0 când nu. G38.2 și G38.4 opresc programul când nu a reușit, G38.3 și G38.5 merg mai departe (*G*)"
 
-msgid "where it touches is not known: the move is drawn to its programmed end without cutting"
-msgstr "nu se știe unde atinge: mișcarea este desenată până la capătul programat, fără așchiere"
+msgid "where it touches is not known: the move is drawn to its programmed end without cutting. #5070 is 1; after G38.3 and G38.5 a warning says so when it is read"
+msgstr "nu se știe unde atinge: mișcarea este desenată până la capătul programat, fără așchiere. #5070 este 1; după G38.3 și G38.5 un avertisment spune asta când este citit"
 
 msgid "Cutter compensation off (*G*)"
 msgstr "Compensarea razei oprită (*G*)"
@@ -11514,6 +11573,9 @@ msgstr "Schimb de sculă; numărul sculei din arbore (*M*)"
 
 msgid "simulated; Z is drawn going up before a change; a cut after it without a new Z gets a warning"
 msgstr "simulat; se desenează că Z urcă înainte de schimbare; tăierea de după ea fără un Z nou primește o atenționare"
+
+msgid "Mist on, flood on, both off (*M*)"
+msgstr "Ceață pornită, lichid pornit, ambele oprite (*M*)"
 
 msgid "Feed and speed override (*M*)"
 msgstr "Corecția de avans și de turație (*M*)"
