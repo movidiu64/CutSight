@@ -16,7 +16,7 @@ public sealed partial class Interpreter
         if (!FanucOrHaas(s))
             return;
         bool lathe = s.Lathe is not null, haas = _dialect.HaasRules != false, fanuc = _dialect.HaasRules != true;
-        for (int i = 0; i < mCodes.Count; i++)
+        for (int i = 0; i < mCodes.Count && !gCodes.Exists(g => g is 650 or 660); i++) // M is an argument of the macro there
         {
             mCodes[i] = mCodes[i] switch
             {

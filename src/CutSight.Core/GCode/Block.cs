@@ -19,8 +19,17 @@ public sealed class Block
     /// <summary>Comment text, without the parentheses or semicolon; null if there is none.</summary>
     public string? Comment { get; set; }
 
-    /// <summary>The line starts with "/" (optional block skip).</summary>
+    /// <summary>The line starts with "/" or "/1" to "/9" (optional block skip).</summary>
     public bool BlockDelete { get; set; }
+
+    /// <summary>A "/" further on: how many words stand before it. With the switch on, the control leaves out only what follows it.</summary>
+    public int? SkipFrom { get; set; }
+
+    /// <summary>The block or a part of it is left out with the block skip switch on.</summary>
+    public bool HasSkip => BlockDelete || SkipFrom is not null;
+
+    /// <summary>Fanuc: the name of a program in &lt; &gt;, of the one that begins here or of the one that is called.</summary>
+    public string? ProgramName { get; set; }
 
     /// <summary>A "%" tape start/end line.</summary>
     public bool IsProgramDelimiter { get; set; }
@@ -42,4 +51,12 @@ public sealed class Block
 
     /// <summary>Some address takes its value from a macro expression.</summary>
     public bool HasExpressions => Words.Any(w => w.Expression is not null);
+
+    /// <summary>What is left of it with the block skip switch on.</summary>
+    internal Block WithSkip()
+    {
+        var left = new Block(Line) { Comment = Comment };
+        left.Words.AddRange(Words.Take(BlockDelete ? 0 : SkipFrom ?? Words.Count));
+        return left;
+    }
 }

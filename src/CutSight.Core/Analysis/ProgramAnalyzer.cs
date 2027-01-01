@@ -40,8 +40,8 @@ public static class ProgramAnalyzer
     private static readonly Regex Code = new(@"(?<![A-Z])([GM])\s*0*(\d+(?:\.\d+)?)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
     private static readonly Regex Target = new(@"(?:(?<![A-Z])(?:M\s*0*9[789]|G\s*150)(?![\d.])[^P]*P\s*(\d+)|\bGOTO\s*(\d+))", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
     private static readonly Regex LabelEnd = new(@"\bG\s*0*98\s*L\s*0(?!\d)|^\s*(?:\d+\s+)?LBL\s+0(?!\d)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
-    private static readonly Regex Sequence = new(@"^\s*/?\s*N\s*(\d+)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
-    private static readonly Regex ProgramStart = new(@"^\s*/?\s*(?:O\s*\d+|:\s*\d+|<|%\s*[^\s%]|N\s*\d+\s*%)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+    private static readonly Regex Sequence = new(@"^\s*(?:/\d?\s*)*N\s*(\d+)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+    private static readonly Regex ProgramStart = new(@"^\s*(?:/\d?\s*)*(?:O\s*\d+|:\s*\d+|<|%\s*[^\s%]|N\s*\d+\s*%)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
     private static readonly Regex Label = new(@"\bG\s*0*98\s*L\s*[1-9]|^\s*(?:\d+\s+)?(?:LBL\s*(?:[1-9]|"")|END\s+PGM\b)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
 
     private const int MaxCrossingMoves = 20_000;

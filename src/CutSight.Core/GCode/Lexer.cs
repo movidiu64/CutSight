@@ -43,11 +43,8 @@ public static class Lexer
             return block;
         }
 
-        if (i < text.Length && text[i] == '/')
-        {
+        while (TakeSkip(text, ref i))
             block.BlockDelete = true;
-            i++;
-        }
 
         StringBuilder? comment = null;
         while (i < text.Length)
@@ -81,7 +78,27 @@ public static class Lexer
                 break;
             }
 
-            if (c == '#' || (char.IsAsciiLetter(c) && block.Statement is null && StartsStatement(text, i)))
+            if (c == '/')
+            {
+                block.SkipFrom ??= block.Words.Count;
+                TakeSkip(text, ref i);
+                continue;
+            }
+
+            if (c == '<' && block.ProgramName is null && text.IndexOf('>', i) is int end and > 0 && IsProgramName(text.AsSpan(i + 1, end - i - 1)))
+            {
+                block.ProgramName = text[(i + 1)..end];
+                i = end + 1;
+                continue;
+            }
+
+            if (char.IsAsciiLetter(c) && OutputLength(text, i) is int output and > 0)
+            {
+                i += output;
+                continue;
+            }
+
+            if (c == '#' || (char.IsAsciiLetter(c) && block.Statement is null && (StartsStatement(text, i) || (block.Words.All(w => w.Letter is 'N' or 'O') && StartsWith(text, i, "DO")))))
             {
                 try
                 {
@@ -217,13 +234,67 @@ public static class Lexer
     {
         if (i > 0 && char.IsAsciiLetter(text[i - 1]))
             return false;
-        foreach (string k in StatementKeywords)
+        return StatementKeywords.Any(k => StartsWith(text, i, k));
+    }
+
+    /// <summary>This word stands here, and no letter after it.</summary>
+    private static bool StartsWith(string text, int i, string word) =>
+        i + word.Length <= text.Length && string.Compare(text, i, word, 0, word.Length, StringComparison.OrdinalIgnoreCase) == 0
+        && (i + word.Length == text.Length || !char.IsAsciiLetter(text[i + word.Length]));
+
+    /// <summary>Goes past "/", or "/1" to "/9": the switch for optional blocks, or one of several (Fanuc common manual p. 221–223).</summary>
+    private static bool TakeSkip(string text, ref int i)
+    {
+        if (i >= text.Length || text[i] != '/')
+            return false;
+        i++;
+        SkipSpaces(text, ref i);
+        if (i < text.Length && text[i] is >= '1' and <= '9' && (i + 1 == text.Length || !(char.IsAsciiDigit(text[i + 1]) || text[i + 1] == '.')))
+            i++;
+        SkipSpaces(text, ref i);
+        return true;
+    }
+
+    /// <summary>The name of a program in &lt; &gt; (Fanuc B-64484EN/05, 12.2). Controls take - and + in it as well.</summary>
+    private static bool IsProgramName(ReadOnlySpan<char> name)
+    {
+        if (name.Length is 0 or > 32)
+            return false;
+        foreach (char c in name)
         {
-            if (i + k.Length <= text.Length && string.Compare(text, i, k, 0, k.Length, StringComparison.OrdinalIgnoreCase) == 0
-                && (i + k.Length == text.Length || !char.IsAsciiLetter(text[i + k.Length])))
-                return true;
+            if (!char.IsAsciiLetterOrDigit(c) && c is not ('_' or '.' or '-' or '+'))
+                return false;
         }
-        return false;
+        return true;
+    }
+
+    /// <summary>
+    /// The length of a command that writes to a file or a printer: POPEN, PCLOS, BPRNT[…], DPRNT[…] (Fanuc common manual 16.11); 0 when there is none.
+    /// </summary>
+    private static int OutputLength(string text, int i)
+    {
+        if (i > 0 && char.IsAsciiLetter(text[i - 1]))
+            return 0;
+        if (StartsWith(text, i, "POPEN") || StartsWith(text, i, "PCLOS"))
+            return 5;
+        if (!StartsWith(text, i, "BPRNT") && !StartsWith(text, i, "DPRNT"))
+            return 0;
+        int k = i + 5, depth = 0;
+        SkipSpaces(text, ref k);
+        for (; k < text.Length && (depth > 0 || text[k] == '['); k++)
+        {
+            depth += text[k] switch { '[' => 1, ']' => -1, _ => 0 };
+            if (depth == 0)
+                return k + 1 - i;
+        }
+        return 0;
+    }
+
+    /// <summary>A line without what it writes to a file or a printer: that is text, not words.</summary>
+    internal static string WithoutOutput(string code)
+    {
+        int at = code.IndexOf("PRNT", StringComparison.OrdinalIgnoreCase) - 1;
+        return at >= 0 && OutputLength(code, at) is int length and > 0 ? code.Remove(at, length) : code;
     }
 
     private static MacroStatement ParseStatement(MacroParser p)
@@ -248,6 +319,8 @@ public static class Lexer
                 throw new SyntaxException("WHILE needs DO.");
             return new WhileStatement(condition, LoopNumber(p));
         }
+        if (p.TryKeyword("DO"))
+            return new WhileStatement(null, LoopNumber(p));
         if (p.TryKeyword("END"))
             return new EndStatement(LoopNumber(p));
         throw new SyntaxException("Unknown statement.");

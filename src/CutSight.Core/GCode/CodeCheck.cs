@@ -67,7 +67,8 @@ public sealed partial class Interpreter
         if (stops)
             return true;
 
-        foreach (int m in s.Lathe is null && s.IsWire && _dialect.FanucWire ? [] : mCodes)
+        bool argument = !_dialect.HeidenhainCycles && !_dialect.PhilipsCycles && gCodes.Exists(g => g is 650 or 660); // M is a number for the macro
+        foreach (int m in argument || (s.Lathe is null && s.IsWire && _dialect.FanucWire) ? [] : mCodes)
         {
             if (!_codes.Has('M', m * 10))
             {

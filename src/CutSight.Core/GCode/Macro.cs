@@ -141,8 +141,8 @@ public sealed record IfGotoStatement(Expr Condition, Expr Target) : MacroStateme
 /// <summary>IF [condition] THEN #a = b.</summary>
 public sealed record IfThenStatement(Expr Condition, AssignStatement Then) : MacroStatement;
 
-/// <summary>WHILE [condition] DO m.</summary>
-public sealed record WhileStatement(Expr Condition, int Id) : MacroStatement;
+/// <summary>WHILE [condition] DO m; DO m alone goes round until a GOTO leaves it.</summary>
+public sealed record WhileStatement(Expr? Condition, int Id) : MacroStatement;
 
 /// <summary>END m.</summary>
 public sealed record EndStatement(int Id) : MacroStatement;

@@ -355,6 +355,7 @@ public sealed partial class Interpreter
         {
             cancel.ThrowIfCancellationRequested();
             blocks.Add(Lex(lines[line], line, state.Diagnostics));
+            NumberName(blocks[line], state, state.Diagnostics);
             if (_dialect.CharmillesWire)
             {
                 // Charmilles has no O: ":n" is a block number there.
@@ -397,7 +398,8 @@ public sealed partial class Interpreter
         {
             if (external.TryGetValue((number, callLine), out int known))
                 return known;
-            if (_options.SubprogramSource?.Invoke(number) is not { } source)
+            string? name = state.ProgramNames.GetValueOrDefault(number);
+            if ((name is null ? _options.SubprogramSource?.Invoke(number) : _options.NamedSubprogramSource?.Invoke(name)) is not { } source)
                 return null;
             int start = blocks.Count;
             var found = new List<Diagnostic>();
@@ -409,6 +411,7 @@ public sealed partial class Interpreter
             foreach (string text in texts)
             {
                 var block = Lex(text, callLine, found);
+                NumberName(block, state, found);
                 var first = block.Words.FirstOrDefault(w => w.Letter != 'N');
                 if (first.Letter == 'O' && programStart is null && (int)Math.Round(first.Value) == number)
                     programStart = blocks.Count;
@@ -419,6 +422,7 @@ public sealed partial class Interpreter
                 state.Diagnostics.Add(d with { Text = $"In {source.Name}: {d.Text}" });
             state.InfoOnce($"subfile-{number}", callLine, _dialect.PhilipsCycles
                 ? (LocalText)$"Program N{number} read from {source.Name}."
+                : name is not null ? (LocalText)$"Subprogram <{name}> read from {source.Name}."
                 : $"Subprogram O{number} read from {source.Name}.");
             int entry = programStart ?? start;
             external[(number, callLine)] = entry;
@@ -483,6 +487,12 @@ public sealed partial class Interpreter
             }
         }
 
+        // What goes round in the main program (M99 P, DO without WHILE) ends only when something changes: how it stood when each block ran last.
+        var stood = new Dictionary<int, (long Asked, long Changes, Vec3 Place)>();
+        bool goesRound = blocks.Any(b => b.Statement is WhileStatement { Condition: null } || (b.Words.Exists(w => w.Letter == 'M' && Math.Round(w.Value) == 99) && b.Words.Exists(w => w.Letter == 'P')));
+        (long Asked, long Changes, Vec3 Place) StandsNow() => (state.Asked, state.Changes, state.Transform.Apply(state.Position) + state.Shift);
+        bool IsEndless(int backTo) => stood.TryGetValue(backTo, out var then) && StandsNow() is var now && (then.Asked == now.Asked || (then.Changes == now.Changes && then.Place == now.Place));
+
         long executed = 0;
         var sectionRepeats = new Dictionary<int, int>(); // Heidenhain L n,r: repeats left per calling block
         while (runs && pc < blocks.Count && !state.Ended && (calls.Count > 0 || pc < mainEnd || philips is not null))
@@ -501,14 +511,30 @@ public sealed partial class Interpreter
                 state.Error(line, $"More than {MaxExecutedBlocks:N0} blocks executed: the simulation stops here (endless loop?).");
                 break;
             }
+            if (goesRound)
+                stood[pc] = StandsNow();
 
             if (state.Pocket is { Depth: > 0 } && (blocks[pc].Statement is not null || blocks[pc].HasExpressions))
                 state.WarnOnce("g150-macro", line, "G150: a macro variable in the outline of the pocket, which Haas does not allow. The pocket is drawn with its value; the control may stop.");
             if (blocks[pc].Statement is { } statement && !blocks[pc].Unsupported)
             {
+                if (blocks[pc].HasSkip)
+                {
+                    if (state.BlockSkip)
+                    {
+                        pc++;
+                        continue;
+                    }
+                    SayBlockSkip(line, state);
+                }
                 int? after = RunStatement(statement, blocks, pc, mainEnd, external.Values, state);
                 if (after is null)
                     break;
+                if (statement is EndStatement { Id: var loop } && blocks[after.Value].Statement is WhileStatement { Condition: null } && IsEndless(after.Value))
+                {
+                    state.WarnOnce($"endless-{after}", line, $"DO{loop} without WHILE, and nothing in the loop leaves it: the machine goes round without an end; the simulation stops here.");
+                    break;
+                }
                 pc = after.Value;
                 continue;
             }
@@ -652,11 +678,11 @@ public sealed partial class Interpreter
                 int? start;
                 if (callsSequence)
                 {
-                    start = sequence.TryGetValue(number, out int seq) ? seq - 1 : null;
+                    start = sequence.TryGetValue(number, out int seq) ? seq : null;
                 }
                 else if (state.CallLocal)
                 {
-                    start = FindSequence(blocks, pc, mainEnd, external.Values, number) - 1;
+                    start = FindSequence(blocks, pc, mainEnd, external.Values, number);
                     if (start is null && state.Pocket is { Depth: 0 })
                         start = programs.TryGetValue(number, out int outside) ? outside : ExternalStart(number, line);
                 }
@@ -673,6 +699,8 @@ public sealed partial class Interpreter
                 {
                     state.Error(line, state.Pocket is { Depth: 0 }
                         ? (LocalText)$"G150 P{number}: there is neither N{number} in this program nor O{number} in this file or next to it: the control stops (alarm 314). The pocket is left out."
+                        : state.ProgramNames.TryGetValue(number, out string? called)
+                        ? (LocalText)$"Subprogram <{called}> is neither in this file nor in a file next to it ({called}.nc…); the call is skipped."
                         : state.CallLocal
                         ? (LocalText)$"M97 P{number}: there is no N{number} in this program; the call is skipped."
                         : $"Subprogram O{number} is neither in this file nor in a file next to it (O{number:0000}.nc, {number}.nc…); the call is skipped.");
@@ -689,10 +717,11 @@ public sealed partial class Interpreter
                 }
                 else
                 {
+                    // From the line with its number on: there can be words beside it.
                     var args = state.CallArgs;
-                    calls.Push((pc + 1, start.Value + 1, repeats, args, false));
+                    calls.Push((pc + 1, start.Value, repeats, args, false));
                     state.EnterSubprogram(args);
-                    pc = start.Value + 1;
+                    pc = start.Value;
                     if (state.Pocket is { Depth: 0 } pocket)
                         (pocket.Depth, pocket.FirstMove) = (calls.Count, state.Moves.Count);
                 }
@@ -701,6 +730,22 @@ public sealed partial class Interpreter
             }
             else if (state.Return)
             {
+                if (calls.Count == 0 && state.ReturnSequence is int goOn)
+                {
+                    // M99 P in the main program: on from its block N (Fanuc B-64604EN/01, 13.3).
+                    if (FindSequence(blocks, pc, mainEnd, external.Values, goOn) is not int target)
+                    {
+                        state.Error(line, $"M99 P{goOn} in the main program: there is no N{goOn} in it. The simulation stops here.");
+                        break;
+                    }
+                    if (target <= pc && IsEndless(target))
+                    {
+                        state.InfoOnce("m99-main", line, $"M99 P{goOn} in the main program: the machine would go on from N{goOn} again and again; the simulation stops here.");
+                        break;
+                    }
+                    pc = target;
+                    continue;
+                }
                 if (calls.Count == 0)
                 {
                     state.InfoOnce("m99-main", line, "M99 in the main program: the machine would start the program again; the simulation stops here.");
@@ -1055,17 +1100,49 @@ public sealed partial class Interpreter
             {
                 var m = blocks[line].Words.Where(w => w.Letter == 'M').Select(w => (int)Math.Round(w.Value)).ToList();
                 if (m.Contains(2) || m.Contains(30))
+                {
+                    endsInM99 = false;
                     break;
+                }
                 if (m.Contains(99))
                 {
                     endsInM99 = true;
-                    break;
+                    if (!blocks[line].Words.Exists(w => w.Letter == 'P'))
+                        break; // with P it can be a jump in the main program, whose end is further on
                 }
             }
             if (!endsInM99)
                 return starts[i];
         }
         return 0;
+    }
+
+    private static void SayBlockSkip(int line, State s) =>
+        s.InfoOnce("block-skip", line, "Blocks with '/' are read as with the block skip switch off: they are run. With the switch on the machine leaves them out.");
+
+    /// <summary>
+    /// Programs with names (Fanuc B-64484EN/05, 12.2) get a number of their own, so that they are called as those with O are. A name O123 is the
+    /// program O123.
+    /// </summary>
+    private void NumberName(Block block, State s, ICollection<Diagnostic> found)
+    {
+        if (block.ProgramName is not { } name || block.Unsupported)
+            return;
+        bool begins = block.Words.TrueForAll(w => w.Letter == 'N'), calls = block.Words.Exists(w => w.Expression is null && ((w.Letter == 'M' && w.Value is 98 or 198) || (w.Letter == 'G' && w.Value is 65 or 66)));
+        if (_dialect.HaasRules == true || _dialect.HeidenhainCycles || _dialect.PhilipsCycles || _dialect.CharmillesWire || !(begins || calls))
+        {
+            found.Add(new Diagnostic(block.Line, DiagnosticSeverity.Error, $"The name <{name}>: programs have names, and M98 and G65 call them so, on Fanuc controls only. It is left out."));
+            return;
+        }
+        if (name.Any(c => c is '-' or '+'))
+            s.InfoOnce("program-name", block.Line, $"The name <{name}> has other characters than letters, digits, _ and .: check that the control takes them.");
+        if (!(name.Length is > 1 and < 10 && name[0] is 'O' or 'o' && int.TryParse(name[1..], NumberStyles.None, CultureInfo.InvariantCulture, out int number)))
+        {
+            number = s.ProgramNames.FirstOrDefault(p => p.Value == name).Key;
+            if (number == 0)
+                s.ProgramNames[number = -1_000_000 - s.ProgramNames.Count] = name; // no O number is so
+        }
+        block.Words.Add(new Word(begins ? 'O' : 'P', number, false, 0));
     }
 
     private static readonly Regex FeedModeCode = new(@"(?<![A-Z])G\s*0*9[4589](?![\d.])", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
@@ -1164,6 +1241,9 @@ public sealed partial class Interpreter
             return;
         if (block.BlockDelete && s.BlockSkip)
             return; // Sodick G11: the blocks with "/" are skipped
+        bool hasSkip = block.HasSkip;
+        if (block.SkipFrom is not null && s.BlockSkip)
+            block = block.WithSkip();
         if (s.Wire is { } header)
             WireHeaderLine(header, block.Line, s); // FLAG7D, TP and TN: the reader has taken them out of the line
         if (block.Words.All(w => w.Letter == 'N') && block.Parameters is null)
@@ -1226,6 +1306,8 @@ public sealed partial class Interpreter
         // G65 / G66: I, J and K may be there again and again, as #4–#6, #7–#9 … (argument specification II).
         bool sets = !_dialect.HeidenhainCycles && !_dialect.PhilipsCycles && !_dialect.LinuxCnc
             && blockWords.Any(w => w.Letter == 'G' && Math.Round(w.Value * 10) is 650 or 660);
+        if (block.HasExpressions && block.Words.Any(w => w.Letter == 'M'))
+            s.Asked++; // where it goes can depend on a variable
         s.RepeatedArguments = null;
 
         foreach (var w in blockWords)
@@ -1253,8 +1335,8 @@ public sealed partial class Interpreter
             }
         }
 
-        if (block.BlockDelete)
-            s.InfoOnce("block-skip", line, "Blocks with '/' are read as with the block skip switch off: they are run. With the switch on the machine leaves them out.");
+        if (hasSkip)
+            SayBlockSkip(line, s);
         if (CheckCodes(gCodes, mCodes, words, line, s))
             return;
         SameCodes(gCodes, mCodes, s);
@@ -1265,7 +1347,7 @@ public sealed partial class Interpreter
         }
         if (words.ContainsKey(Lexer.CommaA))
             s.WarnOnce("comma-angle", line, "',A' (the angle of a line) is simulated for a lathe only; it is left out.");
-        if (!s.IsWire)
+        if (!s.IsWire && !gCodes.Exists(g => g is 650 or 660)) // there M is a number for the macro
             s.StartSpindle(mCodes);
         bool otherFaceMoves = false;
         if (s.IsWire && _dialect.CharmillesWire)
@@ -2947,11 +3029,13 @@ public sealed partial class Interpreter
                         return s.Assign(it.Then, line) ? pc + 1 : null;
                     return pc + 1;
                 case GotoStatement g:
+                    if (g.Target is not NumberExpr)
+                        s.Asked++;
                     return Jump(g.Target, blocks, pc, mainEnd, externalStarts, s, line);
                 case IfGotoStatement ig:
                     return Decided(ig.Condition, line, s) == true ? Jump(ig.Target, blocks, pc, mainEnd, externalStarts, s, line) : pc + 1;
                 case WhileStatement w:
-                    if (Decided(w.Condition, line, s) == true)
+                    if (w.Condition is null || Decided(w.Condition, line, s) == true)
                     {
                         s.Loops.RemoveAll(loop => loop.Id == w.Id);
                         s.Loops.Add((w.Id, pc));
@@ -4503,6 +4587,15 @@ public sealed partial class Interpreter
         /// <summary>Corners asked for at the end of a move (Sodick G01 … R; Fanuc and Haas ,R and ,C; Heidenhain G24–G27).</summary>
         public Dictionary<int, CornerCut> Corners { get; } = new();
 
+        /// <summary>How often the program has asked for a value to decide where it goes on.</summary>
+        public long Asked { get; set; }
+
+        /// <summary>How often a variable or a work offset has got another value.</summary>
+        public long Changes { get; private set; }
+
+        /// <summary>Fanuc: the names of programs, by the number that stands for them here.</summary>
+        public Dictionary<int, string> ProgramNames { get; } = [];
+
         /// <summary>A Haas G150 whose outline subprogram is running.</summary>
         public HaasPocket? Pocket { get; set; }
 
@@ -4590,13 +4683,13 @@ public sealed partial class Interpreter
                 case 5042: return Position.Y * scale;
                 case 5043: return Position.Z * scale;
                 case 4002: return Plane switch { Plane.XY => 17, Plane.ZX => 18, _ => 19 };
-                case 4005: return 94;
+                case 4005: return Lathe is null ? FeedMode / 10 : 94;
                 case 4007: return Compensation switch { CutterCompensation.Off => 40, CutterCompensation.Left => 41, _ => 42 };
                 case 4009: return Cycle == 0 ? 80 : Cycle / 10;
                 case 4010: return ReturnToInitial ? 98 : 99;
                 case 4014: return WorkCode >= 1000 ? 54.1 : WorkCode;
                 case 4107: return ActiveD ?? 0;
-                case 4109: return Feed * scale;
+                case 4109: return FeedMode == InverseTimeFeed ? Feed : Feed * scale;
                 case 4111: return LengthRegister;
                 case 4119: return Spindle;
                 case 4120: return Tool;
@@ -4660,9 +4753,11 @@ public sealed partial class Interpreter
             switch (n)
             {
                 case >= 1 and <= 33:
+                    Changes += _locals.Peek()[n] == value ? 0 : 1;
                     _locals.Peek()[n] = value;
                     return true;
                 case (>= 100 and <= 199) or (>= 200 and <= 499) or (>= 500 and <= 999) or 3901 or 3902:
+                    Changes += _common.GetValueOrDefault(n) == value ? 0 : 1;
                     _common[n] = value;
                     return true;
                 case >= HeidenhainIsoReader.QBase:
@@ -4725,6 +4820,7 @@ public sealed partial class Interpreter
             if (Moves.Count > 0 && code == 0)
                 _drawnExternal ??= old;
             WorkTable[code] = value;
+            Changes++;
             UpdateShift();
         }
 

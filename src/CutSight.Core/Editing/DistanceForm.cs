@@ -20,7 +20,7 @@ public static class DistanceForm
     private static readonly Regex Jump = new(@"(?<![A-Z])(?:M\s*0*9[78](?!\d)|M\s*99\s*P|GOTO|WHILE|G\s*6[56](?![\d.]))", Options);
     private static readonly Regex End = new(@"(?<![A-Z])M\s*0*(?:2|30|99)(?!\d)", Options);
     private static readonly Regex ToolChange = new(@"(?<![A-Z])(?:M\s*0*6(?!\d))", Options);
-    private static readonly Regex Head = new(@"^\s*(?:/\d?\s*)?(?:N\s*\d+\s*)?", Options);
+    private static readonly Regex Head = new(@"^\s*(?:/\d?\s*)*(?:N\s*\d+\s*)?", Options);
 
     /// <summary>After these the place of the tool in the program is not the one written before.</summary>
     private static readonly string[] Moved = ["92", "52", "10", "15", "16", "50", "51", "50.1", "51.1",
