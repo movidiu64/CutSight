@@ -108,6 +108,37 @@ internal sealed class SurfaceTiles(Heightmap map)
         return (tile.Corners[tile.Triangles[3 * t.Number]], tile.Corners[tile.Triangles[3 * t.Number + 1]], tile.Corners[tile.Triangles[3 * t.Number + 2]]);
     }
 
+    /// <summary>All of the surface: its corners, each once, three for each triangle, and which triangle that is here.</summary>
+    public (List<Vec3> Points, List<int> Corners, List<Triangle> Triangles) Whole(CancellationToken cancel)
+    {
+        Parallel.For(0, _tiles.Length, new ParallelOptions { CancellationToken = cancel }, n => At(n));
+        var numbers = new Dictionary<Corner, int>();
+        var points = new List<Vec3>();
+        var corners = new List<int>();
+        var triangles = new List<Triangle>();
+        for (int n = 0; n < _tiles.Length; n++)
+        {
+            cancel.ThrowIfCancellationRequested();
+            var tile = At(n);
+            var own = new int[tile.Corners.Length];
+            for (int k = 0; k < own.Length; k++)
+            {
+                if (!numbers.TryGetValue(tile.Corners[k], out own[k]))
+                {
+                    own[k] = numbers[tile.Corners[k]] = points.Count;
+                    points.Add(tile.Corners[k].At);
+                }
+            }
+            for (int k = 0; k < tile.Triangles.Length; k++)
+            {
+                corners.Add(own[tile.Triangles[k]]);
+                if (k % 3 == 0)
+                    triangles.Add(new(n, k / 3));
+            }
+        }
+        return (points, corners, triangles);
+    }
+
     public Vec3 NormalOf(Triangle t) => At(t.Tile).Normals[t.Number];
 
     public double AreaOf(Triangle t) => At(t.Tile).Areas[t.Number];

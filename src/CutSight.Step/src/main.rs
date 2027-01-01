@@ -2,10 +2,12 @@
 //!
 //! `cutsight-step part.step part.stl`: on success one line of JSON about the bodies and what was left out;
 //! otherwise the reason on the error output, and exit code 1.
+//!
+//! With `part.igs` in the place of the STL it writes the same solids as IGES, for the export of the viewer.
 
 use std::io::{BufWriter, Write};
 
-use kernel::{IssueKind, MeshTolerance, StepImport};
+use kernel::{ExportBody, IssueKind, MeshTolerance, StepHeader, StepImport};
 use serde_json::json;
 
 /// solidcore asks for deep stacks (its README, "WebAssembly stack size").
@@ -19,7 +21,7 @@ type Triangle = [[f32; 3]; 3];
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let [from, to] = args.as_slice() else {
-        eprintln!("usage: cutsight-step part.step part.stl");
+        eprintln!("usage: cutsight-step part.step part.stl|part.igs");
         std::process::exit(2);
     };
     let _ = rayon::ThreadPoolBuilder::new().stack_size(STACK).build_global();
@@ -42,6 +44,9 @@ fn convert(from: &str, to: &str) -> Result<serde_json::Value, String> {
     let bytes = std::fs::read(from).map_err(|e| e.to_string())?;
     // Names may be in the letters of an older Windows; the geometry is plain ASCII.
     let import = kernel::step_import_unchecked(&String::from_utf8_lossy(&bytes)).map_err(|e| e.to_string())?;
+    if std::path::Path::new(to).extension().is_some_and(|e| e.eq_ignore_ascii_case("igs")) {
+        return iges(&import, to, time_of(&String::from_utf8_lossy(&bytes)));
+    }
     let mut chord = chord(&import);
     let mut bodies = mesh(&import, chord);
     while bodies.iter().map(|b| b.triangles.len()).sum::<usize>() > MANY_TRIANGLES && chord < 1.0 {
@@ -54,6 +59,25 @@ fn convert(from: &str, to: &str) -> Result<serde_json::Value, String> {
     write(to, &bodies).map_err(|e| e.to_string())?;
     let parts: Vec<_> = bodies.iter().map(|b| json!({ "name": b.name, "triangles": b.triangles.len(), "closed": b.closed, "missing": b.missing })).collect();
     Ok(json!({ "within": chord, "bodies": parts, "problems": problems(&import) }))
+}
+
+/// The solids of the file with their surfaces as they are. `missing` is only known for triangles, and is 0 here.
+fn iges(import: &StepImport, to: &str, time_stamp: String) -> Result<serde_json::Value, String> {
+    let bodies: Vec<_> = import.bodies.iter().map(|b| ExportBody { name: b.name.clone(), body: &b.body, color: None }).collect();
+    if bodies.is_empty() {
+        return Err("there is no solid in the file".into());
+    }
+    let header = StepHeader { file_name: "part.igs".into(), time_stamp, description: "Stock cut by a program, from CutSight".into(), ..StepHeader::default() };
+    let text = kernel::iges_export_bodies(&bodies, &header).map_err(|e| e.to_string())?;
+    std::fs::write(to, text).map_err(|e| e.to_string())?;
+    let parts: Vec<_> = import.bodies.iter().map(|b| json!({ "name": b.name, "triangles": 0, "closed": b.closed, "missing": 0 })).collect();
+    Ok(json!({ "within": 0.0, "bodies": parts, "problems": problems(import) }))
+}
+
+/// When the STEP file was written, as its header says it.
+fn time_of(step: &str) -> String {
+    let words = step.split("FILE_NAME(").nth(1).map(|header| header.split('\''));
+    words.and_then(|mut w| w.nth(3)).filter(|t| t.len() == 19 && t.contains('T')).unwrap_or_default().to_string()
 }
 
 /// How far a triangle may stand off the surface: 0.005 mm on a part of 100 mm.

@@ -15,6 +15,32 @@ public readonly record struct TurnedCut(double Radial, double Axial)
     public double Depth => Math.Min(Radial, Axial);
 }
 
+/// <summary>A convex shape that took something from a turned part, and how it does beyond the axis.</summary>
+internal sealed class TurnedShape(IReadOnlyList<TurnPoint> points, bool oneSide, bool turns)
+{
+    private readonly double _from = points.Min(p => p.Z), _to = points.Max(p => p.Z);
+
+    /// <summary>Whether a place is gone with it, as <see cref="TurnedStock.Cut"/> has it.</summary>
+    public bool Takes(double z, double r)
+    {
+        if (z < _from || z > _to)
+            return false;
+        double low = double.PositiveInfinity, high = double.NegativeInfinity;
+        for (int k = 0; k < points.Count; k++)
+        {
+            var (a, b) = (points[k], points[(k + 1) % points.Count]);
+            if (Math.Min(a.Z, b.Z) > z || Math.Max(a.Z, b.Z) < z)
+                continue;
+            double t = Math.Abs(b.Z - a.Z) > 1e-12 ? (z - a.Z) / (b.Z - a.Z) : 0, at = a.R + (b.R - a.R) * t, other = Math.Abs(b.Z - a.Z) > 1e-12 ? at : b.R;
+            (low, high) = (Math.Min(low, Math.Min(at, other)), Math.Max(high, Math.Max(at, other)));
+        }
+        if (high <= low || (oneSide && high <= 0))
+            return false;
+        (low, high) = low >= 0 ? (low, high) : high <= 0 ? (-high, -low) : (0, turns ? Math.Max(-low, high) : high);
+        return r >= low && r <= high;
+    }
+}
+
 /// <summary>
 /// The stock of a lathe: slices across the spindle's axis, each with the rings of material left in it. The part turns, so what the insert covers
 /// at one side goes away all round; a thread is drawn as rings, one a turn.
@@ -122,6 +148,9 @@ public sealed class TurnedStock
     private double RoundVolume => Enumerable.Range(0, _rings.Length).Sum(i =>
         _rings[i].Sum(r => Math.PI * ((double)r.Outer * r.Outer - (double)r.Inner * r.Inner)) * (i == 0 || i == _rings.Length - 1 ? Step / 2 : Step));
 
+    /// <summary>When set, all the shapes that take something are kept here too: what is left is exactly what is outside of them.</summary>
+    internal List<TurnedShape>? Shapes { get; set; }
+
     /// <summary>Takes away what a convex shape covers. The other side of the axis counts too: the part turns through it.</summary>
     /// <param name="turns">A tool that turns itself cuts on both sides of the axis; an insert only on the side it stands on.</param>
     public TurnedCut Cut(IReadOnlyList<TurnPoint> shape, int by, bool turns = true) => Take(shape, 0, by, remove: true, turns);
@@ -170,7 +199,10 @@ public sealed class TurnedStock
             touched++;
         }
         if (remove && touched > 0)
+        {
             Version++;
+            Shapes?.Add(new(shape, oneSide, turns));
+        }
         return new TurnedCut(deepest, touched * Step);
     }
 

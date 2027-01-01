@@ -133,6 +133,21 @@ public sealed class StepFile
         return Path.Combine(Folder, System.Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(key)))[..24]);
     }
 
+    /// <summary>The same solids as an IGES file, for an export: what of them could not be written.</summary>
+    internal static int ToIges(string step, string iges, CancellationToken cancel)
+    {
+        OneAtATime.Wait(cancel);
+        try
+        {
+            using var report = JsonDocument.Parse(Convert(step, iges, cancel));
+            return report.RootElement.GetProperty("problems").GetArrayLength() + report.RootElement.GetProperty("bodies").EnumerateArray().Count(b => !b.GetProperty("closed").GetBoolean());
+        }
+        finally
+        {
+            OneAtATime.Release();
+        }
+    }
+
     private static string Convert(string path, string triangles, CancellationToken cancel)
     {
         if (!File.Exists(path))

@@ -128,6 +128,7 @@ wire leaning with taper in the stock, comparison with an STL part, error / warni
 **Wire EDM**
 - ✅ Wire page: offsets (H registers, the differences between passes), cut length per contour and in total, start holes.
 - ✅ Upper and lower profile of a tapered cut shown, listed and measured separately.
+- ✅ Export of the cut stock as STEP and IGES (solids with real faces) and as STL, 3MF and OBJ. Later: what driven tools cut on a lathe, freely curved surfaces as such instead of small flat faces.
 - ✅ Export to DXF with arcs kept as arcs: programmed path, the other face of a taper, the centre path and rapids as options.
 - ✅ XYUV (G74, independent U/V, and G141 / G142).
 - ✅ Pass manager: roughing, finishing passes and tabs of each contour, by H / D, with checks.

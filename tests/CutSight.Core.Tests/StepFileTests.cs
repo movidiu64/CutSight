@@ -178,4 +178,18 @@ public sealed class StepFileTests : IDisposable
         if (!OperatingSystem.IsWindows())
             File.SetUnixFileMode(StepFile.Converter, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
     }
+
+    [Fact]
+    public void The_real_converter_writes_the_cut_stock_as_iges()
+    {
+        if (Real is null)
+            return;
+        StepFile.Converter = Real;
+        var path = Interpreter.Run("(CUTSIGHT STOCK X0 Y0 Z-20 X100 Y60 Z0)\n(CUTSIGHT T1 D10 FL30)\nG90 G17\nT1 M6\nS1000 M3\nG0 X30 Y30 Z5\nG1 Z-5 F100\nX60\nG0 Z5\nM30");
+        var probe = StockProbe.ForAll(path, MaterialSimulation.RunAll(path, path.Settings!.Stock!, 300).Result);
+        var file = new MemoryStream();
+        var result = Core.Export.StockExport.Write(file, Core.Export.StockFormat.Iges, probe, "Part", null, default);
+        Assert.Equal((1, 11), (result.Bodies, result.Faces)); // the block, and a slot: its floor, two walls and two round ends
+        Assert.Contains("S      1", Encoding.ASCII.GetString(file.ToArray()));
+    }
 }

@@ -6,6 +6,14 @@ a new major version may need changes on your side, minor versions add features, 
 ## [Unreleased]
 
 ### Added
+- **Export the cut stock: STEP, IGES, STL, 3MF or OBJ.** In **File → Export stock…** choose the format. The part is written as it is shown: after the whole program, or in the middle of the simulation, without the pieces that were taken out.
+  - **STEP and IGES are solids with real faces**: planes, cylinders, cones, spheres and rounds, with exact corners, not thousands of triangles. For milling, turning and wire.
+  - **Steps of hundredths of a millimetre are there, at their depth**: a recess of 0.02 mm, a place finished 0.03 mm deeper than the floor round it. So is the top of a wall much thinner than the cells of the simulation.
+  - Freely curved surfaces, as a ball mill leaves them, become small flat faces; the message at the end says how many and how near they are. It also says when a face is only nearly what was cut.
+  - STL, 3MF and OBJ are closed for printing and CAM: every edge belongs to two triangles, also where two parts only touch.
+  - The card says which moment of the simulation is exported, and on a lathe, before you save, that the cuts of driven tools will be missing.
+  - It is worked out in the background and only when asked for, with a bar that shows how far it is and can stop it.
+  - On a lathe, what driven tools cut is not in the file yet (it says so), and a thread is written as rings.
 - **Compare with a model that has another zero than the program.** The page of **Compare** has **Zero of the model**: choose the side that is up and the point of the model where the zero is, on the page or by a click on the model in the view, as for a part from the clamping before. Until now such a model gave nearly everything out of tolerance, and had to be moved in CAD.
   - **Find the place** does it by itself for milling: it tries every side and every turn of 90°, and takes the place where the model fits best on what the program cuts. When two places fit equally well, it says so. The numbers of the place stay on the page: a zero that is wrong in the program shows there.
   - The place is kept for the program. **In a part with several clampings it goes along**: put the model in its place once, in the first program, and choose it in the menu of **Compare** in the others.
