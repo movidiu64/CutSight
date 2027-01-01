@@ -336,8 +336,8 @@ public sealed partial class Interpreter
         }
         if (gCodes.Contains(920))
         {
-            // The axis stays where it is and gets this angle; on Haas a G92 ends the G52 of its axes (2025 manual, p. 385).
-            if (_dialect.HaasRules == true)
+            // The axis stays where it is and gets this angle; a G92 ends the G52 of its axes (Fanuc B-64604EN §7.3, Haas 2025 manual, p. 385).
+            if (!_dialect.HeidenhainCycles)
                 axes.Local[letter] = 0;
             axes.Shifted[letter] = axes.Shifted.GetValueOrDefault(letter) + axes.Axes.AngleOf(letter, axes.At) - angle - axes.ZeroOf(s.WorkCode, letter);
             return false;

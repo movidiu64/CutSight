@@ -133,9 +133,8 @@ public sealed partial class Interpreter
         }
         if (gCodes.Contains(920) && rotary.Wrap is null)
         {
-            // The table stays where it is and gets this angle; on Haas a G92 ends the G52 of its axes (2025 manual, p. 385).
-            if (_dialect.HaasRules == true)
-                rotary.LocalShift = 0;
+            // The table stays where it is and gets this angle; a G92 ends the G52 of its axes (Fanuc B-64604EN §7.3, Haas 2025 manual, p. 385).
+            rotary.LocalShift = 0;
             rotary.G92Shift += rotary.A - Angle(word) - rotary.ZeroOf(s.WorkCode);
             return false;
         }

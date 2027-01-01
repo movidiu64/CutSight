@@ -180,7 +180,8 @@ internal static class RotaryPath
             var (from, to) = (stops[i - 1], stops[i]);
             double a0 = Angle(from.Part), a1 = Angle(to.Part);
             var (start, end) = (table.OnPart(from.Point, a0), table.OnPart(to.Point, a1));
-            double length = Vec3.Distance(start, end);
+            // A tip on the axis itself goes nowhere: the degrees take the time then.
+            double length = Vec3.Distance(start, end), swing = length < 1e-9 ? Math.Abs(a1 - a0) : 0;
             // The tool stands as at the end of the piece, so what comes next finds it as this one left it.
             yield return move with
             {
@@ -190,9 +191,10 @@ internal static class RotaryPath
                 Start = start,
                 End = end,
                 Center = Vec3.Zero,
-                Feed = move.IsRapid ? 0 : minutes > 0 && length > 0 ? length / (minutes * (to.Part - from.Part)) : move.Feed,
+                Feed = move.IsRapid ? 0 : minutes > 0 ? Math.Max(length, swing) / (minutes * (to.Part - from.Part)) : move.Feed,
                 Plane = Plane.XY,
                 Frame = table.Frame(a1),
+                Swings = swing,
             };
         }
     }

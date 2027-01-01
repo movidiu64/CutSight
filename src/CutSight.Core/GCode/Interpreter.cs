@@ -1310,6 +1310,7 @@ public sealed partial class Interpreter
         if (s.Axes is { } fiveAxes)
             AxesCodes(gCodes, mCodes, line, s, fiveAxes);
 
+        bool offsetBefore = s.Compensation != CutterCompensation.Off;
         // Order of execution follows Fanuc: settings first, then motion, then program end.
         foreach (int g in gCodes)
         {
@@ -1335,6 +1336,8 @@ public sealed partial class Interpreter
                         (s.PolarOrigin, s.PolarRadius, s.PolarAngle) = (Vec3.Zero, 0, 0); // G16: a new plane starts at 0
                     if (plane != s.Plane && Math.Abs(s.RotationDegrees % 360) > 1e-12 && !s.IsWire)
                         s.Warning(line, "The plane changes while coordinate rotation (G68) is on: the control does not allow it. Choose the plane before G68.");
+                    if (plane != s.Plane && offsetBefore && s.Compensation == CutterCompensation.Off && FanucOrHaas(s))
+                        s.Warning(line, "The plane changes in the block that ends the cutter compensation (G40): how the control takes the offset off then is not known. It is drawn with the next move. Give G40 with a move in the old plane first.");
                     if (plane != s.Plane && s.Compensation != CutterCompensation.Off)
                         s.Warning(line, "The plane changes while cutter compensation (G41 / G42) is on: the control stops with an alarm (Fanuc PS0037). Cancel it with G40 first.");
                     s.Plane = plane;
@@ -1396,8 +1399,10 @@ public sealed partial class Interpreter
                 case 800: s.EndCycle(); break;
                 case 980: (s.ReturnToInitial, s.ReturnLevelGiven) = (true, true); break;
                 case 990: (s.ReturnToInitial, s.ReturnLevelGiven) = (false, true); break;
-                case 540 when words.TryGetValue('P', out var p54):
-                    SelectWork(1000 + (int)Math.Round(p54.Value), line, s); // G54 Pn = G54.1 Pn
+                case 540 when words.TryGetValue('P', out var p54) && !OtherCodeTakesP(gCodes, mCodes, s):
+                    if (_dialect.HaasRules == true)
+                        s.WarnOnce("g54-p", line, "P in a block with G54 has no meaning on Haas, where G154 P chooses the additional work offsets: it is left out.");
+                    SelectWork(_dialect.HaasRules == true ? 54 : 1000 + (int)Math.Round(p54.Value), line, s); // Fanuc: G54 Pn = G54.1 Pn
                     break;
                 case 540 or 550 or 560 or 570 or 580 or 590:
                     SelectWork(g / 10, line, s);
@@ -1562,7 +1567,7 @@ public sealed partial class Interpreter
             // Haas): a following X / Y move without Z does not go through the part.
             if (s.HeadHomeAtStart)
             {
-                if (_dialect.HaasRules != true && FanucOrHaas(s) && s.Moves.Count > 0 && s.Position.Z < s.SafeZ - s.Shift.Z - 1e-9)
+                if (_dialect.HaasRules != true && FanucOrHaas(s) && s.Moves.Count > 0 && s.IsUnderHome)
                     s.InfoOnce("m6-down", line, "M06 without going home in Z first (G28 Z or G53 Z): the head is shown going up by itself, as the tool change program of most machines does it. That program is the builder's; without it the arm changes the tool where the head stands.");
                 GoHomeZ(line, s);
             }
@@ -1646,7 +1651,9 @@ public sealed partial class Interpreter
         }
         else if (boltPattern != 0)
         {
+            var offset = LeaveOffset(boltPattern, line, s);
             BoltPattern(boltPattern, words, line, s);
+            s.Compensation = offset;
             hasAxes = cycleBlock = false;
         }
         else if (engraving)
@@ -1677,13 +1684,19 @@ public sealed partial class Interpreter
             s.G92Point = given;
             s.UpdateTransform(rebase: false);
             s.G92Shift += shown - s.Transform.Apply(given) - s.Shift;
-            if (_dialect.HaasRules == true && s.LocalShift != Vec3.Zero)
+            if (FanucOrHaas(s) && s.LocalShift != Vec3.Zero)
             {
-                // Haas: a G92 sets the G52 shift to zero (with Setting 33 FANUC or HAAS); the
-                // position keeps the coordinates G92 gives it, so the shift moves into G92's.
-                s.G92Shift += s.LocalShift;
-                s.LocalShift = Vec3.Zero;
-                s.InfoOnce("haas-g92-g52", line, "G92 sets the G52 shift to zero (Haas).");
+                // A G92 ends the G52 of the axes it names (Fanuc B-64604EN §7.3), on Haas of all of them (with Setting 33 FANUC or HAAS).
+                // The position keeps the coordinates G92 gives it, so the shift moves into G92's.
+                bool all = _dialect.HaasRules == true;
+                var (x, y, z) = s.LocalShift;
+                var ended = new Vec3(all || words.ContainsKey('X') ? x : 0, all || words.ContainsKey('Y') ? y : 0, all || words.ContainsKey('Z') ? z : 0);
+                s.G92Shift += ended;
+                s.LocalShift -= ended;
+                if (all)
+                    s.InfoOnce("haas-g92-g52", line, "G92 sets the G52 shift to zero (Haas).");
+                else if (ended != Vec3.Zero)
+                    s.InfoOnce("g92-g52", line, "G92 ends the G52 shift of the axes that it names.");
             }
             s.UpdateShift();
             s.Position = given;
@@ -1771,12 +1784,14 @@ public sealed partial class Interpreter
             PlanOtherFace(words, line, s);
         if (cycleBlock)
         {
+            var offset = LeaveOffset(s.Cycle, line, s);
             ExecuteCycle(words, line, s);
+            s.Compensation = offset;
         }
         else if (hasAxes && s.Cycle == 0)
         {
             if (s.Motion is MotionRapid or MotionLinear)
-                WordsOfAnArc(words, line, s);
+                WordsOfAnArc(words, gCodes.Contains(400), line, s);
             switch (s.Motion)
             {
                 case MotionRapid:
@@ -1797,6 +1812,7 @@ public sealed partial class Interpreter
                 case MotionLinear:
                     if (!s.IsWire)
                         RequireFeed(line, s);
+                    RequireInverseTime(words, line, s);
                     var feedMode = s.FeedMode;
                     if (s.Threading)
                         s.FeedMode = FeedPerRevolution;
@@ -1809,6 +1825,7 @@ public sealed partial class Interpreter
                         s.Warning(line, $"{FormatG(longer)} on an arc is not simulated: the arc is drawn as programmed, without the offset.");
                     if (!s.IsWire)
                         RequireFeed(line, s);
+                    RequireInverseTime(words, line, s);
                     AddArc(s.Motion == MotionCw ? MoveKind.ArcClockwise : MoveKind.ArcCounterClockwise, words, line, s);
                     break;
             }
@@ -3078,6 +3095,8 @@ public sealed partial class Interpreter
             s.CyclePecks = null;
             s.CycleFullRetract = null;
         }
+        if (FanucOrHaas(s) && words.TryGetValue('P', out var pause))
+            s.CycleDwell = Math.Max(0, pause.HasDecimalPoint ? pause.Value : pause.Value / 1000); // as in G04
         // Haas G73 / G83: I first peck, J reduction per peck, K minimum peck (and L repeats).
         bool haasPecks = s.Cycle is 730 or 830 && (words.ContainsKey('I') || words.ContainsKey('J'));
         if (haasPecks)
@@ -3139,6 +3158,22 @@ public sealed partial class Interpreter
             DrillHole(hole.X, hole.Y, rLevel, bottom, line, s);
             s.KeepPolar();
         }
+    }
+
+    /// <summary>
+    /// The tool offsets are ignored in the cycle mode for drilling (Fanuc B-64604EN-2/01, chapter 5), so a hole is where it is programmed.
+    /// Gives the compensation that holds again after it.
+    /// </summary>
+    private CutterCompensation LeaveOffset(int code, int line, State s)
+    {
+        var offset = s.Compensation;
+        if (offset == CutterCompensation.Off || !FanucOrHaas(s))
+            return offset;
+        s.InfoOnce("cycle-offset", line, _dialect.HaasRules == true
+            ? (LocalText)$"{FormatG(code)}: the offset of G41 / G42 is assumed to be ignored in a drilling cycle, as on Fanuc (the Haas manual does not say it): the hole is where it is programmed."
+            : $"{FormatG(code)}: the control ignores the offset of G41 / G42 in a drilling cycle: the hole is where it is programmed.");
+        s.Compensation = CutterCompensation.Off;
+        return offset;
     }
 
     /// <summary>Haas G70 bolt circle, G71 bolt arc, G72 holes along a line: the active cycle at each hole.</summary>
@@ -3320,6 +3355,8 @@ public sealed partial class Interpreter
             case 870:
                 // Back boring: down at rapid to R under the part, up at feed to Z, out at the top.
                 AddLinear(MoveKind.Linear, At(bottom), line, s);
+                if (s.CycleDwell > 0)
+                    s.Dwell(s.CycleDwell, line);
                 AddLinear(MoveKind.Rapid, At(s.CycleInitialZ), line, s);
                 return;
             case 830:
@@ -3375,12 +3412,18 @@ public sealed partial class Interpreter
             default:
                 // G81, G82, G86, G76, G88: feed down, rapid out.
                 AddLinear(MoveKind.Linear, At(bottom), line, s);
-                if (s.CycleDwell > 0 && cycle is 820 or 860)
+                if (s.CycleDwell > 0 && (cycle is 820 or 760 or 880 || (cycle == 860 && _dialect.LinuxCnc)))
                     s.Dwell(s.CycleDwell, line);
                 break;
         }
         AddLinear(MoveKind.Rapid, At(returnLevel), line, s);
     }
+
+    /// <summary>P in a block with G54 is the value of another code there: the pause of a cycle, a subprogram, the number of an offset.</summary>
+    private static bool OtherCodeTakesP(List<int> gCodes, List<int> mCodes, State s) =>
+        mCodes.Exists(m => m is 97 or 98 or 99)
+        || gCodes.Exists(g => CannedCycles.Contains(g) || g is 40 or 50 or 51 or 100 or 120 or 130 or 300 or 310 or 318 or 510 or 650 or 660 or 682 or 683 or 684 or 960 or 1500)
+        || (s.Cycle != 0 && !gCodes.Exists(g => g is 0 or 10 or 20 or 30 or 330 or 800));
 
     /// <summary>G54–G59 / G54.1 Pn.</summary>
     private void SelectWork(int code, int line, State s)
@@ -3409,7 +3452,10 @@ public sealed partial class Interpreter
             int n = (int)Math.Round(pw.Value);
             int code = (int)Math.Round(lw.Value) == 20 ? 1000 + n : n == 0 ? 0 : 53 + n;
             if (code is < 0 or (> 59 and < 1000))
+            {
+                s.WarnOnce("g10-form", line, $"G10 L2 P{n}: P is 1 to 6 for G54 to G59, or 0 for the external offset. It is left out.");
                 return;
+            }
             if (words.TryGetValue('A', out var aw) && HasRotary(s) && (s.Rotary ?? s.StartRotary(_dialect.HaasRules == true)) is { } rotary)
             {
                 if (rotary.Work.Set(code, Angle(aw), isAdded: !s.Absolute, s.Moves.Count > 0))
@@ -3434,9 +3480,16 @@ public sealed partial class Interpreter
             s.SetWork(code, new Vec3(Axis('X', old.X), Axis('Y', old.Y), Axis('Z', old.Z)), line, added: !s.Absolute);
             return;
         }
-        if (!words.TryGetValue('L', out var l) || !words.TryGetValue('P', out var p) || !words.TryGetValue('R', out var r))
+        int? form = words.TryGetValue('L', out var l) ? (int)Math.Round(l.Value) : null;
+        if (!words.TryGetValue('P', out var p) || !words.TryGetValue('R', out var r) || form is not int kind)
+        {
+            // The lengths of the tools (L10, L11) are not needed here, and the other forms set other things.
+            if (form is null or 2 or 20 or 12 or 13 && FanucOrHaas(s) && "XYZABCR".Any(words.ContainsKey))
+                s.WarnOnce("g10-form", line, form is null
+                    ? (LocalText)"G10 without L is not read here: which offset it sets depends on the offset memory of the control. It is left out."
+                    : $"G10 L{form} needs P, the number of the offset{(form is 12 or 13 ? (LocalText)", and R, its value" : "")}: it is left out.");
             return;
-        int kind = (int)Math.Round(l.Value);
+        }
         if (kind is not (12 or 13))
             return;
         int number = (int)Math.Round(p.Value);
@@ -3485,6 +3538,13 @@ public sealed partial class Interpreter
     {
         if (s.Feed <= 0)
             s.Error(line, "Feed move without a feed rate (F).");
+    }
+
+    /// <summary>G93: F is the time of one block, so each cutting block needs its own (B-64604EN/01, p. 79; Haas Mill NGC 2025, 7.1.50).</summary>
+    private void RequireInverseTime(Dictionary<char, Word> words, int line, State s)
+    {
+        if (s.FeedMode == InverseTimeFeed && !s.Threading && s.Feed > 0 && !words.ContainsKey('F') && FanucOrHaas(s))
+            s.Error(line, "G93 without F in this block: with inverse time feed every cutting block needs its own, and the control stops (Fanuc alarm PS1202). The F of before is used for the time.");
     }
 
     private double Length(Word w, State s)
@@ -3638,7 +3698,8 @@ public sealed partial class Interpreter
             s.GoHomeOnMachine(line);
             return;
         }
-        double z = s.SafeZ - s.Shift.Z; // program coordinates of the safe height
+        // Program coordinates of the safe height: a mirror or a scale in Z does not turn the head round.
+        double z = s.Transform.IsIdentity ? s.SafeZ - s.Shift.Z : s.ToProgram(s.Transform.Apply(s.Position) with { Z = s.SafeZ - s.Shift.Z }).Z;
         if (s.Moves.Count == 0)
         {
             // Before the first move the tool is not anywhere known yet (the start point is only a
@@ -3647,7 +3708,7 @@ public sealed partial class Interpreter
             s.Position = s.Position with { Z = z };
             return;
         }
-        if (s.Position.Z < z - 1e-9)
+        if (s.IsUnderHome)
             AddLinear(MoveKind.Rapid, s.Position with { Z = z }, line, s);
     }
 
@@ -3863,7 +3924,7 @@ public sealed partial class Interpreter
         /// <summary>LinuxCNC G41.1 / G42.1 D: the cutter radius the program gives, mm.</summary>
         public double? CutterRadius { get; set; }
 
-        /// <summary>LinuxCNC: the pause at the bottom of G74, G82, G84, G86 and G89 (P), seconds.</summary>
+        /// <summary>The pause at the bottom of a cycle that has one (P), seconds.</summary>
         public double CycleDwell { get; set; }
 
         /// <summary>LinuxCNC G2 / G3 P: the turns of the arc of this block.</summary>
@@ -4000,6 +4061,7 @@ public sealed partial class Interpreter
         {
             Cycle = 0;
             CycleR = CycleBottom = CycleQ = null;
+            CycleDwell = 0;
             CyclePecks = null;
             CycleFullRetract = null;
         }
@@ -4380,6 +4442,9 @@ public sealed partial class Interpreter
 
         /// <summary>Height shown for "home in Z" (G53 Z…, G28 Z…), in G54 coordinates, mm.</summary>
         public double SafeZ { get; set; } = 25;
+
+        /// <summary>The head stands lower than its home.</summary>
+        public bool IsUnderHome => Transform.Apply(Position).Z < SafeZ - Shift.Z - 1e-9;
 
         /// <summary>A mill whose program writes Z: the head starts at home and goes home on M6.</summary>
         public bool HeadHomeAtStart { get; set; }

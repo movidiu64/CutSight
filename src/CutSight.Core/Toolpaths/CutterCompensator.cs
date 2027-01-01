@@ -77,8 +77,21 @@ internal static partial class CutterCompensator
             var run = new List<Move>(end - first);
             for (int k = first; k < end; k++)
                 run.Add(ToXy(moves[k] with { Index = k - first, SourceIndex = -1 }));
-            foreach (var m in ApplyInPlane(run, diagnostics, straightOutsideCorners, directionCheck, linuxCnc))
+            // Where the offset of the plane before has left the tool, when this run goes on from there.
+            Vec3? from = first > 0 && output.Count > 0 && ReferenceEquals(moves[first - 1].Tilt, tilt) && Vec3.Distance(moves[first - 1].End, moves[first].Start) < PointTolerance
+                && Vec3.Distance(output[^1].End, moves[first].Start) > PointTolerance ? output[^1].End : null;
+            foreach (var moved in ApplyInPlane(run, diagnostics, straightOutsideCorners, directionCheck, linuxCnc))
             {
+                var m = moved;
+                if (from is { } left)
+                {
+                    left = ToXy(moves[first] with { Start = left }).Start;
+                    if (m.IsArc)
+                        output.Add(FromXy(Connector(m, left, m.Start), plane) with { Index = output.Count, SourceIndex = first });
+                    else
+                        m = m with { Start = left };
+                    from = null;
+                }
                 int source = first + (m.SourceIndex >= 0 ? m.SourceIndex : m.Index);
                 output.Add(FromXy(m, plane) with { Index = output.Count, SourceIndex = source });
             }
