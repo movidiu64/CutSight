@@ -49,6 +49,9 @@ internal static partial class CutterCompensator
     /// <summary>LinuxCNC: a corner that turns by less than this (radians) is none, and one this close to a full reversal is an outside one.</summary>
     private const double LinuxCncCorner = 0.05;
 
+    /// <summary>A wire whose lean changes: a corner that turns by less than this (the sine) is none.</summary>
+    private const double SideCorner = 0.05;
+
     /// <param name="directionCheck">
     /// The control checks the direction of every offset move (Fanuc, Haas: PS0041 even for a reversal
     /// of a hair); a corner joined as tangent because of rounding then gets a warning.
@@ -245,7 +248,26 @@ internal static partial class CutterCompensator
                     reference -= tEnd * r;
                 }
 
-                if ((m.Corner == CompensationCorner.Open && inside)
+                if (m.Corner == CompensationCorner.Lean)
+                {
+                    // Two sides that lean differently meet where their lines cross. Straight on, the next side goes from this lean to its own.
+                    bool turns = Math.Abs(cross) > SideCorner;
+                    if (turns && Intersect(Offset(m, side * r), Offset(n, Side(n) * n.CompensationRadius), reference) is V2 meeting)
+                    {
+                        segmentEnd = afterCorner = new Vec3(meeting.X, meeting.Y, m.End.Z);
+                    }
+                    else if (!turns && Dot(tEnd, tStart) > 0)
+                    {
+                        segmentEnd = afterCorner = aEnd;
+                    }
+                    else
+                    {
+                        segmentEnd = aEnd;
+                        afterCorner = bStart;
+                        corner = [Connector(m, aEnd, bStart)];
+                    }
+                }
+                else if ((m.Corner == CompensationCorner.Open && inside)
                     || (hair && Dot(tEnd, tStart) > 0 && Side(n) == side)
                     || Distance2D(aEnd, bStart) < PointTolerance
                     || (Side(n) == side && Distance2D(aEnd, bStart) < Math.Min(TangentTolerance, 0.1 * Math.Max(r, n.CompensationRadius))))
@@ -388,6 +410,10 @@ internal static partial class CutterCompensator
         double along = Dot(programmed.Normalized, offset);
         return along < 0 && -along <= MeetTolerance;
     }
+
+    /// <summary>Whether a message of <see cref="Apply"/> says that an offset move does not fit, and not how compensation starts or ends.</summary>
+    internal static bool SaysNoFit(Diagnostic d) =>
+        d.Message.StartsWith("Cutter compensation interference:", StringComparison.Ordinal) || d.Message.Contains("do not meet at this corner", StringComparison.Ordinal);
 
     private static bool IsCompensated(Move m) =>
         m.Compensation != CutterCompensation.Off && m.CompensationRadius > 0 && (!m.IsArc || m.Plane == Plane.XY);
