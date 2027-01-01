@@ -382,7 +382,7 @@ public static class HeidenhainIsoReader
             notes[line] = $"The tool oversize {string.Join(", ", allowances)} is not simulated: the tool is drawn with its own length and radius.";
         return IndexedTool.Replace(code, m =>
         {
-            notes[line] = m.Groups["name"].Success ? $"The name of the tool in QS{m.Groups["name"].Value} is not known here: the tool call is left out, the tool before stays."
+            notes[line] = m.Groups["name"].Success ? (LocalText)$"The name of the tool in QS{m.Groups["name"].Value} is not known here: the tool call is left out, the tool before stays."
                 : $"T{m.Groups["number"].Value}.{m.Groups["index"].Value} is a step of T{m.Groups["number"].Value} in the tool table of the control, with its own length and radius, which are not known here: T{m.Groups["number"].Value} is used.";
             return m.Groups["name"].Success ? " " : "T" + m.Groups["number"].Value;
         });
