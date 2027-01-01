@@ -14,7 +14,7 @@ or was checked in its manual, is listed.
 | G00 | Rapid (p. 321) | Drawn as a straight line; the checks try the way with corners too | ⚠️ |
 | G02 / G03 | Arc clockwise / counter-clockwise: I and K from its start, or R (p. 329) | Simulated | ✅ |
 | G09, G61, G64, G103, G187 | Exact stop, look-ahead, smoothness (p. 332, 350, 390, 407) | Nothing to show: the path is the same | ✅ |
-| G10 | Set offsets: L2 / L20 work, L10 / L11 tool geometry and wear with Q and R (p. 332) | Work offsets, the nose radius R and the tip direction Q; the lengths of the tools stay on the machine | ⚠️ |
+| G10 | Set offsets: L2 / L20 work, L10 tool geometry and L1 or L11 wear, with Q and R (p. 332) | Work offsets, the nose radius R and the tip direction Q; the lengths of the tools stay on the machine | ⚠️ |
 | G12, G13 | Circular pocket with a driven tool, in G17 (p. 333) | Not simulated | ❌ |
 | G18 | ZX plane, the plane of a lathe (p. 337) | Simulated | ✅ |
 | G20 / G21 | Inch / mm (p. 337) | Simulated | ✅ |
@@ -34,12 +34,12 @@ or was checked in its manual, is listed.
 | G65 | Macro call (p. 351); I, J and K more than once as on the mill | Simulated | ✅ |
 | G66 / G67 | Macro after every block that moves / off (p. 352) | Simulated | ✅ |
 | G68 / G69 | Rotation on / off (p. 354) | Not simulated: drawn as programmed | ❌ |
-| G70 | Finishing along the blocks P to Q (p. 355) | Simulated | ✅ |
+| G70 | Finishing along the blocks P to Q; they may call a subprogram, also in G71–G73 (p. 355) | Simulated, with the subprograms as a part of the figure. With a call in the block Q itself the cycle is left out, with an error | ✅ |
 | G71 | Roughing along Z to the figure P–Q, all in one block: D depth, U and W left for finishing (p. 357) | Simulated; also with two blocks, as on Fanuc | ✅ |
 | G72 | Roughing along X to the figure P–Q: D depth (p. 359) | Simulated | ✅ |
 | G73 | Repeats the figure P–Q, nearer each time: I and K how far off, D how often (p. 363) | Simulated | ✅ |
-| G74 | Pecking along Z: K peck, I step in X, D relief (p. 365) | Simulated | ✅ |
-| G75 | Pecking along X: I peck, K step in Z, D relief (p. 368) | Simulated | ✅ |
+| G74 | Pecking along Z: K peck, I step in X, D relief in X before the way back, a radius (p. 365) | Simulated | ✅ |
+| G75 | Pecking along X: I peck, K step in Z, D relief in Z before the way back (p. 368) | Simulated | ✅ |
 | G76 | Threading in several cuts: K height, D first cut, A angle (0 without it), I cone, F lead, Q start angle, P1–P4 how the cuts go: on one flank or on both in turn, with equal chips or equal depths (p. 371) | Simulated; without the finish allowance of Setting 289 (86 on older controls), which is not in the program, and P1 when P is missing (Setting 232) | ✅ |
 | G80 | Drilling cycle off (p. 374) | Simulated | ✅ |
 | G81 | Drilling; R is a position in Z (p. 375) | Simulated | ✅ |

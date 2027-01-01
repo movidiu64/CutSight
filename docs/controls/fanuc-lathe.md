@@ -59,7 +59,7 @@ point that the program gives. The codes are those of G code system A; system B i
 | G67 | Modal macro call off | Simulated | ✅ |
 | G68 / G69 | Mirror image for a double turret, or balanced cutting | Left out with a message | ❌ |
 | G68.1 / G69.1 | Rotation on / off, or a system turned in space (common p. 242) | Not simulated | ❌ |
-| G70 | Finishing along the blocks P to Q, with their own F and S (p. 74) | Simulated | ✅ |
+| G70 | Finishing along the blocks P to Q, with their own F and S (p. 74). No subprogram or macro call between P and Q, as in G71–G73 (§4.2.8, p. 88) | Simulated; with a call in the figure the cycle is left out, with an error | ✅ |
 | G71 | Roughing along Z to the figure P–Q: U depth, R escape; U and W left for finishing; pockets when the first block has X and Z (p. 52) | Simulated, with the alarms for a figure that turns back (PS0064) or has a pocket in type I (PS0329) | ✅ |
 | G72 | Roughing along X to the figure P–Q: W depth, R escape (p. 66) | Simulated | ✅ |
 | G73 | Repeats the figure P–Q, nearer each time: U and W how far off, R how often (p. 70) | Simulated | ✅ |

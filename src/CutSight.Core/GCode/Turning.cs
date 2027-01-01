@@ -35,7 +35,7 @@ public sealed partial class Interpreter
 
         /// <summary>Where home is drawn: outside everything the program does.</summary>
         public double HomeX { get; set; }
-        public double HomeZ { get; init; }
+        public double HomeZ { get; set; }
 
         /// <summary>The tool is at home in this axis: where that is, only a G50 X Z says.</summary>
         public bool AtHomeX { get; set; } = true;
@@ -43,6 +43,9 @@ public sealed partial class Interpreter
 
         public bool SurfaceSpeedOn { get; set; }
         public double SurfaceSpeed { get; set; }
+
+        /// <summary>Where G96 or its S stands.</summary>
+        public int SurfaceSpeedLine { get; set; }
         public double? MaxSpeed { get; set; }
 
         /// <summary>System B: G91.</summary>
@@ -117,6 +120,12 @@ public sealed partial class Interpreter
         public int StartPc { get; set; } = -1;
         public int EndPc { get; set; } = -1;
         public int ResumePc { get; set; }
+
+        /// <summary>How many calls deep the cycle is: the subprograms of its figure are deeper.</summary>
+        public int Depth { get; set; }
+
+        /// <summary>A part of the figure is missing: nothing is cut with the rest.</summary>
+        public bool Failed { get; set; }
         public double AllowanceX { get; init; }
         public double AllowanceZ { get; init; }
 
@@ -125,6 +134,7 @@ public sealed partial class Interpreter
 
         // F, S and the rest of the cycle: G71–G73 use these all along, the ones in the figure are for G70.
         public double Feed { get; init; }
+        public int FeedMode { get; init; }
         public double Spindle { get; init; }
         public double SurfaceSpeed { get; init; }
         public bool SurfaceSpeedOn { get; init; }
@@ -153,6 +163,10 @@ public sealed partial class Interpreter
         /// <summary>The feed of a move of a lathe in mm/min: per revolution, times a speed that follows the diameter with G96.</summary>
         private double TurningFeed(TurningMotion motion, MoveKind kind, Vec3 start, Vec3 end, Vec3 centre, int line)
         {
+            if (kind != MoveKind.Rapid && motion is { SurfaceSpeed: > 0, MaxSpeed: null })
+            {
+                InfoOnce("g96-limit", Lathe!.SurfaceSpeedLine, $"G96 without a limit (G50 S): towards the centre the spindle goes up to the highest speed of the machine. {(_options.TurningMachine is { Spindle: double most } machine ? (LocalText)$"For {machine.Name} that is {most:0} rpm." : $"{CutSight.Core.Toolpaths.Lathe.AssumedMaxSpeed:0} rpm is assumed for the time.")}");
+            }
             if (motion.FeedPerTurn <= 0 && !motion.IsThread)
                 return Feed;
             // The lead is along the axis with the longer way; the feed goes along the path.
@@ -177,13 +191,14 @@ public sealed partial class Interpreter
                 WarnOnce($"nose-offset-{Tool}", line, "G41 / G42 with offset number 0 (T0100): there the nose radius is always 0, so the programmed path is cut.");
                 return 0;
             }
+            double wear = lathe.NoseWear.GetValueOrDefault(offset);
             if (lathe.NoseRadii.TryGetValue(offset, out double radius))
-                return radius + lathe.NoseWear.GetValueOrDefault(offset);
+                return radius + wear;
             var tool = _options.Tools.TryGetValue(Tool, out var configured) ? configured : Tools.GetValueOrDefault(Tool);
             if (tool?.Turning is { NoseRadius: double nose })
             {
                 InfoOnce($"nose-{Tool}", line, $"Nose radius {nose:0.###} for T{Tool:00} taken from the {(Settings?.Tools.ContainsKey(Tool) == true ? (LocalText)"CUTSIGHT comment" : _options.Tools.ContainsKey(Tool) ? "tool table" : "tool comment")}.");
-                return nose;
+                return nose + wear;
             }
             WarnOnce($"nose-missing-{Tool}", line,
                 $"The nose radius of T{Tool:00} is not known, so the programmed path is shown without G41 / G42. Write it in a comment, such as (CUTSIGHT T{Tool} CNMG120408) or (CUTSIGHT T{Tool} R0.8 TIP3).");
@@ -247,6 +262,11 @@ public sealed partial class Interpreter
             s.Lathe.Second = second;
             s.Lathe.HomeX = Math.Max(highest + 100, (s.Settings?.Fixture.SecondChuck?.Diameter ?? 0) / 2 + 25);
         }
+        // Numbers from variables and from other files are not in the text: the bar that is given, and where the tools went the time before.
+        if (s.Settings?.Stock is { } bar)
+            s.Lathe.HomeX = Math.Max(s.Lathe.HomeX, bar.Diameter / 2 + 25);
+        if (_reached is { } far)
+            (s.Lathe.HomeX, s.Lathe.HomeZ) = (Math.Max(s.Lathe.HomeX, far.X + 25), Math.Max(s.Lathe.HomeZ, far.Z + 50));
         if (system is (true, int at, string code2))
             s.Info(at, $"Read in G code system B, because of {code2}: G90 / G91 are absolute and incremental, G94 / G95 the feed, G77, G78 and G79 the cycles.");
         s.Plane = Plane.ZX;
@@ -254,6 +274,26 @@ public sealed partial class Interpreter
         s.SafeZ = s.Lathe.HomeZ;
         if (_options.InitialPosition is null)
             s.Position = Lathe.Point(s.Lathe.HomeZ, s.Lathe.HomeX);
+    }
+
+    /// <summary>How far out the tools went when the program ran the first time, where that is as far as home was drawn.</summary>
+    private Vec3? _reached;
+
+    /// <summary>The program goes as far as home, or further: with numbers from variables or from other files, home is drawn in the part.</summary>
+    private static Vec3? ReachedOutsideHome(State s)
+    {
+        if (s.Lathe is not { Second: null } lathe)
+            return null;
+        double x = 0, z = double.NegativeInfinity;
+        for (int i = 0; i < s.Moves.Count; i++)
+        {
+            var end = s.Moves[i].End + s.MoveShifts[i];
+            if (Math.Abs(end.X - lathe.HomeX) > 1e-6)
+                x = Math.Max(x, Math.Abs(end.X));
+            if (Math.Abs(end.Z - lathe.HomeZ) > 1e-6)
+                z = Math.Max(z, end.Z);
+        }
+        return x > lathe.HomeX - 5 || z > lathe.HomeZ - 5 ? new Vec3(x, 0, z) : null;
     }
 
     private static readonly Regex RadiusCode = new(@"(?<![A-Z])G\s*171(?![\d.])", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
@@ -429,7 +469,7 @@ public sealed partial class Interpreter
                     break;
                 case 40 or 280 or 300 or 500 or 520 or 530 or 650 or 660 or 700 or 710 or 720 or 730 or 740 or 750 or 760:
                     if (g != 40)
-                        lathe.CycleX = lathe.CycleZ = null; // the values of G90, G92 and G94 are cleared (§4.1.6)
+                        (lathe.CycleX, lathe.CycleZ, lathe.CycleTaper) = (null, null, 0); // the values of G90, G92 and G94 are cleared (§4.1.6)
                     once = g;
                     break;
                 case 400 or 410 or 420 when lathe.Figure is { Code: not 700 } rough && !lathe.Haas:
@@ -535,13 +575,9 @@ public sealed partial class Interpreter
             if (once == 500)
                 lathe.MaxSpeed = sw.Value; // G50 S: the limit of G96
             else if (lathe.SurfaceSpeedOn)
-                lathe.SurfaceSpeed = s.Inch ? sw.Value * 0.3048 : sw.Value; // feet/min in inches
+                (lathe.SurfaceSpeed, lathe.SurfaceSpeedLine) = (s.Inch ? sw.Value * 0.3048 : sw.Value, line); // feet/min in inches
             else
                 s.Spindle = sw.Value;
-        }
-        if (once != 500 && lathe.SurfaceSpeedOn && lathe.MaxSpeed is null && lathe.SurfaceSpeed > 0)
-        {
-            s.InfoOnce("g96-limit", line, $"G96 without a limit (G50 S): towards the centre the spindle goes up to the highest speed of the machine. {(_options.TurningMachine is { Spindle: double most } machine ? (LocalText)$"For {machine.Name} that is {most:0} rpm." : $"{Lathe.AssumedMaxSpeed:0} rpm is assumed for the time.")}");
         }
         if (words.TryGetValue('F', out var f))
         {
@@ -820,16 +856,17 @@ public sealed partial class Interpreter
             s.SetWork(code, Lathe.Point(z, x), line, added);
             return;
         }
-        if (kind != 0)
+        bool haas = s.Lathe!.Haas;
+        if (haas ? kind is not (0 or 1 or 10 or 11) : kind != 0)
             return;
-        // P1–P9999 is the wear, 10000 + n the geometry; where there is only one table, P n is all there is.
-        bool geometry = n > 10000;
-        int offset = geometry ? n - 10000 : n;
+        // P1–P9999 is the wear, 10000 + n the geometry; where there is only one table, P n is all there is. Haas says it with L10, and L1 or L11.
+        bool geometry = haas && kind != 0 ? kind == 10 : n > 10000, wear = haas && kind is 1 or 11;
+        int offset = n > 10000 ? n - 10000 : n;
         if (words.TryGetValue('R', out var r))
         {
             double radius = Length(r, s);
-            if (geometry || !s.Lathe!.NoseRadii.ContainsKey(offset))
-                s.Lathe!.NoseRadii[offset] = radius;
+            if (geometry || (!wear && !s.Lathe.NoseRadii.ContainsKey(offset)))
+                s.Lathe.NoseRadii[offset] = radius;
             else
                 s.Lathe.NoseWear[offset] = radius;
         }
@@ -1150,6 +1187,7 @@ public sealed partial class Interpreter
             AllowanceX = code != 700 && words.TryGetValue('U', out var u) ? FromDiameter(u, s) : 0,
             AllowanceZ = code != 700 && words.TryGetValue('W', out var w) ? Length(w, s) : 0,
             Feed = s.Feed,
+            FeedMode = s.FeedMode,
             Spindle = s.Spindle,
             SurfaceSpeed = lathe.SurfaceSpeed,
             SurfaceSpeedOn = lathe.SurfaceSpeedOn,
@@ -1177,6 +1215,22 @@ public sealed partial class Interpreter
         return first;
     }
 
+    /// <summary>
+    /// A call between the blocks P and Q: a Haas runs the subprogram as a part of the figure (Lathe 2025, G70), a Fanuc has none there
+    /// (B-64604EN-1/01 §4.2.8).
+    /// </summary>
+    private static bool MayCallInFigure(TurningFigure figure, bool last, Block block, State s)
+    {
+        string code = s.CallLocal ? "M97" : block.Words.Any(w => w is { Letter: 'M', Value: 98 }) ? "M98" : "G65";
+        if (s.Lathe!.Haas && !last)
+            return true;
+        figure.Failed = true;
+        s.Error(block.Line, s.Lathe.Haas
+            ? (LocalText)$"{code} in the last block of the figure of {FormatG(figure.Code)}: whether the subprogram still belongs to it is not known, so the cycle is left out. Write the call in a block before N{figure.To}."
+            : $"{code} between the blocks P and Q of {FormatG(figure.Code)}: no subprogram or macro can be called there (§4.2.8 of the manual), and the control stops. The cycle is left out.");
+        return false;
+    }
+
     /// <summary>The figure has run: G70 leaves it as it is, G71–G73 cut it in many passes.</summary>
     private void FinishFigure(TurningFigure figure, State s)
     {
@@ -1186,6 +1240,13 @@ public sealed partial class Interpreter
         {
             lathe.OpenAngle = null;
             s.Error(open.Line, "A line with only an angle (,A) needs X, Z and ,A in the next block (§4.8 of the manual); it is left out.");
+        }
+        if (figure.Failed)
+        {
+            RemoveMoves(figure.FirstMove, s);
+            s.Position = figure.Start;
+            TakeBack();
+            return;
         }
         if (s.Moves.Count == figure.FirstMove)
         {
@@ -1211,9 +1272,7 @@ public sealed partial class Interpreter
             shape = TurningPath.Compensate(shape, s.Diagnostics, _options.OutsideCorners == OutsideCorners.Straight,
                 m => m.Turning?.Tip ?? ToolTip(m.Tool, s) ?? TurningPath.TipOf(shape)).ToList();
         s.Position = figure.Start;
-        // F and S in the figure are for G70; the cycle has its own.
-        (s.Feed, s.Spindle, s.Motion) = (figure.Feed, figure.Spindle, figure.Motion);
-        (lathe.SurfaceSpeed, lathe.SurfaceSpeedOn) = (figure.SurfaceSpeed, figure.SurfaceSpeedOn);
+        TakeBack();
         if (figure.Feed <= 0)
             s.Error(figure.Line, "Feed move without a feed rate (F).");
 
@@ -1255,6 +1314,13 @@ public sealed partial class Interpreter
         if ((faults & FigureFault.AboveStart) != 0)
             s.Error(figure.Line, $"{g}: the figure goes further out than the start point of the cycle, where nothing can be cut (§4.2.1).");
         RunSteps(steps, figure.Code, figure.Line, s);
+
+        // F and S in the figure are for G70; the cycle has its own.
+        void TakeBack()
+        {
+            (s.Feed, s.FeedMode, s.Spindle, s.Motion) = (figure.Feed, figure.FeedMode, figure.Spindle, figure.Motion);
+            (lathe.SurfaceSpeed, lathe.SurfaceSpeedOn) = (figure.SurfaceSpeed, figure.SurfaceSpeedOn);
+        }
     }
 
     /// <summary>The tip direction of a tool, when its comment or the table says it.</summary>
@@ -1295,7 +1361,9 @@ public sealed partial class Interpreter
         double Step(char fanuc, char other) => words.TryGetValue(fanuc, out var w) ? Math.Abs(FromThousandths(w, s))
             : words.TryGetValue(other, out w) ? Math.Abs(Length(w, s)) : 0;
         double p = Step('P', 'I'), q = Step('Q', 'K');
-        double relief = words.TryGetValue('R', out var d) ? Length(d, s) : 0;
+        // D is the relief of a Haas and of programs that have the whole cycle in one block, without a sign; R that of the others.
+        double relief = lathe.Haas && words.TryGetValue('D', out var d) ? Math.Abs(Length(d, s)) : words.TryGetValue('R', out d) ? Length(d, s)
+            : words.TryGetValue('D', out d) ? Math.Abs(d.HasDecimalPoint ? Length(d, s) : FromThousandths(d, s)) : 0;
         if (s.Feed <= 0)
             s.Error(line, "Feed move without a feed rate (F).");
         double width = alongX ? Math.Abs(end.Z - s.Position.Z) : Math.Abs(end.X - s.Position.X);
