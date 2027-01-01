@@ -52,8 +52,11 @@ public partial class ViewerControl
 
     private void FillStockFileCard()
     {
-        StockFileWhich.Text = _simActive && StockCheck.IsChecked == true ? T("The stock as the simulation shows it now, not the finished part.")
-            : T("The stock after the whole program.");
+        bool isNow = _simActive && StockCheck.IsChecked == true && _simTime < _timeline.TotalSeconds - 1e-6;
+        var (moves, partial, _) = isNow ? Moment() : (_toolpath.Moves.Count, 0, 1);
+        StockFileWhich.Text = (isNow ? T($"The stock as the simulation shows it now, at {ClockText(_simTime)} of {ClockText(_timeline.TotalSeconds)}: not the finished part.")
+            : T("The stock after the whole program."))
+            + (_toolpath.IsTurning && StockExport.HasDrivenCuts(_toolpath, moves, partial) ? Environment.NewLine + StockExport.OnlyTurned.Local : "");
         foreach (var choice in StockFileFormats.Children.OfType<RadioButton>())
             choice.IsChecked = choice.Tag is StockFormat format && format == _settings.StockFormat;
     }

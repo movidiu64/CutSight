@@ -36,6 +36,12 @@ public sealed partial class StockFaces
     /// <summary>A point of the surface at a triangle and the direction out of the material there, exact; null at an edge.</summary>
     internal (Vec3 At, Vec3 Normal)? SampleOf(Triangle t) => SampleAt(MiddleOf(t), NormalOf(t)) is { } s ? (s.At, s.Normal) : null;
 
+    /// <summary>The same beside any point, in a direction that is known roughly; <paramref name="room"/> is how far the surface goes on round it.</summary>
+    internal (Vec3 At, Vec3 Normal)? SampleOf(Vec3 near, Vec3 normal, double room) => SampleAt(near, normal, Math.Min(room, _beside)) is { } s ? (s.At, s.Normal) : null;
+
+    /// <summary>Whether the material ends at a point, to a distance.</summary>
+    internal bool EndsAt(Vec3 p, Vec3 outwards, double within) => Solid(p - outwards * within) && !Solid(p + outwards * within);
+
     /// <summary>Whether both material and free space are nearer to a point than some distance.</summary>
     internal bool IsOnSurface(Vec3 p, double within)
     {

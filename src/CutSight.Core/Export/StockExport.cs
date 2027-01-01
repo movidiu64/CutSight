@@ -60,10 +60,12 @@ public static class StockExport
         if (faces.Mesh.Count == 0)
             throw Nothing();
         if (format is StockFormat.Step or StockFormat.Iges)
-            return Solid(to, format, SolidBuilder.Build(faces, stock, cancel), name, [], progress, cancel);
+        {
+            var shape = SolidBuilder.Build(faces, stock, cancel);
+            return Solid(to, format, shape, name, Roughly(faces), progress, cancel);
+        }
         var triangles = SolidBuilder.Triangles(faces, stock, Within, cancel);
-        progress?.Invoke(0.95);
-        return Mesh(to, format, triangles, name, []);
+        return Mesh(to, format, triangles, name, [], progress, cancel);
     }
 
     /// <summary>Of a turned part, cut as far as a move and a fraction of it.</summary>
@@ -73,12 +75,24 @@ public static class StockExport
         if (outline.Count == 0)
             throw Nothing();
         progress?.Invoke(0.7);
-        // What driven tools take is not round.
-        var notes = new List<LocalText>();
-        if (path.Moves.Take(fraction > 0 ? move + 1 : move).Any(m => m.Driven is not null && !m.NotCutting && !m.IsRapid))
-            notes.Add("What the driven tools cut is not in the file: only the turned shape is.");
+        cancel.ThrowIfCancellationRequested();
+        List<LocalText> notes = HasDrivenCuts(path, move, fraction) ? [OnlyTurned] : [];
         return format is StockFormat.Step or StockFormat.Iges ? Solid(to, format, TurnedSolid.Of(outline), name, notes, progress, cancel)
-            : Mesh(to, format, TurnedSolid.Triangles(outline, Within), name, notes);
+            : Mesh(to, format, TurnedSolid.Triangles(outline, Within), name, notes, progress, cancel);
+    }
+
+    /// <summary>Whether driven tools have cut something of a turned part until then: that is not round, and not in the file.</summary>
+    public static bool HasDrivenCuts(Toolpath path, int move, double fraction) =>
+        path.Moves.Take(fraction > 0 ? move + 1 : move).Any(m => m.Driven is not null && !m.NotCutting && !m.IsRapid);
+
+    /// <summary>What to say then, before and after.</summary>
+    public static LocalText OnlyTurned => "What the driven tools cut is not in the file: only the turned shape is.";
+
+    /// <summary>Faces that were found only roughly, such as rows of a ball mill beside each other that were taken as one.</summary>
+    private static List<LocalText> Roughly(SolidFaces faces)
+    {
+        var rough = faces.Of.Where(n => n >= 0).Distinct().Select(n => faces.Models[n].Tolerance).Where(t => t > Within).ToList();
+        return rough.Count > 0 ? [$"Faces that are only nearly what was cut, as where a ball mill leaves rows: {rough.Count}, up to {rough.Max():0.###} mm from it."] : [];
     }
 
     private static StockExportException Nothing() => new("There is no material left to export.");
@@ -91,12 +105,14 @@ public static class StockExport
         if (!SolidCheck.IsClosed(shape))
             throw new StockExportException("No closed solid could be made of this stock. Export it as STL or 3MF.");
         progress?.Invoke(0.9);
+        cancel.ThrowIfCancellationRequested();
         if (shape.Facets > 0)
             notes.Add($"Freely curved surfaces are written as {shape.Facets} small flat faces, about {shape.FacetsWithin:0.###} mm from the real ones.");
         if (format == StockFormat.Step)
             Step(to);
         else
             Iges();
+        cancel.ThrowIfCancellationRequested(); // what was written by then is not kept
         return new(shape.Bodies.Count, shape.Faces.Count(), 0, notes);
 
         void Step(Stream stream)
@@ -126,8 +142,11 @@ public static class StockExport
         }
     }
 
-    private static StockExportResult Mesh(Stream to, StockFormat format, SolidTriangles mesh, string name, List<LocalText> notes)
+    private static StockExportResult Mesh(Stream to, StockFormat format, SolidTriangles mesh, string name, List<LocalText> notes, Action<double>? progress, CancellationToken cancel)
     {
+        mesh = mesh.Tidy(cancel);
+        progress?.Invoke(0.95);
+        cancel.ThrowIfCancellationRequested();
         switch (format)
         {
             case StockFormat.Stl:
@@ -141,6 +160,7 @@ public static class StockExport
                     MeshWriter.Obj(writer, mesh, name);
                 break;
         }
+        cancel.ThrowIfCancellationRequested();
         return new(0, 0, mesh.Triangles.Count, notes);
     }
 }

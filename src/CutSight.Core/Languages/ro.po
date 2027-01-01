@@ -6432,6 +6432,9 @@ msgstr "Bara nu stă unde o rotește masa: mijlocul ei este la Y{0:0.###} Z{1:0.
 msgid "What the driven tools cut is not in the file: only the turned shape is."
 msgstr "Ce taie sculele antrenate nu este în fișier: doar forma strunjită."
 
+msgid "Faces that are only nearly what was cut, as where a ball mill leaves rows: {0}, up to {1:0.###} mm from it."
+msgstr "Fețe care sunt doar aproape ce s-a tăiat, ca acolo unde o freză sferică lasă dungi: {0}, până la {1:0.###} mm diferență."
+
 msgid "There is no material left to export."
 msgstr "Nu a rămas material de exportat."
 
@@ -8540,8 +8543,8 @@ msgstr "Triunghiuri cu unitatea lor, pentru printare"
 msgid "Triangles, for pictures"
 msgstr "Triunghiuri, pentru imagini"
 
-msgid "The stock as the simulation shows it now, not the finished part."
-msgstr "Semifabricatul așa cum îl arată acum simularea, nu piesa terminată."
+msgid "The stock as the simulation shows it now, at {0} of {1}: not the finished part."
+msgstr "Semifabricatul așa cum îl arată acum simularea, la {0} din {1}: nu piesa terminată."
 
 msgid "The stock after the whole program."
 msgstr "Semifabricatul după tot programul."

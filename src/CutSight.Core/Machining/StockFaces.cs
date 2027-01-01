@@ -127,14 +127,17 @@ public sealed partial class StockFaces(StockProbe probe)
     }
 
     /// <summary>The surface beside a point with its direction; null at an edge, which has none.</summary>
-    private Sample? SampleAt(Vec3 near, Vec3 normal)
+    /// <remarks>A low step is narrower than what is looked at usually: then the directions are taken nearer to the point.</remarks>
+    private Sample? SampleAt(Vec3 near, Vec3 normal) => SampleAt(near, normal, _beside) ?? SampleAt(near, normal, 0.12 * _beside);
+
+    private Sample? SampleAt(Vec3 near, Vec3 normal, double beside)
     {
         for (int round = 0; round < 3; round++)
         {
             if (Exact(near, normal) is not { } at)
                 return null;
             var (u, v) = FaceFit.Across(normal);
-            if (Slope(at, u, normal) is not { } along || Slope(at, v, normal) is not { } across)
+            if (Slope(at, u, normal, beside) is not { } along || Slope(at, v, normal, beside) is not { } across)
                 return null;
             var better = (normal - u * along - v * across).Unit();
             if (Vec3.Dot(better, normal) > 0.98)
@@ -144,12 +147,12 @@ public sealed partial class StockFaces(StockProbe probe)
         return null;
     }
 
-    private double? Slope(Vec3 at, Vec3 way, Vec3 normal)
+    private double? Slope(Vec3 at, Vec3 way, Vec3 normal, double beside)
     {
-        if (Exact(at + way * _beside, normal, 2 * _beside) is not { } next || Exact(at - way * _beside, normal, 2 * _beside) is not { } last)
+        if (Exact(at + way * beside, normal, 2 * beside) is not { } next || Exact(at - way * beside, normal, 2 * beside) is not { } last)
             return null;
         double up = Vec3.Dot(next - at, normal), down = Vec3.Dot(last - at, normal);
-        return Math.Abs(up + down) > 0.12 * _beside ? null : (up - down) / (2 * _beside);
+        return Math.Abs(up + down) > 0.12 * beside ? null : (up - down) / (2 * beside);
     }
 
     private Vec3 NormalOf(Triangle t) => _tiles.NormalOf(t);
@@ -192,6 +195,8 @@ public sealed partial class StockFaces(StockProbe probe)
             {
                 cancel.ThrowIfCancellationRequested();
                 var samples = seed is { } middle && cells < 10 ? Around(middle, cells * _cell, 60) : Samples(start, point, cells * _cell, 60);
+                if (samples.Count < 12 && seed is not null && cells < 10) // a low step: most places round it are on other faces
+                    samples = Samples(start, point, cells * _cell, 60);
                 if (samples.Count < 12)
                     continue;
                 int order = 0;
@@ -226,7 +231,7 @@ public sealed partial class StockFaces(StockProbe probe)
                     continue;
                 tried.Add((region.Model, c.Tolerance));
                 double more = best is null ? 0 : best.Tolerance < c.Tolerance ? 2 : 1.3;
-                if (region.Area > more * (best?.Area ?? 0) && IsDistinct(region))
+                if (region.Area > more * (best?.Area ?? 0) && IsDistinct(region) && !(best is not null && Steps(best, region)))
                     (best, known) = (region, Known(region));
             }
         }
@@ -280,6 +285,21 @@ public sealed partial class StockFaces(StockProbe probe)
             return null;
         }
     }
+
+    /// <summary>
+    /// Whether a rough surface takes two levels for one: a pocket of some hundredths and the face round it. Both are then exactly as the rough one
+    /// lies, only higher or lower; rows of a ball mill and the short lines of an arc lean against it.
+    /// </summary>
+    private bool Steps(Region exact, Region rough)
+    {
+        if (exact.Tolerance > Tolerances[0] || rough.Tolerance <= Tolerances[0])
+            return false;
+        return Spread(rough.Triangles.All, 160, _ => true, t => rough.Out(MiddleOf(t)), rough.Model).Count(s =>
+            Vec3.Dot(s.Normal, rough.Out(s.At)) > 1 - 1e-6 && Vec3.Dot(s.Normal, exact.Out(s.At)) > 1 - 1e-6 && Math.Abs(exact.Model.Distance(s.At)) > LeastStep) > 4;
+    }
+
+    /// <summary>A lower step than this is none, mm.</summary>
+    private const double LeastStep = 0.0025;
 
     /// <summary>Whether two surfaces are as good as one all over a region.</summary>
     private bool Same(FaceModel a, FaceModel b, double tolerance, Region over)

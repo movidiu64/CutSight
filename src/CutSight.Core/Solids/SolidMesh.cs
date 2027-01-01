@@ -5,7 +5,8 @@ namespace CutSight.Core.Solids;
 
 /// <summary>
 /// Closed triangles with the way from each side to the one over it. Side k is that from corner k to the next one of its triangle, k / 3.
-/// Where two bodies, or two parts of one, touch only along a line or in a point, each has corners of its own there.
+/// Where two bodies, or two parts of one, touch only along a line or in a point, each has corners of its own there. A wall thinner than a cell
+/// can be drawn without any thickness, as two triangles back to back: it stays joined to what is round it.
 /// </summary>
 internal sealed class SolidMesh
 {
@@ -32,18 +33,24 @@ internal sealed class SolidMesh
         }
         SplitCorners();
 
-        // Of several, the one that is come to first through the material.
+        // Of several, the one that is come to first through the material; beside a wall without thickness, through the air.
         int Through(int side, int over)
         {
             var (a, n) = (Points[corners[side]], NormalOf(side / 3));
             var along = (Points[corners[Next(side)]] - a).Unit();
             var (from, best, least) = (Away(side), -1, double.PositiveInfinity);
+            bool isThin = false;
+            for (int p = over; p >= 0; p = more[p])
+            {
+                for (int q = sides[(corners[side], corners[Next(side)])]; q >= 0; q = more[q])
+                    isThin |= Vec3.Dot(Away(p), Away(q)) > 1 - 1e-9;
+            }
             for (; over >= 0; over = more[over])
             {
                 if (Over[over] >= 0)
                     continue;
                 var way = Away(over);
-                double angle = Math.Atan2(-Vec3.Dot(way, n), Vec3.Dot(way, from));
+                double angle = Math.Atan2(isThin ? Vec3.Dot(way, n) : -Vec3.Dot(way, n), Vec3.Dot(way, from));
                 if (angle < 1e-9)
                     angle += 2 * Math.PI;
                 if (angle < least)

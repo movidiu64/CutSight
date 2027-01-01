@@ -7,7 +7,7 @@ namespace CutSight.Core.Solids;
 /// Divides all of the drawn surface of the stock into its faces: each triangle gets the number of the plane, cylinder and so on that it lies on,
 /// or <see cref="Free"/>. The triangles along an edge are drawn roughly and belong to the face they are nearest to.
 /// </summary>
-internal sealed class SolidFaces
+internal sealed partial class SolidFaces
 {
     public const int Free = -1;
     private const int None = -2;
@@ -18,8 +18,8 @@ internal sealed class SolidFaces
     /// <summary>So many places in one piece of the surface are tried in vain before the rest of it is taken as freely curved.</summary>
     private const int Tries = 12;
 
-    /// <summary>So long is looked for faces in vain, on all of the part.</summary>
-    private static readonly TimeSpan Patience = TimeSpan.FromSeconds(12);
+    /// <summary>So often a face is looked for in vain, on all of the part. Counted and not timed: the same stock gives the same file each time.</summary>
+    private const int Patience = 14;
 
     private readonly StockFaces _faces;
     private readonly IReadOnlyList<SurfaceTiles.Triangle> _triangles;
@@ -31,8 +31,10 @@ internal sealed class SolidFaces
     private readonly Vec3[] _normals;
     private readonly int[] _mark; // the piece of the surface that a triangle was last put in
     private readonly int[] _depth;
+    private readonly bool[] _isStep; // the wall of a low step, and its face
+    private readonly int[] _stepOf;
     private int _piece;
-    private TimeSpan _wasted;
+    private int _wasted;
     private readonly double _all;
     private double _done;
 
@@ -51,9 +53,11 @@ internal sealed class SolidFaces
         _all = _areas.Sum();
         Of = new int[Mesh.Count];
         Array.Fill(Of, None);
-        (_mark, _depth) = (new int[Mesh.Count], new int[Mesh.Count]);
+        (_mark, _depth, _isStep, _stepOf) = (new int[Mesh.Count], new int[Mesh.Count], new bool[Mesh.Count], new int[Mesh.Count]);
         Find();
+        FindSteps();
         Absorb();
+        (Mesh, Of) = SolidStrips.Add(Mesh, Of, Models, faces, cancel);
     }
 
     public SolidMesh Mesh { get; }
@@ -116,7 +120,6 @@ internal sealed class SolidFaces
                 Take(seed, Free);
                 continue;
             }
-            var since = System.Diagnostics.Stopwatch.StartNew();
             var region = Sharpest(seed);
             looks++;
             int number = region is null ? None : NumberOf(region);
@@ -135,7 +138,7 @@ internal sealed class SolidFaces
             bool isNarrow = region is not null && Width(region, area) < (region.Tolerance < 0.005 ? 10 : 25) * _cell;
             if (region is null || own < 0.4 * area || (isNarrow && region.Tolerance > StockFaces.Finest))
             {
-                _wasted += since.Elapsed;
+                _wasted++;
                 foreach (int t in Around(seed, 3 << Math.Min(failed++, 5))) // farther each time: where one place is freely curved, those round it are too
                     Take(t, Free);
                 continue;
@@ -149,7 +152,7 @@ internal sealed class SolidFaces
             }
             // One row after the other is exact, but hundreds of them would take minutes, and nobody wants them as faces.
             if (isNarrow && own < 0.03 * all)
-                (failed, _wasted) = (failed + 1, _wasted + since.Elapsed);
+                (failed, _wasted) = (failed + 1, _wasted + 1);
             else
                 found++;
         }
@@ -388,6 +391,8 @@ internal sealed class SolidFaces
                 largest[Of[piece[0]]] = Math.Max(largest.GetValueOrDefault(Of[piece[0]]), piece.Sum(t => _areas[t]));
             foreach (var piece in pieces)
             {
+                if (piece.Exists(t => _isStep[t] && Of[t] == _stepOf[t]))
+                    continue; // known exactly, though it is drawn as a slope
                 // Where a face runs out in a point, it is drawn in some triangles that no longer hang together.
                 bool isRest = Of[piece[0]] >= 0 && piece.Sum(t => _areas[t]) is var area && area < 4 * Least && 10 * area < largest[Of[piece[0]]];
                 if (isRest || IsIsland(piece))

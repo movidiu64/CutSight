@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using CutSight.Core.Geometry;
 using CutSight.Core.Machining;
 
@@ -31,23 +32,47 @@ internal sealed class SolidBuilder
     private List<List<int>> _parts = [];  // the triangles of each face
     private double[] _areas = [];
     private readonly HashSet<int> _wrong = []; // faces that do not work out as what they were taken for
+    private readonly List<(int Face, List<Vec3> Places)> _narrow = []; // where lines round a face cross each other
     private List<Chain> _chains = [];
     private Dictionary<int, (Chain Chain, bool Forward)> _chainOf = []; // by its first side, on either side of it
     private Dictionary<int, List<(Chain Chain, bool Starts)>> _ends = []; // the corners where three faces or more meet
     private List<Vec3> _at = [];
     private double _within;
 
-    private SolidBuilder(SolidFaces faces, StockFaces stock, CancellationToken cancel) =>
+    // Found again in each round, as most of what is freely curved stays as it was.
+    private readonly ConcurrentDictionary<(Vec3 Near, Vec3 Normal), Vec3?> _exact = new();
+    private readonly Func<(Vec3 Near, Vec3 Normal), Vec3?> _exactAt;
+
+    private SolidBuilder(SolidFaces faces, StockFaces stock, CancellationToken cancel)
+    {
         (_faces, _mesh, _stock, _cell, _cancel) = (faces, faces.Mesh, stock, stock.Probe.Map.Cell, cancel);
+        _exactAt = at => stock.ExactAt(at.Near, at.Normal);
+    }
 
     public static SolidShape Build(SolidFaces faces, StockFaces stock, CancellationToken cancel)
     {
         var builder = new SolidBuilder(faces, stock, cancel);
+        int opened = 0;
         for (int round = 0; ; round++)
         {
             cancel.ThrowIfCancellationRequested();
             if (builder.TryBuild() is { } shape)
                 return shape;
+            // Beside a place that is too narrow for a line on each side, more is drawn as it is.
+            if (builder._narrow.Count > 0)
+                opened++;
+            foreach (var (face, places) in builder._narrow)
+            {
+                if (opened > 2)
+                    builder._wrong.Add(face);
+                double near = 2.5 * opened * builder._cell;
+                foreach (int t in builder._parts[face])
+                {
+                    var (a, b, c, middle) = (builder._mesh.A(t), builder._mesh.B(t), builder._mesh.C(t), builder._mesh.Middle(t));
+                    if (places.Exists(p => Vec3.Distance(p, middle) < near || Vec3.Distance(p, a) < near || Vec3.Distance(p, b) < near || Vec3.Distance(p, c) < near))
+                        faces.Of[t] = SolidFaces.Free;
+                }
+            }
             // The faces that did not fit are drawn as they are; after some rounds, all those round them too.
             foreach (int face in builder._wrong)
             {
@@ -118,6 +143,7 @@ internal sealed class SolidBuilder
     private void Prepare()
     {
         _wrong.Clear();
+        _narrow.Clear();
         _parts = [.. _faces.SameFaces()];
         _areas = [.. _parts.Select(p => p.Sum(_mesh.AreaOf))];
         _faceOf = new int[_mesh.Count];
@@ -141,7 +167,6 @@ internal sealed class SolidBuilder
         if (_wrong.Count > 0)
             return null;
         var same = Join();
-        var free = MakeFree(same);
         foreach (var chain in _chains)
         {
             _cancel.ThrowIfCancellationRequested();
@@ -153,7 +178,10 @@ internal sealed class SolidBuilder
             else
                 Blame([chain.Left, chain.Right]);
         }
-        return _wrong.Count > 0 ? null : Assemble(same, free);
+        if (_wrong.Count > 0)
+            return null;
+        var free = MakeFree(same);
+        return Assemble(same, free);
     }
 
     /// <summary>The smallest of the faces that do not fit together is the one that is most likely wrong.</summary>
@@ -341,7 +369,7 @@ internal sealed class SolidBuilder
             }
         }
         double loose = Math.Min(3 * models.Max(m => m.Tolerance), 0.03);
-        if (!((p - start).Length < 1.5 * far) || left > loose)
+        if (!((p - start).Length < 1.5 * far) || left > loose || !IsInside(p))
         {
             Blame(faces);
             return;
@@ -349,6 +377,22 @@ internal sealed class SolidBuilder
         _within = Math.Max(_within, models.Max(m => Math.Abs(m.Model.Distance(p))));
         _at[corner] = p;
     }
+
+    /// <summary>Whether a place is in the box round the part, or only by a rounding outside of it.</summary>
+    private bool IsInside(Vec3 p)
+    {
+        if (_box is not { } box)
+        {
+            var (least, most) = (_mesh.Points[0], _mesh.Points[0]);
+            foreach (var q in _mesh.Points)
+                (least, most) = (Vec3.Min(least, q), Vec3.Max(most, q));
+            _box = box = (least, most);
+        }
+        const double by = 0.05;
+        return p.X > box.Least.X - by && p.Y > box.Least.Y - by && p.Z > box.Least.Z - by && p.X < box.Most.X + by && p.Y < box.Most.Y + by && p.Z < box.Most.Z + by;
+    }
+
+    private (Vec3 Least, Vec3 Most)? _box;
 
     private static Vec3 Solve(double[,] m)
     {
@@ -710,7 +754,7 @@ internal sealed class SolidBuilder
             return offs.Length > 0 ? offs[(int)(0.99 * offs.Length)] : 0;
         }
 
-        bool IsOne(int a, int b) => Vec3.Distance(_at[a], _at[b]) < 1e-5;
+        bool IsOne(int a, int b) => Vec3.Distance(_at[a], _at[b]) < 0.001;
     }
 
     /// <summary>
@@ -815,7 +859,7 @@ internal sealed class SolidBuilder
         }
 
         private Vec3? Exact(Vec3 near, Vec3 normal) =>
-            normal.Length > 0.5 && _of._stock.ExactAt(near, normal) is { } exact && Vec3.Distance(exact, near) < 0.5 * _of._cell ? exact : null;
+            normal.Length > 0.5 && _of._exact.GetOrAdd((near, normal), _of._exactAt) is { } exact && Vec3.Distance(exact, near) < 0.5 * _of._cell ? exact : null;
 
         /// <summary>Gives sides that are away from the surface in their middle a corner there.</summary>
         private bool Divide(double within, bool rimsToo)
@@ -952,12 +996,27 @@ internal sealed class SolidBuilder
                         loops.Add(loop);
                 }
             }
-            if (loops.Count == 0 && _chains.Exists(c => c.Left == f || c.Right == f))
-                continue; // nothing is left of it between its corners
+            if (loops.Count == 0 && (model.Model.Shape is not (FaceShape.Sphere or FaceShape.Torus) || _chains.Exists(c => c.Left == f || c.Right == f)))
+            {
+                // Nothing is left of it between its corners; or it is drawn folded, and only its triangles say what it is.
+                if (_areas[f] > 1e-3 * _cell * _cell)
+                    _wrong.Add(f);
+                continue;
+            }
             var tip = model.Model.Shape == FaceShape.Cone && round && loops.Count == 1
                 ? new SolidCorner(model.Model.Centre - model.Model.Axis * (model.Model.Radius / Math.Tan(model.Model.Slope))) : null;
             faces.Add((new(model.Model, model.Hollow, loops) { Tip = tip }, f));
         }
+        if (_wrong.Count > 0)
+            return null;
+        foreach (var (face, part) in faces)
+        {
+            _cancel.ThrowIfCancellationRequested();
+            if (SolidCheck.Crossings(face) is { Count: > 0 } crossings)
+                _narrow.Add((part, crossings));
+        }
+        if (_narrow.Count > 0)
+            return null;
         foreach (var (a, b, c, f) in free.Triangles)
         {
             if (free.Side(a, b) is not { } ab || free.Side(b, c) is not { } bc || free.Side(c, a) is not { } ca)
