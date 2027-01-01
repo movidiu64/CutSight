@@ -26,6 +26,9 @@ public sealed record ModelFit(PartPlace Place, bool IsOnlyOne)
     /// <summary>A surface this near is the same, mm.</summary>
     private const double Near = 0.05;
 
+    /// <summary>A model more than so many times as large as the stock is not looked for in it.</summary>
+    private const double MostOver = 5;
+
     /// <summary>What a place is worth less when the tool has cut into the model than when material is left.</summary>
     private const float Gouge = 2;
 
@@ -43,8 +46,10 @@ public sealed record ModelFit(PartPlace Place, bool IsOnlyOne)
         var size = cut.Stock.Size;
         double hair = cut.Cell + Near;
         var fitting = Enumerable.Range(0, ways.Length).Where(w => ways[w].Box.Size is var s && s.X <= size.X + hair && s.Y <= size.Y + hair).ToList();
+        if (fitting.Count == 0) // the stock is a guess round the cuts, or too small; a model of many times its size is in another unit
+            fitting = [.. Enumerable.Range(0, ways.Length).Where(w => ways[w].Box.Size is var s && s.X <= MostOver * size.X + hair && s.Y <= MostOver * size.Y + hair)];
         if (fitting.Count == 0)
-            fitting = [.. Enumerable.Range(0, ways.Length)]; // the stock is a guess round the cuts, or too small
+            return null;
 
         IReadOnlyList<Try> tries = [];
         int last = 0;
