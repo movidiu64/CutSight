@@ -192,6 +192,14 @@ public class MillProgramFlowTests
     }
 
     [Fact]
+    public void New_block_numbers_start_again_at_a_program_with_a_name()
+    {
+        string program = "<MAIN>\nG21 G90\nM98 <SUB>\nM30\n<SUB>\nG0 X5.\nM99";
+        var edit = Renumber.Run(program, new RenumberOptions(), new InterpreterOptions { Dialect = Dialect.Fanuc });
+        Assert.Equal("<MAIN>\nN10 G21 G90\nN20 M98 <SUB>\nN30 M30\n<SUB>\nN10 G0 X5.\nN20 M99", edit.Apply().ReplaceLineEndings("\n"));
+    }
+
+    [Fact]
     public void A_named_program_is_found_beside_the_program()
     {
         var options = new InterpreterOptions
