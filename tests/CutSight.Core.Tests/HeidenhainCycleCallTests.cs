@@ -1,3 +1,4 @@
+using CutSight.Core.Editing;
 using CutSight.Core.GCode;
 using CutSight.Core.Geometry;
 using CutSight.Core.Toolpaths;
@@ -121,5 +122,21 @@ public class HeidenhainCycleCallTests
         Assert.Equal(-7, shifted.Moves.Min(m => m.End.Z), 6);
         Assert.Equal(1, shifted.Moves[^1].End.X, 6);
         Assert.Contains(Contour("CYCL CALL POS X+5 Y+0 Z+0 FMAX").Diagnostics, d => d.Severity == DiagnosticSeverity.Warning && d.Message.Contains("not shifted"));
+    }
+
+    [Fact]
+    public void The_position_of_a_cycle_call_is_shifted_mirrored_and_turned_with_the_program()
+    {
+        string program = $"0 BEGIN PGM T MM\n1 TOOL CALL 1 Z S2000 F300\n2 L X+1 Y+2 Z+50 R0 FMAX M3\n3 {Drilling}\n4 CYCL CALL POS X+30 Y+25 Z-5 FMAX\n5 END PGM T MM\n";
+        string Done(ProgramEdit edit)
+        {
+            Assert.Null(edit.Refusal);
+            return edit.Apply();
+        }
+        string shifted = Done(OriginShift.Run(program, new Vec3(5, 0, 3)));
+        Assert.Contains("Q203=+13", shifted);
+        Assert.Contains("4 CYCL CALL POS X+35 Y+25 Z-5 FMAX\n", shifted);
+        Assert.Contains("4 CYCL CALL POS X-30 Y+25 Z-5 FMAX\n", Done(PathTransform.Mirror(program, true)));
+        Assert.Contains("4 CYCL CALL POS X-25 Y+30 Z-5 FMAX\n", Done(PathTransform.Rotate(program, 90)));
     }
 }

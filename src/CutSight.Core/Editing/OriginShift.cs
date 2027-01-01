@@ -25,7 +25,7 @@ public static class OriginShift
 
     // Klartext: IX, IY, IZ are distances; the words of a block that takes places.
     private static readonly Regex KlartextWord = new(@"(?<![A-Z])(?<letter>[XYZ])\s*" + Value, Options);
-    private static readonly Regex KlartextPlaces = new(@"^\s*/?\s*\d*\s*/?\s*(?:L|C|CC|CR|CT|APPR|DEP|BLK\s+FORM|PATTERN\s+DEF)(?![A-Z])", Options);
+    private static readonly Regex KlartextPlaces = new(@"^\s*/?\s*\d*\s*/?\s*(?:L|C|CC|CR|CT|APPR|DEP|BLK\s+FORM|PATTERN\s+DEF|CYCL\s+CALL\s+POS)(?![A-Z])", Options);
     private static readonly Regex KlartextCycle = new(@"^\s*\d*\s*(?:CYCL\s+DEF\s+(?<number>\d+)|PLANE(?<plane>))", Options);
 
     private static readonly Regex StockComment = new(@"(?<=CUTSIGHT[\s:]+(?:STOCK|CLAMP|CHUCK|ROTARY)\b)[^();]*", Options);
@@ -141,8 +141,8 @@ public static class OriginShift
                 {
                     if (VariableWord.Matches(code).FirstOrDefault(m => Along(shift, m.Groups["letter"].Value[0]) != 0) is { } variable)
                         return $"Line {i + 1}: {variable.Groups["letter"].Value} takes its value from a Q parameter, so the program cannot be shifted.";
-                    // The Z of a pattern is counted from the surface of its cycle (Q203), which is shifted already.
-                    bool pattern = code.Contains("PATTERN", StringComparison.OrdinalIgnoreCase);
+                    // The Z of a pattern and of CYCL CALL POS is counted from the surface of the cycle (Q203), which is shifted already.
+                    bool pattern = code.Contains("PATTERN", StringComparison.OrdinalIgnoreCase) || code.Contains("CYCL", StringComparison.OrdinalIgnoreCase);
                     after[i] = Replace(before[i], KlartextWord, code, m => m.Groups["letter"].Value.ToUpperInvariant()[0] is var axis && pattern && axis == 'Z' ? null : axis, i);
                 }
                 after[i] = Parameters(after[i], true, contourData, i);
