@@ -1761,8 +1761,8 @@ public sealed partial class Interpreter
         {
             if (hasAxes)
                 s.InfoOnce("hh-m140", line, "M140 in a block that also moves: the tool is drawn going back first, then to the point of the block (M140 is effective at the start of the block).");
-            if (back.Length is double length)
-                AddLinear(back.AtFeed ? MoveKind.Linear : MoveKind.Rapid, s.Position with { Z = s.Position.Z + length * (s.Inch ? 25.4 : 1) }, line, s);
+            if (back.Length is { } length)
+                AddLinear(back.AtFeed ? MoveKind.Linear : MoveKind.Rapid, s.Position with { Z = s.Position.Z + length.In(s.QValueOf) * (s.Inch ? 25.4 : 1) }, line, s);
             else
                 GoHomeZ(line, s);
         }

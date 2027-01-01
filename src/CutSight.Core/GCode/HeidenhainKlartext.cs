@@ -55,6 +55,11 @@ public static class HeidenhainKlartext
     private const string Value = @"[+-]?\s*(?:Q\s*\d+|\d+\.?\d*|\.\d+)";
 
     private static readonly Regex LookAhead = new(@"\G\s*LA\s*\+?(\d+)", Options);
+
+    /// <summary>The words that belong to an M function, not to the block: M103 F20, M118 X1 Y1 (the handwheel's range), M120 LA5, M124 T0.01, M128 F1000, M197 DL2.</summary>
+    private static readonly Regex OwnWords = new(
+        @"\G(?:(?<=M\s*118)(?:\s*[XYZABCUVW]\s*" + Value + @")+|(?<=M\s*1(?:03|28))\s*F\s*" + Value + @"|(?<=M\s*120)\s*LA\s*" + Value
+        + @"|(?<=M\s*124)\s*T\s*" + Value + @"|(?<=M\s*197)\s*DL\s*" + Value + ")", Options);
     private static readonly Regex Start = new(@"^\s*(?:\d+\s+)?BEGIN\s+PGM\b", Options);
     private static readonly Regex Number = new(@"^\s*(/?)\s*\d+(?=\s|$)\s*(/?)", Options);
     private static readonly Regex QLine = new(@"^\s*Q\s*\d+\s*=", Options);
@@ -77,7 +82,7 @@ public static class HeidenhainKlartext
     private static readonly Regex Function = new(@"^(\d+)\s*:\s*(.*)$", Options);
     private static readonly Regex Assign = new(@"^(Q\s*\d+)\s*=\s*(.*)$", Options);
     private static readonly Regex Jump = new(@"^IF\s*(\S+?)\s*(EQU|NEQ?|GT|LT)\s*(\S+)\s+GOTO\s+LBL\s*(.*)$", Options);
-    private static readonly Regex ToolNumber = new(@"^\s*(?:(\d+)(?![\d.])|""([^""]*)"")?\s*([XYZUVW])?(?![A-Z])", Options);
+    private static readonly Regex ToolNumber = new(@"^\s*(?:(\d+(?:\.\d+)?|QS?\s*\d+)(?![\d.])|""([^""]*)"")?(?:\s*([XYZUVW])(?![A-Z]))?", Options);
 
     /// <summary>A contour's source in DECLARE CONTOUR and CONTOUR DEF: a program's name or a label, and DEPTH.</summary>
     private const string ContourSource = @"\s*=?\s*(?:LBL\s*(?:(?<label>\d+)|""(?<name>[^""]*)"")|""(?<program>[^""]*)"")\s*(?:DEPTH\s*(?<depth>" + Value + "))?";
@@ -217,7 +222,7 @@ public static class HeidenhainKlartext
                     var values = PathValues(rest[tool.Length..]);
                     var block = new StringBuilder();
                     if (tool.Groups[1].Success)
-                        block.Append('T').Append(tool.Groups[1].Value);
+                        block.Append('T').Append(Tight(tool.Groups[1].Value));
                     else if (tool.Groups[2].Success)
                     {
                         // A tool called by its name: it gets a number here, and its name is read as its comment.
@@ -226,15 +231,15 @@ public static class HeidenhainKlartext
                     }
                     if (tool.Groups[3].Success && !tool.Groups[3].Value.Equals("Z", StringComparison.OrdinalIgnoreCase))
                         why = $"The tool axis {tool.Groups[3].Value.ToUpperInvariant()} is not simulated: the program is drawn with the tool along Z.";
+                    if (rest[tool.Length..].TrimStart() is { Length: > 0 } left && (char.IsAsciiDigit(left[0]) || left[0] is '.' or ',' or '"' or 'Q' or 'q'))
+                        why ??= $"\"{left}\" in this line is not read.";
                     foreach (var (name, value) in values)
                     {
-                        if (name is "S" or "F")
+                        if (name is "S" or "F" or "DL" or "DR" or "DR2")
                             block.Append(' ').Append(name).Append(value);
                         if (name == "F" && double.TryParse(value, NumberStyles.Float, c, out double f))
                             toolFeed = f;
                     }
-                    if (Regex.IsMatch(rest, @"\bDR2?\s*[+-]?\s*(?:\d*[1-9]|Q)", Options))
-                        why ??= "The tool oversize DR of TOOL CALL is not simulated: the tool is drawn with its own radius.";
                     iso = block.ToString();
                     break;
                 }
@@ -471,8 +476,7 @@ public static class HeidenhainKlartext
             bool rapid = false, moves = false;
             char turn = ' ';
             int i = 0;
-            bool skipRest = false;
-            while (i < text.Length && !skipRest)
+            while (i < text.Length)
             {
                 var m = PathWord.Match(text, i);
                 if (!m.Success)
@@ -494,12 +498,11 @@ public static class HeidenhainKlartext
                 else if (m.Groups["m"].Success)
                 {
                     int function = int.TryParse(m.Groups["m"].Value, out int f) ? f : -1;
-                    if (function is 118 or 120 or 124 or 128 or 103)
-                        skipRest = true; // their own words follow (M118 X+1 Y+1: the handwheel's range)
                     if (function != 140)
                         functions += $" M{function}";
                     if (function == 120 && LookAhead.Match(text, i) is { Success: true } ahead)
                         functions += $" LA{ahead.Groups[1].Value}";
+                    i += OwnWords.Match(text, i).Length;
                 }
                 else if (m.Groups["limit"].Success)
                     retract = Tight(m.Groups["mb"].Value).ToUpperInvariant();
