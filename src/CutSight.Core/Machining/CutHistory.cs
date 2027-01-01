@@ -12,7 +12,7 @@ namespace CutSight.Core.Machining;
 /// Where it is not sure it says that nothing stands: under a tool of a custom shape that leaves material over it, or one that leans. The grid
 /// has looked there already.
 /// </remarks>
-internal sealed class CutHistory(Toolpath toolpath, StockBox stock, int maxCellsPerSide)
+internal sealed partial class CutHistory(Toolpath toolpath, StockBox stock, int maxCellsPerSide)
 {
     /// <summary>Two cuts side by side leave nothing between them that is thinner than twice this, mm: programs are rounded, and arcs are cut in chords.</summary>
     private const double Hair = 0.005;
@@ -40,9 +40,10 @@ internal sealed class CutHistory(Toolpath toolpath, StockBox stock, int maxCells
     private int _last = -1; // the move that took the last point away: most often it took the next one too
     private Heightmap? _blank; // of a stock with a shape of its own
     private IReadOnlyList<(Affine3 To, CutHistory Cuts)>? _earlier; // of the programs before, one for each side that they have cut from
-    private readonly Dictionary<(int Tool, double Radius), ToolProfile> _wide = [];
+    private readonly Dictionary<(int Tool, double Radius, double Hair), ToolProfile> _wide = [];
     private readonly Dictionary<(int Tool, double Radius), (IReadOnlyList<(ToolProfile, double)> Shank, IReadOnlyList<(ToolProfile, double)> Holder)> _bodies = [];
     private readonly Dictionary<int, IReadOnlyList<Vec3>> _chords = [];
+    private (double R0, double R1, double Sweep, double Start)[]? _arcs;
 
     /// <summary>
     /// What the grid has found on a move, and what it could not see: a rapid that goes a little into a wall, a shank or a holder that does.
@@ -58,7 +59,7 @@ internal sealed class CutHistory(Toolpath toolpath, StockBox stock, int maxCells
         if (move.IsRapid && (deeper || found.Deepest < Tolerance) && !GoesBackUp(move, index))
         {
             var thin = new ToolProfile(tool.Diameter > 4 * Heightmap.RapidSideTolerance ? tool.Thinner(Heightmap.RapidSideTolerance) : tool);
-            found = found with { Deepest = Math.Max(found.Deepest, Meets(map, move, thin, 0, index, everywhere: found.Grazes)) };
+            found = found with { Deepest = Math.Max(found.Deepest, Meets(map, move, thin, 0, index, everywhere: found.Grazes, unseen: found.Deepest < Tolerance)) };
         }
         double lowest = move.Frame is null ? ArcMath.Bounds(move).Min.Z : double.NegativeInfinity;
         if (lowest + Math.Min(tool.EffectiveFluteLength, tool.EffectiveStickOut) >= stock.Max.Z)
@@ -76,7 +77,7 @@ internal sealed class CutHistory(Toolpath toolpath, StockBox stock, int maxCells
             foreach (var (cylinder, bottom) in parts)
             {
                 if (lowest + bottom < stock.Max.Z)
-                    deepest = Math.Max(deepest, Meets(map, move, cylinder, bottom, index, everywhere: false));
+                    deepest = Math.Max(deepest, Meets(map, move, cylinder, bottom, index, everywhere: false, unseen: true));
             }
             return deepest;
         }
@@ -101,27 +102,37 @@ internal sealed class CutHistory(Toolpath toolpath, StockBox stock, int maxCells
     }
 
     /// <summary>How deep a tool, or a part of it that starts at a height over its tip, goes into what the moves before have left; 0 when it is clear.</summary>
-    private double Meets(Heightmap map, Move move, in ToolProfile tool, double bottom, int before, bool everywhere)
+    /// <param name="unseen">The grid has found nothing in its way.</param>
+    private double Meets(Heightmap map, Move move, in ToolProfile tool, double bottom, int before, bool everywhere, bool unseen)
     {
         double deepest = 0;
+        bool leans = move.Frame is { } own && !FixtureCheck.IsUpright(own);
+        double lowest = ArcMath.Bounds(move).Min.Z + bottom;
         // The cutter of this very move clears the way for what is over it.
         _own = bottom > 0 ? before : -1;
-        var up = (move.Frame?.Z ?? new Vec3(0, 0, 1)) * bottom;
+        var up = (move.Frame?.Z ?? Upwards) * bottom;
         var from = move.Start;
         foreach (var to in Heightmap.Polyline(move, 1))
         {
-            deepest = Math.Max(deepest, move.Frame is { } frame && !FixtureCheck.IsUpright(frame)
-                ? Leaning(map, from + up, to + up, frame, tool, before, everywhere) : Upright(map, from + up, to + up, tool, before, everywhere));
+            deepest = Math.Max(deepest, leans ? Leaning(map, from + up, to + up, move.Frame!, tool, before, everywhere) : Upright(map, from + up, to + up, tool, before, everywhere));
+            // Something thin may stand under it, with no middle of a cell on it: then the grid has told nothing.
+            if (unseen)
+                deepest = Math.Max(deepest, Under(map, from + up, to + up, leans ? move.Frame : null, tool, before, lowest));
             from = to;
         }
         return deepest;
     }
 
+    private static readonly Vec3 Upwards = new(0, 0, 1);
+
+    /// <summary>Whether the way of an upright tool comes into the box of the stock.</summary>
+    private bool IsOver(Vec3 a, Vec3 b, double r) => Math.Min(a.Z, b.Z) < stock.Max.Z - Tolerance && Math.Max(a.X, b.X) + r > stock.Min.X && Math.Min(a.X, b.X) - r < stock.Max.X
+        && Math.Max(a.Y, b.Y) + r > stock.Min.Y && Math.Min(a.Y, b.Y) - r < stock.Max.Y;
+
     private double Upright(Heightmap map, Vec3 a, Vec3 b, in ToolProfile tool, int before, bool everywhere)
     {
         double r = tool.Radius;
-        if (Math.Min(a.Z, b.Z) >= stock.Max.Z - Tolerance || Math.Max(a.X, b.X) + r <= stock.Min.X || Math.Min(a.X, b.X) - r >= stock.Max.X
-            || Math.Max(a.Y, b.Y) + r <= stock.Min.Y || Math.Min(a.Y, b.Y) - r >= stock.Max.Y)
+        if (!IsOver(a, b, r))
             return 0;
         double deepest = 0, side = tool.HeightAt(r);
         double x = b.X - a.X, y = b.Y - a.Y, length = Math.Sqrt(x * x + y * y);
@@ -187,7 +198,10 @@ internal sealed class CutHistory(Toolpath toolpath, StockBox stock, int maxCells
         {
             surface = Math.Max(surface, stock.Min.Z);
             if (surface + Tolerance + deepest < stock.Max.Z && Stands(map, new Vec3(x, y, surface + Tolerance), before, everywhere))
-                deepest = Math.Max(deepest, Top(map, x, y, surface + Tolerance, before) - surface);
+            {
+                var p = new Vec3(x, y, surface + Tolerance);
+                deepest = Math.Max(deepest, IsNear(map, p) ? Top(map, x, y, p.Z, before) - surface : Tolerance + Reach(p, Upwards, deepest - Tolerance, before));
+            }
         }
     }
 
@@ -264,8 +278,11 @@ internal sealed class CutHistory(Toolpath toolpath, StockBox stock, int maxCells
     /// <summary>So many points round a tool that the circle is nowhere more than 0.002 mm from the straight line between two.</summary>
     private static int Round(double radius) => (int)Math.Clamp(Math.Ceiling(Math.PI / Math.Acos(Math.Clamp(1 - 0.002 / radius, -1, 0.9999999))), 12, 720);
 
-    /// <summary>Whether there is material at a point: some of the grid stands near it, it was in the blank, and no move before has been there.</summary>
-    private bool Stands(Heightmap map, Vec3 p, int before, bool everywhere) => InBlank(p) && (everywhere || IsNear(map, p)) && !IsGone(p, before);
+    /// <summary>
+    /// Whether there is material at a point: it was in the blank, and no move before has been there. Where none of the grid stands near it, it has to be
+    /// a little thicker, for the grid does not confirm it.
+    /// </summary>
+    private bool Stands(Heightmap map, Vec3 p, int before, bool everywhere) => InBlank(p) && !IsGone(p, before) && (everywhere || IsNear(map, p) || TakerOf(p, before) is null);
 
     private static double NearTop(Heightmap map, double x, double y)
     {
@@ -296,6 +313,23 @@ internal sealed class CutHistory(Toolpath toolpath, StockBox stock, int maxCells
     /// <summary>In the raw material, and more than a hair inside its faces.</summary>
     private bool InBlank(Vec3 p)
     {
+        if (!InRaw(p))
+            return false;
+        foreach (var (to, cuts) in Earlier)
+        {
+            if (cuts.IsGone(to.Apply(p)))
+                return false;
+        }
+        return true;
+    }
+
+    /// <summary>The programs before, where the part itself is known and not only a grid of it.</summary>
+    private IReadOnlyList<(Affine3 To, CutHistory Cuts)> Earlier =>
+        _earlier ??= stock is { Shape: StockShape.Part, Part: { Raw.Mesh: null } part } ? part.BySide(maxCellsPerSide) : [];
+
+    /// <summary>The same without what the programs before have cut, if that is known.</summary>
+    private bool InRaw(Vec3 p)
+    {
         if (p.X < stock.Min.X + Hair || p.X > stock.Max.X - Hair || p.Y < stock.Min.Y + Hair || p.Y > stock.Max.Y - Hair || p.Z < stock.Min.Z || p.Z > stock.Max.Z)
             return false;
         double outside = stock.Diameter / 2 - Hair, dy = p.Y - stock.CentreY;
@@ -308,14 +342,7 @@ internal sealed class CutHistory(Toolpath toolpath, StockBox stock, int maxCells
                 double dz = p.Z - stock.CentreZ, away2 = dy * dy + dz * dz, inside = stock.Bore > 0 ? stock.Bore / 2 + Hair : 0;
                 return away2 < outside * outside && away2 >= inside * inside;
             case StockShape.Part when stock.Part is { Raw.Mesh: null } part:
-                if (!part.Raw.Has(p, Hair))
-                    return false;
-                foreach (var (to, cuts) in _earlier ??= part.BySide(maxCellsPerSide))
-                {
-                    if (cuts.IsGone(to.Apply(p)))
-                        return false;
-                }
-                return true;
+                return part.Raw.Has(p, Hair);
             case StockShape.Mesh or StockShape.Part:
                 // Only its grid tells its shape: all the cells round the point have to be that high.
                 _blank ??= new Heightmap(stock, maxCellsPerSide);
@@ -369,13 +396,18 @@ internal sealed class CutHistory(Toolpath toolpath, StockBox stock, int maxCells
     /// <summary>Whether any of the moves has been at a point, or within a hair of it.</summary>
     internal bool IsGone(Vec3 p) => IsGone(p, int.MaxValue);
 
-    private bool IsGone(Vec3 p, int before)
+    private bool IsGone(Vec3 p, int before, double hair = Hair) => GoneBy(p, before, hair) >= 0;
+
+    /// <summary>The move that has been at a point; -1 when none has.</summary>
+    private int GoneBy(Vec3 p, int before, double hair)
     {
         if (_areas is null)
             Build();
-        if (_last >= 0 && _last < before && Takes(_last, p) || _own >= 0 && Takes(_own, p))
-            return true;
-        return Find(1, 0, _leaves);
+        if (_last >= 0 && _last < before && Takes(_last, p, hair))
+            return _last;
+        if (_own >= 0 && Takes(_own, p, hair))
+            return _own;
+        return Find(1, 0, _leaves) ? _last : -1;
 
         // The last ones first: what a tool goes back through, it has most often just cut.
         bool Find(int node, int first, int count)
@@ -386,7 +418,7 @@ internal sealed class CutHistory(Toolpath toolpath, StockBox stock, int maxCells
                 return Find(2 * node + 1, first + count / 2, count / 2) || Find(2 * node, first, count / 2);
             for (int i = Math.Min(Math.Min(before, toolpath.Moves.Count), (first + 1) * Leaf) - 1; i >= first * Leaf; i--)
             {
-                if (!Takes(i, p))
+                if (!Takes(i, p, hair))
                     continue;
                 _last = i;
                 return true;
@@ -414,7 +446,7 @@ internal sealed class CutHistory(Toolpath toolpath, StockBox stock, int maxCells
 
     private Area AreaOf(Move move)
     {
-        double r = Wide(move).Radius + 0.01;
+        double r = Wide(move, ThinHair).Radius + 0.01;
         var bounds = ArcMath.Bounds(move);
         var (min, max) = (bounds.Min, bounds.Max);
         if (move.Frame is { } frame && !FixtureCheck.IsUpright(frame))
@@ -432,23 +464,23 @@ internal sealed class CutHistory(Toolpath toolpath, StockBox stock, int maxCells
     private (int, double) KeyOf(Move move) => (move.Tool, toolpath.Tools.ContainsKey(move.Tool) ? 0 : move.CompensationRadius);
 
     /// <summary>The tool of a move, a hair wider.</summary>
-    private ToolProfile Wide(Move move)
+    private ToolProfile Wide(Move move, double hair)
     {
-        var key = KeyOf(move);
-        if (!_wide.TryGetValue(key, out var profile))
-            _wide[key] = profile = new ToolProfile(toolpath.ToolFor(move).Thinner(-Hair));
+        var (number, radius) = KeyOf(move);
+        if (!_wide.TryGetValue((number, radius, hair), out var profile))
+            _wide[(number, radius, hair)] = profile = new ToolProfile(toolpath.ToolFor(move).Thinner(-hair));
         return profile;
     }
 
     /// <summary>Whether the tool of a move goes over a point.</summary>
-    private bool Takes(int index, Vec3 p)
+    private bool Takes(int index, Vec3 p, double hair)
     {
         var move = toolpath.Moves[index];
         if (move.NotCutting)
             return false;
         if (move.Frame is not { } frame || FixtureCheck.IsUpright(frame))
-            return SurfaceOver(move, p.X, p.Y) <= p.Z;
-        var tool = Wide(move);
+            return Math.Min(move.Start.Z, move.End.Z) <= p.Z + 0.001 && SurfaceOver(move, p.X, p.Y, hair, p.Z) <= p.Z;
+        var tool = Wide(move, hair);
         var points = PointsOf(move);
         for (int k = 1; k < points.Count; k++)
         {
@@ -457,6 +489,15 @@ internal sealed class CutHistory(Toolpath toolpath, StockBox stock, int maxCells
                 return true;
         }
         return false;
+    }
+
+    private (double R0, double R1, double Sweep, double Start) ArcOf(Move move)
+    {
+        _arcs ??= new (double, double, double, double)[toolpath.Moves.Max(m => m.Index) + 1]; // not their count: those of one side of a part keep their numbers
+        ref var arc = ref _arcs[move.Index];
+        if (arc.R0 == 0 && ArcMath.Radii(move) is var (r0, r1))
+            arc = (r0, r1, ArcMath.Sweep(move), Math.Atan2(move.Start.Y - move.Center.Y, move.Start.X - move.Center.X));
+        return arc;
     }
 
     private IReadOnlyList<Vec3> PointsOf(Move move)
@@ -469,27 +510,40 @@ internal sealed class CutHistory(Toolpath toolpath, StockBox stock, int maxCells
     }
 
     /// <summary>The lowest that an upright tool comes over a point on a move; infinite where it does not reach.</summary>
-    private double SurfaceOver(Move move, double x, double y)
+    /// <param name="enough">As low as this will do: it need not be the lowest then.</param>
+    private double SurfaceOver(Move move, double x, double y, double hair = Hair, double enough = double.NegativeInfinity)
     {
-        var tool = Wide(move);
+        var tool = Wide(move, hair);
         if (!move.IsArc)
             return Over(move.Start, move.End, tool, x, y);
-        if (move.IsLevel && Math.Abs(move.End.Z - move.Start.Z) < 1e-9 && ArcMath.Radii(move) is var (r0, r1) && Math.Abs(r0 - r1) < 0.002)
+        if (move.IsLevel)
         {
+            var (r0, r1, sweep, start) = ArcOf(move);
             double px = x - move.Center.X, py = y - move.Center.Y, out_ = Math.Sqrt(px * px + py * py);
-            if (Math.Abs(out_ - r0) > tool.Radius)
+            // Farther from the circle than the tool is wide.
+            if (out_ > Math.Max(r0, r1) + tool.Radius || out_ < Math.Min(r0, r1) - tool.Radius - 0.005)
                 return double.PositiveInfinity;
-            double sweep = ArcMath.Sweep(move), turned = Math.Atan2(py, px) - Math.Atan2(move.Start.Y - move.Center.Y, move.Start.X - move.Center.X);
-            turned = (sweep < 0 ? -turned : turned) % (2 * Math.PI);
-            if (turned < 0)
-                turned += 2 * Math.PI;
-            double away = turned <= Math.Abs(sweep) ? Math.Abs(out_ - r0) : Math.Min(Distance(move.Start), Distance(move.End));
-            return away <= tool.Radius ? move.Start.Z + tool.HeightAt(away) : double.PositiveInfinity;
+            if (Math.Abs(move.End.Z - move.Start.Z) < 1e-9 && Math.Abs(r0 - r1) < 0.002)
+            {
+                if (Math.Abs(out_ - r0) > tool.Radius)
+                    return double.PositiveInfinity;
+                double turned = Math.Atan2(py, px) - start;
+                turned = (sweep < 0 ? -turned : turned) % (2 * Math.PI);
+                if (turned < 0)
+                    turned += 2 * Math.PI;
+                double away = turned <= Math.Abs(sweep) ? Math.Abs(out_ - r0) : Math.Min(Distance(move.Start), Distance(move.End));
+                return away <= tool.Radius ? move.Start.Z + tool.HeightAt(away) : double.PositiveInfinity;
+            }
         }
         double lowest = double.PositiveInfinity;
         var points = PointsOf(move);
-        for (int k = 1; k < points.Count; k++)
-            lowest = Math.Min(lowest, Over(points[k - 1], points[k], tool, x, y));
+        // From its lower end on.
+        bool down = move.End.Z < move.Start.Z;
+        for (int k = 1; k < points.Count && lowest > enough; k++)
+        {
+            int at = down ? points.Count - k : k;
+            lowest = Math.Min(lowest, Over(points[at - 1], points[at], tool, x, y));
+        }
         return lowest;
 
         double Distance(Vec3 p) => Math.Sqrt((x - p.X) * (x - p.X) + (y - p.Y) * (y - p.Y));

@@ -33,7 +33,8 @@ The test also asks that the list of checks has a warning or an error exactly whe
 A new program has invented geometry, short, with round numbers. Work out by hand what each mistake runs into before you run the
 test: what CutSight says is no proof here. Put in the safe twin that is only just clear, too.
 
-Not told, because no cell of the stock has it: a wall or a sliver thinner than a cell (an eighth of the thinnest tool, or more on a large part).
+Not told: a wall or a sliver of 0.04 mm or less, which may only be what the program was rounded by, and a pin that is smaller than a cell of the
+stock in every direction (an eighth of the thinnest tool, or more on a large part), unless it is in the middle of a circle.
 
     dotnet test tests/CutSight.Core.Tests --filter CrashTests
 

@@ -1,3 +1,4 @@
+using System.Security.Cryptography;
 using CutSight.Core.Editing;
 using CutSight.Core.GCode;
 using CutSight.Core.Languages;
@@ -25,36 +26,75 @@ public sealed class EarlierPrograms(Func<string, CancellationToken, ProgramReadi
     /// <summary>Longer files are not programs that anyone has cut a part with.</summary>
     private const long Longest = 64L << 20;
 
-    private sealed record Kept(EarlierProgram Program, IReadOnlyList<(Func<object?> Now, object? Then)> From);
+    /// <summary>
+    /// For whom a program is looked for. What is kept asks anew with the one who asks now, never with the one it was read for: that one may be
+    /// cancelled by then, or have come from another program.
+    /// </summary>
+    /// <param name="After">The programs that need this one, from the last.</param>
+    /// <param name="Glance">The date and the length of a file tell whether it is another one; otherwise what is in it does.</param>
+    private sealed record Asking(CancellationToken Cancel, IReadOnlyList<string> After, bool Glance)
+    {
+        public Asking Behind(string file) => this with { After = [.. After, file] };
+    }
+
+    private sealed record Kept(EarlierProgram Program, IReadOnlyList<(Func<Asking, object?> Now, object? Then)> From, string Stamp, string Content);
 
     private readonly Dictionary<string, Kept> _kept = new(StringComparer.OrdinalIgnoreCase);
 
     /// <summary>For <see cref="InterpreterOptions.PartSource"/> of the program in this file; null when it has no folder.</summary>
-    public Func<string, EarlierProgram?>? For(string? program, CancellationToken cancel) =>
-        ProgramFolder.Exists(program) ? name => Find(program!, name, [Path.GetFullPath(program!)], cancel) : null;
+    /// <param name="glance">
+    /// Only to see now and then whether something was saved: the files are not read for it. A file that was put in the place of another one with
+    /// the same date and length is found the next time without it.
+    /// </param>
+    public Func<string, EarlierProgram?>? For(string? program, CancellationToken cancel, bool glance = false) =>
+        ProgramFolder.Exists(program) ? name => Find(program!, name, new(cancel, [Path.GetFullPath(program!)], glance)) : null;
 
-    /// <param name="after">The programs that need this one, from the last.</param>
-    private EarlierProgram? Find(string program, string name, IReadOnlyList<string> after, CancellationToken cancel)
+    private EarlierProgram? Find(string program, string name, Asking asking)
     {
-        cancel.ThrowIfCancellationRequested();
+        asking.Cancel.ThrowIfCancellationRequested();
         if (ProgramFolder.Named(program, name) is not { } file)
             return null;
         file = Path.GetFullPath(file);
         string shown = Path.GetFileName(file);
-        if (after.Contains(file, StringComparer.OrdinalIgnoreCase))
-            return new(shown, $"the programs name each other in a circle: {string.Join(" → ", after.Append(file).Select(Path.GetFileName))}");
+        if (asking.After.Contains(file, StringComparer.OrdinalIgnoreCase))
+            return new(shown, $"the programs name each other in a circle: {string.Join(" → ", asking.After.Append(file).Select(Path.GetFileName))}");
         Kept? kept;
         lock (_kept)
             kept = _kept.GetValueOrDefault(file);
-        if (kept is not null && kept.From.All(f => Equals(f.Now(), f.Then)))
-            return kept.Program;
-
+        var behind = asking.Behind(file);
         // What it is read from is written down before it is read: a change meanwhile is seen the next time.
-        var from = new List<(Func<object?>, object?)> { Now(() => ProgramFolder.Stamp(file)), Now(() => stamp?.Invoke(file)) };
+        string date = ProgramFolder.Stamp(file), content;
+        var from = new List<(Func<Asking, object?>, object?)>();
         EarlierProgram read;
         try
         {
-            read = new FileInfo(file).Length > Longest ? new(shown, $"{shown} is too large") : Read(ProgramFile.Read(File.ReadAllBytes(file)).Text);
+            byte[]? bytes = null;
+            bool tooLarge = new FileInfo(file).Length > Longest;
+            if (kept is not null && asking.Glance && kept.Stamp == date)
+            {
+                content = kept.Content;
+            }
+            else
+            {
+                bytes = tooLarge ? null : File.ReadAllBytes(file);
+                content = bytes is null ? date : ContentOf(bytes);
+            }
+            if (kept is not null && kept.Content == content && kept.From.All(f => Equals(f.Now(behind), f.Then)))
+            {
+                if (kept.Stamp != date)
+                {
+                    lock (_kept)
+                        _kept[file] = kept with { Stamp = date };
+                }
+                return kept.Program;
+            }
+            Seen(_ => stamp?.Invoke(file));
+            if (bytes is null && !tooLarge)
+            {
+                bytes = File.ReadAllBytes(file);
+                content = ContentOf(bytes);
+            }
+            read = bytes is null ? new(shown, $"{shown} is too large") : Read(ProgramFile.Read(bytes).Text);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
@@ -67,32 +107,32 @@ public sealed class EarlierPrograms(Func<string, CancellationToken, ProgramReadi
         {
             if (_kept.Count > 30)
                 _kept.Clear();
-            _kept[file] = new(read, from);
+            _kept[file] = new(read, from, date, content);
         }
         return read;
 
-        static (Func<object?>, object?) Now(Func<object?> look) => (look, look());
+        static string ContentOf(byte[] bytes) => Convert.ToHexString(SHA256.HashData(bytes));
 
         EarlierProgram Read(string text)
         {
-            var how = reading(file, cancel);
+            var how = reading(file, asking.Cancel);
             var given = how.Options;
             var path = Interpreter.Run(text, given with
             {
-                CancellationToken = cancel,
-                SubprogramSource = given.SubprogramSource is { } numbered ? n => Seen(() => numbered(n)) : null,
-                NamedSubprogramSource = given.NamedSubprogramSource is { } named ? n => Seen(() => named(n)) : null,
-                TemplateSource = given.TemplateSource is { } templates ? n => Seen(() => templates(n)) : null,
-                PartSource = n => Seen(() => Find(file, n, [.. after, file], cancel)),
+                CancellationToken = asking.Cancel,
+                SubprogramSource = given.SubprogramSource is { } numbered ? n => Seen(_ => numbered(n)) : null,
+                NamedSubprogramSource = given.NamedSubprogramSource is { } named ? n => Seen(_ => named(n)) : null,
+                TemplateSource = given.TemplateSource is { } templates ? n => Seen(_ => templates(n)) : null,
+                PartSource = n => Seen(now => Find(file, n, now)),
             });
             var (stock, estimated) = how.Stock(path);
             return new(shown, path, stock, estimated);
         }
 
-        T? Seen<T>(Func<T?> look)
+        T? Seen<T>(Func<Asking, T?> look)
         {
-            var found = look();
-            from.Add((() => look(), found));
+            var found = look(behind);
+            from.Add((now => look(now), found));
             return found;
         }
     }

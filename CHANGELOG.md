@@ -20,6 +20,9 @@ a new major version may need changes on your side, minor versions add features, 
   - A surface that is not quite the shape it is measured as, such as an arc that CAM wrote in short lines, says how far off it is.
 
 ### Fixed
+- **A rapid through a thin web is told wherever the web stands.** What two slots leave between them, or circles in the middle of a hole, could be thinner than a cell of the stock: then a tool that came down on it at rapid gave no message, or gave one only when everything was shifted a little. It is now looked for between the cuts themselves, from 0.04 mm on, and for the shank and the holder too.
+- **In a part with three clampings or more, a change while the programs before were being read** could leave the later readings cut off.
+- **A program before that is replaced by another file with the same date and length** is read again as soon as this one is. Until now the old part stayed.
 - **Measuring in a later clamping knows what the clampings before have cut.** It took their walls and pockets as steps of the grid, or missed them.
 - With **Section** open, a click while measuring takes the surface and no longer moves the section.
 

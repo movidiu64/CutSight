@@ -135,7 +135,7 @@ public partial class ViewerControl
     /// <summary>The programs before this one are looked at now and then: saved in Notepad++ or by CAM, they leave another part.</summary>
     private async void LookForChangeBefore()
     {
-        if (_partIsLookedAt || _parseCancel is not null || _toolpath.Settings is not { StockFrom: { } place } settings || _earlier.For(_path, CancellationToken.None) is not { } source)
+        if (_partIsLookedAt || _parseCancel is not null || _toolpath.Settings is not { StockFrom: { } place } settings || _earlier.For(_path, CancellationToken.None, glance: true) is not { } source)
             return;
         _partIsLookedAt = true;
         try

@@ -100,6 +100,73 @@ public sealed class PartProgramsTests : IDisposable
         Assert.Equal(3, _read);
     }
 
+    /// <summary>Every key that is pressed cancels the reading before it. What that one kept is good for the next all the same.</summary>
+    [Fact]
+    public void A_reading_that_was_cancelled_does_not_stop_the_next()
+    {
+        Put("OP1.nc", First);
+        Put("OP2.nc", After("OP1 UP BACK ZERO LEFT FRONT"));
+        Put("OP3.nc", After("OP2 ZERO LEFT FRONT"));
+        string fourth = Put("OP4.nc", After("OP3 ZERO LEFT FRONT"));
+        var programs = Programs();
+        using (var cancel = new CancellationTokenSource())
+        {
+            Assert.NotNull(programs.For(fourth, cancel.Token)!("OP3"));
+            cancel.Cancel();
+            Assert.Throws<OperationCanceledException>(() => programs.For(fourth, cancel.Token)!("OP3"));
+        }
+        Assert.DoesNotContain(Run(programs, fourth).Diagnostics, d => d.Severity == DiagnosticSeverity.Error);
+        Assert.Equal(3, _read);
+    }
+
+    /// <summary>Copied over the old one by a program that keeps the date, and by chance as long.</summary>
+    [Fact]
+    public void Another_file_with_the_same_date_and_length_is_seen()
+    {
+        string first = Put("OP1.nc", First);
+        Put("OP2.nc", After("OP1 UP BACK ZERO LEFT FRONT"));
+        string third = Put("OP3.nc", After("OP2 ZERO LEFT FRONT"));
+        var programs = Programs();
+        var stock = Run(programs, third).Settings!.Stock;
+        var date = File.GetLastWriteTimeUtc(first);
+        File.WriteAllText(first, First.Replace("Z-10", "Z-12"));
+        File.SetLastWriteTimeUtc(first, date);
+        // Looked at in passing it is still the same.
+        Assert.Equal(stock, Interpreter.Run(File.ReadAllText(third), new InterpreterOptions { PartSource = programs.For(third, default, glance: true) }).Settings!.Stock);
+        var now = Run(programs, third).Settings!.Stock;
+        Assert.NotEqual(stock, now);
+        Assert.Equal(Run(Programs(), third).Settings!.Stock, now);
+    }
+
+    [Fact]
+    public void One_that_is_only_saved_again_is_not_read_again()
+    {
+        string first = Put("OP1.nc", First);
+        string second = Put("OP2.nc", After("OP1 UP BACK ZERO LEFT FRONT"));
+        var programs = Programs();
+        var stock = Run(programs, second).Settings!.Stock;
+        File.SetLastWriteTimeUtc(first, File.GetLastWriteTimeUtc(first).AddMinutes(1));
+        Assert.Same(stock, Run(programs, second).Settings!.Stock);
+        Assert.Equal(1, _read);
+    }
+
+    /// <summary>What was read for one program counts for another: whether they go in a circle depends on who asks.</summary>
+    [Fact]
+    public void A_circle_is_seen_from_each_program_by_itself()
+    {
+        string first = Put("OP1.nc", First);
+        string second = Put("OP2.nc", After("OP1 UP BACK ZERO LEFT FRONT"));
+        string third = Put("OP3.nc", After("OP2 ZERO LEFT FRONT"));
+        var programs = Programs();
+        Run(programs, third);
+        Put("OP1.nc", After("OP3 ZERO LEFT FRONT"));
+        foreach (string file in new[] { first, second, third })
+        {
+            var error = Assert.Single(Run(programs, file).Diagnostics, d => d.Severity == DiagnosticSeverity.Error);
+            Assert.Contains($"{Path.GetFileName(file)} → ", error.Message);
+        }
+    }
+
     [Fact]
     public void One_that_comes_or_goes_is_seen()
     {
