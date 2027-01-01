@@ -184,8 +184,9 @@ public sealed partial class ProgramEdit
         if (Optional(before, path.Dialect, klartext) is not { } optional)
             return null;
         var (a, b) = (Read(WithSwitchOn(before, optional, path.Dialect, klartext), options), Read(WithSwitchOn(after, optional, path.Dialect, klartext), optionsAfter));
-        return a.ProgrammedMoves.Count + b.ProgrammedMoves.Count > 0 && check(a, b) is { } wrong
-            ? $"With the skip switch on, when the blocks with \"/\" are left out: {wrong}" : null;
+        if (a.ProgrammedMoves.Count + b.ProgrammedMoves.Count == 0 || check(a, b) is not { } wrong)
+            return null;
+        return $"With the skip switch on, when the blocks with / are left out: {wrong}";
     }
 
     /// <summary>The lines between G10 L50 / L52 and G11: there N is the number of a parameter and R its value (Fanuc B-64604EN/01, 18.2).</summary>

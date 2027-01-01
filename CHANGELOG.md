@@ -42,6 +42,98 @@ a new major version may need changes on your side, minor versions add features, 
 - **LinuxCNC**: `M7`, `M8` and `M9` are no errors any more.
 - **Sodick**: `FLAG7D` counts from its line on, so one after `M02` no longer changes the offsets of what was cut before. When `TP` / `TN` change for a later contour, the angle of the wire and the travel of U / V are checked with the heights of each contour; the part is still drawn between the first ones, and a warning says so. `R` without `G41` or `G42` gets a warning: the control needs one of them.
 - **Fanuc wire**: a `G10` line with cutting conditions in X and Y no longer draws a cut.
+- **Fanuc and Haas mills, with a rotary axis: `G10 L2` with A, B or C in the middle of a program turns the table** for what follows, as does a new external offset (P0). Until now the next side was cut on top of the one before, without a word.
+- **A bolt circle with `G16` and repeats** (`G91 Y30. K3`) has its holes round the circle. They were all drilled at one place.
+- **P beside `G54` is the pause of the cycle or the number of the subprogram** that stands in the same block (`G54 G82 … P500`, `G54 M98 P1000`). It was read as G54.1 P, with a wrong warning, or with the hole at another work offset. On Haas a P with G54 alone has no meaning, and that is said.
+- **`M99 P…` in the main program goes on at its block**, for example `/M99 P100` in front of an operation. The simulation ended there. When it would go round without an end, the program is simulated once.
+- **Words beside the number of a subprogram are run** (`O2000 G91`). They were skipped, so the subprogram went to other places.
+- **The variable `#4005`** gives G93, G94 or G95, whichever is in force, and no longer always 94; `#4109` is right with G93 in inch programs.
+- **Optional block skip: `/1` to `/9`, several of them, and a slash after `N` or in the middle of a block** are read. They were errors on good programs. New block numbers keep them in place.
+- **A drilling cycle with `G41` / `G42` still on** has its holes where they are programmed, as the control does, with a note. They were drawn beside by the radius.
+- **`G68.2` and `G268` with numbers without a point** are read in increments when "Fanuc increments" is the control: X50000 is 50 mm.
+- **Fanuc: `G92` ends the `G52` of the axes that it names**, so a later `G52 X0` no longer shifts the program.
+- **`POPEN`, `PCLOS`, `BPRNT[…]` and `DPRNT[…]`** are no errors any more.
+- **Fanuc programs with names**: `<PART1>`, `M98 <SUB1>` and `G65 <SUB1>`, in the same file or as SUB1.nc beside it.
+- **`G93` without F in a cutting block** is an error: every block needs its own there.
+- **The pause P of `G76`, `G82`, `G88` and `G89`** is in the time of the program.
+- **I, J and K in the block of `G40`** no longer ask whether a G02 is missing. They are the direction in which the tool leaves the contour, and a warning says that it is not simulated. A new plane in that block no longer makes the path jump.
+- **`G28` and `G53` in Z under a mirror or a scale in Z** go up. The rapid was drawn down through the part.
+- **Forms of `G10` that are not read** (without L or P) get a warning.
+- **`DO1` … `END1` without `WHILE`** goes round until a GOTO leaves it.
+- **M in the arguments of `G65`** is a number for the macro: no more note about an unknown code.
+- **A turn of the table with the tip on its axis** is in the time of the program.
+- **A neck thinner than the cutter that goes through solid material is told also on arcs, on ramps and in paths of short lines**, as CAM writes them. It was told only on a long straight line.
+- **A thin pin or web is told also when the rapid comes out under the part**, as in a hole or slot that goes through. It was told only when the rapid stopped inside.
+- **Good programs get fewer false collisions**: a rapid over a hollow that an arc in `G18` or `G19` has cut; a slanting rapid of a custom tool (`FORM`); a tool with a neck that plunges; on a tilted plane, a holder that is narrower above its nut, or a collar on the neck of a custom tool, which counted as wide as its widest place all the way up.
+- The wall over a T-slot has the colour of the same operation however the program is played up to it.
+- **Heidenhain: a cycle value written as a Q parameter counts** (`Q374=+Q5`, `Q379=+Q20` on a line of its own). In many cycles it was left out without a message, so a slot turned by `Q374=+Q5` lay along X.
+- **Heidenhain `CYCL CALL POS`** (in ISO `G79:G00 X… Y… Z…`) goes as on the control: first in the plane and then down, or first up when the tool is below the surface. Its Z shifts the cycle for that call. The tool went straight down to that Z on a slant, which gave collisions on good programs, and the hole ended at the wrong depth.
+- **Shifting, mirroring and turning a Klartext program** changes the X and Y of `CYCL CALL POS` too. They stayed as they were.
+- **Heidenhain Klartext: what stands after `M103`, `M118`, `M120`, `M124` or `M128` in a block is read.** `L X+20 R0 FMAX M103 F20 M99` drilled no hole, and after `M128 M3` a warning said that the spindle stands still.
+- **Heidenhain tool calls with `DL`, `DR` or `DR2`** get a message whenever one of them is not 0, `DR+0.5` too, and none for `DR2+0`. In ISO programs they gave errors, and `DL+1` called label 1.
+- **Heidenhain tool calls `TOOL CALL 12.1` and `TOOL CALL Q5`** change the tool: 12.1 is read as tool 12, with a warning, and Q5 by its value. They were passed over without a message. A name in a string parameter (`QS5`) gets a warning.
+- **Heidenhain `M89` ends with the next cycle definition**, not only with `M99`, and a datum shift (`CYCL DEF 7`) no longer makes a hole while it is on.
+- Heidenhain: a string parameter (`QS1 = "MILL"`) no longer changes `Q1`; labels and tools with names are no longer mixed up with labels and tools that have high numbers; `M140 MB+Q5` is read; the arc of `DEP LCT` has the feed and the line of its own block; comments before `BEGIN PGM` are passed over.
+- Heidenhain: subprograms may be nested 19 deep, and programs that call each other 19 more, as on the TNC 640. From the 16th on they were an error that named an alarm of Fanuc.
+- **Heidenhain programs in inches: `F` is in tenths of an inch per minute**, as on the control, and the feeds of the cycles too. The feeds were ten times too high and the times too short.
+- **Lathes: a subprogram called between `P` and `Q` of `G70`–`G73`** was skipped without a word, and its part of the figure was missing. On a Haas it now runs as a part of the figure. On a Fanuc, which allows no call there, it is an error and the cycle is left out.
+- **Lathes: the tip direction that no comment gives** is worked out from the cuts and from the figures of `G71`–`G73`, and no longer from the way in with `G41` / `G42`. A tool could be drawn turned over, with a wrong path and rapids "in the stock".
+- **Lathes: the way out of a thread is clear wherever the thread ends.** A thread without run-out that ends after a part of a turn (`G32`, `G76` with a run-out of 0, `G92` after `M24` on a Haas) was told as a rapid into the stock.
+- **Lathes: a threading insert is as wide as the usual ones**, and no longer 3.5 mm to each side: it is clear of a shoulder behind a normal thread undercut, and leaves its corner standing. Its size can be given (`T3 THREAD 16ER 60DEG`); without it that for the lead is assumed, and a contact that comes only from this is a warning.
+- **Lathes: the bar of a threading or grooving tool for inside** stands beside the insert, as far off as `WF` says, and not ahead of it. A bar of 16 mm was told to hit the wall of a bore of 23 mm.
+- **Lathes: a part that was cut off is gone for the next tool** where no second spindle takes it. The next part from the same bar, or a bar stop, seemed to run into it. A message says where it was cut off.
+- **Lathes: home is outside the part also when `X` is written with variables** or in another file. `G28 U0` could go back into the bar.
+- **Haas lathes: `G10 L10`, `L1` and `L11`** set the nose radius and the tip direction. They were left out without a word.
+- **Haas lathes: `D` of `G74` and `G75`** is the relief at the bottom of the groove, as on the control. It was left out without a word.
+- **Lathes: a boring tool given with `TIP2`** (or `TIP1`, `TIP6`, also from `G10 … Q2`) is held by a bar, and not by a shank across the part.
+- **Lathes: `G98` or `G99` inside a figure** no longer changes the feed of the roughing, which could take hours.
+- **Lathes: the cone `R` of `G90`, `G92` and `G94`** ends with their other values, after a code such as `G50 S` or `G28`.
+- **Lathes: `G96` is told to have no limit only when it cuts without one.** `G50 S` may stand in a later block.
+- **Lathes: an insert that is too large for its hole** is told, where its code says how large it is.
+- **Wire: a taper that does not fit into a corner of the other face is an error.** A small inside radius, or a step shorter than the lean, closes up there, and the wire cuts into the part: until now this was drawn without a word. For Sodick, Fanuc and Charmilles.
+- **Wire: a side with taper angle 0 between leaning sides stays upright.** It was drawn leaning by the angle of the next side, in the view, in the stock and in the DXF of the other face. Where the angle changes at a corner, the two sides now meet there on both faces, also round the outside corners of a punch.
+- **Wire: the first contour of a program whose wire is threaded by hand is cut too.** With a contour before the first `T91`, `M60` or `M06`, the wire was taken as not threaded: no kerf, no pass, no check of the clamps. Now it cuts, with a warning.
+- **Charmilles `U` / `V` and Fanuc wire `G10 … R` follow the `G90` / `G91` and the units of their own block.** They were read in those of the block before, so the other face or the offset came out wrong.
+- **Sodick `M06` (a move without power) is checked against the clamps and the stock** while the wire is threaded, as a rapid is.
+- **Wire: a taper angle in the same cut as `U` / `V`, or as a shape of its own for the other face, gets a warning.** The angle was left out without a word. On Fanuc wire, `U0 V0` in a block with a taper angle brings the wire upright first.
+- **Sodick: a taper with a mirror or an axis exchange on** (`G05`, `G06`, `G08`) gets a warning: the manual says the machine may not turn the taper over by itself, so check it on a dry run.
+- **Sodick**: `M98`, `M99` and `M199` no longer get the note that they are not known, and have their tips. `FLAG7D` also adds to a register that `G83` has set.
+- **Analyze no longer says that a wire contour crosses itself when it is cut a little past its start**, nor that a block that only leans the wire is a very short cutting move.
+- **LinuxCNC: errors in more places where the control stops**: `G28`, `G30`, `G53`, `G54` – `G59.3` and `G38` with cutter compensation on, a cutting line without `F` in `G93`, drilling cycles in `G93`, `G86` with the spindle stopped, a negative `P` or `H`, and a move after `G40` that is shorter than the cutter diameter. Its messages no longer name alarms of Fanuc, and a `G40` in the block of a drilling cycle is no error.
+- **Edits look at blocks with `/` both ways.** From places to distances (G90 / G91) and back, rotate, mirror, scale, shift, arcs and units are now checked with the skip switch off and on. Until now the program could end somewhere else when the machine left those blocks out. Where a line cannot be right for both, it stays as it is or the edit says why it does nothing.
+- **Feeds and speeds by percent leave a thread in a subprogram its pitch.** The speed of the tool was raised and the feed of the tap in the subprogram, or in a program in another file, was not.
+- **Feeds by percent for one tool name what goes along and what stays**: a tool without an `F` or `S` of its own, which goes on with that of the tool before; the feeds in a subprogram. When that would change the pitch of a thread, nothing is changed.
+- **Shift, mirror, rotate and scale say when a called program is not found.** It stayed at its old place without a word. When places are handed to it (`G65 P9010 X50. Y30.`), nothing is changed.
+- **A shift takes a round stock along that is written without its centre or its Z** (`STOCK D60 L40`), and the axes of a 5-axis machine (`AXES`). What stays when the program is mirrored, rotated or scaled (a round stock, `BLK FORM CYLINDER`, `ROTARY`, `AXES`) is named.
+- **Stock, clamps and tools written with a decimal comma or with `=`** (`X0,5`, `X=100`) are changed right by the edits. They came out as `X0.5,5`.
+- **New block numbers leave the parameters of `G10 L50` / `G10 L52` alone.** `N1820` between them and `G11` is the number of a parameter, and it was written anew like a block number: the program would have written to other parameters. Such a program is not changed into other units.
+- **New block numbers keep the jump of `M96 P` on Haas**, and a block that is a target of it keeps its number.
+- **Millimetres to inches and back**: `G64 P Q` of LinuxCNC, `E` of Haas `G187`, and `AXES` and `G154` in `CUTSIGHT` comments are changed too; `J` of Haas `G84` and `G74` (how much faster the tap comes out) and `R` of `G05.1` stay, for they are no lengths. An ordinary drilling with pecks is no longer refused.
+- **Haas lathes: `N5 G107`**, the end of a cylinder with a block number, is no error any more.
+- **Lines taken into a comment all come back**: also `N10 #101=5.`, `END1`, `STOP`, `Q5 = Q1 + 2`, `POPEN`. They stayed comments among the others, and the program ran without them. A note such as `(END OF THE ROUGHING)` stays a note.
+- **A file that begins with the mark of UTF-8 or UTF-16 and is not in it all through** keeps its bytes when it is saved. Letters with accents were lost.
+- **Closing the viewer while Notepad++ does not answer** no longer leaves it running without a window.
+- A work offset with an endless number (`G54.1 P99999999999`) in a `CUTSIGHT` comment no longer stops the settings from being written.
+- An update that was cut off half way is completed at the next start; the file that was missing was deleted.
+- A file with a very long line of blanks no longer holds up Notepad++ when it is opened.
+- Romanian: "saniile", "saniilor" are now "săniile", "săniilor".
+- **What you type while an update is downloaded is no longer lost.** CutSight asks again about changes that are not saved before it restarts. With **Cancel** it goes on, and the new version starts the next time, or with **Restart now** in the settings.
+- **Letters typed while the simulation plays stay where you type them.** The caret went along with the tool, so they were put into the lines that the tool was on, and lines that were chosen were lost. Now the caret goes along only until you click or type in the text; then the line of the tool is marked in blue instead, until the next start or step. In Notepad++ the caret stays too, once you put it somewhere else.
+- **A save that fails half-way leaves the old file whole.** On a full disk, the program in the file was cut off in the middle.
+- **Step forward goes through every move.** At a move shorter than a thousandth of a second, as in a fine profile or at the end of a thread, it stopped for ever.
+- **The control, stock, fixture and tools that you choose for a program stay with it when you save it** for the first time or under another name. Until then the program could be read in another way after the save, as with X1000 in increments. Those of a new program that was closed without saving no longer come back with the next "new 1".
+- **Replace all in the chosen lines** replaces in those lines also after something was written above them. It took the lines that had come to their place.
+- **A subprogram that is written anew, or comes later,** is read when you come back to the window.
+- A program that was still being written when you came back to the window is read the next time. It was left out for good.
+- **Subprograms in files with an old encoding** keep the accents and signs of their comments: `(FREZA Ø16)` gave no tool size there. The same for the other program in **Compare**: two equal files with such a comment could differ.
+- One value in the settings that this version does not know, as after going back to an older version, no longer drops all the others at every start.
+- An empty entry in the file of the tool table no longer keeps CutSight from starting.
+- Closing the window twice no longer asks twice about changes that are not saved.
+- On Linux, `part.nc` and `PART.nc` are two programs: the second one took over the time and the hidden operations of the first.
+- The questions have the size of the other texts, and with large texts the buttons of the next step go below each other where they were cut off.
+- **Measuring sees walls and ribs that are thinner than a cell of the stock.** The free space and the material behind a surface went through them, and close beside an edge the material under a floor was wrong.
+- **A custom tool can be made from a coarse STL**, as CAD writes it with its usual settings. It was refused with "This is not a tool that turns".
+- **A model in another unit no longer holds up "Find the place"** in Compare: it says at once that the model fits nowhere. An STL with a corner that is no number is refused with a message.
 
 ## [0.11.0] - 2026-12-29
 

@@ -267,9 +267,13 @@ public static class PathTransform
                 return $"Line {i + 1} has more than one X or Y: the program is not turned.";
             double? toX = x is null ? (absolute ? _x : 0) : Number(x.Groups["value"].Value);
             double? toY = y is null ? (absolute ? _y : 0) : Number(y.Groups["value"].Value);
+            string known = toX is null ? "Y" : "X";
             if (toX is not double px || toY is not double py)
-                return _unsure ? $"Line {i + 1} goes to a place in {(toX is null ? "Y" : "X")}, and where the other axis stands hangs on a block before it that the skip switch (/) may leave out: the program is not turned."
-                    : $"Line {i + 1} goes to a place in {(toX is null ? "Y" : "X")} while the other axis is not known yet: the program is not turned.";
+            {
+                if (_unsure)
+                    return $"Line {i + 1} goes to a place in {known}, and where the other axis stands hangs on a block before it that the skip switch (/) may leave out: the program is not turned.";
+                return $"Line {i + 1} goes to a place in {known} while the other axis is not known yet: the program is not turned.";
+            }
             (_x, _y) = absolute ? (px, py) : (_x + px, _y + py);
             if (_optional?[i] == true)
                 (_x, _y, _unsure) = (x is null ? _x : null, y is null ? _y : null, true);
