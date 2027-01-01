@@ -52,7 +52,7 @@ internal sealed class StraightCut(Vec3 a, Vec3 b, ToolProfile tool) : UprightCut
         if (away2 > Tool.Radius * Tool.Radius)
             return double.PositiveInfinity;
         double length = Math.Sqrt(length2);
-        if (length < 1e-9 || Math.Abs(b.Z - a.Z) < 1e-12 || Tool.IsWire || Tool.Form is not null)
+        if (length < 1e-9 || Math.Abs(b.Z - a.Z) < 1e-12 || Tool.IsWire)
             return Math.Min(a.Z, b.Z) + Tool.HeightAt(Math.Sqrt(away2));
         double beside = (px * uy - py * ux) / length;
         return a.Z + Tool.LowestAt((px * ux + py * uy) / length, beside * beside, length, (b.Z - a.Z) / length);

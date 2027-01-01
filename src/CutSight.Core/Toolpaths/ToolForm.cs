@@ -280,31 +280,14 @@ internal sealed class FormProfile
         Groups = [.. Slabs.Chunk(together).Select((g, i) => new FormGroup(g[0].Bottom, g[^1].Top, g.Max(s => Math.Max(s.RadiusBottom, s.RadiusTop)), i * together, i * together + g.Length))];
 
         // The shank a hair thinner: a neck goes along the wall of the slot that was cut for it.
-        Shank = flutes < stickOut - 1e-9 ? CylindersOf(form.Between(flutes, stickOut), 0.02) : [];
-        Cutter = CylindersOf(cutter, 0);
+        Shank = flutes < stickOut - 1e-9 ? OutlinePiece.Of(form.Between(flutes, stickOut), 0.02) : [];
+        Cutter = [.. OutlinePiece.Of([.. cutter, .. flutes < stickOut - 1e-9 ? form.Between(flutes, stickOut) : []]).Where(p => p.Bottom < flutes - 1e-9)];
 
         void Add(double r, double z)
         {
             outward.Add(r);
             height.Add(z);
         }
-    }
-
-    /// <summary>An outline as cylinders, each from its height on and wider than those under it; a cone in slices as wide as their upper ends.</summary>
-    private static List<(double Radius, double Bottom)> CylindersOf(IReadOnlyList<FormSlab> outline, double thinner)
-    {
-        var cylinders = new List<(double Radius, double Bottom)>();
-        foreach (var s in outline)
-        {
-            int slices = Math.Clamp((int)Math.Ceiling(2 * (s.RadiusTop - s.RadiusBottom)), 1, 8);
-            for (int i = 0; i < slices; i++)
-            {
-                double radius = Math.Max(s.RadiusBottom, s.RadiusBottom + (s.RadiusTop - s.RadiusBottom) * (i + 1) / slices) - thinner;
-                if (radius > 0 && (cylinders.Count == 0 || radius > cylinders[^1].Radius + 1e-6))
-                    cylinders.Add((radius, s.Bottom + (s.Top - s.Bottom) * i / slices));
-            }
-        }
-        return cylinders;
     }
 
     public double Flutes { get; }
@@ -323,11 +306,10 @@ internal sealed class FormProfile
     /// <summary>Somewhere it is thinner than below: material can stay above it.</summary>
     public bool CutsUnder { get; }
 
-    /// <summary>The shank as cylinders, each from its height on and wider than those under it.</summary>
-    public IReadOnlyList<(double Radius, double Bottom)> Shank { get; }
+    public IReadOnlyList<OutlinePiece> Shank { get; }
 
-    /// <summary>What cuts, in the same way: for what stands in its way.</summary>
-    public IReadOnlyList<(double Radius, double Bottom)> Cutter { get; }
+    /// <summary>What cuts, for what stands in its way.</summary>
+    public IReadOnlyList<OutlinePiece> Cutter { get; }
 
     /// <summary>Height of the lower side over the tip, at a distance from the axis.</summary>
     public double HeightAt(double d)
@@ -343,6 +325,29 @@ internal sealed class FormProfile
         }
         double span = _outward[high] - _outward[low];
         return span < 1e-12 ? _height[low] : _height[low] + (_height[high] - _height[low]) * (d - _outward[low]) / span;
+    }
+
+    /// <summary>The least of its lower side at a place less what the tip comes lower until it is there, for a point that the tool still goes up to.</summary>
+    /// <param name="beside2">The square of the distance of the point from the line of the way.</param>
+    /// <param name="slope">How much the tip goes up per mm of the way.</param>
+    /// <param name="from">The places ahead of the tip that the point can be at: from here</param>
+    /// <param name="to">to here.</param>
+    public double LowestAhead(double beside2, double slope, double from, double to)
+    {
+        double least = double.PositiveInfinity;
+        // Each straight piece of the lower side is a flat ring or a cone: lowest at one of its ends, or where it rises as steeply as the way.
+        for (int i = 1; i < _outward.Length; i++)
+        {
+            double inner = _outward[i - 1], outer = _outward[i], low = _height[i - 1];
+            if (outer * outer < beside2 || outer - inner < 1e-12)
+                continue;
+            double rise = (_height[i] - low) / (outer - inner), first = Math.Sqrt(Math.Max(0, inner * inner - beside2)), last = Math.Sqrt(outer * outer - beside2);
+            double steep = rise > slope ? slope * Math.Sqrt(beside2 / (rise * rise - slope * slope)) : last;
+            double ahead = Math.Clamp(Math.Clamp(steep, first, last), from, Math.Max(from, to)), d = Math.Sqrt(beside2 + ahead * ahead);
+            if (d >= inner - 1e-9 && d <= outer + 1e-9)
+                least = Math.Min(least, low + rise * Math.Max(0, d - inner) - slope * ahead);
+        }
+        return double.IsInfinity(least) ? _height[^1] - slope * Math.Clamp(0, from, Math.Max(from, to)) : least;
     }
 
     /// <summary>The first slab from the tip up that reaches as far out as a distance from the axis: a round side has hundreds of them. As many as there are when none does.</summary>

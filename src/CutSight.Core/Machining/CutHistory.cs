@@ -41,7 +41,7 @@ internal sealed partial class CutHistory(Toolpath toolpath, StockBox stock, int 
     private Heightmap? _blank; // of a stock with a shape of its own
     private IReadOnlyList<(Affine3 To, CutHistory Cuts)>? _earlier; // of the programs before, one for each side that they have cut from
     private readonly Dictionary<(int Tool, double Radius, double Hair), ToolProfile> _wide = [];
-    private readonly Dictionary<(int Tool, double Radius), (IReadOnlyList<(ToolProfile, double)> Shank, IReadOnlyList<(ToolProfile, double)> Holder)> _bodies = [];
+    private readonly Dictionary<(int Tool, double Radius), (IReadOnlyList<BodyPart> Shank, IReadOnlyList<BodyPart> Holder)> _bodies = [];
     private readonly Dictionary<int, IReadOnlyList<Vec3>> _chords = [];
     private (double R0, double R1, double Sweep, double Start)[]? _arcs;
 
@@ -71,39 +71,52 @@ internal sealed partial class CutHistory(Toolpath toolpath, StockBox stock, int 
             found = found with { Holder = Math.Max(found.Holder, Deepest(body.Holder)) };
         return found;
 
-        double Deepest(IReadOnlyList<(ToolProfile Cylinder, double Bottom)> parts)
+        double Deepest(IReadOnlyList<BodyPart> parts)
         {
             double deepest = 0;
-            foreach (var (cylinder, bottom) in parts)
+            foreach (var (shape, bottom, length) in parts)
             {
                 if (lowest + bottom < stock.Max.Z)
-                    deepest = Math.Max(deepest, Meets(map, move, cylinder, bottom, index, everywhere: false, unseen: true));
+                    deepest = Math.Max(deepest, Meets(map, move, shape, bottom, index, everywhere: false, unseen: true, length));
             }
             return deepest;
         }
     }
+
+    /// <summary>A cylinder or a cone over the cutter: its lower side, how high over the tip it starts, and how long it is.</summary>
+    private readonly record struct BodyPart(ToolProfile Shape, double Bottom, double Length);
 
     /// <summary>Straight up from where the same tool has just come to: it takes nothing on its way out, as after each peck of a drill.</summary>
     private bool GoesBackUp(Move move, int index) =>
         index > 0 && !move.IsArc && move.Frame is null && move.End.Z >= move.Start.Z && move.End.X == move.Start.X && move.End.Y == move.Start.Y
         && toolpath.Moves[index - 1] is { NotCutting: false, Frame: null } last && last.End == move.Start && last.Tool == move.Tool && last.CompensationRadius == move.CompensationRadius;
 
-    /// <summary>What of a tool is wider than its cutter, as cylinders that start at a height over the tip: the rest goes where the cutter has been.</summary>
-    private (IReadOnlyList<(ToolProfile, double)> Shank, IReadOnlyList<(ToolProfile, double)> Holder) Body(Move move)
+    /// <summary>What of a tool is wider than its cutter: the rest goes where the cutter has been.</summary>
+    private (IReadOnlyList<BodyPart> Shank, IReadOnlyList<BodyPart> Holder) Body(Move move)
     {
         if (_bodies.TryGetValue(KeyOf(move), out var known))
             return known;
         var tool = new ToolProfile(toolpath.ToolFor(move));
-        var shank = tool.Form is null ? [(tool.ShankRadius, tool.FluteLength)] : tool.Shank;
+        var shank = tool.Form is null ? [OutlinePiece.From(tool.ShankRadius, tool.FluteLength)] : tool.Shank;
         return _bodies[KeyOf(move)] = (Wider(shank), Wider(tool.Holder));
 
-        List<(ToolProfile, double)> Wider(IReadOnlyList<(double Radius, double Bottom)> cylinders) => [.. cylinders.Where(c => c.Radius > tool.Radius + 2 * Tolerance)
-            .Select(c => (new ToolProfile(new ToolDefinition(0, ToolShape.Flat, 2 * (c.Radius - Heightmap.RapidSideTolerance))), c.Bottom))];
+        List<BodyPart> Wider(IReadOnlyList<OutlinePiece> pieces) => [.. pieces.Where(p => p.Radius > tool.Radius + 2 * Tolerance).Select(p => new BodyPart(new ToolProfile(ShapeOf(p)), p.Bottom,
+            // Of one that gets thinner only the lower side is looked at.
+            p.RadiusTop < p.RadiusBottom ? 0 : p.End - p.Bottom))];
+
+        static ToolDefinition ShapeOf(in OutlinePiece piece)
+        {
+            const double less = Heightmap.RapidSideTolerance;
+            return piece.RadiusTop > piece.RadiusBottom + less && ToolForm.Of([new FormStep(2 * Math.Max(0, piece.RadiusBottom - less), 2 * (piece.RadiusTop - less), piece.Top - piece.Bottom)]) is { } cone
+                ? new ToolDefinition(0, ToolShape.Form, 0).WithForm(cone, cone.Length, cone.Length)
+                : new ToolDefinition(0, ToolShape.Flat, 2 * (piece.Radius - less));
+        }
     }
 
     /// <summary>How deep a tool, or a part of it that starts at a height over its tip, goes into what the moves before have left; 0 when it is clear.</summary>
     /// <param name="unseen">The grid has found nothing in its way.</param>
-    private double Meets(Heightmap map, Move move, in ToolProfile tool, double bottom, int before, bool everywhere, bool unseen)
+    /// <param name="end">How long the part is.</param>
+    private double Meets(Heightmap map, Move move, in ToolProfile tool, double bottom, int before, bool everywhere, bool unseen, double end = double.PositiveInfinity)
     {
         double deepest = 0;
         bool leans = move.Frame is { } own && !FixtureCheck.IsUpright(own);
@@ -114,10 +127,10 @@ internal sealed partial class CutHistory(Toolpath toolpath, StockBox stock, int 
         var from = move.Start;
         foreach (var to in Heightmap.Polyline(move, 1))
         {
-            deepest = Math.Max(deepest, leans ? Leaning(map, from + up, to + up, move.Frame!, tool, before, everywhere) : Upright(map, from + up, to + up, tool, before, everywhere));
+            deepest = Math.Max(deepest, leans ? Leaning(map, from + up, to + up, move.Frame!, tool, before, everywhere, end) : Upright(map, from + up, to + up, tool, before, everywhere));
             // Something thin may stand under it, with no middle of a cell on it: then the grid has told nothing.
             if (unseen)
-                deepest = Math.Max(deepest, Under(map, from + up, to + up, leans ? move.Frame : null, tool, before, lowest));
+                deepest = Math.Max(deepest, Under(map, from + up, to + up, leans ? move.Frame : null, tool, before, lowest, end));
             from = to;
         }
         return deepest;
@@ -206,7 +219,7 @@ internal sealed partial class CutHistory(Toolpath toolpath, StockBox stock, int 
     }
 
     /// <summary>The same for a tool that leans: it meets a wall along its side, not only at its end.</summary>
-    private double Leaning(Heightmap map, Vec3 a, Vec3 b, PlaneFrame frame, in ToolProfile tool, int before, bool everywhere)
+    private double Leaning(Heightmap map, Vec3 a, Vec3 b, PlaneFrame frame, in ToolProfile tool, int before, bool everywhere, double end)
     {
         double r = tool.Radius, deepest = 0;
         if (map.CellsUnder(TiltedSweep.Cylinder(a, b, frame, r, 0)) is null)
@@ -218,6 +231,7 @@ internal sealed partial class CutHistory(Toolpath toolpath, StockBox stock, int 
         {
             a = b = way.Z > 0 ? a : b;
             length = 0;
+            end += Math.Abs(way.Z);
         }
         int round = Round(r);
         for (int ring = tool.IsFlat ? 4 : 1; ring <= 4; ring++)
@@ -246,7 +260,7 @@ internal sealed partial class CutHistory(Toolpath toolpath, StockBox stock, int 
         void Up(Vec3 tip, double x, double y, double height, bool side)
         {
             var from = tip + frame.X * x + frame.Y * y + frame.Z * (height + Tolerance);
-            double enter = 0, leave = side ? double.MaxValue : 0;
+            double enter = 0, leave = side ? Math.Clamp(end - height - Tolerance, 0, double.MaxValue) : 0;
             if (!Clip(from.X, frame.Z.X, stock.Min.X, stock.Max.X, ref enter, ref leave) || !Clip(from.Y, frame.Z.Y, stock.Min.Y, stock.Max.Y, ref enter, ref leave)
                 || !Clip(from.Z, frame.Z.Z, stock.Min.Z, stock.Max.Z, ref enter, ref leave))
                 return;
@@ -479,7 +493,7 @@ internal sealed partial class CutHistory(Toolpath toolpath, StockBox stock, int 
         if (move.NotCutting)
             return false;
         if (move.Frame is not { } frame || FixtureCheck.IsUpright(frame))
-            return Math.Min(move.Start.Z, move.End.Z) <= p.Z + 0.001 && SurfaceOver(move, p.X, p.Y, hair, p.Z) <= p.Z;
+            return LowestOf(move) <= p.Z + 0.001 && SurfaceOver(move, p.X, p.Y, hair, p.Z) <= p.Z;
         var tool = Wide(move, hair);
         var points = PointsOf(move);
         for (int k = 1; k < points.Count; k++)
@@ -490,6 +504,9 @@ internal sealed partial class CutHistory(Toolpath toolpath, StockBox stock, int 
         }
         return false;
     }
+
+    /// <summary>An arc that stands upright can go lower than both of its ends.</summary>
+    private static double LowestOf(Move move) => move.IsArc && !move.IsLevel ? ArcMath.Bounds(move).Min.Z : Math.Min(move.Start.Z, move.End.Z);
 
     private (double R0, double R1, double Sweep, double Start) ArcOf(Move move)
     {
@@ -556,7 +573,7 @@ internal sealed partial class CutHistory(Toolpath toolpath, StockBox stock, int 
         if (away2 > tool.Radius * tool.Radius)
             return double.PositiveInfinity;
         double length = Math.Sqrt(length2);
-        if (length < 1e-9 || Math.Abs(b.Z - a.Z) < 1e-9 || tool.Form is not null)
+        if (length < 1e-9 || Math.Abs(b.Z - a.Z) < 1e-9)
             return Math.Min(a.Z, b.Z) + tool.HeightAt(Math.Sqrt(away2));
         double beside = (px * uy - py * ux) / length;
         return a.Z + tool.LowestAt((px * ux + py * uy) / length, beside * beside, length, (b.Z - a.Z) / length);

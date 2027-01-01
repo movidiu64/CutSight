@@ -41,19 +41,19 @@ internal sealed class LeaningCheck(StlMesh fixture, FixtureSolid solid)
                 var to = Vec3.Lerp(previous, point, (double)s / steps);
                 if (profile.Form is { } form)
                 {
-                    foreach (var (radius, height) in form.Cutter)
-                        Check(LeaningTool.Cylinder(from, to, frame.Z, radius, height), ToolPart.Cutter);
+                    foreach (var piece in form.Cutter)
+                        Check(LeaningTool.Of(from, to, frame.Z, piece), ToolPart.Cutter);
                 }
                 else
                 {
                     Check(LeaningTool.Cutter(from, to, frame.Z, tool), ToolPart.Cutter);
                 }
-                if (profile.ShankRadius > profile.Radius + 1e-6)
+                if (profile.Form is null && Math.Abs(profile.ShankRadius - profile.Radius) > 1e-6)
                     Check(LeaningTool.Cylinder(from, to, frame.Z, profile.ShankRadius, profile.FluteLength), ToolPart.Shank);
-                foreach (var (radius, height) in profile.Shank)
-                    Check(LeaningTool.Cylinder(from, to, frame.Z, radius, height), ToolPart.Shank);
-                foreach (var (radius, height) in profile.Holder)
-                    Check(LeaningTool.Cylinder(from, to, frame.Z, radius, height), ToolPart.Holder);
+                foreach (var piece in profile.Shank)
+                    Check(LeaningTool.Of(from, to, frame.Z, piece), ToolPart.Shank);
+                foreach (var piece in profile.Holder)
+                    Check(LeaningTool.Of(from, to, frame.Z, piece), ToolPart.Holder);
                 if (here is null && tool.Nose is var (nose, above))
                     Check(LeaningTool.Cylinder(from, to, frame.Z, nose, above), ToolPart.Spindle);
                 places.Add(((k + (s - 0.5) / steps) / points.Count, here?.Part));
@@ -68,8 +68,8 @@ internal sealed class LeaningCheck(StlMesh fixture, FixtureSolid solid)
 
         void Check(LeaningTool part, ToolPart name)
         {
-            // As long as it takes to be past the whole fixture.
-            part.Length = 2 * _size + (part.From - fixture.Bounds.Center).Length + (part.To - part.From).Length + part.Radius;
+            // As long as it takes to be past the whole fixture, or as it is.
+            part.Length = Math.Min(part.End, 2 * _size + (part.From - fixture.Bounds.Center).Length + (part.To - part.From).Length + part.Radius);
             foreach (int index in solid.Near(box => part.Meets(new Prism(box, _bottom), _met.Count == _pieces ? Deepest() : ToolReach.Along)))
             {
                 var (a, b, c) = fixture.Triangles[index];
@@ -80,8 +80,9 @@ internal sealed class LeaningCheck(StlMesh fixture, FixtureSolid solid)
                     met.Add(index);
                 }
                 // Drawn back along its axis the tool leaves the prism after as much as it is deep in it.
+                // One that ends can also be drawn into what stands over it: that does not count.
                 double inside = Deepest();
-                if (!part.Meets(prism, inside))
+                if (!part.Meets(prism, inside) || (part.End < double.PositiveInfinity && !part.Meets(prism, ToolReach.Along)))
                     continue;
                 double clear = part.Past(prism);
                 while (clear - inside > Fine)
@@ -134,8 +135,8 @@ internal readonly struct Prism
 internal struct LeaningTool
 {
     private Vec3 _axis;
-    private double _flat, _corner, _cone; // the end: flat out to a radius, then round, or a cone
-    private bool _pointed;
+    private double _flat, _corner, _cone; // the end: flat out to a radius, then round, or a cone that is so high
+    private double _upper; // the radius at the upper end
 
     /// <summary>The middle of the end where the piece starts, and where it stops.</summary>
     public Vec3 From { get; private init; }
@@ -143,6 +144,9 @@ internal struct LeaningTool
     public Vec3 To { get; private init; }
 
     public double Radius { get; private init; }
+
+    /// <summary>How long it is when something thinner comes over it; else infinite.</summary>
+    public double End { get; private init; }
 
     /// <summary>How far it goes on along its axis.</summary>
     public double Length { get; set; }
@@ -153,7 +157,18 @@ internal struct LeaningTool
     public static LeaningTool Cylinder(Vec3 from, Vec3 to, Vec3 axis, double radius, double height)
     {
         double less = radius - Math.Min(ToolReach.Side, radius / 4);
-        return new LeaningTool { From = from + axis * height, To = to + axis * height, _axis = axis, Radius = less, _flat = less };
+        return new LeaningTool { From = from + axis * height, To = to + axis * height, _axis = axis, Radius = less, _flat = less, _upper = less, End = double.PositiveInfinity };
+    }
+
+    /// <summary>A cylinder or a cone of its outline.</summary>
+    public static LeaningTool Of(Vec3 from, Vec3 to, Vec3 axis, in OutlinePiece piece)
+    {
+        double side = Math.Min(ToolReach.Side, piece.Radius / 4), low = Math.Max(0, piece.RadiusBottom - side), high = Math.Max(0, piece.RadiusTop - side);
+        return new LeaningTool
+        {
+            From = from + axis * piece.Bottom, To = to + axis * piece.Bottom, _axis = axis, Radius = Math.Max(low, high), _flat = low, _upper = high,
+            _cone = high > low ? piece.Top - piece.Bottom : 0, End = piece.End - piece.Bottom,
+        };
     }
 
     /// <summary>The cutting part with the shape of its end; not for custom shapes.</summary>
@@ -164,9 +179,10 @@ internal struct LeaningTool
         double corner = tool.EffectiveCornerRadius;
         part._flat = Math.Max(0, whole.Radius - corner - (whole.Radius - part.Radius));
         part._corner = part.Radius - part._flat;
-        part._pointed = tool.Shape == ToolShape.Drill;
-        part._cone = part._pointed ? whole.HeightAt(part.Radius) : 0;
-        return part;
+        if (tool.Shape == ToolShape.Drill)
+            (part._flat, part._corner, part._cone) = (0, 0, whole.HeightAt(part.Radius));
+        // Over the flutes there is only its neck.
+        return whole.ShankRadius < whole.Radius - 1e-6 ? part with { End = Math.Max(whole.FluteLength, whole.HeightAt(whole.Radius)) } : part;
     }
 
     /// <summary>Its farthest point in a direction.</summary>
@@ -178,9 +194,9 @@ internal struct LeaningTool
         double across = aside.Length;
         aside = across > 1e-12 * size ? aside * (1 / across) : Vec3.Zero;
         if (up > 0)
-            return tip + _axis * Length + aside * Radius;
-        if (_pointed)
-            return across * Radius + up * _cone > 0 ? tip + aside * Radius + _axis * _cone : tip;
+            return across * (Radius - _upper) > up * Length ? tip + aside * Radius : tip + _axis * Length + aside * _upper;
+        if (_cone > 0)
+            return across * (Radius - _flat) + up * _cone > 0 ? tip + aside * Radius + _axis * _cone : tip + aside * _flat;
         return _corner <= 0 ? tip + aside * _flat : tip + aside * _flat + _axis * _corner + way * (_corner / size);
     }
 

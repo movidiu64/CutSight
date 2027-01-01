@@ -172,7 +172,22 @@ public sealed record ToolDefinition(
     public (double Radius, double Bottom)? Nose => HeldBy is not { } holder || Shape is ToolShape.Wire or ToolShape.Turning ? null
         : (Math.Max(holder.Standard?.Taper.Nose ?? SpindleTaper.UsualNose, holder.Steps.Max(s => Math.Max(s.Diameter, s.UpperDiameter))) / 2, EffectiveStickOut + holder.Length);
 
-    /// <summary>What the material and the fixture are checked against: cylinders that start at a height above the tip, each wider than those under it.</summary>
+    /// <summary>What the material and the fixture on a mill are checked against.</summary>
+    internal IReadOnlyList<OutlinePiece> HolderPieces
+    {
+        get
+        {
+            double bottom = EffectiveStickOut, generic = GenericHolderRadius;
+            if (HeldBy is not { } holder)
+                return [new(bottom, bottom + 40, generic, generic, double.PositiveInfinity), OutlinePiece.From(generic * 1.6, bottom + 40)];
+            var outline = new List<FormSlab>();
+            foreach (var step in holder.Steps)
+                outline.Add(new(bottom, bottom += step.Length, step.Diameter / 2, step.UpperDiameter / 2));
+            return OutlinePiece.Of(outline);
+        }
+    }
+
+    /// <summary>What the turned part is checked against: cylinders that start at a height above the tip, each wider than those under it.</summary>
     internal IReadOnlyList<(double Radius, double Bottom)> HolderCylinders
     {
         get
@@ -201,7 +216,13 @@ public sealed record ToolDefinition(
     /// The tool, but never so thin that it can pass between the middles of the cells of a grid: a thin drill in a large plate would go unseen.
     /// </summary>
     internal ToolDefinition AtLeast(double radius) =>
-        Shape is ToolShape.Wire or ToolShape.Turning || Diameter >= 2 * radius ? this : Form is not null ? Thinner(Diameter / 2 - radius) : this with { Diameter = 2 * radius, StickOut = EffectiveStickOut, FluteLength = EffectiveFluteLength };
+        Shape is ToolShape.Wire or ToolShape.Turning || Diameter >= 2 * radius ? this : Form is not null ? Thinner(Diameter / 2 - radius) : this with
+        {
+            Diameter = 2 * radius,
+            StickOut = EffectiveStickOut,
+            FluteLength = EffectiveFluteLength,
+            ShankDiameter = EffectiveShankDiameter >= Diameter ? Math.Max(EffectiveShankDiameter, 2 * radius) : ShankDiameter,
+        };
 
     /// <summary>What the shape is called where a tool is described.</summary>
     public LocalText ShapeName => Shape switch
