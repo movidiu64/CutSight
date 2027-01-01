@@ -12,7 +12,8 @@ public sealed record ProgramHistory
     /// <summary>So many are offered.</summary>
     public const int Shown = 10;
 
-    private static readonly StringComparison Paths = OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
+    /// <summary>On Linux a.nc and A.nc are two files.</summary>
+    public static StringComparer PathComparer { get; } = OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal;
 
     /// <summary>The programs opened and closed last, the newest first.</summary>
     public IReadOnlyList<string> Recent { get; init; } = [];
@@ -23,7 +24,7 @@ public sealed record ProgramHistory
     /// <summary>Which of <see cref="Last"/> was in front.</summary>
     public int Front { get; init; }
 
-    public static bool Same(string? a, string? b) => string.Equals(a, b, Paths);
+    public static bool Same(string? a, string? b) => PathComparer.Equals(a, b);
 
     /// <summary>With this program as the newest one.</summary>
     public ProgramHistory With(string path) => this with { Recent = [path, .. Recent.Where(p => !Same(p, path)).Take(Most - 1)] };

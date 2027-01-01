@@ -40,6 +40,8 @@ public partial class ViewerControl
     private string OtherName => _otherVersion?.Local ?? Path.GetFileName(_otherPath) ?? "";
     private ProgramPart? _otherPart;
     private Toolpath? _otherToolpath;
+
+    internal Toolpath? OtherToolpath => _otherToolpath;
     private StockRun? _otherRun; // kept: after an edit only what changed is cut again
     private LocalText? _otherProblem;
     private CancellationTokenSource? _otherCancel;
@@ -48,7 +50,7 @@ public partial class ViewerControl
     private readonly List<(string Path, string Text, DateTime SeenAt)> _programs = [];
 
     /// <summary>The text each of them had when it was first shown: the version before what was changed since, in the editor or by CAM.</summary>
-    private readonly Dictionary<string, string> _firstTexts = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, string> _firstTexts = new(ProgramHistory.PathComparer);
 
     /// <summary>What a program is compared with, kept while another one is shown.</summary>
     /// <param name="On">The comparison was shown.</param>
@@ -59,7 +61,7 @@ public partial class ViewerControl
     private sealed record KeptComparison(bool On, bool Page, StlMesh? Part, string? PartName, string? PartFile, IReadOnlyList<LocalText> Problems, StlMesh? CamPart,
         string? OtherPath, string? OtherText, LocalText? OtherVersion, PartPlace? Place = null);
 
-    private readonly Dictionary<string, KeptComparison> _comparisons = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, KeptComparison> _comparisons = new(ProgramHistory.PathComparer);
 
     private int _changesVersion;
 
@@ -115,7 +117,7 @@ public partial class ViewerControl
         }
     }
 
-    private static bool SamePath(string? a, string? b) => string.Equals(a, b, StringComparison.OrdinalIgnoreCase);
+    private static bool SamePath(string? a, string? b) => ProgramHistory.Same(a, b);
 
     private void CompareButton_Click(object sender, RoutedEventArgs e)
     {
@@ -212,7 +214,7 @@ public partial class ViewerControl
     }
 
     /// <param name="text">An earlier version of it; null for the file, or as it was last shown.</param>
-    private void CompareWithProgram(string path, string? text = null, LocalText? version = null)
+    internal void CompareWithProgram(string path, string? text = null, LocalText? version = null)
     {
         _otherPath = path;
         _otherText = text;
@@ -322,7 +324,7 @@ public partial class ViewerControl
             {
                 // As last shown (perhaps not saved yet), unless the file was written since.
                 bool fromFile = seen is null || (File.Exists(path) && File.GetLastWriteTimeUtc(path) > seenAt);
-                var read = Interpreter.Run(version ?? (fromFile ? File.ReadAllText(path) : seen!), options);
+                var read = Interpreter.Run(version ?? (fromFile ? ProgramFile.Read(File.ReadAllBytes(path)).Text : seen!), options);
                 return read.IsTurning != lathe ? (read, null, null)
                     : lathe ? (read, null, TurnedReference.Of(TurnedSimulation.Run(read, stock, cancel.Token).Result, read))
                     : (read, MaterialSimulation.Run(read, stock, cells, cancel.Token, previous), (TurnedReference?)null);

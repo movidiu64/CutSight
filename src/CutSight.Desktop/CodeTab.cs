@@ -166,7 +166,7 @@ internal sealed class CodeTab
     public void Save(string path)
     {
         string text = Document.Text;
-        System.IO.File.WriteAllBytes(path, File.Write(text));
+        ProgramFile.WriteWhole(path, File.Write(text));
         (Path, Name, File) = (path, System.IO.Path.GetFileName(path), File with { Text = text });
         foreach (var line in _changes.Keys.ToList())
         {
@@ -191,8 +191,8 @@ internal sealed class CodeTab
     {
         if (Path is null || Waits || StampOf(Path) is not { } now || now == _stamp)
             return null;
-        _stamp = now;
         var file = ProgramFile.Read(System.IO.File.ReadAllBytes(Path));
+        _stamp = now; // not when it could not be read: then it is looked at again
         return file.Text == File.Text ? null : file;
     }
 
