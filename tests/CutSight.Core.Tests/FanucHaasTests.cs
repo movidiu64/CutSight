@@ -91,8 +91,9 @@ public class FanucHaasTests
         Assert.Equal(115, haas.Moves.Single(m => m.Line == 6).End.X, 9); // the later G52 X0 has nothing left to cancel
         Assert.Contains(haas.Diagnostics, d => d.Line == 4 && d.Message.Contains("G52 shift to zero"));
 
+        // B-64604EN/01, 7.3: on Fanuc it cancels the local system of the axes that it names.
         var fanuc = Run(Dialect.Fanuc, program);
-        Assert.Equal(15, fanuc.Moves.Single(m => m.Line == 6).End.X, 9);
+        Assert.Equal(115, fanuc.Moves.Single(m => m.Line == 6).End.X, 9);
     }
 
     [Fact]
