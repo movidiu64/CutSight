@@ -103,7 +103,8 @@ internal sealed partial class CutHistory(Toolpath toolpath, StockBox stock, int 
 
     /// <summary>How deep a tool, or a part of it that starts at a height over its tip, goes into what the moves before have left; 0 when it is clear.</summary>
     /// <param name="unseen">The grid has found nothing in its way.</param>
-    private double Meets(Heightmap map, Move move, in ToolProfile tool, double bottom, int before, bool everywhere, bool unseen)
+    /// <param name="end">How long the part is.</param>
+    private double Meets(Heightmap map, Move move, in ToolProfile tool, double bottom, int before, bool everywhere, bool unseen, double end = double.PositiveInfinity)
     {
         double deepest = 0;
         bool leans = move.Frame is { } own && !FixtureCheck.IsUpright(own);
@@ -114,10 +115,10 @@ internal sealed partial class CutHistory(Toolpath toolpath, StockBox stock, int 
         var from = move.Start;
         foreach (var to in Heightmap.Polyline(move, 1))
         {
-            deepest = Math.Max(deepest, leans ? Leaning(map, from + up, to + up, move.Frame!, tool, before, everywhere) : Upright(map, from + up, to + up, tool, before, everywhere));
+            deepest = Math.Max(deepest, leans ? Leaning(map, from + up, to + up, move.Frame!, tool, before, everywhere, end) : Upright(map, from + up, to + up, tool, before, everywhere));
             // Something thin may stand under it, with no middle of a cell on it: then the grid has told nothing.
             if (unseen)
-                deepest = Math.Max(deepest, Under(map, from + up, to + up, leans ? move.Frame : null, tool, before, lowest));
+                deepest = Math.Max(deepest, Under(map, from + up, to + up, leans ? move.Frame : null, tool, before, lowest, end));
             from = to;
         }
         return deepest;
@@ -206,7 +207,7 @@ internal sealed partial class CutHistory(Toolpath toolpath, StockBox stock, int 
     }
 
     /// <summary>The same for a tool that leans: it meets a wall along its side, not only at its end.</summary>
-    private double Leaning(Heightmap map, Vec3 a, Vec3 b, PlaneFrame frame, in ToolProfile tool, int before, bool everywhere)
+    private double Leaning(Heightmap map, Vec3 a, Vec3 b, PlaneFrame frame, in ToolProfile tool, int before, bool everywhere, double end)
     {
         double r = tool.Radius, deepest = 0;
         if (map.CellsUnder(TiltedSweep.Cylinder(a, b, frame, r, 0)) is null)
@@ -218,6 +219,7 @@ internal sealed partial class CutHistory(Toolpath toolpath, StockBox stock, int 
         {
             a = b = way.Z > 0 ? a : b;
             length = 0;
+            end += Math.Abs(way.Z);
         }
         int round = Round(r);
         for (int ring = tool.IsFlat ? 4 : 1; ring <= 4; ring++)
@@ -246,7 +248,7 @@ internal sealed partial class CutHistory(Toolpath toolpath, StockBox stock, int 
         void Up(Vec3 tip, double x, double y, double height, bool side)
         {
             var from = tip + frame.X * x + frame.Y * y + frame.Z * (height + Tolerance);
-            double enter = 0, leave = side ? double.MaxValue : 0;
+            double enter = 0, leave = side ? Math.Clamp(end - height - Tolerance, 0, double.MaxValue) : 0;
             if (!Clip(from.X, frame.Z.X, stock.Min.X, stock.Max.X, ref enter, ref leave) || !Clip(from.Y, frame.Z.Y, stock.Min.Y, stock.Max.Y, ref enter, ref leave)
                 || !Clip(from.Z, frame.Z.Z, stock.Min.Z, stock.Max.Z, ref enter, ref leave))
                 return;
