@@ -274,8 +274,11 @@ public static class ProgramAnalyzer
                 }
                 var point = PointOn(contour[move], at / PlanarLength(contour[move]));
                 var (distance, side, nearest) = Beside(point, way);
+                bool same = move == later && nearest == earlier;
                 if (distance > Touching)
-                    return (way, move == later && nearest == earlier, side);
+                    return (way, same, side);
+                if (way > Across && !same)
+                    return null; // the two run beside each other
             }
             return null;
         }
