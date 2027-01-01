@@ -25,7 +25,7 @@ public enum CollisionKind
 /// <param name="Depth">How deep into the material, mm (the most of that tool on that line).</param>
 /// <param name="Tool">Tool number.</param>
 /// <param name="IfEachAxis">Not on the straight line, only if the axes of the machine run each at its own rapid speed (<see cref="RapidShape.NotKnown"/>).</param>
-/// <param name="Assumed">With a size that is not given, only a common one: a shank on a lathe (<see cref="TurnedStock.AssumedPartsOf"/>), the nose of the spindle on a mill.</param>
+/// <param name="Assumed">With a size that is not given, only a common one: a shank on a lathe (<see cref="TurnedStock.AssumedPartsOf"/>) or what of a threading insert is above its tooth, the nose of the spindle on a mill.</param>
 public readonly record struct Collision(int MoveIndex, int Line, CollisionKind Kind, double Depth, int Tool, bool IfEachAxis = false, bool Assumed = false)
 {
     /// <summary>

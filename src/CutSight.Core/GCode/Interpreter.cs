@@ -585,18 +585,23 @@ public sealed partial class Interpreter
             {
                 if (figure.EndPc < 0)
                 {
+                    figure.Depth = calls.Count;
                     pc = StartFigure(figure, blocks, pc, mainEnd, external.Values, state);
+                    continue;
                 }
-                else if (pc == figure.EndPc)
+                bool last = pc == figure.EndPc && calls.Count == figure.Depth;
+                bool calling = state.Call is not null && MayCallInFigure(figure, last, blocks[pc], state);
+                if (last)
                 {
                     FinishFigure(figure, state);
                     pc = figure.ResumePc;
+                    continue;
                 }
-                else
+                if (!calling && !(state.Return && calls.Count > figure.Depth))
                 {
                     pc++;
+                    continue;
                 }
-                continue;
             }
 
             if (philips is not null)
@@ -850,6 +855,19 @@ public sealed partial class Interpreter
             }
         }
 
+        if (_reached is null && ReachedOutsideHome(state) is { } reached)
+        {
+            _reached = reached;
+            try
+            {
+                return Interpret(program);
+            }
+            finally
+            {
+                _reached = null;
+            }
+        }
+
         if (state.Corners.Count > 0 && _dialect.Turning)
             CutTurningCorners(state);
         else if (state.Corners.Count > 0)
@@ -891,7 +909,7 @@ public sealed partial class Interpreter
                 return said;
             if (!tips.TryGetValue(move.Tool, out int guessed))
             {
-                tips[move.Tool] = guessed = TurningPath.TipOf(state.Moves.Where(m => m.Tool == move.Tool));
+                tips[move.Tool] = guessed = (TurningPath.SideOf(state.Moves.Where(m => m.Tool == move.Tool)) + (state.Lathe?.FigureSides.GetValueOrDefault(move.Tool) ?? default)).Tip;
                 state.Info(move.Line, $"The tip direction of T{move.Tool:00} is not given: {guessed} is assumed, from the side of the path the part is on. Write another in a comment, such as (CUTSIGHT T{move.Tool} R0.8 TIP3).");
             }
             return guessed;

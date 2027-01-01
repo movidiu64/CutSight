@@ -284,7 +284,9 @@ public class TurnedStockTests
     {
         // The far corner of this insert is 13 mm beyond the axis, in a hole of radius 6.
         var run = Run("(T0202 ID DCMT11T304)\nT0202\nG97 S1000 M3\nG0 X11. Z2.\nZ-20.\nZ2.\n", Bar with { Bore = 12 });
-        Assert.Empty(run.Collisions);
         Assert.DoesNotContain(true, run.Cuts);
+        // It does not go into that hole either, as a common bar holds it.
+        Assert.All(run.Collisions, c => Assert.True(c is { Kind: CollisionKind.Shank, Assumed: true }));
+        Assert.NotEmpty(run.Collisions);
     }
 }

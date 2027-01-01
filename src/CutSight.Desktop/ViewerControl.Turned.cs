@@ -71,6 +71,10 @@ public partial class ViewerControl
         };
         if (c.IfEachAxis)
             return new Diagnostic(c.Line, DiagnosticSeverity.Warning, OnlyIfXAndZ(message), DiagnosticKind.Check);
+        if (c is { Assumed: true, Kind: CollisionKind.Rapid })
+            return new Diagnostic(c.Line, DiagnosticSeverity.Warning, $"T{c.Tool}: the threading insert would touch the part beside the thread, {c.Depth:0.##} mm deep, in this rapid. Its width is assumed, that of the usual size for this lead: write the size in the comment of the tool (16ER).", DiagnosticKind.Check);
+        if (c.Assumed && tool?.Turning is { Insert: { } insert } bar && TurningOutline.IsBar(bar))
+            return new Diagnostic(c.Line, DiagnosticSeverity.Warning, $"T{c.Tool}: an insert {insert} in a common bar does not go into this hole, it would stand {c.Depth:0.##} mm in the other side. Write the code of the bar in the comment of the tool if it is another one.", DiagnosticKind.Check);
         if (c.Assumed)
             return new Diagnostic(c.Line, DiagnosticSeverity.Warning, $"T{c.Tool}: what holds the insert would run into the part, {c.Depth:0.##} mm deep, as it is drawn. Its size is not given: write it in the comment of the tool (SH25, or the code of the holder).", DiagnosticKind.Check);
         return new Diagnostic(c.Line, c.SeverityIn(_toolpath), message, DiagnosticKind.Check);
