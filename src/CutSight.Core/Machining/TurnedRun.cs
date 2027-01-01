@@ -277,6 +277,8 @@ public sealed class TurnedSimulation
                 }
             }
         }
+        // One pass of a thread may touch only with a width that is assumed, and the next one surely: then the line is surely wrong.
+        collisions.RemoveAll(c => c is { Kind: CollisionKind.Rapid, Assumed: true } && collisions.Exists(s => s.Kind == c.Kind && !s.Assumed && s.Line == c.Line && s.Tool == c.Tool));
         return new TurnedRun(toolpath, bar, stock, simulation, cuts, collisions, contacts, rubs, [.. beside]);
 
         // Where a thread ends the tool stands in its own groove, at any angle of the part: the stock has the groove only where the part is turned as it is drawn.
