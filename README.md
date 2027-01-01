@@ -126,13 +126,13 @@ How far each control is checked. Every code is listed, with its source, in [docs
 | Control | Confirmed | Simulated | ✅ | ⚠️ | 🔸 | ❔ | ❌ |
 |---|---|---|---|---|---|---|---|
 | [MAHO / Philips 432](docs/controls/philips-432.md) | **94 %** | 91 % | 42 | 6 | 0 | 0 | 5 |
-| [Haas lathes (NGC)](docs/controls/haas-lathe.md) | **94 %** | 82 % | 70 | 9 | 0 | 0 | 17 |
-| [Haas mills (NGC)](docs/controls/haas-mill.md) | **89 %** | 85 % | 59 | 12 | 2 | 1 | 13 |
+| [Haas lathes (NGC)](docs/controls/haas-lathe.md) | **94 %** | 83 % | 70 | 10 | 0 | 0 | 16 |
+| [LinuxCNC](docs/controls/linuxcnc.md) | **92 %** | 87 % | 44 | 9 | 0 | 0 | 8 |
 | [HEIDENHAIN TNC 640, ISO and Klartext](docs/controls/heidenhain-iso.md) | **90 %** | 89 % | 106 | 25 | 3 | 0 | 17 |
-| [LinuxCNC](docs/controls/linuxcnc.md) | **89 %** | 87 % | 42 | 9 | 0 | 1 | 8 |
+| [Haas mills (NGC)](docs/controls/haas-mill.md) | **89 %** | 85 % | 59 | 12 | 2 | 1 | 13 |
 | [Fanuc lathes (0i-F)](docs/controls/fanuc-lathe.md) | **88 %** | 86 % | 55 | 13 | 5 | 0 | 12 |
-| [Fanuc 0i-F / 31i-B milling](docs/controls/fanuc-mill.md) | **85 %** | 73 % | 48 | 18 | 3 | 0 | 25 |
-| [Sodick wire EDM, LN2W](docs/controls/sodick-wire.md) | **81 %** | 92 % | 26 | 5 | 0 | 4 | 3 |
+| [Fanuc 0i-F / 31i-B milling](docs/controls/fanuc-mill.md) | **86 %** | 73 % | 49 | 17 | 3 | 0 | 25 |
+| [Sodick wire EDM, LN2W](docs/controls/sodick-wire.md) | **80 %** | 92 % | 25 | 6 | 0 | 4 | 3 |
 | [Charmilles Robofil wire EDM, ISO](docs/controls/charmilles-wire.md) | **73 %** | 92 % | 14 | 4 | 0 | 4 | 2 |
 | [Fanuc wire EDM (ROBOCUT)](docs/controls/fanuc-wire.md) | **62 %** | 93 % | 8 | 0 | 0 | 5 | 1 |
 

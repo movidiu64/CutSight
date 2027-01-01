@@ -118,6 +118,7 @@ public sealed partial class Interpreter
             Feed = s.MinuteFeed(line),
         };
         s.Call = ((int)Math.Round(program.Value), 1);
+        s.CallLocal = true; // N first, then O (2025 manual p. 399–400)
     }
 
     /// <summary>The outline has been read: its moves are replaced by the ones that mill the pocket.</summary>

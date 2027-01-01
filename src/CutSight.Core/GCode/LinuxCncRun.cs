@@ -86,8 +86,25 @@ public sealed partial class Interpreter
                 5400 => state.Tool,
                 5410 => (ToolRadius(state.Tool) ?? 0) * 2 / Unit,
                 >= 5420 and <= 5422 => Axis(state.Position, n - 5420) / Unit,
+                >= 5061 and <= 5063 or 5070 when Probed is int probe => ProbeResult(n, probe),
                 _ => _numbers.GetValueOrDefault(n),
             };
+        }
+
+        /// <summary>The code of the last probing move; null before one.</summary>
+        public int? Probed { get; set; }
+
+        /// <summary>
+        /// What a probing move left. G38.2 and G38.4 stop the program when they fail, so after them it did work; after G38.3 and
+        /// G38.5 both are possible. Where it happened is never known here.
+        /// </summary>
+        private double ProbeResult(int n, int probe)
+        {
+            if (n != 5070)
+                state.WarnOnce("lcnc-probe-point", state.CurrentLine, $"#{n} is where the probe changed, which is not known here: the programmed end of the move is used. What follows may be another path on the machine.");
+            else if (probe is 383 or 385)
+                state.WarnOnce("lcnc-probe-result", state.CurrentLine, $"#5070 says whether G38.{probe % 10} worked, 1 or 0: both are possible and it is not known here. 1 is used, so what the program does at 0 is not simulated.");
+            return _numbers.GetValueOrDefault(n);
         }
 
         /// <summary>The radius a tool has in the program or the tool table, mm.</summary>

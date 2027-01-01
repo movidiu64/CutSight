@@ -20,6 +20,9 @@ public sealed record HeidenhainSetup(
     public IReadOnlyDictionary<int, IReadOnlyDictionary<int, (int Source, bool Negative)>> ParameterReferences { get; init; } =
         new Dictionary<int, IReadOnlyDictionary<int, (int Source, bool Negative)>>();
 
+    /// <summary>D00 Q5 SET UNDEFINED: the parameter that has no value from this line on.</summary>
+    public IReadOnlyDictionary<int, int> Undefined { get; init; } = new Dictionary<int, int>();
+
     /// <summary>The contour of the SL cycles, per line: G37 (cycle 14) with labels; SEL CONTOUR and CONTOUR DEF in Klartext.</summary>
     internal IReadOnlyDictionary<int, ContourChoice> Contours { get; init; } = new Dictionary<int, ContourChoice>();
 
@@ -99,6 +102,7 @@ public static class HeidenhainIsoReader
     private static readonly Regex Formula = new(@"^\s*(N\s*\d+\s*)?Q\s*(\d+)\s*=\s*(.+?)\s*$", Options);
     private static readonly Regex PlainNumber = new(@"^" + Number + "$", Options);
     private static readonly Regex Fn = new(@"^\s*(N\s*\d+\s*)?D\s*(\d+)\s+Q\s*(\d+)\s+P\s*0?1\s+(\S+)(?:\s+P\s*0?2\s+(\S+))?(?:\s+P\s*0?3\s+(\S+))?\s*$", Options);
+    private static readonly Regex FnUndefined = new(@"^\s*(N\s*\d+\s*)?D\s*0+\s+Q\s*(\d+)\s+SET\s+UNDEFINED\s*$", Options);
     private static readonly Regex FnJump = new(@"^\s*(N\s*\d+\s*)?D\s*0*(9|1[012])\s+P\s*0?1\s+(\S+)\s+P\s*0?2\s+(\S+)\s+P\s*0?3\s+(\d+)\s*$", Options);
     private static readonly Regex LeadingSequence = new(@"^\s*N\s*\d+", Options);
     private static readonly Regex FnAny = new(@"^\s*(N\s*\d+\s*)?D\s*\d+\b", Options);
@@ -141,6 +145,7 @@ public static class HeidenhainIsoReader
         var retracts = new Dictionary<int, (double? Length, bool AtFeed)>();
         var lookAheads = new Dictionary<int, int>();
         var spatialTips = new HashSet<int>();
+        var undefined = new Dictionary<int, int>();
         Vec3? min = null, max = null;
         var c = CultureInfo.InvariantCulture;
 
@@ -240,6 +245,12 @@ public static class HeidenhainIsoReader
                         lines[i] = $"{fn.Groups[1].Value}#{QBase + int.Parse(fn.Groups[3].Value, c)}=[{expression}]" + Comment(comment);
                         continue;
                     }
+                }
+                if (FnUndefined.Match(code) is { Success: true } none)
+                {
+                    undefined[i] = int.Parse(none.Groups[2].Value, c);
+                    lines[i] = Comment(comment);
+                    continue;
                 }
                 // D09–D12: IF P01 = / ≠ / > / < P02, jump to label P03 (labels carry the block number LabelBase + n).
                 var jump = FnJump.Match(code);
@@ -347,7 +358,7 @@ public static class HeidenhainIsoReader
             }
         }
 
-        return new HeidenhainSetup(parameters, min, max) { Labels = labels, Contours = contours, Planes = planes, Retracts = retracts, SpatialTips = spatialTips, LookAheads = lookAheads, NotSimulated = notSimulated, ParameterReferences = parameterReferences };
+        return new HeidenhainSetup(parameters, min, max) { Undefined = undefined, Labels = labels, Contours = contours, Planes = planes, Retracts = retracts, SpatialTips = spatialTips, LookAheads = lookAheads, NotSimulated = notSimulated, ParameterReferences = parameterReferences };
     }
 
     /// <summary>An FN operand: a number or ±Q n.</summary>

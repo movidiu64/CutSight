@@ -18,7 +18,7 @@ Klartext: HEIDENHAIN TNC 640 User's Manual, HEIDENHAIN Conversational Programmin
 | Klartext | `BEGIN PGM name MM` … `END PGM name MM` | Recognised, whatever control is chosen; each line is read as the ISO block it stands for (table below) | ✅ |
 | Continuation | A cycle's Q parameters on the lines after `G200 ~`, each ending in `~` | Read as one cycle definition | 🔸 |
 | Q parameters in coordinates | `X+Q1`, `X-Q1` (p. 260–261) | Read as the value of Q | ✅ |
-| Undefined Q | A separate state; a move with an undefined Q is not made (p. 258) | Read as 0, with a warning | ⚠️ |
+| Undefined Q | A separate state; a move with an undefined Q is not made (p. 258). D00 Q… SET UNDEFINED (FN 0 in Klartext) takes the value away (p. 263) | After SET UNDEFINED the move is left out, with a warning. A Q that the program never gave a value is read as 0, with a warning: another program may have left one in it | ⚠️ |
 
 ## G codes
 
@@ -57,7 +57,7 @@ Klartext: HEIDENHAIN TNC 640 User's Manual, HEIDENHAIN Conversational Programmin
 | G73 | Rotation, angle H, in the working plane (p. 287 of the iTNC 530 Cycle Programming manual, NC software 340 49x-07) | Simulated about the datum | ✅ |
 | G79 | Cycle call | Simulated | ✅ |
 | G80 | Tilted working plane (cycle 19): G80 A B C tilts, G80 alone resets (9/2016 manual, p. 753, 757) | Simulated like CYCL DEF 19 below; with a mirror on there is a warning, because the control does not turn the plane round then (p. 459) | ⚠️ |
-| G83 P01–P05 | Older cycle 1, pecking: P01 set-up clearance, P02 depth, P03 peck, P04 dwell, P05 feed | Simulated from where the tool is at the call; out at rapid after each peck | 🔸 |
+| G83 P01–P05 | Older cycle 1, pecking: P01 set-up clearance, P02 depth, P03 peck, P04 dwell, P05 feed | Simulated from where the tool is at the call; out at rapid after each peck, back to 0.6 mm above the last depth, over 30 mm deep a 50th of the depth, 7 mm at most (TNC 410 manual p. 125; not confirmed for the TNC 640) | 🔸 |
 | G84 / G86 | Older cycles: tapping with a floating holder, thread cutting | Not simulated | ❌ |
 | G56, G57, G58, G59, G74, G75, G76, G77, G78 | Cycles of older controls: grooves, pockets, SL cycles I | Not simulated | ❌ |
 | G85 P01–P03 | Older cycle 17, rigid tapping: P03 the pitch | Simulated, feed = S × pitch, out at feed | 🔸 |

@@ -11,6 +11,60 @@ namespace CutSight.Core.GCode;
 /// </summary>
 public sealed partial class Interpreter
 {
+    /// <summary>
+    /// What a line gives the control beside its codes, when it is run: FLAG7D for the H registers, TP and TN. So one that is
+    /// written after M02, or for a later contour, changes nothing that was cut before it.
+    /// </summary>
+    private static void WireHeaderLine(WireSetup header, int line, State s)
+    {
+        if (header.OffsetChanges.TryGetValue(line, out double change) && change != 0)
+        {
+            if (s.OffsetsChanged)
+                s.InfoOnce("flag7d-again", line, "FLAG7D is given more than once: the values are assumed to add up. The manual does not say whether they do, or only the last one counts.");
+            s.OffsetsChanged = true;
+            s.Wire = header.WithOffsetsChanged(change);
+        }
+        if (header is { TableToProgram: double tp, TableToNext: double tn } && header.PlanesByLine.TryGetValue(line, out var given))
+        {
+            var (program, next) = s.WirePlanes.Count > 0 ? (s.WirePlanes[^1].Program, s.WirePlanes[^1].Next) : (tp, tn);
+            var now = (s.Moves.Count, given.Program ?? program, given.Next ?? next);
+            if (now.Item2 == program && now.Item3 == next)
+                return;
+            s.WirePlanes.RemoveAll(p => p.FirstMove == s.Moves.Count);
+            s.WirePlanes.Add(now);
+        }
+    }
+
+    /// <summary>A contour that is cut with other heights than the first one: what is checked with them, and what is not.</summary>
+    private static void SayOtherPlanes(Toolpath toolpath, State s)
+    {
+        if (toolpath.WirePlanes.Count == 0 || toolpath.Wire is not { TableToProgram: double tp, TableToNext: double tn })
+            return;
+        double unit = toolpath.InchUnits ? 1 / 25.4 : 1;
+        int at = -1;
+        for (int i = 0; i < s.Moves.Count; i++)
+        {
+            while (at + 1 < toolpath.WirePlanes.Count && toolpath.WirePlanes[at + 1].FirstMove <= i)
+                at++;
+            if (at < 0 || s.Moves[i].IsRapid || s.Moves[i].NotCutting)
+                continue;
+            var (_, program, next) = toolpath.WirePlanes[at];
+            if (Math.Abs(program - tp) < 1e-9 && Math.Abs(next - tn) < 1e-9)
+                continue;
+            s.Warning(s.Moves[i].Line, $"TP / TN are {program * unit:0.###} / {next * unit:0.###} for this cut, and {tp * unit:0.###} / {tn * unit:0.###} for the first one. The angle of the wire and the travel of U / V are checked with its own heights, but the part is drawn, cut and measured between the first ones only: that is not simulated. Whether the control takes other heights within a program is not in the manual.");
+            return;
+        }
+    }
+
+    private sealed partial class State
+    {
+        /// <summary>FLAG7D was given already.</summary>
+        public bool OffsetsChanged { get; set; }
+
+        /// <summary>Sodick: TP and TN as the program gives them on its way, each from a move on.</summary>
+        public List<(int FirstMove, double Program, double Next)> WirePlanes { get; } = [];
+    }
+
     /// <summary>G74 / G75 and G140 / G141 / G142, taken out of the block.</summary>
     private static void FourAxisCodes(List<int> gCodes, int line, State s)
     {

@@ -28,6 +28,29 @@ public sealed record WireSetup(
     IReadOnlyDictionary<int, double>? RotationAngles = null,
     double? Scale = null)
 {
+    /// <summary>FLAG7D by its line: what it adds to every H register from there on, until M02 (training manual p. 63).</summary>
+    public IReadOnlyDictionary<int, double> OffsetChanges { get; init; } = new Dictionary<int, double>();
+
+    /// <summary>
+    /// TP and TN by the line that gives them, null for the one it does not give. <see cref="TableToProgram"/> and
+    /// <see cref="TableToNext"/> are those of the first contour.
+    /// </summary>
+    public IReadOnlyDictionary<int, (double? Program, double? Next)> PlanesByLine { get; init; } = new Dictionary<int, (double?, double?)>();
+
+    /// <summary>The same header with all its lengths in another unit.</summary>
+    public WireSetup Times(double unit) => this with
+    {
+        Offsets = Offsets.ToDictionary(o => o.Key, o => o.Value with { Value = o.Value.Value * unit }),
+        TableToProgram = TableToProgram * unit,
+        TableToNext = TableToNext * unit,
+        OffsetChanges = OffsetChanges.ToDictionary(c => c.Key, c => c.Value * unit),
+        PlanesByLine = PlanesByLine.ToDictionary(p => p.Key, p => (p.Value.Program * unit, p.Value.Next * unit)),
+    };
+
+    /// <summary>Every H register with more (or less) in it, as FLAG7D makes it.</summary>
+    public WireSetup WithOffsetsChanged(double by) =>
+        this with { Offsets = Offsets.ToDictionary(o => o.Key, o => o.Value with { Value = o.Value.Value + by }) };
+
     /// <summary>Part thickness from TP / TN, when both are set and differ.</summary>
     public double? Thickness => TableToProgram is double tp && TableToNext is double tn && Math.Abs(tn - tp) > 1e-9 ? Math.Abs(tn - tp) : null;
 }
@@ -38,6 +61,7 @@ public static class WireEdmDialect
     private static readonly Regex OffsetLine = new(@"^\s*H\s*(\d+)\s*=\s*([+-]?)\s*([\d.]+)\s*(?:\((.*?)\))?", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
     private static readonly Regex ConditionLine = new(@"^\s*C\s*(\d+)\s*=", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
     private static readonly Regex TaperHeight = new(@"\bT([PN])\s*([+-]?[\d.]+)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+    private static readonly Regex WireMove = new(@"(?<![A-Z])[XYUV]\s*[-+.\d#\[]", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
     private static readonly Regex Flag7D = new(@"\bFLAG\s*7\s*D\s*([+-]?[\d.]+)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
     private static readonly Regex Flag3D = new(@"\bFLAG\s*3\s*D\s*(\d+)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
     private static readonly Regex OtherFlag = new(@"\bFLAG\s*\d+\s*[A-Z]?\s*[+-]?[\d.]*", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
@@ -78,7 +102,9 @@ public static class WireEdmDialect
         var offsets = new Dictionary<int, WireOffset>();
         var conditions = new List<int>();
         double? tp = null, tn = null;
-        double flag = 0;
+        bool firstPlanesDone = false; // both are known and the wire has moved since: others belong to a later contour
+        var planes = new Dictionary<int, (double? Program, double? Next)>();
+        var offsetChanges = new Dictionary<int, double>();
         double? scale = null;
         var rotations = new Dictionary<int, double>();
         var c = CultureInfo.InvariantCulture;
@@ -130,14 +156,20 @@ public static class WireEdmDialect
             {
                 if (!Number("T" + m.Groups[1].Value, m.Groups[2].Value, i, out double v))
                     continue;
-                if (char.ToUpperInvariant(m.Groups[1].Value[0]) == 'P') tp = v;
+                bool program = char.ToUpperInvariant(m.Groups[1].Value[0]) == 'P';
+                var given = planes.GetValueOrDefault(i);
+                planes[i] = program ? given with { Program = v } : given with { Next = v };
+                if (firstPlanesDone)
+                    continue;
+                if (program) tp = v;
                 else tn = v;
             }
+            firstPlanesDone |= tp is not null && tn is not null && WireMove.IsMatch(code);
             changed = TaperHeight.Replace(changed, "");
             if (Flag7D.Match(changed) is { Success: true } f)
             {
                 if (Number("FLAG7D", f.Groups[1].Value, i, out double delta))
-                    flag += delta;
+                    offsetChanges[i] = delta;
                 changed = Flag7D.Replace(changed, "");
             }
             if (Flag3D.Match(changed) is { Success: true } f3)
@@ -182,12 +214,7 @@ public static class WireEdmDialect
                 lines[i] = changed + CommentsOnly(line);
         }
 
-        if (flag != 0)
-        {
-            foreach (int n in offsets.Keys.ToList())
-                offsets[n] = offsets[n] with { Value = offsets[n].Value + flag };
-        }
-        return new WireSetup(offsets, conditions, tp, tn, rotations, scale);
+        return new WireSetup(offsets, conditions, tp, tn, rotations, scale) { OffsetChanges = offsetChanges, PlanesByLine = planes };
     }
 
     /// <summary>The line without its (comments) and anything after ';'.</summary>

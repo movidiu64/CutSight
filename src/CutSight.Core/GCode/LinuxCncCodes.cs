@@ -562,6 +562,7 @@ public sealed partial class Interpreter
             p.Set(5062, end.Y / p.Unit);
             p.Set(5063, end.Z / p.Unit);
             p.Set(5070, 1);
+            p.Probed = code;
             return;
         }
 

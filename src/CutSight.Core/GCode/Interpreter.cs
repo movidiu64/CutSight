@@ -318,12 +318,7 @@ public sealed partial class Interpreter
                 (line, message) => state.InfoOnce($"wire-{message}", line, message));
             if (inch)
             {
-                setup = setup with
-                {
-                    Offsets = setup.Offsets.ToDictionary(kv => kv.Key, kv => kv.Value with { Value = kv.Value.Value * 25.4 }),
-                    TableToProgram = setup.TableToProgram * 25.4,
-                    TableToNext = setup.TableToNext * 25.4,
-                };
+                setup = setup.Times(25.4);
             }
             state.Wire = WithHeight(setup);
             if (state.Wire.TableToProgram is double tp)
@@ -435,7 +430,7 @@ public sealed partial class Interpreter
         // Runs the main program; M98 / G65 jump into a subprogram, M99 comes back. A G65 call
         // carries its arguments as the new local variables.
         state.Blocks = blocks;
-        var calls = new Stack<(int ReturnLine, int StartLine, int Remaining, double?[]? Args, bool IsProgram)>();
+        var calls = new Stack<(int ReturnLine, int StartLine, int Remaining, MacroArguments? Args, bool IsProgram)>();
         bool callsSequence = state.IsWire && !_dialect.FanucWire; // Fanuc calls O programs, on a wire machine too
         int pc = callsSequence ? 0 : MainProgramStart(blocks.Take(mainEnd).ToArray(), programs);
         var philips = _dialect.PhilipsCycles ? new PhilipsFlow(blocks, mainEnd) : null;
@@ -507,6 +502,8 @@ public sealed partial class Interpreter
                 break;
             }
 
+            if (state.Pocket is { Depth: > 0 } && (blocks[pc].Statement is not null || blocks[pc].HasExpressions))
+                state.WarnOnce("g150-macro", line, "G150: a macro variable in the outline of the pocket, which Haas does not allow. The pocket is drawn with its value; the control may stop.");
             if (blocks[pc].Statement is { } statement && !blocks[pc].Unsupported)
             {
                 int? after = RunStatement(statement, blocks, pc, mainEnd, external.Values, state);
@@ -660,6 +657,8 @@ public sealed partial class Interpreter
                 else if (state.CallLocal)
                 {
                     start = FindSequence(blocks, pc, mainEnd, external.Values, number) - 1;
+                    if (start is null && state.Pocket is { Depth: 0 })
+                        start = programs.TryGetValue(number, out int outside) ? outside : ExternalStart(number, line);
                 }
                 else
                 {
@@ -672,7 +671,9 @@ public sealed partial class Interpreter
                 }
                 if (start is null)
                 {
-                    state.Error(line, state.CallLocal
+                    state.Error(line, state.Pocket is { Depth: 0 }
+                        ? (LocalText)$"G150 P{number}: there is neither N{number} in this program nor O{number} in this file or next to it: the control stops (alarm 314). The pocket is left out."
+                        : state.CallLocal
                         ? (LocalText)$"M97 P{number}: there is no N{number} in this program; the call is skipped."
                         : $"Subprogram O{number} is neither in this file nor in a file next to it (O{number:0000}.nc, {number}.nc…); the call is skipped.");
                     pc++;
@@ -948,6 +949,7 @@ public sealed partial class Interpreter
                 }
                 toolpath = Finished();
             }
+            SayOtherPlanes(toolpath, state);
             // Passes on the wrong side and the like are shown at once; the rest of the notes come with Analyze.
             state.Diagnostics.AddRange(Wire.WirePasses.Find(toolpath).SelectMany(s => s.Notes).Where(n => n.Severity == DiagnosticSeverity.Warning));
             state.Diagnostics.AddRange(Wire.WireLean.Check(toolpath).ToList());
@@ -961,6 +963,7 @@ public sealed partial class Interpreter
             Blank = state.Blank,
             Settings = settings,
             SaidTools = state.Wire is null && !_dialect.Turning ? state.Tools : new Dictionary<int, ToolDefinition>(),
+            WirePlanes = state.WirePlanes,
             WireMachine = _options.WireMachine.Or(state.IsWire ? _options.WireEdmMachine?.Guides ?? new() : new()),
             Machine = machine,
             RapidFeedRate = rapid,
@@ -1134,6 +1137,8 @@ public sealed partial class Interpreter
             // Q parameters of the line (also on lines that are only parameters, like a cycle's Q lines).
             if (block.Words.Any(w => w.Letter == 'G' && w.Expression is null && w.Value is (>= 200 and < 300 and not (220 or 221)) or (>= 120 and < 130)))
                 s.HhCycleGiven.Clear();
+            if (setup.Undefined.TryGetValue(block.Line, out int none) && !(block.BlockDelete && s.BlockSkip))
+                s.Undefine(none);
             if (setup.ParametersByLine.TryGetValue(block.Line, out var found))
             {
                 foreach (var (q, value) in found)
@@ -1159,6 +1164,8 @@ public sealed partial class Interpreter
             return;
         if (block.BlockDelete && s.BlockSkip)
             return; // Sodick G11: the blocks with "/" are skipped
+        if (s.Wire is { } header)
+            WireHeaderLine(header, block.Line, s); // FLAG7D, TP and TN: the reader has taken them out of the line
         if (block.Words.All(w => w.Letter == 'N') && block.Parameters is null)
         {
             // A comment line, perhaps numbered (N3 (T1 D:12.0 …)).
@@ -1181,14 +1188,25 @@ public sealed partial class Interpreter
         {
             // Macro values: worked out now; a vacant variable leaves its address out, as on the control.
             var resolved = new List<Word>(block.Words.Count);
+            bool undefinedMove = false;
+            s.UncertainWords.Clear();
             try
             {
                 foreach (var w in block.Words)
                 {
                     if (w.Expression is null)
                         resolved.Add(w);
-                    else if (w.Expression.Eval(s) is double v)
-                        resolved.Add(new Word(w.Letter, v, true, w.Column));
+                    else if (s.EvalMarked(w.Expression) is var found && s.UndefinedRead)
+                    {
+                        undefinedMove |= w.Letter is not ('F' or 'S' or 'T');
+                    }
+                    else if (found is double v)
+                    {
+                        var value = new Word(w.Letter, v, true, w.Column);
+                        resolved.Add(value);
+                        if (s.UncertainRead)
+                            s.UncertainWords.Add(value);
+                    }
                 }
             }
             catch (MacroException ex)
@@ -1196,8 +1214,19 @@ public sealed partial class Interpreter
                 s.Error(line, $"Macro: {ex.Reason()}");
                 return;
             }
+            if (undefinedMove)
+            {
+                // TNC 640 ISO programming 34059x-09, p. 258: a positioning block that depends on an undefined Q is not run.
+                s.WarnOnce($"q-no-move-{line}", line, "This move takes a Q parameter that the program has made undefined (SET UNDEFINED): the control does not make it, so it is left out.");
+                resolved.RemoveAll(w => w.Letter is not ('G' or 'M' or 'N' or 'F' or 'S' or 'T'));
+            }
             blockWords = resolved;
         }
+
+        // G65 / G66: I, J and K may be there again and again, as #4–#6, #7–#9 … (argument specification II).
+        bool sets = !_dialect.HeidenhainCycles && !_dialect.PhilipsCycles && !_dialect.LinuxCnc
+            && blockWords.Any(w => w.Letter == 'G' && Math.Round(w.Value * 10) is 650 or 660);
+        s.RepeatedArguments = null;
 
         foreach (var w in blockWords)
         {
@@ -1212,6 +1241,11 @@ public sealed partial class Interpreter
                 default:
                     if (!words.TryAdd(w.Letter, w))
                     {
+                        if (sets && w.Letter is 'I' or 'J' or 'K')
+                        {
+                            s.RepeatedArguments = [.. blockWords];
+                            break;
+                        }
                         s.Error(line, $"Address {PhilipsWords.Name(w.Letter)} appears more than once.");
                         words[w.Letter] = w;
                     }
@@ -1793,7 +1827,11 @@ public sealed partial class Interpreter
             double corner = s.Motion == MotionLinear && words.TryGetValue('R', out var rounding) ? Math.Max(0, Length(rounding, s)) : 0;
             double otherCorner = OtherFaceCorner(corner, s);
             if (corner > 0 || otherCorner > 0)
+            {
                 s.Corners[s.Moves.Count - 1] = new CornerCut(corner * CornerScale(s), CornerKind.Round) { OtherSize = otherCorner * CornerScale(s) };
+                if (s.Compensation == CutterCompensation.Off && !_dialect.CharmillesWire && !_dialect.FanucWire)
+                    s.WarnOnce("wire-round-g41", line, "R (corner round) without G41 or G42 in force: the control needs one of them for R to work, with H000 when there is no offset. The corner is drawn round, on the machine it may stay sharp.");
+            }
         }
         s.PlannedFace = null;
         s.OtherWords = null;
@@ -1913,12 +1951,7 @@ public sealed partial class Interpreter
             s.Error(line, "G66 without a program number (P).");
             return;
         }
-        var args = new double?[34];
-        foreach (var (letter, word) in words)
-        {
-            if (MacroArgument(letter) is int n)
-                args[n] = ArgumentValue(letter, word, s, _numbersWithoutPointAreIncrements);
-        }
+        var args = ArgumentsOf(words, line, s, _numbersWithoutPointAreIncrements);
         int repeats = words.TryGetValue('L', out var l) ? (int)Math.Round(l.Value) : 1;
         s.ModalMacro = new ModalMacroCall((int)Math.Round(program.Value), repeats, args, s.MacroDepth);
     }
@@ -1929,7 +1962,7 @@ public sealed partial class Interpreter
         if (s.ModalMacro is not { } modal || s.Call is not null || s.Return || s.MacroDepth != modal.Depth)
             return;
         s.Call = (modal.Program, modal.Repeats);
-        s.CallArgs = (double?[])modal.Args.Clone();
+        s.CallArgs = modal.Args;
     }
 
     /// <summary>
@@ -2189,16 +2222,17 @@ public sealed partial class Interpreter
         }
         // Older cycles with their parameters on the line (P01 …): G83 = cycle 1 pecking,
         // G85 = cycle 17 rigid tapping. They run at the next cycle call from where the tool is.
-        foreach (var (g, cycle, what) in new (int, int, LocalText)[] { (830, 1, "pecking"), (850, 17, "rigid tapping") })
+        foreach (var (g, cycle) in new[] { (830, 1), (850, 17) })
         {
             if (gCodes.Contains(g) && _heidenhain is { } setup && setup.ParametersByLine.TryGetValue(line, out var old)
                 && old.ContainsKey(HeidenhainIsoReader.OldCycleParameter(1)))
             {
                 gCodes.Remove(g);
                 s.HeidenhainCycle = cycle;
-                s.InfoOnce($"hh-old-{g}", line, $"{FormatG(g)} P01 … ({what}, an older cycle): from where the tool is at the cycle call, " +
-                    $"P01 set-up clearance above the surface, P02 depth, {(cycle == 1 ? (LocalText)"P03 peck, P05 feed" : "P03 pitch")}. " +
-                    $"Read as programs have it; not yet checked against the manual.");
+                if (cycle == 1)
+                    s.InfoOnce($"hh-old-{g}", line, "G83 P01 … (pecking, an older cycle): from where the tool is at the cycle call, P01 set-up clearance above the surface, P02 depth, P03 peck, P05 feed. It feeds again from 0.6 mm above the last depth (over 30 mm deep: a 50th of the depth), as in the manual of the TNC 410; a later control may keep another distance.");
+                else
+                    s.InfoOnce($"hh-old-{g}", line, "G85 P01 … (rigid tapping, an older cycle): from where the tool is at the cycle call, P01 set-up clearance above the surface, P02 depth, P03 pitch. Read as programs have it; not yet checked against the manual.");
                 skip = true;
             }
         }
@@ -2472,7 +2506,9 @@ public sealed partial class Interpreter
         {
             s.Feed = P(5);
         }
-        DrillHole(s.Position.X, s.Position.Y, start, surface + depth, line, s, peckStart: surface);
+        // Advanced stop distance (TNC 410 user's manual p. 125): 0.6 mm, for more than 30 mm of depth a 50th of it, 7 mm at most.
+        double? above = cycle == 1 ? Math.Abs(depth) <= 30 ? 0.6 : Math.Min(Math.Abs(depth) / 50, 7) : null;
+        DrillHole(s.Position.X, s.Position.Y, start, surface + depth, line, s, peckClearance: above, peckStart: surface);
         (s.Cycle, s.CycleQ, s.CyclePecks, s.ReturnToInitial, s.CycleInitialZ, s.Feed) = saved;
     }
 
@@ -2819,20 +2855,52 @@ public sealed partial class Interpreter
             ? word.Value * (s.Inch ? 0.0001 : 0.001)
             : word.Value;
 
+    /// <summary>
+    /// The arguments of G65 / G66 as #1–#33. With I, J and K more than once they are sets, in the order written: #4–#6, #7–#9 up to
+    /// #31–#33 (Haas: alternate addressing; Fanuc: argument specification II). Of two for the same variable the later one counts.
+    /// </summary>
+    private MacroArguments ArgumentsOf(Dictionary<char, Word> words, int line, State s, bool increments)
+    {
+        var args = new MacroArguments(new double?[34], []);
+        int set = 0;
+        char last = '\0';
+        foreach (var word in s.RepeatedArguments ?? [.. words.Values])
+        {
+            int? number = MacroArgument(word.Letter);
+            if (s.RepeatedArguments is not null && word.Letter is 'I' or 'J' or 'K')
+            {
+                if (set == 0 || word.Letter <= last)
+                    set++;
+                last = word.Letter;
+                if (set > 10)
+                {
+                    s.Error(line, "G65 / G66 with more than ten sets of I, J and K: there are no variables for them (#4 to #33); they are left out.");
+                    break;
+                }
+                number = 3 * set + 1 + (word.Letter - 'I');
+            }
+            if (number is not int n)
+                continue;
+            args.Values[n] = ArgumentValue(word.Letter, word, s, increments);
+            if (s.UncertainWords.Contains(word))
+                args.Uncertain.Add(n);
+            else
+                args.Uncertain.Remove(n);
+        }
+        if (s.RepeatedArguments is not null && _dialect.HaasRules != true)
+            s.InfoOnce("g65-sets", line, "I, J and K more than once: read as argument specification II (#4–#6, #7–#9 …). A Fanuc control does so while bit 7 (IJK) of parameter 6008 is 0.");
+        return args;
+    }
+
     /// <summary>G65 P<i>program</i> L<i>times</i> with arguments A–Z (argument specification I) as #1–#26.</summary>
-    private static void MacroCall(Dictionary<char, Word> words, int line, State s, bool increments)
+    private void MacroCall(Dictionary<char, Word> words, int line, State s, bool increments)
     {
         if (!words.TryGetValue('P', out var p))
         {
             s.Error(line, "G65 without a program number (P).");
             return;
         }
-        var args = new double?[34];
-        foreach (var (letter, word) in words)
-        {
-            if (MacroArgument(letter) is int n)
-                args[n] = ArgumentValue(letter, word, s, increments);
-        }
+        var args = ArgumentsOf(words, line, s, increments);
         int repeats = words.TryGetValue('L', out var l) ? (int)Math.Round(l.Value) : 1;
         s.Call = ((int)Math.Round(p.Value), repeats);
         s.CallArgs = args;
@@ -2860,15 +2928,17 @@ public sealed partial class Interpreter
                 case AssignStatement a:
                     return s.Assign(a, line) ? pc + 1 : null;
                 case IfThenStatement it:
-                    if (Truth(it.Condition.Eval(s)))
+                    if (Decided(it.Condition, line, s, alarm: it.Then.Target.Constant == 3000) is not bool then)
+                        return pc + 1;
+                    if (then)
                         return s.Assign(it.Then, line) ? pc + 1 : null;
                     return pc + 1;
                 case GotoStatement g:
                     return Jump(g.Target, blocks, pc, mainEnd, externalStarts, s, line);
                 case IfGotoStatement ig:
-                    return Truth(ig.Condition.Eval(s)) ? Jump(ig.Target, blocks, pc, mainEnd, externalStarts, s, line) : pc + 1;
+                    return Decided(ig.Condition, line, s) == true ? Jump(ig.Target, blocks, pc, mainEnd, externalStarts, s, line) : pc + 1;
                 case WhileStatement w:
-                    if (Truth(w.Condition.Eval(s)))
+                    if (Decided(w.Condition, line, s) == true)
                     {
                         s.Loops.RemoveAll(loop => loop.Id == w.Id);
                         s.Loops.Add((w.Id, pc));
@@ -4088,6 +4158,11 @@ public sealed partial class Interpreter
         {
             if (Q.TryGetValue(n, out double value))
                 return value;
+            if (IsUndefined(n))
+            {
+                WarnOnce($"q-undefined-{n}", CurrentLine, $"Q{n} is undefined here (SET UNDEFINED): 0 is used in this block.");
+                return 0;
+            }
             switch (n)
             {
                 case 108 when KnownToolRadius(Tool) is double radius:
@@ -4111,6 +4186,17 @@ public sealed partial class Interpreter
                     return 0;
             }
         }
+
+        private readonly HashSet<int> _undefined = [];
+
+        /// <summary>FN 0: Q n SET UNDEFINED: it has no value until the program gives it one again.</summary>
+        public void Undefine(int n)
+        {
+            Q.Remove(n);
+            _undefined.Add(n);
+        }
+
+        public bool IsUndefined(int n) => _undefined.Contains(n) && !Q.ContainsKey(n);
 
         /// <summary>The Q parameters written since the last Heidenhain cycle definition: the others are left from cycles before.</summary>
         public HashSet<int> HhCycleGiven { get; } = [];
@@ -4369,7 +4455,10 @@ public sealed partial class Interpreter
         // ---- custom macro B
 
         /// <summary>Arguments of a G65 call made by the block just executed (#1–#33).</summary>
-        public double?[]? CallArgs { get; set; }
+        public MacroArguments? CallArgs { get; set; }
+
+        /// <summary>The words of a G65 / G66 that has I, J or K more than once, in the order written.</summary>
+        public IReadOnlyList<Word>? RepeatedArguments { get; set; }
 
         private readonly Stack<double?[]> _locals = new([new double?[34]]);
         private readonly Stack<List<(int Id, int Pc)>> _loops = new([new List<(int Id, int Pc)>()]);
@@ -4383,11 +4472,15 @@ public sealed partial class Interpreter
 
         public ModalMacroCall? ModalMacro { get; set; }
 
-        public void EnterSubprogram(double?[]? macroArgs)
+        public void EnterSubprogram(MacroArguments? macroArgs)
         {
             _loops.Push(new List<(int Id, int Pc)>()); // WHILE / END nesting is per program
             if (macroArgs is not null)
-                _locals.Push((double?[])macroArgs.Clone()); // M98 shares the caller's local variables
+            {
+                // M98 shares the caller's local variables
+                _locals.Push((double?[])macroArgs.Values.Clone());
+                _uncertainLocals.Push([.. macroArgs.Uncertain]);
+            }
         }
 
         public void LeaveSubprogram(bool macro)
@@ -4395,13 +4488,19 @@ public sealed partial class Interpreter
             if (_loops.Count > 1)
                 _loops.Pop();
             if (macro && _locals.Count > 1)
+            {
                 _locals.Pop();
+                _uncertainLocals.Pop();
+            }
         }
 
         double? IMacroVariables.Get(int n) => GetVariable(n);
 
         public double? GetVariable(int n)
         {
+            UncertainRead |= IsUncertain(n);
+            if (SkipLine is int skipped && n is >= 5061 and <= 5063)
+                return SkipPoint(n, skipped);
             double scale = Inch ? 1 / 25.4 : 1;
             switch (n)
             {
@@ -4435,7 +4534,11 @@ public sealed partial class Interpreter
                 case >= PhilipsWords.EBase:
                     return E.TryGetValue(n - PhilipsWords.EBase, out double parameter) ? parameter
                         : throw new MacroException($"E{n - PhilipsWords.EBase} has no value here (perhaps set on the control).");
-                case >= HeidenhainIsoReader.QBase: return QValueOf(n - HeidenhainIsoReader.QBase); // Heidenhain Q n
+                case >= HeidenhainIsoReader.QBase: // Heidenhain Q n; null when the program has made it undefined
+                    if (!IsUndefined(n - HeidenhainIsoReader.QBase))
+                        return QValueOf(n - HeidenhainIsoReader.QBase);
+                    UndefinedRead = true;
+                    return null;
                 case 3001 or 3002: return 0; // timers
                 default:
                     if (WorkVariable(n, out int code, out int axis))
@@ -4481,7 +4584,8 @@ public sealed partial class Interpreter
         public bool Assign(AssignStatement a, int line)
         {
             int n = (int)Math.Round(a.Target.Index.Eval(this) ?? 0);
-            double? value = a.Value.Eval(this);
+            double? value = EvalMarked(a.Value);
+            MarkUncertain(n, UncertainRead);
             switch (n)
             {
                 case >= 1 and <= 33:
@@ -4491,7 +4595,10 @@ public sealed partial class Interpreter
                     _common[n] = value;
                     return true;
                 case >= HeidenhainIsoReader.QBase:
-                    Q[n - HeidenhainIsoReader.QBase] = value ?? 0;
+                    if (value is double known && !UndefinedRead)
+                        Q[n - HeidenhainIsoReader.QBase] = known;
+                    else
+                        Undefine(n - HeidenhainIsoReader.QBase); // Q2 = Q1, and Q1 is undefined
                     return true;
                 case var _ when WorkVariable(n, out int code, out int axis):
                 {
@@ -4502,6 +4609,9 @@ public sealed partial class Interpreter
                     SetWork(code, axis == 0 ? old with { X = v } : axis == 1 ? old with { Y = v } : old with { Z = v }, line, added: _g54Read);
                     return true;
                 }
+                case 3000 when UncertainFrom is int from:
+                    Warning(line, $"Alarm {value?.ToString("0", System.Globalization.CultureInfo.InvariantCulture) ?? ""} (#3000): whether the program comes here depends on the skip signal (line {from + 1}), which is not known here. The machine may stop; the simulation goes on.");
+                    return true;
                 case 3000:
                     Error(line, $"Alarm {value?.ToString("0", System.Globalization.CultureInfo.InvariantCulture) ?? ""} (#3000): the machine would stop here.");
                     Ended = true;
@@ -4803,4 +4913,7 @@ internal sealed record PhilipsCycle(int Code, double Clearance, double Depth, do
 internal sealed record PhilipsPocket(double X, double Y, double? Radius, double? Step, bool Clockwise);
 
 /// <summary>A G66 call in force: program, repeats, arguments, and the macro level it was set at.</summary>
-internal sealed record ModalMacroCall(int Program, int Repeats, double?[] Args, int Depth);
+internal sealed record ModalMacroCall(int Program, int Repeats, MacroArguments Args, int Depth);
+
+/// <summary>The values of #1–#33 that a macro is called with, and which of them come from where a skip signal stopped a move.</summary>
+internal sealed record MacroArguments(double?[] Values, HashSet<int> Uncertain);

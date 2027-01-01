@@ -35,7 +35,7 @@ point that the program gives. The codes are those of G code system A; system B i
 | G29 | From the reference position through the point of the last G28 to the point given (common p. 94) | Simulated | ✅ |
 | G28.2, G30.2 | As G28 / G30, without the check at the end | Home as for G28 | ⚠️ |
 | G28 / G30 | Return to the reference position through the point given; U0 W0 goes straight there | Home is drawn outside all that the program does | ⚠️ |
-| G31 | Skip: feed until a signal comes | Drawn to the programmed end | ⚠️ |
+| G31 | Skip: feed until a signal comes | Drawn to the programmed end, with a message. #5061 and #5062 are that end, as if no signal came, with a warning; an alarm (#3000) or a jump that depends on them is told as such, and does not end the simulation | ⚠️ |
 | G32 | Threading at the lead F, along Z, X or a cone (p. 24); Q is the angle at which it starts, for threads with several starts (p. 32) | Simulated; blocks one after the other are one thread | ✅ |
 | G34 | Threading with a lead that changes by K each turn (p. 27) | Simulated, with the alarm for a lead that gets down to nothing (PS0313) | ✅ |
 | G33 | System B: threading, as G32 of system A | Simulated | ✅ |
@@ -53,7 +53,7 @@ point that the program gives. The codes are those of G code system A; system B i
 | G53 | Machine coordinates, this block | Drawn as a move home | ⚠️ |
 | G54–G59 | Work offsets | Simulated | ✅ |
 | G54.1 | Additional work offsets P1… | Simulated | ✅ |
-| G65 | Macro call | Simulated | ✅ |
+| G65 | Macro call, with argument specification I or II as on the mill | Simulated | ✅ |
 | G66 | Modal macro call: after every block that moves an axis, until G67 | Simulated | ✅ |
 | G66.1 | Macro in place of every block that follows (common p. 331) | Not simulated: the blocks after it are drawn as they are written | ❌ |
 | G67 | Modal macro call off | Simulated | ✅ |

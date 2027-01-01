@@ -25,7 +25,7 @@ or G64 P; Haas from a code only
 Haas has (G154, G187, G47, G150, G110–G129, M97); a Sodick wire program from its header (`H000 =`,
 `C000 =`), TP / TN, or G92 with T84–T91; a Fanuc wire program from G92 with I, or T with G51 / G52, without Z or a tool change; a Charmilles Robofil wire program from G38 / G39 with G92 and no
 S or T word. A lathe program is found by G96, G50 S, G28 U W, G70–G76 with P and Q, or tools
-written as T0101 with moves in X and Z only; it is read for Haas when the tool has three digits (T101) or a cycle stands in one block (G71 with D).
+written as T0101 with moves in X and Z only; it is read for Haas when the tool has three digits (T101) or a cycle stands in one block (G71 with D), or with G170–G172.
 Anything else is read as Fanuc / Haas, where the few words the
 two read differently (G73 K, G04 P with a point, M97) are decided by their context, with a message.
 The **Control** button in the viewer chooses one for the file instead; the choice is kept.
@@ -54,15 +54,15 @@ A test runs every code of every table and compares what it says with its mark.
 
 ## Still to check
 
-- **HEIDENHAIN**: a move with an undefined Q (the control does not make it; CutSight reads 0), and the older cycles G83 / G85, which are in the Cycle Programming manual (read as programs have them).
-- **Haas**: the way between the strokes in G150 pockets, and the G73 back-off between pecks (Setting 22, fixed at 0.5 mm here).
+- **HEIDENHAIN**: the older cycles G83 / G85, which are in the Cycle Programming manual (read as programs have them).
+- **Haas**: the way between the strokes in G150 pockets, the distances of G73 and G83 between pecks (Setting 22, fixed at 0.5 mm here), and U of the roughing cycles after G171.
 - **Lathes**: the 45° run-out of G76 / G92 and the escape R of G71 / G72 when the program does not give them (parameters 5130 and 5133 of the machine), G71 with two axes in the first block on Haas, and G83 with an R written as a position.
 - **Philips 432**: the G41 / G42 start-up and the G40 end at the intersection of the offset moves (drawn at right angles), the machine constants behind G73 A4= (factor or percentage, tool axis scaled or not) and I of G87 / G89.
-- **LinuxCNC**: the lead-in of G41 / G42 (drawn at right angles to the first move), the knots of G5.2 / G5.3 curves; the machine's own values (INI file, HAL, stored offsets) are not known.
-- **Fanuc**: the rules of `,C` / `,R` corners and the order in which GOTO looks for a block number, macro argument specification II (repeated I / J / K), the interference check between blocks further apart (No. 19625) and the circular angle check, G28 / G30 to the machine's reference position.
+- **LinuxCNC**: the lead-in of G41 / G42 (drawn at right angles to the first move); the machine's own values (INI file, HAL, stored offsets) are not known.
+- **Fanuc**: the rules of `,C` / `,R` corners and the order in which GOTO looks for a block number, the interference check between blocks further apart (No. 19625) and the circular angle check, G28 / G30 to the machine's reference position.
 - **Charmilles wire**: the D offsets are in the machine's table, so every D is drawn as half the wire (Ø0.25, or a (D0.30) comment) plus the gap; taper (A with G28–G30) against a program that ran, G38 / G39 at the start / end of the segment, and how the offset works with twist (G32) are not confirmed.
 - **Fanuc wire**: no operator's manual has been read yet; the page rests on a Fanuc patent and on programs that owners published. The side G51 / G52 lean to, G10 P R, numbers without a point and M15 are to be checked.
-- **Sodick wire**: numbers without a point in metric (the Mark 25 manual gives only 4-place inch), the G148–G749 machine settings and the other FLAG words are not in the manuals; the way G141 / G142 blocks are written (`XY : XY`) is not checked against the manual; the full LN2W programming manual is still to be found.
+- **Sodick wire**: numbers without a point in metric (the Mark 25 manual gives only 4-place inch), the G148–G749 machine settings and the other FLAG words are not in the manuals; the way G141 / G142 blocks are written (`XY : XY`) is not checked against the manual; neither are several FLAG7D in one program, TP / TN that change within it, and R without G41 / G42; the full LN2W programming manual is still to be found.
 
 Do you run one of these machines, or have its manual? An [issue](https://github.com/movidiu64/CutSight/issues) with what the control does, and the page of the manual if there is one, settles a point better than anything else.
 
