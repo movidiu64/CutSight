@@ -93,6 +93,93 @@ public class BetweenCellsTests
         }
     }
 
+    /// <summary>The start of a program for a plate of 320 x 90 with two slots, one beside the other, and a tool that comes down over what is between them.</summary>
+    private static string Slots(double y, double web, string tool = "D8 FL20 SO40", string down = "G0 Z-4.") =>
+        $"(CUTSIGHT STOCK X0 Y0 Z-20 X320 Y90 Z0)\n(CUTSIGHT T1 D8 FL20 SO40)\n(CUTSIGHT T2 {tool})\nG21 G90 G17\nT1 M6\nG0 X30. Y{N(y)} Z5.\nG1 Z-6. F300\nG1 X290.\nG0 Z5.\n"
+        + $"G0 X30. Y{N(y + 8 + web)}\nG1 Z-6. F300\nG1 X290.\nG0 Z5.\nT2 M6\nG0 X140. Y{N(y + 4.5 + web / 2)}\n{down}\nG0 Z5.\nM30\n";
+
+    [Theory]
+    [InlineData("D8", 0, false)]
+    [InlineData("D8", 0.06, true)] // what rounding may leave is less
+    [InlineData("D8", 0.2, true)]
+    [InlineData("D8", 0.6, true)]
+    [InlineData("BALL D8", 0, false)]
+    [InlineData("BALL D8", 0.1, true)]
+    [InlineData("D3 DRILL", 0, false)]
+    [InlineData("D3 DRILL", 0.1, true)]
+    public void A_web_between_two_slots_is_told_wherever_the_cells_lie(string tool, double web, bool told)
+    {
+        foreach (int cells in new[] { 200, 400, 800 })
+        {
+            for (int k = 0; k < 10; k++)
+            {
+                var hits = Hits(Read(Slots(30 + 320.0 / cells * k / 10, web, tool + " FL20 SO40")), cells);
+                Assert.True(told ? hits is [{ Line: 15, Kind: CollisionKind.Rapid, Depth: > 2 and < 4.01 }] : hits.Count == 0, $"{cells} cells, {k}: {string.Join("; ", hits)}");
+            }
+        }
+    }
+
+    [Theory]
+    [InlineData("G0 X180. Z-4.", CollisionKind.Rapid, 4)] // across it on a slope
+    [InlineData("G0 Z-4.\nG0 X180.", CollisionKind.Rapid, 4)]
+    [InlineData("G1 Z-5.9 F100", CollisionKind.Holder, 0.9)] // the cutter is only 1 mm wide: the holder comes down on the rest
+    public void Nor_does_it_matter_how_the_web_is_met(string down, CollisionKind kind, double depth)
+    {
+        for (int k = 0; k < 10; k++)
+        {
+            string tool = kind == CollisionKind.Holder ? "D1 FL3 SO5 HOLDER D7 L30" : "D8 FL20 SO40";
+            Assert.DoesNotContain(Hits(Read(Slots(30 + k * 0.04, 0, tool, down)), 800), c => c.Kind == kind);
+            Assert.Contains(Hits(Read(Slots(30 + k * 0.04, 0.2, tool, down)), 800), c => c.Line == 15 && c.Kind == kind && Math.Abs(c.Depth - depth) < 0.05);
+        }
+    }
+
+    /// <summary>A hole in circles, down step by step or in a helix, leaves a pin when the circle is wider than the tool.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void The_pin_in_the_middle_of_a_hole_is_told(bool helix)
+    {
+        for (int k = 0; k < 10; k++)
+        {
+            string Program(double pin) => $"(CUTSIGHT STOCK X0 Y0 Z-20 X200 Y60 Z0)\n(CUTSIGHT T1 D10 FL20 SO40)\nG21 G90 G17\nT1 M6\nG0 X{N(105 + k * 0.025 + pin / 2)} Y{N(30 + k * 0.017)} Z5.\nG1 Z0. F300\n"
+                + (helix ? "" : "G1 Z-6.\n") + string.Concat(Enumerable.Range(1, 3).Select(n => $"G3 I{N(-5 - pin / 2)} J0. Z{N(helix ? -2 * n : -6)}\n")) + $"G3 I{N(-5 - pin / 2)} J0.\nG0 Z5.\n"
+                + $"G0 X{N(101 + k * 0.025)}\nG0 Z-5.\nG0 Z5.\nM30\n";
+            Assert.Empty(Hits(Read(Program(0)), 400));
+            var hit = Assert.Single(Hits(Read(Program(0.2)), 400));
+            Assert.Equal((CollisionKind.Rapid, 5), (hit.Kind, Math.Round(hit.Depth, 2)));
+        }
+    }
+
+    [Fact]
+    public void A_web_that_an_earlier_clamping_left_is_told()
+    {
+        var options = new InterpreterOptions { Dialect = ControlCatalog.All["fanuc"].Dialect, Machine = ControlCatalog.All["fanuc"].Machine };
+        for (int k = 0; k < 10; k++)
+        {
+            foreach (double web in new[] { 0, 0.2 })
+            {
+                var first = Read(Slots(30 + k * 0.04, web, down: "G0 Z2."));
+                var path = Interpreter.Run($"(CUTSIGHT STOCK FROM OP1 UP TOP)\n(CUTSIGHT T2 D8 FL20 SO40)\nG21 G90 G17\nT2 M6\nG0 X140. Y{N(34.5 + k * 0.04 + web / 2)} Z5.\nG0 Z-4.\nG0 Z5.\nM30\n",
+                    options with { PartSource = _ => new("OP1.nc", first, StockBox.Automatic(first), false) });
+                Assert.DoesNotContain(path.Diagnostics, d => d.Severity == DiagnosticSeverity.Error);
+                var hits = Hits(path, 800);
+                Assert.True(web > 0 ? hits is [{ Line: 5, Depth: > 3.9 and < 4.1 }] : hits.Count == 0, $"{web}, {k}: {string.Join("; ", hits)}");
+            }
+        }
+    }
+
+    [Fact]
+    public void A_web_in_a_tilted_plane_is_told()
+    {
+        for (int k = 0; k < 8; k++)
+        {
+            string Program(double web) => $"(CUTSIGHT STOCK X0 Y0 Z-30 X80 Y60 Z0)\n(CUTSIGHT T1 D10 FL20 SO60)\nG21 G90 G17\nT1 M6\nG0 X0 Y0 Z80.\nG68.2 X40. Y{N(20 + k * 0.05)} Z0 I0 J30. K0\nG53.1\nG0 X-20. Y0 Z40.\n"
+                + $"G1 Z-6. F300\nG1 X20.\nG0 Z40.\nG0 X-20. Y{N(10 + web)}\nG1 Z-6.\nG1 X20.\nG0 Z40.\nG0 X0 Y{N(4.3 + web / 2)}\nG0 Z-5.\nG0 Z40.\nG69\nM30\n";
+            Assert.Empty(Hits(Read(Program(0)), 200));
+            Assert.Contains(Hits(Read(Program(0.2)), 200), c => c is { Line: 16, Kind: CollisionKind.Rapid, Depth: > 1 });
+        }
+    }
+
     /// <summary>With cells of 0.4 mm no more is told than with much finer ones, and next to nothing less.</summary>
     [Fact]
     public void A_coarse_stock_tells_what_a_fine_one_does()
@@ -111,7 +198,7 @@ public class BetweenCellsTests
             Interlocked.Add(ref missed, fine.Except(coarse).Count());
         });
         Assert.True(told > 100, $"only {told} told");
-        Assert.True(missed <= told / 25, $"{missed} of {told} missed"); // slivers thinner than a cell
+        Assert.True(missed <= told / 50, $"{missed} of {told} missed"); // what is thinner than a few hundredths
     }
 
     private static string AtRandom(Random random)
