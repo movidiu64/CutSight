@@ -1815,11 +1815,7 @@ public sealed partial class Interpreter
         }
 
         SettleAxes(s);
-        if (s.PolarPending is { } polar)
-        {
-            (s.PolarOrigin, s.PolarRadius, s.PolarAngle) = polar;
-            s.PolarPending = null;
-        }
+        s.KeepPolar();
 
         // Sodick corner rounding: G01 X… R… rounds the corner at the end of this move.
         if (s.IsWire && s.Moves.Count > movesBefore)
@@ -3141,6 +3137,7 @@ public sealed partial class Interpreter
                 axes.Target = new AxisAngles(axes.At.Tilt + axes.Step.Tilt, axes.At.Turn + axes.Step.Turn);
             var hole = Target(words, s); // X / Y only (Z is the depth); polar coordinates too
             DrillHole(hole.X, hole.Y, rLevel, bottom, line, s);
+            s.KeepPolar();
         }
     }
 
@@ -3415,7 +3412,8 @@ public sealed partial class Interpreter
                 return;
             if (words.TryGetValue('A', out var aw) && HasRotary(s) && (s.Rotary ?? s.StartRotary(_dialect.HaasRules == true)) is { } rotary)
             {
-                rotary.Work[code] = Angle(aw) + (s.Absolute ? 0 : rotary.Work.GetValueOrDefault(code));
+                if (rotary.Work.Set(code, Angle(aw), isAdded: !s.Absolute, s.Moves.Count > 0))
+                    SayLateAngle(line, s);
                 if (!"XYZ".Any(words.ContainsKey))
                     return;
             }
@@ -3423,8 +3421,8 @@ public sealed partial class Interpreter
             {
                 foreach (char letter in "ABC")
                 {
-                    if (words.TryGetValue(letter, out var angle))
-                        mill.Work[(code, letter)] = Angle(angle) + (s.Absolute ? 0 : mill.Work.GetValueOrDefault((code, letter)));
+                    if (words.TryGetValue(letter, out var angle) && mill.Work[letter].Set(code, Angle(angle), isAdded: !s.Absolute, s.Moves.Count > 0))
+                        SayLateAngle(line, s);
                 }
                 if (!"XYZ".Any(words.ContainsKey))
                     return;
@@ -4046,6 +4044,14 @@ public sealed partial class Interpreter
 
         /// <summary>The polar values of the block being run, kept once it has run.</summary>
         public (Vec3 Origin, double Radius, double Angle)? PolarPending { get; set; }
+
+        /// <summary>The polar values of a move that is made hold for the next one, in a repeat of a cycle too.</summary>
+        public void KeepPolar()
+        {
+            if (PolarPending is { } polar)
+                (PolarOrigin, PolarRadius, PolarAngle) = polar;
+            PolarPending = null;
+        }
 
         /// <summary>Where the last G92 put the program (the wire's mirror and rotation centre).</summary>
         public Vec3 G92Point { get; set; }

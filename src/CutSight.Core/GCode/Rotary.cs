@@ -10,6 +10,39 @@ namespace CutSight.Core.GCode;
 /// </summary>
 public sealed partial class Interpreter
 {
+    /// <summary>
+    /// The angles of one axis in the work offsets that the program sets, degrees. The drawing counts from the zero of G54 as it was for the first
+    /// moves, so a new angle of G54, or of the external offset (code 0), turns the axis for what follows, as on the machine.
+    /// </summary>
+    private sealed class WorkAngles
+    {
+        private readonly Dictionary<int, double> _table = [];
+        private double? _drawnG54, _drawnExternal;
+
+        /// <summary>A new angle of an offset. True when it is the first one of G54, and there are moves already: what the machine had for them is not known.</summary>
+        public bool Set(int code, double angle, bool isAdded, bool hasMoves)
+        {
+            bool known = _table.TryGetValue(code, out double old);
+            if (hasMoves && code == 54)
+                _drawnG54 ??= old;
+            if (hasMoves && code == 0)
+                _drawnExternal ??= old;
+            _table[code] = isAdded ? old + angle : angle;
+            return hasMoves && code == 54 && !known && angle != 0;
+        }
+
+        /// <summary>Where the zero of a work offset is, from that of the drawing. One that nobody set is taken to be that of G54.</summary>
+        public double ZeroOf(int code) =>
+            (_table.TryGetValue(code, out double a) ? a - (_drawnG54 ?? _table.GetValueOrDefault(54)) : 0)
+            + (_drawnExternal is double external ? _table.GetValueOrDefault(0) - external : 0);
+
+        /// <summary>The zero of the drawing, from that of the machine.</summary>
+        public double OnMachine => (_drawnG54 ?? _table.GetValueOrDefault(54)) + (_drawnExternal ?? _table.GetValueOrDefault(0));
+    }
+
+    private static void SayLateAngle(int line, State s) =>
+        s.InfoOnce("g54-angle-late", line, "G54 gets its angle here, after the first moves. What the machine had before is not known: 0° is assumed for them.");
+
     private sealed class RotaryState(RotaryTable table)
     {
         public RotaryTable Table { get; } = table;
@@ -21,11 +54,11 @@ public sealed partial class Interpreter
         /// <summary>How far G91 takes it in each repeat of a cycle.</summary>
         public double Step { get; set; }
 
-        /// <summary>The A of the work offsets that the program sets, degrees.</summary>
-        public Dictionary<int, double> Work { get; } = [];
+        /// <summary>The A of the work offsets that the program sets.</summary>
+        public WorkAngles Work { get; } = new();
 
-        /// <summary>From the zero of G54 to that of another work offset; its own offset does not count, as everything is drawn from it.</summary>
-        public double ZeroOf(int code) => (Work.TryGetValue(code, out double a) ? a - Work.GetValueOrDefault(54) : 0) + LocalShift + G92Shift;
+        /// <summary>From the zero of the drawing to that of a work offset.</summary>
+        public double ZeroOf(int code) => Work.ZeroOf(code) + LocalShift + G92Shift;
 
         /// <summary>G52 A, and what G92 A shifts, for all work offsets.</summary>
         public double LocalShift { get; set; }
@@ -204,7 +237,7 @@ public sealed partial class Interpreter
             s.Warning(line, "A goes to a place of the machine while G107 is on: the mapping ends here.");
             EndMapping(line, s);
         }
-        rotary.Target = (toPlace ? Angle(word) : 0) - rotary.Work.GetValueOrDefault(54);
+        rotary.Target = (toPlace ? Angle(word) : 0) - rotary.Work.OnMachine;
         Rotate(line, s);
     }
 

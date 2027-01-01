@@ -54,14 +54,13 @@ public sealed partial class Interpreter
         /// <summary>The highest place of the machine a move has gone to.</summary>
         public double Highest { get; set; } = double.NegativeInfinity;
 
-        /// <summary>The angles of the work offsets that the program sets, and of G52 and G92 for all of them, degrees.</summary>
-        public Dictionary<(int Code, char Axis), double> Work { get; } = [];
+        /// <summary>The angles of the work offsets that the program sets, by axis, and of G52 and G92 for all of them, degrees.</summary>
+        public Dictionary<char, WorkAngles> Work { get; } = new() { ['A'] = new(), ['B'] = new(), ['C'] = new() };
         public Dictionary<char, double> Local { get; } = [];
         public Dictionary<char, double> Shifted { get; } = [];
 
-        /// <summary>From the zero of G54 to that of another work offset; its own offset does not count, as everything is drawn from it.</summary>
-        public double ZeroOf(int code, char axis) =>
-            (Work.TryGetValue((code, axis), out double a) ? a - Work.GetValueOrDefault((54, axis)) : 0) + Local.GetValueOrDefault(axis) + Shifted.GetValueOrDefault(axis);
+        /// <summary>From the zero of the drawing to that of a work offset.</summary>
+        public double ZeroOf(int code, char axis) => Work[axis].ZeroOf(code) + Local.GetValueOrDefault(axis) + Shifted.GetValueOrDefault(axis);
 
         public bool Turns => !Target.IsNear(At);
 
@@ -508,7 +507,7 @@ public sealed partial class Interpreter
         {
             if (!words.TryGetValue(letter, out var word) || axes.Axes[letter] is not { } axis)
                 continue;
-            double to = (toPlace ? Angle(word) : 0) - axes.Work.GetValueOrDefault((54, letter));
+            double to = (toPlace ? Angle(word) : 0) - axes.Work[letter].OnMachine;
             if (toPlace)
                 CheckTravel(axis, to, line, s);
             target = axes.With(target, letter, to);
