@@ -47,8 +47,7 @@ public sealed class NotepadLinkTests : IDisposable
             Assert.False(view.ShowsText);
             Assert.False(view.FindControl<MenuItem>("RecentItem")!.IsEnabled);
         }
-        await Until(() => view.ShowsText);
-        Assert.Equal(there, text.Path);
+        await Until(() => view.ShowsText && text.Path == there); // the end of the link is known a moment before the program is taken over
 
         // Notepad++ again, and nothing was done here meanwhile: its program comes back.
         await using (await Notepad(link.PipeName, there))
@@ -66,7 +65,7 @@ public sealed class NotepadLinkTests : IDisposable
         link.Start();
         await using (await Notepad(link.PipeName, there))
             await Until(() => view.FileTitle.Text == "there.nc");
-        await Until(() => view.ShowsText);
+        await Until(() => view.ShowsText && text.Path == there);
 
         text.Editor.Document.Insert(0, "(MINE)\n");
         Dispatcher.UIThread.RunJobs();
