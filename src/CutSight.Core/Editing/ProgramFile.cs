@@ -5,17 +5,29 @@ namespace CutSight.Core.Editing;
 /// <summary>A program as text, with the encoding to write it back in so that nothing else in the file changes.</summary>
 public sealed record ProgramFile(string Text, Encoding Encoding, bool HasMark)
 {
+    /// <summary>The mark of another encoding at the start of a file that is not in it; empty for nearly all files.</summary>
+    private byte[] StrayMark { get; init; } = [];
+
     /// <summary>
     /// UTF-8, or UTF-16 with its mark. Anything else is an 8-bit file of some code page (old comments with
-    /// accents): read byte by byte, so every byte comes back as it was.
+    /// accents): read byte by byte, so every byte comes back as it was. So is one with a mark that does not hold to it.
     /// </summary>
     public static ProgramFile Read(byte[] bytes)
     {
         foreach (Encoding marked in new Encoding[] { new UTF8Encoding(true), Encoding.Unicode, Encoding.BigEndianUnicode })
         {
             var mark = marked.GetPreamble();
-            if (bytes.AsSpan().StartsWith(mark))
-                return new ProgramFile(marked.GetString(bytes, mark.Length, bytes.Length - mark.Length), marked, true);
+            if (!bytes.AsSpan().StartsWith(mark))
+                continue;
+            try
+            {
+                var exact = Encoding.GetEncoding(marked.CodePage, EncoderFallback.ExceptionFallback, DecoderFallback.ExceptionFallback);
+                return new ProgramFile(exact.GetString(bytes, mark.Length, bytes.Length - mark.Length), marked, true);
+            }
+            catch (DecoderFallbackException)
+            {
+                return new ProgramFile(Encoding.Latin1.GetString(bytes, mark.Length, bytes.Length - mark.Length), Encoding.Latin1, false) { StrayMark = mark };
+            }
         }
         try
         {
@@ -48,5 +60,5 @@ public sealed record ProgramFile(string Text, Encoding Encoding, bool HasMark)
     }
 
     /// <summary>The bytes of another text (the program after an edit), written as this file is.</summary>
-    public byte[] Write(string text) => HasMark ? [.. Encoding.GetPreamble(), .. Encoding.GetBytes(text)] : Encoding.GetBytes(text);
+    public byte[] Write(string text) => [.. HasMark ? Encoding.GetPreamble() : StrayMark, .. Encoding.GetBytes(text)];
 }

@@ -130,7 +130,7 @@ public static class SettingsComments
     }
 
     private static (int, int) Rank(string key) => (Array.IndexOf(Order, char.IsDigit(key[^1]) && key != SecondChuck ? key[..1] : key),
-        !char.IsDigit(key[^1]) || key == SecondChuck ? 0 : key.Contains('P') ? 1000 + int.Parse(key[(key.IndexOf('P') + 1)..], CultureInfo.InvariantCulture)
+        !char.IsDigit(key[^1]) || key == SecondChuck ? 0 : key.Contains('P') ? int.TryParse(key[(key.IndexOf('P') + 1)..], out int more) && more < 100000 ? 1000 + more : int.MaxValue
             : int.TryParse(key[1..], out int number) ? number : int.MaxValue);
 
     private sealed class Line(int source, string text)
