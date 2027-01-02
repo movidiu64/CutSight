@@ -655,6 +655,11 @@ msgstr "M120: scula cu raza {0:0.###} nu încape în conturul din această linie
 msgid "M120: the tool of radius {0:0.###} does not fit into the contour of lines {1} to {2}: they are left out and material stays there, as on the control. The way past them may differ a little."
 msgstr "M120: scula cu raza {0:0.###} nu încape în conturul din liniile {1} – {2}: se ignoră și rămâne material acolo, ca pe comandă. Trecerea pe lângă ele poate diferi puțin."
 
+# ---- CutterCompensator.Narrow.cs
+
+msgid "The tool of radius {0:0.###} does not fit between this contour move and the one of line {1}: with cutter compensation it cuts up to {2:0.##} mm into the contour there. The two moves are not next to each other, so the control may not stop."
+msgstr "Scula cu raza {0:0.###} nu încape între această mișcare de contur și cea din linia {1}: cu compensarea razei taie până la {2:0.##} mm în contur acolo. Cele două mișcări nu sunt una lângă alta, deci comanda s-ar putea să nu se oprească."
+
 # ---- CutterCompensator.cs
 
 msgid "An arc right after G40: LinuxCNC stops with an error, cutter compensation ends on a straight move (G0 / G1). The tool jumps onto the programmed arc."
@@ -678,23 +683,41 @@ msgstr "Un colț minuscul la această mișcare scurtă (rotunjire din CAM): tras
 msgid "Cutter compensation: the offset moves do not meet at this corner (LinuxCNC stops with an error); the tool does not fit here."
 msgstr "Compensarea razei: mișcările corectate nu se întâlnesc la acest colț (LinuxCNC se oprește cu eroare); scula nu încape aici."
 
+msgid "Cutter compensation: the offset moves do not meet at this corner; the tool does not fit here. What the control does then is not in its manual: the straight move drawn between them is assumed."
+msgstr "Compensarea razei: mișcările corectate nu se întâlnesc la acest colț; scula nu încape aici. Manualul nu spune ce face comanda atunci: mișcarea dreaptă desenată între ele este presupusă."
+
 msgid "Cutter compensation: the offset moves do not meet at this corner (Fanuc alarm PS0033); the tool does not fit here."
 msgstr "Compensarea razei: mișcările corectate nu se întâlnesc la acest colț (alarma Fanuc PS0033); scula nu încape aici."
+
+msgid " (Fanuc alarm PS0041)"
+msgstr " (alarma Fanuc PS0041)"
+
+msgid " (the control stops: \"Tool radius too large\")"
+msgstr " (comanda se oprește: \"Tool radius too large\")"
+
+msgid " (LinuxCNC stops with an error)"
+msgstr " (LinuxCNC se oprește cu eroare)"
 
 msgid "the cutter radius {0:0.###} is not smaller than the arc radius {1:0.###}"
 msgstr "raza sculei {0:0.###} nu este mai mică decât raza arcului {1:0.###}"
 
+msgid " The control shows an error and stops here (manual p. 6-21). The path after it is drawn as if it went on."
+msgstr " Comanda afișează o eroare și se oprește aici (manual p. 6-21). Traseul de după este desenat ca și cum ar merge mai departe."
+
 msgid "the compensated arc would run backwards"
 msgstr "arcul compensat ar merge înapoi"
+
+msgid " The control does not stop: it keeps the direction of the arc and goes round the long way, {0:0}° on a radius of {1:0.###} mm, through the part, as drawn (manual p. 6-21)."
+msgstr " Comanda nu se oprește: păstrează sensul arcului și merge pe drumul lung, {0:0}° pe o rază de {1:0.###} mm, prin piesă, cum este desenat (manual p. 6-21)."
 
 msgid "the compensated move would run backwards by {0:0.#######} mm (programmed length in the plane {1:0.#######} mm, offset {2:0.####} mm)"
 msgstr "mișcarea compensată ar merge înapoi cu {0:0.#######} mm (lungimea programată în plan {1:0.#######} mm, corecția {2:0.####} mm)"
 
-msgid "Cutter compensation interference: {0}{1}; the tool does not fit here."
-msgstr "Interferență la compensarea razei: {0}{1}; scula nu încape aici."
+msgid " The control does not stop: it runs the path as drawn and cuts into the contour (manual p. 6-21)."
+msgstr " Comanda nu se oprește: parcurge traseul cum este desenat și taie în contur (manual p. 6-21)."
 
-msgid " (Fanuc alarm PS0041)"
-msgstr " (alarma Fanuc PS0041)"
+msgid "Cutter compensation interference: {0}{1}; the tool does not fit here.{2}"
+msgstr "Interferență la compensarea razei: {0}{1}; scula nu încape aici.{2}"
 
 # ---- Dialogs.cs
 
@@ -12028,8 +12051,8 @@ msgstr "Anulează compensarea; la fel o definiție de ciclu și G79. Singur în 
 msgid "Contouring compensation; starts at the intersection of the offset first move and the next one, also on an arc, whose centre is worked out again"
 msgstr "Compensare pe contur; începe la intersecția dintre paralela primei mișcări și a celei următoare, și pe un arc, al cărui centru se recalculează"
 
-msgid "simulated; outside a corner of more than 90° the tool goes round it on an arc (the control has a machine constant for the angle)"
-msgstr "simulat; la un colț exterior de peste 90° scula îl ocolește pe un arc (comanda are o constantă de mașină pentru unghi)"
+msgid "simulated; outside a corner the tool goes on to where the offsets meet, and round it on an arc when the path turns by more than 90°"
+msgstr "simulat; la un colț exterior scula merge până unde se întâlnesc paralelele și îl ocolește pe un arc când traseul se întoarce cu peste 90°"
 
 msgid "TO / PAST, modal with G40–G42: each programmed axis ends the radius before / past its coordinate, the other axis stays; both axes: along the move; G40 takes the tool tip back onto the programmed point"
 msgstr "PÂNĂ LA / DINCOLO, modal cu G40–G42: fiecare axă programată se oprește cu o rază înainte / după coordonata ei, cealaltă axă stă; ambele axe: de-a lungul mișcării; G40 aduce scula înapoi pe punctul programat"

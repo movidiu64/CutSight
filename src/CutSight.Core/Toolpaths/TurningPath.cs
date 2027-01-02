@@ -15,7 +15,7 @@ internal static class TurningPath
     {
         if (!moves.Any(m => m.Compensation != CutterCompensation.Off && m.CompensationRadius > 0))
             return moves;
-        var path = new List<Move>(CutterCompensator.Apply(moves, diagnostics, straightCorners, directionCheck: true));
+        var path = new List<Move>(CutterCompensator.Apply(moves, diagnostics, straightCorners, CompensatingControl.Fanuc));
         var before = Vec3.Zero;
         for (int i = 0; i < path.Count; i++)
         {
