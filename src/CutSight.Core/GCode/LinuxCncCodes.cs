@@ -396,9 +396,9 @@ public sealed partial class Interpreter
                     s.Error(line, "G92 needs at least one axis: LinuxCNC stops with an error.");
                     break;
                 }
-                // The tool gets the coordinates of the block; an axis that is not given has no offset.
-                var at = s.Position + s.G92Shift;
-                s.Reframe(() => p.StoredG92 = s.G92Shift = new Vec3(at.X - Axis('X', at.X), at.Y - Axis('Y', at.Y), at.Z - Axis('Z', at.Z)));
+                // The tool gets the coordinates of the block; an axis that is not given keeps its offset (2.9.4, convert_axis_offsets).
+                var at = s.Position;
+                s.Reframe(() => p.StoredG92 = s.G92Shift += new Vec3(at.X - Axis('X', at.X), at.Y - Axis('Y', at.Y), at.Z - Axis('Z', at.Z)));
                 break;
             }
             case 921 or 922:
@@ -435,6 +435,11 @@ public sealed partial class Interpreter
             s.Error(line, kind is 2 or 20 ? (LocalText)$"G10 L{kind} P{n}: P must be 0 to 9." : $"G10 L{kind} does not exist in LinuxCNC.");
             return;
         }
+        if (kind == 20 && words.ContainsKey('R'))
+        {
+            s.Error(line, "G10 L20 with R: LinuxCNC stops with an error; the block is left out. L2 sets the rotation.");
+            return;
+        }
         int code = n == 0 ? s.WorkCode : LinuxCncState.CoordinateSystem(n);
         double activeRotation = p.Rotations.GetValueOrDefault(s.WorkCode); // before a new R of this block
         s.Reframe(() =>
@@ -449,12 +454,12 @@ public sealed partial class Interpreter
             var value = new Vec3(Offset('X', old.X), Offset('Y', old.Y), Offset('Z', old.Z));
             if (kind == 20)
             {
-                // Where the tool is, seen from the machine, less where it is to be in the coordinate system.
-                var active = s.WorkTable.GetValueOrDefault(s.WorkCode);
-                var here = Turn(s.Position + s.G92Shift, activeRotation) + active;
-                var wanted = new Vec3(Offset('X', s.Position.X), Offset('Y', s.Position.Y), Offset('Z', s.Position.Z)) + s.G92Shift;
-                var origin = here - Turn(wanted, p.Rotations.GetValueOrDefault(code));
-                value = new Vec3(words.ContainsKey('X') ? origin.X : old.X, words.ContainsKey('Y') ? origin.Y : old.Y, words.ContainsKey('Z') ? origin.Z : old.Z);
+                // Where the tool is in that coordinate system; an axis that is not given stays there, and in a turned one
+                // both parts of the origin change for it (2.9.4, convert_setup).
+                double turned = p.Rotations.GetValueOrDefault(code);
+                var onMachine = Turn(s.Position + s.G92Shift, activeRotation) + s.WorkTable.GetValueOrDefault(s.WorkCode);
+                var now = Turn(onMachine - old, -turned) - s.G92Shift;
+                value = old + Turn(now - new Vec3(Offset('X', now.X), Offset('Y', now.Y), Offset('Z', now.Z)), turned);
             }
             if (words.ContainsKey('X') || words.ContainsKey('Y') || words.ContainsKey('Z'))
                 s.SetWork(code, value, line, added: kind == 20);
@@ -582,9 +587,9 @@ public sealed partial class Interpreter
                 s.Error(line, $"{FormatG(code)} to the point where the tool is: LinuxCNC stops with an error.");
             RequireFeed(line, s);
             s.InfoOnce("lcnc-probe", line, "Probing (G38): where the probe touches is not known; the move is drawn to its programmed end, without cutting, and #5061 to #5063 get that point.");
-            s.Probing = true;
-            AddLinear(MoveKind.Linear, end, line, s);
-            s.Probing = false;
+            if (!end.ApproximatelyEquals(s.Position))
+                s.AddProbing(end, line);
+            s.Position = end;
             p.Set(5061, end.X / p.Unit);
             p.Set(5062, end.Y / p.Unit);
             p.Set(5063, end.Z / p.Unit);

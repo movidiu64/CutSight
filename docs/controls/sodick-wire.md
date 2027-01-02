@@ -28,7 +28,7 @@ machine practice. None is the full LN2W programming manual: rows they do not cov
 | Other FLAG… words | Machine settings (the FLAG page on the control) | Left out with a note | ❔ |
 | G29, G131 / G132 | Reference point memory for the threader, interference check (p. 58) | Accepted | ✅ |
 | G80, G192 | Sensor touch, half the display as the new value (p. 58) | Left out with a note: edge finding happens on the machine | ❌ |
-| M00 / M01 / M02, M05, M36 / M46 | Stop, optional stop, end, sensor touch off, half tank door (p. 58) | Accepted | ✅ |
+| M00 / M01 / M02, M05, M36 / M46 | Stop, optional stop, end, sensor touch off, half tank door (p. 58) | Accepted. What stands after M02 and is not called (H registers, TP / TN, FLAG3D, units, T91) does not count, with a note | ✅ |
 | M06 | No EDM power during the movement (Mk25 p. 6-5) | The moves of its block do not cut; with the wire threaded they have to stay clear of the stock and the clamps, as a rapid. No tool change | ✅ |
 | M03, M33 / M43 | AWT jump (skip to the next M03 if threading fails), wire tip disposal arm forward / back (Mk25 p. 6-5) | Accepted (threading taken as done) | ✅ |
 | G28 / G60, G29 | Return to / set the main reference point (Mk25 p. 6-3, LN2W 19-2) | A rapid move to the G29 point | ✅ |

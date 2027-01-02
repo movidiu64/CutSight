@@ -16,7 +16,7 @@ Rows the manual does not settle stay ❔.
 | G38 / G39 | Change of offset and / or taper at the start / end of a segment (guide p. 12) | The new D or A applies from the block on | ⚠️ |
 | G43 | Signed offset from the D register (guide p. 12) | Not simulated: the programmed path, with a message | ❌ |
 | G27 / G28 / G29 / G30, A | Normal mode (cancels G28–G32); taper with constant angles / sharp corners / constant radii. A is the angle in degrees, positive with the upper guide to the right seen in the direction of travel, absolute in G90 and G91, only after G28 / G29 / G30 and in G00–G03, G38, G39 (definition of A) | Taper drawn: the other face at H beside the reference plane, the walls lean; corners as with G29. A side with A0 between leaning ones stays upright. A corner that closes up on the other face is an error. An angle in the same cut as U / V or G32 is left out, with a warning | ⚠️ |
-| W, H | W: reference plane above the part's lower face, where the wire pivots and the size is held, only in the first G92; H: the part height, in G92 or a move block (definitions of W, H) | Stock from the lower face (Z0) to H; the taper pivots at W | ✅ |
+| W, H | W: reference plane above the part's lower face, where the wire pivots and the size is held, only in the first G92; H: the part height, in G92 or a move block (definitions of W, H) | Stock from the lower face (Z0) to H, in the units in force at their line; the taper pivots at W | ✅ |
 | R | Distance from the reference plane up to the secondary plane, in a G92, G27 or G32 block (definition of R) | The other face of the part (H) is on the line through both planes. Without R the other face is taken for the secondary plane, with a message | ✅ |
 | U / V | How far the wire is from upright on the secondary plane, in G90; added to the last value in G91; kept when left out. Only in G27 and with G00 / G01 (definitions of U, V) | Simulated, also in a block without X / Y. With an arc or in another mode: an error, left out | ✅ |
 | G32, C, K, X, Y | Twist mode, until G27–G30: the shape on the secondary plane is the programmed one turned by C (degrees, positive counter-clockwise, same in G90 and G91), scaled by K (1 unless written) and shifted by X / Y (definitions of C, K, X, Y) | Simulated: turned and scaled about the program zero; arcs stay arcs. C is kept from an earlier G32 | ✅ |
@@ -27,7 +27,7 @@ Rows the manual does not settle stay ❔.
 | G48 / G49 | Wire inclination on entry / exit for the slug catch (guide p. 12) | Not simulated, with a note | ❌ |
 | G60 / G61, G62 / G63, Q | Corner strategy (small radii) on / off; start / end of external interpolation, Q its approximate curvature radius (guide p. 12, definition of Q) | Accepted: the path as programmed | ❔ |
 | E | Machining regime from the table of regimes (definition of E) | Accepted | ✅ |
-| M00 / M01 / M02 | Stop, conditional stop, end of program (guide p. 13) | Simulated | ✅ |
+| M00 / M01 / M02 | Stop, conditional stop, end of program (guide p. 13) | Simulated. What stands after the end and is not called (G92 with W and H, units, M06) does not count, with a note | ✅ |
 | M03–M94, M101–M148 | Machine functions: wire drive, flushing, machining on / off, tank, pallet, outputs (guide p. 13) | Accepted | ✅ |
 | M06 / M12 | Automatic threading / automatic wire cut (guide p. 13) | With an M06 in the program, the moves before it do not cut; after M12 neither. A contour with G41 / G42 before the first M06 or M12 is taken as cut with a wire threaded by hand, with a warning | ❔ |
 | N, :n | Block number (word list) | Accepted | ✅ |

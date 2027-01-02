@@ -89,6 +89,7 @@ public static class HeidenhainKlartext
     private static readonly Regex FirstQ = new(@"\bQ\s*\d+\s*=", Options);
     private static readonly Regex Function = new(@"^(\d+)\s*:\s*(.*)$", Options);
     private static readonly Regex Assign = new(@"^(Q\s*\d+)\s*=\s*(.*)$", Options);
+    private static readonly Regex DefinedJump = new(@"^IF\s*([+-]?\s*Q\s*\d+)\s+IS\s+((?:UN)?DEFINED)\s+GOTO\s+LBL\s*(.*)$", Options);
     private static readonly Regex Jump = new(@"^IF\s*(\S+?)\s*(EQU|NEQ?|GT|LT)\s*(\S+)\s+GOTO\s+LBL\s*(.*)$", Options);
     private static readonly Regex ToolNumber = new(@"^\s*(?:(\d+(?:\.\d+)?|QS?\s*\d+)(?![\d.])|""([^""]*)"")?(?:\s*([XYZUVW])(?![A-Z]))?", Options);
 
@@ -724,6 +725,8 @@ public static class HeidenhainKlartext
                 string id = LabelNumber(label.Groups[1], label.Groups[2]).ToString(c);
                 return $"D{number:00} P01 {jump.Groups[1].Value} P02 {jump.Groups[3].Value} P03 {id}";
             }
+            if (fn == 9 && DefinedJump.Match(body) is { Success: true } state && Label.Match(state.Groups[3].Value) is { Success: true } to)
+                return $"D09 P01 {state.Groups[1].Value} IS {state.Groups[2].Value.ToUpperInvariant()} P03 {LabelNumber(to.Groups[1], to.Groups[2]).ToString(c)}";
             if (fn == 0 && Regex.Match(body, @"^(Q\s*\d+)\s*(?:=\s*)?SET\s+UNDEFINED$", Options) is { Success: true } none)
                 return $"D00 {Tight(none.Groups[1].Value)} SET UNDEFINED";
             var assign = Assign.Match(body);

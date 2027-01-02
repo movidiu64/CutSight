@@ -37,16 +37,6 @@ public sealed record WireSetup(
     /// </summary>
     public IReadOnlyDictionary<int, (double? Program, double? Next)> PlanesByLine { get; init; } = new Dictionary<int, (double?, double?)>();
 
-    /// <summary>The same header with all its lengths in another unit.</summary>
-    public WireSetup Times(double unit) => this with
-    {
-        Offsets = Offsets.ToDictionary(o => o.Key, o => o.Value with { Value = o.Value.Value * unit }),
-        TableToProgram = TableToProgram * unit,
-        TableToNext = TableToNext * unit,
-        OffsetChanges = OffsetChanges.ToDictionary(c => c.Key, c => c.Value * unit),
-        PlanesByLine = PlanesByLine.ToDictionary(p => p.Key, p => (p.Value.Program * unit, p.Value.Next * unit)),
-    };
-
     /// <summary>Every H register with more (or less) in it, as FLAG7D makes it.</summary>
     public WireSetup WithOffsetsChanged(double by) =>
         this with { Offsets = Offsets.ToDictionary(o => o.Key, o => o.Value with { Value = o.Value.Value + by }) };
@@ -97,7 +87,9 @@ public static class WireEdmDialect
     /// Takes the header and the words the G-code lexer does not know out of the lines (in
     /// place) and returns what they set. Comments are kept, so the lines still show them.
     /// </summary>
-    public static WireSetup Read(string[] lines, Action<int, LocalText> warn, Action<int, LocalText>? info = null)
+    /// <param name="units">What one unit of each line is, mm.</param>
+    /// <param name="notRun">Lines that the program never comes to: what they set does not count.</param>
+    public static WireSetup Read(string[] lines, Action<int, LocalText> warn, Action<int, LocalText>? info = null, double[]? units = null, HashSet<int>? notRun = null)
     {
         var offsets = new Dictionary<int, WireOffset>();
         var conditions = new List<int>();
@@ -121,13 +113,15 @@ public static class WireEdmDialect
         {
             string line = lines[i];
             string code = StripComments(line);
+            double unit = units?[i] ?? 1;
+            bool counts = notRun?.Contains(i) != true;
             var h = OffsetLine.Match(line);
             if (h.Success)
             {
                 if (!int.TryParse(h.Groups[1].Value, NumberStyles.None, c, out int n))
                     warn(i, "Invalid H register number.");
-                else if (Number("H offset", h.Groups[2].Value + h.Groups[3].Value, i, out double value))
-                    offsets[n] = new WireOffset(n, value, h.Groups[4].Success ? h.Groups[4].Value.Trim() : null);
+                else if (Number("H offset", h.Groups[2].Value + h.Groups[3].Value, i, out double value) && counts)
+                    offsets[n] = new WireOffset(n, value * unit, h.Groups[4].Success ? h.Groups[4].Value.Trim() : null);
                 lines[i] = CommentsOnly(line);
                 continue;
             }
@@ -135,7 +129,7 @@ public static class WireEdmDialect
             if (cond.Success)
             {
                 if (int.TryParse(cond.Groups[1].Value, NumberStyles.None, c, out int number))
-                    conditions.Add(number);
+                    conditions.AddRange(counts ? [number] : []);
                 else
                     warn(i, "Invalid C condition number.");
                 lines[i] = CommentsOnly(line);
@@ -154,8 +148,9 @@ public static class WireEdmDialect
             string changed = code;
             foreach (Match m in TaperHeight.Matches(code))
             {
-                if (!Number("T" + m.Groups[1].Value, m.Groups[2].Value, i, out double v))
+                if (!Number("T" + m.Groups[1].Value, m.Groups[2].Value, i, out double v) || !counts)
                     continue;
+                v *= unit;
                 bool program = char.ToUpperInvariant(m.Groups[1].Value[0]) == 'P';
                 var given = planes.GetValueOrDefault(i);
                 planes[i] = program ? given with { Program = v } : given with { Next = v };
@@ -164,18 +159,18 @@ public static class WireEdmDialect
                 if (program) tp = v;
                 else tn = v;
             }
-            firstPlanesDone |= tp is not null && tn is not null && WireMove.IsMatch(code);
+            firstPlanesDone |= counts && tp is not null && tn is not null && WireMove.IsMatch(code);
             changed = TaperHeight.Replace(changed, "");
             if (Flag7D.Match(changed) is { Success: true } f)
             {
                 if (Number("FLAG7D", f.Groups[1].Value, i, out double delta))
-                    offsetChanges[i] = delta;
+                    offsetChanges[i] = delta * unit;
                 changed = Flag7D.Replace(changed, "");
             }
             if (Flag3D.Match(changed) is { Success: true } f3)
             {
                 // FLAG3D2000: the scale factor in thousandths, 1000 = full size (Mark 25 manual, p. 10-13).
-                if (Number("FLAG3D", f3.Groups[1].Value, i, out double thousandths) && thousandths > 0)
+                if (Number("FLAG3D", f3.Groups[1].Value, i, out double thousandths) && thousandths > 0 && counts)
                     scale = thousandths / 1000;
                 changed = Flag3D.Replace(changed, "");
             }

@@ -78,16 +78,36 @@ public sealed partial class Interpreter
         }
         if (gCodes.Contains(310) || gCodes.Contains(318))
         {
-            s.WarnOnce("g31", line, "G31 (skip): the move is drawn to its programmed end; where the signal stops it is not known.");
+            CheckSkip(words, line, s);
             if (hasAxes)
             {
                 RequireFeed(line, s);
-                AddLinear(MoveKind.Linear, Target(words, s), line, s);
+                var target = Target(words, s);
+                if (!target.ApproximatelyEquals(s.Position))
+                    s.AddProbing(target, line);
+                s.Position = target;
             }
             s.SkipLine = line;
             return true;
         }
         return false;
+    }
+
+    /// <summary>
+    /// G31: what the control asks of its block. Haas mill NGC 2025, p. 338: a feed in the same block, and no cutter compensation. Fanuc
+    /// B-64604EN/01, 4.6: alarm PS0035 with tool radius or nose radius compensation on.
+    /// </summary>
+    private void CheckSkip(Dictionary<char, Word> words, int line, State s)
+    {
+        s.WarnOnce("g31", line, "G31 (skip): the move is drawn to its programmed end, without cutting; where the signal stops it is not known.");
+        if (_dialect.HaasRules == true && !words.ContainsKey('F') && s.Feed > 0)
+            s.WarnOnce("g31-feed", line, "G31 without F in its block: Haas asks for the feed in the same block. The F in force is used.");
+        if (s.Compensation == CutterCompensation.Off)
+            return;
+        if (_dialect.HaasRules == true)
+            s.WarnOnce("g31-offset", line, "G31 with G41 / G42 on: Haas says not to use cutter compensation with it. Write G40 before it.");
+        else
+            s.Error(line, "G31 with G41 / G42 on: the control stops (alarm PS0035). Write G40 before it.");
     }
 
     /// <summary>

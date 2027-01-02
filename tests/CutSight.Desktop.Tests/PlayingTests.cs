@@ -59,7 +59,9 @@ public sealed class PlayingTests : IDisposable
     {
         var (window, view, text) = await Play();
         int before = text.Editor.TextArea.Caret.Line;
-        await PlayOn();
+        // At this speed a line takes a little longer than one turn of playing, so the next line can need a second one.
+        for (int i = 0; i < 20 && text.Editor.TextArea.Caret.Line <= before; i++)
+            await PlayOn();
         Assert.True(text.Editor.TextArea.Caret.Line > before, $"{before}, then {text.Editor.TextArea.Caret.Line}");
         window.Close();
     }

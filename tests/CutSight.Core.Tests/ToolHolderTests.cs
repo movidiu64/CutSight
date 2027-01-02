@@ -68,7 +68,7 @@ public class ToolHolderTests
     private static double DeepestHolder(string tool, string cut)
     {
         var tp = Interpreter.Run($"(CUTSIGHT STOCK X0 Y0 Z-40 X100 Y100 Z0)\n(CUTSIGHT T1 {tool})\nG21 G90 T1 M6\nG0 X50 Y-30 Z5 S1000 M3\n{cut}\nG0 Z50\nM30");
-        var map = new Heightmap(StockBox.Automatic(tp)!, 200_000);
+        var map = new Heightmap(StockBox.Automatic(tp)!, 2_000);
         return tp.Moves.Max(move => map.Cut(move, tp.ToolFor(move), 1).Holder);
     }
 
@@ -176,7 +176,7 @@ public class ToolHolderTests
     {
         // One slot, 30 mm deep in three passes.
         var tp = Interpreter.Run($"(CUTSIGHT STOCK X0 Y0 Z-40 X100 Y100 Z0)\n(CUTSIGHT T1 {tool})\nG21 G90 T1 M6\nG0 X50 Y-30 Z5 S1000 M3\nG1 Z-10 F500\nY130\nG0 Z5\nY-30\nG1 Z-20\nY130\nG0 Z5\nY-30\nG1 Z-30\nY130\nG0 Z50\nM30");
-        var map = new Heightmap(StockBox.Automatic(tp)!, 200_000);
+        var map = new Heightmap(StockBox.Automatic(tp)!, 2_000);
         return tp.Moves.Aggregate(default(CutResult), (all, move) => all.Max(map.Cut(move, tp.ToolFor(move), 1)));
     }
 
@@ -195,7 +195,7 @@ public class ToolHolderTests
         static double Beside(string tool)
         {
             var tp = Interpreter.Run($"(CUTSIGHT STOCK X0 Y0 Z-40 X100 Y100 Z0)\n(CUTSIGHT T1 {tool})\nG21 G90 T1 M6\nG0 X-9 Y-30 Z5 S1000 M3\nG1 Z-30 F500\nY130\nG0 Z50\nM30");
-            var map = new Heightmap(StockBox.Automatic(tp)!, 200_000);
+            var map = new Heightmap(StockBox.Automatic(tp)!, 2_000);
             return tp.Moves.Max(move => map.Cut(move, tp.ToolFor(move), 1).Shank);
         }
         Assert.Equal(20, Beside("D20 FL10 SO60"), 0.2);

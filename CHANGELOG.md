@@ -5,7 +5,19 @@ a new major version may need changes on your side, minor versions add features, 
 
 ## [Unreleased]
 
+### Changed
+- **Haas: `G65` with `L` gives the arguments for the first repetition only**, as its manual says; the local variables go on with what the repetition before left in them. Until now every repetition started with the arguments again, so a macro that counts up drilled the same place each time.
+- **`G31` with cutter compensation on is an error on Fanuc** (the control stops with alarm PS0035) and a warning on Haas, which also gets one when `F` is missing in the block of the `G31`.
+
 ### Fixed
+- **`G31` (probing) no longer cuts the stock.** It was drawn like `G01`, so a rapid that came later through the same place gave no message. The way straight back out of the probing is no contact, also with `G38` of LinuxCNC, where it was told as a rapid in the stock.
+- **An alarm (`#3000`) that comes either way ends the simulation again.** One condition on the place that the probe found was enough for every later alarm to be only a warning. Now it is one as long as the condition decides whether the program comes there.
+- **Another program in the same file no longer changes the one that runs.** After `M02` or `M30`, or in a subprogram that nothing calls, units, and on wire machines `H` registers, `TP` / `TN`, `FLAG3D`, part height and wire threading, were taken as if they belonged to it. CutSight says when it leaves such lines out.
+- **Charmilles and Fanuc wire: the part height is read in the units of its own line** when a program has both inches and millimetres; it could be 25.4 times too large or too small.
+- **Fanuc wire: a `G10` that is left out** no longer changes the offset or the feed of the cuts after it.
+- **LinuxCNC**: `G10 L20` with only some of the axes in a turned coordinate system, `G92` with only some of them after another `G92` or `G52` (the other axes keep their offset), and an error for `G10 L20` with `R`.
+- **Heidenhain: `IS DEFINED` and `IS UNDEFINED`** (`D09`, `FN 9`) jump to the label. The line was left out, with a warning.
+- **Haas lathes: a place read with `G171` on** (`#5041`, `#5061`) gets a warning: whether the control gives a radius or a diameter there is not in the manual.
 - **After the export of a large part, the memory that it took is given back.** CutSight could stay at several gigabytes until another program was opened.
 
 ## [0.12.0] - 2027-01-02

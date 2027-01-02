@@ -17,17 +17,18 @@ public sealed partial class Interpreter
     /// The part's planes from the first G92 with I: J is the program plane's height above the part's lower face,
     /// I the way from it to the auxiliary plane, the other face of the part (negative: below).
     /// </summary>
-    private static WireSetup FanucWireSetup(string[] lines, bool inch)
+    private WireSetup FanucWireSetup(string[] lines, bool inch)
     {
-        double unit = inch ? 25.4 : 1, program = 0;
+        double program = 0;
         double? other = null;
-        foreach (string line in lines)
+        var units = UnitByLine(lines, inch);
+        for (int i = 0; i < lines.Length; i++)
         {
-            string code = Regex.Replace(line, @"\([^)]*\)?|;.*", " ");
+            string code = Regex.Replace(lines[i], @"\([^)]*\)?|;.*", " ");
             if (!Dialect.OriginBlock.IsMatch(code))
                 continue;
             var planes = OriginPlaneWord.Matches(code).GroupBy(m => char.ToUpperInvariant(m.Groups[1].Value[0]))
-                .ToDictionary(g => g.Key, g => double.Parse(g.First().Groups[2].Value, NumberStyles.Float, CultureInfo.InvariantCulture) * unit);
+                .ToDictionary(g => g.Key, g => double.Parse(g.First().Groups[2].Value, NumberStyles.Float, CultureInfo.InvariantCulture) * units[i]);
             if (!planes.TryGetValue('I', out double toOther) || !double.IsFinite(toOther) || Math.Abs(toOther) < 1e-9)
                 continue;
             program = planes.GetValueOrDefault('J');
@@ -71,7 +72,7 @@ public sealed partial class Interpreter
                 s.WarnOnce("fanuc-wire-g10", line, "G10 without P and R (an offset register and its value) is not simulated: it gives the control data, such as cutting conditions in X and Y, and does not move the wire.");
             }
             // All words of the block are data: none of them is a place for the G01 in force.
-            foreach (char letter in "XYIJKLRUVPQT")
+            foreach (char letter in "XYIJKLRUVPQTDF")
                 words.Remove(letter);
         }
         Take(110);

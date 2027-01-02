@@ -53,7 +53,7 @@ the 15 levels.
 | G28, G30 | To the reference position (parameters No. 1240–1243) through the point given (common p. 92–) | Z as a move home, A of a rotary table to its zero, X / Y left out (the reference position is the machine's) | ⚠️ |
 | G28.2, G30.1, G30.2 | The same without the check at the end, or to a floating position (common p. 95) | As G28 / G30 | ⚠️ |
 | G29 | From the reference position through the point of the last G28 to the point given (common p. 94) | Simulated | ✅ |
-| G31, G31.8 | Feed until a signal comes (common p. 64) | Drawn to the programmed end, with a message. #5061–#5063 are that end, as if no signal came, with a warning; an alarm (#3000) or a jump that depends on them is told as such, and does not end the simulation | ⚠️ |
+| G31, G31.8 | Feed until a signal comes (common p. 64) | Drawn to the programmed end, without cutting, and the straight way back out of it is no contact, with a message. #5061–#5063 are that end, as if no signal came, with a warning; an alarm (#3000) or a jump that depends on them is told as such, and does not end the simulation; an alarm that comes either way does. With G41 / G42 on: an error (alarm PS0035, common 4.6). | ⚠️ |
 | G33 | Threading at the lead F: straight, with the spindle at one speed (p. 18) | Simulated, feed = F × S | ✅ |
 | G34, G35, G36 | Threading with a lead that changes, on an arc (30i) | Not simulated | ❌ |
 | G37 | Tool length measured automatically (p. 140) | Not simulated | ❌ |
