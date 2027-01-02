@@ -64,7 +64,9 @@ public class CutInPartsTests
             jumps.AdvanceTo(i, random.NextDouble());
             jumps.AdvanceTo(i, 1);
             var straight = new MaterialSimulation(path, stock, cells);
-            straight.AdvanceTo(i, 1);
+            while (!straight.AdvanceTo(i, 1, atMost: TimeSpan.Zero))
+            {
+            }
             Assert.True(Difference(straight.Current, jumps.Current) is null, $"after a jump, move {i} of {count}, line {path.Moves[i].Line + 1}: {Difference(straight.Current, jumps.Current)}");
         }
     }

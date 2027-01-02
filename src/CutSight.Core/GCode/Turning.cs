@@ -1057,10 +1057,11 @@ public sealed partial class Interpreter
         double cz, cx;
         if (words.TryGetValue('R', out var rw))
         {
-            double r = Length(rw, s), distance = Vec3.Distance(start, end);
+            double r = Length(rw, s), distance = Math.Sqrt((end.X - start.X) * (end.X - start.X) + (end.Z - start.Z) * (end.Z - start.Z)); // a Y of its own does not count
             if (distance < ArcMath.FullCircleTolerance)
             {
                 s.Error(line, "An R arc cannot be a full circle; use I/J/K.");
+                s.Position = end;
                 return;
             }
             if (RadiusCentre(start.Z, start.X, end.Z, end.X, r, kind) is not var (z, x))

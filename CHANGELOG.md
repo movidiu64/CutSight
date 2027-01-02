@@ -18,6 +18,7 @@ a new major version may need changes on your side, minor versions add features, 
 - **Fanuc and Haas with straight outside corners: a step smaller than the cutter radius** was an error and was drawn with the tool going back into the floor of the step. The control goes straight on, without an alarm.
 - **`G31` (probing) no longer cuts the stock.** It was drawn like `G01`, so a rapid that came later through the same place gave no message. The way straight back out of the probing is no contact, also with `G38` of LinuxCNC, where it was told as a rapid in the stock.
 - **An alarm (`#3000`) that comes either way ends the simulation again.** One condition on the place that the probe found was enough for every later alarm to be only a warning. Now it is one as long as the condition decides whether the program comes there.
+- **A check that the probe found the part (`IF … GOTO`, else `#3000`) no longer ends the simulation in the alarm.** It goes on as if the part was there, with a warning, and the cuts after it are seen. A `GOTO` whose target comes from the probing gets a warning too.
 - **Another program in the same file no longer changes the one that runs.** After `M02` or `M30`, or in a subprogram that nothing calls, units, and on wire machines `H` registers, `TP` / `TN`, `FLAG3D`, part height and wire threading, were taken as if they belonged to it. CutSight says when it leaves such lines out.
 - **Charmilles and Fanuc wire: the part height is read in the units of its own line** when a program has both inches and millimetres; it could be 25.4 times too large or too small.
 - **Fanuc wire: a `G10` that is left out** no longer changes the offset or the feed of the cuts after it.
@@ -25,6 +26,15 @@ a new major version may need changes on your side, minor versions add features, 
 - **Heidenhain: `IS DEFINED` and `IS UNDEFINED`** (`D09`, `FN 9`) jump to the label. The line was left out, with a warning.
 - **Haas lathes: a place read with `G171` on** (`#5041`, `#5061`) gets a warning: whether the control gives a radius or a diameter there is not in the manual.
 - **After the export of a large part, the memory that it took is given back.** CutSight could stay at several gigabytes until another program was opened.
+- **The window no longer stops for a moment while a large part is exported.**
+- **STEP and IGES: a slot that runs out through a side is one floor, two walls and its round end.** It came out in split faces, and now and then as a solid that CAD had to repair. So did the rounds at the foot of a slot where it ends, an arc of more than half a circle beside another cut, and a small rest of a round, which could show as a whole ring in CAD.
+- **STEP and IGES: the bottom of a hole that a ball mill cuts in a circle smaller than itself** is read by CAD as it is. It could be taken for another part of the same round.
+- **STEP and IGES: the faces no longer depend on how fine the stock is.** The same hole could come out as one round face at one setting of the quality, and with patches of small flat faces in it at another.
+- **Export of a part cut on a 4- or 5-axis mill from below too**: it could end with an error where a cut from below comes out of the bottom of the block.
+- **An angle typed wrong, such as `A99999999.`, no longer fills the memory.** More than 1,000 turns in one move are an error, and the move is only drawn roughly. Fewer turns are drawn as round as they are: on 5-axis mills a long spiral in one move had corners.
+- **While you type a program, nothing unfinished stops the reading**: a letter that hangs on another word on a 5-axis mill (`GA43.4`), and an arc with `R` on a lathe that ends where it starts. Both give a message now.
+- **A jump far ahead in a heavy program no longer holds the window.** Right after it was opened, or when **Stock** was turned on in the middle, the window could stand still until the stock was cut up to there. Now it goes on, and the stock follows in steps. Until it is there it cannot be measured or exported.
+- STEP and IGES still have their limit where several rounded cuts run through each other: there the faces can be split into small flat ones, and now and then CAD has one to repair.
 
 ## [0.12.0] - 2027-01-02
 

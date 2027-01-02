@@ -53,6 +53,14 @@ public sealed partial class StockFaces
             if (Solid(p + way.Unit() * within)) solid = true;
             else free = true;
         }
+        // A sharp edge, such as that of a wall that runs out at an angle, can lie between those: then more places, evenly all round.
+        const int More = 96;
+        for (int k = 0; k < More && !(solid && free); k++)
+        {
+            double z = 1 - (2 * k + 1.0) / More, r = Math.Sqrt(1 - z * z), turn = k * Math.PI * (3 - Math.Sqrt(5));
+            if (Solid(p + new Vec3(r * Math.Cos(turn), r * Math.Sin(turn), z) * within)) solid = true;
+            else free = true;
+        }
         return solid && free;
     }
 }

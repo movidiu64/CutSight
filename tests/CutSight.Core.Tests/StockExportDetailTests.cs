@@ -160,6 +160,16 @@ public class StockExportDetailTests
             done => { if (done >= from) cancel.Cancel(); }, cancel.Token));
     }
 
+    [Fact]
+    public void How_far_it_is_is_told_in_steps()
+    {
+        // The window takes each of them in its own time: half a million of them kept it from answering for seconds.
+        var told = new List<double>();
+        StockExport.Write(new MemoryStream(), StockFormat.Step, Part(Down(40, 24, 5)), "Part", told.Add, default);
+        Assert.InRange(told.Count, 3, 210);
+        Assert.Equal(told.Order(), told);
+    }
+
     [Theory]
     [InlineData(StockFormat.Step, 0.7)]
     [InlineData(StockFormat.Stl, 0.95)]

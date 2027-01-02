@@ -52,12 +52,20 @@ internal sealed class SolidBuilder
     public static SolidShape Build(SolidFaces faces, StockFaces stock, CancellationToken cancel)
     {
         var builder = new SolidBuilder(faces, stock, cancel);
-        int opened = 0;
+        int opened = 0, mended = 0;
+        faces.FreeScraps();
         for (int round = 0; ; round++)
         {
             cancel.ThrowIfCancellationRequested();
             if (builder.TryBuild() is { } shape)
                 return shape;
+            // A face that only runs out to a point, there and back along one line, has triangles that are not its own.
+            if (builder._wrong.Count == 0 && mended < 6 && builder.GivePointsAway())
+            {
+                mended++;
+                round--;
+                continue;
+            }
             // Beside a place that is too narrow for a line on each side, more is drawn as it is.
             if (builder._narrow.Count > 0)
                 opened++;
@@ -79,9 +87,39 @@ internal sealed class SolidBuilder
                 foreach (int t in builder._parts[face])
                     faces.Of[t] = SolidFaces.Free;
             }
+            faces.FreeScraps();
             if (round > 12)
                 Array.Fill(faces.Of, SolidFaces.Free);
         }
+    }
+
+    /// <summary>The triangles of a face at each place where its rim turns back on itself go to the faces beside them. Whether there were any.</summary>
+    private bool GivePointsAway()
+    {
+        bool any = false;
+        foreach (var (face, places) in _narrow)
+        {
+            int own = _faces.Of[_parts[face][0]];
+            var there = _parts[face].Where(t => Enumerable.Range(3 * t, 3).Any(k => _ends.ContainsKey(_mesh.Corners[k]) && places.Exists(p => Vec3.Distance(p, _at[_mesh.Corners[k]]) < 1e-6))).ToList();
+            for (bool more = true; more;)
+            {
+                more = false;
+                foreach (int t in there)
+                {
+                    if (_faces.Of[t] != own)
+                        continue;
+                    var beside = Enumerable.Range(3 * t, 3).Select(k => (Number: _faces.Of[_mesh.Over[k] / 3], Length: Vec3.Distance(_mesh.Points[_mesh.Corners[k]], _mesh.Points[_mesh.Corners[SolidMesh.Next(k)]])))
+                        .Where(b => b.Number >= 0 && b.Number != own && LiesOn(t, _faces.Models[b.Number].Model)).ToList();
+                    if (beside.Count == 0)
+                        continue;
+                    _faces.Of[t] = beside.MaxBy(b => b.Length).Number;
+                    any = more = true;
+                }
+            }
+        }
+        return any;
+
+        bool LiesOn(int t, FaceModel model) => new[] { _mesh.A(t), _mesh.B(t), _mesh.C(t) }.All(p => Math.Abs(model.Distance(p)) < 0.6 * _cell);
     }
 
     /// <summary>
@@ -314,7 +352,8 @@ internal sealed class SolidBuilder
 
     private (Vec3 At, double By, Vec3 Across)? TouchAt(StockRegion a, StockRegion b, Vec3 at, Vec3 way)
     {
-        var across = Vec3.Cross(a.Out(at), way).Unit();
+        // In a fine grid the line drawn between two that part slowly goes to and fro, and its direction says nothing.
+        var across = ((SolidMeet.Seam(a.Model, b.Model) ?? SolidMeet.Seam(b.Model, a.Model)) is { } seam ? seam.Normal : Vec3.Cross(a.Out(at), way)).Unit();
         if (SolidMeet.Touch(a.Model, b.Model, at, across, _cell) is not { } touch || Math.Abs(touch.By) > SolidMeet.Reach(a.Model, b.Model, _cell)
             || Math.Abs(touch.Gap) > Loose(a, b) || Vec3.Dot(a.Out(touch.At), b.Out(touch.At)) < 0.9995)
             return null;
@@ -347,6 +386,12 @@ internal sealed class SolidBuilder
                 Row(model.Model.Normal(p), -model.Model.Distance(p), 1);
             foreach (var (a, b, way) in smooth)
             {
+                // The end of a drawn line between two that part so slowly may lead anywhere: a seam that is known says it better.
+                if ((SolidMeet.Seam(a.Model, b.Model) ?? SolidMeet.Seam(b.Model, a.Model)) is { } seam)
+                {
+                    Row(seam.Normal, Math.Clamp(Vec3.Dot(seam.At - p, seam.Normal), -far, far), 0.1);
+                    continue;
+                }
                 var across = Vec3.Cross(a.Out(p), way).Unit();
                 if (SolidMeet.Touch(a.Model, b.Model, p, across, _cell) is { } touch)
                     Row(across, Math.Clamp(touch.By, -far, far), 0.1);
@@ -478,8 +523,9 @@ internal sealed class SolidBuilder
             return null;
         if (!chain.IsClosed)
         {
-            // What is drawn beyond the ends does not count.
-            on = [.. on.Where(p => Vec3.Dot(p.At - a.At, on[0].Way) > near && Vec3.Dot(b.At - p.At, on[^1].Way) > near)];
+            // What is drawn beyond the ends does not count. Only from the ends on: a line that goes more than half round comes back beside its start.
+            int from = on.FindIndex(p => Vec3.Dot(p.At - a.At, p.Way) > near), to = on.FindLastIndex(p => Vec3.Dot(b.At - p.At, p.Way) > near);
+            on = from < 0 || to < from ? [] : on[from..(to + 1)];
             if (Vec3.Distance(a.At, b.At) > 1e-6 && on.All(p => OffLine(p.At) < near) && Straight())
                 return new(a, b, SolidLine.Straight);
         }
@@ -959,7 +1005,7 @@ internal sealed class SolidBuilder
                 continue;
             var loops = new List<IReadOnlyList<(SolidEdge, bool)>>();
             var seen = new HashSet<int>();
-            bool round = false;
+            double round = 0; // what all lines round the face go about its axis: nothing, unless the axis comes out of it
             foreach (int t in _parts[f])
             {
                 for (int k = 3 * t; k < 3 * t + 3; k++)
@@ -990,7 +1036,7 @@ internal sealed class SolidBuilder
                         at = NextRim(forward ? chain.Sides[^1] : _mesh.Over[chain.Sides[0]]);
                     }
                     while (!seen.Contains(at));
-                    round |= Math.Abs(turn) > Math.PI;
+                    round += turn;
                     DropWaysBack(loop);
                     if (loop.Count > 0)
                         loops.Add(loop);
@@ -1003,8 +1049,7 @@ internal sealed class SolidBuilder
                     _wrong.Add(f);
                 continue;
             }
-            var tip = model.Model.Shape == FaceShape.Cone && round && loops.Count == 1
-                ? new SolidCorner(model.Model.Centre - model.Model.Axis * (model.Model.Radius / Math.Tan(model.Model.Slope))) : null;
+            var tip = Math.Abs(round) > Math.PI ? TipOf(model.Model, _parts[f].SelectMany(t => new[] { _mesh.A(t), _mesh.B(t), _mesh.C(t) })) : null;
             faces.Add((new(model.Model, model.Hollow, loops) { Tip = tip }, f));
         }
         if (_wrong.Count > 0)
@@ -1057,6 +1102,17 @@ internal sealed class SolidBuilder
         var hollows = by.Where(b => volumes[b.Key] <= 0).ToList();
         var bodies = solids.Select((s, n) => new SolidBody(s.Value, n == 0 ? [.. hollows.Select(h => h.Value)] : [])).ToList();
         return new(bodies, _within, free.Triangles.Count, free.Within);
+    }
+
+    /// <summary>Where a surface that goes round its axis comes to it: the point of a cone, or of a round that is larger than the circle it goes along.</summary>
+    private static SolidCorner? TipOf(FaceModel m, IEnumerable<Vec3> points)
+    {
+        if (m.Shape == FaceShape.Cone)
+            return new(m.Centre - m.Axis * (m.Radius / Math.Tan(m.Slope)));
+        if (m.Shape != FaceShape.Torus || m.Radius >= m.Round)
+            return null;
+        var nearest = points.MinBy(p => Vec3.Cross(p - m.Centre, m.Axis).Length);
+        return new(m.Centre + m.Axis * (Math.Sign(Vec3.Dot(nearest - m.Centre, m.Axis)) * Math.Sqrt(m.Round * m.Round - m.Radius * m.Radius)));
     }
 
     /// <summary>An edge that is gone along and straight back again encloses nothing: what was there has become a line.</summary>

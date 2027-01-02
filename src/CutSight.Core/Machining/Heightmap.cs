@@ -1030,6 +1030,15 @@ public sealed partial class Heightmap
         return dxy < 1e-9 || dz < 1e-9 ? 1 : (int)Math.Clamp(Math.Ceiling(dz / (Cell * 0.5)), 1, 20_000);
     }
 
+    /// <summary>About how many steps a whole move is cut in.</summary>
+    internal double StepsOf(Move move)
+    {
+        var axis = move.Frame?.Z ?? new Vec3(0, 0, 1);
+        var way = move.End - move.Start;
+        double along = axis.X * way.X + axis.Y * way.Y + axis.Z * way.Z;
+        return !move.IsArc && (way - axis * along).Length < 1e-9 ? 1 : Math.Abs(along) / (Cell * 0.5); // straight down is one
+    }
+
     /// <param name="rise">How much higher than the lower end the tool also was, when the two ends do not tell.</param>
     /// <param name="highest">The height of the tip at the higher end of the whole step, when this is a part of it.</param>
     private CutResult CutStep(Vec3 a, Vec3 b, PlaneFrame? frame, in ToolProfile tool, byte operation, double? rise = null, double? highest = null) =>

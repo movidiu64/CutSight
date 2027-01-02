@@ -95,6 +95,17 @@ internal static class RotaryPath
     /// </summary>
     private const double Lean = 0.5, RapidLean = 5;
 
+    /// <summary>More turns than this in one move are a wrong number: they would need all the memory there is, and are drawn in pieces that are too long.</summary>
+    public const double MostTurns = 1000;
+
+    /// <summary>How many times a move turns the table round.</summary>
+    public static double TurnsOf(Move move) => move.Turn switch
+    {
+        { Wrap: { } wrap } => Math.Abs(wrap.Angle(move.End.Y) - wrap.Angle(move.Start.Y)) / 360,
+        { } turn => Math.Abs(turn.To - turn.From) / 360,
+        _ => 0,
+    };
+
     /// <summary>The path of the tool on the part; moves that turn the table in short pieces.</summary>
     public static IReadOnlyList<Move> Place(IReadOnlyList<Move> path)
     {
@@ -166,7 +177,7 @@ internal static class RotaryPath
             double p0 = (i - 1.0) / (points.Count - 1), p1 = (double)i / (points.Count - 1);
             double degrees = Math.Abs(turn.To - turn.From) * (p1 - p0), most = Math.Max(Math.Max(table.Out(a), table.Out(b)), 0.1);
             double step = Step(most, move.IsRapid);
-            int count = Math.Max(1, (int)Math.Ceiling(degrees / step - 1e-9));
+            int count = Math.Max(1, (int)Math.Ceiling(Math.Min(degrees, 360 * MostTurns) / step - 1e-9));
             for (int k = 1; k <= count; k++)
                 stops.Add((Vec3.Lerp(a, b, (double)k / count), p0 + (p1 - p0) * k / count));
         }
@@ -212,7 +223,7 @@ internal static class RotaryPath
             var (a, b) = (points[i - 1], points[i]);
             double degrees = Math.Abs(wrap.Angle(b.Y) - wrap.Angle(a.Y));
             double most = Math.Max(Math.Max(wrap.Table.Out(a with { Y = wrap.Y }), wrap.Table.Out(b with { Y = wrap.Y })), 0.1);
-            int count = Math.Max(1, (int)Math.Ceiling(degrees / Step(most, move.IsRapid) - 1e-9));
+            int count = Math.Max(1, (int)Math.Ceiling(Math.Min(degrees, 360 * MostTurns) / Step(most, move.IsRapid) - 1e-9));
             for (int k = 0; k < count; k++)
             {
                 Vec3 from = k == 0 ? a : Vec3.Lerp(a, b, (double)k / count), to = k == count - 1 ? b : Vec3.Lerp(a, b, (k + 1.0) / count);

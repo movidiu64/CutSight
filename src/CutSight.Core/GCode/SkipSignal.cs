@@ -13,7 +13,8 @@ public sealed partial class Interpreter
     /// The condition of IF or WHILE. Null for an alarm (THEN #3000 = …) that only the skip signal decides: it is said and passed over.
     /// </summary>
     /// <param name="then">What IF … THEN sets; null when the condition decides the way of the program.</param>
-    private static bool? Decided(Expr condition, int line, State s, AssignStatement? then = null)
+    /// <param name="alarm">For IF … GOTO: the line of the alarm that the way without a signal ends in, when only that one does.</param>
+    private static bool? Decided(Expr condition, int line, State s, AssignStatement? then = null, Func<bool, int?>? alarm = null)
     {
         s.Asked++;
         bool holds = Truth(s.EvalMarked(condition));
@@ -28,6 +29,11 @@ public sealed partial class Interpreter
         {
             s.WarnOnce($"skip-set-{line}", line, "This condition depends on where the skip signal came (G31), which is not known here: it is decided as if no signal came. On the machine the variable may get another value.");
             return holds;
+        }
+        if (alarm?.Invoke(holds) is int stop)
+        {
+            s.WarnOnce($"skip-found-{line}", line, $"This condition depends on where the skip signal came (G31), which is not known here. Without a signal the program comes to the alarm (#3000) of line {stop + 1} and the machine stops; the simulation takes the other way, as if the signal had come.");
+            return !holds;
         }
         s.WarnOnce($"skip-branch-{line}", line, "This condition depends on where the skip signal came (G31), which is not known here: it is decided as if no signal came. From here on the machine may run other lines.");
         return holds;

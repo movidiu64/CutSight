@@ -113,7 +113,7 @@ public partial class ViewerControl
     private async Task<bool> WhenReady()
     {
         long end = Environment.TickCount64 + (long)ReadingTime.TotalMilliseconds;
-        while (_parseCancel is not null || (StockIsPending && StockCheck.IsChecked == true))
+        while (_parseCancel is not null || ((StockIsPending || _stockBehind) && StockCheck.IsChecked == true))
         {
             if (Environment.TickCount64 > end)
                 return false;

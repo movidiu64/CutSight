@@ -192,4 +192,17 @@ public sealed class StepFileTests : IDisposable
         Assert.Equal((1, 11), (result.Bodies, result.Faces)); // the block, and a slot: its floor, two walls and two round ends
         Assert.Contains("S      1", Encoding.ASCII.GetString(file.ToArray()));
     }
+
+    [Fact]
+    public void The_real_converter_takes_a_round_that_comes_to_a_point()
+    {
+        if (Real is null)
+            return;
+        StepFile.Converter = Real;
+        var path = Interpreter.Run("(CUTSIGHT STOCK X0 Y0 Z-15 X80 Y40 Z0)\n(CUTSIGHT T1 D8 BALL FL60)\nG21 G90 G17\nT1 M6\nS3000 M3\nG0 X43 Y20 Z5\nG1 Z-8 F400\nG3 X43 Y20 I-3 J0\nG0 Z50\nM30");
+        var probe = StockProbe.ForAll(path, MaterialSimulation.RunAll(path, path.Settings!.Stock!, 800).Result);
+        var file = new MemoryStream();
+        var result = Core.Export.StockExport.Write(file, Core.Export.StockFormat.Iges, probe, "Part", null, default);
+        Assert.Equal((1, 8), (result.Bodies, result.Faces)); // the block, the wall and the round at its foot
+    }
 }

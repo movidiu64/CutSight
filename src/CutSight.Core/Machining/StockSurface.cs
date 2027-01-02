@@ -635,8 +635,8 @@ public sealed partial class StockSurface
         var (gx, gy) = Slopes(column, face);
         float up = (face & 1) == 1 ? 1 : -1, length = MathF.Sqrt(gx * gx + gy * gy + 1);
         var place = Place(column);
-        // Moved to a wall, it stays on the slope it was on.
-        float moved = gx * (place.X - (float)_map.CellX(i)) + gy * (place.Y - (float)_map.CellY(j));
+        // Moved to a wall, it stays on the slope it was on. The bottom of the block is level up to where a cut from below begins: it is drawn on its own.
+        float moved = IsOnBottom(column, face) ? 0 : gx * (place.X - (float)_map.CellX(i)) + gy * (place.Y - (float)_map.CellY(j));
         float z = Math.Clamp(_z[at] + Math.Clamp(moved, -2 * _step, 2 * _step), (float)_map.Bottom, (float)_map.Top);
         return new SurfacePoint(place.X, place.Y, z, -gx * up / length, -gy * up / length, up / length,
             _cutBy[at], i, j, face == Count(column) - 1);

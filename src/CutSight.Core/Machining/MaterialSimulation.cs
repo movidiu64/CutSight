@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using CutSight.Core.GCode;
 using CutSight.Core.Toolpaths;
 
@@ -127,11 +128,14 @@ public sealed class MaterialSimulation
 
     /// <summary>Cuts everything up to a move and a fraction of it (the simulation's position).</summary>
     /// <param name="swing">Once the move is done: how much of the wire's swing after it is cut (<see cref="TimelinePosition.Swing"/>).</param>
-    public void AdvanceTo(int moveIndex, double fraction, double swing = 1)
+    /// <param name="atMost">Once this long has gone by, it stops after the move it is at, or in the middle of a long steep one: the next call goes on from there.</param>
+    /// <returns>Whether it got there.</returns>
+    public bool AdvanceTo(int moveIndex, double fraction, double swing = 1, TimeSpan? atMost = null)
     {
         var moves = _toolpath.Moves;
         if (moves.Count == 0)
-            return;
+            return true;
+        long start = Stopwatch.GetTimestamp();
         if (moveIndex >= moves.Count)
         {
             moveIndex = moves.Count - 1;
@@ -160,7 +164,8 @@ public sealed class MaterialSimulation
 
         while (_done < moveIndex)
         {
-            CutMove(_done, 2, _partial);
+            if (!CutUpTo(2, start, atMost))
+                return false;
             _done++;
             _partial = 0;
             if (_saves && _done % _checkpointEvery == 0 && !_saved.ContainsKey(_done) && _saved.Count <= 2 * Checkpoints)
@@ -168,12 +173,36 @@ public sealed class MaterialSimulation
                 _saved[_done] = Current.Save(_saved.LastOrDefault(s => s.Key < _done).Value);
                 SavedStates.Thin(_saved, s => s, ref _checkpointEvery);
             }
+            if (atMost is { } time && Stopwatch.GetElapsedTime(start) >= time && (_done < moveIndex || fraction > 0))
+                return false;
         }
         if (fraction > _partial && _done < moves.Count)
         {
-            CutMove(_done, fraction, _partial);
+            if (!CutUpTo(fraction, start, atMost))
+                return false;
             _partial = fraction;
         }
+        return true;
+    }
+
+    private const int StepsAtOnce = 25;
+
+    /// <summary>The move at hand from <see cref="_partial"/> on. A slope is cut in steps, and thousands of them in a fine grid take seconds.</summary>
+    private bool CutUpTo(double fraction, long start, TimeSpan? atMost)
+    {
+        if (atMost is { } time)
+        {
+            double piece = StepsAtOnce / Math.Max(Current.StepsOf(_toolpath.Moves[_done]), 1);
+            for (double end = _partial + piece; end < Math.Min(fraction, 1); end += piece)
+            {
+                CutMove(_done, end, _partial);
+                _partial = end;
+                if (Stopwatch.GetElapsedTime(start) >= time)
+                    return false;
+            }
+        }
+        CutMove(_done, fraction, _partial);
+        return true;
     }
 
     /// <summary>
@@ -260,8 +289,7 @@ public sealed class MaterialSimulation
         Heightmap? tried = null; // the stock that a wire without power goes through: nothing is taken from the real one
         for (int i = start; i < toolpath.Moves.Count; i++)
         {
-            if ((i & 63) == 0)
-                cancel.ThrowIfCancellationRequested();
+            cancel.ThrowIfCancellationRequested(); // at each one: with a wrong number in the program a move alone can take long
             if (i > start && i % every == 0 && saved.Count < count + 2)
             {
                 saved[i] = map.Save(saved.Count > 0 ? saved.Values[^1] : null);

@@ -331,6 +331,7 @@ public sealed partial class Interpreter
             if (distance < ArcMath.FullCircleTolerance)
             {
                 s.Error(line, "An R arc cannot be a full circle; use I/J/K.");
+                s.Position = end;
                 return;
             }
             if (RadiusCentre(su, sv, eu, ev, r, seen) is not var (u, v))
