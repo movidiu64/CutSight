@@ -22,7 +22,7 @@ namespace CutSight.Core.Toolpaths;
 /// tool goes further out on the straight moves.</item>
 /// <item>Moves without XY motion (Z only) keep the current offset; a G40 on such a move ends
 /// the offset on the move before it.</item>
-/// <item>LinuxCNC starts in its own way: see the parameter of <see cref="Apply"/>.</item>
+/// <item>LinuxCNC starts in its own way: see <see cref="CompensatingControl.LinuxCnc"/>.</item>
 /// <item>Cancelling on an arc is an error, as starting on one is.</item>
 /// </list>
 /// </summary>
@@ -52,20 +52,14 @@ internal static partial class CutterCompensator
     /// <summary>A wire whose lean changes: a corner that turns by less than this (the sine) is none.</summary>
     private const double SideCorner = 0.05;
 
-    /// <param name="directionCheck">
-    /// The control checks the direction of every offset move (Fanuc, Haas: PS0041 even for a reversal
-    /// of a hair); a corner joined as tangent because of rounding then gets a warning.
-    /// </param>
-    /// <param name="linuxCnc">
-    /// LinuxCNC's start: the tool goes to the side of the entry move itself, at its end, and the corner to the next move is one like
-    /// any other (an arc outside, trimmed inside). The entry move may be an arc. Round an outside corner before a rapid it goes straight.
-    /// </param>
+    /// <param name="control">How the corners are made, how compensation starts, and what the control does with a tool that does not fit.</param>
+    /// <param name="narrowPlaces">Also warn where the contour comes back beside itself with less room than the tool needs (milling).</param>
     /// <remarks>Moves with <see cref="Move.MeetsAtCorner"/> start and end compensation as on Philips.</remarks>
-    public static IReadOnlyList<Move> Apply(IReadOnlyList<Move> moves, List<Diagnostic> diagnostics, bool straightOutsideCorners = false, bool directionCheck = false,
-        bool linuxCnc = false)
+    public static IReadOnlyList<Move> Apply(IReadOnlyList<Move> moves, List<Diagnostic> diagnostics, bool straightOutsideCorners = false,
+        CompensatingControl control = CompensatingControl.Other, bool narrowPlaces = false)
     {
         if (moves.All(m => m.Plane == Plane.XY && ReferenceEquals(m.Tilt, moves[0].Tilt)))
-            return ApplyInPlane(moves, diagnostics, straightOutsideCorners, directionCheck, linuxCnc);
+            return ApplyInPlane(moves, diagnostics, straightOutsideCorners, control, narrowPlaces);
         if (!moves.Any(m => m.Compensation != CutterCompensation.Off && m.CompensationRadius > 0))
             return moves;
 
@@ -83,7 +77,7 @@ internal static partial class CutterCompensator
             // Where the offset of the plane before has left the tool, when this run goes on from there.
             Vec3? from = first > 0 && output.Count > 0 && ReferenceEquals(moves[first - 1].Tilt, tilt) && Vec3.Distance(moves[first - 1].End, moves[first].Start) < PointTolerance
                 && Vec3.Distance(output[^1].End, moves[first].Start) > PointTolerance ? output[^1].End : null;
-            foreach (var moved in ApplyInPlane(run, diagnostics, straightOutsideCorners, directionCheck, linuxCnc))
+            foreach (var moved in ApplyInPlane(run, diagnostics, straightOutsideCorners, control, narrowPlaces))
             {
                 var m = moved;
                 if (from is { } left)
@@ -128,9 +122,11 @@ internal static partial class CutterCompensator
         };
     }
 
-    private static IReadOnlyList<Move> ApplyInPlane(IReadOnlyList<Move> moves, List<Diagnostic> diagnostics, bool straightOutsideCorners, bool directionCheck,
-        bool linuxCnc)
+    private static IReadOnlyList<Move> ApplyInPlane(IReadOnlyList<Move> moves, List<Diagnostic> diagnostics, bool straightOutsideCorners,
+        CompensatingControl control, bool narrowPlaces)
     {
+        bool linuxCnc = control == CompensatingControl.LinuxCnc;
+        bool directionCheck = control == CompensatingControl.Fanuc;
         if (!moves.Any(IsCompensated))
             return moves;
 
@@ -138,6 +134,7 @@ internal static partial class CutterCompensator
         var center = moves[0].Start;
         bool active = false;
         double last = 0; // the radius of the last compensated move
+        var misfits = new List<int>(); // moves that are told already
 
         int source = 0;
         void Emit(Move m) => output.Add(m with { Index = output.Count, SourceIndex = source });
@@ -243,7 +240,7 @@ internal static partial class CutterCompensator
 
             // Philips: the move that cancels is a side of the corner too, and the tool leaves from where the offsets meet.
             bool leaving = !nextCompensated && next >= 0 && moves[next].MeetsAtCorner && !moves[next].IsArc && PlanarLength(moves[next]) >= Eps;
-            bool meets = leaving || (entry && m.MeetsAtCorner && !m.IsArc);
+            bool meets = leaving || (entry ? m.MeetsAtCorner && !m.IsArc : control == CompensatingControl.Philips);
             if (!nextCompensated && !leaving)
             {
                 segmentEnd = aEnd; // cancel follows: end perpendicular to this move
@@ -316,9 +313,12 @@ internal static partial class CutterCompensator
                     else
                     {
                         // Fanuc: alarm (no intersection). The tool would cut into one side or the other.
-                        diagnostics.Add(new Diagnostic(m.Line, DiagnosticSeverity.Error, linuxCnc
-                            ? "Cutter compensation: the offset moves do not meet at this corner (LinuxCNC stops with an error); the tool does not fit here."
-                            : "Cutter compensation: the offset moves do not meet at this corner (Fanuc alarm PS0033); the tool does not fit here."));
+                        diagnostics.Add(new Diagnostic(m.Line, DiagnosticSeverity.Error, control switch
+                        {
+                            CompensatingControl.LinuxCnc => "Cutter compensation: the offset moves do not meet at this corner (LinuxCNC stops with an error); the tool does not fit here.",
+                            CompensatingControl.Philips => "Cutter compensation: the offset moves do not meet at this corner; the tool does not fit here. What the control does then is not in its manual: the straight move drawn between them is assumed.",
+                            _ => "Cutter compensation: the offset moves do not meet at this corner (Fanuc alarm PS0033); the tool does not fit here.",
+                        }));
                         segmentEnd = aEnd;
                         afterCorner = bStart;
                         corner = [Connector(m, aEnd, bStart)];
@@ -331,7 +331,8 @@ internal static partial class CutterCompensator
                     segmentEnd = afterCorner = aEnd;
                 }
                 else if (Side(n) == side && meets && Dot(tEnd, tStart) >= -1e-12
-                    && Intersect(Offset(m, side * r), Offset(n, side * n.CompensationRadius), reference) is V2 apex)
+                    && Intersect(Offset(m, side * r), Offset(n, side * n.CompensationRadius), reference) is V2 apex
+                    && (apex - V2.Of(m.End)).Length <= 2 * r)
                 {
                     segmentEnd = afterCorner = new Vec3(apex.X, apex.Y, m.End.Z);
                 }
@@ -347,6 +348,13 @@ internal static partial class CutterCompensator
                     else if (straightOutsideCorners && !meets)
                     {
                         corner = StraightCorner(m, aEnd, bStart, tEnd, tStart, side, r);
+                        if (corner.Count == 2 && !m.IsArc && Dot(V2.Of(aEnd) - V2.Of(center), tEnd) < 0)
+                        {
+                            // A step smaller than the radius: the control goes straight to where the offsets meet, not first
+                            // back to beside the end of the step (Fanuc 0i-F p. 252: no alarm, and some material stays).
+                            segmentEnd = corner[0].End;
+                            corner.RemoveAt(0);
+                        }
                     }
                     else
                     {
@@ -387,8 +395,8 @@ internal static partial class CutterCompensator
             }
 
             var offsetMove = m with { Start = center, End = segmentEnd, Source = MoveSource.Compensated };
-            if (!entry)
-                CheckInterference(m, offsetMove, side * r, diagnostics, directionCheck);
+            if (!entry && CheckInterference(m, offsetMove, side * r, diagnostics, control))
+                misfits.Add(i);
             Emit(offsetMove);
             if (corner is not null)
             {
@@ -401,6 +409,8 @@ internal static partial class CutterCompensator
             center = new Vec3(afterCorner.X, afterCorner.Y, segmentEnd.Z);
         }
 
+        if (narrowPlaces)
+            FindNarrowPlaces(moves, output, misfits, diagnostics);
         return output;
     }
 
@@ -608,17 +618,30 @@ internal static partial class CutterCompensator
         result.Add(mid - unit.LeftNormal * h);
     }
 
-    /// <summary>The offset move must keep the direction of the programmed one; otherwise the tool does not fit.</summary>
-    private static void CheckInterference(Move programmed, Move offset, double signedRadius, List<Diagnostic> diagnostics, bool fanucAlarm)
+    /// <summary>The offset move must keep the direction of the programmed one; otherwise the tool does not fit. True when that was told.</summary>
+    private static bool CheckInterference(Move programmed, Move offset, double signedRadius, List<Diagnostic> diagnostics, CompensatingControl control)
     {
         LocalText? problem = null;
+        LocalText onControl = control switch
+        {
+            CompensatingControl.Fanuc => " (Fanuc alarm PS0041)",
+            CompensatingControl.Heidenhain => " (the control stops: \"Tool radius too large\")",
+            CompensatingControl.LinuxCnc => " (LinuxCNC stops with an error)",
+            _ => "",
+        };
+        LocalText then = "";
+        bool philips = control == CompensatingControl.Philips;
         if (programmed.IsArc)
         {
             double offsetRadius = OffsetArcRadius(programmed, signedRadius);
+            if (philips && Math.Abs(offsetRadius) <= PointTolerance)
+                return false; // as large as the arc: the tool stands in it (an error only when it is larger, p. 6-21)
             if (offsetRadius <= PointTolerance)
             {
                 problem = (LocalText)(
                     $"the cutter radius {Math.Abs(signedRadius):0.###} is not smaller than the arc radius {offsetRadius + Math.Abs(signedRadius):0.###}");
+                if (philips)
+                    then = " The control shows an error and stops here (manual p. 6-21). The path after it is drawn as if it went on.";
             }
             else
             {
@@ -627,7 +650,14 @@ internal static partial class CutterCompensator
                 double programmedSweep = Math.Abs(ArcMath.Sweep(programmed));
                 double sweep = Math.Abs(ArcMath.Sweep(offset));
                 if (programmedSweep < 2 * Math.PI - 1e-6 && sweep > programmedSweep + Math.Max(0.01, 0.5 * (2 * Math.PI - programmedSweep)))
+                {
                     problem = "the compensated arc would run backwards";
+                    if (philips)
+                    {
+                        then = (LocalText)(
+                            $" The control does not stop: it keeps the direction of the arc and goes round the long way, {sweep * 180 / Math.PI:0}° on a radius of {offsetRadius:0.###} mm, through the part, as drawn (manual p. 6-21).");
+                    }
+                }
             }
         }
         else
@@ -635,14 +665,43 @@ internal static partial class CutterCompensator
             var programmedDirection = V2.Of(programmed.End) - V2.Of(programmed.Start);
             var offsetDirection = V2.Of(offset.End) - V2.Of(offset.Start);
             if (Dot(programmedDirection, offsetDirection) < -Eps)
+            {
                 problem = (LocalText)(
                     $"the compensated move would run backwards by {offsetDirection.Length:0.#######} mm (programmed length in the plane {programmedDirection.Length:0.#######} mm, offset {Math.Abs(signedRadius):0.####} mm)");
+                if (philips)
+                    then = " The control does not stop: it runs the path as drawn and cuts into the contour (manual p. 6-21).";
+            }
         }
 
-        if (problem is not null)
-        {
-            diagnostics.Add(new Diagnostic(programmed.Line, DiagnosticSeverity.Error,
-                $"Cutter compensation interference: {problem}{(fanucAlarm ? (LocalText)" (Fanuc alarm PS0041)" : "")}; the tool does not fit here."));
-        }
+        if (problem is null)
+            return false;
+        diagnostics.Add(new Diagnostic(programmed.Line, DiagnosticSeverity.Error,
+            $"Cutter compensation interference: {problem}{onControl}; the tool does not fit here.{then}"));
+        return true;
     }
+}
+
+/// <summary>Whose cutter compensation it is: the corners, the start, and what happens when the tool does not fit.</summary>
+internal enum CompensatingControl
+{
+    /// <summary>No rules of its own are known (wire).</summary>
+    Other,
+
+    /// <summary>Fanuc and Haas check the direction of every offset move: PS0041 even for a reversal of a hair, so a corner joined as tangent because of rounding gets a warning.</summary>
+    Fanuc,
+
+    /// <summary>Stops with "Tool radius too large".</summary>
+    Heidenhain,
+
+    /// <summary>
+    /// Philips 432: an outside corner goes to where the offsets meet, a sharp one round an arc (p. 6-10 - 6-11). It stops only at an inside
+    /// arc smaller than the tool; any other path that does not fit it runs, and damages the part (p. 6-21).
+    /// </summary>
+    Philips,
+
+    /// <summary>
+    /// LinuxCNC's start: the tool goes to the side of the entry move itself, at its end, and the corner to the next move is one like
+    /// any other (an arc outside, trimmed inside). The entry move may be an arc. Round an outside corner before a rapid it goes straight.
+    /// </summary>
+    LinuxCnc,
 }

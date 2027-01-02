@@ -42,7 +42,7 @@ public partial class RandomProgramTests
             var path = Run(program, control);
             string? wrong = WrongMessage(path)
                 ?? WrongMove(path.ProgrammedMoves, Moves(steps, scalesHeight: control != "philips-432"))
-                ?? WrongContour(path.Moves, steps);
+                ?? WrongContour(path.Moves, steps, control == "philips-432");
             Assert.True(wrong is null, $"Part {number}, {control}: {wrong}\n\n{program}");
         }
     }
@@ -276,7 +276,7 @@ public partial class RandomProgramTests
     /// The tool centre round each contour is as far from it as the cutter radius, never nearer and never further, on the right
     /// side of every side.
     /// </summary>
-    private static string? WrongContour(IEnumerable<Move> path, IEnumerable<Step> steps)
+    private static string? WrongContour(IEnumerable<Move> path, IEnumerable<Step> steps, bool philips = false)
     {
         var frame = Placement.None;
         var cuts = Compensated(path);
@@ -299,7 +299,9 @@ public partial class RandomProgramTests
                     var p = On(m, i / 8.0);
                     double distance = sides.Min(s => Distance(p, s));
                     // LinuxCNC joins directions that differ by less than 0.05 without a corner: 1 - cos(0.05) of the radius.
-                    if (distance < shape.Radius * 0.9987 - 0.001 || distance > shape.Radius + 0.001)
+                    // Philips goes on to where the offsets of a corner meet: further from the corner, never nearer.
+                    bool beyond = philips && distance <= 2 * shape.Radius && sides.Exists(s => Math.Min((p - s.From).Length, (p - s.To).Length) < distance + 1e-6);
+                    if (distance < shape.Radius * 0.9987 - 0.001 || (distance > shape.Radius + 0.001 && !beyond))
                         return $"contour {n}: {distance:0.####} away, not {shape.Radius}: {Export.MoveList.Text(m)}";
                 }
             }
