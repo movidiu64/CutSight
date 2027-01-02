@@ -108,6 +108,7 @@ public class PhilipsCompensationTests
         // As the example on p. 6-13: TO the line first, then along it.
         var path = Path("G1\nG43 Y20\nG42 X35\nY60\nG40", "X0 Y0");
         At(0, 15, path[0]);
-        At(35, 15, path[1]);
+        At(40, 15, path[1]); // outside the corner, where the offsets meet
+        At(40, 60, path[2]);
     }
 }
