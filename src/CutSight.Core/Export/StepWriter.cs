@@ -10,7 +10,8 @@ namespace CutSight.Core.Export;
 public sealed partial class StepWriter
 {
     private readonly TextWriter _to;
-    private readonly Dictionary<Vec3, int> _points = [], _directions = [];
+    private readonly Dictionary<Vec3, int> _directions = [];
+    private readonly Dictionary<(Vec3, int), int> _points = [];
     private readonly Dictionary<SolidCorner, int> _corners = [];
     private readonly Dictionary<SolidEdge, int> _edges = [];
     private int _last;
@@ -137,9 +138,9 @@ public sealed partial class StepWriter
     private int Revolved(FaceModel m, Vec3 u)
     {
         double end = Math.Acos(-m.Radius / m.Round);
-        int circle = Add($"CIRCLE('',#{Place(m.Centre + u * m.Radius, Vec3.Cross(u, m.Axis), u)},{Number(m.Round)})");
+        int circle = Add($"CIRCLE('',#{Place(m.Centre + u * m.Radius, Vec3.Cross(u, m.Axis), u, 15)},{Number(m.Round, 15)})");
         int arc = Add($"TRIMMED_CURVE('',#{circle},(PARAMETER_VALUE({Number(-end, 15)})),(PARAMETER_VALUE({Number(end, 15)})),.T.,.PARAMETER.)");
-        return Add($"SURFACE_OF_REVOLUTION('',#{arc},#{Add($"AXIS1_PLACEMENT('',#{Point(m.Centre)},#{Direction(m.Axis)})")})");
+        return Add($"SURFACE_OF_REVOLUTION('',#{arc},#{Add($"AXIS1_PLACEMENT('',#{Point(m.Centre, 15)},#{Direction(m.Axis)})")})");
     }
 
     /// <param name="first">Where it starts round its axis, when that matters.</param>
@@ -182,7 +183,7 @@ public sealed partial class StepWriter
             case SolidSpline s:
                 var (poles, knots) = s.Bent();
                 bool closed = ReferenceEquals(edge.A, edge.B);
-                curve = Add($"B_SPLINE_CURVE_WITH_KNOTS('',3,({List([.. poles.Select(Point)])}),.UNSPECIFIED.,{(closed ? ".T." : ".F.")},.F.,"
+                curve = Add($"B_SPLINE_CURVE_WITH_KNOTS('',3,({List([.. poles.Select(p => Point(p))])}),.UNSPECIFIED.,{(closed ? ".T." : ".F.")},.F.,"
                     + $"({string.Join(',', knots.Select(k => k.Times))}),({string.Join(',', knots.Select(k => Number(k.At)))}),.UNSPECIFIED.)");
                 break;
             default:
@@ -195,9 +196,10 @@ public sealed partial class StepWriter
 
     private int Corner(SolidCorner corner) => _corners.TryGetValue(corner, out int known) ? known : _corners[corner] = Add($"VERTEX_POINT('',#{Point(At(corner))})");
 
-    private int Place(Vec3 at, Vec3 axis, Vec3 first) => Add($"AXIS2_PLACEMENT_3D('',#{Point(at)},#{Direction(axis)},#{Direction(first)})");
+    private int Place(Vec3 at, Vec3 axis, Vec3 first, int digits = Digits) => Add($"AXIS2_PLACEMENT_3D('',#{Point(at, digits)},#{Direction(axis)},#{Direction(first)})");
 
-    private int Point(Vec3 p) => _points.TryGetValue(p, out int known) ? known : _points[p] = Add($"CARTESIAN_POINT('',({Number(p.X)},{Number(p.Y)},{Number(p.Z)}))");
+    private int Point(Vec3 p, int digits = Digits) => _points.TryGetValue((p, digits), out int known) ? known
+        : _points[(p, digits)] = Add($"CARTESIAN_POINT('',({Number(p.X, digits)},{Number(p.Y, digits)},{Number(p.Z, digits)}))");
 
     private int Direction(Vec3 d) => _directions.TryGetValue(d, out int known) ? known
         : _directions[d] = Add($"DIRECTION('',({Number(d.X, 15)},{Number(d.Y, 15)},{Number(d.Z, 15)}))");
@@ -210,10 +212,12 @@ public sealed partial class StepWriter
 
     private static string List(IReadOnlyList<int> numbers) => string.Join(',', numbers.Select(n => $"#{n}"));
 
-    private static string Number(double value, int digits = 9)
+    private const int Digits = 12;
+
+    private static string Number(double value, int digits = Digits)
     {
-        string text = Math.Round(value, digits).ToString(digits > 9 ? "0.###############" : "0.#########", CultureInfo.InvariantCulture);
-        return text == "-0" ? "0." : text.Contains('.') ? text : text + ".";
+        string text = value.ToString($"F{digits}", CultureInfo.InvariantCulture).TrimEnd('0');
+        return text == "-0." ? "0." : text;
     }
 
     /// <summary>As STEP has text: only plain letters, others by their number, quotes twice.</summary>
