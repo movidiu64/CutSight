@@ -18,6 +18,7 @@ a new major version may need changes on your side, minor versions add features, 
 - **LinuxCNC**: `G10 L20` with only some of the axes in a turned coordinate system, `G92` with only some of them after another `G92` or `G52` (the other axes keep their offset), and an error for `G10 L20` with `R`.
 - **Heidenhain: `IS DEFINED` and `IS UNDEFINED`** (`D09`, `FN 9`) jump to the label. The line was left out, with a warning.
 - **Haas lathes: a place read with `G171` on** (`#5041`, `#5061`) gets a warning: whether the control gives a radius or a diameter there is not in the manual.
+- **After the export of a large part, the memory that it took is given back.** CutSight could stay at several gigabytes until another program was opened.
 
 ## [0.12.0] - 2027-01-02
 
