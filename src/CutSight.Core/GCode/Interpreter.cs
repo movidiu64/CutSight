@@ -912,7 +912,8 @@ public sealed partial class Interpreter
 
         cancel.ThrowIfCancellationRequested();
         // Fanuc and Haas check every offset move's direction (Fanuc §6.7.6: PS0041 also without real overcutting).
-        bool directionCheck = !_dialect.HeidenhainCycles && !_dialect.PhilipsCycles && !_dialect.LinuxCnc && !state.IsWire;
+        var compensating = state.IsWire ? CompensatingControl.Other : _dialect.HeidenhainCycles ? CompensatingControl.Heidenhain
+            : _dialect.PhilipsCycles ? CompensatingControl.Philips : _dialect.LinuxCnc ? CompensatingControl.LinuxCnc : CompensatingControl.Fanuc;
         var tips = new Dictionary<int, int>();
         bool?[] stands = [];
         if (_dialect.Turning)
@@ -935,7 +936,7 @@ public sealed partial class Interpreter
         }
         var toolCentre = _dialect.Turning
             ? TurningPath.Compensate(state.Moves, state.Diagnostics, _options.OutsideCorners == OutsideCorners.Straight, TipFor)
-            : CutterCompensator.Apply(state.Moves, state.Diagnostics, _options.OutsideCorners == OutsideCorners.Straight && !_dialect.LinuxCnc, directionCheck, _dialect.LinuxCnc);
+            : CutterCompensator.Apply(state.Moves, state.Diagnostics, _options.OutsideCorners == OutsideCorners.Straight && !_dialect.LinuxCnc, compensating, narrowPlaces: !state.IsWire);
         if (state.Moves.Exists(m => m.Tilt is not null))
         {
             static Move Placed(Move m) => m.Tilt is { } tilt ? tilt.Place(m) : m;

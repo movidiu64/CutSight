@@ -5,11 +5,17 @@ a new major version may need changes on your side, minor versions add features, 
 
 ## [Unreleased]
 
+### Added
+- **A tool that is too large for the contour (`G41` / `G42`): the message says what your control does.** Fanuc and Haas stop with alarm PS0041, Heidenhain with "Tool radius too large", LinuxCNC with an error. **MAHO / Philips 432 stops only at an inside arc smaller than the tool.** In a slot narrower than the tool it goes on: backwards along a straight bottom, and round nearly the whole circle when the bottom is an arc, through the part. That path is drawn and cut as the control runs it, with the angle and the radius in the message.
+- **A neck or a slot narrower than the tool is told also when its sides are not next to each other in the program**, as between two pockets. The tool cut into both sides without a message, and a control that looks only a few blocks ahead may not stop either. The warning names both lines and how deep it cuts.
+
 ### Changed
+- **MAHO / Philips 432: outside a corner the tool goes on to where the two offsets meet**, as the manual has it, and round an arc only when the path turns by more than 90°. It was an arc at every corner. The part is the same; the tool goes further out at the corners, and a step smaller than the radius is no longer an error.
 - **Haas: `G65` with `L` gives the arguments for the first repetition only**, as its manual says; the local variables go on with what the repetition before left in them. Until now every repetition started with the arguments again, so a macro that counts up drilled the same place each time.
 - **`G31` with cutter compensation on is an error on Fanuc** (the control stops with alarm PS0035) and a warning on Haas, which also gets one when `F` is missing in the block of the `G31`.
 
 ### Fixed
+- **Fanuc and Haas with straight outside corners: a step smaller than the cutter radius** was an error and was drawn with the tool going back into the floor of the step. The control goes straight on, without an alarm.
 - **`G31` (probing) no longer cuts the stock.** It was drawn like `G01`, so a rapid that came later through the same place gave no message. The way straight back out of the probing is no contact, also with `G38` of LinuxCNC, where it was told as a rapid in the stock.
 - **An alarm (`#3000`) that comes either way ends the simulation again.** One condition on the place that the probe found was enough for every later alarm to be only a warning. Now it is one as long as the condition decides whether the program comes there.
 - **Another program in the same file no longer changes the one that runs.** After `M02` or `M30`, or in a subprogram that nothing calls, units, and on wire machines `H` registers, `TP` / `TN`, `FLAG3D`, part height and wire threading, were taken as if they belonged to it. CutSight says when it leaves such lines out.

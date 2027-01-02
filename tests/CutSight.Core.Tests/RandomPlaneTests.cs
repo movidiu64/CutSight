@@ -87,7 +87,7 @@ public partial class RandomProgramTests
             var (programmed, cut) = only ? (path.ProgrammedMoves, path.Moves) : (turned.Seen(path.ProgrammedMoves), turned.Seen(path.Moves));
             string? wrong = WrongMessage(path)
                 ?? WrongMove(programmed, Moves(steps, scalesHeight: !philips))
-                ?? WrongContour(cut, steps);
+                ?? WrongContour(cut, steps, philips);
             Assert.True(wrong is null, $"Part {number}, {control}: {wrong}\n\n{program}");
         }
     }
