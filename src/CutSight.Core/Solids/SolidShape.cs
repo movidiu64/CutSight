@@ -55,7 +55,7 @@ public sealed class SolidEdge(SolidCorner a, SolidCorner b, SolidCurve curve)
 /// <param name="Loops">The lines round it, each counterclockwise seen from outside: its edges, and whether they are gone along from A to B.</param>
 public sealed record SolidFace(FaceModel Model, bool Hollow, IReadOnlyList<IReadOnlyList<(SolidEdge Edge, bool Forward)>> Loops)
 {
-    /// <summary>The point of a cone, where that is on the face: it has no edge there.</summary>
+    /// <summary>The point of a cone, or of a round that is larger than the circle it goes along, where that is on the face: it has no edge there.</summary>
     public SolidCorner? Tip { get; init; }
 }
 

@@ -58,6 +58,7 @@ internal sealed partial class SolidFaces
         Find();
         FindSteps();
         Absorb();
+        GiveBackSlivers();
         (Mesh, Of) = SolidStrips.Add(Mesh, Of, Models, faces, cancel);
     }
 
@@ -476,6 +477,85 @@ internal sealed partial class SolidFaces
                         queue.Enqueue((t, number), 3);
                 }
             }
+        }
+    }
+
+    /// <summary>
+    /// The side of the block is drawn in columns from the top to the underside. Where a wall runs out through it, two of them stand some
+    /// thousandths of a millimetre beside each other, and what is between them lies on the wall as well as on the side, all the way down: it belongs to
+    /// the face that it has the longer border with.
+    /// </summary>
+    private void GiveBackSlivers()
+    {
+        for (int round = 0; round < 3; round++)
+        {
+            bool any = false;
+            var seen = new HashSet<(int Triangle, int Other)>();
+            for (int start = 0; start < Of.Length; start++)
+            {
+                if (Of[start] < 0)
+                    continue;
+                for (int k = 3 * start; k < 3 * start + 3; k++)
+                {
+                    int own = Of[start], other = Of[Mesh.Over[k] / 3];
+                    if (other < 0 || other == own || seen.Contains((start, other)) || !IsOnBoth(start, own, other))
+                        continue;
+                    var sliver = new List<int> { start };
+                    seen.Add((start, other));
+                    double toOther = 0, toOwn = 0;
+                    for (int n = 0; n < sliver.Count; n++)
+                    {
+                        for (int side = 3 * sliver[n]; side < 3 * sliver[n] + 3; side++)
+                        {
+                            int next = Mesh.Over[side] / 3;
+                            double length = Vec3.Distance(Mesh.Points[Mesh.Corners[side]], Mesh.Points[Mesh.Corners[SolidMesh.Next(side)]]);
+                            if (Of[next] == other)
+                                toOther += length;
+                            else if (Of[next] == own && IsOnBoth(next, own, other))
+                            {
+                                if (seen.Add((next, other)))
+                                    sliver.Add(next);
+                            }
+                            else if (Of[next] == own)
+                                toOwn += length;
+                        }
+                    }
+                    if (toOther <= toOwn * 1.001)
+                        continue;
+                    foreach (int t in sliver)
+                        Of[t] = other;
+                    any = true;
+                }
+            }
+            if (!any)
+                return;
+        }
+
+        bool IsOnBoth(int t, int a, int b)
+        {
+            var (one, two) = (Models[a], Models[b]);
+            double near = Math.Max(1.5 * two.Tolerance, 0.005 * _cell);
+            foreach (var p in new[] { Mesh.A(t), Mesh.B(t), Mesh.C(t) })
+            {
+                if (Math.Abs(two.Model.Distance(p)) > near || Math.Abs(one.Model.Distance(p)) > 1.5 * _cell) // the wall is drawn in whole columns
+                    return false;
+            }
+            // Not where they go over into each other; and three corners on the rim of a round end are on the cylinder too, but the triangle is not.
+            var (middle, normal) = (Mesh.Middle(t), Mesh.NormalOf(t));
+            return Math.Abs(Vec3.Dot(one.Out(middle), two.Out(middle))) < 0.98 && Math.Abs(Vec3.Dot(normal, two.Out(middle))) >= Math.Abs(Vec3.Dot(normal, one.Out(middle))); // some are drawn folded back
+        }
+    }
+
+    /// <summary>
+    /// What is left of a face beside triangles that are written as they are, when it is too little to be one: of a round surface, CAD programs would
+    /// take a scrap between straight sides for all of it.
+    /// </summary>
+    public void FreeScraps()
+    {
+        foreach (var part in SameFaces().ToList())
+        {
+            if (Of[part[0]] >= 0 && part.Sum(Mesh.AreaOf) < 4 * Least && part.Exists(t => Of[Mesh.Over[3 * t] / 3] < 0 || Of[Mesh.Over[3 * t + 1] / 3] < 0 || Of[Mesh.Over[3 * t + 2] / 3] < 0))
+                part.ForEach(t => Of[t] = Free);
         }
     }
 

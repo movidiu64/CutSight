@@ -2560,6 +2560,9 @@ msgstr "END{0} fără WHILE … DO{1}."
 msgid "Macro: {0} The simulation stops here."
 msgstr "Macro: {0} Simularea se oprește aici."
 
+msgid "Where this GOTO goes depends on where the skip signal came (G31), which is not known here: N{0} is taken. On the machine the program may go on at another line."
+msgstr "Unde sare acest GOTO depinde de locul în care a venit semnalul de oprire (G31), necunoscut aici: se ia N{0}. Pe mașină programul poate continua de la altă linie."
+
 msgid "GOTO {0}: there is no N{1} in this program. The simulation stops here."
 msgstr "GOTO {0}: nu există N{1} în acest program. Simularea se oprește aici."
 
@@ -6657,6 +6660,9 @@ msgstr "Această alarmă (#3000) depinde de locul în care a venit semnalul de o
 msgid "This condition depends on where the skip signal came (G31), which is not known here: it is decided as if no signal came. On the machine the variable may get another value."
 msgstr "Această condiție depinde de locul unde a venit semnalul (G31), care nu se știe aici: este decisă ca și cum nu ar fi venit niciun semnal. Pe mașină variabila poate primi altă valoare."
 
+msgid "This condition depends on where the skip signal came (G31), which is not known here. Without a signal the program comes to the alarm (#3000) of line {0} and the machine stops; the simulation takes the other way, as if the signal had come."
+msgstr "Această condiție depinde de locul în care a venit semnalul de oprire (G31), necunoscut aici. Fără semnal programul ajunge la alarma (#3000) din linia {0} și mașina se oprește; simularea merge pe cealaltă cale, ca și cum semnalul ar fi venit."
+
 msgid "This condition depends on where the skip signal came (G31), which is not known here: it is decided as if no signal came. From here on the machine may run other lines."
 msgstr "Această condiție depinde de locul în care a venit semnalul de oprire (G31), necunoscut aici: se decide ca și cum nu ar fi venit niciun semnal. De aici încolo mașina poate executa alte linii."
 
@@ -10060,8 +10066,8 @@ msgstr "poziția de acasă este desenată în afara a tot ce face programul"
 msgid "Skip: feed until a signal comes"
 msgstr "Salt: avans până vine un semnal"
 
-msgid "drawn to the programmed end, without cutting, and the straight way back out of it is no contact, with a message. #5061 and #5062 are that end, as if no signal came, with a warning; an alarm (#3000) or a jump that depends on them is told as such, and does not end the simulation; an alarm that comes either way does. With G41 / G42 on: an error (alarm PS0035, common 4.6)"
-msgstr "desenat până la capătul programat, fără așchiere, iar drumul drept înapoi nu este contact, cu mesaj. #5061 și #5062 sunt acel capăt, ca și cum nu ar fi venit niciun semnal, cu avertisment; o alarmă (#3000) sau un salt care depinde de ele este semnalat ca atare și nu încheie simularea; o alarmă care vine oricum o încheie. Cu G41 / G42 active: eroare (alarma PS0035, manualul comun 4.6)"
+msgid "drawn to the programmed end, without cutting, and the straight way back out of it is no contact, with a message. #5061 and #5062 are that end, as if no signal came, with a warning; an alarm (#3000) or a jump that depends on them is told as such, and does not end the simulation; an alarm that comes either way does. An IF … GOTO whose way without a signal ends only in an alarm goes the other way, as if the signal had come, and a GOTO whose target comes from the signal goes to that of the programmed end, both with a warning. With G41 / G42 on: an error (alarm PS0035, common 4.6)"
+msgstr "desenat până la capătul programat, fără așchiere, iar drumul drept înapoi nu este contact, cu mesaj. #5061 și #5062 sunt acel capăt, ca și cum nu ar fi venit niciun semnal, cu avertisment; o alarmă (#3000) sau un salt care depinde de ele este semnalat ca atare și nu încheie simularea; o alarmă care vine oricum o încheie. Un IF … GOTO a cărui cale fără semnal se termină numai într-o alarmă merge pe cealaltă cale, ca și cum semnalul ar fi venit, iar un GOTO a cărui țintă vine din semnal merge la cea a capătului programat, ambele cu avertisment. Cu G41 / G42 active: eroare (alarma PS0035, manualul comun 4.6)"
 
 msgid "Threading at the lead F, along Z, X or a cone; Q is the angle at which it starts, for threads with several starts"
 msgstr "Filetare cu pasul F, pe Z, pe X sau pe con; Q este unghiul de la care începe, pentru filete cu mai multe începuturi"
@@ -10396,8 +10402,8 @@ msgstr "ca G28 / G30"
 msgid "Feed until a signal comes"
 msgstr "Avans până vine un semnal"
 
-msgid "drawn to the programmed end, without cutting, and the straight way back out of it is no contact, with a message. #5061–#5063 are that end, as if no signal came, with a warning; an alarm (#3000) or a jump that depends on them is told as such, and does not end the simulation; an alarm that comes either way does. With G41 / G42 on: an error (alarm PS0035, common 4.6)"
-msgstr "desenat până la capătul programat, fără așchiere, iar drumul drept înapoi nu este contact, cu mesaj. #5061–#5063 sunt acel capăt, ca și cum nu ar fi venit niciun semnal, cu avertisment; o alarmă (#3000) sau un salt care depinde de ele este semnalat ca atare și nu încheie simularea; o alarmă care vine oricum o încheie. Cu G41 / G42 active: eroare (alarma PS0035, manualul comun 4.6)"
+msgid "drawn to the programmed end, without cutting, and the straight way back out of it is no contact, with a message. #5061–#5063 are that end, as if no signal came, with a warning; an alarm (#3000) or a jump that depends on them is told as such, and does not end the simulation; an alarm that comes either way does. An IF … GOTO whose way without a signal ends only in an alarm goes the other way, as if the signal had come, and a GOTO whose target comes from the signal goes to that of the programmed end, both with a warning. With G41 / G42 on: an error (alarm PS0035, common 4.6)"
+msgstr "desenat până la capătul programat, fără așchiere, iar drumul drept înapoi nu este contact, cu mesaj. #5061–#5063 sunt acel capăt, ca și cum nu ar fi venit niciun semnal, cu avertisment; o alarmă (#3000) sau un salt care depinde de ele este semnalat ca atare și nu încheie simularea; o alarmă care vine oricum o încheie. Un IF … GOTO a cărui cale fără semnal se termină numai într-o alarmă merge pe cealaltă cale, ca și cum semnalul ar fi venit, iar un GOTO a cărui țintă vine din semnal merge la cea a capătului programat, ambele cu avertisment. Cu G41 / G42 active: eroare (alarma PS0035, manualul comun 4.6)"
 
 msgid "Threading at the lead F: straight, with the spindle at one speed"
 msgstr "Filetare cu pasul F: dreaptă, cu arborele la o singură turație"
@@ -10723,8 +10729,8 @@ msgstr "Întoarcere la zero-ul mașinii, prin punctul dat"
 msgid "Return from the reference point: through the point of the last G28 to the point given"
 msgstr "Întoarcere de la punctul de referință: prin punctul ultimului G28 la punctul dat"
 
-msgid "drawn to the programmed end, without cutting, and the straight way back out of it is no contact, with a message. #5061 and #5062 are that end, as if no signal came, with a warning; an alarm (#3000) or a jump that depends on them is told as such, and does not end the simulation; an alarm that comes either way does. Without F in its block, or with G41 / G42 on, which Haas does not want: a warning"
-msgstr "desenat până la capătul programat, fără așchiere, iar drumul drept înapoi nu este contact, cu mesaj. #5061 și #5062 sunt acel capăt, ca și cum nu ar fi venit niciun semnal, cu avertisment; o alarmă (#3000) sau un salt care depinde de ele este semnalat ca atare și nu încheie simularea; o alarmă care vine oricum o încheie. Fără F în bloc sau cu G41 / G42 active, ceea ce Haas nu vrea: avertisment"
+msgid "drawn to the programmed end, without cutting, and the straight way back out of it is no contact, with a message. #5061 and #5062 are that end, as if no signal came, with a warning; an alarm (#3000) or a jump that depends on them is told as such, and does not end the simulation; an alarm that comes either way does. An IF … GOTO whose way without a signal ends only in an alarm goes the other way, as if the signal had come, and a GOTO whose target comes from the signal goes to that of the programmed end, both with a warning. Without F in its block, or with G41 / G42 on, which Haas does not want: a warning"
+msgstr "desenat până la capătul programat, fără așchiere, iar drumul drept înapoi nu este contact, cu mesaj. #5061 și #5062 sunt acel capăt, ca și cum nu ar fi venit niciun semnal, cu avertisment; o alarmă (#3000) sau un salt care depinde de ele este semnalat ca atare și nu încheie simularea; o alarmă care vine oricum o încheie. Un IF … GOTO a cărui cale fără semnal se termină numai într-o alarmă merge pe cealaltă cale, ca și cum semnalul ar fi venit, iar un GOTO a cărui țintă vine din semnal merge la cea a capătului programat, ambele cu avertisment. Fără F în bloc sau cu G41 / G42 active, ceea ce Haas nu vrea: avertisment"
 
 msgid "Threading at the lead F; Q is the angle at which it starts, for threads with several starts"
 msgstr "Filetare cu pasul F; Q este unghiul de la care începe, pentru filete cu mai multe începuturi"
@@ -11059,8 +11065,8 @@ msgstr "Întoarcere la zero mașină"
 msgid "Z as a move home, A back to its zero, X / Y left out"
 msgstr "Z ca mers acasă, A înapoi la zero, X / Y se ignoră"
 
-msgid "drawn to the programmed end, without cutting, and the straight way back out of it is no contact, with a message. #5061–#5063 are that end, as if no signal came, with a warning; an alarm (#3000) or a jump that depends on them is told as such, and does not end the simulation; an alarm that comes either way does. Without F in its block, or with G41 / G42 on, which Haas does not want: a warning (NGC 2025 p. 338)"
-msgstr "desenat până la capătul programat, fără așchiere, iar drumul drept înapoi nu este contact, cu mesaj. #5061–#5063 sunt acel capăt, ca și cum nu ar fi venit niciun semnal, cu avertisment; o alarmă (#3000) sau un salt care depinde de ele este semnalat ca atare și nu încheie simularea; o alarmă care vine oricum o încheie. Fără F în bloc sau cu G41 / G42 active, ceea ce Haas nu vrea: avertisment (NGC 2025 p. 338)"
+msgid "drawn to the programmed end, without cutting, and the straight way back out of it is no contact, with a message. #5061–#5063 are that end, as if no signal came, with a warning; an alarm (#3000) or a jump that depends on them is told as such, and does not end the simulation; an alarm that comes either way does. An IF … GOTO whose way without a signal ends only in an alarm goes the other way, as if the signal had come, and a GOTO whose target comes from the signal goes to that of the programmed end, both with a warning. Without F in its block, or with G41 / G42 on, which Haas does not want: a warning (NGC 2025 p. 338)"
+msgstr "desenat până la capătul programat, fără așchiere, iar drumul drept înapoi nu este contact, cu mesaj. #5061–#5063 sunt acel capăt, ca și cum nu ar fi venit niciun semnal, cu avertisment; o alarmă (#3000) sau un salt care depinde de ele este semnalat ca atare și nu încheie simularea; o alarmă care vine oricum o încheie. Un IF … GOTO a cărui cale fără semnal se termină numai într-o alarmă merge pe cealaltă cale, ca și cum semnalul ar fi venit, iar un GOTO a cărui țintă vine din semnal merge la cea a capătului programat, ambele cu avertisment. Fără F în bloc sau cu G41 / G42 active, ceea ce Haas nu vrea: avertisment (NGC 2025 p. 338)"
 
 msgid "Tool or part measured with a probe"
 msgstr "Scula sau piesa măsurată cu palpator"

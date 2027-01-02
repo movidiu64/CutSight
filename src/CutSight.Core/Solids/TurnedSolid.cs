@@ -121,7 +121,8 @@ internal static class TurnedSolid
             if (loops.Count == 0 && piece.Turn == 0)
                 continue; // along the axis
             var (model, hollow) = ModelOf(piece);
-            var tip = model.Shape == FaceShape.Cone && loops.Count == 1 ? new SolidCorner(new(0, 0, from is null ? piece.From.Z : piece.To.Z)) : null;
+            bool comesToPoint = model.Shape == FaceShape.Cone || (model.Shape == FaceShape.Torus && model.Radius < model.Round);
+            var tip = comesToPoint && loops.Count == 1 ? new SolidCorner(new(0, 0, from is null ? piece.From.Z : piece.To.Z)) : null;
             faces.Add(new(model, hollow, loops) { Tip = tip });
         }
         return faces;

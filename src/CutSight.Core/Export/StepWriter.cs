@@ -120,6 +120,19 @@ public sealed class StepWriter
             yield return circle.Centre + from * Math.Cos(turn * k / count) + side * Math.Sin(turn * k / count);
     }
 
+    /// <summary>
+    /// A round that is larger than the circle it goes along, as from the axis to the axis: as a torus it would cut through itself, and programs take
+    /// another part of it for the face.
+    /// </summary>
+    private int Revolved(FaceModel m)
+    {
+        var (u, _) = FaceFit.Across(m.Axis);
+        double end = Math.Acos(-m.Radius / m.Round);
+        int circle = Add($"CIRCLE('',#{Place(m.Centre + u * m.Radius, Vec3.Cross(u, m.Axis), u)},{Number(m.Round)})");
+        int arc = Add($"TRIMMED_CURVE('',#{circle},(PARAMETER_VALUE({Number(-end, 15)})),(PARAMETER_VALUE({Number(end, 15)})),.T.,.PARAMETER.)");
+        return Add($"SURFACE_OF_REVOLUTION('',#{arc},#{Add($"AXIS1_PLACEMENT('',#{Point(m.Centre)},#{Direction(m.Axis)})")})");
+    }
+
     /// <param name="inwards">The direction of the surface, as STEP has it, is against that of the model.</param>
     private int Surface(FaceModel m, out bool inwards)
     {
@@ -133,6 +146,8 @@ public sealed class StepWriter
                 return Add($"CYLINDRICAL_SURFACE('',#{Place(m.Centre, m.Axis, u)},{Number(m.Radius)})");
             case FaceShape.Sphere:
                 return Add($"SPHERICAL_SURFACE('',#{Place(m.Centre, m.Axis, u)},{Number(m.Radius)})");
+            case FaceShape.Torus when m.Radius < m.Round:
+                return Revolved(m);
             case FaceShape.Torus:
                 return Add($"TOROIDAL_SURFACE('',#{Place(m.Centre, m.Axis, u)},{Number(m.Radius)},{Number(m.Round)})");
             case FaceShape.Cone:

@@ -34,8 +34,20 @@ internal static class SolidMeet
     public static (Vec3 At, double By, double Gap)? Touch(FaceModel a, FaceModel b, Vec3 from, Vec3 across, double cell)
     {
         var at = a.Foot(from);
-        double step = cell, gone = 0;
+        double step = cell, gone = 0, last = 0;
         across = (across - a.Normal(at) * Vec3.Dot(across, a.Normal(at))).Unit();
+        if ((Seam(a, b) ?? Seam(b, a)) is { } seam && Math.Abs(Vec3.Dot(across, seam.Normal)) > 0.5)
+        {
+            for (int round = 0; round < 12; round++)
+            {
+                double by = Vec3.Dot(seam.At - at, seam.Normal) / Vec3.Dot(across, seam.Normal);
+                at = a.Foot(at + across * by);
+                gone += by;
+                if (Math.Abs(by) < 1e-9)
+                    break;
+            }
+            return (at, gone, b.Distance(at));
+        }
         for (int round = 0; round < 12; round++)
         {
             // The one goes away from the other with the square of the way: three places give the lowest.
@@ -43,6 +55,10 @@ internal static class SolidMeet
             if (Math.Abs(bend) < 1e-13)
                 return null;
             double by = Math.Clamp(step * (x - z) / (2 * bend), -8 * step, 8 * step);
+            // Where they part even more slowly, as at the foot of a rounded corner, that is twice as far as it should be: it would go to and fro.
+            if (by * last < 0)
+                by /= 2;
+            last = by;
             at = a.Foot(at + across * by);
             gone += by;
             if (Math.Abs(by) < 1e-7)
@@ -53,8 +69,27 @@ internal static class SolidMeet
         double Off(double by) => b.Distance(a.Foot(at + across * by));
     }
 
+    /// <summary>
+    /// The plane in which a round that goes straight on passes over into one that turns, or a cylinder into the ball or the round at its end. At the foot
+    /// of such a round the two part so slowly that the place can't be told from how far apart they are.
+    /// </summary>
+    private static (Vec3 At, Vec3 Normal)? Seam(FaceModel a, FaceModel b)
+    {
+        const double same = 0.01;
+        if (a.Shape != FaceShape.Cylinder || b.Shape is not (FaceShape.Torus or FaceShape.Sphere))
+            return null;
+        var d = b.Centre - a.Centre;
+        double away = (d - a.Axis * Vec3.Dot(d, a.Axis)).Length, radius = Math.Abs(a.Radius);
+        if (b.Shape == FaceShape.Sphere)
+            return away < same && Math.Abs(radius - Math.Abs(b.Radius)) < same ? (b.Centre, a.Axis) : null;
+        double along = Math.Abs(Vec3.Dot(a.Axis, b.Axis));
+        bool isRound = along < 1e-3 && Math.Abs(radius - b.Round) < same && Math.Abs(away - b.Radius) < same && Math.Abs(Vec3.Dot(d, b.Axis)) < same;
+        bool isAbove = along > 1 - 1e-6 && away < same && Math.Abs(Math.Abs(radius - b.Radius) - b.Round) < same;
+        return isRound || isAbove ? (b.Centre, a.Axis) : null;
+    }
+
     /// <summary>How far from the real line that of the drawn triangles can be: the flatter two surfaces run into each other, the farther.</summary>
     public static double Reach(FaceModel a, FaceModel b, double cell) => Math.Max(8 * cell, 1.5 * Math.Sqrt(2 * Math.Max(Bend(a), Bend(b)) * cell));
 
-    private static double Bend(FaceModel m) => m.Shape switch { FaceShape.Plane or FaceShape.Free => 0, FaceShape.Torus => m.Round, _ => Math.Abs(m.Radius) };
+    private static double Bend(FaceModel m) => m.Shape switch { FaceShape.Plane or FaceShape.Free => 0, FaceShape.Torus => Math.Abs(m.Radius) + m.Round, _ => Math.Abs(m.Radius) };
 }
