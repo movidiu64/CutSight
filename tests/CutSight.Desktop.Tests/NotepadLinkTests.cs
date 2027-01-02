@@ -57,6 +57,45 @@ public sealed class NotepadLinkTests : IDisposable
     }
 
     [AvaloniaFact]
+    public async Task From_a_program_with_many_tools_to_one_with_few()
+    {
+        string many = Path.Combine(_folder, "many.nc"), one = Path.Combine(_folder, "one.nc"), none = Path.Combine(_folder, "none.nc");
+        const string head = "(CUTSIGHT STOCK X0 Y0 Z-20 X100 Y80 Z0)\n(CUTSIGHT CLAMP X0 Y0 X20 Y20 Z10)\nG21 G90\n";
+        File.WriteAllText(many, head + string.Concat(Enumerable.Range(1, 12).Select(i => $"T{i} M6 (D10 END MILL)\nG0 X{i * 5}. Y30. Z5.\nG1 Z-1. F200\nX50.\nG0 Z50.\n")) + "M30\n");
+        File.WriteAllText(one, head + "T1 M6 (D10 END MILL)\nG0 X30. Y30. Z5.\nG1 Z-1. F200\nM30\n");
+        File.WriteAllText(none, head + "M30\n");
+        await using var link = new BridgeServer("CutSight.Test." + Guid.NewGuid().ToString("N"));
+        var (window, view, _) = await Open(null, link: link);
+        link.Start();
+        await using var notepad = await Notepad(link.PipeName, many);
+        _ = Task.Run(async () => { var b = new byte[65536]; while (await notepad.ReadAsync(b, TestContext.Current.CancellationToken) > 0) { } }, TestContext.Current.CancellationToken);
+        int revision = 1;
+        foreach (bool play in new[] { false, true })
+        foreach (bool stock in new[] { false, true })
+        foreach (int wait in new[] { 0, 30, 400 })
+        foreach (string next in new[] { one, none })
+        {
+            view.FindControl<Avalonia.Controls.Primitives.ToggleButton>("StockCheck")!.IsChecked = stock;
+            await Send(new DocumentMessage(many, File.ReadAllText(many), Revision: ++revision));
+            await Until(() => view.FileTitle.Text == "many.nc");
+            await Send(new CaretMessage(58));
+            if (play) view.PlayButton.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+            for (int k = 0; k < 1 + wait / 10; k++) { Dispatcher.UIThread.RunJobs(); await Task.Delay(10, TestContext.Current.CancellationToken); }
+            await Send(new DocumentMessage(next, File.ReadAllText(next), Revision: ++revision));
+            await Until(() => view.FileTitle.Text == Path.GetFileName(next));
+            for (int k = 0; k < 10; k++) { Dispatcher.UIThread.RunJobs(); await Task.Delay(10, TestContext.Current.CancellationToken); }
+            // The same file, much shorter now.
+            await Send(new DocumentMessage(many, File.ReadAllText(many), Revision: ++revision));
+            await Until(() => view.FileTitle.Text == "many.nc");
+            await Send(new CaretMessage(58));
+            await Send(new DocumentMessage(many, File.ReadAllText(next), Revision: ++revision));
+            for (int k = 0; k < 15; k++) { Dispatcher.UIThread.RunJobs(); await Task.Delay(10, TestContext.Current.CancellationToken); }
+        }
+        window.Close();
+        async Task Send(BridgeMessage m) => await notepad.WriteAsync(BridgeProtocol.Encoding.GetBytes(BridgeProtocol.Serialize(m) + "\n"), TestContext.Current.CancellationToken);
+    }
+
+    [AvaloniaFact]
     public async Task What_is_written_after_Notepad_closed_is_not_covered_by_the_next_Notepad()
     {
         string there = Write("there.nc", 1);

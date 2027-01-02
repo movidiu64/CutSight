@@ -137,6 +137,7 @@ public partial class ViewerControl
             _stockFileCancel = null;
             StockFileBusy.IsVisible = false;
             UpdateStockFileItem();
+            TidyMemory(); // a large part takes gigabytes on the way
         }
     }
 
