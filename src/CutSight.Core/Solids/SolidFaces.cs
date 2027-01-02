@@ -59,6 +59,7 @@ internal sealed partial class SolidFaces
         FindSteps();
         Absorb();
         GiveBackSlivers();
+        ShareAxes();
         (Mesh, Of) = SolidStrips.Add(Mesh, Of, Models, faces, cancel);
     }
 
@@ -68,6 +69,31 @@ internal sealed partial class SolidFaces
     public int[] Of { get; }
 
     public List<StockRegion> Models { get; } = [];
+
+    /// <summary>
+    /// The wall, the chamfer and the floor of one hole are each found from their own points, so their axes differ by some millionths of a
+    /// millimetre. They get the same one: CAD that is exact to less than that finds the lines between them beside each other otherwise.
+    /// </summary>
+    private void ShareAxes()
+    {
+        const double near = 1e-6;
+        var shared = new List<FaceModel>();
+        foreach (int k in Enumerable.Range(0, Models.Count).Where(k => Models[k].Model.Shape is not (FaceShape.Plane or FaceShape.Free))
+            .OrderBy(k => Models[k].Model.Shape == FaceShape.Sphere).ThenByDescending(k => Models[k].Triangles.Count))
+        {
+            var m = Models[k].Model;
+            bool isSphere = m.Shape == FaceShape.Sphere;
+            var one = shared.Find(s => (isSphere || Vec3.Cross(s.Axis, m.Axis).Length < 1e-7) && Vec3.Cross(m.Centre - s.Centre, s.Axis).Length < near);
+            if (one is null)
+            {
+                if (!isSphere)
+                    shared.Add(m);
+                continue;
+            }
+            var axis = isSphere ? m.Axis : Vec3.Dot(one.Axis, m.Axis) < 0 ? one.Axis * -1 : one.Axis;
+            Models[k] = Models[k] with { Model = m with { Axis = axis, Centre = one.Centre + one.Axis * Vec3.Dot(m.Centre - one.Centre, one.Axis) } };
+        }
+    }
 
     /// <summary>How far a point is from a surface, to compare it with others; the direction counts too.</summary>
     private double Off(int model, Vec3 at, Vec3 normal)

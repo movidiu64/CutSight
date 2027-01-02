@@ -651,10 +651,12 @@ internal sealed class SolidBuilder
         if (on.Count < 2)
             return null;
         var middle = on[on.Count / 2];
-        foreach (var (centre, axis) in Circles(left.Model, right.Model, middle).Concat(Circles(right.Model, left.Model, middle)))
+        var circles = Circles(left.Model, right.Model, middle).Concat(Circles(right.Model, left.Model, middle)).Select(c => (c.Centre, c.Axis, Radius: Vec3.Distance(c.Centre, middle), Near: near));
+        if (chain.IsSmooth && (SolidMeet.Touching(left.Model, right.Model, near) ?? SolidMeet.Touching(right.Model, left.Model, near)) is { } touching)
+            circles = circles.Prepend(touching);
+        foreach (var (centre, axis, radius, within) in circles)
         {
-            double radius = Vec3.Distance(centre, middle);
-            if (radius < 1e-3 || !on.All(p => Off(p) < near) || (!chain.IsClosed && (Off(a.At) > loose || Off(b.At) > loose)))
+            if (radius < 1e-3 || !on.All(p => Off(p) < within) || (!chain.IsClosed && (Off(a.At) > loose || Off(b.At) > loose)))
                 continue;
             double Off(Vec3 p)
             {

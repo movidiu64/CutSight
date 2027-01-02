@@ -7,10 +7,11 @@ using CutSight.Core.Solids;
 namespace CutSight.Core.Export;
 
 /// <summary>Writes solid bodies as a STEP file (ISO 10303-21, AP214), in millimetres.</summary>
-public sealed class StepWriter
+public sealed partial class StepWriter
 {
     private readonly TextWriter _to;
-    private readonly Dictionary<Vec3, int> _points = [], _directions = [];
+    private readonly Dictionary<Vec3, int> _directions = [];
+    private readonly Dictionary<(Vec3, int), int> _points = [];
     private readonly Dictionary<SolidCorner, int> _corners = [];
     private readonly Dictionary<SolidEdge, int> _edges = [];
     private int _last;
@@ -52,6 +53,7 @@ public sealed class StepWriter
         int within = Add($"UNCERTAINTY_MEASURE_WITH_UNIT(LENGTH_MEASURE({Number(shape.Within)}),#{length},'distance_accuracy_value','')");
         int units = Add($"(GEOMETRIC_REPRESENTATION_CONTEXT(3)GLOBAL_UNCERTAINTY_ASSIGNED_CONTEXT((#{within}))"
             + $"GLOBAL_UNIT_ASSIGNED_CONTEXT((#{length},#{angle},#{solidAngle}))REPRESENTATION_CONTEXT('',''))");
+        TurnCircles(shape);
         var items = new List<int> { Place(Vec3.Zero, new(0, 0, 1), new(1, 0, 0)) };
         for (int n = 0; n < shape.Bodies.Count; n++)
             items.Add(Body(shape.Bodies[n], shape.Bodies.Count == 1 ? name : $"{name} {n + 1}"));
@@ -74,17 +76,26 @@ public sealed class StepWriter
     private int Face(SolidFace face)
     {
         var bounds = new List<int>();
-        int outer = face.Model.Shape == FaceShape.Plane ? Outer(face) : face.Loops.Count == 1 && face.Tip is null ? 0 : -1;
-        for (int n = 0; n < face.Loops.Count; n++)
+        var open = CutOpen(face);
+        if (open is { } cut)
         {
-            var edges = face.Loops[n].Select(e => Add($"ORIENTED_EDGE('',*,*,#{Edge(e.Edge)},{(e.Forward ? ".T." : ".F.")})")).ToList();
-            int loop = Add($"EDGE_LOOP('',({List(edges)}))");
-            bounds.Add(Add($"{(n == outer ? "FACE_OUTER_BOUND" : "FACE_BOUND")}('',#{loop},.T.)"));
+            bounds.Add(Add($"FACE_OUTER_BOUND('',#{Loop(cut.Loop)},.T.)"));
         }
-        if (face.Tip is { } tip)
-            bounds.Add(Add($"FACE_BOUND('',#{Add($"VERTEX_LOOP('',#{Corner(tip)})")},.T.)"));
-        return Add($"ADVANCED_FACE('',({List(bounds)}),#{Surface(face.Model, out bool inwards)},{(face.Hollow == inwards ? ".T." : ".F.")})");
+        else
+        {
+            int outer = face.Model.Shape == FaceShape.Plane ? Outer(face) : face.Loops.Count == 1 && face.Tip is null ? 0 : -1;
+            for (int n = 0; n < face.Loops.Count; n++)
+                bounds.Add(Add($"{(n == outer ? "FACE_OUTER_BOUND" : "FACE_BOUND")}('',#{Loop(face.Loops[n])},.T.)"));
+            if (face.Tip is { } tip)
+                bounds.Add(Add($"FACE_BOUND('',#{Add($"VERTEX_LOOP('',#{Corner(tip)})")},.T.)"));
+        }
+        (Vec3 Axis, Vec3 First)? along = open is { } around ? (around.Axis, around.First) : face.Model.Shape == FaceShape.Sphere ? AwayFromPoles(face) : null;
+        int surface = Surface(along is { } round ? face.Model with { Axis = round.Axis } : face.Model, along?.First, out bool inwards);
+        return Add($"ADVANCED_FACE('',({List(bounds)}),#{surface},{(face.Hollow == inwards ? ".T." : ".F.")})");
     }
+
+    private int Loop(IEnumerable<(SolidEdge Edge, bool Forward)> edges) =>
+        Add($"EDGE_LOOP('',({List([.. edges.Select(e => Add($"ORIENTED_EDGE('',*,*,#{Edge(e.Edge)},{(e.Forward ? ".T." : ".F.")})"))])}))");
 
     /// <summary>The loop round the others: the one that goes farthest.</summary>
     private static int Outer(SolidFace face)
@@ -102,13 +113,13 @@ public sealed class StepWriter
         static IEnumerable<Vec3> Points(SolidEdge edge) => edge.Curve switch
         {
             SolidSpline s => s.Points,
-            SolidCircle c => Round(edge, c),
+            SolidCircle c => Places(edge, c),
             _ => [edge.A.At, edge.B.At],
         };
     }
 
     /// <summary>Places on an edge that is a part of a circle.</summary>
-    internal static IEnumerable<Vec3> Round(SolidEdge edge, SolidCircle circle, int count = 16)
+    internal static IEnumerable<Vec3> Places(SolidEdge edge, SolidCircle circle, int count = 16)
     {
         var from = edge.A.At - circle.Centre;
         var side = Vec3.Cross(circle.Axis, from);
@@ -124,20 +135,20 @@ public sealed class StepWriter
     /// A round that is larger than the circle it goes along, as from the axis to the axis: as a torus it would cut through itself, and programs take
     /// another part of it for the face.
     /// </summary>
-    private int Revolved(FaceModel m)
+    private int Revolved(FaceModel m, Vec3 u)
     {
-        var (u, _) = FaceFit.Across(m.Axis);
         double end = Math.Acos(-m.Radius / m.Round);
-        int circle = Add($"CIRCLE('',#{Place(m.Centre + u * m.Radius, Vec3.Cross(u, m.Axis), u)},{Number(m.Round)})");
+        int circle = Add($"CIRCLE('',#{Place(m.Centre + u * m.Radius, Vec3.Cross(u, m.Axis), u, 15)},{Number(m.Round, 15)})");
         int arc = Add($"TRIMMED_CURVE('',#{circle},(PARAMETER_VALUE({Number(-end, 15)})),(PARAMETER_VALUE({Number(end, 15)})),.T.,.PARAMETER.)");
-        return Add($"SURFACE_OF_REVOLUTION('',#{arc},#{Add($"AXIS1_PLACEMENT('',#{Point(m.Centre)},#{Direction(m.Axis)})")})");
+        return Add($"SURFACE_OF_REVOLUTION('',#{arc},#{Add($"AXIS1_PLACEMENT('',#{Point(m.Centre, 15)},#{Direction(m.Axis)})")})");
     }
 
+    /// <param name="first">Where it starts round its axis, when that matters.</param>
     /// <param name="inwards">The direction of the surface, as STEP has it, is against that of the model.</param>
-    private int Surface(FaceModel m, out bool inwards)
+    private int Surface(FaceModel m, Vec3? first, out bool inwards)
     {
         inwards = false;
-        var (u, _) = FaceFit.Across(m.Axis);
+        var u = first ?? FaceFit.Across(m.Axis).U;
         switch (m.Shape)
         {
             case FaceShape.Plane:
@@ -147,7 +158,7 @@ public sealed class StepWriter
             case FaceShape.Sphere:
                 return Add($"SPHERICAL_SURFACE('',#{Place(m.Centre, m.Axis, u)},{Number(m.Radius)})");
             case FaceShape.Torus when m.Radius < m.Round:
-                return Revolved(m);
+                return Revolved(m, u);
             case FaceShape.Torus:
                 return Add($"TOROIDAL_SURFACE('',#{Place(m.Centre, m.Axis, u)},{Number(m.Radius)},{Number(m.Round)})");
             case FaceShape.Cone:
@@ -167,27 +178,28 @@ public sealed class StepWriter
         switch (edge.Curve)
         {
             case SolidCircle c:
-                curve = Add($"CIRCLE('',#{Place(c.Centre, c.Axis, (edge.A.At - c.Centre).Unit())},{Number(c.Radius)})");
+                curve = Add($"CIRCLE('',#{Place(c.Centre, c.Axis, (At(edge.A) - c.Centre).Unit())},{Number(c.Radius)})");
                 break;
             case SolidSpline s:
                 var (poles, knots) = s.Bent();
                 bool closed = ReferenceEquals(edge.A, edge.B);
-                curve = Add($"B_SPLINE_CURVE_WITH_KNOTS('',3,({List([.. poles.Select(Point)])}),.UNSPECIFIED.,{(closed ? ".T." : ".F.")},.F.,"
+                curve = Add($"B_SPLINE_CURVE_WITH_KNOTS('',3,({List([.. poles.Select(p => Point(p))])}),.UNSPECIFIED.,{(closed ? ".T." : ".F.")},.F.,"
                     + $"({string.Join(',', knots.Select(k => k.Times))}),({string.Join(',', knots.Select(k => Number(k.At)))}),.UNSPECIFIED.)");
                 break;
             default:
-                var way = edge.B.At - edge.A.At;
-                curve = Add($"LINE('',#{Point(edge.A.At)},#{Add($"VECTOR('',#{Direction(way.Unit())},1.)")})");
+                var way = At(edge.B) - At(edge.A);
+                curve = Add($"LINE('',#{Point(At(edge.A))},#{Add($"VECTOR('',#{Direction(way.Unit())},1.)")})");
                 break;
         }
         return _edges[edge] = Add($"EDGE_CURVE('',#{Corner(edge.A)},#{Corner(edge.B)},#{curve},.T.)");
     }
 
-    private int Corner(SolidCorner corner) => _corners.TryGetValue(corner, out int known) ? known : _corners[corner] = Add($"VERTEX_POINT('',#{Point(corner.At)})");
+    private int Corner(SolidCorner corner) => _corners.TryGetValue(corner, out int known) ? known : _corners[corner] = Add($"VERTEX_POINT('',#{Point(At(corner))})");
 
-    private int Place(Vec3 at, Vec3 axis, Vec3 first) => Add($"AXIS2_PLACEMENT_3D('',#{Point(at)},#{Direction(axis)},#{Direction(first)})");
+    private int Place(Vec3 at, Vec3 axis, Vec3 first, int digits = Digits) => Add($"AXIS2_PLACEMENT_3D('',#{Point(at, digits)},#{Direction(axis)},#{Direction(first)})");
 
-    private int Point(Vec3 p) => _points.TryGetValue(p, out int known) ? known : _points[p] = Add($"CARTESIAN_POINT('',({Number(p.X)},{Number(p.Y)},{Number(p.Z)}))");
+    private int Point(Vec3 p, int digits = Digits) => _points.TryGetValue((p, digits), out int known) ? known
+        : _points[(p, digits)] = Add($"CARTESIAN_POINT('',({Number(p.X, digits)},{Number(p.Y, digits)},{Number(p.Z, digits)}))");
 
     private int Direction(Vec3 d) => _directions.TryGetValue(d, out int known) ? known
         : _directions[d] = Add($"DIRECTION('',({Number(d.X, 15)},{Number(d.Y, 15)},{Number(d.Z, 15)}))");
@@ -200,10 +212,12 @@ public sealed class StepWriter
 
     private static string List(IReadOnlyList<int> numbers) => string.Join(',', numbers.Select(n => $"#{n}"));
 
-    private static string Number(double value, int digits = 9)
+    private const int Digits = 12;
+
+    private static string Number(double value, int digits = Digits)
     {
-        string text = Math.Round(value, digits).ToString(digits > 9 ? "0.###############" : "0.#########", CultureInfo.InvariantCulture);
-        return text == "-0" ? "0." : text.Contains('.') ? text : text + ".";
+        string text = value.ToString($"F{digits}", CultureInfo.InvariantCulture).TrimEnd('0');
+        return text == "-0." ? "0." : text;
     }
 
     /// <summary>As STEP has text: only plain letters, others by their number, quotes twice.</summary>
