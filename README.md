@@ -127,15 +127,15 @@ How far each control is checked. Every code is listed, with its source, in [docs
 | Control | Confirmed | Simulated | ✅ | ⚠️ | 🔸 | ❔ | ❌ |
 |---|---|---|---|---|---|---|---|
 | [MAHO / Philips 432](docs/controls/philips-432.md) | **94 %** | 91 % | 43 | 6 | 0 | 0 | 5 |
-| [Haas lathes (NGC)](docs/controls/haas-lathe.md) | **94 %** | 83 % | 70 | 10 | 0 | 0 | 16 |
-| [LinuxCNC](docs/controls/linuxcnc.md) | **92 %** | 87 % | 44 | 9 | 0 | 0 | 8 |
+| [Haas lathes (NGC)](docs/controls/haas-lathe.md) | **93 %** | 84 % | 70 | 10 | 0 | 1 | 16 |
+| [LinuxCNC](docs/controls/linuxcnc.md) | **92 %** | 87 % | 45 | 9 | 0 | 0 | 8 |
 | [HEIDENHAIN TNC 640, ISO and Klartext](docs/controls/heidenhain-iso.md) | **89 %** | 88 % | 107 | 27 | 3 | 0 | 18 |
-| [Haas mills (NGC)](docs/controls/haas-mill.md) | **89 %** | 85 % | 60 | 12 | 2 | 1 | 13 |
-| [Fanuc lathes (0i-F)](docs/controls/fanuc-lathe.md) | **88 %** | 86 % | 55 | 13 | 5 | 0 | 12 |
-| [Fanuc 0i-F / 31i-B milling](docs/controls/fanuc-mill.md) | **86 %** | 74 % | 53 | 17 | 3 | 0 | 25 |
+| [Haas mills (NGC)](docs/controls/haas-mill.md) | **88 %** | 86 % | 61 | 12 | 2 | 2 | 13 |
+| [Fanuc lathes (0i-F)](docs/controls/fanuc-lathe.md) | **88 %** | 86 % | 56 | 13 | 5 | 0 | 12 |
+| [Fanuc 0i-F / 31i-B milling](docs/controls/fanuc-mill.md) | **87 %** | 75 % | 55 | 17 | 3 | 0 | 25 |
 | [Sodick wire EDM, LN2W](docs/controls/sodick-wire.md) | **79 %** | 92 % | 24 | 7 | 0 | 4 | 3 |
 | [Charmilles Robofil wire EDM, ISO](docs/controls/charmilles-wire.md) | **73 %** | 92 % | 14 | 4 | 0 | 4 | 2 |
-| [Fanuc wire EDM (ROBOCUT)](docs/controls/fanuc-wire.md) | **62 %** | 93 % | 8 | 0 | 0 | 5 | 1 |
+| [Fanuc wire EDM (ROBOCUT)](docs/controls/fanuc-wire.md) | **57 %** | 93 % | 8 | 0 | 0 | 6 | 1 |
 
 For the mills and lathes of Fanuc and Haas, for Heidenhain and for Philips these are all the codes in the lists of the manuals, so Simulated is the real share; a code that is not in them is an error in the program. The wire pages list what is known of those controls. The figures come from `python tools/control_status.py`. What is still to be checked, and how you can help with it, is in [docs/controls](docs/controls/README.md#still-to-check).
 

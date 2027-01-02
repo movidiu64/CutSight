@@ -88,6 +88,32 @@ public sealed class EditorTests : IDisposable
     }
 
     [AvaloniaFact]
+    public async Task A_button_at_the_arc_writes_that_the_centres_are_absolute()
+    {
+        const string arcs = "%\r\nO1 (PLATE)\r\nG21 G90 G17\r\nG0 X30. Y20. Z0\r\nG3 X40. Y30. I30. J30. F200\r\nG3 X30. Y40. I30. J30.\r\nM30\r\n%";
+        var (_, _, text, editor) = await OpenProgram(arcs);
+        var arc = editor.Document.GetLineByNumber(5);
+        for (int i = 0; i < 200 && !text.Tab.Problems.ContainsKey(arc); i++)
+        {
+            await Task.Delay(25);
+            Dispatcher.UIThread.RunJobs();
+        }
+        var view = editor.TextArea.TextView;
+        text.ShowCardAt(view.GetVisualPosition(new TextViewPosition(5, 2), AvaloniaEdit.Rendering.VisualYPosition.LineMiddle) - view.ScrollOffset);
+        var button = Assert.Single(text.Card.Children.OfType<Button>());
+        Assert.Equal(((CutSight.Core.Languages.LocalText)"Read the centres as absolute").Local, button.Content);
+        button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        Dispatcher.UIThread.RunJobs();
+        Assert.Equal(arcs.Replace("(PLATE)\r\n", "(PLATE)\r\n(CUTSIGHT CENTRES ABSOLUTE)\r\n"), editor.Text);
+        for (int i = 0; i < 200 && text.Tab.Problems.Values.Any(p => p.Any(d => d.Severity == CutSight.Core.GCode.DiagnosticSeverity.Error)); i++)
+        {
+            await Task.Delay(25);
+            Dispatcher.UIThread.RunJobs();
+        }
+        Assert.DoesNotContain(text.Tab.Problems.Values, p => p.Any(d => d.Severity == CutSight.Core.GCode.DiagnosticSeverity.Error));
+    }
+
+    [AvaloniaFact]
     public async Task A_cutsight_comment_comes_from_the_list_and_tab_goes_through_its_numbers()
     {
         var (window, _, text, editor) = await OpenProgram();

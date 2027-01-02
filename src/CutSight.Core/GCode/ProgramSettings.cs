@@ -23,7 +23,7 @@ public sealed class ProgramSettings
 
     private static readonly Regex HasForm = new(@"\bFORM\b", Options);
 
-    internal static readonly Regex Entry = new(@"^(?<key>STOCK|FIXTURE|VISE|CLAMP|CHUCK2|CHUCK|TAILSTOCK|SPINDLE|POLAR|ROTARY|AXES|CONTROL|MACHINE|TEMPLATE|WIRE|GUIDES|RATE|G\s*(?:5[4-9]|154|54\.1)\s*(?:P\s*(?<p>\d+))?|T\s*(?<t>\d+))(?![\w.])\s*[:=]?\s*(?<rest>.*)$", Options);
+    internal static readonly Regex Entry = new(@"^(?:(?<key>CENTERS)|(?<key>STOCK|FIXTURE|VISE|CLAMP|CHUCK2|CHUCK|TAILSTOCK|SPINDLE|POLAR|CENTRES|ROTARY|AXES|CONTROL|MACHINE|TEMPLATE|WIRE|GUIDES|RATE|G\s*(?:5[4-9]|154|54\.1)\s*(?:P\s*(?<p>\d+))?|T\s*(?<t>\d+)))(?![\w.])\s*[:=]?\s*(?<rest>.*)$", Options);
     private static readonly Regex Word = new(@"\G\s*(?<letter>[A-Z])\s*=?\s*(?<value>[+-]?(?:\d+(?:[.,]\d*)?|[.,]\d+))", Options);
 
     private readonly Dictionary<int, Vec3> _workOffsets = [];
@@ -85,6 +85,12 @@ public sealed class ProgramSettings
     /// <summary>A lathe: X is a radius between G12.1 and G13.1 (true) or a diameter (false); null when it is not said.</summary>
     public bool? PolarRadius { get; private set; }
 
+    /// <summary>I, J and K of arcs are places (true) or distances from the start of the arc (false).</summary>
+    public bool? ArcCentresAbsolute { get; private set; }
+
+    /// <summary>The line that says it, or that names the template which does.</summary>
+    internal int ArcCentresLine { get; private set; }
+
     /// <summary>A lathe: the lines from which on the program works at the main spindle (1) or at the second one (2).</summary>
     public IReadOnlyDictionary<int, int> Spindles => _spindles;
 
@@ -145,7 +151,7 @@ public sealed class ProgramSettings
         {
             var entry = Entry.Match(text);
             if (!entry.Success)
-                settings.Refuse(line, text, "it starts with none of STOCK, FIXTURE, VISE, CLAMP, CHUCK, CHUCK2, TAILSTOCK, SPINDLE, POLAR, ROTARY, AXES, T1, G54 … G59, G54.1 P1, WIRE, GUIDES, RATE, MACHINE, CONTROL, TEMPLATE");
+                settings.Refuse(line, text, "it starts with none of STOCK, FIXTURE, VISE, CLAMP, CHUCK, CHUCK2, TAILSTOCK, SPINDLE, POLAR, CENTRES, ROTARY, AXES, T1, G54 … G59, G54.1 P1, WIRE, GUIDES, RATE, MACHINE, CONTROL, TEMPLATE");
             else if (entry.Groups["key"].Value.Equals("CONTROL", StringComparison.OrdinalIgnoreCase))
                 settings.ReadControl(line, text, entry.Groups["rest"].Value);
             else if (entry.Groups["key"].Value.Equals("MACHINE", StringComparison.OrdinalIgnoreCase))
@@ -214,6 +220,8 @@ public sealed class ProgramSettings
         if (!SetsFixture && template.SetsFixture)
             (Fixture, NoFixture, FixtureFromTemplate) = (template.Fixture, template.NoFixture, true);
         PolarRadius ??= template.PolarRadius;
+        if (ArcCentresAbsolute is null)
+            (ArcCentresAbsolute, ArcCentresLine) = (template.ArcCentresAbsolute, line);
         Rotary ??= template.Rotary;
         Axes ??= template.Axes;
         (WireDiameter, WireGap, PartHeight, WireFeed) = (WireDiameter ?? template.WireDiameter, WireGap ?? template.WireGap, PartHeight ?? template.PartHeight, WireFeed ?? template.WireFeed);
@@ -245,6 +253,7 @@ public sealed class ProgramSettings
         return options with
         {
             PolarRadius = PolarRadius ?? options.PolarRadius,
+            ArcCentresAbsolute = ArcCentresAbsolute ?? options.ArcCentresAbsolute,
             WireDiameter = WireDiameter ?? options.WireDiameter,
             WireGap = WireGap ?? options.WireGap,
             WireFeedRate = WireFeed ?? options.WireFeedRate,
@@ -277,9 +286,11 @@ public sealed class ProgramSettings
         if (entry.Groups["t"].Success)
             return "T" + entry.Groups["t"].Value.TrimStart('0').PadLeft(1, '0');
         if (key[0] != 'G' || key == "GUIDES")
-            return key;
+            return Spelled(key);
         return entry.Groups["p"].Success ? "G54.1 P" + entry.Groups["p"].Value.TrimStart('0').PadLeft(1, '0') : "G" + string.Concat(key.Where(char.IsDigit));
     }
+
+    private static string Spelled(string key) => key == "CENTERS" ? "CENTRES" : key;
 
     private static Dictionary<TKey, T> Merged<TKey, T>(IReadOnlyDictionary<TKey, T> own, Dictionary<TKey, T> over) where TKey : notnull
     {
@@ -381,7 +392,7 @@ public sealed class ProgramSettings
 
     private void Read(int line, string text, Match entry, double scale)
     {
-        string key = entry.Groups["key"].Value.ToUpperInvariant(), rest = entry.Groups["rest"].Value.Trim();
+        string key = Spelled(entry.Groups["key"].Value.ToUpperInvariant()), rest = entry.Groups["rest"].Value.Trim();
         if (entry.Groups["t"].Success)
         {
             if (!int.TryParse(entry.Groups["t"].Value, out int number)
@@ -439,6 +450,20 @@ public sealed class ProgramSettings
             Given(line, key);
             PolarRadius = way == "RADIUS";
             Used(line, PolarRadius.Value ? "X is a radius between G12.1 and G13.1" : (LocalText)"X is a diameter between G12.1 and G13.1");
+            return;
+        }
+
+        if (key == "CENTRES")
+        {
+            string way = rest.Trim().ToUpperInvariant();
+            if (_lathe || way is not ("ABSOLUTE" or "INCREMENTAL"))
+            {
+                Refuse(line, text, _lathe ? "on a lathe I and K are always distances from the start of the arc" : (LocalText)"it says what I, J and K of an arc are: CENTRES ABSOLUTE, places in the program, or CENTRES INCREMENTAL, distances from the start of the arc");
+                return;
+            }
+            Given(line, key);
+            (ArcCentresAbsolute, ArcCentresLine) = (way == "ABSOLUTE", line);
+            Used(line, ArcCentresAbsolute.Value ? "I, J and K of arcs are places in the program" : (LocalText)"I, J and K of arcs are distances from the start of the arc");
             return;
         }
 

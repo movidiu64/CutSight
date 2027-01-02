@@ -82,7 +82,7 @@ public sealed partial class HelpBook
 
     /// <summary>A lathe has no Y and its tools are inserts; what holds a part on the wire machine is not cut by it, and it has no tools.</summary>
     private static bool OnlyMilling(HelpComment comment, ToolUse use) => comment.Use is null
-        && (SettingsComments.KindOf(comment.Key) == SettingsKind.Tools || comment.Key is SettingsComments.Rotary or SettingsComments.Axes
+        && (SettingsComments.KindOf(comment.Key) == SettingsKind.Tools || comment.Key is SettingsComments.Rotary or SettingsComments.Axes or SettingsComments.Centres
             || (use == ToolUse.Wire && SettingsComments.KindOf(comment.Key) == SettingsKind.Fixture)
             || comment.Examples[0].StartsWith("STOCK FROM", StringComparison.Ordinal) || (use == ToolUse.Turning && comment.Examples.Any(e => NotTurned().IsMatch(e))));
 

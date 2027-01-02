@@ -42,6 +42,14 @@ public sealed partial class ProgramEdit
     /// <summary>Why an edit that knows only the words of a mill leaves a lathe program alone.</summary>
     internal static readonly LocalText NotForLathes = "This is not done for lathe programs: X is a diameter there, and the cycles have other words.";
 
+    /// <summary>Why an edit that puts other numbers in the place of the old ones does nothing: it would find only a part of such a number.</summary>
+    internal static LocalText? SpacedNumber(Toolpath path)
+    {
+        if (path.SpacedNumberLine is not int line)
+            return null;
+        return $"Line {line + 1} has a space inside a number. Take it out first, with \"Tidy the spaces\".";
+    }
+
     internal static ProgramEdit Refuse(string source, LocalText why) => new(source, [], [], why);
 
     /// <summary>The edit between two texts with the same lines; only those that differ are kept.</summary>

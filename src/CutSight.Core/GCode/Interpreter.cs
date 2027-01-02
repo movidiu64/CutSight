@@ -106,6 +106,12 @@ public sealed record InterpreterOptions
     /// <summary>A lathe, G12.1: X is a radius there (true) or a diameter (false); null to go by the arcs and the manual.</summary>
     public bool? PolarRadius { get; init; }
 
+    /// <summary>
+    /// I, J and K of an arc are places (true) or distances from its start (false), on a control that has them as distances;
+    /// null when it is not said. Only for mills of Fanuc, Haas and LinuxCNC: the other controls have a rule of their own.
+    /// </summary>
+    public bool? ArcCentresAbsolute { get; init; }
+
     /// <summary>How G41 / G42 goes round outside corners.</summary>
     public OutsideCorners OutsideCorners { get; init; } = OutsideCorners.Arc;
 
@@ -263,7 +269,16 @@ public sealed partial class Interpreter
             string control = klartext is not null ? "Heidenhain Klartext" : _dialect.Name;
             state.Info(0, machineControl ? (LocalText)$"Read as {control}, the control of {controlOf!.Name}." : $"Read as {control}.");
         }
-        state.ArcCenterAbsolute = _dialect.ArcCentersAbsolute;
+        bool sodick = _dialect is { Turning: false, CharmillesWire: false, FanucWire: false }
+            && (_options.Machine == MachineKind.WireEdm || (_options.Machine == MachineKind.Auto && WireEdmDialect.Detect(lines)));
+        _centresCanBeChosen = !sodick && _dialect is { ArcCentersAbsolute: false, Turning: false, CharmillesWire: false, FanucWire: false };
+        state.ArcCenterAbsolute = _dialect.ArcCentersAbsolute || (_centresCanBeChosen && _options.ArcCentresAbsolute == true);
+        bool spaces = !sodick && _dialect is { HeidenhainCycles: false, PhilipsCycles: false, CharmillesWire: false, LinuxCnc: false };
+        if (spaces)
+        {
+            for (int i = 0; i < lines.Length; i++)
+                lines[i] = CloseNumbers(lines[i], i, state);
+        }
         if (_dialect.HeidenhainCycles && klartext is null)
             programsUsed = HeidenhainIsoPrograms.Read(ref lines, _options.NamedSubprogramSource); // before the reader takes the names out
         _heidenhain = _dialect.HeidenhainCycles ? HeidenhainIsoReader.Read(lines) : null;
@@ -410,7 +425,7 @@ public sealed partial class Interpreter
                 PhilipsVerticalHead.Rewrite(texts);
             foreach (string text in texts)
             {
-                var block = Lex(text, callLine, found);
+                var block = Lex(spaces ? CloseNumbers(text, null, state, d => found.Add(d with { Line = callLine })) : text, callLine, found);
                 NumberName(block, state, found);
                 var first = block.Words.FirstOrDefault(w => w.Letter != 'N');
                 if (first.Letter == 'O' && programStart is null && (int)Math.Round(first.Value) == number)
@@ -839,6 +854,7 @@ public sealed partial class Interpreter
         }
 
         FinishGeometry(state); // Philips: the program ends without G63
+        SayCentres(state);
         foreignMoves = 0;
         ShowOnOwnLines(null);
 
@@ -1065,6 +1081,8 @@ public sealed partial class Interpreter
             SecondHome = SecondHomeOf(toolCentre, state),
             HomeHeight = state.SafeZ,
             Dialect = _dialect,
+            ArcCentresAbsolute = _dialect.ArcCentersAbsolute || (_centresCanBeChosen && _options.ArcCentresAbsolute == true),
+            SpacedNumberLine = state.SpacedNumberLine,
             Modes = state.Modes.Count == state.Moves.Count ? state.Modes : [],
         };
         state.DescribeBlank(settings?.Stock is not null ? "The stock of the CUTSIGHT comment is used instead."
@@ -1473,6 +1491,7 @@ public sealed partial class Interpreter
                 case 900: s.Absolute = true; break;
                 case 910: s.Absolute = false; break;
                 case 901: s.ArcCenterAbsolute = true; break;
+                case 911 when _dialect.HaasRules == false && _options.ArcCentresAbsolute == true: break; // on Fanuc it is a check, not the centres
                 case 911: s.ArcCenterAbsolute = false; break;
                 case 400:
                     s.Compensation = CutterCompensation.Off;
@@ -3998,6 +4017,7 @@ public sealed partial class Interpreter
         };
 
         double cu, cv;
+        bool fitsAsPlaces = false;
         if (words.TryGetValue('R', out var rWord))
         {
             if (words.ContainsKey(uLetter) || words.ContainsKey(vLetter))
@@ -4060,6 +4080,7 @@ public sealed partial class Interpreter
             else if (s.ArcCenterAbsolute)
             {
                 var (pu, pv, _) = PlaneMap.ToUvw(s.Position, s.Plane);
+                s.Centres.PlacesUsed = true;
                 // Absolute centres; with G91 (Heidenhain, Philips) they are from the start point.
                 bool fromStart = !s.Absolute && _dialect.ArcCentersAbsolute;
                 cu = hasU ? (fromStart ? pu + ou : ou) : pu;
@@ -4069,12 +4090,23 @@ public sealed partial class Interpreter
             {
                 cu = su + ou;
                 cv = sv + ov;
+                fitsAsPlaces = s.Absolute && FitsAsPlace(hasU ? ou : su, hasV ? ov : sv);
+                if (!fitsAsPlaces)
+                    s.Centres.OthersThanPlaces = true;
             }
+        }
+
+        bool FitsAsPlace(double u, double v)
+        {
+            double from = Math.Sqrt((u - su) * (u - su) + (v - sv) * (v - sv)), to = Math.Sqrt((u - eu) * (u - eu) + (v - ev) * (v - ev));
+            return from > _dialect.ArcRadiusTolerance && Math.Abs(from - to) <= _dialect.ArcRadiusTolerance;
         }
 
         if (Math.Abs(cu - su) < 1e-12 && Math.Abs(cv - sv) < 1e-12)
         {
             s.Error(line, "Arc centre coincides with the start point (zero radius).");
+            if (fitsAsPlaces)
+                s.Centres.Wrong(line);
             s.Position = end;
             return;
         }
@@ -4106,6 +4138,8 @@ public sealed partial class Interpreter
         double allowed = _dialect.LinuxCnc ? Math.Clamp(r0 * 0.001, _dialect.ArcRadiusTolerance, 0.5) : _dialect.ArcRadiusTolerance;
         if (radiusError > allowed)
         {
+            if (fitsAsPlaces)
+                s.Centres.Wrong(line);
             // Show radii in the block's units and compare the unrounded error to the limit in mm.
             double scale = s.Inch ? 1 / 25.4 : 1;
             string unit = s.Inch ? "in" : "mm";

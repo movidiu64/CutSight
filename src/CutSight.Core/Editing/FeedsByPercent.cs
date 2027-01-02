@@ -42,6 +42,8 @@ public static class FeedsByPercent
         var path = ProgramEdit.Read(before, options);
         if (path.IsWireEdm)
             return ProgramEdit.Refuse(program, "This is not done for wire programs: the speed is that of the cutting condition.");
+        if (ProgramEdit.SpacedNumber(path) is { } spaced)
+            return ProgramEdit.Refuse(program, spaced);
         bool klartext = ProgramEdit.IsKlartext(before);
         string[] code = [.. before.Select(l => ProgramEdit.Code(l, klartext))];
         var notes = new List<EditNote>();

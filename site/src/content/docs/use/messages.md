@@ -14,6 +14,11 @@ The button with the counters on the bar opens the messages. Click one to go to i
 
 **Read the last two even when there are no errors.** They say where the picture can differ from the machine.
 
+## Two that leave the choice to you
+
+- **The centres of the arcs look absolute.** In some programs `I` and `J` are the place of the centre, without `G90.1`. Fanuc, Haas and LinuxCNC have them as distances from the start of the arc, so the arcs come out wrong, as they would on the machine. If your machine has places there, write `(CUTSIGHT CENTRES ABSOLUTE)` at the top of the program; in the editor of CutSight, a button does it. If not, the program has to be made again.
+- **A space inside the number.** `X1 0.5` is read as `X10.5`, as Fanuc reads it, which takes the spaces out. Each such line gets a warning, for it may also be a letter that is missing. That Haas does the same is assumed.
+
 ## What was checked
 
 No message does not mean that everything is right: perhaps it was not checked. The **Program** page has a list with each check, and the setup sheet has it too:

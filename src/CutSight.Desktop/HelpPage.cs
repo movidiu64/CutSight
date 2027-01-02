@@ -284,6 +284,7 @@ internal sealed partial class HelpPage : SidePage
         SettingsComments.Spindle => T("Second spindle"),
         SettingsComments.Tailstock => T("Tailstock"),
         SettingsComments.Polar => T("X with G12.1"),
+        SettingsComments.Centres => T("Arc centres"),
         SettingsComments.Rotary => T("Rotary table"),
         SettingsComments.Axes => T("Rotary axes"),
         SettingsComments.Machine => T("Machine"),

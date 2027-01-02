@@ -58,6 +58,7 @@ or something else. `tools/linuxcnc_compare.py` compares its moves with those of 
 | G80 | Cycle off; no motion code in force after it (*G*) | Simulated, axes after it are an error | ✅ |
 | G87, G88 | Do not exist (*G*) | An error | ✅ |
 | G90, G91, G90.1, G91.1 | Absolute and incremental positions and arc centres (*G*) | Simulated | ✅ |
+| I, J and K as places, without G90.1 | They are distances from the start of the arc then (*G*) | A message when the arcs of a program fit only as places; drawn so with `(CUTSIGHT CENTRES ABSOLUTE)` | ✅ |
 | G92 | The tool gets the coordinates given; an axis that is not given keeps its offset (interpreter of 2.9.4) | Simulated | ✅ |
 | G92.1, G92.2, G92.3 | The G92 offset off and forgotten, off, and on again (*G*) | Simulated | ✅ |
 | G93, G94, G95 | Feed as inverse time, per minute, per turn; with G93 every line with G1, G2 or G3 needs its own F (*G*). G94 and G95 forget the F of before, also when they were on already (interpreter of 2.9.4); M72 brings it back | Simulated; without the F an error, and the one of before is used | ✅ |

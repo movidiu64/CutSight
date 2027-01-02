@@ -9,7 +9,7 @@ namespace CutSight.Core.Editing;
 /// </summary>
 /// <param name="Name">What the button says.</param>
 /// <param name="Line">Zero-based line that changes; not always the one of the message.</param>
-/// <param name="Text">Its new text.</param>
+/// <param name="Text">Its new text. With \n in it, several lines take its place.</param>
 public sealed partial record LineFix(LocalText Name, int Line, string Text)
 {
     /// <param name="message">The message in English (<see cref="Diagnostic.Message"/>).</param>
@@ -32,6 +32,19 @@ public sealed partial record LineFix(LocalText Name, int Line, string Text)
         {
             string point = Comma().Replace(code, ".");
             return point == code ? null : new LineFix("Write a point in the place of the comma", line, Merged(text, code, point));
+        }
+
+        if (message.Contains("has a space inside the number", StringComparison.Ordinal))
+        {
+            string closed = SpacedNumbers.Written(text);
+            return closed == text ? null : new LineFix("Write the number without the space", line, closed);
+        }
+
+        // At the top of the program, with its other settings.
+        if (message.StartsWith("The centres of the arcs look absolute", StringComparison.Ordinal))
+        {
+            var edit = SettingsComments.Set(string.Join('\n', program), Dialect.Generic, [SettingsComments.ForCentres(true)!.Value]);
+            return edit is { Lines.Count: 1, Removed.Count: 0 } && edit.Lines.First() is var (at, added) ? new LineFix("Read the centres as absolute", at, added) : null;
         }
 
         // The spindle is started with the S of the tool, when it has one.

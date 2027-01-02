@@ -125,6 +125,8 @@ are in the second row. One that is not here gets a note once: CutSight does not 
 | Item | On the control | CutSight | Status |
 |---|---|---|---|
 | Numbers without a point | Standard notation (No. 3401 DPI = 0): least input increments, X1000 = 1 mm; calculator type (DPI = 1): X1000 = 1000 mm; with a point always as written; one program may mix both (common §8.3) | Control menu: "Fanuc" as written (calculator type), "Fanuc increments" the standard notation | ✅ |
+| Spaces inside a number (`Y- 5`, `X1 0.5`) | Spaces outside comments are taken out when a program is put in, so these are Y-5 and X10.5 (common J.3, p. 1698) | Read so; a warning on each line with a space between the digits, for a letter may be missing there | ✅ |
+| I, J and K as places (absolute arc centres) | Not on this control: they are distances from the start of the arc (G02 / G03) | A message when the arcs of a program fit only so; drawn so with `(CUTSIGHT CENTRES ABSOLUTE)`, with a warning that this control does not | ✅ |
 | ,C / ,R at the end of a G01, G02 or G03 block | Chamfer / corner round between two lines, two arcs or a line and an arc (p. 89–91) | Simulated in G17 (,R also next to arcs); a chamfer next to an arc, or a corner in G18 / G19, stays sharp with a message | ⚠️ |
 | GOTO n | Searched from the block on to the end of the program, then from its start (common p. 313) | Simulated | ✅ |
 | A of a rotary table | Turns the part about X, indexed or while it is cut: as on [Haas](haas-mill.md#rotary-table-a), with `(CUTSIGHT ROTARY Y0 Z-25)` for the place of its axis | In F a degree counts as 1 mm, or 1 inch in an inch program; G93 gives the time | 🔸 |

@@ -110,3 +110,4 @@ or was checked in its manual, is listed.
 | M10 / M11 | The main chuck closes / opens (p. 436) | Simulated with a second spindle | ✅ |
 | M143 / M144 / M145 | Second spindle forward / reverse with P rpm / stop (p. 452) | Read; while G14 is on they are an alarm on the control (p. 336), and an error here | ✅ |
 | M119 | Orients the second spindle (p. 449) | Nothing to show; an alarm while G14 is on (p. 336), and an error here | ✅ |
+| Spaces inside a number (`Z- 5`, `X1 0.5`) | The manual does not say it | Read as on Fanuc, with a message; a warning on each line with a space between the digits, for a letter may be missing there | ❔ |

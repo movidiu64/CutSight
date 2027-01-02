@@ -117,4 +117,6 @@ row does not exist on the control: it is an error in the program, and its block 
 
 | Item | On the control | CutSight | Status |
 |---|---|---|---|
+| Spaces inside a number (`Y- 5`, `X1 0.5`) | The manual does not say it | Read as on Fanuc, as if the spaces were not there, with a message; a warning on each line with a space between the digits, for a letter may be missing there | ❔ |
+| I, J and K as places (absolute arc centres) | Not on this control: they are distances from the start of the arc (G02 / G03) | A message when the arcs of a program fit only so; drawn so with `(CUTSIGHT CENTRES ABSOLUTE)`, with a warning that this control does not | ✅ |
 | Optional block skip: / | With the switch on the control leaves out what follows the slash in its line, also in the middle of it (2025 manual) | Run as with the switch off, with a note | ✅ |

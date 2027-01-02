@@ -113,6 +113,12 @@ public sealed class Toolpath
     /// <summary>The dialect the program was read in: the one chosen, or the one detected.</summary>
     public Dialect Dialect { get; init; } = Dialect.Generic;
 
+    /// <summary>I, J and K of arcs are places, as the control has them or as the program says in a comment.</summary>
+    public bool ArcCentresAbsolute { get; init; }
+
+    /// <summary>The first line (zero-based) with a space inside a number, or null. What changes numbers in the text cannot work on it.</summary>
+    public int? SpacedNumberLine { get; init; }
+
     /// <summary>The program is written in inches (its first G20 / G21 is G20). Everything here is in mm.</summary>
     public bool InchUnits { get; init; }
 

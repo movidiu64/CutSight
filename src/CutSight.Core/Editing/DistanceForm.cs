@@ -48,6 +48,8 @@ public static class DistanceForm
         var path = ProgramEdit.Read(before, options);
         if (path.IsWireEdm || path.IsTurning || path.Dialect.HeidenhainCycles || path.Dialect.PhilipsCycles)
             return ProgramEdit.Refuse(program, "This is only done for milling programs of Fanuc, Haas and LinuxCNC.");
+        if (ProgramEdit.SpacedNumber(path) is { } spaced)
+            return ProgramEdit.Refuse(program, spaced);
         string[] after = [.. before];
         var notes = new List<EditNote>();
         var at = new Dictionary<char, decimal?> { ['X'] = null, ['Y'] = null, ['Z'] = null };

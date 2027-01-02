@@ -86,6 +86,8 @@ public static class PathTransform
         var path = ProgramEdit.Read(before, options with { InitialPosition = start });
         if (path.IsTurning)
             return ProgramEdit.Refuse(program, ProgramEdit.NotForLathes);
+        if (ProgramEdit.SpacedNumber(path) is { } spaced)
+            return ProgramEdit.Refuse(program, spaced);
         var writer = new Writer([.. before], map, degrees, path, klartext);
         LocalText? refusal = ProgramEdit.MissingCall(path, before, writer.Notes) ?? (klartext ? writer.Klartext() : writer.Iso());
         if (refusal is not null)
@@ -194,7 +196,7 @@ public static class PathTransform
                 code = ProgramEdit.Code(Lines[i], false);
                 if (g.Contains("52") && !path.IsWireEdm)
                     _x = _y = null; // a shift of the zero, not a place of the tool
-                bool centresArePlaces = _dialect.ArcCentersAbsolute;
+                bool centresArePlaces = path.ArcCentresAbsolute;
                 if ((arc || (centresArePlaces && !_dialect.PhilipsCycles)) && Vector(i, code, Centre, centresArePlaces) is { } half)
                     return half;
                 if (map.Size != 1)

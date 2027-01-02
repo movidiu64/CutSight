@@ -40,6 +40,8 @@ public static class ArcForm
 
         if (path.IsTurning)
             return ProgramEdit.Refuse(program, ProgramEdit.NotForLathes);
+        if (ProgramEdit.SpacedNumber(path) is { } spaced)
+            return ProgramEdit.Refuse(program, spaced);
 
         var moves = path.ProgrammedMoves.Where(m => m.IsArc).GroupBy(m => m.Line).ToDictionary(g => g.Key, g => g.ToList());
         var notes = new List<EditNote>();
@@ -93,7 +95,7 @@ public static class ArcForm
     {
         double unit = path.InchUnits ? 25.4 : 1;
         int decimals = path.InchUnits ? 4 : 3;
-        bool absolute = path.Dialect.ArcCentersAbsolute;
+        bool absolute = path.ArcCentresAbsolute;
         var (first, second) = arcs[0].Plane switch { Plane.XY => ('I', 'J'), Plane.ZX => ('I', 'K'), _ => ('J', 'K') };
         double Of(Vec3 v, char letter) => letter switch { 'I' => v.X, 'J' => v.Y, _ => v.Z };
 

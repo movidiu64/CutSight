@@ -22,3 +22,4 @@ independent programs agree; the others stay ❔.
 | Other M codes, B, H, W | Tank, flushing, conditions, corner control | Accepted | ❔ |
 | G70–G89 | Positioning by touch (edges, corners, centres) | Not simulated, with a warning: the positions are found on the machine | ❌ |
 | Numbers without a point | X1000 may be 1 mm or 1000 mm, as set on the machine | Read as written, X1000 = 1000 mm | ❔ |
+| Spaces inside a number (`Y- 5`, `X1 0.5`) | No manual; on other Fanuc controls the spaces are taken out (B-64604EN/01, J.3, p. 1698) | Read so; a warning on each line with a space between the digits, for a letter may be missing there | ❔ |

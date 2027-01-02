@@ -43,6 +43,8 @@ public static class OriginShift
         var path = ProgramEdit.Read(before, (options ?? new InterpreterOptions()) with { InitialPosition = start });
         if (path.IsTurning)
             return ProgramEdit.Refuse(program, ProgramEdit.NotForLathes);
+        if (ProgramEdit.SpacedNumber(path) is { } spaced)
+            return ProgramEdit.Refuse(program, spaced);
         string[] after = [.. before];
         var edited = new Dictionary<int, HashSet<char>>();
         var notes = new List<EditNote>();
@@ -113,7 +115,7 @@ public static class OriginShift
                 if (VariableWord.Matches(code).FirstOrDefault(m => Along(shift, m.Groups["letter"].Value[0]) != 0) is { } variable)
                     return $"Line {i + 1}: {variable.Groups["letter"].Value} takes its value from a variable, so the program cannot be shifted.";
 
-                bool centres = path.Dialect.ArcCentersAbsolute && (arc || !path.Dialect.PhilipsCycles) && !g.Overlaps(["77", "78", "99"]);
+                bool centres = path.ArcCentresAbsolute && (arc || !path.Dialect.PhilipsCycles) && !g.Overlaps(["77", "78", "99"]);
                 bool level = cycle && !path.Dialect.HeidenhainCycles && !path.Dialect.PhilipsCycles;
                 string line = Replace(before[i], Word, code, m => m.Groups["letter"].Value.ToUpperInvariant()[0] switch
                 {

@@ -50,8 +50,8 @@ inline const char* Romanian(std::string_view english) {
          "Program liber, sub licența GNU GPL v3."},
 
         // Tips of the CUTSIGHT comments (CodeTip.h)
-        {"CUTSIGHT - A setting for the viewer: STOCK, FIXTURE, VISE, CLAMP, CHUCK, CHUCK2, TAILSTOCK, SPINDLE, POLAR, ROTARY, AXES, T1, G54, WIRE, GUIDES, RATE, MACHINE, CONTROL or TEMPLATE",
-         "CUTSIGHT - O setare pentru CutSight: STOCK, FIXTURE, VISE, CLAMP, CHUCK, CHUCK2, TAILSTOCK, SPINDLE, POLAR, ROTARY, AXES, T1, G54, WIRE, GUIDES, RATE, MACHINE, CONTROL sau TEMPLATE"},
+        {"CUTSIGHT - A setting for the viewer: STOCK, FIXTURE, VISE, CLAMP, CHUCK, CHUCK2, TAILSTOCK, SPINDLE, POLAR, CENTRES, ROTARY, AXES, T1, G54, WIRE, GUIDES, RATE, MACHINE, CONTROL or TEMPLATE",
+         "CUTSIGHT - O setare pentru CutSight: STOCK, FIXTURE, VISE, CLAMP, CHUCK, CHUCK2, TAILSTOCK, SPINDLE, POLAR, CENTRES, ROTARY, AXES, T1, G54, WIRE, GUIDES, RATE, MACHINE, CONTROL sau TEMPLATE"},
         {"MACHINE - The machine the program is for, as it is saved in CutSight or as a template: MACHINE Haas VF-2",
          "MACHINE - Mașina pentru care este programul, cum e salvată în CutSight sau ca șablon: MACHINE Haas VF-2"},
         {"STOCK FROM - What the program before leaves: its file, UP the side that is up now (TOP, BOTTOM, FRONT, BACK, LEFT, RIGHT), TURN 90 when it is turned on the table, ZERO the corner or middle where the zero is, X Y Z from there: STOCK FROM OP1 UP BACK ZERO LEFT FRONT",
@@ -69,6 +69,8 @@ inline const char* Romanian(std::string_view english) {
          "TAILSTOCK - Vârful de la capătul liber al piesei strunjite: Z fața în care intră, D diametrul corpului, L de la față până la corp: TAILSTOCK D60 Z0 L35"},
         {"POLAR - How a lathe has X between G12.1 and G13.1: POLAR RADIUS or POLAR DIAMETER",
          "POLAR - Cum este scris X la strung între G12.1 și G13.1: POLAR RADIUS (rază) sau POLAR DIAMETER (diametru)"},
+        {"CENTRES - What I, J and K of arcs are: CENTRES ABSOLUTE, places in the program, or CENTRES INCREMENTAL, distances from the start of the arc, as Fanuc, Haas and LinuxCNC have them",
+         "CENTRES - Ce sunt I, J și K ale arcelor: CENTRES ABSOLUTE, poziții în program, sau CENTRES INCREMENTAL, distanțe de la începutul arcului, cum le au Fanuc, Haas și LinuxCNC"},
         {"ROTARY - The rotary table A of a mill: where its axis along X is, Y and Z from G54, and REVERSED when it turns the other way: ROTARY Y0 Z-25",
          "ROTARY - Masa rotativă A a frezei: unde este axa ei, de-a lungul lui X, cu Y și Z față de G54, și REVERSED când se rotește invers: ROTARY Y0 Z-25"},
         {"AXES - A mill with five axes: A or B, which tilts, and C, each a TABLE under the part or a HEAD that holds the tool, with a point of the table's axis from G54, FROM and TO its travel, REVERSED, and D the diameter of the table: AXES A TABLE Y0 Z-50 C TABLE X0 Y0",

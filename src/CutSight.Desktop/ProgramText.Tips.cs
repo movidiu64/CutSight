@@ -269,7 +269,7 @@ internal sealed partial class ProgramText
     }
 
     /// <summary>What is wrong with the line, and what the code or the setting under the mouse does.</summary>
-    private void ShowCardAt(Point at)
+    internal void ShowCardAt(Point at)
     {
         var view = Editor.TextArea.TextView;
         if (CodesPopup.IsOpen || view.GetPositionFloor(at + view.ScrollOffset) is not { } position)
@@ -334,7 +334,7 @@ internal sealed partial class ProgramText
         if (fix.Line >= Editor.Document.LineCount)
             return;
         var line = Editor.Document.GetLineByNumber(fix.Line + 1);
-        Editor.Document.Replace(line.Offset, line.Length, fix.Text);
+        Editor.Document.Replace(line.Offset, line.Length, fix.Text.Replace("\n", TextUtilities.GetNewLineFromDocument(Editor.Document, fix.Line + 1)));
         GoToLine(fix.Line + 1);
         FocusText();
     }

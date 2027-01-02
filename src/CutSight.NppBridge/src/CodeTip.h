@@ -55,7 +55,7 @@ inline const char* SettingTip(std::string_view line, size_t position) {
             if (at == std::string_view::npos || text.substr(at, 8) != "CUTSIGHT") return nullptr;
             at = text.find_first_not_of(" \t:", at + 8);
             if (at == std::string_view::npos || at >= close)
-                return "CUTSIGHT - A setting for the viewer: STOCK, FIXTURE, VISE, CLAMP, CHUCK, CHUCK2, TAILSTOCK, SPINDLE, POLAR, ROTARY, AXES, T1, G54, WIRE, GUIDES, RATE, MACHINE, CONTROL or TEMPLATE";
+                return "CUTSIGHT - A setting for the viewer: STOCK, FIXTURE, VISE, CLAMP, CHUCK, CHUCK2, TAILSTOCK, SPINDLE, POLAR, CENTRES, ROTARY, AXES, T1, G54, WIRE, GUIDES, RATE, MACHINE, CONTROL or TEMPLATE";
             auto rest = text.substr(at, close - at);
             auto starts = [&](std::string_view word) { return rest.substr(0, word.size()) == word; };
             if (starts("STOCK FROM")) return "STOCK FROM - What the program before leaves: its file, UP the side that is up now (TOP, BOTTOM, FRONT, BACK, LEFT, RIGHT), TURN 90 when it is turned on the table, ZERO the corner or middle where the zero is, X Y Z from there: STOCK FROM OP1 UP BACK ZERO LEFT FRONT";
@@ -68,6 +68,7 @@ inline const char* SettingTip(std::string_view line, size_t position) {
             if (starts("CHUCK")) return "CHUCK - The chuck of a lathe: D diameter, Z end of the jaws, L how far they stand out of it, J diameter over the jaws, W thickness of its body: CHUCK D160 Z-70 L30 J110. Of a rotary table: X in the place of Z, RIGHT when it is at the right";
             if (starts("TAILSTOCK")) return "TAILSTOCK - The centre at the free end of a turned part: Z face it stands in, D diameter of its body, L from the face to that body: TAILSTOCK D60 Z0 L35";
             if (starts("POLAR")) return "POLAR - How a lathe has X between G12.1 and G13.1: POLAR RADIUS or POLAR DIAMETER";
+            if (starts("CENTRES") || starts("CENTERS")) return "CENTRES - What I, J and K of arcs are: CENTRES ABSOLUTE, places in the program, or CENTRES INCREMENTAL, distances from the start of the arc, as Fanuc, Haas and LinuxCNC have them";
             if (starts("ROTARY")) return "ROTARY - The rotary table A of a mill: where its axis along X is, Y and Z from G54, and REVERSED when it turns the other way: ROTARY Y0 Z-25";
             if (starts("AXES")) return "AXES - A mill with five axes: A or B, which tilts, and C, each a TABLE under the part or a HEAD that holds the tool, with a point of the table's axis from G54, FROM and TO its travel, REVERSED, and D the diameter of the table: AXES A TABLE Y0 Z-50 C TABLE X0 Y0";
             if (starts("WIRE")) return "WIRE - D wire diameter, G gap on each side, H part height, F average speed with all the passes: WIRE D0.25 G0.02 H40 F2";

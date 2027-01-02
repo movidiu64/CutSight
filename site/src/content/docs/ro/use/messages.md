@@ -14,6 +14,11 @@ Butonul cu numărătorile de pe bară deschide mesajele. Apasă pe unul ca să a
 
 **Citește-le pe ultimele două și când nu sunt erori.** Ele spun unde imaginea poate fi alta decât pe mașină.
 
+## Două care îți lasă ție alegerea
+
+- **Centrele arcelor par absolute.** În unele programe `I` și `J` sunt poziția centrului, fără `G90.1`. Fanuc, Haas și LinuxCNC le au ca distanțe de la începutul arcului, așa că arcele ies greșite, cum ar ieși și pe mașină. Dacă mașina ta are acolo poziții, scrie `(CUTSIGHT CENTRES ABSOLUTE)` la începutul programului; în editorul CutSight o face un buton. Dacă nu, programul trebuie făcut din nou.
+- **Un spațiu în interiorul numărului.** `X1 0.5` este citit `X10.5`, cum îl citește Fanuc, care scoate spațiile. Fiecare linie de felul acesta primește o atenționare, pentru că poate lipsi și o literă. Că Haas face la fel este presupus.
+
 ## Ce s-a verificat
 
 Dacă nu apare niciun mesaj, nu înseamnă că totul este bine: poate nu s-a verificat. Pagina **Program** are o listă cu fiecare verificare, iar fișa de reglaj o are și ea:

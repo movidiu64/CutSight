@@ -8,6 +8,26 @@ msgstr ""
 msgid "CutSight – unexpected error"
 msgstr "CutSight – eroare neașteptată"
 
+# ---- ArcCentres.cs
+
+msgid "CUTSIGHT CENTRES does not count here: only programs of Fanuc, Haas and LinuxCNC mills can have their arc centres in two ways."
+msgstr "CUTSIGHT CENTRES nu contează aici: numai programele de freză pentru Fanuc, Haas și LinuxCNC pot avea centrele arcelor în două feluri."
+
+msgid "The arcs are drawn with I, J and K as places. Fanuc and Haas have them as distances from the start of the arc: on such a machine this program stops or cuts other arcs."
+msgstr "Arcele sunt desenate cu I, J și K ca poziții. Fanuc și Haas le au ca distanțe de la începutul arcului: pe o astfel de mașină programul se oprește sau taie alte arce."
+
+msgid "The centres of the arcs look absolute: every arc fits with I, J and K as places, and not every one with them as distances from its start. LinuxCNC has them so only after G90.1, which is not in the program. Write G90.1, or (CUTSIGHT CENTRES ABSOLUTE) to see it here."
+msgstr "Centrele arcelor par absolute: fiecare arc se potrivește cu I, J și K ca poziții, dar nu fiecare cu ele ca distanțe de la începutul lui. LinuxCNC le are așa numai după G90.1, care nu este în program. Scrie G90.1, sau (CUTSIGHT CENTRES ABSOLUTE) ca să le vezi aici."
+
+msgid "The centres of the arcs look absolute: every arc fits with I, J and K as places, and not every one with them as distances from its start. If your machine has them so, write (CUTSIGHT CENTRES ABSOLUTE) in the program. Fanuc and Haas do not: for them the program has to be made again."
+msgstr "Centrele arcelor par absolute: fiecare arc se potrivește cu I, J și K ca poziții, dar nu fiecare cu ele ca distanțe de la începutul lui. Dacă mașina ta le are așa, scrie (CUTSIGHT CENTRES ABSOLUTE) în program. Fanuc și Haas nu le au așa: pentru ele programul trebuie făcut din nou."
+
+msgid "{0}{1} has a space inside the number: it is read as {2}{3}. If a letter is missing there, the tool goes to a wrong place."
+msgstr "{0}{1} are un spațiu în interiorul numărului: este citit {2}{3}. Dacă acolo lipsește o literă, scula ajunge în alt loc."
+
+msgid "Spaces inside a number (Y- 5) are read as if they were not there. Fanuc takes them out; that Haas does the same is assumed, for its manual does not say it."
+msgstr "Spațiile din interiorul unui număr (Y- 5) sunt citite ca și cum nu ar fi. Fanuc le scoate; că Haas face la fel este presupus, pentru că manualul lui nu o spune."
+
 # ---- ArcForm.cs
 
 msgid "Klartext writes arcs in its own way (CC with C, CR, CT): they are not converted."
@@ -2098,6 +2118,9 @@ msgstr "Păpușă"
 msgid "X with G12.1"
 msgstr "X cu G12.1"
 
+msgid "Arc centres"
+msgstr "Centrele arcelor"
+
 msgid "Rotary table"
 msgstr "Masă rotativă"
 
@@ -3061,6 +3084,12 @@ msgstr "Scrie zero în locul literei O"
 
 msgid "Write a point in the place of the comma"
 msgstr "Scrie punct în locul virgulei"
+
+msgid "Write the number without the space"
+msgstr "Scrie numărul fără spațiu"
+
+msgid "Read the centres as absolute"
+msgstr "Citește centrele ca absolute"
 
 msgid "Add M3 in line {0}"
 msgstr "Adaugă M3 în linia {0}"
@@ -4758,6 +4787,9 @@ msgstr "{0} {1:linie|linii|de linii}, de la linia {2}"
 msgid "This is not done for lathe programs: X is a diameter there, and the cycles have other words."
 msgstr "Aceasta nu se face pentru programe de strung: acolo X este diametru, iar ciclurile au alte cuvinte."
 
+msgid "Line {0} has a space inside a number. Take it out first, with \"Tidy the spaces\"."
+msgstr "Linia {0} are un spațiu în interiorul unui număr. Scoate-l întâi, cu „Aranjează spațiile”."
+
 msgid "A template has its own places for the stock and the fixture, which do not go along: check them."
 msgstr "Un template are locurile lui pentru semifabricat și prindere, care nu se mută odată cu programul: verifică-le."
 
@@ -4772,8 +4804,8 @@ msgstr "Programul pe care îl apelează nu este găsit: ce scrie în el rămâne
 
 # ---- ProgramSettings.cs
 
-msgid "it starts with none of STOCK, FIXTURE, VISE, CLAMP, CHUCK, CHUCK2, TAILSTOCK, SPINDLE, POLAR, ROTARY, AXES, T1, G54 … G59, G54.1 P1, WIRE, GUIDES, RATE, MACHINE, CONTROL, TEMPLATE"
-msgstr "nu începe cu STOCK, FIXTURE, VISE, CLAMP, CHUCK, CHUCK2, TAILSTOCK, SPINDLE, POLAR, ROTARY, AXES, T1, G54 … G59, G54.1 P1, WIRE, GUIDES, RATE, MACHINE, CONTROL sau TEMPLATE"
+msgid "it starts with none of STOCK, FIXTURE, VISE, CLAMP, CHUCK, CHUCK2, TAILSTOCK, SPINDLE, POLAR, CENTRES, ROTARY, AXES, T1, G54 … G59, G54.1 P1, WIRE, GUIDES, RATE, MACHINE, CONTROL, TEMPLATE"
+msgstr "nu începe cu STOCK, FIXTURE, VISE, CLAMP, CHUCK, CHUCK2, TAILSTOCK, SPINDLE, POLAR, CENTRES, ROTARY, AXES, T1, G54 … G59, G54.1 P1, WIRE, GUIDES, RATE, MACHINE, CONTROL sau TEMPLATE"
 
 msgid "{0} comment: there is no template \"{1}\". Save it by this name in the viewer (Setup → Template)."
 msgstr "Comentariul {0}: nu există niciun template „{1}”. Salvează-l cu acest nume în CutSight (Pregătire → Template)."
@@ -4876,6 +4908,18 @@ msgstr "X este o rază între G12.1 și G13.1"
 
 msgid "X is a diameter between G12.1 and G13.1"
 msgstr "X este un diametru între G12.1 și G13.1"
+
+msgid "on a lathe I and K are always distances from the start of the arc"
+msgstr "la strung, I și K sunt întotdeauna distanțe de la începutul arcului"
+
+msgid "it says what I, J and K of an arc are: CENTRES ABSOLUTE, places in the program, or CENTRES INCREMENTAL, distances from the start of the arc"
+msgstr "spune ce sunt I, J și K ale unui arc: CENTRES ABSOLUTE, poziții în program, sau CENTRES INCREMENTAL, distanțe de la începutul arcului"
+
+msgid "I, J and K of arcs are places in the program"
+msgstr "I, J și K ale arcelor sunt poziții în program"
+
+msgid "I, J and K of arcs are distances from the start of the arc"
+msgstr "I, J și K ale arcelor sunt distanțe de la începutul arcului"
 
 msgid "it says at which spindle the program works from this line on: SPINDLE 2, where the second one has the part, and SPINDLE 1 to go back"
 msgstr "spune la care arbore lucrează programul de la linia aceasta: SPINDLE 2, unde piesa este în al doilea, și SPINDLE 1 ca să se întoarcă"
