@@ -33,6 +33,9 @@ public sealed partial class Interpreter
         /// <summary>Haas G171: X is a radius, until G170 (as set in the control), G172 (a diameter) or the end of the program.</summary>
         public bool RadiusX { get; set; }
 
+        /// <summary>This block has G31: its move goes until a signal comes, and does not cut.</summary>
+        public bool Skips { get; set; }
+
         /// <summary>Where home is drawn: outside everything the program does.</summary>
         public double HomeX { get; set; }
         public double HomeZ { get; set; }
@@ -333,12 +336,20 @@ public sealed partial class Interpreter
             lathe.C = lathe.Map == LatheMap.Machine ? lathe.TargetC : lathe.C;
             return;
         }
-        lathe.Lead = lead;
-        s.AddTurning(kind, s.Position, target, centre, line);
-        lathe.Lead = 0;
+        int before = s.Moves.Count;
+        if (lathe.Skips && kind == MoveKind.Linear)
+        {
+            s.AddProbing(target, line);
+        }
+        else if (kind is not (MoveKind.Rapid or MoveKind.Linear) || lead != 0 || !s.GoesBackFromProbe(kind, target, line))
+        {
+            lathe.Lead = lead;
+            s.AddTurning(kind, s.Position, target, centre, line);
+            lathe.Lead = 0;
+        }
         s.Position = target;
-        lathe.AtHomeX &= Math.Abs(target.X - s.Moves[^1].Start.X) < 1e-9;
-        lathe.AtHomeZ &= Math.Abs(target.Z - s.Moves[^1].Start.Z) < 1e-9;
+        lathe.AtHomeX &= Math.Abs(target.X - s.Moves[before].Start.X) < 1e-9;
+        lathe.AtHomeZ &= Math.Abs(target.Z - s.Moves[before].Start.Z) < 1e-9;
     }
 
     /// <summary>The moves of a cycle, which the compensation in force does not touch.</summary>
@@ -396,6 +407,7 @@ public sealed partial class Interpreter
         TurningTool(block, words, line, s);
 
         int once = 0; // a code of group 00: this block only
+        (int Motion, int Mode)? afterSkip = null;
         bool driven = false;
         if (lathe.Haas)
         {
@@ -464,8 +476,9 @@ public sealed partial class Interpreter
                 case 310 when !"XZUW".Any(words.ContainsKey) && lathe.Second is not null:
                     break; // the second spindle is pushed on: no move of the slides
                 case 310:
-                    s.WarnOnce("g31", line, "G31 (skip): the move is drawn to its programmed end; where the signal stops it is not known.");
-                    s.Motion = MotionLinear;
+                    CheckSkip(words, line, s);
+                    afterSkip = (s.Motion, lathe.Mode); // group 00: this block only
+                    (s.Motion, lathe.Mode, lathe.Skips) = (MotionLinear, 0, true);
                     break;
                 case 730 when !words.ContainsKey('P') && words.ContainsKey('Q') && (words.ContainsKey('Z') || words.ContainsKey('W')):
                     StartDrill(830, s); // chip breaking, as programs have it
@@ -687,6 +700,8 @@ public sealed partial class Interpreter
                 }
                 break;
         }
+        if (afterSkip is { } modal)
+            (s.Motion, lathe.Mode, lathe.Skips) = (modal.Motion, modal.Mode, false);
         if (s.Moves.Count > before || cycleWithP)
             lathe.Comments.Clear();
 

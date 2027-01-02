@@ -20,7 +20,7 @@ or was checked in its manual, is listed.
 | G20 / G21 | Inch / mm (p. 337) | Simulated | ✅ |
 | G28 | Return to the machine zero, through the point given (p. 337) | Home is drawn outside all that the program does | ⚠️ |
 | G29 | Return from the reference point: through the point of the last G28 to the point given (p. 338) | Simulated | ✅ |
-| G31 | Skip: feed until a signal comes (p. 338) | Drawn to the programmed end, with a message. #5061 and #5062 are that end, as if no signal came, with a warning; an alarm (#3000) or a jump that depends on them is told as such, and does not end the simulation | ⚠️ |
+| G31 | Skip: feed until a signal comes (p. 338) | Drawn to the programmed end, without cutting, and the straight way back out of it is no contact, with a message. #5061 and #5062 are that end, as if no signal came, with a warning; an alarm (#3000) or a jump that depends on them is told as such, and does not end the simulation; an alarm that comes either way does. Without F in its block, or with G41 / G42 on, which Haas does not want: a warning. | ⚠️ |
 | G32 | Threading at the lead F; Q is the angle at which it starts, for threads with several starts (p. 339) | Simulated | ✅ |
 | G40 / G41 / G42 | Tool nose compensation (p. 341) | Simulated as on Fanuc | ✅ |
 | G43 | Tool length + (p. 342) | Accepted: the path shows the tip | ⚠️ |
@@ -31,7 +31,7 @@ or was checked in its manual, is listed.
 | G54–G59 | Work offsets (p. 350) | Simulated | ✅ |
 | G110, G111, G114–G129 | Work offsets #7–#24: G110 = G154 P1, G111 = G154 P2 (p. 394, 396) | Simulated; G114 = G154 P5 … by their numbers | ✅ |
 | G154 | Work offsets P1–P99 (p. 396) | Simulated | ✅ |
-| G65 | Macro call (p. 351); I, J and K more than once as on the mill | Simulated | ✅ |
+| G65 | Macro call (p. 351); I, J and K more than once, and L, as on the mill | Simulated | ✅ |
 | G66 / G67 | Macro after every block that moves / off (p. 352) | Simulated | ✅ |
 | G68 / G69 | Rotation on / off (p. 354) | Not simulated: drawn as programmed | ❌ |
 | G70 | Finishing along the blocks P to Q; they may call a subprogram, also in G71–G73 (p. 355) | Simulated, with the subprograms as a part of the figure. With a call in the block Q itself the cycle is left out, with an error | ✅ |
@@ -55,7 +55,7 @@ or was checked in its manual, is listed.
 | G98 / G99 | Feed per minute / per revolution (p. 390) | Simulated | ✅ |
 | G100 / G101 | Mirror of X or Z off / on (p. 390) | Not simulated: drawn as programmed | ❌ |
 | G390 / G391 | Absolute / incremental positions (p. 428) | Simulated | ✅ |
-| G170 / G171 / G172 | X as set in the control / as a radius / as a diameter (p. 405) | Simulated, for X and U from the block on, until another of them or the end of the program. G170: Setting 285 is not known, a diameter is taken, with a note. U of G71–G73 is assumed to be a radius too after G171, with a note | ⚠️ |
+| G170 / G171 / G172 | X as set in the control / as a radius / as a diameter (p. 405) | Simulated, for X and U from the block on, until another of them or the end of the program. G170: Setting 285 is not known, a diameter is taken, with a note. U of G71–G73 is assumed to be a radius too after G171, with a note. #5001, #5041 and #5061 read while G171 is on are assumed to be diameters, with a warning: the manual does not say | ⚠️ |
 | G156 | Broaching cycle (p. 398) | Not simulated | ❌ |
 | G167 | Changes a setting of the control: P which, Q its value (p. 404) | Not simulated: the settings are not known here | ❌ |
 | G184 | Left-hand tapping (p. 405) | Simulated | ✅ |

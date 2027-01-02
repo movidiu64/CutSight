@@ -12,18 +12,23 @@ public sealed partial class Interpreter
     /// <summary>
     /// The condition of IF or WHILE. Null for an alarm (THEN #3000 = …) that only the skip signal decides: it is said and passed over.
     /// </summary>
-    private static bool? Decided(Expr condition, int line, State s, bool alarm = false)
+    /// <param name="then">What IF … THEN sets; null when the condition decides the way of the program.</param>
+    private static bool? Decided(Expr condition, int line, State s, AssignStatement? then = null)
     {
         s.Asked++;
         bool holds = Truth(s.EvalMarked(condition));
         if (!s.UncertainRead)
             return holds;
-        if (alarm)
+        if (then is { Target.Constant: 3000 })
         {
             s.WarnOnce($"skip-alarm-{line}", line, "This alarm (#3000) depends on where the skip signal came (G31), which is not known here. The machine may stop here; the simulation goes on.");
             return null;
         }
-        s.UncertainFrom ??= line;
+        if (then is not null)
+        {
+            s.WarnOnce($"skip-set-{line}", line, "This condition depends on where the skip signal came (G31), which is not known here: it is decided as if no signal came. On the machine the variable may get another value.");
+            return holds;
+        }
         s.WarnOnce($"skip-branch-{line}", line, "This condition depends on where the skip signal came (G31), which is not known here: it is decided as if no signal came. From here on the machine may run other lines.");
         return holds;
     }
@@ -43,9 +48,6 @@ public sealed partial class Interpreter
             set => (_skipLine, _skipEnd) = (value, Position);
         }
 
-        /// <summary>The first condition that the skip signal decided, a zero-based line.</summary>
-        public int? UncertainFrom { get; set; }
-
         /// <summary>The expression worked out last has something from the skip signal in it.</summary>
         public bool UncertainRead { get; private set; }
 
@@ -63,7 +65,7 @@ public sealed partial class Interpreter
         }
 
         private bool IsUncertain(int n) =>
-            n is >= 1 and <= 33 ? _uncertainLocals.Peek().Contains(n) : _uncertain.Contains(n) || (SkipLine is not null && n is >= 5061 and <= 5063);
+            n is >= 1 and <= 33 ? _uncertainLocals.Peek().Contains(n) : _uncertain.Contains(n) || (_placeUncertain && n is >= 5001 and <= 7999) || (SkipLine is not null && n is >= 5061 and <= 5063);
 
         private void MarkUncertain(int n, bool uncertain)
         {
@@ -72,6 +74,13 @@ public sealed partial class Interpreter
                 marks.Add(n);
             else
                 marks.Remove(n);
+        }
+
+        /// <summary>IF … THEN that the skip signal decides: whether its variable was set is not known.</summary>
+        public void MarkTarget(AssignStatement then)
+        {
+            if ((then.Target.Constant ?? (int)Math.Round(then.Target.Index.Eval(this) ?? 0)) is var n and not (3000 or 3006))
+                MarkUncertain(n, true);
         }
 
         /// <summary>#5061… after a G31: the end of its move, which is where the control has it when no signal comes.</summary>

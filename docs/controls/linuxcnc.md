@@ -33,7 +33,7 @@ or something else. `tools/linuxcnc_compare.py` compares its moves with those of 
 | G7 | Lathe: X as a diameter (*G*) | Left out with a warning | ❌ |
 | G8 | X as a radius, as at the start (*G*) | Accepted | ✅ |
 | G10 L1, L10, L11 | Tool table (*G*) | R (the radius) is used by G41 / G42; the lengths are not | ⚠️ |
-| G10 L2, L20 | Offsets of a coordinate system P1–P9 (P0: the one in force) and its rotation R; L20 so that the tool is at the coordinates given; G91 does not change them (*G*) | Simulated | ✅ |
+| G10 L2, L20 | Offsets of a coordinate system P1–P9 (P0: the one in force) and its rotation R; L20 so that the tool is at the coordinates given, the axes that are not given stay as they read, also in a turned system; L20 with R is an error (interpreter of 2.9.4); G91 does not change them (*G*) | Simulated | ✅ |
 | G17, G18, G19 | Planes XY, ZX, YZ (*G*) | Simulated; drilling cycles in G17 only | ✅ |
 | G17.1, G18.1, G19.1 | Planes of the axes U, V, W (*G*) | Left out with a warning | ❌ |
 | G20, G21 | Inch, millimetre (*G*) | Simulated; a program without them is read in millimetres | ✅ |
@@ -41,7 +41,7 @@ or something else. `tools/linuxcnc_compare.py` compares its moves with those of 
 | G28.1, G30.1 | Keep the position (*G*) | Simulated | ✅ |
 | G33 | Move with K per turn of the spindle, for threads (*G*) | A feed move at K times the speed | ✅ |
 | G33.1 | Rigid tapping: in and back out with the spindle reversed, I times faster (*G*) | Simulated; the way the spindle needs to stop is not drawn | ✅ |
-| G38.2, G38.3, G38.4, G38.5 | Probing: moves until the probe touches or lets go; the point is in #5061–#5069, and #5070 is 1 when it worked, 0 when not. G38.2 and G38.4 stop the program when it did not, G38.3 and G38.5 go on (*G*) | Where it touches is not known: the move is drawn to its programmed end without cutting. #5070 is 1; after G38.3 and G38.5 a warning says so when it is read. With cutter compensation on: an error | ⚠️ |
+| G38.2, G38.3, G38.4, G38.5 | Probing: moves until the probe touches or lets go; the point is in #5061–#5069, and #5070 is 1 when it worked, 0 when not. G38.2 and G38.4 stop the program when it did not, G38.3 and G38.5 go on (*G*) | Where it touches is not known: the move is drawn to its programmed end without cutting, and the straight way back out of it is no contact. #5070 is 1; after G38.3 and G38.5 a warning says so when it is read. With cutter compensation on: an error | ⚠️ |
 | G40 | Cutter compensation off; the next move in the plane is a straight one, not shorter than the cutter diameter (*G*) | Simulated, with an error for an arc or a shorter move | ✅ |
 | G41, G42 | Compensation with the radius of tool D, or of the tool in the spindle; the lead-in ends beside the point it is programmed to and is longer than the radius (*G*); the corners as its interpreter 2.10 makes them | Simulated, compared with that interpreter; a lead-in that is too short gets an error | ✅ |
 | G41.1, G42.1 | Compensation with the diameter D (*G*); below zero it is the other side (interpreter 2.10) | Simulated in the same way | ✅ |
@@ -58,7 +58,7 @@ or something else. `tools/linuxcnc_compare.py` compares its moves with those of 
 | G80 | Cycle off; no motion code in force after it (*G*) | Simulated, axes after it are an error | ✅ |
 | G87, G88 | Do not exist (*G*) | An error | ✅ |
 | G90, G91, G90.1, G91.1 | Absolute and incremental positions and arc centres (*G*) | Simulated | ✅ |
-| G92 | The tool gets the coordinates given; an axis that is not given has no offset (*G*) | Simulated | ✅ |
+| G92 | The tool gets the coordinates given; an axis that is not given keeps its offset (interpreter of 2.9.4) | Simulated | ✅ |
 | G92.1, G92.2, G92.3 | The G92 offset off and forgotten, off, and on again (*G*) | Simulated | ✅ |
 | G93, G94, G95 | Feed as inverse time, per minute, per turn; with G93 every line with G1, G2 or G3 needs its own F (*G*) | Simulated; without the F an error, and the one of before is used | ✅ |
 | G96 | Constant surface speed (*G*) | Left out with a warning | ❌ |

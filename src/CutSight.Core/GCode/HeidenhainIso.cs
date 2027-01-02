@@ -81,6 +81,9 @@ public static class HeidenhainIsoReader
     /// <summary>Q n is read as the macro variable #(QBase + n).</summary>
     public const int QBase = 100000;
 
+    /// <summary>#(DefinedBase + n) is 1 when Q n has a value and 0 when it is undefined, for D09 P01 +Q5 IS DEFINED.</summary>
+    public const int DefinedBase = 300000;
+
     /// <summary>A label G98 L n gets the block number LabelBase + n, so FN jumps (D09–D12) can GOTO it.</summary>
     public const int LabelBase = 900000;
 
@@ -104,6 +107,7 @@ public static class HeidenhainIsoReader
     private static readonly Regex Fn = new(@"^\s*(N\s*\d+\s*)?D\s*(\d+)\s+Q\s*(\d+)\s+P\s*0?1\s+(\S+)(?:\s+P\s*0?2\s+(\S+))?(?:\s+P\s*0?3\s+(\S+))?\s*$", Options);
     private static readonly Regex FnUndefined = new(@"^\s*(N\s*\d+\s*)?D\s*0+\s+Q\s*(\d+)\s+SET\s+UNDEFINED\s*$", Options);
     private static readonly Regex FnJump = new(@"^\s*(N\s*\d+\s*)?D\s*0*(9|1[012])\s+P\s*0?1\s+(\S+)\s+P\s*0?2\s+(\S+)\s+P\s*0?3\s+(\d+)\s*$", Options);
+    private static readonly Regex FnDefinedJump = new(@"^\s*(N\s*\d+\s*)?D\s*0*9\s+P\s*0?1\s+[+-]?\s*Q\s*(\d+)\s+IS\s+(UN)?DEFINED\s+P\s*0?3\s+(\d+)\s*$", Options);
     private static readonly Regex LeadingSequence = new(@"^\s*N\s*\d+", Options);
     private static readonly Regex FnAny = new(@"^\s*(N\s*\d+\s*)?D\s*\d+\b", Options);
     private static readonly Regex QOperand = new(@"^([+-]?)\s*Q\s*(\d+)$", Options);
@@ -266,6 +270,13 @@ public static class HeidenhainIsoReader
                     string a = Operand(jump.Groups[3].Value), b = Operand(jump.Groups[4].Value);
                     int target = LabelBase + int.Parse(jump.Groups[5].Value, c);
                     lines[i] = $"{jump.Groups[1].Value}IF[{a} {op} {b}]GOTO{target}" + Comment(comment);
+                    continue;
+                }
+                // D09 P01 +Q5 IS UNDEFINED P03 7 (TNC 640 ISO programming 34059x-09, p. 267).
+                if (FnDefinedJump.Match(code) is { Success: true } state)
+                {
+                    int asked = DefinedBase + int.Parse(state.Groups[2].Value, c), target = LabelBase + int.Parse(state.Groups[4].Value, c);
+                    lines[i] = $"{state.Groups[1].Value}IF[#{asked} EQ {(state.Groups[3].Success ? 0 : 1)}]GOTO{target}" + Comment(comment);
                     continue;
                 }
                 if (FnAny.IsMatch(code))

@@ -21,7 +21,7 @@ row does not exist on the control: it is an error in the program, and its block 
 | G20 / G21 | Inch / mm (p. 323) | Simulated | ✅ |
 | G28 | Return to machine zero (p. 323) | Z as a move home, A back to its zero, X / Y left out | ⚠️ |
 | G29 | Return from the reference point: through the point of the last G28 to the point given (p. 324) | Simulated | ✅ |
-| G31 | Skip: feed until a signal comes (p. 324) | Drawn to the programmed end, with a message. #5061–#5063 are that end, as if no signal came, with a warning; an alarm (#3000) or a jump that depends on them is told as such, and does not end the simulation | ⚠️ |
+| G31 | Skip: feed until a signal comes (p. 324) | Drawn to the programmed end, without cutting, and the straight way back out of it is no contact, with a message. #5061–#5063 are that end, as if no signal came, with a warning; an alarm (#3000) or a jump that depends on them is told as such, and does not end the simulation; an alarm that comes either way does. Without F in its block, or with G41 / G42 on, which Haas does not want: a warning (NGC 2025 p. 338). | ⚠️ |
 | G35–G37, G136 | Tool or part measured with a probe (p. 325–329, 374) | Not simulated | ❌ |
 | G40–G42 | Cutter compensation (p. 331); a negative offset works as the other side; no program stop or end with it on (p. 200) | Simulated; M00 / M01 / M02 / M30 with compensation on get a warning | ✅ |
 | G43 / G44 / G49 | Tool length (p. 331; 2025 edition p. 346, 353): H0 and M30 cancel it too; H should be the number of the tool, with Setting 15 on alarm 332 otherwise (p. 209, 475); from NGC 100.21.000.1100 the length changes with the tool by itself | Path shown at the programmed tip; a warning for a tool that comes down without a length or with another H than its number; the lengths of the control are not known | ⚠️ |
@@ -32,7 +32,7 @@ row does not exist on the control: it is an error in the program, and its block 
 | G54–G59 | Work offsets (p. 343) | Simulated | ✅ |
 | G60 | Uni-directional positioning, this block: past the point by Setting 35 and back from the positive side (p. 344, 454) | Ends at the point; going past and back is not drawn (a note) | ⚠️ |
 | G61 / G64 | Exact stop mode / off (p. 344) | Accepted | ✅ |
-| G65 | Macro call (p. 344); I, J and K more than once are sets for #4–#6, #7–#9 … #31–#33 (alternate addressing, Haas macro manual) | Simulated | ✅ |
+| G65 | Macro call (p. 344); I, J and K more than once are sets for #4–#6, #7–#9 … #31–#33 (alternate addressing, Haas macro manual). With L the arguments are given for the first repetition only, and the local variables go on with what they have (NGC 2025 p. 273) | Simulated | ✅ |
 | G66 / G67 | Macro after every block that moves / off (2025 manual p. 361) | Simulated | ✅ |
 | G68 / G69 | Rotation (p. 345) | Simulated | ✅ |
 | G70 / G71 | Bolt hole circle / arc around the current position, with the active drilling cycle (p. 349–350) | Simulated | ✅ |

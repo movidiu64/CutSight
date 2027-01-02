@@ -238,6 +238,11 @@ public sealed partial class Interpreter
             var place = axes.Axes.OnMachine(OnPart(), axes.At);
             axes.Target = axes.At;
             bool isKnown = axes.At.IsNear(default) || axes.HoldsTip || Tilt is not null || axes.Given;
+            if (ProbeStartAbove(place) is { } start && start.Z < height)
+            {
+                MoveOnMachine(place, start, axes.At, MoveKind.Rapid, line, isKnown: false); // back out of a probing move, without contact
+                place = start;
+            }
             MoveOnMachine(place, place with { Z = height }, axes.At, MoveKind.Rapid, line, isKnown);
             StandAt(axes.Axes.OnPart(place with { Z = height }, axes.At));
             axes.Home = height;

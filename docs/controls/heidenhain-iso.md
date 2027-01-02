@@ -179,6 +179,7 @@ Klartext: HEIDENHAIN TNC 640 User's Manual, HEIDENHAIN Conversational Programmin
 | D06 / D07 | Sine / cosine (degrees) | Simulated | ✅ |
 | D08 | √(P01² + P02²) | Simulated | ✅ |
 | D09–D12 | If =, ≠, >, < jump to label P03 | Simulated (label numbers and names) | ✅ |
+| D09 … IS DEFINED / IS UNDEFINED | Jump to label P03 if the Q parameter has a value, or has none (p. 267); FN 9: IF … IS DEFINED GOTO LBL in Klartext | Simulated. A parameter that the program never set is assumed to be undefined, with a warning: another program may have left a value in it | ⚠️ |
 | D13 | Angle from P01 (opposite) and P02 (adjacent), 0–360° | Simulated | ✅ |
 | D14 | Error message, stops the run | Left out | ❌ |
 | D16, D18–D38 | Output, system data, PLC, tables | Left out | ❌ |

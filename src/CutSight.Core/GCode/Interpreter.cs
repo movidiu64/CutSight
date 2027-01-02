@@ -210,7 +210,7 @@ public sealed partial class Interpreter
                 return (KlartextInch.IsMatch(lines[start]), false);
             var options = s.Apply(_given);
             var dialect = ReferenceEquals(options.Dialect, Dialect.Generic) ? Dialect.Detect(lines) : options.Dialect;
-            return (FirstUnitsAreInch(lines, dialect.UnitsG70G71 ? UnitsCodeG7 : UnitsCode), dialect.Turning || options.Machine == MachineKind.Lathe);
+            return (FirstUnitsAreInch(OnlyRun(lines), dialect.UnitsG70G71 ? UnitsCodeG7 : UnitsCode), dialect.Turning || options.Machine == MachineKind.Lathe);
         }, _given.TemplateSource);
         _options = settings?.Apply(_given) ?? _given;
         var state = new State(_options) { Settings = settings };
@@ -257,7 +257,7 @@ public sealed partial class Interpreter
         state.Order = _dialect.HeidenhainCycles ? FrameOrder.AsProgrammed
             : _dialect.PhilipsCycles ? FrameOrder.MirrorScaleTurn
             : FrameOrder.ScaleTurnMirror;
-        _numbersWithoutPointAreIncrements = _dialect.CharmillesWire ? CharmillesImplicitPoint(lines) : _dialect.NumbersWithoutPointAreIncrements;
+        _numbersWithoutPointAreIncrements = _dialect.CharmillesWire ? CharmillesImplicitPoint(OnlyRun(lines)) : _dialect.NumbersWithoutPointAreIncrements;
         if (klartext is not null || !ReferenceEquals(_dialect, _options.Dialect))
         {
             string control = klartext is not null ? "Heidenhain Klartext" : _dialect.Name;
@@ -281,7 +281,9 @@ public sealed partial class Interpreter
 
         // Units: the program's first G20 / G21 holds from its first line, so a tool list in
         // comments above it is read in the right units too.
-        bool inch = FirstUnitsAreInch(lines, _dialect.UnitsG70G71 ? UnitsCodeG7 : UnitsCode);
+        string[] counted = OnlyRun(lines), asWritten = [.. lines];
+        bool inch = FirstUnitsAreInch(counted, _dialect.UnitsG70G71 ? UnitsCodeG7 : UnitsCode);
+        SayNotRun(lines, state);
         state.Inch = inch;
         if (_heidenhain is { BlankMin: { } blankMin, BlankMax: { } blankMax })
             state.SetBlank(0, "G30 / G31", blankMin * (inch ? 25.4 : 1), blankMax * (inch ? 25.4 : 1));
@@ -297,7 +299,7 @@ public sealed partial class Interpreter
         }
         else if (_dialect.CharmillesWire && _options.Machine != MachineKind.Mill)
         {
-            state.Wire = WithHeight(CharmillesSetup(lines, inch));
+            state.Wire = WithHeight(CharmillesSetup(counted, inch));
             state.WireOffsetsOnMachine = true;
             state.CharmillesWireDiameter = CharmillesWireDiameter(lines);
             double gap = double.IsFinite(_options.WireGap) && _options.WireGap >= 0 ? _options.WireGap : 0;
@@ -308,7 +310,7 @@ public sealed partial class Interpreter
         }
         else if (_dialect.FanucWire)
         {
-            state.Wire = WithHeight(FanucWireSetup(lines, inch));
+            state.Wire = WithHeight(FanucWireSetup(counted, inch));
             state.Fanuc = true;
             state.WireOffsetsOnMachine = true;
             state.CharmillesWireDiameter = CharmillesWireDiameter(lines);
@@ -318,11 +320,7 @@ public sealed partial class Interpreter
         else if (_options.Machine == MachineKind.WireEdm || (_options.Machine == MachineKind.Auto && WireEdmDialect.Detect(lines)))
         {
             var setup = WireEdmDialect.Read(lines, (line, message) => state.WarnOnce($"wire-{line}-{message}", line, message),
-                (line, message) => state.InfoOnce($"wire-{message}", line, message));
-            if (inch)
-            {
-                setup = setup.Times(25.4);
-            }
+                (line, message) => state.InfoOnce($"wire-{message}", line, message), UnitByLine(counted, inch), _notRun);
             state.Wire = WithHeight(setup);
             if (state.Wire.TableToProgram is double tp)
                 state.Position = state.Position with { Z = tp };
@@ -381,10 +379,9 @@ public sealed partial class Interpreter
         {
             // Use the same tokens as execution so N10T91 works and comments have no effect.
             // Charmilles threads with M6 (automatic threading), Fanuc with M60, Sodick with T91.
-            state.WireThreaded = _dialect.CharmillesWire
-                ? !blocks.Any(b => !b.Unsupported && b.Words.Any(w => w.Letter == 'M' && w.Value == 6))
-                : _dialect.FanucWire ? !blocks.Any(b => !b.Unsupported && b.Words.Any(w => w.Letter == 'M' && w.Value == 60))
-                : !blocks.Any(b => !b.Unsupported && b.Words.Any(w => w.Letter == 'T' && w.Value == 91));
+            bool Threads(Block block, int at) => !block.Unsupported && _notRun?.Contains(at) != true && block.Words.Any(w =>
+                _dialect.CharmillesWire ? w is { Letter: 'M', Value: 6 } : _dialect.FanucWire ? w is { Letter: 'M', Value: 60 } : w is { Letter: 'T', Value: 91 });
+            state.WireThreaded = !blocks.Where(Threads).Any();
             for (int k = 0; k < mainEnd; k++)
             {
                 var nWord = blocks[k].Words.FirstOrDefault(w => w.Letter is 'N' or 'O'); // both sequence numbers on Sodick
@@ -498,6 +495,8 @@ public sealed partial class Interpreter
         bool IsEndless(int backTo) => stood.TryGetValue(backTo, out var then) && StandsNow() is var now && (then.Asked == now.Asked || (then.Changes == now.Changes && then.Place == now.Place));
 
         long executed = 0;
+        int mainStart = pc;
+        var ran = new bool[mainEnd];
         var sectionRepeats = new Dictionary<int, int>(); // Heidenhain L n,r: repeats left per calling block
         while (runs && pc < blocks.Count && !state.Ended && (calls.Count > 0 || pc < mainEnd || philips is not null))
         {
@@ -510,6 +509,9 @@ public sealed partial class Interpreter
             }
             int line = blocks[pc].Line;
             state.CurrentLine = line;
+            if (pc < ran.Length)
+                ran[pc] = true;
+            state.MeetWays(pc);
             if (++executed > MaxExecutedBlocks)
             {
                 state.Error(line, $"More than {MaxExecutedBlocks:N0} blocks executed: the simulation stops here (endless loop?).");
@@ -762,11 +764,13 @@ public sealed partial class Interpreter
                     break;
                 }
                 var call = calls.Pop();
-                state.LeaveSubprogram(call.Args is not null);
+                // Haas sets the arguments for the first repetition only: #1–#33 go on with what the one before left in them (mill NGC 2025, p. 273).
+                bool keepsLocals = _dialect.HaasRules == true && call.Remaining > 1;
+                state.LeaveSubprogram(call.Args is not null && !keepsLocals);
                 if (call.Remaining > 1)
                 {
                     calls.Push(call with { Remaining = call.Remaining - 1 });
-                    state.EnterSubprogram(call.Args);
+                    state.EnterSubprogram(keepsLocals ? null : call.Args);
                     pc = call.StartLine;
                 }
                 else if (state.ContourCycle is { } declaring && declaring.DeclarationDepth == calls.Count + 1)
@@ -841,6 +845,21 @@ public sealed partial class Interpreter
         // A subprogram run several times reports the same problem once.
         var seen = new HashSet<Diagnostic>();
         state.Diagnostics.RemoveAll(d => !seen.Add(d));
+
+        if (_notRun is null && !_dialect.HeidenhainCycles && !_dialect.PhilipsCycles && !_dialect.LinuxCnc
+            && LinesOfOthers(asWritten, blocks, ran, mainStart) is { Count: > 0 } others)
+        {
+            _notRun = others;
+            try
+            {
+                if (state.IsWire || FirstUnitsAreInch(OnlyRun(asWritten), _dialect.UnitsG70G71 ? UnitsCodeG7 : UnitsCode) != inch)
+                    return Interpret(program);
+            }
+            finally
+            {
+                _notRun = null;
+            }
+        }
 
         if (IsSecondMirrored(state))
         {
@@ -2888,8 +2907,10 @@ public sealed partial class Interpreter
     private WireSetup CharmillesSetup(string[] lines, bool inch)
     {
         double? w = null, h = null;
-        foreach (string line in lines)
+        var units = UnitByLine(lines, inch);
+        for (int i = 0; i < lines.Length; i++)
         {
+            string line = lines[i];
             int semicolon = line.IndexOf(';');
             string code = Regex.Replace(semicolon >= 0 ? line[..semicolon] : line, @"\([^)]*\)?", " ");
             foreach (Match m in CharmillesHeightWord.Matches(code))
@@ -2898,9 +2919,8 @@ public sealed partial class Interpreter
                 if (!double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out double v))
                     continue;
                 if (!text.Contains('.') && _numbersWithoutPointAreIncrements)
-                    v *= inch ? _dialect.LeastIncrementInch : _dialect.LeastIncrementMetric;
-                if (inch)
-                    v *= 25.4;
+                    v *= units[i] != 1 ? _dialect.LeastIncrementInch : _dialect.LeastIncrementMetric;
+                v *= units[i];
                 if (char.ToUpperInvariant(m.Groups[1].Value[0]) == 'W')
                     w ??= v;
                 else
@@ -3084,24 +3104,35 @@ public sealed partial class Interpreter
         int line = blocks[pc].Line;
         try
         {
+            bool? Decide(Expr condition)
+            {
+                bool? holds = Decided(condition, line, s);
+                if (s.UncertainRead)
+                    s.StartWays(pc, line, MeetingOf(blocks, pc, mainEnd, externalStarts, s));
+                return holds;
+            }
+
             switch (statement)
             {
                 case AssignStatement a:
                     return s.Assign(a, line) ? pc + 1 : null;
                 case IfThenStatement it:
-                    if (Decided(it.Condition, line, s, alarm: it.Then.Target.Constant == 3000) is not bool then)
+                    if (Decided(it.Condition, line, s, it.Then) is not bool then)
                         return pc + 1;
-                    if (then)
-                        return s.Assign(it.Then, line) ? pc + 1 : null;
+                    bool unsure = s.UncertainRead;
+                    if (then && !s.Assign(it.Then, line))
+                        return null;
+                    if (unsure)
+                        s.MarkTarget(it.Then);
                     return pc + 1;
                 case GotoStatement g:
                     if (g.Target is not NumberExpr)
                         s.Asked++;
                     return Jump(g.Target, blocks, pc, mainEnd, externalStarts, s, line);
                 case IfGotoStatement ig:
-                    return Decided(ig.Condition, line, s) == true ? Jump(ig.Target, blocks, pc, mainEnd, externalStarts, s, line) : pc + 1;
+                    return Decide(ig.Condition) == true ? Jump(ig.Target, blocks, pc, mainEnd, externalStarts, s, line) : pc + 1;
                 case WhileStatement w:
-                    if (w.Condition is null || Decided(w.Condition, line, s) == true)
+                    if (w.Condition is null || Decide(w.Condition) == true)
                     {
                         s.Loops.RemoveAll(loop => loop.Id == w.Id);
                         s.Loops.Add((w.Id, pc));
@@ -3145,14 +3176,9 @@ public sealed partial class Interpreter
         return null;
     }
 
-    /// <summary>
-    /// The block N<paramref name="number"/> of the program that block pc is in, or null. With
-    /// <paramref name="onwards"/> (GOTO) the blocks after pc are searched first, then the ones from the
-    /// start of the program, as the control does: it matters when a number is there twice.
-    /// </summary>
-    private static int? FindSequence(List<Block> blocks, int pc, int mainEnd, IEnumerable<int> externalStarts, int number, bool onwards = false)
+    /// <summary>The program that block pc is in: from the last O line (or the start of its file) to the next one.</summary>
+    private static (int From, int To) ProgramOf(List<Block> blocks, int pc, int mainEnd, IEnumerable<int> externalStarts)
     {
-        // The program pc is in: from the last O line (or the start of its file) to the next one.
         bool IsStart(int k) => k == 0 || k == mainEnd || externalStarts.Contains(k)
             || blocks[k].Words.FirstOrDefault(w => w.Letter != 'N').Letter == 'O';
         int from = pc;
@@ -3161,6 +3187,17 @@ public sealed partial class Interpreter
         int to = pc + 1;
         while (to < blocks.Count && !IsStart(to))
             to++;
+        return (from, to);
+    }
+
+    /// <summary>
+    /// The block N<paramref name="number"/> of the program that block pc is in, or null. With
+    /// <paramref name="onwards"/> (GOTO) the blocks after pc are searched first, then the ones from the
+    /// start of the program, as the control does: it matters when a number is there twice.
+    /// </summary>
+    private static int? FindSequence(List<Block> blocks, int pc, int mainEnd, IEnumerable<int> externalStarts, int number, bool onwards = false)
+    {
+        var (from, to) = ProgramOf(blocks, pc, mainEnd, externalStarts);
         int? Search(int first, int end)
         {
             for (int k = first; k < end; k++)
@@ -3912,7 +3949,8 @@ public sealed partial class Interpreter
             return;
         }
 
-        s.Add(kind, s.Position, target, Vec3.Zero, line);
+        if (!s.GoesBackFromProbe(kind, target, line))
+            s.Add(kind, s.Position, target, Vec3.Zero, line);
         s.Position = target;
     }
 
@@ -4081,7 +4119,7 @@ public sealed partial class Interpreter
         /// <summary>LinuxCNC G2 / G3 P: the turns of the arc of this block.</summary>
         public int ArcTurns { get; set; } = 1;
 
-        /// <summary>A probing move (LinuxCNC G38): it does not cut.</summary>
+        /// <summary>A probing move (G31, LinuxCNC G38): it does not cut.</summary>
         public bool Probing { get; set; }
 
         /// <summary>Changes the coordinate system (LinuxCNC: offsets, G92, its rotation) and leaves the tool where it is.</summary>
@@ -4417,6 +4455,16 @@ public sealed partial class Interpreter
 
         public bool IsUndefined(int n) => _undefined.Contains(n) && !Q.ContainsKey(n);
 
+        /// <summary>D09 P01 +Q5 IS DEFINED. One that the program has not touched is taken as undefined, and that is said.</summary>
+        private bool IsDefined(int n)
+        {
+            if (Q.ContainsKey(n) || n is >= 100 and <= 199) // those the control sets
+                return true;
+            if (!_undefined.Contains(n))
+                WarnOnce($"q-defined-{n}", CurrentLine, $"Q{n} gets no value before this question (IS DEFINED / IS UNDEFINED): it is assumed to be undefined. On the control it may have what another program left in it.");
+            return false;
+        }
+
         /// <summary>The Q parameters written since the last Heidenhain cycle definition: the others are left from cycles before.</summary>
         public HashSet<int> HhCycleGiven { get; } = [];
         public int? HeidenhainCycle { get; set; }
@@ -4722,6 +4770,7 @@ public sealed partial class Interpreter
 
         public void LeaveSubprogram(bool macro)
         {
+            LeaveWays();
             if (_loops.Count > 1)
                 _loops.Pop();
             if (macro && _locals.Count > 1)
@@ -4736,6 +4785,8 @@ public sealed partial class Interpreter
         public double? GetVariable(int n)
         {
             UncertainRead |= IsUncertain(n);
+            if (Lathe is { RadiusX: true } && n is 5001 or 5041 or 5061)
+                WarnOnce("g171-position", CurrentLine, $"#{n} with G171 on: whether the control gives X as a radius or as a diameter here is not in the manual; it is assumed to be a diameter. Check it on the machine.");
             if (SkipLine is int skipped && n is >= 5061 and <= 5063)
                 return SkipPoint(n, skipped);
             double scale = Inch ? 1 / 25.4 : 1;
@@ -4768,6 +4819,8 @@ public sealed partial class Interpreter
                 case 4120: return Tool;
                 case (>= 200 and <= 499) or 3901 or 3902: return _common.GetValueOrDefault(n);
                 case >= KlartextFk.VariableBase: return FkValues.TryGetValue(n, out double coordinate) ? coordinate : null;
+                case >= HeidenhainIsoReader.DefinedBase:
+                    return IsDefined(n - HeidenhainIsoReader.DefinedBase) ? 1 : 0;
                 case >= PhilipsWords.EBase:
                     return E.TryGetValue(n - PhilipsWords.EBase, out double parameter) ? parameter
                         : throw new MacroException($"E{n - PhilipsWords.EBase} has no value here (perhaps set on the control).");
