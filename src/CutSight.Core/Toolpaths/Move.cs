@@ -72,7 +72,7 @@ public sealed record MoveFace(MoveKind Kind, Vec3 Start, Vec3 End, Vec3 Center)
 /// <param name="CompensationRadius">Cutter radius used for G41/G42 on this move; 0 when off or unknown.</param>
 /// <param name="Source">For the tool-centre path: programmed, offset or added by compensation.</param>
 /// <param name="SourceIndex">For the tool-centre path: index of the programmed move it comes from (-1 = same as <paramref name="Index"/>).</param>
-/// <param name="NotCutting">Nothing in the material on this move (a wire not threaded yet): it neither cuts nor collides.</param>
+/// <param name="NotCutting">Nothing in the material on this move (a wire not threaded yet): it neither cuts nor collides, except for <see cref="WithoutPower"/> and <see cref="Probes"/>.</param>
 /// <param name="Taper">Wire taper angle in degrees on this move: positive leans left of the travel (G51), negative right (G52).</param>
 /// <param name="SameRadius">Wire: a corner rounded with R on G01; with taper its radius is the same on both faces.</param>
 /// <param name="Other">Wire, 4 axes (G74, G141 / G142): the move programmed for the other face; null when it follows this one.</param>
@@ -112,6 +112,12 @@ public sealed record Move(
     /// what holds it, as on a rapid.
     /// </summary>
     public bool WithoutPower { get; init; }
+
+    /// <summary>
+    /// A probing move (G31, LinuxCNC G38). Its tip stops at what it touches, which is no fault (<see cref="NotCutting"/>); what is above the tip
+    /// has to stay clear as on any other move until then.
+    /// </summary>
+    public bool Probes { get; init; }
 
     /// <summary>A lathe: what the move has besides the rest (surface speed, feed per revolution, thread); null on other machines.</summary>
     public TurningMotion? Turning { get; init; }

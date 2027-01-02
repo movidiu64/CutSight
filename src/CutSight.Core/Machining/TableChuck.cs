@@ -61,7 +61,7 @@ public static class TableChuck
         var hits = new List<FixtureHit>();
         var contacts = new List<Contact>();
         var met = new HashSet<int>();
-        var known = new Dictionary<(int, int, bool, bool), int>();
+        var known = new Dictionary<(int, int, bool, bool, bool), int>();
         var rounds = Rounds(chuck, stock);
         var axis = Axis(stock, toolpath.TurnedTable);
         var tools = new Dictionary<ToolDefinition, Outline>();
@@ -72,13 +72,14 @@ public static class TableChuck
         {
             cancel.ThrowIfCancellationRequested();
             var move = toolpath.Moves[i];
-            if (move.NotCutting || !Stands(move))
+            if ((move.NotCutting && !move.Probes) || !Stands(move))
                 continue;
             var tool = Of(tools, toolpath.ToolFor(move), nose: true);
             if (Deepest(move, tool, met) is var (depth, part))
             {
-                Report(new FixtureHit(i, move.Line, move.Tool, depth, part, Chuck: true, Assumed: part == ToolPart.Spindle));
-                contacts.AddRange(Contact.Along(i, places));
+                bool goesOn = move.Probes && places.Find(p => p.Part is not null).At >= ProbeCheck.MayStop(move, stock, toolpath.ToolFor(move).Diameter / 2);
+                Report(new FixtureHit(i, move.Line, move.Tool, depth, part, Chuck: true, Assumed: part == ToolPart.Spindle, IfProbeGoesOn: goesOn));
+                contacts.AddRange(Contact.Along(i, places).Select(c => c with { IfProbeGoesOn = goesOn }));
             }
             else if (toolpath.OtherRapid(i) is { } other)
             {
@@ -98,7 +99,7 @@ public static class TableChuck
         // A move that turns the table is many short ones, and a cycle has many on its line: the deepest one stands for them.
         void Report(FixtureHit hit)
         {
-            var key = (hit.Line, hit.Tool, hit.IfEachAxis, hit.Assumed);
+            var key = (hit.Line, hit.Tool, hit.IfEachAxis, hit.Assumed, hit.IfProbeGoesOn);
             if (known.TryAdd(key, hits.Count))
                 hits.Add(hit);
             else if (known[key] is var same && hit.Depth > hits[same].Depth)
@@ -117,6 +118,9 @@ public static class TableChuck
             {
                 double at = (double)s / steps;
                 var place = PlaceOf(move, at, axis);
+                // The tip of a probe stops at the chuck.
+                if (move.Probes && rounds.Exists(r => tool.Stretches.Any(t => t.Part == ToolPart.Cutter && Depth(place, t, r) > MaterialSimulation.CollisionTolerance)))
+                    return worst;
                 ToolPart? here = null;
                 double most = MaterialSimulation.CollisionTolerance;
                 foreach (var round in rounds)

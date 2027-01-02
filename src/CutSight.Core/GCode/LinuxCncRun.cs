@@ -54,8 +54,11 @@ public sealed partial class Interpreter
         /// <summary>#5211–#5213: the offset G92.3 brings back.</summary>
         public Vec3 StoredG92 { get; set; }
 
-        /// <summary>G28.1 and G30.1: the stored positions, as shown.</summary>
-        public Dictionary<int, Vec3> Stored { get; } = [];
+        /// <summary>G94 or G95 came after the last F: LinuxCNC has none until the next one.</summary>
+        public bool FeedForgotten { get; set; }
+
+        /// <summary>The lines of the file that the program never comes to (<see cref="Interpreter._notRun"/>).</summary>
+        public HashSet<int> NotRun { get; } = [];
 
         /// <summary>The second control point of the last G5, from its end; null when another move came after it.</summary>
         public (double P, double Q)? SplineEnd { get; set; }
@@ -81,14 +84,65 @@ public sealed partial class Interpreter
             return n switch
             {
                 >= 5211 and <= 5213 => Axis(StoredG92, n - 5211) / Unit,
-                5210 => state.G92Shift == Vec3.Zero ? 0 : 1,
                 5220 => state.WorkCode > 59 ? state.WorkCode - 584 : state.WorkCode - 53,
                 5400 => state.Tool,
                 5410 => (ToolRadius(state.Tool) ?? 0) * 2 / Unit,
                 >= 5420 and <= 5422 => Axis(state.Position, n - 5420) / Unit,
                 >= 5061 and <= 5063 or 5070 when Probed is int probe => ProbeResult(n, probe),
+                >= 5161 and <= 5163 or >= 5181 and <= 5183 => StoredNumber(n),
                 _ => _numbers.GetValueOrDefault(n),
             };
+        }
+
+        /// <summary>#1 to this one are all there are (2.9.4, RS274NGC_MAX_PARAMETERS).</summary>
+        private const int LastParameter = 5601;
+
+        // #5161–#5163 (G28) and #5181–#5183 (G30), mm: as shown where G28.1 or G30.1 kept it, or on the machine where the program wrote it.
+        private readonly Dictionary<int, (double At, bool OnMachine)> _stored = [];
+
+        /// <summary>G28.1 and G30.1 keep the place where the tool is, as shown.</summary>
+        public void Store(int code, Vec3 shown)
+        {
+            for (int axis = 0; axis < 3; axis++)
+                _stored[StoredFrom(code) + axis] = (Axis(shown, axis), false);
+        }
+
+        private static int StoredFrom(int code) => code == 280 ? 5161 : 5181;
+
+        /// <summary>
+        /// The place that G28 or G30 goes to, as shown. Null when the program did not say it, or said it in the coordinates of the machine
+        /// while the place of G54 on the machine is not known.
+        /// </summary>
+        public Vec3? StoredPlace(int code, int line)
+        {
+            var place = Vec3.Zero;
+            for (int axis = 0; axis < 3; axis++)
+            {
+                if (!_stored.TryGetValue(StoredFrom(code) + axis, out var kept))
+                    return null;
+                if (kept.OnMachine && !state.IsWorkZeroSet)
+                {
+                    state.WarnOnce("lcnc-stored-place", line, $"#{StoredFrom(code)} to #{StoredFrom(code) + 2} are a place on the machine, and where G54 is on it is not known here (G10 L2 P1): only the way up in Z is shown.");
+                    return null;
+                }
+                place = With(place, axis, kept.OnMachine ? kept.At - Axis(state.WorkZero ?? Vec3.Zero, axis) : kept.At);
+            }
+            return place;
+        }
+
+        /// <summary>A number of the place that G28.1, G30.1 or the program itself has kept: a place on the machine.</summary>
+        private double StoredNumber(int n)
+        {
+            if (!_stored.TryGetValue(n, out var kept))
+            {
+                state.WarnOnce("lcnc-stored-unknown", state.CurrentLine, $"#{n} is a position that the machine keeps from before, which is not known here: it is read as 0.");
+                return 0;
+            }
+            if (kept.OnMachine)
+                return kept.At / Unit;
+            if (!state.IsWorkZeroSet)
+                state.WarnOnce("lcnc-stored-number", state.CurrentLine, $"#{n} is a place on the machine, and where G54 is on it is not known here (G10 L2 P1): it is read as if G54 were the zero of the machine.");
+            return (kept.At + Axis(state.WorkZero ?? Vec3.Zero, (n - 5161) % 20)) / Unit;
         }
 
         /// <summary>The code of the last probing move; null before one.</summary>
@@ -139,7 +193,11 @@ public sealed partial class Interpreter
             }
             else if (n is >= 5211 and <= 5213)
                 StoredG92 = With(StoredG92, n - 5211, value * Unit);
-            else if (n <= 0)
+            else if (n is >= 5161 and <= 5163 or >= 5181 and <= 5183)
+                _stored[n] = (value * Unit, true);
+            else if (n is >= 5400 and <= 5413 or >= 5420 and <= 5428) // 2.9.4, _readonly_parameters
+                throw new MacroException($"#{n} is set by LinuxCNC and cannot be changed.");
+            else if (n is <= 0 or > LastParameter)
                 throw new MacroException($"#{n} cannot be set.");
             else
                 _numbers[n] = value;
@@ -219,6 +277,9 @@ public sealed partial class Interpreter
         }
     }
 
+    /// <summary>Near enough to a whole number for LinuxCNC (2.9.4, read_integer_value).</summary>
+    private static bool IsWhole(double value) => Math.Abs(value - Math.Round(value)) <= 1e-4;
+
     /// <summary>Runs a LinuxCNC program: O-codes decide which line comes next, the other lines run as blocks.</summary>
     private void RunLinuxCnc(string[] text, State s)
     {
@@ -296,12 +357,16 @@ public sealed partial class Interpreter
         double Value(Expr e) => e.Eval(p) ?? 0;
 
         var subs = Read(text, null, null);
+        int own = lines.Count;
+        var ran = new bool[text.Length]; // what follows the second % is not in the lines at all
         int pc = 0;
         for (long executed = 0; pc < lines.Count && !s.Ended;)
         {
             _options.CancellationToken.ThrowIfCancellationRequested();
             var at = lines[pc];
             s.CurrentLine = at.Line;
+            if (pc < own && !at.FileEnd)
+                ran[at.Line] = true;
             if (++executed > MaxExecutedBlocks)
             {
                 s.Error(at.Line, $"More than {MaxExecutedBlocks:N0} blocks executed: the simulation stops here (endless loop?).");
@@ -331,6 +396,7 @@ public sealed partial class Interpreter
                 pc = at.OWord is { Keyword: "if" or "while" or "repeat" } && blocks.End(pc) is int end ? end + 1 : pc + 1;
             }
         }
+        p.NotRun.UnionWith(Enumerable.Range(0, ran.Length).Where(i => !ran[i]));
         if (p.Nurbs is { } open)
             s.Error(open.Line, "G5.2 without G5.3 at its end: the curve is left out.");
 
@@ -339,10 +405,21 @@ public sealed partial class Interpreter
             var block = new Block(at.Line) { BlockDelete = at.BlockDelete, Comment = at.Comment };
             foreach (var (letter, value, column) in at.Words)
                 block.Words.Add(new Word(letter, Value(value), true, column));
+            // G41.1 and G42.1 have a diameter in D.
+            if (block.Words.Find(w => !IsWhole(w.Value) && (w.Letter is 'T' or 'H' || (w.Letter == 'D' && block.Words.Exists(g => g is { Letter: 'G', Value: 41 or 42 })))) is { Letter: not '\0' } broken)
+            {
+                s.Error(at.Line, $"{broken.Letter}{broken.Value.ToString(CultureInfo.InvariantCulture)} is not a whole number: LinuxCNC stops with an error; the line is left out.");
+                return pc + 1;
+            }
             // All the values are read before the first parameter changes.
             var settings = new List<(int Number, string? Name, double Value)>(at.Settings.Count);
             foreach (var (number, name, value) in at.Settings)
-                settings.Add((number is null ? 0 : (int)Math.Round(Value(number)), name, Value(value)));
+            {
+                double index = number is null ? 0 : Value(number);
+                if (!IsWhole(index))
+                    throw new MacroException($"#{index.ToString(CultureInfo.InvariantCulture)} is not a variable number.");
+                settings.Add(((int)Math.Round(index), name, Value(value)));
+            }
             foreach (var (number, name, value) in settings)
             {
                 if (name is not null)

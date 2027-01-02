@@ -48,6 +48,8 @@ internal sealed class LeaningCheck(StlMesh fixture, FixtureSolid solid)
                 {
                     Check(LeaningTool.Cutter(from, to, frame.Z, tool), ToolPart.Cutter);
                 }
+                if (move.Probes && here is not null)
+                    return worst; // the tip touches the fixture here: the probe stops
                 if (profile.Form is null && Math.Abs(profile.ShankRadius - profile.Radius) > 1e-6)
                     Check(LeaningTool.Cylinder(from, to, frame.Z, profile.ShankRadius, profile.FluteLength), ToolPart.Shank);
                 foreach (var piece in profile.Shank)

@@ -891,6 +891,10 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
     private static LocalText OnlyIfEachAxis(LocalText message) =>
         $"{message} That is if X, Y and Z rapid each at its own speed; in a straight line this move is clear. Machines tells CutSight how yours does it.";
 
+    /// <summary>For what is only hit if a probe has not touched the stock before, and stopped there.</summary>
+    private static LocalText OnlyIfProbeGoesOn(LocalText message) =>
+        $"{message} That is if the probe does not touch anything before: it stops where it touches, and where that is, is only known on the machine.";
+
     private static LocalText NearerIfEachAxis(LocalText message) =>
         $"{message} That is if X, Y and Z rapid each at its own speed. Machines tells CutSight how yours does it.";
 

@@ -13,7 +13,12 @@ namespace CutSight.Core.Machining;
 /// <param name="Assumed">
 /// Only with a size that is not given: on a lathe the shank (<see cref="TurnedStock.AssumedPartsOf"/>), on a mill the nose of the spindle (<see cref="ToolDefinition.Nose"/>).
 /// </param>
-public sealed record FixtureHit(int MoveIndex, int Line, int Tool, double Depth, ToolPart Part, bool IfEachAxis = false, bool Tailstock = false, bool Chuck = false, bool SecondChuck = false, bool Assumed = false, bool Table = false);
+/// <param name="IfProbeGoesOn">On a probing move, where the probe may have touched the stock before, and stopped.</param>
+public sealed record FixtureHit(int MoveIndex, int Line, int Tool, double Depth, ToolPart Part, bool IfEachAxis = false, bool Tailstock = false, bool Chuck = false, bool SecondChuck = false, bool Assumed = false, bool Table = false, bool IfProbeGoesOn = false)
+{
+    /// <summary>It happens with what is known; otherwise it is only possible.</summary>
+    public bool IsCertain => !IfEachAxis && !Assumed && !IfProbeGoesOn;
+}
 
 /// <summary>What <see cref="FixtureCheck.Run"/> found.</summary>
 /// <param name="Contacts">Where along the path the tool stands in the fixture.</param>
@@ -42,7 +47,7 @@ public static class FixtureCheck
     public static FixtureRun Run(Toolpath toolpath, SimpleFixture fixture, StockBox? stock, StlMesh? more = null, CancellationToken cancel = default)
     {
         var flat = fixture.OnTable.Mesh(stock, more);
-        var run = flat is null ? new FixtureRun([], [], new HashSet<int>()) : Run(toolpath, flat, cancel);
+        var run = flat is null ? new FixtureRun([], [], new HashSet<int>()) : Run(toolpath, flat, cancel, stock);
         int before = flat?.Triangles.Count ?? 0;
         if (fixture.Chuck is { AlongX: true } chuck)
         {
@@ -50,7 +55,7 @@ public static class FixtureCheck
             before = fixture.Mesh(stock, more, toolpath.TurnedTable)?.Triangles.Count ?? before;
         }
         // The table by itself: what stands on it reaches down to it, but it does not reach up to that.
-        if (SimpleFixture.DiscMesh(toolpath.TableDisc) is { } disc && Run(toolpath, disc, cancel) is var under)
+        if (SimpleFixture.DiscMesh(toolpath.TableDisc) is { } disc && Run(toolpath, disc, cancel, stock) is var under)
             run = With(run, under with { Hits = [.. under.Hits.Select(h => h with { Table = true })] }, before);
         return run;
 
@@ -60,7 +65,8 @@ public static class FixtureCheck
     }
 
     /// <summary>The moves that run into the fixture, where along them, and the pieces of the fixture they hit.</summary>
-    public static FixtureRun Run(Toolpath toolpath, StlMesh fixture, CancellationToken cancel = default)
+    /// <param name="stock">The stock at the start: where a probe may touch it. Without one a contact on a probing move is only a possible one.</param>
+    public static FixtureRun Run(Toolpath toolpath, StlMesh fixture, CancellationToken cancel = default, StockBox? stock = null)
     {
         var hits = new List<FixtureHit>();
         var contacts = new List<Contact>();
@@ -73,7 +79,7 @@ public static class FixtureCheck
         var profiles = new Dictionary<(ToolDefinition, bool), ToolReach>();
         var met = new HashSet<int>(); // the triangles that a tool stands in
         var places = new List<(double At, ToolPart? Part)>();
-        var known = new Dictionary<(int Line, int Tool, bool IfEachAxis, bool Assumed), int>();
+        var known = new Dictionary<(int Line, int Tool, bool IfEachAxis, bool Assumed, bool IfProbeGoesOn), int>();
         LeaningCheck? leaning = null;
         // How far the tool can still go before it could be nearer to the fixture than touching it.
         double free = 0;
@@ -82,7 +88,7 @@ public static class FixtureCheck
         foreach (var move in toolpath.Moves)
         {
             cancel.ThrowIfCancellationRequested();
-            if (move is { NotCutting: true, WithoutPower: false })
+            if (move is { NotCutting: true, WithoutPower: false, Probes: false })
                 continue;
             if (toolpath.IsWireEdm)
             {
@@ -96,8 +102,9 @@ public static class FixtureCheck
                 leaning ??= new LeaningCheck(fixture, solid);
                 if (leaning.Along(move, frame, tool, met, places) is var (deep, part))
                 {
-                    Report(new FixtureHit(move.Index, move.Line, tool.Number, deep, part, Assumed: part == ToolPart.Spindle));
-                    contacts.AddRange(Contact.Along(move.Index, places));
+                    bool goesOn = move.Probes && places.Find(p => p.Part is not null).At >= ProbeCheck.MayStop(move, stock, tool.Diameter / 2);
+                    Report(new FixtureHit(move.Index, move.Line, tool.Number, deep, part, Assumed: part == ToolPart.Spindle, IfProbeGoesOn: goesOn));
+                    contacts.AddRange(Contact.Along(move.Index, places).Select(c => c with { IfProbeGoesOn = goesOn }));
                 }
                 before = default;
                 continue;
@@ -107,6 +114,12 @@ public static class FixtureCheck
             bool nose = tool.Nose is var (_, bottom) && ArcMath.Bounds(move).Min.Z + bottom < fixtureTop;
             if (!profiles.TryGetValue((tool, nose), out var reach))
                 profiles[(tool, nose)] = reach = new ToolReach(tool, nose);
+            if (move.Probes)
+            {
+                Probe(move, tool, reach, nose);
+                before = default;
+                continue;
+            }
             if (!ReferenceEquals(before.Reach, reach) || !before.At.ApproximatelyEquals(move.Start))
                 free = 0;
             before = (reach, move.End);
@@ -138,11 +151,45 @@ public static class FixtureCheck
         // A cycle has many moves on its line: the deepest one stands for them.
         void Report(FixtureHit hit)
         {
-            var key = (hit.Line, hit.Tool, hit.IfEachAxis, hit.Assumed);
+            var key = (hit.Line, hit.Tool, hit.IfEachAxis, hit.Assumed, hit.IfProbeGoesOn);
             if (known.TryAdd(key, hits.Count))
                 hits.Add(hit);
             else if (known[key] is var same && hit.Depth > hits[same].Depth)
                 hits[same] = hit;
+        }
+
+        // A probing move: what is above the tip, until the tip touches the fixture. From where it may have touched the stock on, a contact is only possible.
+        void Probe(Move move, ToolDefinition tool, ToolReach whole, bool nose)
+        {
+            var moveBounds = ArcMath.Bounds(move);
+            if (moveBounds.Min.Z >= fixtureTop)
+                return;
+            ToolReach tip = new(tool, nose: false, tip: true), above = new(tool, nose, tip: false);
+            double length = move.Length, mayStop = ProbeCheck.MayStop(move, stock, tool.Diameter / 2) * length;
+            FixtureHit? certain = null, possible = null;
+            places.Clear();
+            for (double at = 0; ;)
+            {
+                var place = ToolpathTimeline.PointAt(move, at / length);
+                double away = solid.Away(whole, place).Distance - FixtureSolid.Fine;
+                if (away <= 0 && solid.Deepest(tip, place, null) is not null)
+                    break;
+                bool goesOn = at >= mayStop;
+                (double Depth, ToolPart Part)? deepest = away > 0 ? null : solid.Deepest(above, place, goesOn ? null : met);
+                if (deepest is var (depth, part) && (goesOn ? possible : certain) is var worst && (worst is null || depth > worst.Depth))
+                {
+                    var hit = new FixtureHit(move.Index, move.Line, move.Tool, depth, part, Assumed: part == ToolPart.Spindle, IfProbeGoesOn: goesOn);
+                    (certain, possible) = goesOn ? (certain, hit) : (hit, possible);
+                }
+                places.Add((at / length, deepest?.Part));
+                if (at >= length)
+                    break;
+                at = Math.Min(length, at + Math.Max(away, Beside));
+            }
+            if ((certain ?? possible) is not { } told)
+                return;
+            Report(told);
+            contacts.AddRange(Contact.Along(move.Index, places).Select(c => c with { IfProbeGoesOn = told.IfProbeGoesOn }));
         }
 
         // All triangles of the pieces that were met.

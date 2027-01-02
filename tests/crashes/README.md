@@ -25,7 +25,8 @@ After `!` stands all that is told on the first line with a contact:
 | `change` | The turret turns right beside the bar |
 | `machine`, `lean` | Past the travel of the machine, or the lean of the wire |
 
-`?` after a word: only if each axis rapids at its own speed. `~`: only with a size that is assumed, so a warning. `+1`: the crash is
+`?` after a word: only if each axis rapids at its own speed. `~`: only with a size that is assumed, so a warning. `^`: on a probing move, where the
+probe may have touched the stock before. `+1`: the crash is
 told that many lines further on. Nothing after `!`: a change that looks bad and is safe, so nothing may be told.
 
 The test also asks that the list of checks has a warning or an error exactly when something is told.

@@ -238,8 +238,8 @@ IEnumerable<Diagnostic> Fixture(SimpleFixture fixture, StockBox? piece, StlMesh?
     foreach (var hit in hits)
     {
         string what = hit.Table ? "table" : hit.Tailstock ? "tailstock" : hit.SecondChuck ? "chuck of the second spindle" : hit.Chuck || path.IsTurning ? "chuck" : "fixture";
-        yield return new Diagnostic(hit.Line, hit.IfEachAxis || hit.Assumed ? DiagnosticSeverity.Warning : DiagnosticSeverity.Error,
-            path.IsWireEdm ? $"The wire runs through the {what}." : $"T{hit.Tool}: {hit.Part} {hit.Depth:0.##} mm in the {what}{(hit.IfEachAxis ? ", if each axis rapids at its own speed" : "")}{(hit.Assumed ? ", with a size that is assumed" : "")}.", DiagnosticKind.Check);
+        yield return new Diagnostic(hit.Line, !hit.IsCertain ? DiagnosticSeverity.Warning : DiagnosticSeverity.Error,
+            path.IsWireEdm ? $"The wire runs through the {what}." : $"T{hit.Tool}: {hit.Part} {hit.Depth:0.##} mm in the {what}{(hit.IfEachAxis ? ", if each axis rapids at its own speed" : "")}{(hit.Assumed ? ", with a size that is assumed" : "")}{(hit.IfProbeGoesOn ? ", if the probe does not touch anything before" : "")}.", DiagnosticKind.Check);
     }
     if (!path.IsTurning)
     {
