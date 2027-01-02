@@ -15,6 +15,14 @@ a new major version may need changes on your side, minor versions add features, 
 - **`G31` with cutter compensation on is an error on Fanuc** (the control stops with alarm PS0035) and a warning on Haas, which also gets one when `F` is missing in the block of the `G31`.
 
 ### Fixed
+- **A probe's shank and holder are checked again.** Since `G31` no longer cuts, a holder that ran into a clamp, the vise, the chuck or the part on a probing move was not told, on mills, lathes and with a 4th or 5th axis; with `G38` of LinuxCNC it never was. The tip may still touch whatever it comes to. Where the tip can have touched the part before, and so stopped the move in time, the message is a warning that says so.
+- **LinuxCNC, as its own interpreter does it**:
+  - `G94` and `G95` forget the `F` of before, also when the same one was on already: a feed move without a new `F` is an error.
+  - `G20` or `G21` in a place that the program does not come to (after `M2`, in a subroutine that is not called, in an `IF` that is not true) no longer changes the units of the program.
+  - `#5161`–`#5163` and `#5181`–`#5183` give the position kept with `G28.1` and `G30.1`, and `G28` / `G30` go to one that is written there. They were 0.
+  - `#5210` is 1 while an offset of `G92` or `G52` is applied.
+  - An error for `G38` with feed per turn, for `G10` with a `P` or `L` that is not a whole number (`P1.5` changed the offset of `G54`) or with `I` / `J`, for a value given to `#5400`–`#5428`, and for `T1.5`, `H1.5` and `D1.5`.
+- **MAHO / Philips 432 and Heidenhain ISO: inch or millimetres after the end of the program** no longer change what runs before it.
 - **Fanuc and Haas with straight outside corners: a step smaller than the cutter radius** was an error and was drawn with the tool going back into the floor of the step. The control goes straight on, without an alarm.
 - **`G31` (probing) no longer cuts the stock.** It was drawn like `G01`, so a rapid that came later through the same place gave no message. The way straight back out of the probing is no contact, also with `G38` of LinuxCNC, where it was told as a rapid in the stock.
 - **An alarm (`#3000`) that comes either way ends the simulation again.** One condition on the place that the probe found was enough for every later alarm to be only a warning. Now it is one as long as the condition decides whether the program comes there.

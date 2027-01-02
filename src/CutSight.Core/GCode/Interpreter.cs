@@ -846,8 +846,8 @@ public sealed partial class Interpreter
         var seen = new HashSet<Diagnostic>();
         state.Diagnostics.RemoveAll(d => !seen.Add(d));
 
-        if (_notRun is null && !_dialect.HeidenhainCycles && !_dialect.PhilipsCycles && !_dialect.LinuxCnc
-            && LinesOfOthers(asWritten, blocks, ran, mainStart) is { Count: > 0 } others)
+        if (_notRun is null && klartext is null
+            && (_dialect.LinuxCnc ? state.LinuxCnc!.NotRun : LinesOfOthers(asWritten, blocks, ran, mainStart)) is { Count: > 0 } others)
         {
             _notRun = others;
             try
@@ -1492,6 +1492,10 @@ public sealed partial class Interpreter
                     s.LengthOn = false;
                     break;
                 case 930 or 940 or 950:
+                    // LinuxCNC forgets the F of before at each G94 and G95, also where the same one holds already (2.9.4, convert_feed_mode).
+                    // An F in this block is read after it.
+                    if (_dialect.LinuxCnc && g != 930)
+                        (s.Feed, s.LinuxCnc!.FeedForgotten) = (0, s.Feed > 0 || s.LinuxCnc.FeedForgotten);
                     s.FeedMode = s.IsWire ? FeedPerMinute : g;
                     break;
                 case 0 or 10 or 20 or 30:
@@ -3731,8 +3735,11 @@ public sealed partial class Interpreter
 
     private static void RequireFeed(int line, State s)
     {
-        if (s.Feed <= 0)
-            s.Error(line, "Feed move without a feed rate (F).");
+        if (s.Feed > 0)
+            return;
+        s.Error(line, s.LinuxCnc is { FeedForgotten: true }
+            ? (LocalText)"Feed move without a feed rate (F): LinuxCNC forgets the F of before at each G94 and G95, and stops with an error."
+            : "Feed move without a feed rate (F).");
     }
 
     /// <summary>G93: F is the time of one block, so each cutting block needs its own (B-64604EN/01, p. 79; Haas Mill NGC 2025, 7.1.50).</summary>
@@ -4956,6 +4963,7 @@ public sealed partial class Interpreter
             if (Moves.Count > 0 && code == 0)
                 _drawnExternal ??= old;
             WorkTable[code] = value;
+            _g54Given |= code == 54;
             Changes++;
             UpdateShift();
         }
@@ -4977,6 +4985,11 @@ public sealed partial class Interpreter
 
         /// <summary>The zero of G54 on the machine, whose coordinates everything is drawn in; all zeros say that nobody set it.</summary>
         public Vec3? WorkZero => (_drawnG54 ?? WorkTable.GetValueOrDefault(54)) is var zero && zero != Vec3.Zero ? zero : null;
+
+        /// <summary>The place of G54 on the machine is known: the program gave it, also as zeros, or the setup has one.</summary>
+        public bool IsWorkZeroSet => _g54Given || WorkZero is not null;
+
+        private bool _g54Given;
 
         /// <summary>Where the zero of each work offset is drawn, from that of G54.</summary>
         public IReadOnlyDictionary<int, Vec3> WorkPlaces =>

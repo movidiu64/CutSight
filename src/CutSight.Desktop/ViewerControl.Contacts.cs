@@ -18,7 +18,7 @@ public partial class ViewerControl
     {
         // As in the messages: red for an error, amber for a warning.
         var contacts = _stockContacts.Select(c => (Contact: c, Sure: !c.IfEachAxis && !ToolDefinition.IsAssumed(_toolpath.Tools.GetValueOrDefault(_toolpath.Moves[c.MoveIndex].Tool), c.Part)))
-            .Concat(_fixtureContacts.Select(c => (Contact: c, Sure: !c.IfEachAxis && !((_toolpath.IsTurning || c.Part == ToolPart.Spindle) && ToolDefinition.IsAssumed(_toolpath.Tools.GetValueOrDefault(_toolpath.Moves[c.MoveIndex].Tool), c.Part))))).ToList();
+            .Concat(_fixtureContacts.Select(c => (Contact: c, Sure: !c.IfEachAxis && !c.IfProbeGoesOn && !((_toolpath.IsTurning || c.Part == ToolPart.Spindle) && ToolDefinition.IsAssumed(_toolpath.Tools.GetValueOrDefault(_toolpath.Moves[c.MoveIndex].Tool), c.Part))))).ToList();
         _renderer.SetContacts(_toolpath, contacts);
         LegendList.ItemsSource = _renderer.Legend;
 

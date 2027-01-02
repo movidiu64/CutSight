@@ -12,6 +12,9 @@ One rule lives in several places. Go through them in this order.
 2. **Test**, with invented geometry, in the test class of that control (`FanucReviewTests`, `HeidenhainPatternTests`, …). Assert
    end points, arc centres, feeds and the messages, not only that there is no error. Work the expected numbers out by hand
    from the source, not from what the code prints. Include the case that is wrong on the control.
+   A fault that was found stays as a test, and so does what stands beside it: a code that moves the tool, or an existing one that
+   stops cutting or starts to, goes into `EveryMotionCheckTests` (each kind of motion × tip, shank, holder × stock, clamp, each with
+   its clear twin) and into a program of `tests/crashes`.
 3. **Interpreter.** `Interpreter` is a partial class: each control and cycle family has its file in `src/CutSight.Core/GCode`
    (`FanucWire.cs`, `HeidenhainMilling.cs`, …). G codes are numbers times ten inside (G54.1 is 541). Klartext is
    rewritten to ISO first (`HeidenhainKlartext.cs`). Keep the code of one control out of the way of the others: `_dialect` decides.

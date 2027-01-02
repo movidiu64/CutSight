@@ -23,7 +23,7 @@ public class CrashTests
     /// <param name="Kinds">What is told there.</param>
     private sealed record Mistake(int Line, string Text, int At, string[] Kinds);
 
-    private static readonly Regex Written = new(@"^=>\s?(?<text>.*?)\s*!\s*(?<kinds>[a-z0-9?~ ]*?)\s*(?<at>[+-]\d+)?$", RegexOptions.CultureInvariant);
+    private static readonly Regex Written = new(@"^=>\s?(?<text>.*?)\s*!\s*(?<kinds>[a-z0-9?~^ ]*?)\s*(?<at>[+-]\d+)?$", RegexOptions.CultureInvariant);
 
     private static (List<string> Safe, List<Mistake> Mistakes) Read(string file)
     {
@@ -70,7 +70,7 @@ public class CrashTests
         Assert.True(wrong.Count == 0, $"{name}:\n{string.Join('\n', wrong)}");
     }
 
-    /// <summary>All the crashes that are told for a program, worked out as the viewer does it, with a ? where only one way of a rapid leads to them, and a ~ where it depends on a size that is assumed.</summary>
+    /// <summary>All the crashes that are told for a program, worked out as the viewer does it, with a ? where only one way of a rapid leads to them, a ~ where it depends on a size that is assumed, and a ^ where a probe may stop before.</summary>
     private static List<(int Line, string Kind)> Told(string[] lines)
     {
         var path = Interpreter.Run(string.Join('\n', lines), new InterpreterOptions { Machines = MachineTemplates.All });
@@ -94,7 +94,7 @@ public class CrashTests
         {
             var hits = path.IsTurning ? LatheFixtureCheck.Run(path, fixture, stock).Hits : FixtureCheck.Run(path, fixture, stock).Hits;
             input = input with { FixtureHits = hits };
-            told.AddRange(hits.Select(h => (h.Line, (h.Table ? "table" : path.IsWireEdm ? "wire" : h.Chuck || path.IsTurning && !h.Tailstock && !h.SecondChuck ? "chuck" : h.SecondChuck ? "chuck2" : h.Tailstock ? "tailstock" : "fixture") + (h.IfEachAxis ? "?" : "") + (h.Assumed ? "~" : ""))));
+            told.AddRange(hits.Select(h => (h.Line, (h.Table ? "table" : path.IsWireEdm ? "wire" : h.Chuck || path.IsTurning && !h.Tailstock && !h.SecondChuck ? "chuck" : h.SecondChuck ? "chuck2" : h.Tailstock ? "tailstock" : "fixture") + (h.IfEachAxis ? "?" : "") + (h.Assumed ? "~" : "") + (h.IfProbeGoesOn ? "^" : ""))));
         }
         told.AddRange(collisions.Select(c => (c.Line, c.Kind.ToString().ToLowerInvariant() + (c.IfEachAxis ? "?" : "") + (c.Assumed ? "~" : ""))));
         if (input.Stock is { } cut)

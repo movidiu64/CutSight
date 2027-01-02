@@ -334,8 +334,10 @@ public static class ProgramChecks
             return new(name, CheckState.Running);
         if (input.FixtureHits is not { } hits)
             return new(name, CheckState.NotChecked, "the fixture could not be used: see Messages");
-        if (hits.Any(h => h is { IfEachAxis: false, Assumed: false }))
-            return new(name, Problem(true, hits.Where(h => h is { IfEachAxis: false, Assumed: false }).Select(h => h.Line)));
+        if (hits.Any(h => h.IsCertain))
+            return new(name, Problem(true, hits.Where(h => h.IsCertain).Select(h => h.Line)));
+        if (hits.Where(h => h.IfProbeGoesOn).Select(h => h.Line).ToList() is { Count: > 0 } probing)
+            return new(name, new Finding(CheckState.Warning, "contact in a probing move, if the probe does not touch anything before", probing));
         if (!toolpath.IsTurning && hits.Any(h => h.Assumed))
             return new(name, new Finding(CheckState.Warning, "the holder is clear, but the spindle above it is not, with the usual size of its nose", hits.Select(h => h.Line)));
         if (hits.Any(h => h.Assumed))

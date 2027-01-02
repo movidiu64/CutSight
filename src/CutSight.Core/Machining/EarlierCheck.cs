@@ -65,7 +65,7 @@ public static class EarlierCheck
         var run = MaterialSimulation.Run(path, stock, StockGrid.Automatic(path, stock), cancel);
         var hits = FixtureCheck.Run(path, held.Fixture, stock, held.Shape, cancel).Hits;
         var all = run.Collisions.Concat(run.RapidCollisions).Select(c => (Move: c.MoveIndex, c.Line, Certain: c.SeverityIn(path) == DiagnosticSeverity.Error, What: InStock(c)))
-            .Concat(hits.Select(h => (Move: h.MoveIndex, h.Line, Certain: !h.IfEachAxis && !h.Assumed, What: InFixture(h)))).OrderBy(h => h.Move).ToList();
+            .Concat(hits.Select(h => (Move: h.MoveIndex, h.Line, Certain: h.IsCertain, What: InFixture(h)))).OrderBy(h => h.Move).ToList();
         bool certain = all.Exists(h => h.Certain);
         if (certain)
             all.RemoveAll(h => !h.Certain);

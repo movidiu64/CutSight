@@ -2697,6 +2697,9 @@ msgstr "G10 L12 / L13: R se citește ca diametru (Haas, Setarea 40 DIAMETER, ale
 msgid "G10 L12 / L13: R is read as a radius (Haas Setting 40 RADIUS). If the machine is set to DIAMETER, choose it in the setup."
 msgstr "G10 L12 / L13: R se citește ca rază (Haas, Setarea 40 RADIUS). Dacă mașina este pe DIAMETER, alege asta în setări."
 
+msgid "Feed move without a feed rate (F): LinuxCNC forgets the F of before at each G94 and G95, and stops with an error."
+msgstr "Mișcare de lucru fără avans (F): LinuxCNC uită F-ul dinainte la fiecare G94 și G95 și se oprește cu eroare."
+
 msgid "Feed move without a feed rate (F)."
 msgstr "Mișcare de lucru fără avans (F)."
 
@@ -3169,8 +3172,17 @@ msgstr "Coordonatele polare (@ și ^) lucrează în planul XY, fără X și Y î
 msgid "G92 needs at least one axis: LinuxCNC stops with an error."
 msgstr "G92 are nevoie de cel puțin o axă: LinuxCNC se oprește cu eroare."
 
+msgid "G10 L0 reads the tool table of the machine again, which is not known here: nothing changes."
+msgstr "G10 L0 recitește tabelul de scule al mașinii, care aici nu este cunoscut: nu se schimbă nimic."
+
 msgid "G10 needs L and P."
 msgstr "G10 are nevoie de L și P."
+
+msgid "G10: L and P must be whole numbers; the block is left out."
+msgstr "G10: L și P trebuie să fie numere întregi; blocul este lăsat deoparte."
+
+msgid "G10 L{0} with I or J: LinuxCNC stops with an error; the block is left out."
+msgstr "G10 L{0} cu I sau J: LinuxCNC se oprește cu eroare; blocul este lăsat deoparte."
 
 msgid "G10 L{0} P{1}: there is no such tool."
 msgstr "G10 L{0} P{1}: nu există o astfel de sculă."
@@ -3183,9 +3195,6 @@ msgstr "G10 L{0} nu există în LinuxCNC."
 
 msgid "G10 L20 with R: LinuxCNC stops with an error; the block is left out. L2 sets the rotation."
 msgstr "G10 L20 cu R: LinuxCNC se oprește cu eroare; blocul este lăsat deoparte. Rotația o pune L2."
-
-msgid "The coordinate system is turned while cutter compensation is on."
-msgstr "Sistemul de coordonate se rotește cu compensarea razei activă."
 
 msgid "{0} in X / Y: the machine's stored position is not known, so only the way up in Z is shown."
 msgstr "{0} pe X / Y: poziția salvată a mașinii nu este cunoscută, așa că apare numai urcarea pe Z."
@@ -3213,6 +3222,9 @@ msgstr "{0} cu arborele oprit (fără S): LinuxCNC se oprește cu eroare."
 
 msgid "{0} needs K, the distance per turn of the spindle."
 msgstr "{0} are nevoie de K, distanța pe o rotație a arborelui."
+
+msgid "{0} with feed per turn (G95): LinuxCNC stops with an error; the move is left out."
+msgstr "{0} cu avans pe rotație (G95): LinuxCNC se oprește cu eroare; mișcarea este lăsată deoparte."
 
 msgid "{0} to the point where the tool is: LinuxCNC stops with an error."
 msgstr "{0} către punctul în care se află deja scula: LinuxCNC se oprește cu eroare."
@@ -3263,11 +3275,23 @@ msgstr "{0} nu este închis (lipsește {1})."
 
 # ---- LinuxCncRun.cs
 
+msgid "#{0} to #{1} are a place on the machine, and where G54 is on it is not known here (G10 L2 P1): only the way up in Z is shown."
+msgstr "#{0} până la #{1} sunt un loc pe mașină, iar unde este G54 pe ea nu se știe aici (G10 L2 P1): apare numai urcarea pe Z."
+
+msgid "#{0} is a position that the machine keeps from before, which is not known here: it is read as 0."
+msgstr "#{0} este o poziție pe care mașina o păstrează dinainte și care aici nu este cunoscută: se citește ca 0."
+
+msgid "#{0} is a place on the machine, and where G54 is on it is not known here (G10 L2 P1): it is read as if G54 were the zero of the machine."
+msgstr "#{0} este un loc pe mașină, iar unde este G54 pe ea nu se știe aici (G10 L2 P1): se citește ca și cum G54 ar fi zeroul mașinii."
+
 msgid "#{0} is where the probe changed, which is not known here: the programmed end of the move is used. What follows may be another path on the machine."
 msgstr "#{0} este locul în care palpatorul și-a schimbat starea, necunoscut aici: se folosește capătul programat al mișcării. Ce urmează poate fi alt traseu pe mașină."
 
 msgid "#5070 says whether G38.{0} worked, 1 or 0: both are possible and it is not known here. 1 is used, so what the program does at 0 is not simulated."
 msgstr "#5070 spune dacă G38.{0} a reușit, 1 sau 0: ambele sunt posibile, iar aici nu se știe. Se folosește 1, deci ce face programul la 0 nu se simulează."
+
+msgid "#{0} is set by LinuxCNC and cannot be changed."
+msgstr "#{0} este pusă de LinuxCNC și nu poate fi schimbată."
 
 msgid "#{0} cannot be set."
 msgstr "#{0} nu poate fi schimbată."
@@ -3295,6 +3319,12 @@ msgstr "{0} Linia nu se execută."
 
 msgid "G5.2 without G5.3 at its end: the curve is left out."
 msgstr "G5.2 fără G5.3 la sfârșit: curba se ignoră."
+
+msgid "{0}{1} is not a whole number: LinuxCNC stops with an error; the line is left out."
+msgstr "{0}{1} nu este un număr întreg: LinuxCNC se oprește cu eroare; linia este lăsată deoparte."
+
+msgid "#{0} is not a variable number."
+msgstr "#{0} nu este un număr de variabilă."
 
 msgid "M98 P{0}: there is no subprogram O{1} in this program; the call is left out."
 msgstr "M98 P{0}: nu există subprogramul O{1} în acest program; apelul se ignoră."
@@ -3555,9 +3585,6 @@ msgstr "Avansul de {0:0.###} {1}/min este peste cei {2:0.###} {3}/min ai mașini
 
 # ---- Macro.cs
 
-msgid "#{0} is not a variable number."
-msgstr "#{0} nu este un număr de variabilă."
-
 msgid "Unknown operator {0}."
 msgstr "Operator necunoscut: {0}."
 
@@ -3627,6 +3654,9 @@ msgid "Ready: run the program."
 msgstr "Gata: rulează programul."
 
 # ---- NotRunLines.cs
+
+msgid "The program does not come to this line: the units set here do not count."
+msgstr "Programul nu ajunge la această linie: unitățile puse aici nu contează."
 
 msgid "The program does not come to this line (it stands after its end or in another program, and nothing calls it): what is set here for the whole program, such as units, heights and offsets, does not count."
 msgstr "Programul nu ajunge la această linie (stă după sfârșitul lui sau în alt program, și nimic nu o apelează): ce se setează aici pentru tot programul, cum sunt unitățile, înălțimile și decalările, nu contează."
@@ -4608,6 +4638,9 @@ msgstr "niciun dispozitiv ales (Pregătire)"
 
 msgid "the fixture could not be used: see Messages"
 msgstr "dispozitivul nu a putut fi folosit: vezi Mesaje"
+
+msgid "contact in a probing move, if the probe does not touch anything before"
+msgstr "contact într-o mișcare de palpare, dacă palpatorul nu atinge nimic înainte"
 
 msgid "no contact of the wire as it is drawn, upright: how it leans is not known without the heights of the faces (TP, TN)"
 msgstr "firul nu atinge nimic așa cum e desenat, drept: cum se înclină nu se știe fără înălțimile fețelor (TP, TN)"
@@ -6268,6 +6301,9 @@ msgstr "linia {0}, cu un nas de Ø{1}, cum este obișnuit."
 
 msgid "T{0} runs into {1}"
 msgstr "T{0} intră în {1}"
+
+msgid "line {0}, probing, at Z{1}"
+msgstr "linia {0}, la palpare, la Z{1}"
 
 msgid "line {0}, with a rapid, at Z{1}"
 msgstr "linia {0}, cu avans rapid, la Z{1}"
@@ -9642,6 +9678,9 @@ msgstr "Verificarea mișcărilor rapide folosește un semifabricat estimat, cu p
 msgid "{0} That is if X, Y and Z rapid each at its own speed; in a straight line this move is clear. Machines tells CutSight how yours does it."
 msgstr "{0} Asta dacă în rapid X, Y și Z merg fiecare cu viteza ei; în linie dreaptă mișcarea este liberă. Alege în Mașini cum face mașina ta."
 
+msgid "{0} That is if the probe does not touch anything before: it stops where it touches, and where that is, is only known on the machine."
+msgstr "{0} Asta dacă palpatorul nu atinge nimic înainte: se oprește unde atinge, iar locul acela se știe numai la mașină."
+
 msgid "{0} That is if X, Y and Z rapid each at its own speed. Machines tells CutSight how yours does it."
 msgstr "{0} Asta dacă în rapid X, Y și Z merg fiecare cu viteza ei. Alege în Mașini cum face mașina ta."
 
@@ -10095,8 +10134,8 @@ msgstr "poziția de acasă este desenată în afara a tot ce face programul"
 msgid "Skip: feed until a signal comes"
 msgstr "Salt: avans până vine un semnal"
 
-msgid "drawn to the programmed end, without cutting, and the straight way back out of it is no contact, with a message. #5061 and #5062 are that end, as if no signal came, with a warning; an alarm (#3000) or a jump that depends on them is told as such, and does not end the simulation; an alarm that comes either way does. An IF … GOTO whose way without a signal ends only in an alarm goes the other way, as if the signal had come, and a GOTO whose target comes from the signal goes to that of the programmed end, both with a warning. With G41 / G42 on: an error (alarm PS0035, common 4.6)"
-msgstr "desenat până la capătul programat, fără așchiere, iar drumul drept înapoi nu este contact, cu mesaj. #5061 și #5062 sunt acel capăt, ca și cum nu ar fi venit niciun semnal, cu avertisment; o alarmă (#3000) sau un salt care depinde de ele este semnalat ca atare și nu încheie simularea; o alarmă care vine oricum o încheie. Un IF … GOTO a cărui cale fără semnal se termină numai într-o alarmă merge pe cealaltă cale, ca și cum semnalul ar fi venit, iar un GOTO a cărui țintă vine din semnal merge la cea a capătului programat, ambele cu avertisment. Cu G41 / G42 active: eroare (alarma PS0035, manualul comun 4.6)"
+msgid "drawn to the programmed end, without cutting, and the straight way back out of it is no contact, with a message. The tip may touch what it comes to; the shank and the holder are checked against the stock, the fixture and the chuck: an error before the tip can have touched the stock, a warning after it. #5061 and #5062 are that end, as if no signal came, with a warning; an alarm (#3000) or a jump that depends on them is told as such, and does not end the simulation; an alarm that comes either way does. An IF … GOTO whose way without a signal ends only in an alarm goes the other way, as if the signal had come, and a GOTO whose target comes from the signal goes to that of the programmed end, both with a warning. With G41 / G42 on: an error (alarm PS0035, common 4.6)"
+msgstr "desenat până la capătul programat, fără așchiere, iar drumul drept înapoi nu este contact, cu mesaj. Vârful are voie să atingă ce întâlnește; coada și portscula sunt verificate față de semifabricat, dispozitiv și universal: eroare înainte ca vârful să fi putut atinge semifabricatul, avertisment după. #5061 și #5062 sunt acel capăt, ca și cum nu ar fi venit niciun semnal, cu avertisment; o alarmă (#3000) sau un salt care depinde de ele este semnalat ca atare și nu încheie simularea; o alarmă care vine oricum o încheie. Un IF … GOTO a cărui cale fără semnal se termină numai într-o alarmă merge pe cealaltă cale, ca și cum semnalul ar fi venit, iar un GOTO a cărui țintă vine din semnal merge la cea a capătului programat, ambele cu avertisment. Cu G41 / G42 active: eroare (alarma PS0035, manualul comun 4.6)"
 
 msgid "Threading at the lead F, along Z, X or a cone; Q is the angle at which it starts, for threads with several starts"
 msgstr "Filetare cu pasul F, pe Z, pe X sau pe con; Q este unghiul de la care începe, pentru filete cu mai multe începuturi"
@@ -10431,8 +10470,8 @@ msgstr "ca G28 / G30"
 msgid "Feed until a signal comes"
 msgstr "Avans până vine un semnal"
 
-msgid "drawn to the programmed end, without cutting, and the straight way back out of it is no contact, with a message. #5061–#5063 are that end, as if no signal came, with a warning; an alarm (#3000) or a jump that depends on them is told as such, and does not end the simulation; an alarm that comes either way does. An IF … GOTO whose way without a signal ends only in an alarm goes the other way, as if the signal had come, and a GOTO whose target comes from the signal goes to that of the programmed end, both with a warning. With G41 / G42 on: an error (alarm PS0035, common 4.6)"
-msgstr "desenat până la capătul programat, fără așchiere, iar drumul drept înapoi nu este contact, cu mesaj. #5061–#5063 sunt acel capăt, ca și cum nu ar fi venit niciun semnal, cu avertisment; o alarmă (#3000) sau un salt care depinde de ele este semnalat ca atare și nu încheie simularea; o alarmă care vine oricum o încheie. Un IF … GOTO a cărui cale fără semnal se termină numai într-o alarmă merge pe cealaltă cale, ca și cum semnalul ar fi venit, iar un GOTO a cărui țintă vine din semnal merge la cea a capătului programat, ambele cu avertisment. Cu G41 / G42 active: eroare (alarma PS0035, manualul comun 4.6)"
+msgid "drawn to the programmed end, without cutting, and the straight way back out of it is no contact, with a message. The tip may touch what it comes to; the shank and the holder are checked against the stock, the fixture and the chuck: an error before the tip can have touched the stock, a warning after it. #5061–#5063 are that end, as if no signal came, with a warning; an alarm (#3000) or a jump that depends on them is told as such, and does not end the simulation; an alarm that comes either way does. An IF … GOTO whose way without a signal ends only in an alarm goes the other way, as if the signal had come, and a GOTO whose target comes from the signal goes to that of the programmed end, both with a warning. With G41 / G42 on: an error (alarm PS0035, common 4.6)"
+msgstr "desenat până la capătul programat, fără așchiere, iar drumul drept înapoi nu este contact, cu mesaj. Vârful are voie să atingă ce întâlnește; coada și portscula sunt verificate față de semifabricat, dispozitiv și universal: eroare înainte ca vârful să fi putut atinge semifabricatul, avertisment după. #5061–#5063 sunt acel capăt, ca și cum nu ar fi venit niciun semnal, cu avertisment; o alarmă (#3000) sau un salt care depinde de ele este semnalat ca atare și nu încheie simularea; o alarmă care vine oricum o încheie. Un IF … GOTO a cărui cale fără semnal se termină numai într-o alarmă merge pe cealaltă cale, ca și cum semnalul ar fi venit, iar un GOTO a cărui țintă vine din semnal merge la cea a capătului programat, ambele cu avertisment. Cu G41 / G42 active: eroare (alarma PS0035, manualul comun 4.6)"
 
 msgid "Threading at the lead F: straight, with the spindle at one speed"
 msgstr "Filetare cu pasul F: dreaptă, cu arborele la o singură turație"
@@ -10758,8 +10797,8 @@ msgstr "Întoarcere la zero-ul mașinii, prin punctul dat"
 msgid "Return from the reference point: through the point of the last G28 to the point given"
 msgstr "Întoarcere de la punctul de referință: prin punctul ultimului G28 la punctul dat"
 
-msgid "drawn to the programmed end, without cutting, and the straight way back out of it is no contact, with a message. #5061 and #5062 are that end, as if no signal came, with a warning; an alarm (#3000) or a jump that depends on them is told as such, and does not end the simulation; an alarm that comes either way does. An IF … GOTO whose way without a signal ends only in an alarm goes the other way, as if the signal had come, and a GOTO whose target comes from the signal goes to that of the programmed end, both with a warning. Without F in its block, or with G41 / G42 on, which Haas does not want: a warning"
-msgstr "desenat până la capătul programat, fără așchiere, iar drumul drept înapoi nu este contact, cu mesaj. #5061 și #5062 sunt acel capăt, ca și cum nu ar fi venit niciun semnal, cu avertisment; o alarmă (#3000) sau un salt care depinde de ele este semnalat ca atare și nu încheie simularea; o alarmă care vine oricum o încheie. Un IF … GOTO a cărui cale fără semnal se termină numai într-o alarmă merge pe cealaltă cale, ca și cum semnalul ar fi venit, iar un GOTO a cărui țintă vine din semnal merge la cea a capătului programat, ambele cu avertisment. Fără F în bloc sau cu G41 / G42 active, ceea ce Haas nu vrea: avertisment"
+msgid "drawn to the programmed end, without cutting, and the straight way back out of it is no contact, with a message. The tip may touch what it comes to; the shank and the holder are checked against the stock, the fixture and the chuck: an error before the tip can have touched the stock, a warning after it. #5061 and #5062 are that end, as if no signal came, with a warning; an alarm (#3000) or a jump that depends on them is told as such, and does not end the simulation; an alarm that comes either way does. An IF … GOTO whose way without a signal ends only in an alarm goes the other way, as if the signal had come, and a GOTO whose target comes from the signal goes to that of the programmed end, both with a warning. Without F in its block, or with G41 / G42 on, which Haas does not want: a warning"
+msgstr "desenat până la capătul programat, fără așchiere, iar drumul drept înapoi nu este contact, cu mesaj. Vârful are voie să atingă ce întâlnește; coada și portscula sunt verificate față de semifabricat, dispozitiv și universal: eroare înainte ca vârful să fi putut atinge semifabricatul, avertisment după. #5061 și #5062 sunt acel capăt, ca și cum nu ar fi venit niciun semnal, cu avertisment; o alarmă (#3000) sau un salt care depinde de ele este semnalat ca atare și nu încheie simularea; o alarmă care vine oricum o încheie. Un IF … GOTO a cărui cale fără semnal se termină numai într-o alarmă merge pe cealaltă cale, ca și cum semnalul ar fi venit, iar un GOTO a cărui țintă vine din semnal merge la cea a capătului programat, ambele cu avertisment. Fără F în bloc sau cu G41 / G42 active, ceea ce Haas nu vrea: avertisment"
 
 msgid "Threading at the lead F; Q is the angle at which it starts, for threads with several starts"
 msgstr "Filetare cu pasul F; Q este unghiul de la care începe, pentru filete cu mai multe începuturi"
@@ -11094,8 +11133,8 @@ msgstr "Întoarcere la zero mașină"
 msgid "Z as a move home, A back to its zero, X / Y left out"
 msgstr "Z ca mers acasă, A înapoi la zero, X / Y se ignoră"
 
-msgid "drawn to the programmed end, without cutting, and the straight way back out of it is no contact, with a message. #5061–#5063 are that end, as if no signal came, with a warning; an alarm (#3000) or a jump that depends on them is told as such, and does not end the simulation; an alarm that comes either way does. An IF … GOTO whose way without a signal ends only in an alarm goes the other way, as if the signal had come, and a GOTO whose target comes from the signal goes to that of the programmed end, both with a warning. Without F in its block, or with G41 / G42 on, which Haas does not want: a warning (NGC 2025 p. 338)"
-msgstr "desenat până la capătul programat, fără așchiere, iar drumul drept înapoi nu este contact, cu mesaj. #5061–#5063 sunt acel capăt, ca și cum nu ar fi venit niciun semnal, cu avertisment; o alarmă (#3000) sau un salt care depinde de ele este semnalat ca atare și nu încheie simularea; o alarmă care vine oricum o încheie. Un IF … GOTO a cărui cale fără semnal se termină numai într-o alarmă merge pe cealaltă cale, ca și cum semnalul ar fi venit, iar un GOTO a cărui țintă vine din semnal merge la cea a capătului programat, ambele cu avertisment. Fără F în bloc sau cu G41 / G42 active, ceea ce Haas nu vrea: avertisment (NGC 2025 p. 338)"
+msgid "drawn to the programmed end, without cutting, and the straight way back out of it is no contact, with a message. The tip may touch what it comes to; the shank and the holder are checked against the stock, the fixture and the chuck: an error before the tip can have touched the stock, a warning after it. #5061–#5063 are that end, as if no signal came, with a warning; an alarm (#3000) or a jump that depends on them is told as such, and does not end the simulation; an alarm that comes either way does. An IF … GOTO whose way without a signal ends only in an alarm goes the other way, as if the signal had come, and a GOTO whose target comes from the signal goes to that of the programmed end, both with a warning. Without F in its block, or with G41 / G42 on, which Haas does not want: a warning (NGC 2025 p. 338)"
+msgstr "desenat până la capătul programat, fără așchiere, iar drumul drept înapoi nu este contact, cu mesaj. Vârful are voie să atingă ce întâlnește; coada și portscula sunt verificate față de semifabricat, dispozitiv și universal: eroare înainte ca vârful să fi putut atinge semifabricatul, avertisment după. #5061–#5063 sunt acel capăt, ca și cum nu ar fi venit niciun semnal, cu avertisment; o alarmă (#3000) sau un salt care depinde de ele este semnalat ca atare și nu încheie simularea; o alarmă care vine oricum o încheie. Un IF … GOTO a cărui cale fără semnal se termină numai într-o alarmă merge pe cealaltă cale, ca și cum semnalul ar fi venit, iar un GOTO a cărui țintă vine din semnal merge la cea a capătului programat, ambele cu avertisment. Fără F în bloc sau cu G41 / G42 active, ceea ce Haas nu vrea: avertisment (NGC 2025 p. 338)"
 
 msgid "Tool or part measured with a probe"
 msgstr "Scula sau piesa măsurată cu palpator"
@@ -11829,8 +11868,11 @@ msgstr "ignorat, cu o atenționare"
 msgid "X as a radius, as at the start (*G*)"
 msgstr "X ca rază, ca la pornire (*G*)"
 
-msgid "Offsets of a coordinate system P1–P9 (P0: the one in force) and its rotation R; L20 so that the tool is at the coordinates given, the axes that are not given stay as they read, also in a turned system; L20 with R is an error (interpreter of 2.9.4); G91 does not change them (*G*)"
-msgstr "Decalările unui sistem de coordonate P1–P9 (P0: cel în vigoare) și rotația lui R; L20 astfel ca scula să fie la coordonatele date, iar axele care lipsesc rămân la coordonatele pe care le arată, și într-un sistem rotit; L20 cu R este eroare (interpretorul din 2.9.4); G91 nu le schimbă (*G*)"
+msgid "Offsets of a coordinate system P1–P9 (P0: the one in force) and its rotation R; L20 so that the tool is at the coordinates given, the axes that are not given stay as they read, also in a turned system; L20 with R is an error (interpreter of 2.9.4); G91 does not change them (*G*). L and P are whole numbers: 2.9.4 cuts P1.5 off to P1 without a word; I or J, and the system in force with compensation on, are errors"
+msgstr "Decalările unui sistem de coordonate P1–P9 (P0: cel în vigoare) și rotația lui R; L20 astfel ca scula să fie la coordonatele date, iar axele care lipsesc rămân la coordonatele pe care le arată, și într-un sistem rotit; L20 cu R este eroare (interpretorul din 2.9.4); G91 nu le schimbă (*G*). L și P sunt numere întregi: 2.9.4 taie P1.5 la P1 fără niciun cuvânt; I sau J, și sistemul în vigoare cu compensarea activă, sunt erori"
+
+msgid "simulated; an error for a P or L that is not whole, and the block is left out"
+msgstr "simulat; eroare pentru P sau L care nu este întreg, iar blocul este lăsat deoparte"
 
 msgid "Planes XY, ZX, YZ (*G*)"
 msgstr "Planele XY, ZX, YZ (*G*)"
@@ -11844,17 +11886,17 @@ msgstr "Planele axelor U, V, W (*G*)"
 msgid "Inch, millimetre (*G*)"
 msgstr "Inch, milimetri (*G*)"
 
-msgid "simulated; a program without them is read in millimetres"
-msgstr "simulat; un program fără ele se citește în milimetri"
+msgid "simulated; a program without them is read in millimetres. Those on a line that the program does not come to do not count"
+msgstr "simulat; un program fără ele se citește în milimetri. Cele de pe o linie la care programul nu ajunge nu contează"
 
 msgid "Through the block's point to the position kept with G28.1 / G30.1; all axes without a point (*G*)"
 msgstr "Prin punctul din bloc la poziția păstrată cu G28.1 / G30.1; toate axele, dacă nu este dat un punct (*G*)"
 
-msgid "simulated when the program keeps the position; otherwise Z as a move home, X / Y left out. With cutter compensation on: an error"
-msgstr "simulat când programul păstrează poziția; altfel Z ca mers acasă, X / Y se ignoră. Cu compensarea razei activă: eroare"
+msgid "simulated when the program keeps the position, also by #5161–#5163 / #5181–#5183; otherwise Z as a move home, X / Y left out. With cutter compensation on: an error"
+msgstr "simulat când programul păstrează poziția, și prin #5161–#5163 / #5181–#5183; altfel Z ca mers acasă, X / Y se ignoră. Cu compensarea razei activă: eroare"
 
-msgid "Keep the position (*G*)"
-msgstr "Păstrează poziția (*G*)"
+msgid "Keep the position, on the machine, in #5161–#5163 / #5181–#5183 (*G*)"
+msgstr "Păstrează poziția, pe mașină, în #5161–#5163 / #5181–#5183 (*G*)"
 
 msgid "Move with K per turn of the spindle, for threads (*G*)"
 msgstr "Mișcare cu K pe o rotație a arborelui, pentru filete (*G*)"
@@ -11871,8 +11913,8 @@ msgstr "simulat; drumul de care are nevoie arborele ca să se oprească nu este 
 msgid "Probing: moves until the probe touches or lets go; the point is in #5061–#5069, and #5070 is 1 when it worked, 0 when not. G38.2 and G38.4 stop the program when it did not, G38.3 and G38.5 go on (*G*)"
 msgstr "Palpare: se mișcă până când palpatorul atinge sau se desprinde; punctul este în #5061–#5069, iar #5070 este 1 când a reușit, 0 când nu. G38.2 și G38.4 opresc programul când nu a reușit, G38.3 și G38.5 merg mai departe (*G*)"
 
-msgid "where it touches is not known: the move is drawn to its programmed end without cutting, and the straight way back out of it is no contact. #5070 is 1; after G38.3 and G38.5 a warning says so when it is read. With cutter compensation on: an error"
-msgstr "nu se știe unde atinge: mișcarea este desenată până la capătul programat, fără așchiere, iar drumul drept înapoi nu este contact. #5070 este 1; după G38.3 și G38.5 un avertisment spune asta când este citit. Cu compensarea razei activă: eroare"
+msgid "where it touches is not known: the move is drawn to its programmed end without cutting, and the straight way back out of it is no contact. The tip may touch what it comes to; the shank and the holder are checked against the stock, the fixture and the chuck: an error before the tip can have touched the stock, a warning after it. #5070 is 1; after G38.3 and G38.5 a warning says so when it is read. With cutter compensation or feed per turn (G95) on: an error"
+msgstr "nu se știe unde atinge: mișcarea este desenată până la capătul programat, fără așchiere, iar drumul drept înapoi nu este contact. Vârful are voie să atingă ce întâlnește; coada și portscula sunt verificate față de semifabricat, dispozitiv și universal: eroare înainte ca vârful să fi putut atinge semifabricatul, avertisment după. #5070 este 1; după G38.3 și G38.5 un avertisment spune asta când este citit. Cu compensarea razei sau cu avansul pe rotație (G95) activ: eroare"
 
 msgid "Cutter compensation off; the next move in the plane is a straight one, not shorter than the cutter diameter (*G*)"
 msgstr "Compensarea razei oprită; următoarea mișcare în plan este dreaptă, nu mai scurtă decât diametrul sculei (*G*)"
@@ -11958,8 +12000,8 @@ msgstr "Scula primește coordonatele date; o axă care lipsește își păstreaz
 msgid "The G92 offset off and forgotten, off, and on again (*G*)"
 msgstr "Decalarea G92 oprită și uitată, oprită, și pornită din nou (*G*)"
 
-msgid "Feed as inverse time, per minute, per turn; with G93 every line with G1, G2 or G3 needs its own F (*G*)"
-msgstr "Avans ca timp invers, pe minut, pe rotație; cu G93 fiecare linie cu G1, G2 sau G3 are nevoie de F-ul ei (*G*)"
+msgid "Feed as inverse time, per minute, per turn; with G93 every line with G1, G2 or G3 needs its own F (*G*). G94 and G95 forget the F of before, also when they were on already (interpreter of 2.9.4); M72 brings it back"
+msgstr "Avans ca timp invers, pe minut, pe rotație; cu G93 fiecare linie cu G1, G2 sau G3 are nevoie de F-ul ei (*G*). G94 și G95 uită F-ul dinainte, și când erau deja active (interpretorul din 2.9.4); M72 îl aduce înapoi"
 
 msgid "simulated; without the F an error, and the one of before is used"
 msgstr "simulat; fără F este eroare și se folosește cel dinainte"
