@@ -12,7 +12,7 @@ internal static class SolidCheck
         switch (edge.Curve)
         {
             case SolidCircle c:
-                return Export.StepWriter.Round(edge, c);
+                return Export.StepWriter.Places(edge, c);
             case SolidSpline s:
                 return Enumerable.Range(0, s.Points.Count - 1).SelectMany(k => new[] { s.Points[k], s.Middle(k) }).Append(s.Points[^1]);
             default:

@@ -88,6 +88,19 @@ internal static class SolidMeet
         return isRound || isAbove ? (b.Centre, a.Axis) : null;
     }
 
+    /// <summary>
+    /// The circle in which the round at the foot of a wall touches the floor. Places found on it can be far beside it, as the two are still one there; <c>Near</c> is
+    /// how far that is when they part by a height.
+    /// </summary>
+    public static (Vec3 Centre, Vec3 Axis, double Radius, double Near)? Touching(FaceModel floor, FaceModel round, double height)
+    {
+        if (floor.Shape != FaceShape.Plane || round.Shape != FaceShape.Torus || Math.Abs(Vec3.Dot(floor.Axis, round.Axis)) < 1 - 1e-6)
+            return null;
+        double above = floor.Distance(round.Centre);
+        return Math.Abs(Math.Abs(above) - round.Round) > height ? null
+            : (round.Centre - floor.Axis * above, round.Axis, round.Radius, Math.Sqrt(2 * round.Round * height));
+    }
+
     /// <summary>How far from the real line that of the drawn triangles can be: the flatter two surfaces run into each other, the farther.</summary>
     public static double Reach(FaceModel a, FaceModel b, double cell) => Math.Max(8 * cell, 1.5 * Math.Sqrt(2 * Math.Max(Bend(a), Bend(b)) * cell));
 
