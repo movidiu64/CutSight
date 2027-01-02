@@ -10,10 +10,12 @@ namespace CutSight.Core.Tests;
 /// <summary>Where the faces of a solid run out through a side, pass over into each other or come back to where they began: each is one face, with its real edges.</summary>
 public class StockExportEdgeTests
 {
-    private static StockProbe Part(string tool, params string[] moves)
+    private static StockProbe Part(string tool, params string[] moves) => Part(800, tool, moves);
+
+    private static StockProbe Part(int cells, string tool, params string[] moves)
     {
         var path = Interpreter.Run($"(CUTSIGHT STOCK X0 Y0 Z-15 X80 Y40 Z0)\n(CUTSIGHT T1 {tool} FL60)\nG21 G90 G17 G40\nT1 M6\nS3000 M3\n{string.Join('\n', moves)}\nG0 Z50\nM30");
-        return StockProbe.ForAll(path, MaterialSimulation.RunAll(path, path.Settings!.Stock!, 800).Result);
+        return StockProbe.ForAll(path, MaterialSimulation.RunAll(path, path.Settings!.Stock!, cells).Result);
     }
 
     private static SolidShape Solid(StockProbe part)
@@ -84,5 +86,20 @@ public class StockExportEdgeTests
         var ends = Solid(part).Faces.Where(f => f.Model.Shape == FaceShape.Plane && Math.Abs(f.Model.Axis.X) > 0.999 && Math.Abs(f.Model.Centre.X) is < 0.01 or > 59.99).ToList();
         Assert.Equal(2, ends.Count);
         Assert.All(ends, f => Assert.IsType<SolidCircle>(Assert.Single(Assert.Single(f.Loops)).Edge.Curve));
+    }
+
+    /// <summary>The faces are those of the part, not of the grid: where a face was given up at some size before it was known, patches of it stayed small flat ones.</summary>
+    [Theory]
+    [InlineData(300)]
+    [InlineData(480)]
+    [InlineData(800)]
+    [InlineData(1200)]
+    [InlineData(1700)]
+    public void The_faces_do_not_hang_on_how_fine_the_grid_is(int cells)
+    {
+        var hole = Solid(Part(cells, "D8 BALL", "G0 X43 Y20 Z5", "G1 Z-9 F400", "G3 X43 Y20 I-3 J0"));
+        Assert.Equal((0, 8), (hole.Facets, hole.Faces.Count()));
+        var slot = Solid(Part(cells, "D10 R2", "G0 X40 Y-10 Z5", "G1 Z-6 F400", "Y25"));
+        Assert.Equal((0, 13), (slot.Facets, slot.Faces.Count()));
     }
 }

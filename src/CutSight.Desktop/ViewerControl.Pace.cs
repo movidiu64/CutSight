@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using Avalonia.Threading;
 using CutSight.Core.Machining;
 
 namespace CutSight.Desktop;
@@ -76,9 +77,33 @@ public partial class ViewerControl
             if (StockRunInUse is { } run)
                 _material.UseStatesOf(run);
         }
-        _material.AdvanceTo(position.MoveIndex, position.Fraction, position.Swing);
+        // Until the run of the whole program is finished there are no states to go on from, and a heavy program can take a minute to get there.
+        bool there = _material.AdvanceTo(position.MoveIndex, position.Fraction, position.Swing, _stockBehind || _playing ? NextCut : LongestCut);
+        if (!there && !_playing)
+            Dispatcher.UIThread.Post(CatchUp, DispatcherPriority.Background);
+        if (_stockBehind != !there)
+        {
+            _stockBehind = !there;
+            UpdateStockFileItem();
+        }
         _movesCut += Math.Max(0, position.MoveIndex - _cutTo);
         _cutTo = position.MoveIndex;
+    }
+
+    /// <summary>The longest that the window stands still for the stock at a place that was jumped to; then it is cut on between the clicks.</summary>
+    internal TimeSpan LongestCut { get; set; } = TimeSpan.FromSeconds(1);
+
+    private static readonly TimeSpan NextCut = TimeSpan.FromSeconds(0.25);
+
+    /// <summary>The stock shown has not got to the tool yet.</summary>
+    private bool _stockBehind;
+
+    internal bool StockIsBehind => _stockBehind;
+
+    private void CatchUp()
+    {
+        if (_stockBehind && !_playing)
+            UpdateStockView();
     }
 
     private const double FirstPiece = 0.1; // seconds of the program
@@ -89,6 +114,8 @@ public partial class ViewerControl
     /// </summary>
     private double AsFarAsCut(double from, double to)
     {
+        if (_stockBehind)
+            return from; // the tool waits for the stock
         double piece = FirstPiece;
         if (to - from <= piece || StockCheck.IsChecked != true || _stock is not { } stock || _timeline.MoveCount == 0 || StockCanWait())
             return to;

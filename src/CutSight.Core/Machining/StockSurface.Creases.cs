@@ -54,6 +54,11 @@ public sealed partial class StockSurface
     private bool FindEdge(int column, int face, int axis, out float at, out float z)
     {
         var next = Beside(column, face, axis);
+        if (IsOnBottom(column, face) && IsOnBottom(next.Column, next.Face))
+        {
+            (at, z) = (0, 0);
+            return false; // level, whatever is cut from below beside them
+        }
         var before = Beside(column, face, axis + 2);
         var after = Beside(next.Column, next.Face, axis);
         // The columns at an upright wall are on its contour, with its edges.
@@ -65,6 +70,9 @@ public sealed partial class StockSurface
         return StockCrease.Between(Height(Beside(before.Column, before.Face, axis + 2)), Height(before), Z(column, face), Height(next),
             Height(after), Height(Beside(after.Column, after.Face, axis)), (float)_map.Cell, out at, out z);
     }
+
+    /// <summary>A lower face on the bottom of the block, which is drawn on its own.</summary>
+    private bool IsOnBottom(int column, int face) => (face & 1) == 0 && Z(column, face) == (float)_map.Bottom;
 
     private bool IsAtWall(int column) => Place(column) is { IsWall: true, IsFixed: false };
 

@@ -98,6 +98,7 @@ internal sealed partial class SolidFaces
         bool isFree = false;
         var seeds = new Stack<int>(Enumerable.Reverse(FromTheMiddle(piece)));
         var divided = new HashSet<int>();
+        var givenUp = new HashSet<int>(); // round places that did not show their face: one that is found from another place may have them after all
         int sorted = 0;
         while (seeds.TryPop(out int seed))
         {
@@ -153,7 +154,7 @@ internal sealed partial class SolidFaces
                 {
                     int n = _numbers[t];
                     area += _areas[n];
-                    if (Of[n] == None || Of[n] == number)
+                    if (Of[n] == None || Of[n] == number || (Of[n] == Free && givenUp.Contains(n)))
                         own += _areas[n];
                 }
             }
@@ -171,15 +172,19 @@ internal sealed partial class SolidFaces
             {
                 _wasted += isBeside ? 0 : 1;
                 foreach (int t in Around(seed, 3 << Math.Min(failed++, 5))) // farther each time: where one place is freely curved, those round it are too
+                {
                     Take(t, Free);
+                    givenUp.Add(t);
+                }
                 continue;
             }
             if (number == Models.Count)
                 Models.Add(region);
             foreach (var t in region.Triangles)
             {
-                if (_numbers[t] is var n && Of[n] == None)
-                    Take(n, number);
+                int n = _numbers[t];
+                if (Of[n] == None) Take(n, number);
+                else if (Of[n] == Free && givenUp.Contains(n)) Of[n] = number; // its area is counted already
             }
             // One row after the other is exact, but hundreds of them would take minutes, and nobody wants them as faces.
             if (isNarrow && own < 0.03 * all)
@@ -454,7 +459,8 @@ internal sealed partial class SolidFaces
                 if (piece.Exists(t => _isStep[t] && Of[t] == _stepOf[t]))
                     continue; // known exactly, though it is drawn as a slope
                 // Where a face runs out in a point, it is drawn in some triangles that no longer hang together.
-                bool isRest = Of[piece[0]] >= 0 && piece.Sum(t => _areas[t]) is var area && area < 4 * Least && 10 * area < largest[Of[piece[0]]];
+                // And what is nowhere large enough to be told is no face, but a few triangles of the round or the slope beside it.
+                bool isRest = Of[piece[0]] >= 0 && piece.Sum(t => _areas[t]) is var area && area < 4 * Least && (10 * area < largest[Of[piece[0]]] || largest[Of[piece[0]]] < Least / 2);
                 if (isRest || IsIsland(piece))
                 {
                     small++;

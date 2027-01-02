@@ -249,11 +249,22 @@ public sealed partial class Interpreter
             AddLinear(MoveKind.Rapid, s.Position, line, s);
     }
 
+    private static void TellManyTurns(double turns, int line, State s)
+    {
+        if (turns > RotaryPath.MostTurns)
+            s.Error(line, $"A rotary axis turns {turns:0} times in one move: look at its number. The move is only drawn roughly.");
+    }
+
     /// <summary>The same for a mill with five axes.</summary>
     private static IReadOnlyList<Move> PlaceAxes(IReadOnlyList<Move> path, State s)
     {
         if (!s.Moves.Exists(m => m.Step is not null))
             return path;
+        foreach (var move in s.Moves)
+        {
+            if (move.Step is { } step)
+                TellManyTurns(Math.Max(Math.Abs(step.To.Turn - step.From.Turn), Math.Abs(step.To.Tilt - step.From.Tilt)) / 360, move.Line, s);
+        }
         var placed = AxesPath.Place(path);
         for (int i = 0; i < s.Moves.Count; i++)
             s.Moves[i] = AxesPath.PlaceWhole(s.Moves[i]);
@@ -265,6 +276,8 @@ public sealed partial class Interpreter
     {
         if (!s.Moves.Exists(m => m.Turn is not null))
             return path;
+        foreach (var move in s.Moves)
+            TellManyTurns(RotaryPath.TurnsOf(move), move.Line, s);
         var placed = RotaryPath.Place(path);
         for (int i = 0; i < s.Moves.Count; i++)
             s.Moves[i] = RotaryPath.PlaceWhole(s.Moves[i]);

@@ -73,7 +73,7 @@ internal static class SolidMeet
     /// The plane in which a round that goes straight on passes over into one that turns, or a cylinder into the ball or the round at its end. At the foot
     /// of such a round the two part so slowly that the place can't be told from how far apart they are.
     /// </summary>
-    private static (Vec3 At, Vec3 Normal)? Seam(FaceModel a, FaceModel b)
+    public static (Vec3 At, Vec3 Normal)? Seam(FaceModel a, FaceModel b)
     {
         const double same = 0.01;
         if (a.Shape != FaceShape.Cylinder || b.Shape is not (FaceShape.Torus or FaceShape.Sphere))

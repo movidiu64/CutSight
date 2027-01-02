@@ -748,8 +748,8 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
     /// <summary>Only for a moment: stock that takes longer than this is not shown beside a path that is no longer its own.</summary>
     private DispatcherTimer? _oldStockEnds;
 
-    /// <summary>The stock in the view to click on and to measure: none while that is still the one before an edit.</summary>
-    private Heightmap? ReadyStock => _oldStockStays ? null : _renderer.StockMap;
+    /// <summary>The stock in the view to click on and to measure: none while that is still the one before an edit, or not cut up to the tool yet.</summary>
+    private Heightmap? ReadyStock => _oldStockStays || _stockBehind ? null : _renderer.StockMap;
 
     private TurnedStock? ReadyTurned => _oldStockStays ? null : _renderer.Turned;
 
@@ -790,7 +790,7 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
         _stockCancel?.Cancel();
         _stockCancel = null;
         _previousMaterial = _material ?? _previousMaterial; // its saved states still hold before the first change
-        _material = null;
+        (_material, _stockBehind) = (null, false);
         LeaveStockOfOthers();
         _finalStock = null;
         (_turnedRun, _turnedSimulation) = (null, null);
@@ -951,8 +951,13 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
         {
             shown = _finalStock;
         }
+        if (_stockBehind && !ReferenceEquals(shown, _material?.Current))
+        {
+            _stockBehind = false;
+            UpdateStockFileItem();
+        }
         ApplyPiecesOut(shown, finished: ReferenceEquals(shown, _finalStock));
-        UpdateComparison(shown);
+        UpdateComparison(_stockBehind ? null : shown);
         _renderer.SetStock(shown);
         View.Draw();
     }
@@ -1629,7 +1634,7 @@ public partial class ViewerControl : UserControl, IAsyncDisposable
         FollowInEditor(force: true);
         TidyMemory();
         // What was left behind while playing: pieces taken out, the stock and the readout.
-        if (_piecesOut.Count > 0 || _stockWaited)
+        if (_piecesOut.Count > 0 || _stockWaited || _stockBehind)
             UpdateStockView();
         _stockWaited = false;
         if (_simActive && _timeline.MoveCount > 0)

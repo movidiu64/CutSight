@@ -1319,6 +1319,9 @@ msgstr "{0}, prin zeroul lui G54; unghiurile pozitive ca în ISO 841. Cu control
 msgid "The machine of the CUTSIGHT AXES comment has no {0} axis: this {1} is left out."
 msgstr "Mașina din comentariul CUTSIGHT AXES nu are axa {0}: acest {1} este lăsat deoparte."
 
+msgid "{0} is not taken for an axis of this program: it is left out. If the machine has it, write its axes in a comment, such as (CUTSIGHT AXES A TABLE Y0 Z-50 C TABLE X0 Y0)."
+msgstr "{0} nu este luat drept axă a acestui program: este lăsat deoparte. Dacă mașina o are, scrie axele ei într-un comentariu, de exemplu (CUTSIGHT AXES A TABLE Y0 Z-50 C TABLE X0 Y0)."
+
 msgid "{0} together with {1} is not simulated: a mill with five axes has one of A and B, and C. This {2} is left out."
 msgstr "{0} împreună cu {1} nu se simulează: o freză în 5 axe are una dintre A și B, și C. Acest {2} este lăsat deoparte."
 
@@ -5344,6 +5347,9 @@ msgstr "G107: această așchiere este la Z{0:0.###}, mult în interiorul cilindr
 
 msgid "A goes to a place of the machine while G107 is on: the mapping ends here."
 msgstr "A merge la un loc al mașinii cu G107 activ: înfășurarea se termină aici."
+
+msgid "A rotary axis turns {0:0} times in one move: look at its number. The move is only drawn roughly."
+msgstr "O axă rotativă se rotește de {0:0} ori într-o singură mișcare: verifică numărul. Mișcarea este desenată doar aproximativ."
 
 # ---- RotaryMeasure.cs
 

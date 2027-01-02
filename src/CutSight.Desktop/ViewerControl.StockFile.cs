@@ -33,7 +33,7 @@ public partial class ViewerControl
 
     private void UpdateStockFileItem()
     {
-        StockFileItem.IsEnabled = _stockFileCancel is null && _parseCancel is null && _stock is not null && _toolpath.Moves.Count > 0;
+        StockFileItem.IsEnabled = _stockFileCancel is null && !_stockBehind && _parseCancel is null && _stock is not null && _toolpath.Moves.Count > 0;
         if (!StockFileItem.IsEnabled)
             StockFilePopup.IsOpen = false;
     }

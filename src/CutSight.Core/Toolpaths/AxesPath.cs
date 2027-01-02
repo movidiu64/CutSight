@@ -149,10 +149,10 @@ internal static class AxesPath
         {
             var (a, b) = (points[i - 1], points[i]);
             double p0 = (i - 1.0) / (points.Count - 1), p1 = (double)i / (points.Count - 1);
-            double pieces = Math.Max(1, lean * (p1 - p0) / (move.IsRapid ? RapidLean : Lean));
-            if (!held)
-                pieces = Math.Max(pieces, degrees * (p1 - p0) / Bend(Math.Max(Out(a), Out(b))));
-            int count = (int)Math.Clamp(Math.Ceiling(pieces - 1e-9), 1, 5000);
+            double pieces = Math.Clamp(lean * (p1 - p0) / (move.IsRapid ? RapidLean : Lean), 1, 5000);
+            if (!held) // a curve is followed however many turns it has
+                pieces = Math.Max(pieces, Math.Min(degrees, 360 * RotaryPath.MostTurns) * (p1 - p0) / Bend(Math.Max(Out(a), Out(b))));
+            int count = Math.Max(1, (int)Math.Ceiling(pieces - 1e-9));
             for (int k = 1; k <= count; k++)
                 stops.Add((Vec3.Lerp(a, b, (double)k / count), p0 + (p1 - p0) * k / count));
         }

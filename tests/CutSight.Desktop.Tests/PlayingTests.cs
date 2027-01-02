@@ -143,4 +143,21 @@ public sealed class PlayingTests : IDisposable
         }
         window.Close();
     }
+
+    /// <summary>A heavy program takes long to get to a place that is jumped to: the window goes on in between, and the stock comes after.</summary>
+    [AvaloniaFact]
+    public async Task A_jump_far_ahead_does_not_hold_the_window()
+    {
+        var (window, view, _) = await Open(Write("rows.nc", Rows(200)), new() { Temporary = true, Language = "en", ShowStock = false });
+        view.LongestCut = TimeSpan.Zero;
+        view.TimeSlider.Value = view.TimeSlider.Maximum * 0.8;
+        view.StockCheck.IsChecked = true;
+        view.StockCheck.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        Assert.True(view.StockIsBehind);
+        Assert.False(view.StockFileItem.IsEnabled);
+        await Until(() => !view.StockIsBehind);
+        Assert.True(view.StockFileItem.IsEnabled);
+        Assert.NotNull(view.DrawnStock);
+        window.Close();
+    }
 }

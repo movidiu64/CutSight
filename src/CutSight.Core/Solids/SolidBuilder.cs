@@ -352,7 +352,8 @@ internal sealed class SolidBuilder
 
     private (Vec3 At, double By, Vec3 Across)? TouchAt(StockRegion a, StockRegion b, Vec3 at, Vec3 way)
     {
-        var across = Vec3.Cross(a.Out(at), way).Unit();
+        // In a fine grid the line drawn between two that part slowly goes to and fro, and its direction says nothing.
+        var across = ((SolidMeet.Seam(a.Model, b.Model) ?? SolidMeet.Seam(b.Model, a.Model)) is { } seam ? seam.Normal : Vec3.Cross(a.Out(at), way)).Unit();
         if (SolidMeet.Touch(a.Model, b.Model, at, across, _cell) is not { } touch || Math.Abs(touch.By) > SolidMeet.Reach(a.Model, b.Model, _cell)
             || Math.Abs(touch.Gap) > Loose(a, b) || Vec3.Dot(a.Out(touch.At), b.Out(touch.At)) < 0.9995)
             return null;
@@ -385,6 +386,12 @@ internal sealed class SolidBuilder
                 Row(model.Model.Normal(p), -model.Model.Distance(p), 1);
             foreach (var (a, b, way) in smooth)
             {
+                // The end of a drawn line between two that part so slowly may lead anywhere: a seam that is known says it better.
+                if ((SolidMeet.Seam(a.Model, b.Model) ?? SolidMeet.Seam(b.Model, a.Model)) is { } seam)
+                {
+                    Row(seam.Normal, Math.Clamp(Vec3.Dot(seam.At - p, seam.Normal), -far, far), 0.1);
+                    continue;
+                }
                 var across = Vec3.Cross(a.Out(p), way).Unit();
                 if (SolidMeet.Touch(a.Model, b.Model, p, across, _cell) is { } touch)
                     Row(across, Math.Clamp(touch.By, -far, far), 0.1);

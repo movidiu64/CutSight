@@ -328,7 +328,8 @@ public sealed partial class Interpreter
                 return false;
             s.WarnOnce($"axis{letter}", line, axes.Given
                 ? $"The machine of the CUTSIGHT AXES comment has no {letter} axis: this {letter} is left out."
-                : (LocalText)$"{letter} together with {axes.Axes.Tilt!.Letter} is not simulated: a mill with five axes has one of A and B, and C. This {letter} is left out.", DiagnosticSeverity.Error);
+                : axes.Axes.Tilt is null ? $"{letter} is not taken for an axis of this program: it is left out. If the machine has it, write its axes in a comment, such as (CUTSIGHT AXES A TABLE Y0 Z-50 C TABLE X0 Y0)."
+                : (LocalText)$"{letter} together with {axes.Axes.Tilt.Letter} is not simulated: a mill with five axes has one of A and B, and C. This {letter} is left out.", DiagnosticSeverity.Error);
             return false;
         }
         double angle = Angle(word);
