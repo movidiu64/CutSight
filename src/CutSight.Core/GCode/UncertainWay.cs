@@ -27,31 +27,52 @@ public sealed partial class Interpreter
         return s.Meetings[pc] = meeting.At is null ? FindMeeting(blocks, pc, mainEnd, externalStarts, alarmEnds: false) : meeting;
     }
 
-    /// <summary>The nearest block that every way from <paramref name="pc"/> to an end goes through (its immediate post-dominator).</summary>
-    private static Meeting FindMeeting(List<Block> blocks, int pc, int mainEnd, IEnumerable<int> externalStarts, bool alarmEnds)
+    /// <summary>
+    /// The blocks of the program that a block is in and where each leads, counted from its first one. After them come the end of the
+    /// whole run, the return, and the one end that both lead to.
+    /// </summary>
+    private sealed class WayMap(List<Block> blocks, int from, int to, bool alarmEnds)
     {
-        var (from, to) = ProgramOf(blocks, pc, mainEnd, externalStarts);
-        // The nodes: the blocks of this program, then the end of the whole run, the return, and the one end that both lead to.
-        int count = to - from, stop = count, back = count + 1, end = count + 2;
-        var sequence = new Dictionary<int, List<int>>(); // N number → its blocks, in order
-        for (int k = from; k < to; k++)
+        private Dictionary<int, List<int>>? _sequence; // N number → its blocks, in order
+
+        public int From => from;
+        public int Count => to - from;
+        public int Stop => Count;
+        public int Back => Count + 1;
+        public int End => Count + 2;
+
+        private Dictionary<int, List<int>> Sequence()
         {
-            var n = blocks[k].Words.FirstOrDefault(w => w.Letter == 'N');
-            if (n.Letter != 'N')
-                continue;
-            int number = (int)Math.Round(n.Value);
-            if (!sequence.TryGetValue(number, out var at))
-                sequence[number] = at = [];
-            at.Add(k);
+            var sequence = new Dictionary<int, List<int>>();
+            for (int k = from; k < to; k++)
+            {
+                var n = blocks[k].Words.FirstOrDefault(w => w.Letter == 'N');
+                if (n.Letter != 'N')
+                    continue;
+                int number = (int)Math.Round(n.Value);
+                if (!sequence.TryGetValue(number, out var at))
+                    sequence[number] = at = [];
+                at.Add(k);
+            }
+            return sequence;
         }
-        int? Jumps(Expr target, int k) => target is NumberExpr { Value: var n } && sequence.TryGetValue((int)Math.Round(n), out var at)
+
+        private int? Jumps(Expr target, int k) => target is NumberExpr { Value: var n } && (_sequence ??= Sequence()).TryGetValue((int)Math.Round(n), out var at)
             ? (at.Exists(x => x > k) ? at.Find(x => x > k) : at[0]) - from : null;
-        int Next(int k) => k + 1 < to ? k + 1 - from : back;
-        int[] After(int node)
+
+        private int Next(int k) => k + 1 < to ? k + 1 - from : Back;
+
+        public bool IsAlarm(int node) => node < Count && blocks[node + from] is { Unsupported: false, Statement: AssignStatement { Target.Constant: 3000 } };
+
+        /// <summary>The ways of an IF … GOTO: to its target, and on to the next block.</summary>
+        public (int? Jump, int On) WaysOf(IfGotoStatement g, int k) => (Jumps(g.Target, k), Next(k));
+
+        /// <summary>Where the program can go from a block.</summary>
+        public int[] After(int node)
         {
-            if (node == stop || node == back)
-                return [end];
-            if (node == end)
+            if (node == Stop || node == Back)
+                return [End];
+            if (node == End)
                 return [];
             int k = node + from;
             var block = blocks[k];
@@ -60,17 +81,62 @@ public sealed partial class Interpreter
             int[] ways = block.Statement switch
             {
                 AssignStatement { Target.Constant: 3000 } when alarmEnds => [],
-                GotoStatement g => [Jumps(g.Target, k) ?? end],
-                IfGotoStatement g => [Jumps(g.Target, k) ?? end, Next(k)],
+                GotoStatement g => [Jumps(g.Target, k) ?? End],
+                IfGotoStatement g => [Jumps(g.Target, k) ?? End, Next(k)],
                 WhileStatement w => blocks.FindIndex(k, to - k, b => b.Statement is EndStatement e && e.Id == w.Id) is var close and >= 0
-                    ? w.Condition is null ? [Next(k)] : [Next(k), Next(close)] : [end],
-                EndStatement e => blocks.FindLastIndex(k, k - from + 1, b => b.Statement is WhileStatement w && w.Id == e.Id) is var open and >= 0 ? [open - from] : [end],
-                null when HasM(block, 2) || HasM(block, 30) => [stop],
-                null when HasM(block, 99) => [block.Words.Exists(w => w.Letter == 'P') ? end : back],
+                    ? w.Condition is null ? [Next(k)] : [Next(k), Next(close)] : [End],
+                EndStatement e => blocks.FindLastIndex(k, k - from + 1, b => b.Statement is WhileStatement w && w.Id == e.Id) is var open and >= 0 ? [open - from] : [End],
+                null when HasM(block, 2) || HasM(block, 30) => [Stop],
+                null when HasM(block, 99) => [block.Words.Exists(w => w.Letter == 'P') ? End : Back],
                 _ => [Next(k)],
             };
             return block.HasSkip ? [.. ways, Next(k)] : ways;
         }
+
+        /// <summary>The block of the alarm (#3000) that a way comes to whatever happens; null when it can come to an end.</summary>
+        public int? OnlyAlarm(int start)
+        {
+            int? alarm = null;
+            var seen = new HashSet<int> { start };
+            var open = new Stack<int>([start]);
+            while (open.TryPop(out int node))
+            {
+                if (node >= Count)
+                    return null;
+                if (IsAlarm(node))
+                    alarm = alarm is int first && first < node ? first : node;
+                foreach (int next in After(node))
+                {
+                    if (seen.Add(next))
+                        open.Push(next);
+                }
+            }
+            return alarm + from;
+        }
+    }
+
+    /// <summary>
+    /// An IF … GOTO that the skip signal decides, with an alarm (#3000) at the end of the way without a signal, and only there: programs
+    /// look so whether the probe has found the part. The part is taken as found then, or nothing of the program would be simulated.
+    /// Gives the block of the alarm.
+    /// </summary>
+    private static int? AlarmWithoutSignal(List<Block> blocks, int pc, int mainEnd, IEnumerable<int> externalStarts, IfGotoStatement statement, bool holds)
+    {
+        var (from, to) = ProgramOf(blocks, pc, mainEnd, externalStarts);
+        var map = new WayMap(blocks, from, to, alarmEnds: true);
+        var (jump, on) = map.WaysOf(statement, pc);
+        if (jump is not int there)
+            return null;
+        return map.OnlyAlarm(holds ? there : on) is int alarm && map.OnlyAlarm(holds ? on : there) is null ? alarm : null;
+    }
+
+    /// <summary>The nearest block that every way from <paramref name="pc"/> to an end goes through (its immediate post-dominator).</summary>
+    private static Meeting FindMeeting(List<Block> blocks, int pc, int mainEnd, IEnumerable<int> externalStarts, bool alarmEnds)
+    {
+        var (from, to) = ProgramOf(blocks, pc, mainEnd, externalStarts);
+        var map = new WayMap(blocks, from, to, alarmEnds);
+        int count = map.Count, stop = map.Stop, back = map.Back, end = map.End;
+        int[] After(int node) => map.After(node);
 
         // All that can be reached, and the ways there from behind.
         var before = new Dictionary<int, List<int>> { [pc - from] = [] };
@@ -143,7 +209,7 @@ public sealed partial class Interpreter
         open.Push(pc - from);
         while (open.TryPop(out int node))
         {
-            foreach (int next in After(node).Where(n => n < count && between.Add(n)))
+            foreach (int next in After(node).Where(n => n < count && place.ContainsKey(n) && between.Add(n))) // a way into an alarm sets nothing for later
                 open.Push(next);
             var block = blocks[node + from];
             var set = block.Statement switch { AssignStatement a => a.Target, IfThenStatement t => t.Then.Target, _ => null };

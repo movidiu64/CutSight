@@ -37,6 +37,7 @@ internal sealed partial class SolidFaces
     private int _wasted;
     private readonly double _all;
     private double _done;
+    private double _toTell;
 
     public SolidFaces(StockFaces faces, Action<double>? progress, CancellationToken cancel)
     {
@@ -214,6 +215,9 @@ internal sealed partial class SolidFaces
         {
             Of[t] = number;
             _done += _areas[t];
+            if (_done < _toTell)
+                return;
+            _toTell = _done + _all / 200; // not for each triangle: half a million reports keep the window from answering
             _progress?.Invoke(_done / _all);
         }
     }

@@ -3106,7 +3106,8 @@ public sealed partial class Interpreter
         {
             bool? Decide(Expr condition)
             {
-                bool? holds = Decided(condition, line, s);
+                bool? holds = Decided(condition, line, s, alarm: way => statement is IfGotoStatement jump
+                    && AlarmWithoutSignal(blocks, pc, mainEnd, externalStarts, jump, way) is int at ? blocks[at].Line : null);
                 if (s.UncertainRead)
                     s.StartWays(pc, line, MeetingOf(blocks, pc, mainEnd, externalStarts, s));
                 return holds;
@@ -3168,8 +3169,13 @@ public sealed partial class Interpreter
 
     private static int? Jump(Expr target, List<Block> blocks, int pc, int mainEnd, IEnumerable<int> externalStarts, State s, int line)
     {
-        double n = target.Eval(s) ?? 0;
+        double n = s.EvalMarked(target) ?? 0;
         int number = (int)Math.Round(n);
+        if (s.UncertainRead)
+        {
+            s.WarnOnce($"skip-goto-{line}", line, $"Where this GOTO goes depends on where the skip signal came (G31), which is not known here: N{number} is taken. On the machine the program may go on at another line.");
+            s.StartWays(pc, line, NoMeeting);
+        }
         if (FindSequence(blocks, pc, mainEnd, externalStarts, number, onwards: true) is int found)
             return found;
         s.Error(line, $"GOTO {number}: there is no N{number} in this program. The simulation stops here.");
