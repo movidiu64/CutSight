@@ -190,6 +190,9 @@ public sealed partial class Interpreter
     /// </summary>
     public const int MaxSubprogramDepth = 15;
 
+    /// <summary>Heidenhain: 19 levels of subprograms, and 19 of main programs called by others (TNC 640 ISO manual 9/2016, p. 319).</summary>
+    private const int HeidenhainDepth = 19;
+
     /// <summary>Turns of one Heidenhain polar helix (G12 / G13 with G91 H) that are drawn.</summary>
     private const int MaxHelixTurns = 1000;
 
@@ -355,6 +358,7 @@ public sealed partial class Interpreter
         {
             cancel.ThrowIfCancellationRequested();
             blocks.Add(Lex(lines[line], line, state.Diagnostics));
+            NumberName(blocks[line], state, state.Diagnostics);
             if (_dialect.CharmillesWire)
             {
                 // Charmilles has no O: ":n" is a block number there.
@@ -397,7 +401,8 @@ public sealed partial class Interpreter
         {
             if (external.TryGetValue((number, callLine), out int known))
                 return known;
-            if (_options.SubprogramSource?.Invoke(number) is not { } source)
+            string? name = state.ProgramNames.GetValueOrDefault(number);
+            if ((name is null ? _options.SubprogramSource?.Invoke(number) : _options.NamedSubprogramSource?.Invoke(name)) is not { } source)
                 return null;
             int start = blocks.Count;
             var found = new List<Diagnostic>();
@@ -409,6 +414,7 @@ public sealed partial class Interpreter
             foreach (string text in texts)
             {
                 var block = Lex(text, callLine, found);
+                NumberName(block, state, found);
                 var first = block.Words.FirstOrDefault(w => w.Letter != 'N');
                 if (first.Letter == 'O' && programStart is null && (int)Math.Round(first.Value) == number)
                     programStart = blocks.Count;
@@ -419,6 +425,7 @@ public sealed partial class Interpreter
                 state.Diagnostics.Add(d with { Text = $"In {source.Name}: {d.Text}" });
             state.InfoOnce($"subfile-{number}", callLine, _dialect.PhilipsCycles
                 ? (LocalText)$"Program N{number} read from {source.Name}."
+                : name is not null ? (LocalText)$"Subprogram <{name}> read from {source.Name}."
                 : $"Subprogram O{number} read from {source.Name}.");
             int entry = programStart ?? start;
             external[(number, callLine)] = entry;
@@ -438,6 +445,7 @@ public sealed partial class Interpreter
             pc = philips.Main.Start;
         // The lines of other Klartext programs are shown on the line that called them, or on the first that names them.
         bool IsProgram(int at) => programsUsed?.IsStart(at) == true;
+        bool IsTooDeep(int at) => _dialect.HeidenhainCycles ? calls.Count(c => c.IsProgram == IsProgram(at)) >= HeidenhainDepth : calls.Count >= MaxSubprogramDepth;
         int? selectedProgram = null; // %:PGM: / SEL PGM
         int foreignMoves = 0, foreignMessages = 0;
         void ShowOnOwnLines(int? callLine)
@@ -462,7 +470,7 @@ public sealed partial class Interpreter
         {
             while (NextSubcontour(state) is int label)
             {
-                if (_heidenhain?.Labels.TryGetValue(label, out int at) != true || calls.Count >= MaxSubprogramDepth)
+                if (_heidenhain?.Labels.TryGetValue(label, out int at) != true || IsTooDeep(at))
                 {
                     state.Error(cycle.Line, $"The contour's subprogram LBL {label} is not in this program; nothing is machined.");
                     cycle.Failed = true;
@@ -483,6 +491,12 @@ public sealed partial class Interpreter
             }
         }
 
+        // What goes round in the main program (M99 P, DO without WHILE) ends only when something changes: how it stood when each block ran last.
+        var stood = new Dictionary<int, (long Asked, long Changes, Vec3 Place)>();
+        bool goesRound = blocks.Any(b => b.Statement is WhileStatement { Condition: null } || (b.Words.Exists(w => w.Letter == 'M' && Math.Round(w.Value) == 99) && b.Words.Exists(w => w.Letter == 'P')));
+        (long Asked, long Changes, Vec3 Place) StandsNow() => (state.Asked, state.Changes, state.Transform.Apply(state.Position) + state.Shift);
+        bool IsEndless(int backTo) => stood.TryGetValue(backTo, out var then) && StandsNow() is var now && (then.Asked == now.Asked || (then.Changes == now.Changes && then.Place == now.Place));
+
         long executed = 0;
         var sectionRepeats = new Dictionary<int, int>(); // Heidenhain L n,r: repeats left per calling block
         while (runs && pc < blocks.Count && !state.Ended && (calls.Count > 0 || pc < mainEnd || philips is not null))
@@ -501,14 +515,30 @@ public sealed partial class Interpreter
                 state.Error(line, $"More than {MaxExecutedBlocks:N0} blocks executed: the simulation stops here (endless loop?).");
                 break;
             }
+            if (goesRound)
+                stood[pc] = StandsNow();
 
             if (state.Pocket is { Depth: > 0 } && (blocks[pc].Statement is not null || blocks[pc].HasExpressions))
                 state.WarnOnce("g150-macro", line, "G150: a macro variable in the outline of the pocket, which Haas does not allow. The pocket is drawn with its value; the control may stop.");
             if (blocks[pc].Statement is { } statement && !blocks[pc].Unsupported)
             {
+                if (blocks[pc].HasSkip)
+                {
+                    if (state.BlockSkip)
+                    {
+                        pc++;
+                        continue;
+                    }
+                    SayBlockSkip(line, state);
+                }
                 int? after = RunStatement(statement, blocks, pc, mainEnd, external.Values, state);
                 if (after is null)
                     break;
+                if (statement is EndStatement { Id: var loop } && blocks[after.Value].Statement is WhileStatement { Condition: null } && IsEndless(after.Value))
+                {
+                    state.WarnOnce($"endless-{after}", line, $"DO{loop} without WHILE, and nothing in the loop leaves it: the machine goes round without an end; the simulation stops here.");
+                    break;
+                }
                 pc = after.Value;
                 continue;
             }
@@ -555,18 +585,23 @@ public sealed partial class Interpreter
             {
                 if (figure.EndPc < 0)
                 {
+                    figure.Depth = calls.Count;
                     pc = StartFigure(figure, blocks, pc, mainEnd, external.Values, state);
+                    continue;
                 }
-                else if (pc == figure.EndPc)
+                bool last = pc == figure.EndPc && calls.Count == figure.Depth;
+                bool calling = state.Call is not null && MayCallInFigure(figure, last, blocks[pc], state);
+                if (last)
                 {
                     FinishFigure(figure, state);
                     pc = figure.ResumePc;
+                    continue;
                 }
-                else
+                if (!calling && !(state.Return && calls.Count > figure.Depth))
                 {
                     pc++;
+                    continue;
                 }
-                continue;
             }
 
             if (philips is not null)
@@ -596,7 +631,7 @@ public sealed partial class Interpreter
             if (state.Declared is { } declared)
             {
                 // DECLARE CONTOUR: its subprogram runs now, with the Q parameters as they are.
-                if (_heidenhain?.Labels.TryGetValue(declared.Label, out int at) != true || calls.Count >= MaxSubprogramDepth)
+                if (_heidenhain?.Labels.TryGetValue(declared.Label, out int at) != true || IsTooDeep(at))
                 {
                     state.Error(line, "DECLARE CONTOUR: the contour's subprogram is not in this program, or programs are nested too deep.");
                     pc++;
@@ -632,9 +667,10 @@ public sealed partial class Interpreter
                         pc++;
                     }
                 }
-                else if (calls.Count >= MaxSubprogramDepth)
+                else if (IsTooDeep(at))
                 {
-                    state.Error(line, $"Subprograms nested more than {MaxSubprogramDepth} deep (Fanuc alarm PS0077); the call is skipped.");
+                    state.Error(line, IsProgram(at) ? (LocalText)$"Programs that call each other more than {HeidenhainDepth} deep: the control stops; the call is skipped."
+                        : $"Subprograms nested more than {HeidenhainDepth} deep: the control stops; the call is skipped.");
                     pc++;
                 }
                 else
@@ -652,11 +688,11 @@ public sealed partial class Interpreter
                 int? start;
                 if (callsSequence)
                 {
-                    start = sequence.TryGetValue(number, out int seq) ? seq - 1 : null;
+                    start = sequence.TryGetValue(number, out int seq) ? seq : null;
                 }
                 else if (state.CallLocal)
                 {
-                    start = FindSequence(blocks, pc, mainEnd, external.Values, number) - 1;
+                    start = FindSequence(blocks, pc, mainEnd, external.Values, number);
                     if (start is null && state.Pocket is { Depth: 0 })
                         start = programs.TryGetValue(number, out int outside) ? outside : ExternalStart(number, line);
                 }
@@ -673,6 +709,8 @@ public sealed partial class Interpreter
                 {
                     state.Error(line, state.Pocket is { Depth: 0 }
                         ? (LocalText)$"G150 P{number}: there is neither N{number} in this program nor O{number} in this file or next to it: the control stops (alarm 314). The pocket is left out."
+                        : state.ProgramNames.TryGetValue(number, out string? called)
+                        ? (LocalText)$"Subprogram <{called}> is neither in this file nor in a file next to it ({called}.nc…); the call is skipped."
                         : state.CallLocal
                         ? (LocalText)$"M97 P{number}: there is no N{number} in this program; the call is skipped."
                         : $"Subprogram O{number} is neither in this file nor in a file next to it (O{number:0000}.nc, {number}.nc…); the call is skipped.");
@@ -689,10 +727,11 @@ public sealed partial class Interpreter
                 }
                 else
                 {
+                    // From the line with its number on: there can be words beside it.
                     var args = state.CallArgs;
-                    calls.Push((pc + 1, start.Value + 1, repeats, args, false));
+                    calls.Push((pc + 1, start.Value, repeats, args, false));
                     state.EnterSubprogram(args);
-                    pc = start.Value + 1;
+                    pc = start.Value;
                     if (state.Pocket is { Depth: 0 } pocket)
                         (pocket.Depth, pocket.FirstMove) = (calls.Count, state.Moves.Count);
                 }
@@ -701,6 +740,22 @@ public sealed partial class Interpreter
             }
             else if (state.Return)
             {
+                if (calls.Count == 0 && state.ReturnSequence is int goOn)
+                {
+                    // M99 P in the main program: on from its block N (Fanuc B-64604EN/01, 13.3).
+                    if (FindSequence(blocks, pc, mainEnd, external.Values, goOn) is not int target)
+                    {
+                        state.Error(line, $"M99 P{goOn} in the main program: there is no N{goOn} in it. The simulation stops here.");
+                        break;
+                    }
+                    if (target <= pc && IsEndless(target))
+                    {
+                        state.InfoOnce("m99-main", line, $"M99 P{goOn} in the main program: the machine would go on from N{goOn} again and again; the simulation stops here.");
+                        break;
+                    }
+                    pc = target;
+                    continue;
+                }
                 if (calls.Count == 0)
                 {
                     state.InfoOnce("m99-main", line, "M99 in the main program: the machine would start the program again; the simulation stops here.");
@@ -800,6 +855,19 @@ public sealed partial class Interpreter
             }
         }
 
+        if (_reached is null && ReachedOutsideHome(state) is { } reached)
+        {
+            _reached = reached;
+            try
+            {
+                return Interpret(program);
+            }
+            finally
+            {
+                _reached = null;
+            }
+        }
+
         if (state.Corners.Count > 0 && _dialect.Turning)
             CutTurningCorners(state);
         else if (state.Corners.Count > 0)
@@ -841,7 +909,7 @@ public sealed partial class Interpreter
                 return said;
             if (!tips.TryGetValue(move.Tool, out int guessed))
             {
-                tips[move.Tool] = guessed = TurningPath.TipOf(state.Moves.Where(m => m.Tool == move.Tool));
+                tips[move.Tool] = guessed = (TurningPath.SideOf(state.Moves.Where(m => m.Tool == move.Tool)) + (state.Lathe?.FigureSides.GetValueOrDefault(move.Tool) ?? default)).Tip;
                 state.Info(move.Line, $"The tip direction of T{move.Tool:00} is not given: {guessed} is assumed, from the side of the path the part is on. Write another in a comment, such as (CUTSIGHT T{move.Tool} R0.8 TIP3).");
             }
             return guessed;
@@ -1055,17 +1123,49 @@ public sealed partial class Interpreter
             {
                 var m = blocks[line].Words.Where(w => w.Letter == 'M').Select(w => (int)Math.Round(w.Value)).ToList();
                 if (m.Contains(2) || m.Contains(30))
+                {
+                    endsInM99 = false;
                     break;
+                }
                 if (m.Contains(99))
                 {
                     endsInM99 = true;
-                    break;
+                    if (!blocks[line].Words.Exists(w => w.Letter == 'P'))
+                        break; // with P it can be a jump in the main program, whose end is further on
                 }
             }
             if (!endsInM99)
                 return starts[i];
         }
         return 0;
+    }
+
+    private static void SayBlockSkip(int line, State s) =>
+        s.InfoOnce("block-skip", line, "Blocks with '/' are read as with the block skip switch off: they are run. With the switch on the machine leaves them out.");
+
+    /// <summary>
+    /// Programs with names (Fanuc B-64484EN/05, 12.2) get a number of their own, so that they are called as those with O are. A name O123 is the
+    /// program O123.
+    /// </summary>
+    private void NumberName(Block block, State s, ICollection<Diagnostic> found)
+    {
+        if (block.ProgramName is not { } name || block.Unsupported)
+            return;
+        bool begins = block.Words.TrueForAll(w => w.Letter == 'N'), calls = block.Words.Exists(w => w.Expression is null && ((w.Letter == 'M' && w.Value is 98 or 198) || (w.Letter == 'G' && w.Value is 65 or 66)));
+        if (_dialect.HaasRules == true || _dialect.HeidenhainCycles || _dialect.PhilipsCycles || _dialect.CharmillesWire || !(begins || calls))
+        {
+            found.Add(new Diagnostic(block.Line, DiagnosticSeverity.Error, $"The name <{name}>: programs have names, and M98 and G65 call them so, on Fanuc controls only. It is left out."));
+            return;
+        }
+        if (name.Any(c => c is '-' or '+'))
+            s.InfoOnce("program-name", block.Line, $"The name <{name}> has other characters than letters, digits, _ and .: check that the control takes them.");
+        if (!(name.Length is > 1 and < 10 && name[0] is 'O' or 'o' && int.TryParse(name[1..], NumberStyles.None, CultureInfo.InvariantCulture, out int number)))
+        {
+            number = s.ProgramNames.FirstOrDefault(p => p.Value == name).Key;
+            if (number == 0)
+                s.ProgramNames[number = -1_000_000 - s.ProgramNames.Count] = name; // no O number is so
+        }
+        block.Words.Add(new Word(begins ? 'O' : 'P', number, false, 0));
     }
 
     private static readonly Regex FeedModeCode = new(@"(?<![A-Z])G\s*0*9[4589](?![\d.])", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
@@ -1164,6 +1264,9 @@ public sealed partial class Interpreter
             return;
         if (block.BlockDelete && s.BlockSkip)
             return; // Sodick G11: the blocks with "/" are skipped
+        bool hasSkip = block.HasSkip;
+        if (block.SkipFrom is not null && s.BlockSkip)
+            block = block.WithSkip();
         if (s.Wire is { } header)
             WireHeaderLine(header, block.Line, s); // FLAG7D, TP and TN: the reader has taken them out of the line
         if (block.Words.All(w => w.Letter == 'N') && block.Parameters is null)
@@ -1226,6 +1329,8 @@ public sealed partial class Interpreter
         // G65 / G66: I, J and K may be there again and again, as #4–#6, #7–#9 … (argument specification II).
         bool sets = !_dialect.HeidenhainCycles && !_dialect.PhilipsCycles && !_dialect.LinuxCnc
             && blockWords.Any(w => w.Letter == 'G' && Math.Round(w.Value * 10) is 650 or 660);
+        if (block.HasExpressions && block.Words.Any(w => w.Letter == 'M'))
+            s.Asked++; // where it goes can depend on a variable
         s.RepeatedArguments = null;
 
         foreach (var w in blockWords)
@@ -1253,8 +1358,8 @@ public sealed partial class Interpreter
             }
         }
 
-        if (block.BlockDelete)
-            s.InfoOnce("block-skip", line, "Blocks with '/' are read as with the block skip switch off: they are run. With the switch on the machine leaves them out.");
+        if (hasSkip)
+            SayBlockSkip(line, s);
         if (CheckCodes(gCodes, mCodes, words, line, s))
             return;
         SameCodes(gCodes, mCodes, s);
@@ -1265,9 +1370,11 @@ public sealed partial class Interpreter
         }
         if (words.ContainsKey(Lexer.CommaA))
             s.WarnOnce("comma-angle", line, "',A' (the angle of a line) is simulated for a lathe only; it is left out.");
-        if (!s.IsWire)
+        if (!s.IsWire && !gCodes.Exists(g => g is 650 or 660)) // there M is a number for the macro
             s.StartSpindle(mCodes);
         bool otherFaceMoves = false;
+        if (s.IsWire)
+            WireModes(gCodes, line, s);
         if (s.IsWire && _dialect.CharmillesWire)
             otherFaceMoves = CharmillesCodes(gCodes, mCodes, words, line, s);
         else if (s.IsWire && _dialect.FanucWire)
@@ -1310,6 +1417,7 @@ public sealed partial class Interpreter
         if (s.Axes is { } fiveAxes)
             AxesCodes(gCodes, mCodes, line, s, fiveAxes);
 
+        bool offsetBefore = s.Compensation != CutterCompensation.Off;
         // Order of execution follows Fanuc: settings first, then motion, then program end.
         foreach (int g in gCodes)
         {
@@ -1320,8 +1428,7 @@ public sealed partial class Interpreter
                     // Fanuc B-64604EN §8.2: G20 / G21 in a block of their own (G17–G19, G90, G91 may
                     // join them), before the coordinate system is set; never switched during a program.
                     bool inch = g == 200;
-                    if (inch != s.Inch && s.Moves.Count > 0)
-                        s.Warning(line, "G20 / G21 switch the units during the program: the control does not allow it (set them once, at the start).");
+                    CheckUnitChange(inch, line, s);
                     if (!_dialect.FanucWire && (words.Keys.Any(k => k is 'X' or 'Y' or 'Z' or 'A' or 'B' or 'C' or 'I' or 'J' or 'K' or 'R')
                         || gCodes.Any(o => o is not (200 or 210 or 170 or 180 or 190 or 900 or 910))))
                         s.WarnOnce("units-block", line, "G20 / G21 belong in a block of their own (only G17–G19, G90, G91 may join them): with moves or other codes in it the machine may behave unexpectedly.");
@@ -1335,8 +1442,11 @@ public sealed partial class Interpreter
                         (s.PolarOrigin, s.PolarRadius, s.PolarAngle) = (Vec3.Zero, 0, 0); // G16: a new plane starts at 0
                     if (plane != s.Plane && Math.Abs(s.RotationDegrees % 360) > 1e-12 && !s.IsWire)
                         s.Warning(line, "The plane changes while coordinate rotation (G68) is on: the control does not allow it. Choose the plane before G68.");
+                    if (plane != s.Plane && offsetBefore && s.Compensation == CutterCompensation.Off && FanucOrHaas(s))
+                        s.Warning(line, "The plane changes in the block that ends the cutter compensation (G40): how the control takes the offset off then is not known. It is drawn with the next move. Give G40 with a move in the old plane first.");
                     if (plane != s.Plane && s.Compensation != CutterCompensation.Off)
-                        s.Warning(line, "The plane changes while cutter compensation (G41 / G42) is on: the control stops with an alarm (Fanuc PS0037). Cancel it with G40 first.");
+                        s.Warning(line, _dialect.LinuxCnc ? "The plane changes while cutter compensation (G41 / G42) is on: LinuxCNC stops with an error. Cancel it with G40 first."
+                            : "The plane changes while cutter compensation (G41 / G42) is on: the control stops with an alarm (Fanuc PS0037). Cancel it with G40 first.");
                     s.Plane = plane;
                     break;
                 }
@@ -1396,8 +1506,10 @@ public sealed partial class Interpreter
                 case 800: s.EndCycle(); break;
                 case 980: (s.ReturnToInitial, s.ReturnLevelGiven) = (true, true); break;
                 case 990: (s.ReturnToInitial, s.ReturnLevelGiven) = (false, true); break;
-                case 540 when words.TryGetValue('P', out var p54):
-                    SelectWork(1000 + (int)Math.Round(p54.Value), line, s); // G54 Pn = G54.1 Pn
+                case 540 when words.TryGetValue('P', out var p54) && !OtherCodeTakesP(gCodes, mCodes, s):
+                    if (_dialect.HaasRules == true)
+                        s.WarnOnce("g54-p", line, "P in a block with G54 has no meaning on Haas, where G154 P chooses the additional work offsets: it is left out.");
+                    SelectWork(_dialect.HaasRules == true ? 54 : 1000 + (int)Math.Round(p54.Value), line, s); // Fanuc: G54 Pn = G54.1 Pn
                     break;
                 case 540 or 550 or 560 or 570 or 580 or 590:
                     SelectWork(g / 10, line, s);
@@ -1490,7 +1602,7 @@ public sealed partial class Interpreter
         }
 
         if (words.TryGetValue('F', out var f))
-            s.Feed = s.Inch && s.FeedMode != InverseTimeFeed ? f.Value * 25.4 : f.Value;
+            s.Feed = _dialect.HeidenhainCycles && s.FeedMode != FeedPerRevolution ? HeidenhainFeed(f.Value, s) : s.Inch && s.FeedMode != InverseTimeFeed ? f.Value * 25.4 : f.Value;
         if (words.TryGetValue('S', out var sw) && !s.SurfaceSpeedOn)
             s.Spindle = sw.Value;
         if (words.TryGetValue('T', out var t) && !s.IsWire) // on a wire machine T84, T91… are machine functions
@@ -1562,7 +1674,7 @@ public sealed partial class Interpreter
             // Haas): a following X / Y move without Z does not go through the part.
             if (s.HeadHomeAtStart)
             {
-                if (_dialect.HaasRules != true && FanucOrHaas(s) && s.Moves.Count > 0 && s.Position.Z < s.SafeZ - s.Shift.Z - 1e-9)
+                if (_dialect.HaasRules != true && FanucOrHaas(s) && s.Moves.Count > 0 && s.IsUnderHome)
                     s.InfoOnce("m6-down", line, "M06 without going home in Z first (G28 Z or G53 Z): the head is shown going up by itself, as the tool change program of most machines does it. That program is the builder's; without it the arm changes the tool where the head stands.");
                 GoHomeZ(line, s);
             }
@@ -1646,7 +1758,9 @@ public sealed partial class Interpreter
         }
         else if (boltPattern != 0)
         {
+            var offset = LeaveOffset(boltPattern, line, s);
             BoltPattern(boltPattern, words, line, s);
+            s.Compensation = offset;
             hasAxes = cycleBlock = false;
         }
         else if (engraving)
@@ -1677,13 +1791,19 @@ public sealed partial class Interpreter
             s.G92Point = given;
             s.UpdateTransform(rebase: false);
             s.G92Shift += shown - s.Transform.Apply(given) - s.Shift;
-            if (_dialect.HaasRules == true && s.LocalShift != Vec3.Zero)
+            if (FanucOrHaas(s) && s.LocalShift != Vec3.Zero)
             {
-                // Haas: a G92 sets the G52 shift to zero (with Setting 33 FANUC or HAAS); the
-                // position keeps the coordinates G92 gives it, so the shift moves into G92's.
-                s.G92Shift += s.LocalShift;
-                s.LocalShift = Vec3.Zero;
-                s.InfoOnce("haas-g92-g52", line, "G92 sets the G52 shift to zero (Haas).");
+                // A G92 ends the G52 of the axes it names (Fanuc B-64604EN §7.3), on Haas of all of them (with Setting 33 FANUC or HAAS).
+                // The position keeps the coordinates G92 gives it, so the shift moves into G92's.
+                bool all = _dialect.HaasRules == true;
+                var (x, y, z) = s.LocalShift;
+                var ended = new Vec3(all || words.ContainsKey('X') ? x : 0, all || words.ContainsKey('Y') ? y : 0, all || words.ContainsKey('Z') ? z : 0);
+                s.G92Shift += ended;
+                s.LocalShift -= ended;
+                if (all)
+                    s.InfoOnce("haas-g92-g52", line, "G92 sets the G52 shift to zero (Haas).");
+                else if (ended != Vec3.Zero)
+                    s.InfoOnce("g92-g52", line, "G92 ends the G52 shift of the axes that it names.");
             }
             s.UpdateShift();
             s.Position = given;
@@ -1761,8 +1881,8 @@ public sealed partial class Interpreter
         {
             if (hasAxes)
                 s.InfoOnce("hh-m140", line, "M140 in a block that also moves: the tool is drawn going back first, then to the point of the block (M140 is effective at the start of the block).");
-            if (back.Length is double length)
-                AddLinear(back.AtFeed ? MoveKind.Linear : MoveKind.Rapid, s.Position with { Z = s.Position.Z + length * (s.Inch ? 25.4 : 1) }, line, s);
+            if (back.Length is { } length)
+                AddLinear(back.AtFeed ? MoveKind.Linear : MoveKind.Rapid, s.Position with { Z = s.Position.Z + length.In(s.QValueOf) * (s.Inch ? 25.4 : 1) }, line, s);
             else
                 GoHomeZ(line, s);
         }
@@ -1771,12 +1891,14 @@ public sealed partial class Interpreter
             PlanOtherFace(words, line, s);
         if (cycleBlock)
         {
+            var offset = LeaveOffset(s.Cycle, line, s);
             ExecuteCycle(words, line, s);
+            s.Compensation = offset;
         }
         else if (hasAxes && s.Cycle == 0)
         {
             if (s.Motion is MotionRapid or MotionLinear)
-                WordsOfAnArc(words, line, s);
+                WordsOfAnArc(words, gCodes.Contains(400), line, s);
             switch (s.Motion)
             {
                 case MotionRapid:
@@ -1797,6 +1919,7 @@ public sealed partial class Interpreter
                 case MotionLinear:
                     if (!s.IsWire)
                         RequireFeed(line, s);
+                    RequireInverseTime(words, line, s);
                     var feedMode = s.FeedMode;
                     if (s.Threading)
                         s.FeedMode = FeedPerRevolution;
@@ -1809,17 +1932,14 @@ public sealed partial class Interpreter
                         s.Warning(line, $"{FormatG(longer)} on an arc is not simulated: the arc is drawn as programmed, without the offset.");
                     if (!s.IsWire)
                         RequireFeed(line, s);
+                    RequireInverseTime(words, line, s);
                     AddArc(s.Motion == MotionCw ? MoveKind.ArcClockwise : MoveKind.ArcCounterClockwise, words, line, s);
                     break;
             }
         }
 
         SettleAxes(s);
-        if (s.PolarPending is { } polar)
-        {
-            (s.PolarOrigin, s.PolarRadius, s.PolarAngle) = polar;
-            s.PolarPending = null;
-        }
+        s.KeepPolar();
 
         // Sodick corner rounding: G01 X… R… rounds the corner at the end of this move.
         if (s.IsWire && s.Moves.Count > movesBefore)
@@ -1888,14 +2008,17 @@ public sealed partial class Interpreter
             s.PhilipsProgrammed = null;
         }
         ownMoves?.Invoke();
-        if (_dialect.HeidenhainCycles && (s.CycleCallNow || (s.ModalCycleCall && movesXY && s.Motion is MotionRapid or MotionLinear)))
+        if (_dialect.HeidenhainCycles && (s.CycleCallNow || (s.ModalCycleCall && movesXY && !skipMotion && s.Motion is MotionRapid or MotionLinear)))
         {
             if (_heidenhain?.Klartext?.PatternCalls.TryGetValue(line, out bool rapid) == true)
                 HeidenhainAtPattern(rapid, line, s);
+            else if (s.CycleCallAt is { } at)
+                HeidenhainAtPosition(at, line, s);
             else
                 HeidenhainDrill(line, s);
         }
         s.CycleCallNow = false;
+        s.CycleCallAt = null;
 
         if (_dialect.HaasRules == true && !s.IsWire && s.Compensation != CutterCompensation.Off && mCodes.Any(m => m is 0 or 1 or 2 or 30))
             s.Warning(line, "Haas: a program may not stop or end (M00, M01, M02, M30) with cutter compensation on; the control stops with an alarm. Cancel it with G40 first.");
@@ -2141,8 +2264,8 @@ public sealed partial class Interpreter
                 s.Warning(line, "G04 without F: dwell time not known.");
             skip = true;
         }
-        if (gCodes.Remove(790))
-            s.CycleCallNow = true;
+        bool calls = gCodes.Remove(790);
+        s.CycleCallNow |= calls;
         if (gCodes.Remove(200) | gCodes.Remove(210))
             s.WarnOnce("hh-g20", line, "G20 / G21 have no units meaning here (G70 / G71 set the units); left out.");
         if (gCodes.Remove(510))
@@ -2153,6 +2276,7 @@ public sealed partial class Interpreter
         {
             // A program as a cycle: it runs at the cycle calls. Its label comes from HeidenhainIsoPrograms.
             s.HeidenhainCycle = ProgramCycle;
+            s.ModalCycleCall = false;
             s.CycleProgram = words.Remove('L', out var asCycle) ? (int)Math.Round(asCycle.Value) : null;
             skip = true;
         }
@@ -2229,6 +2353,7 @@ public sealed partial class Interpreter
             {
                 gCodes.Remove(g);
                 s.HeidenhainCycle = cycle;
+                s.ModalCycleCall = false;
                 if (cycle == 1)
                     s.InfoOnce($"hh-old-{g}", line, "G83 P01 … (pecking, an older cycle): from where the tool is at the cycle call, P01 set-up clearance above the surface, P02 depth, P03 peck, P05 feed. It feeds again from 0.6 mm above the last depth (over 30 mm deep: a 50th of the depth), as in the manual of the TNC 410; a later control may keep another distance.");
                 else
@@ -2297,6 +2422,9 @@ public sealed partial class Interpreter
         if (s.HhTangent && !skip && (words.ContainsKey('X') || words.ContainsKey('Y')))
             HeidenhainTangentArc(gCodes, words, absolute, line, s);
 
+        if (calls && !skip && s.Plane == Plane.XY && !gCodes.Any(g => g is 20 or 30 or 530))
+            TakeCallPosition(gCodes, words, absolute, steps.Contains('Z'), line, s);
+
         if (gCodes.Remove(370) && s.Contour is null)
             s.WarnOnce("hh-370", line, "G37 without label numbers (P01 …): there is no contour for the SL cycles.");
         gCodes.Remove(1200); // the contour data, Q1 … Q9: in force as soon as they are read
@@ -2310,7 +2438,10 @@ public sealed partial class Interpreter
             else if (g is 2200 or 2210)
                 s.HhPattern = (g / 10, line); // not a cycle of its own: it repeats the one before it
             else
+            {
                 s.HeidenhainCycle = g / 10;
+                s.ModalCycleCall = false; // M89 holds until M99 or the next machining cycle
+            }
         }
         if (gCodes.Remove(990) && words.ContainsKey('T'))
         {
@@ -2447,7 +2578,7 @@ public sealed partial class Interpreter
             return;
         }
 
-        double feed = Q(206);
+        double feed = CycleFeed(s, 206);
         if (cycle is 207 or 209)
             feed = Math.Abs(Q(239)) > 0 && s.Spindle > 0 ? s.Spindle * Math.Abs(Q(239)) : 0; // rigid tapping: the speed times the pitch
         HeidenhainHole(fanuc, surface, depth, Q(202), feed, line, s);
@@ -2502,14 +2633,44 @@ public sealed partial class Interpreter
             if (third > 0 && s.Spindle > 0)
                 s.Feed = s.Spindle * third; // rigid tapping: the speed times the pitch
         }
-        else if (P(5) > 0)
+        else if (s.Q.GetValueOrDefault(HeidenhainIsoReader.OldCycleParameter(5)) is > 0 and double given)
         {
-            s.Feed = P(5);
+            s.Feed = HeidenhainFeed(given, s);
         }
         // Advanced stop distance (TNC 410 user's manual p. 125): 0.6 mm, for more than 30 mm of depth a 50th of it, 7 mm at most.
         double? above = cycle == 1 ? Math.Abs(depth) <= 30 ? 0.6 : Math.Min(Math.Abs(depth) / 50, 7) : null;
         DrillHole(s.Position.X, s.Position.Y, start, surface + depth, line, s, peckClearance: above, peckStart: surface);
         (s.Cycle, s.CycleQ, s.CyclePecks, s.ReturnToInitial, s.CycleInitialZ, s.Feed) = saved;
+    }
+
+    private static void CheckUnitChange(bool inch, int line, State s)
+    {
+        if (inch != s.Inch && s.Moves.Count > 0)
+            s.Warning(line, "G20 / G21 switch the units during the program: the control does not allow it (set them once, at the start).");
+    }
+
+    /// <summary>
+    /// The units and G90 / G91 of a block hold for all its words, also for those that the codes of a wire control take before the
+    /// motion (U / V, the value of an offset).
+    /// </summary>
+    private void WireModes(List<int> gCodes, int line, State s)
+    {
+        foreach (int g in gCodes)
+        {
+            switch (g)
+            {
+                case 200 or 210 when _dialect.FanucWire:
+                    CheckUnitChange(g == 200, line, s);
+                    s.Inch = g == 200;
+                    break;
+                case 700 or 710 when _dialect.UnitsG70G71:
+                    s.Inch = g == 700;
+                    break;
+                case 900 or 910:
+                    s.Absolute = g == 900;
+                    break;
+            }
+        }
     }
 
     /// <summary>
@@ -2662,7 +2823,7 @@ public sealed partial class Interpreter
         if (words.TryGetValue('T', out var tw))
         {
             if ((int)Math.Round(tw.Value) == 91) s.WireThreaded = true;  // thread (AWT)
-            if ((int)Math.Round(tw.Value) == 90) s.WireThreaded = false; // cut the wire
+            if ((int)Math.Round(tw.Value) == 90) s.CutWire();
         }
         mCodes.RemoveAll(m => m is 0 or 1 or 3 or 5 or 33 or 36 or 43 or 46); // stops, AWT jump, sensor touch off, wire tip arm, tank door
     }
@@ -2837,7 +2998,7 @@ public sealed partial class Interpreter
         if (mCodes.Remove(6))
             s.WireThreaded = true;
         if (mCodes.Remove(12))
-            s.WireThreaded = false;
+            s.CutWire();
         mCodes.RemoveAll(m => m is not (0 or 1 or 2));
         return otherEnd;
     }
@@ -2934,11 +3095,13 @@ public sealed partial class Interpreter
                         return s.Assign(it.Then, line) ? pc + 1 : null;
                     return pc + 1;
                 case GotoStatement g:
+                    if (g.Target is not NumberExpr)
+                        s.Asked++;
                     return Jump(g.Target, blocks, pc, mainEnd, externalStarts, s, line);
                 case IfGotoStatement ig:
                     return Decided(ig.Condition, line, s) == true ? Jump(ig.Target, blocks, pc, mainEnd, externalStarts, s, line) : pc + 1;
                 case WhileStatement w:
-                    if (Decided(w.Condition, line, s) == true)
+                    if (w.Condition is null || Decided(w.Condition, line, s) == true)
                     {
                         s.Loops.RemoveAll(loop => loop.Id == w.Id);
                         s.Loops.Add((w.Id, pc));
@@ -3082,6 +3245,8 @@ public sealed partial class Interpreter
             s.CyclePecks = null;
             s.CycleFullRetract = null;
         }
+        if (FanucOrHaas(s) && words.TryGetValue('P', out var pause))
+            s.CycleDwell = Math.Max(0, pause.HasDecimalPoint ? pause.Value : pause.Value / 1000); // as in G04
         // Haas G73 / G83: I first peck, J reduction per peck, K minimum peck (and L repeats).
         bool haasPecks = s.Cycle is 730 or 830 && (words.ContainsKey('I') || words.ContainsKey('J'));
         if (haasPecks)
@@ -3141,7 +3306,24 @@ public sealed partial class Interpreter
                 axes.Target = new AxisAngles(axes.At.Tilt + axes.Step.Tilt, axes.At.Turn + axes.Step.Turn);
             var hole = Target(words, s); // X / Y only (Z is the depth); polar coordinates too
             DrillHole(hole.X, hole.Y, rLevel, bottom, line, s);
+            s.KeepPolar();
         }
+    }
+
+    /// <summary>
+    /// The tool offsets are ignored in the cycle mode for drilling (Fanuc B-64604EN-2/01, chapter 5), so a hole is where it is programmed.
+    /// Gives the compensation that holds again after it.
+    /// </summary>
+    private CutterCompensation LeaveOffset(int code, int line, State s)
+    {
+        var offset = s.Compensation;
+        if (offset == CutterCompensation.Off || !FanucOrHaas(s))
+            return offset;
+        s.InfoOnce("cycle-offset", line, _dialect.HaasRules == true
+            ? (LocalText)$"{FormatG(code)}: the offset of G41 / G42 is assumed to be ignored in a drilling cycle, as on Fanuc (the Haas manual does not say it): the hole is where it is programmed."
+            : $"{FormatG(code)}: the control ignores the offset of G41 / G42 in a drilling cycle: the hole is where it is programmed.");
+        s.Compensation = CutterCompensation.Off;
+        return offset;
     }
 
     /// <summary>Haas G70 bolt circle, G71 bolt arc, G72 holes along a line: the active cycle at each hole.</summary>
@@ -3299,7 +3481,8 @@ public sealed partial class Interpreter
         var plan = s.CyclePecks;
         if (cycle is 730 or 830 && plan is null && s.CycleQ is not > 0)
         {
-            s.Error(line, $"{FormatG(cycle)} needs a peck depth Q (Fanuc alarm PS0045); the hole is drilled in one go.");
+            s.Error(line, _dialect.LinuxCnc ? (LocalText)$"{FormatG(cycle)} needs a peck depth Q above 0: LinuxCNC stops with an error; the hole is drilled in one go."
+                : $"{FormatG(cycle)} needs a peck depth Q (Fanuc alarm PS0045); the hole is drilled in one go.");
             cycle = 810;
         }
         if (cycle is 730 or 830 && plan is { First: <= 0 } && s.CycleQ is not > 0)
@@ -3323,6 +3506,8 @@ public sealed partial class Interpreter
             case 870:
                 // Back boring: down at rapid to R under the part, up at feed to Z, out at the top.
                 AddLinear(MoveKind.Linear, At(bottom), line, s);
+                if (s.CycleDwell > 0)
+                    s.Dwell(s.CycleDwell, line);
                 AddLinear(MoveKind.Rapid, At(s.CycleInitialZ), line, s);
                 return;
             case 830:
@@ -3378,12 +3563,18 @@ public sealed partial class Interpreter
             default:
                 // G81, G82, G86, G76, G88: feed down, rapid out.
                 AddLinear(MoveKind.Linear, At(bottom), line, s);
-                if (s.CycleDwell > 0 && cycle is 820 or 860)
+                if (s.CycleDwell > 0 && (cycle is 820 or 760 or 880 || (cycle == 860 && _dialect.LinuxCnc)))
                     s.Dwell(s.CycleDwell, line);
                 break;
         }
         AddLinear(MoveKind.Rapid, At(returnLevel), line, s);
     }
+
+    /// <summary>P in a block with G54 is the value of another code there: the pause of a cycle, a subprogram, the number of an offset.</summary>
+    private static bool OtherCodeTakesP(List<int> gCodes, List<int> mCodes, State s) =>
+        mCodes.Exists(m => m is 97 or 98 or 99)
+        || gCodes.Exists(g => CannedCycles.Contains(g) || g is 40 or 50 or 51 or 100 or 120 or 130 or 300 or 310 or 318 or 510 or 650 or 660 or 682 or 683 or 684 or 960 or 1500)
+        || (s.Cycle != 0 && !gCodes.Exists(g => g is 0 or 10 or 20 or 30 or 330 or 800));
 
     /// <summary>G54–G59 / G54.1 Pn.</summary>
     private void SelectWork(int code, int line, State s)
@@ -3412,10 +3603,14 @@ public sealed partial class Interpreter
             int n = (int)Math.Round(pw.Value);
             int code = (int)Math.Round(lw.Value) == 20 ? 1000 + n : n == 0 ? 0 : 53 + n;
             if (code is < 0 or (> 59 and < 1000))
+            {
+                s.WarnOnce("g10-form", line, $"G10 L2 P{n}: P is 1 to 6 for G54 to G59, or 0 for the external offset. It is left out.");
                 return;
+            }
             if (words.TryGetValue('A', out var aw) && HasRotary(s) && (s.Rotary ?? s.StartRotary(_dialect.HaasRules == true)) is { } rotary)
             {
-                rotary.Work[code] = Angle(aw) + (s.Absolute ? 0 : rotary.Work.GetValueOrDefault(code));
+                if (rotary.Work.Set(code, Angle(aw), isAdded: !s.Absolute, s.Moves.Count > 0))
+                    SayLateAngle(line, s);
                 if (!"XYZ".Any(words.ContainsKey))
                     return;
             }
@@ -3423,8 +3618,8 @@ public sealed partial class Interpreter
             {
                 foreach (char letter in "ABC")
                 {
-                    if (words.TryGetValue(letter, out var angle))
-                        mill.Work[(code, letter)] = Angle(angle) + (s.Absolute ? 0 : mill.Work.GetValueOrDefault((code, letter)));
+                    if (words.TryGetValue(letter, out var angle) && mill.Work[letter].Set(code, Angle(angle), isAdded: !s.Absolute, s.Moves.Count > 0))
+                        SayLateAngle(line, s);
                 }
                 if (!"XYZ".Any(words.ContainsKey))
                     return;
@@ -3436,9 +3631,16 @@ public sealed partial class Interpreter
             s.SetWork(code, new Vec3(Axis('X', old.X), Axis('Y', old.Y), Axis('Z', old.Z)), line, added: !s.Absolute);
             return;
         }
-        if (!words.TryGetValue('L', out var l) || !words.TryGetValue('P', out var p) || !words.TryGetValue('R', out var r))
+        int? form = words.TryGetValue('L', out var l) ? (int)Math.Round(l.Value) : null;
+        if (!words.TryGetValue('P', out var p) || !words.TryGetValue('R', out var r) || form is not int kind)
+        {
+            // The lengths of the tools (L10, L11) are not needed here, and the other forms set other things.
+            if (form is null or 2 or 20 or 12 or 13 && FanucOrHaas(s) && "XYZABCR".Any(words.ContainsKey))
+                s.WarnOnce("g10-form", line, form is null
+                    ? (LocalText)"G10 without L is not read here: which offset it sets depends on the offset memory of the control. It is left out."
+                    : $"G10 L{form} needs P, the number of the offset{(form is 12 or 13 ? (LocalText)", and R, its value" : "")}: it is left out.");
             return;
-        int kind = (int)Math.Round(l.Value);
+        }
         if (kind is not (12 or 13))
             return;
         int number = (int)Math.Round(p.Value);
@@ -3487,6 +3689,13 @@ public sealed partial class Interpreter
     {
         if (s.Feed <= 0)
             s.Error(line, "Feed move without a feed rate (F).");
+    }
+
+    /// <summary>G93: F is the time of one block, so each cutting block needs its own (B-64604EN/01, p. 79; Haas Mill NGC 2025, 7.1.50).</summary>
+    private void RequireInverseTime(Dictionary<char, Word> words, int line, State s)
+    {
+        if (s.FeedMode == InverseTimeFeed && !s.Threading && s.Feed > 0 && !words.ContainsKey('F') && FanucOrHaas(s))
+            s.Error(line, "G93 without F in this block: with inverse time feed every cutting block needs its own, and the control stops (Fanuc alarm PS1202). The F of before is used for the time.");
     }
 
     private double Length(Word w, State s)
@@ -3640,7 +3849,8 @@ public sealed partial class Interpreter
             s.GoHomeOnMachine(line);
             return;
         }
-        double z = s.SafeZ - s.Shift.Z; // program coordinates of the safe height
+        // Program coordinates of the safe height: a mirror or a scale in Z does not turn the head round.
+        double z = s.Transform.IsIdentity ? s.SafeZ - s.Shift.Z : s.ToProgram(s.Transform.Apply(s.Position) with { Z = s.SafeZ - s.Shift.Z }).Z;
         if (s.Moves.Count == 0)
         {
             // Before the first move the tool is not anywhere known yet (the start point is only a
@@ -3649,7 +3859,7 @@ public sealed partial class Interpreter
             s.Position = s.Position with { Z = z };
             return;
         }
-        if (s.Position.Z < z - 1e-9)
+        if (s.IsUnderHome)
             AddLinear(MoveKind.Rapid, s.Position with { Z = z }, line, s);
     }
 
@@ -3865,7 +4075,7 @@ public sealed partial class Interpreter
         /// <summary>LinuxCNC G41.1 / G42.1 D: the cutter radius the program gives, mm.</summary>
         public double? CutterRadius { get; set; }
 
-        /// <summary>LinuxCNC: the pause at the bottom of G74, G82, G84, G86 and G89 (P), seconds.</summary>
+        /// <summary>The pause at the bottom of a cycle that has one (P), seconds.</summary>
         public double CycleDwell { get; set; }
 
         /// <summary>LinuxCNC G2 / G3 P: the turns of the arc of this block.</summary>
@@ -4002,6 +4212,7 @@ public sealed partial class Interpreter
         {
             Cycle = 0;
             CycleR = CycleBottom = CycleQ = null;
+            CycleDwell = 0;
             CyclePecks = null;
             CycleFullRetract = null;
         }
@@ -4046,6 +4257,14 @@ public sealed partial class Interpreter
 
         /// <summary>The polar values of the block being run, kept once it has run.</summary>
         public (Vec3 Origin, double Radius, double Angle)? PolarPending { get; set; }
+
+        /// <summary>The polar values of a move that is made hold for the next one, in a repeat of a cycle too.</summary>
+        public void KeepPolar()
+        {
+            if (PolarPending is { } polar)
+                (PolarOrigin, PolarRadius, PolarAngle) = polar;
+            PolarPending = null;
+        }
 
         /// <summary>Where the last G92 put the program (the wire's mirror and rotation centre).</summary>
         public Vec3 G92Point { get; set; }
@@ -4238,6 +4457,9 @@ public sealed partial class Interpreter
         public bool ModalCycleCall { get; set; }
         public bool CycleCallNow { get; set; }
 
+        /// <summary>CYCL CALL POS, or G79 with a position: where the cycle of this block runs.</summary>
+        public CycleCallPosition? CycleCallAt { get; set; }
+
         /// <summary>A Heidenhain G220 / G221 read, but not run yet.</summary>
         public (int Pattern, int Line)? HhPattern { get; set; }
 
@@ -4375,6 +4597,9 @@ public sealed partial class Interpreter
         /// <summary>Height shown for "home in Z" (G53 Z…, G28 Z…), in G54 coordinates, mm.</summary>
         public double SafeZ { get; set; } = 25;
 
+        /// <summary>The head stands lower than its home.</summary>
+        public bool IsUnderHome => Transform.Apply(Position).Z < SafeZ - Shift.Z - 1e-9;
+
         /// <summary>A mill whose program writes Z: the head starts at home and goes home on M6.</summary>
         public bool HeadHomeAtStart { get; set; }
 
@@ -4429,8 +4654,20 @@ public sealed partial class Interpreter
         /// <summary>Whether the wire is through the part (after T91, before T90).</summary>
         public bool WireThreaded { get; set; } = true;
 
+        /// <summary>The program has cut the wire: from there on it cuts only after threading.</summary>
+        public bool WireWasCut { get; set; }
+
         /// <summary>Corners asked for at the end of a move (Sodick G01 … R; Fanuc and Haas ,R and ,C; Heidenhain G24–G27).</summary>
         public Dictionary<int, CornerCut> Corners { get; } = new();
+
+        /// <summary>How often the program has asked for a value to decide where it goes on.</summary>
+        public long Asked { get; set; }
+
+        /// <summary>How often a variable or a work offset has got another value.</summary>
+        public long Changes { get; private set; }
+
+        /// <summary>Fanuc: the names of programs, by the number that stands for them here.</summary>
+        public Dictionary<int, string> ProgramNames { get; } = [];
 
         /// <summary>A Haas G150 whose outline subprogram is running.</summary>
         public HaasPocket? Pocket { get; set; }
@@ -4519,13 +4756,13 @@ public sealed partial class Interpreter
                 case 5042: return Position.Y * scale;
                 case 5043: return Position.Z * scale;
                 case 4002: return Plane switch { Plane.XY => 17, Plane.ZX => 18, _ => 19 };
-                case 4005: return 94;
+                case 4005: return Lathe is null ? FeedMode / 10 : 94;
                 case 4007: return Compensation switch { CutterCompensation.Off => 40, CutterCompensation.Left => 41, _ => 42 };
                 case 4009: return Cycle == 0 ? 80 : Cycle / 10;
                 case 4010: return ReturnToInitial ? 98 : 99;
                 case 4014: return WorkCode >= 1000 ? 54.1 : WorkCode;
                 case 4107: return ActiveD ?? 0;
-                case 4109: return Feed * scale;
+                case 4109: return FeedMode == InverseTimeFeed ? Feed : Feed * scale;
                 case 4111: return LengthRegister;
                 case 4119: return Spindle;
                 case 4120: return Tool;
@@ -4589,14 +4826,19 @@ public sealed partial class Interpreter
             switch (n)
             {
                 case >= 1 and <= 33:
+                    Changes += _locals.Peek()[n] == value ? 0 : 1;
                     _locals.Peek()[n] = value;
                     return true;
                 case (>= 100 and <= 199) or (>= 200 and <= 499) or (>= 500 and <= 999) or 3901 or 3902:
+                    Changes += _common.GetValueOrDefault(n) == value ? 0 : 1;
                     _common[n] = value;
                     return true;
                 case >= HeidenhainIsoReader.QBase:
                     if (value is double known && !UndefinedRead)
+                    {
                         Q[n - HeidenhainIsoReader.QBase] = known;
+                        HhCycleGiven.Add(n - HeidenhainIsoReader.QBase); // a cycle's Q374=+Q5 on a line of its own
+                    }
                     else
                         Undefine(n - HeidenhainIsoReader.QBase); // Q2 = Q1, and Q1 is undefined
                     return true;
@@ -4654,6 +4896,7 @@ public sealed partial class Interpreter
             if (Moves.Count > 0 && code == 0)
                 _drawnExternal ??= old;
             WorkTable[code] = value;
+            Changes++;
             UpdateShift();
         }
 
@@ -4753,13 +4996,51 @@ public sealed partial class Interpreter
                 }
             }
             CarryPart();
+            if (IsWire && kind != MoveKind.Rapid && !NoDischarge)
+                CheckWireCut(compensation, other is null ? taper : 0, other is null ? 0 : taper, other is not null, mirrored, line);
+            else
+                (_cutLeans, _cutHasShape) = (false, false);
             var move = new Move(Moves.Count, line, kind, start, end, center, Plane,
                 feed, Tool, Spindle, compensation, radius, NotCutting: Probing || IsTurning || (IsWire && (!WireThreaded || NoDischarge)),
-                Taper: other is null ? taper : 0, Other: other) { EstimatedFeed = estimated, Turning = turning };
+                Taper: other is null ? taper : 0, Other: other)
+            {
+                EstimatedFeed = estimated,
+                Turning = turning,
+                WithoutPower = IsWire && WireThreaded && NoDischarge,
+                UprightSide = IsWire && other is null && taper == 0 && (TaperSide != 0 || TaperMode),
+            };
             if (FeedMode == InverseTimeFeed && kind != MoveKind.Rapid)
                 move = move with { Feed = Feed * move.Length }; // F is one over the minutes the move takes
             LastProgrammed = move with { Kind = programmedKind, Start = programmedStart, End = programmedEnd, Center = programmedCentre };
             return Append(move);
+        }
+
+        /// <summary>The wire is cut: nothing cuts until it is threaded again.</summary>
+        public void CutWire() => (WireThreaded, WireWasCut) = (false, true);
+
+        // The cut that runs: does the wire lean by an angle in it, has the other face a shape of its own.
+        private bool _cutLeans, _cutHasShape;
+
+        /// <summary>A move that cuts with the wire: whether it is threaded, and whether its taper angle can be followed.</summary>
+        /// <param name="taper">The angle that the wire leans by.</param>
+        /// <param name="unused">The angle that is in force while the other face has a shape of its own.</param>
+        /// <param name="hasShape">The other face has a shape of its own on this move.</param>
+        private void CheckWireCut(CutterCompensation compensation, double taper, double unused, bool hasShape, bool mirrored, int line)
+        {
+            if (!WireThreaded && !WireWasCut && compensation != CutterCompensation.Off)
+            {
+                string thread = Fanuc ? "M60" : WireOffsetsOnMachine ? "M06" : "T91";
+                Warning(line, $"A contour with G41 / G42 before the wire is threaded in the program ({thread}): it is assumed to be threaded by hand, so this cuts.");
+                WireThreaded = true;
+            }
+            if (!WireThreaded)
+                return;
+            _cutLeans |= taper != 0 || unused != 0;
+            _cutHasShape |= hasShape;
+            if (_cutLeans && _cutHasShape && !OffsetMode && !ContourMode)
+                WarnOnce("lean-taper", line, "A taper angle in the same cut as U / V or a shape of its own for the other face: the two together are not simulated. The angle is left out of this cut, the wire leans by U / V or by that shape only.");
+            if (taper != 0 && mirrored && !WireOffsetsOnMachine)
+                WarnOnce("wire-mirror-taper", line, "Taper with a mirror or an axis exchange (G05, G06, G08) on: the wire is drawn leaning to the mirrored side, as the contour. The manual says the machine may not turn the taper over by itself: check the direction of the angle on a dry run.");
         }
 
         private double UsableWireFeed => double.IsFinite(_options.WireFeedRate) && _options.WireFeedRate > 0 ? _options.WireFeedRate : 3;

@@ -1,4 +1,5 @@
 using CutSight.Core.Geometry;
+using CutSight.Core.Toolpaths;
 
 namespace CutSight.Core.Machining;
 
@@ -155,10 +156,12 @@ public sealed partial class Heightmap
             return CutTiltedForm(a, b, frame, tool, operation, rise);
         // The holder first, against the material as it is before this cut.
         double holder = 0;
-        foreach (var (radius, bottom) in OnlyCuts ? [] : tool.Holder)
-            holder = Math.Max(holder, Meets(TiltedSweep.Cylinder(a, b, frame, radius, bottom)));
+        foreach (var piece in OnlyCuts ? [] : tool.Holder)
+            holder = Meets(a, b, frame, piece, holder);
         double shank = !OnlyCuts && tool.ShankRadius > tool.Radius + 1e-6 ? Meets(TiltedSweep.Cylinder(a, b, frame, tool.ShankRadius, tool.FluteLength)) : 0;
-        var cut = Remove(TiltedSweep.Cutter(a, b, frame, tool), tool.FluteLength, operation);
+        // What the flutes reach on the way down is no longer there when a neck comes.
+        double passed = tool.ShankRadius < tool.Radius - RapidSideTolerance ? Math.Abs(frame.ToPlane(b - a).Z) : 0;
+        var cut = Remove(TiltedSweep.Cutter(a, b, frame, tool), tool.FluteLength + passed, operation);
         return cut with { Holder = holder, Shank = Math.Max(cut.Shank, shank) };
     }
 
@@ -172,6 +175,22 @@ public sealed partial class Heightmap
                 most = Math.Max(most, Math.Max(sweep.Along(x, y, Bottom), sweep.Along(x, y, Top)));
         }
         return most;
+    }
+
+    /// <summary>A cone is looked at in cylinders that are nowhere farther from it than this, mm.</summary>
+    private const double ConeStep = 0.05;
+
+    /// <summary>How far material stands over the lower end of a piece of a tilted tool, inside it, when that is more than is known already.</summary>
+    private double Meets(Vec3 a, Vec3 b, PlaneFrame frame, in OutlinePiece piece, double most)
+    {
+        // The cylinder round a cone first, and its halves only when that is not clear.
+        double found = Meets(TiltedSweep.Cylinder(a, b, frame, piece.Radius, piece.Bottom, piece.End));
+        if (found <= most)
+            return most;
+        if (Math.Abs(piece.RadiusTop - piece.RadiusBottom) <= ConeStep)
+            return found;
+        var (lower, upper) = piece.Halves();
+        return Meets(a, b, frame, upper, Meets(a, b, frame, lower, most));
     }
 
     /// <summary>How far material stands above the lower face of a cylinder about the tool's axis, inside it (0 = clear).</summary>

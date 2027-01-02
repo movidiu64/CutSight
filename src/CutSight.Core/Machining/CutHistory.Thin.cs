@@ -72,6 +72,75 @@ internal sealed partial class CutHistory
 
     private bool? _openUpwards;
 
+    /// <summary>The raw part: what programs before have cut off it counts only where that is known as a grid.</summary>
+    private RawPart Raw => _raw ??= stock.Part?.Raw ?? RawPart.Of(stock);
+
+    private RawPart? _raw;
+
+    /// <summary>A model that programs before have cut: only the columns of its grid tell where there is material.</summary>
+    private bool IsColumns => stock.Shape == StockShape.Part && Raw.Mesh is not null;
+
+    /// <summary>From this height up what is beside the raw part is beside it all the way up: a block begins at its bottom, a bar that lies is widest in its middle.</summary>
+    private double OpenFrom => _openFrom ??= IsColumns ? HighestFloor() : Raw.Axis is 0 or 1 ? (Raw.Min.Z + Raw.Max.Z + Raw.Bore) / 2 : stock.Min.Z;
+
+    private double? _openFrom;
+
+    private double HighestFloor()
+    {
+        _blank ??= new Heightmap(stock, maxCellsPerSide);
+        double highest = stock.Min.Z;
+        for (int j = 0; j < _blank.Ny; j++)
+        {
+            for (int i = 0; i < _blank.Nx; i++)
+            {
+                int n = _blank.LayersOf(i, j, out var layer, out var all);
+                if (n > 0)
+                    highest = Math.Max(highest, all.IsEmpty ? layer.Low : all[^1].Low);
+            }
+        }
+        return highest;
+    }
+
+    /// <summary>How far up from a point the raw part begins; 0 when the point is in it, or when nothing is above it.</summary>
+    private double Below(Vec3 p, Vec3 up)
+    {
+        if (p.Z >= stock.Min.Z && InRaw(p))
+            return 0;
+        double enter = 0, leave = double.PositiveInfinity;
+        var (min, max) = (Vec3.Max(stock.Min, Raw.Min), Vec3.Min(stock.Max, Raw.Max));
+        if (!Clip(p.X, up.X, min.X, max.X, ref enter, ref leave) || !Clip(p.Y, up.Y, min.Y, max.Y, ref enter, ref leave) || !Clip(p.Z, up.Z, min.Z, max.Z, ref enter, ref leave))
+            return 0;
+        if (IsColumns)
+        {
+            _blank ??= new Heightmap(stock, maxCellsPerSide);
+            int i = Math.Clamp((int)((p.X - stock.Min.X) / _blank.Cell), 0, _blank.Nx - 1), j = Math.Clamp((int)((p.Y - stock.Min.Y) / _blank.Cell), 0, _blank.Ny - 1);
+            int n = _blank.LayersOf(i, j, out var layer, out var all);
+            for (int k = 0; k < n && up.Z > 1 - 1e-12; k++)
+            {
+                if (!all.IsEmpty) layer = all[k];
+                if (layer.High > p.Z)
+                    return Math.Max(0, layer.Low - p.Z);
+            }
+            return 0;
+        }
+        if (Raw.Axis < 0)
+            return enter;
+        // Across the axis of the bar: into its round side, and out of its hole.
+        var q = p - (Raw.Min + Raw.Max) * 0.5;
+        var (u, v, du, dv) = Raw.Axis switch { 0 => (q.Y, q.Z, up.Y, up.Z), 1 => (q.X, q.Z, up.X, up.Z), _ => (q.X, q.Y, up.X, up.Y) };
+        double a = du * du + dv * dv, b = u * du + v * dv, c = u * u + v * v;
+        if (a < 1e-12)
+            return c < Raw.Radius * Raw.Radius && c >= Raw.Bore * Raw.Bore / 4 ? enter : 0;
+        double outside = b * b - a * (c - Raw.Radius * Raw.Radius), hole = b * b - a * (c - Raw.Bore * Raw.Bore / 4);
+        if (outside <= 0)
+            return 0;
+        enter = Math.Max(enter, (-b - Math.Sqrt(outside)) / a);
+        leave = Math.Min(leave, (-b + Math.Sqrt(outside)) / a);
+        if (Raw.Bore > 0 && hole > 0 && enter > (-b - Math.Sqrt(hole)) / a - 1e-9)
+            enter = Math.Max(enter, (-b + Math.Sqrt(hole)) / a);
+        return leave > enter ? enter : 0;
+    }
+
     /// <summary>More of them than this are not kept.</summary>
     private const long MostKept = 5_000_000;
 
@@ -120,7 +189,9 @@ internal sealed partial class CutHistory
     /// <summary>How deep something stands in the way of the lower side of a tool on a straight way; 0 when nothing does.</summary>
     /// <param name="frame">Of a tool that leans; null for an upright one.</param>
     /// <param name="lowest">As low as the whole move comes: what is clear there needs no look for its other parts.</param>
-    private double Under(Heightmap map, Vec3 a, Vec3 b, PlaneFrame? frame, ToolProfile tool, int before, double lowest)
+    /// <param name="end">How long the tool is.</param>
+    /// <remarks>Where the tool is under the part, as in a hole that goes through, its lower side is looked at where the part begins: what stands there is in its way too.</remarks>
+    private double Under(Heightmap map, Vec3 a, Vec3 b, PlaneFrame? frame, ToolProfile tool, int before, double lowest, double end)
     {
         if (frame is null ? !IsOver(a, b, tool.Radius) : map.CellsUnder(TiltedSweep.Cylinder(a, b, frame, tool.Radius, 0)) is null)
             return 0;
@@ -131,10 +202,15 @@ internal sealed partial class CutHistory
         var (ux, uy) = length > 1e-9 ? (x / length, y / length) : (1.0, 0.0);
         if (length <= 1e-9)
         {
+            end += Math.Abs(b.Z - a.Z);
             a = b = a.Z < b.Z ? a : b;
             length = 0;
         }
         double side = tool.HeightAt(r), slope = length > 0 ? (b.Z - a.Z) / length : 0;
+        var up = frame?.Z ?? Upwards;
+        // No lower than this: under it there is nothing.
+        double floor = frame is null ? stock.Min.Z : double.NegativeInfinity;
+        lowest = Math.Max(lowest, floor);
         if (IsAllInOne())
             return 0;
 
@@ -143,7 +219,8 @@ internal sealed partial class CutHistory
         double step = map.Cell * Math.Pow(2, level), size = step, deepest = 0;
         while (size < r / 2)
             size *= 2;
-        var clear = frame is null ? ClearOf(level, step) : null;
+        var clear = frame is null && Math.Max(Math.Min(a.Z, b.Z), floor) >= OpenFrom ? ClearOf(level, step) : null;
+        lowest = Math.Max(lowest, OpenFrom);
         double left = First(Math.Min(a.X, b.X) - r, stock.Min.X), front = First(Math.Min(a.Y, b.Y) - r, stock.Min.Y), right = Math.Max(a.X, b.X) + r, back = Math.Max(a.Y, b.Y) + r;
         for (double v = front; v < back; v += size)
         {
@@ -200,11 +277,17 @@ internal sealed partial class CutHistory
         // All four sides of the squares that a piece of the edge begins and ends in.
         bool IsKnownAt((double U, double V) p) => Known(p.U, p.V) && Known(p.U + step, p.V) && Known(p.U, p.V + step);
 
-        bool Known(double u, double v) => IsKept(u, v, out int square) && IsKnown(square, Math.Min(a.Z, b.Z) + Tolerance);
+        bool Known(double u, double v) => IsKept(u, v, out int square) && IsKnown(square, Math.Max(Math.Min(a.Z, b.Z), floor) + Tolerance);
 
         Vec3 At(double u, double v, double z) => frame is null ? new Vec3(u, v, z) : frame.ToPart(new Vec3(u, v, z));
 
-        double Surface(double u, double v) => Over(a, b, tool, u, v);
+        double Surface(double u, double v) => Over(a, b, tool, u, v) is var z && double.IsInfinity(z) ? z
+            : Below(At(u, v, z), up) is var below && z + below < Math.Max(a.Z, b.Z) + end ? z + below : z;
+
+        // A cut that goes on along the axis of the tool has all over a point that it has. Any other has to have it where the part is.
+        bool IsOpen(Taker by) => by.Side == -1 && (MoveOf(by).Frame?.Z ?? Upwards) is var axis && (axis - up).Length < 1e-9;
+
+        bool HasOver(Taker by, bool open, Vec3 p) => Takes(by, p) && (open || InRaw(p));
 
         // Most often a rapid goes back to where a single cut has been.
         bool IsAllInOne()
@@ -212,14 +295,15 @@ internal sealed partial class CutHistory
             if (TakerOf(At(a.X, a.Y, a.Z + Tolerance), before) is not { } by || !IsStraight(by))
                 return false;
             int round = CutHistory.Round(r);
+            bool open = IsOpen(by);
             for (int k = 0; k < round; k++)
             {
                 var (sin, cos) = Math.SinCos(2 * Math.PI * k / round);
                 if (!Has(a) || (length > 0 && !Has(b)))
                     return false;
 
-                bool Has(Vec3 tip) => Takes(by, At(tip.X + r * cos, tip.Y + r * sin, tip.Z + Tolerance))
-                    && (side <= 0 || Takes(by, At(tip.X + r * cos, tip.Y + r * sin, tip.Z + side + Tolerance)));
+                bool Has(Vec3 tip) => HasOver(by, open, At(tip.X + r * cos, tip.Y + r * sin, tip.Z + Tolerance))
+                    && (side <= 0 || HasOver(by, open, At(tip.X + r * cos, tip.Y + r * sin, tip.Z + side + Tolerance)));
             }
             return true;
         }
@@ -232,15 +316,15 @@ internal sealed partial class CutHistory
             if (away > r + reach)
                 return;
             double from = a.Z + slope * Math.Clamp(along - r - reach, 0, length), to = a.Z + slope * Math.Clamp(along + r + reach, 0, length);
-            double low = Math.Min(from, to) + Tolerance, high = Math.Max(from, to) + side + Tolerance;
+            double low = Math.Max(Math.Min(from, to), floor) + Tolerance, high = Math.Max(Math.Max(from, to) + side + Tolerance, low);
             var middle = At(u + half, v + half, (low + high) / 2);
-            double room = reach + (high - low) / 2;
-            if (middle.X < stock.Min.X - room || middle.X > stock.Max.X + room || middle.Y < stock.Min.Y - room || middle.Y > stock.Max.Y + room
-                || middle.Z < stock.Min.Z - room || middle.Z > stock.Max.Z + room)
+            double room = reach + (high - low) / 2, enter = 0, leave = double.PositiveInfinity;
+            if (!Clip(middle.X, up.X, stock.Min.X - room, stock.Max.X + room, ref enter, ref leave) || !Clip(middle.Y, up.Y, stock.Min.Y - room, stock.Max.Y + room, ref enter, ref leave)
+                || !Clip(middle.Z, up.Z, stock.Min.Z - room, stock.Max.Z + room, ref enter, ref leave))
                 return;
             if (size > step * 1.5)
             {
-                if (TakerOf(At(u + half, v + half, low), before) is { } by && IsStraight(by) && HasAll(by, low) && (high - low < 1e-9 || HasAll(by, high)))
+                if (TakerOf(At(u + half, v + half, low), before) is { } by && IsStraight(by) && IsOpen(by) is var open && HasAll(by, open, low) && (high - low < 1e-9 || HasAll(by, open, high)))
                     return;
                 Square(u, v, half);
                 Square(u + half, v, half);
@@ -253,7 +337,8 @@ internal sealed partial class CutHistory
             Along(t => (u + t * size, v));
             Along(t => (u, v + t * size));
 
-            bool HasAll(Taker by, double z) => Takes(by, At(u, v, z)) && Takes(by, At(u + size, v, z)) && Takes(by, At(u, v + size, z)) && Takes(by, At(u + size, v + size, z));
+            bool HasAll(Taker by, bool open, double z) => HasOver(by, open, At(u, v, z)) && HasOver(by, open, At(u + size, v, z)) && HasOver(by, open, At(u, v + size, z))
+                && HasOver(by, open, At(u + size, v + size, z));
         }
 
         // From one cut to the next along a short line, from 0 to 1 of it.
@@ -294,7 +379,7 @@ internal sealed partial class CutHistory
         void Deep(double u, double v)
         {
             var p = At(u, v, Surface(u, v) + Tolerance);
-            deepest = Math.Max(deepest, Tolerance + Reach(p, frame?.Z ?? Upwards, deepest - Tolerance, before));
+            deepest = Math.Max(deepest, Math.Min(end > 0 ? end : double.PositiveInfinity, Tolerance + Reach(p, up, deepest - Tolerance, before)));
         }
     }
 

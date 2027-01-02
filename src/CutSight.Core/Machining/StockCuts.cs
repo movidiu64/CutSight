@@ -52,7 +52,7 @@ internal sealed class StraightCut(Vec3 a, Vec3 b, ToolProfile tool) : UprightCut
         if (away2 > Tool.Radius * Tool.Radius)
             return double.PositiveInfinity;
         double length = Math.Sqrt(length2);
-        if (length < 1e-9 || Math.Abs(b.Z - a.Z) < 1e-12 || Tool.IsWire || Tool.Form is not null)
+        if (length < 1e-9 || Math.Abs(b.Z - a.Z) < 1e-12 || Tool.IsWire)
             return Math.Min(a.Z, b.Z) + Tool.HeightAt(Math.Sqrt(away2));
         double beside = (px * uy - py * ux) / length;
         return a.Z + Tool.LowestAt((px * ux + py * uy) / length, beside * beside, length, (b.Z - a.Z) / length);
@@ -236,6 +236,38 @@ internal sealed class StockCuts
             return true;
         }
         return false;
+    }
+
+    /// <summary>
+    /// How far along a line one cut that takes a point of it goes on without a break; the point itself where none does. What stands right after
+    /// that is found however thin it is, if no other cut takes it.
+    /// </summary>
+    /// <param name="step">How close the places are that are looked at: in a straight cut there are no gaps, in others there can be.</param>
+    public double Along(Vec3 p, Vec3 way, double from, double step, double far)
+    {
+        var start = p + way * from;
+        if (Array.Find(BlockOf(start), c => c.Has(start) && c.Takes(start)) is not { } cut)
+            return from;
+        double last = from;
+        while (last < far)
+        {
+            double next = last + step;
+            if (Takes(next))
+            {
+                last = next;
+                continue;
+            }
+            while (next - last > 1e-6)
+            {
+                double middle = (last + next) / 2;
+                if (Takes(middle)) last = middle;
+                else next = middle;
+            }
+            break;
+        }
+        return last;
+
+        bool Takes(double at) => p + way * at is var q && cut.Has(q) && cut.Takes(q);
     }
 
     private StockCut[] BlockOf(Vec3 p)

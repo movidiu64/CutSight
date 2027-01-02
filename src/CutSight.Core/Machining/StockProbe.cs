@@ -136,9 +136,38 @@ public sealed class StockProbe
     internal Heightmap Map => _map;
 
     /// <summary>The highest place that is left of the stock: the top of the part, once the raw top is milled off.</summary>
-    public double Highest => _highest ??= _map.Highest();
+    public double Highest => _highest ??= FindHighest();
 
     private double? _highest;
+
+    /// <summary>That of the grid, or of a rib that stands between the middles of its cells: above all cells, lines along them are followed from cut to cut.</summary>
+    private double FindHighest()
+    {
+        double highest = _map.Highest();
+        const double over = 0.002;
+        if (highest > _stock.Max.Z - over || _stock.Shape is not (StockShape.Box or StockShape.Cylinder) || _map.PiecesOut)
+            return highest;
+        var gate = new Lock();
+        Parallel.For(0, _map.Nx + _map.Ny, k =>
+        {
+            var (at, way) = k < _map.Nx ? (new Vec3(_map.CellX(k), _stock.Min.Y, 0), new Vec3(0, 1, 0)) : (new Vec3(_stock.Min.X, _map.CellY(k - _map.Nx), 0), new Vec3(1, 0, 0));
+            while (true)
+            {
+                at = at with { Z = Volatile.Read(ref highest) + over };
+                if (at.Z >= _stock.Max.Z)
+                    return;
+                if ((IsMaterial(at + way * over) ? at : NextMaterial(at + way * over, way)) is not { } rib || SurfaceAt(rib.X + way.X * over, rib.Y + way.Y * over) is not { } top)
+                    return;
+                lock (gate)
+                {
+                    if (top > highest)
+                        Volatile.Write(ref highest, top);
+                }
+                at = rib + way * Math.Max(over, 0.25 * _map.Cell);
+            }
+        });
+        return highest;
+    }
 
     /// <summary>The probe for the whole program.</summary>
     public static StockProbe ForAll(Toolpath toolpath, Heightmap map) => new(toolpath, map, toolpath.Moves.Count);
@@ -259,30 +288,43 @@ public sealed class StockProbe
         dirX /= length;
         dirY /= length;
         bool material = IsMaterial(p);
-        return (Boundary(p, -dirX, -dirY, material), Boundary(p, dirX, dirY, material), material);
+        return material ? (EndOfMaterial(p, -dirX, -dirY), EndOfMaterial(p, dirX, dirY), true)
+            : (NextMaterial(p, new(-dirX, -dirY, 0)), NextMaterial(p, new(dirX, dirY, 0)), false);
     }
 
     /// <summary>The next place along any direction where material starts or ends; null when it runs out of the stock in free space.</summary>
     public Vec3? Next(Vec3 p, Vec3 direction)
     {
-        bool material = IsMaterial(p);
-        double step = 0.25 * _map.Cell, far = 2 * _stock.Size.Length;
         direction = direction.Unit();
+        if (!IsMaterial(p))
+            return NextMaterial(p, direction);
+        double step = 0.25 * _map.Cell, far = 2 * _stock.Size.Length;
         for (double s = step; s <= far; s += step)
         {
+            if (!IsMaterial(p + direction * s))
+                return Change(p, direction, s, s - step);
+        }
+        return null;
+    }
+
+    /// <summary>What stands between two cuts and is thinner than this comes from rounded numbers in the program, mm.</summary>
+    private const double Hair = 0.01;
+
+    /// <summary>
+    /// The next place along a direction where material starts, from a place in free space. It is followed from the end of one cut to the next, so
+    /// that a wall thinner than a cell is found too.
+    /// </summary>
+    private Vec3? NextMaterial(Vec3 p, Vec3 direction)
+    {
+        double step = 0.25 * _map.Cell, far = 2 * _stock.Size.Length;
+        for (double s = 0; s <= far;)
+        {
+            double free = _cuts.Along(p, direction, s, step, far), next = free > s ? free + Hair : s + step;
+            if (IsMaterial(p + direction * next))
+                return Change(p, direction, next, free);
+            s = next;
             var at = p + direction * s;
-            if (IsMaterial(at) != material)
-            {
-                double a = s - step, b = s;
-                while (b - a > 1e-6)
-                {
-                    double middle = (a + b) / 2;
-                    if (IsMaterial(p + direction * middle) == material) a = middle;
-                    else b = middle;
-                }
-                return p + direction * ((a + b) / 2);
-            }
-            if (!material && (at.X < _stock.Min.X || at.X > _stock.Max.X || at.Y < _stock.Min.Y || at.Y > _stock.Max.Y || at.Z < _stock.Min.Z || at.Z > _stock.Max.Z)
+            if ((at.X < _stock.Min.X || at.X > _stock.Max.X || at.Y < _stock.Min.Y || at.Y > _stock.Max.Y || at.Z < _stock.Min.Z || at.Z > _stock.Max.Z)
                 && !Comes(at))
                 return null;
         }
@@ -293,8 +335,32 @@ public sealed class StockProbe
             || direction.Y <= 0 && at.Y < _stock.Min.Y || direction.Z >= 0 && at.Z > _stock.Max.Z || direction.Z <= 0 && at.Z < _stock.Min.Z);
     }
 
-    /// <summary>First point from p along a horizontal direction where material starts or ends.</summary>
-    private Vec3? Boundary(Vec3 p, double dx, double dy, bool startsInMaterial)
+    /// <summary>Where on a line material starts or ends, between a place in it and one in free space.</summary>
+    private Vec3 Change(Vec3 p, Vec3 direction, double one, double other)
+    {
+        bool material = IsMaterial(p + direction * one);
+        while (Math.Abs(other - one) > 1e-6)
+        {
+            double middle = (one + other) / 2;
+            if (IsMaterial(p + direction * middle) == material) one = middle;
+            else other = middle;
+        }
+        return p + direction * ((one + other) / 2);
+    }
+
+    /// <summary>How high a wall is that stands at a place in a direction, close to it, also when it is a thin one.</summary>
+    public double? TopOfWall(Vec3 foot, double dirX, double dirY)
+    {
+        foreach (double by in new[] { 0.05, 0.02, 0.004 })
+        {
+            if (IsMaterial(foot + new Vec3(dirX, dirY, 0) * by))
+                return SurfaceAt(foot.X + dirX * by, foot.Y + dirY * by);
+        }
+        return SurfaceAt(foot.X + dirX * 0.05, foot.Y + dirY * 0.05);
+    }
+
+    /// <summary>First point from one in the material along a horizontal direction where it ends.</summary>
+    private Vec3? EndOfMaterial(Vec3 p, double dx, double dy)
     {
         // Coarse: half-cell steps on the heightmap; then bisection on the exact surface.
         double step = _map.Cell * 0.5;
@@ -303,13 +369,13 @@ public sealed class StockProbe
         double inside = 0;
         for (double s = step; s <= reach; s += step)
         {
-            if (CoarseMaterial(At(s)) != startsInMaterial)
+            if (!CoarseMaterial(At(s)))
             {
                 // The change is within a cell of here; find it exactly, starting a cell back.
                 double a = Math.Max(inside - _map.Cell, 0), b = s + _map.Cell;
-                if (IsMaterial(At(a)) != startsInMaterial)
+                if (!IsMaterial(At(a)))
                     a = 0;
-                if (IsMaterial(At(b)) == startsInMaterial)
+                if (IsMaterial(At(b)))
                 {
                     inside = s;
                     continue; // the grid saw a change the exact surface does not have here
@@ -317,20 +383,15 @@ public sealed class StockProbe
                 while (b - a > Tolerance)
                 {
                     double m = (a + b) / 2;
-                    if (IsMaterial(At(m)) == startsInMaterial) a = m;
+                    if (IsMaterial(At(m))) a = m;
                     else b = m;
                 }
                 return At((a + b) / 2);
             }
             inside = s;
-            if (!startsInMaterial && !_stock.ContainsXY(At(s).X, At(s).Y) && OutsideBox(At(s)))
-                return null; // open to the outside
         }
         return null;
     }
-
-    private bool OutsideBox(Vec3 q) =>
-        q.X < _stock.Min.X || q.X > _stock.Max.X || q.Y < _stock.Min.Y || q.Y > _stock.Max.Y;
 
     private bool CoarseMaterial(Vec3 q)
     {

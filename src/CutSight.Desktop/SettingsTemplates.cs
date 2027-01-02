@@ -56,7 +56,7 @@ internal static class SettingsTemplates
         try
         {
             Directory.CreateDirectory(Folder);
-            File.WriteAllText(PathOf(name), text, new UTF8Encoding(false));
+            ProgramFile.WriteWhole(PathOf(name), new UTF8Encoding(false).GetBytes(text));
             return null;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)

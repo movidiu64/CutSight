@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text.RegularExpressions;
+using AvaloniaEdit.Document;
 using CutSight.Core.Editing;
 using TextSearch = CutSight.Core.Editing.TextSearch;
 
@@ -22,7 +23,9 @@ internal sealed partial class ProgramText
     private const int SearchedAtOnce = 2_000_000;
 
     private TextSearch? _search;
-    private (int First, int Last)? _inside;
+
+    /// <summary>The lines to search in, from the start of the first to the end of the last one: they go along when something is written above.</summary>
+    private (TextAnchor First, TextAnchor Last)? _inside;
     private bool _listsBookmarks;
 
     public IReadOnlyList<Found> Found { get; private set; } = [];
@@ -115,7 +118,7 @@ internal sealed partial class ProgramText
 
     private void SetInside((int First, int Last)? lines)
     {
-        _inside = lines;
+        _inside = lines is var (first, last) ? (Anchor(Line(first).Offset), Anchor(Line(last).EndOffset)) : null;
         InsideButton.Classes.Set("on", lines is not null);
     }
 
@@ -195,8 +198,28 @@ internal sealed partial class ProgramText
     {
         if (_inside is not var (first, last))
             return (0, int.MaxValue);
-        var document = Editor.Document;
-        return (document.GetLineByNumber(Math.Min(first, document.LineCount)).Offset, document.GetLineByNumber(Math.Min(last, document.LineCount)).EndOffset);
+        DocumentLine from = Editor.Document.GetLineByOffset(first.Offset), to = Editor.Document.GetLineByOffset(last.Offset);
+        // At the start of a line the end stands only when its own line was taken out.
+        return last.Offset > to.Offset ? (from.Offset, to.EndOffset) : (Math.Min(from.Offset, last.Offset), last.Offset);
+    }
+
+    /// <summary>The lines to search in, by their numbers as they are now.</summary>
+    private (int First, int Last)? InsideLines()
+    {
+        if (_inside is null)
+            return null;
+        var (start, end) = Inside();
+        DocumentLine first = Editor.Document.GetLineByOffset(start), last = Editor.Document.GetLineByOffset(end);
+        return (first.LineNumber, last != first && last.Offset == end ? last.LineNumber - 1 : last.LineNumber);
+    }
+
+    private DocumentLine Line(int number) => Editor.Document.GetLineByNumber(Math.Clamp(number, 1, Editor.Document.LineCount));
+
+    private TextAnchor Anchor(int offset)
+    {
+        var anchor = Editor.Document.CreateAnchor(offset);
+        (anchor.MovementType, anchor.SurviveDeletion) = (AnchorMovementType.AfterInsertion, true);
+        return anchor;
     }
 
     private void Look()

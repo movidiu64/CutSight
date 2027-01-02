@@ -350,7 +350,7 @@ public sealed partial class Interpreter
             Refuse("needs the tool radius");
             return;
         }
-        double plungeFeed = CycleLength(s, 11), feed = CycleLength(s, 12);
+        double plungeFeed = CycleFeed(s, 11), feed = CycleFeed(s, 12);
         if (feed <= 0)
             feed = s.MinuteFeed(line);
         if (plungeFeed <= 0)

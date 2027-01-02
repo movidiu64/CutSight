@@ -39,7 +39,7 @@ public sealed record HeidenhainSetup(
     internal IReadOnlyDictionary<int, PlaneFunction> Planes { get; init; } = new Dictionary<int, PlaneFunction>();
 
     /// <summary>M140 MB: the way back along the tool axis (in the program's units; null for MB MAX), and whether it is at feed.</summary>
-    public IReadOnlyDictionary<int, (double? Length, bool AtFeed)> Retracts { get; init; } = new Dictionary<int, (double? Length, bool AtFeed)>();
+    public IReadOnlyDictionary<int, (QValue? Length, bool AtFeed)> Retracts { get; init; } = new Dictionary<int, (QValue? Length, bool AtFeed)>();
 
     /// <summary>M120 LA: how many blocks the compensation looks ahead.</summary>
     internal IReadOnlyDictionary<int, int> LookAheads { get; init; } = new Dictionary<int, int>();
@@ -107,7 +107,7 @@ public static class HeidenhainIsoReader
     private static readonly Regex LeadingSequence = new(@"^\s*N\s*\d+", Options);
     private static readonly Regex FnAny = new(@"^\s*(N\s*\d+\s*)?D\s*\d+\b", Options);
     private static readonly Regex QOperand = new(@"^([+-]?)\s*Q\s*(\d+)$", Options);
-    private static readonly Regex QInWord = new(@"(?<![A-Z])([XYZIJKRFHSABC])\s*([+-]?)\s*Q\s*(\d+)", Options);
+    private static readonly Regex QInWord = new(@"(?<![A-Z])([XYZIJKRFHSTABC])\s*([+-]?)\s*Q\s*(\d+)", Options);
     private static readonly Regex CycleName = new(@"(?<![A-Z])(G\s*0*2\d\d)(?!\d)((?:\s+[A-Z][A-Z_]+)+)", Options);
     private static readonly Regex MirrorBlock = new(@"(?<![A-Z])G\s*0*28(?!\d)", Options);
     private static readonly Regex BareAxis = new(@"(?<![A-W])([XYZ])(?=\s|$|[XYZ])", Options);
@@ -123,11 +123,17 @@ public static class HeidenhainIsoReader
     private static readonly Regex OldCycle = new(@"(?<![A-Z])G\s*0*8[3-6](?!\d)", Options);
     private static readonly Regex OldParameter = new(@"\bP\s*0?([1-9])\s+F?\s*(" + Number + ")", Options);
 
-    private static readonly Regex Retract = new(@"(?<![A-Z])M\s*140(?!\d)\s*(?:MB\s*(MAX|" + Number + "))?", Options);
+    private static readonly Regex Retract = new(@"(?<![A-Z])M\s*140(?!\d)\s*(?:MB\s*(MAX|[+-]?\s*Q\s*\d+|" + Number + "))?", Options);
     private static readonly Regex FeedWord = new(@"(?<![A-Z])F\s*[\d.Q]", Options);
 
-    /// <summary>The words that belong to an M function, not to the block: M103 F20, M118 X1 Y1 B5, M120 LA10, M128 F1000, M197 DL2.</summary>
-    private static readonly Regex OwnWords = new(@"(?<![A-Z])(M\s*(?:103|118|120|128|197))(?!\d)((?:\s*(?:LA|DL|F|(?<=M\s*118.*)[XYZABCUVW])\s*[+-]?[\d.]+)+)", Options);
+    /// <summary>The words that belong to an M function, not to the block: M103 F20, M118 X1 Y1 B5, M120 LA10, M124 T0.01, M128 F1000, M197 DL2.</summary>
+    private static readonly Regex OwnWords = new(@"(?<![A-Z])(M\s*(?:103|118|120|124|128|197))(?!\d)((?:\s*(?:LA|DL|F|(?<=M\s*124\s*)T|(?<=M\s*118.*)[XYZABCUVW])\s*[+-]?\s*(?:Q\s*\d+|[\d.]+))+)", Options);
+
+    /// <summary>What a tool call adds to the length and the radius of the tool.</summary>
+    private static readonly Regex Oversize = new(@"(?<![A-Z])(?<name>DR2|DR|DL)\s*(?<value>[+-]?\s*(?:Q\s*\d+|\d+\.?\d*|\.\d+))", Options);
+
+    /// <summary>T5.1, a step of a tool in the tool table, and T QS5, its name in a string parameter.</summary>
+    private static readonly Regex IndexedTool = new(@"(?<![A-Z])T\s*(?:(?<number>\d+)\.(?<index>\d+)|QS\s*(?<name>\d+))", Options);
 
     private static readonly Regex Tcpm = new(@"^\s*(?<number>(?:N\s*\d+\s*)?)FUNCTION\s+(?<reset>RESET\s+)?TCPM\b(?<rest>.*)$", Options);
     private static readonly Regex TcpmSpatial = new(@"\bAXIS\s+SPAT\b", Options);
@@ -142,7 +148,7 @@ public static class HeidenhainIsoReader
         var parameterReferences = new Dictionary<int, IReadOnlyDictionary<int, (int Source, bool Negative)>>();
         var contours = new Dictionary<int, ContourChoice>();
         var planes = new Dictionary<int, PlaneFunction>();
-        var retracts = new Dictionary<int, (double? Length, bool AtFeed)>();
+        var retracts = new Dictionary<int, (QValue? Length, bool AtFeed)>();
         var lookAheads = new Dictionary<int, int>();
         var spatialTips = new HashSet<int>();
         var undefined = new Dictionary<int, int>();
@@ -309,6 +315,7 @@ public static class HeidenhainIsoReader
                 if (LookAheadWord.Match(code) is { Success: true } ahead)
                     lookAheads[i] = Math.Min(99, int.Parse(ahead.Groups[1].Value, c));
                 code = OwnWords.Replace(code, "$1");
+                code = ToolCall(code, i, notSimulated);
                 var retract = Retract.Match(code);
                 if (retract.Success)
                 {
@@ -316,7 +323,7 @@ public static class HeidenhainIsoReader
                     if (way.Length == 0)
                         notSimulated[i] = "M140 without MB: how far the tool goes back is not said; it stays where it is.";
                     else
-                        retracts[i] = (way.StartsWith("MAX", StringComparison.OrdinalIgnoreCase) ? null : double.Parse(way, c), FeedWord.IsMatch(code));
+                        retracts[i] = (way.StartsWith("MAX", StringComparison.OrdinalIgnoreCase) ? null : QValue.Read(way.Replace(" ", "")), FeedWord.IsMatch(code));
                     code = Retract.Replace(code, " M140");
                 }
 
@@ -359,6 +366,26 @@ public static class HeidenhainIsoReader
         }
 
         return new HeidenhainSetup(parameters, min, max) { Undefined = undefined, Labels = labels, Contours = contours, Planes = planes, Retracts = retracts, SpatialTips = spatialTips, LookAheads = lookAheads, NotSimulated = notSimulated, ParameterReferences = parameterReferences };
+    }
+
+    /// <summary>A tool call without its allowances DL, DR, DR2 and the index of the tool, and what is to be said about them.</summary>
+    private static string ToolCall(string code, int line, Dictionary<int, LocalText> notes)
+    {
+        var allowances = new List<string>();
+        code = Oversize.Replace(code, m =>
+        {
+            if (m.Groups["value"].ValueSpan.IndexOfAnyInRange('1', '9') >= 0 || m.Groups["value"].Value.Contains('Q', StringComparison.OrdinalIgnoreCase))
+                allowances.Add(m.Groups["name"].Value.ToUpperInvariant());
+            return " ";
+        });
+        if (allowances.Count > 0)
+            notes[line] = $"The tool oversize {string.Join(", ", allowances)} is not simulated: the tool is drawn with its own length and radius.";
+        return IndexedTool.Replace(code, m =>
+        {
+            notes[line] = m.Groups["name"].Success ? (LocalText)$"The name of the tool in QS{m.Groups["name"].Value} is not known here: the tool call is left out, the tool before stays."
+                : $"T{m.Groups["number"].Value}.{m.Groups["index"].Value} is a step of T{m.Groups["number"].Value} in the tool table of the control, with its own length and radius, which are not known here: T{m.Groups["number"].Value} is used.";
+            return m.Groups["name"].Success ? " " : "T" + m.Groups["number"].Value;
+        });
     }
 
     /// <summary>An FN operand: a number or ±Q n.</summary>

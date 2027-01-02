@@ -55,10 +55,23 @@ public static class HeidenhainKlartext
     private const string Value = @"[+-]?\s*(?:Q\s*\d+|\d+\.?\d*|\.\d+)";
 
     private static readonly Regex LookAhead = new(@"\G\s*LA\s*\+?(\d+)", Options);
+
+    /// <summary>The words that belong to an M function, not to the block: M103 F20, M118 X1 Y1 (the handwheel's range), M120 LA5, M124 T0.01, M128 F1000, M197 DL2.</summary>
+    private static readonly Regex OwnWords = new(
+        @"\G(?:(?<=M\s*118)(?:\s*[XYZABCUVW]\s*" + Value + @")+|(?<=M\s*1(?:03|28))\s*F\s*" + Value + @"|(?<=M\s*120)\s*LA\s*" + Value
+        + @"|(?<=M\s*124)\s*T\s*" + Value + @"|(?<=M\s*197)\s*DL\s*" + Value + ")", Options);
     private static readonly Regex Start = new(@"^\s*(?:\d+\s+)?BEGIN\s+PGM\b", Options);
+    private static readonly Regex CommentLine = new(@"^\s*(?:(?:\d+\s*)?;.*)?$", Options | RegexOptions.Singleline);
     private static readonly Regex Number = new(@"^\s*(/?)\s*\d+(?=\s|$)\s*(/?)", Options);
     private static readonly Regex QLine = new(@"^\s*Q\s*\d+\s*=", Options);
     private static readonly Regex QTool = new(@"\bQS\s*(\d+)\s*=\s*""([^""]*)""", Options);
+    private static readonly Regex CycleStart = new(@"^CYCL\s+DEF\b", Options);
+    private static readonly Regex CalledTool = new(@"\bTOOL\s+(?:CALL|DEF)\s+(\d+)", Options);
+
+    /// <summary>Label names get numbers from here on, above those of the control.</summary>
+    private const int FirstNamedLabel = 65_536;
+    private const int FirstNamedTool = 1000;
+
     private static readonly Regex Statement = new(@"^(BEGIN\s+PGM|END\s+PGM|BLK\s+FORM|TOOL\s+CALL|TOOL\s+DEF|CYCL\s+DEF|CYCL\s+CALL|CALL\s+LBL|CALL\s+PGM|SEL\s+PGM|CALL\s+SELECTED\s+PGM|SEL\s+CONTOUR|DECLARE\s+CONTOUR|CONTOUR\s+DEF|PATTERN\s+DEF|SEL\s+PATTERN|QC|LBL|FN|FUNCTION|PLANE|APPR|DEP|RND|CHF|CC|CP|CR|CTP|CT|LP|LN|L|C|STOP|M|Q)(?![A-Z])\s*", Options);
 
     /// <summary>One word of a path block; what does not fit any of them is not read.</summary>
@@ -77,7 +90,7 @@ public static class HeidenhainKlartext
     private static readonly Regex Function = new(@"^(\d+)\s*:\s*(.*)$", Options);
     private static readonly Regex Assign = new(@"^(Q\s*\d+)\s*=\s*(.*)$", Options);
     private static readonly Regex Jump = new(@"^IF\s*(\S+?)\s*(EQU|NEQ?|GT|LT)\s*(\S+)\s+GOTO\s+LBL\s*(.*)$", Options);
-    private static readonly Regex ToolNumber = new(@"^\s*(?:(\d+)(?![\d.])|""([^""]*)"")?\s*([XYZUVW])?(?![A-Z])", Options);
+    private static readonly Regex ToolNumber = new(@"^\s*(?:(\d+(?:\.\d+)?|QS?\s*\d+)(?![\d.])|""([^""]*)"")?(?:\s*([XYZUVW])(?![A-Z]))?", Options);
 
     /// <summary>A contour's source in DECLARE CONTOUR and CONTOUR DEF: a program's name or a label, and DEPTH.</summary>
     private const string ContourSource = @"\s*=?\s*(?:LBL\s*(?:(?<label>\d+)|""(?<name>[^""]*)"")|""(?<program>[^""]*)"")\s*(?:DEPTH\s*(?<depth>" + Value + "))?";
@@ -85,10 +98,10 @@ public static class HeidenhainKlartext
     private static readonly Regex ContourItem = new(@"\G\s*(?<kind>[PI])\s*\d+" + ContourSource, Options);
     private static readonly Regex Selection = new(@"^(?:LBL\s*(?:(?<label>\d+)|""(?<name>[^""]*)"")|""(?<program>[^""]*)"")\s*$", Options);
 
-    /// <summary>The line a Klartext program starts on, or null for any other program.</summary>
+    /// <summary>The line a Klartext program starts on, after empty lines and comments, or null for any other program.</summary>
     public static int? StartLine(string[] lines)
     {
-        int first = Array.FindIndex(lines, l => l.Trim().Length > 0);
+        int first = Array.FindIndex(lines, l => !CommentLine.IsMatch(l));
         return first >= 0 && Start.IsMatch(lines[first]) ? first : null;
     }
 
@@ -106,8 +119,21 @@ public static class HeidenhainKlartext
 
         int program = -1; // which of the programs a line belongs to; -1 the main one
         string? unit = null;
+        bool inCycle = false, goesOn = false; // in the lines of a cycle definition, each but the last ending in "~"
 
-        int Named(string name, int from) => names.TryGetValue(from + name, out int n) ? n : names[from + name] = from + names.Count;
+        // Names of tools get numbers that the program does not call itself.
+        var toolNumbers = lines.Select(l => CalledTool.Match(l)).Where(m => m.Success && m.Groups[1].Length < 9).Select(m => int.Parse(m.Groups[1].Value, c)).ToHashSet();
+        int ToolNumberOf(string name)
+        {
+            string key = "T" + name;
+            if (names.TryGetValue(key, out int known))
+                return known;
+            int n = FirstNamedTool + names.Count;
+            while (!toolNumbers.Add(n))
+                n++;
+            return names[key] = n;
+        }
+        int Named(string name, int from) => names.TryGetValue("L" + name, out int n) ? n : names["L" + name] = from + names.Count;
 
         // A label's number. Every program has labels of its own.
         int LabelNumber(Group number, Group name)
@@ -115,7 +141,7 @@ public static class HeidenhainKlartext
             string id = number.Success ? number.Value : name.Value;
             if (number.Success && int.TryParse(id, NumberStyles.None, c, out int n) && (program < 0 || n == 0))
                 return n;
-            int own = program < 0 ? Named(id, 5000) : Named($"{program}:{(number.Success ? "" : "\"")}{id}", KlartextPrograms.FirstOwnLabel);
+            int own = program < 0 ? Named(id, FirstNamedLabel) : Named($"{program}:{(number.Success ? "" : "\"")}{id}", KlartextPrograms.FirstOwnLabel);
             programs.LabelNames[own] = id;
             return own;
         }
@@ -153,8 +179,11 @@ public static class HeidenhainKlartext
                 lines[i] = comment;
                 continue;
             }
-            // QS13="D10 MILL": a tool by name in a cycle; the name has the number its tool call gives it.
-            code = QTool.Replace(code, m => $"Q{m.Groups[1].Value}={Named(m.Groups[2].Value, 1000).ToString(c)}");
+            // QS13="D10 MILL": a tool by name in a cycle; the name has the number its tool call gives it. Elsewhere QS13 is a string, and has nothing to do with Q13.
+            inCycle = CycleStart.IsMatch(code) || (inCycle && goesOn);
+            goesOn = (cut < 0 ? line : line[..cut]).TrimEnd().EndsWith('~') || line.TrimEnd().EndsWith('~'); // before the comment or after it
+            if (inCycle)
+                code = QTool.Replace(code, m => $"Q{m.Groups[1].Value}={ToolNumberOf(m.Groups[2].Value).ToString(c)}");
             if (QLine.IsMatch(code))
             {
                 lines[i] = code + comment; // a cycle's parameter or Q1 = formula: the same in ISO
@@ -217,24 +246,24 @@ public static class HeidenhainKlartext
                     var values = PathValues(rest[tool.Length..]);
                     var block = new StringBuilder();
                     if (tool.Groups[1].Success)
-                        block.Append('T').Append(tool.Groups[1].Value);
+                        block.Append('T').Append(Tight(tool.Groups[1].Value));
                     else if (tool.Groups[2].Success)
                     {
                         // A tool called by its name: it gets a number here, and its name is read as its comment.
-                        block.Append('T').Append(Named(tool.Groups[2].Value, 1000));
+                        block.Append('T').Append(ToolNumberOf(tool.Groups[2].Value));
                         comment = $" ;{tool.Groups[2].Value} {comment.TrimStart(' ', ';')}";
                     }
                     if (tool.Groups[3].Success && !tool.Groups[3].Value.Equals("Z", StringComparison.OrdinalIgnoreCase))
                         why = $"The tool axis {tool.Groups[3].Value.ToUpperInvariant()} is not simulated: the program is drawn with the tool along Z.";
+                    if (rest[tool.Length..].TrimStart() is { Length: > 0 } left && (char.IsAsciiDigit(left[0]) || left[0] is '.' or ',' or '"' or 'Q' or 'q'))
+                        why ??= $"\"{left}\" in this line is not read.";
                     foreach (var (name, value) in values)
                     {
-                        if (name is "S" or "F")
+                        if (name is "S" or "F" or "DL" or "DR" or "DR2")
                             block.Append(' ').Append(name).Append(value);
                         if (name == "F" && double.TryParse(value, NumberStyles.Float, c, out double f))
                             toolFeed = f;
                     }
-                    if (Regex.IsMatch(rest, @"\bDR2?\s*[+-]?\s*(?:\d*[1-9]|Q)", Options))
-                        why ??= "The tool oversize DR of TOOL CALL is not simulated: the tool is drawn with its own radius.";
                     iso = block.ToString();
                     break;
                 }
@@ -471,8 +500,7 @@ public static class HeidenhainKlartext
             bool rapid = false, moves = false;
             char turn = ' ';
             int i = 0;
-            bool skipRest = false;
-            while (i < text.Length && !skipRest)
+            while (i < text.Length)
             {
                 var m = PathWord.Match(text, i);
                 if (!m.Success)
@@ -494,12 +522,11 @@ public static class HeidenhainKlartext
                 else if (m.Groups["m"].Success)
                 {
                     int function = int.TryParse(m.Groups["m"].Value, out int f) ? f : -1;
-                    if (function is 118 or 120 or 124 or 128 or 103)
-                        skipRest = true; // their own words follow (M118 X+1 Y+1: the handwheel's range)
                     if (function != 140)
                         functions += $" M{function}";
                     if (function == 120 && LookAhead.Match(text, i) is { Success: true } ahead)
                         functions += $" LA{ahead.Groups[1].Value}";
+                    i += OwnWords.Match(text, i).Length;
                 }
                 else if (m.Groups["limit"].Success)
                     retract = Tight(m.Groups["mb"].Value).ToUpperInvariant();

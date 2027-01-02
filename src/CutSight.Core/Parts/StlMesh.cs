@@ -72,6 +72,15 @@ public sealed class StlMesh
         return ReadAscii(Encoding.ASCII.GetString(data));
     }
 
+    private static StlMesh Checked(List<(Vec3 A, Vec3 B, Vec3 C)> triangles)
+    {
+        if (triangles.Exists(t => !IsPlace(t.A) || !IsPlace(t.B) || !IsPlace(t.C)))
+            throw new FormatException("STL: a corner has a number that is no place.");
+        return new StlMesh(triangles);
+
+        static bool IsPlace(Vec3 p) => double.IsFinite(p.X) && double.IsFinite(p.Y) && double.IsFinite(p.Z);
+    }
+
     private static StlMesh ReadBinary(byte[] data, int count)
     {
         var triangles = new List<(Vec3, Vec3, Vec3)>(count);
@@ -81,7 +90,7 @@ public sealed class StlMesh
             int o = 84 + 50 * t + 12; // after the normal
             triangles.Add((V(o), V(o + 12), V(o + 24)));
         }
-        return new StlMesh(triangles);
+        return Checked(triangles);
     }
 
     private static StlMesh ReadAscii(string text)
@@ -110,6 +119,6 @@ public sealed class StlMesh
         }
         if (triangles.Count == 0)
             throw new FormatException("STL: no triangles found.");
-        return new StlMesh(triangles);
+        return Checked(triangles);
     }
 }

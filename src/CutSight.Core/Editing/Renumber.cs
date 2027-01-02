@@ -22,7 +22,7 @@ public enum NumberedLines
 public sealed record RenumberOptions(NumberedLines Lines = NumberedLines.All, int Start = 10, int Step = 10, bool Space = true);
 
 /// <summary>
-/// Block numbers (N) written anew, or taken out. Jumps to a number (GOTO, Haas M97 and G150, Philips G14 / G29) and the figure of a turning cycle (G71 P Q) follow it.
+/// Block numbers (N) written anew, or taken out. Jumps to a number (GOTO, Haas M96, M97 and G150, Philips G14 / G29) and the figure of a turning cycle (G71 P Q) follow it.
 /// The numbering starts again at each program of the file. A Klartext program gets its own numbers: 0, 1, 2…
 /// </summary>
 public static class Renumber
@@ -32,15 +32,17 @@ public static class Renumber
     /// <summary>The largest block number of the older controls (five digits).</summary>
     public const int Largest = 99999;
 
-    private static readonly Regex Head = new(@"^(?<skip>\s*(?:/\d?\s*)?)(?:N\s*(?<number>\d+)(?<space>\s*))?", Options);
+    private static readonly Regex Head = new(@"^(?<skip>\s*(?:/\d?\s*)*)(?:N\s*(?<number>\d+)(?<space>\s*))?", Options);
     private static readonly Regex KlartextHead = new(@"^(?<skip>\s*)(?<number>\d+)(?=\s|$)", Options);
 
-    /// <summary>What starts a program: O1000, or Philips N9001 after %PM.</summary>
-    private static readonly Regex ProgramStart = new(@"^\s*(?::|O\s*\d)", Options);
+    /// <summary>What starts a program: O1000, a name of Fanuc in &lt; &gt;, or Philips N9001 after %PM.</summary>
+    private static readonly Regex ProgramStart = new(@"^\s*(?::|O\s*\d|<)", Options);
     private static readonly Regex Memory = new(@"^\s*%\s*(?<kind>[A-Z])M\b", Options);
     private static readonly Regex Jump = new(@"(?<word>GOTO\s*)(?<to>\d+)", Options);
     private static readonly Regex JumpToValue = new(@"GOTO\s*[#\[]", Options);
     private static readonly Regex LocalCall = new(@"(?<![A-Z])M\s*0*97(?!\d)", Options);
+    /// <summary>Haas: a jump when an input is off. On Fanuc P is a program there.</summary>
+    private static readonly Regex InputJump = new(@"(?<![A-Z])M\s*0*96(?!\d)", Options);
     private static readonly Regex Pocket = new(@"(?<![A-Z])G\s*150(?![\d.])", Options);
     private static readonly Regex Return = new(@"(?<![A-Z])M\s*0*99(?!\d)", Options);
     private static readonly Regex PWord = new(@"(?<word>(?<![A-Z])P\s*)(?<to>\d+)", Options);
@@ -53,7 +55,7 @@ public static class Renumber
     private static readonly Regex FigureEnds = new(@"(?<word>(?<![A-Z])[PQ]\s*)(?<to>\d+)", Options);
 
     /// <summary>A line of a header, not a block: Sodick's H001 = +0.150 and C001 = …; LinuxCNC's O-codes.</summary>
-    private static readonly Regex HeaderLine = new(@"^\s*(?:[A-Z]\w*\s*=|O)", Options);
+    private static readonly Regex HeaderLine = new(@"^\s*(?:[A-Z]\w*\s*=|O|<)", Options);
 
     public static ProgramEdit Run(string program, RenumberOptions settings, InterpreterOptions? options = null)
     {
@@ -72,6 +74,8 @@ public static class Renumber
         if (variable >= 0)
             return ProgramEdit.Refuse(program, $"Line {variable + 1} jumps to a number worked out in the program (GOTO #…): its numbers stay as they are.");
 
+        bool haas = path.Dialect.HaasRules != false && path.Dialect is { LinuxCnc: false, PhilipsCycles: false, HeidenhainCycles: false };
+        bool[] parameters = ProgramEdit.ParameterLines(code); // N is the number of the parameter there
         var notes = new List<EditNote>();
         string[] after = [.. before];
         foreach (var (first, last) in Programs(code, philips))
@@ -79,13 +83,15 @@ public static class Renumber
             // Where the jumps of this program go.
             var jumps = new List<(int Line, Group To)>();
             for (int i = first; i < last; i++)
-                jumps.AddRange(Jumps(code[i], philips, path.IsTurning).Select(to => (i, to)));
+                jumps.AddRange(Jumps(code[i], philips, path.IsTurning, haas).Select(to => (i, to)));
             var targets = jumps.Select(j => Number(j.To)).ToHashSet();
 
             var renamed = new Dictionary<int, int>();
             long next = settings.Start;
             for (int i = first; i < last; i++)
             {
+                if (parameters[i])
+                    continue;
                 var head = Head.Match(before[i]);
                 bool numbered = head.Groups["number"].Success;
                 int old = numbered ? Number(head.Groups["number"]) : -1;
@@ -151,7 +157,7 @@ public static class Renumber
         if (philips && numbered && Regex.IsMatch(code, @"^\s*N\s*9\d{3,}\s*$", Options))
             return false; // the number of the program
         if (numbered)
-            return !Regex.IsMatch(rest, @"^\s*O\s*\d", Options);
+            return !Regex.IsMatch(rest, @"^\s*(?:O\s*\d|<)", Options);
         return !string.IsNullOrWhiteSpace(rest.Replace("*", "")) && !HeaderLine.IsMatch(rest);
     }
 
@@ -180,7 +186,7 @@ public static class Renumber
         return result;
     }
 
-    private static IEnumerable<Group> Jumps(string code, bool philips, bool turning)
+    private static IEnumerable<Group> Jumps(string code, bool philips, bool turning, bool haas)
     {
         if (turning && Figure.IsMatch(code))
         {
@@ -191,7 +197,7 @@ public static class Renumber
         }
         foreach (Match m in Jump.Matches(code))
             yield return m.Groups["to"];
-        if (LocalCall.IsMatch(code) || Return.IsMatch(code) || Pocket.IsMatch(code))
+        if (LocalCall.IsMatch(code) || Return.IsMatch(code) || Pocket.IsMatch(code) || (haas && InputJump.IsMatch(code)))
         {
             foreach (Match m in PWord.Matches(code))
                 yield return m.Groups["to"];

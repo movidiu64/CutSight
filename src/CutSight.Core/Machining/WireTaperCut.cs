@@ -20,6 +20,15 @@ public static class WireTaperCut
         return map.Cut(move, tool, operation, fraction, from);
     }
 
+    /// <summary>How much material stands in the way of a wire that moves without power, mm along it.</summary>
+    /// <param name="map">A copy of the stock: what the wire goes through is taken out of it, so that the way back is not told again.</param>
+    internal static double InTheWay(Heightmap map, Toolpath toolpath, int index)
+    {
+        var (move, tool) = (toolpath.Moves[index], toolpath.ToolFor(toolpath.Moves[index]));
+        return (toolpath.WireLeans(index) && toolpath.Wire is { TableToProgram: double tp, TableToNext: double tn }
+            ? map.CutRuled(WireRuledCut.Pieces(toolpath, index, 1, map.Cell), tool.CuttingRadius, tp, tn, 0) : map.Cut(move, tool, 0)).Deepest;
+    }
+
     /// <summary>Puts the leaning walls into the stock after a piece was taken out; false when there are none.</summary>
     public static bool Apply(Heightmap map, Toolpath toolpath) => WireRuledCut.ApplyWalls(map, toolpath);
 

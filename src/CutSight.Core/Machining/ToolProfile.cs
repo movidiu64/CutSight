@@ -23,7 +23,7 @@ internal readonly struct ToolProfile
         _coneSlope = tool.Shape == ToolShape.Drill ? 1 / Math.Tan(tool.EffectivePointAngle / 2 * Math.PI / 180) : 0;
         FluteLength = tool.EffectiveFluteLength;
         StickOut = tool.EffectiveStickOut;
-        Holder = tool.HolderCylinders;
+        Holder = tool.HolderPieces;
         _form = tool.Form?.Profile(FluteLength, StickOut);
         ShankRadius = _form is not null ? 0 : tool.Shape == ToolShape.Wire ? Radius : tool.EffectiveShankDiameter / 2;
     }
@@ -34,8 +34,8 @@ internal readonly struct ToolProfile
     /// <summary>The outline of a custom shape; null for the usual ones, which only cut from above.</summary>
     public FormProfile? Form => _form;
 
-    /// <summary>The shank of a custom shape as cylinders, each from a height on; empty for the others, which have <see cref="ShankRadius"/>.</summary>
-    public IReadOnlyList<(double Radius, double Bottom)> Shank => _form?.Shank ?? [];
+    /// <summary>The shank of a custom shape; empty for the others, which have <see cref="ShankRadius"/>.</summary>
+    public IReadOnlyList<OutlinePiece> Shank => _form?.Shank ?? [];
 
     /// <summary>Radius of the shank. A thicker one than the cutter reaches past what the cutter takes away; beside a thinner one there is room.</summary>
     public double ShankRadius { get; }
@@ -43,8 +43,7 @@ internal readonly struct ToolProfile
     /// <summary>Height of the holder's lower face over the tip.</summary>
     public double StickOut { get; }
 
-    /// <summary>The cylinders of the holder, by their radius and the height of their lower face over the tip.</summary>
-    public IReadOnlyList<(double Radius, double Bottom)> Holder { get; }
+    public IReadOnlyList<OutlinePiece> Holder { get; }
 
     public double Radius { get; }
 
@@ -63,7 +62,7 @@ internal readonly struct ToolProfile
 
     /// <summary>
     /// The lowest that the tool's surface comes over a point while the tip goes a straight way, over the height of the tip where the way starts.
-    /// Not for wires and custom shapes.
+    /// Not for wires.
     /// </summary>
     /// <param name="past">How far along the way the point is, seen along the axis.</param>
     /// <param name="beside2">The square of its distance from the line of the way. Somewhere on the way the point is within the radius.</param>
@@ -75,6 +74,8 @@ internal readonly struct ToolProfile
             return slope * length + LowestAt(length - past, beside2, length, -slope);
         // The farther the tip still has to go to the point, the lower it is, but the higher is the surface at that distance.
         double farthest = Math.Sqrt(Math.Max(0, Radius * Radius - beside2)), ahead;
+        if (_form is not null)
+            return slope * past + _form.LowestAhead(beside2, slope, past - length, past);
         if (_shape == ToolShape.Drill)
             ahead = _coneSlope > slope ? Math.Min(farthest, slope * Math.Sqrt(beside2 / (_coneSlope * _coneSlope - slope * slope))) : farthest;
         else if (_corner <= 0)

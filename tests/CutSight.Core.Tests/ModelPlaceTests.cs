@@ -91,6 +91,23 @@ public class ModelPlaceTests
 
     private static ComparisonSummary Compare(StlMesh model, PartPlace? place, Heightmap cut) => PartTop.Build(ModelPlace.Placed(model, place), cut).Compare(cut, 0.02);
 
+    [Theory]
+    [InlineData(25.4)]
+    [InlineData(1000)]
+    [InlineData(1e7)]
+    public void A_model_in_another_unit_is_looked_for_nowhere(double factor)
+    {
+        var model = new StlMesh([.. Model(Affine3.Identity).Triangles.Select(t => (t.A * factor, t.B * factor, t.C * factor))]);
+        Assert.Null(ModelFit.Find(model, Cut()));
+    }
+
+    [Fact]
+    public void A_model_with_a_corner_nowhere_is_not_read()
+    {
+        string stl = "solid a\nfacet normal 0 0 1\nouter loop\nvertex 0 0 0\nvertex 1 0 0\nvertex 0 NaN 0\nendloop\nendfacet\nendsolid";
+        Assert.Throws<FormatException>(() => StlMesh.Read(System.Text.Encoding.ASCII.GetBytes(stl)));
+    }
+
     private static void IsMade(StlMesh model, PartPlace place, Heightmap cut)
     {
         var all = Compare(model, place, cut);

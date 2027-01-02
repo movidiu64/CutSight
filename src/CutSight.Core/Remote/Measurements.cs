@@ -219,7 +219,7 @@ public static class Measurements
     {
         const double step = 0.05;
         const int most = 2000;
-        double? height = probe.SurfaceAt(foot.X + dx * step, foot.Y + dy * step);
+        double? height = probe.TopOfWall(foot, dx, dy);
         for (int k = 2; k <= most && height is not null; k++)
         {
             if (probe.SurfaceAt(foot.X + dx * step * k, foot.Y + dy * step * k) is not double next || next <= height + 1e-6)

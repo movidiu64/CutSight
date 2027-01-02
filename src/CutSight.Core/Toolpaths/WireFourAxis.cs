@@ -16,7 +16,16 @@ public static class WireFourAxis
     public static IReadOnlyList<Move>? OtherPath(IReadOnlyList<Move> programmed, IReadOnlyList<Move> centrePath, double tableToProgram, double tableToNext,
         List<Diagnostic> diagnostics)
     {
-        var tapered = WireTaper.OtherFace(centrePath, tableToProgram, tableToNext);
+        var misfits = new List<Diagnostic>();
+        var tapered = WireTaper.OtherFace(centrePath, tableToProgram, tableToNext, misfits);
+        foreach (var d in misfits.DistinctBy(d => d.Line))
+        {
+            // What does not fit on the program plane is said there.
+            if (diagnostics.Exists(known => known.Line == d.Line && CutterCompensator.SaysNoFit(known)))
+                continue;
+            double angle = centrePath.Where(m => m.Line == d.Line && m.Taper != 0).Select(m => Math.Abs(m.Taper)).DefaultIfEmpty(centrePath.Max(m => Math.Abs(m.Taper))).Max();
+            diagnostics.Add(d with { Text = $"Other face of the part: the taper of {angle:0.###}° over {Math.Abs(tableToNext - tableToProgram):0.###} mm does not fit into this corner: the wire runs past it there and cuts into the part." });
+        }
         if (!programmed.Any(m => m.Other is not null) || Math.Abs(tableToNext - tableToProgram) < 1e-9)
             return tapered;
 

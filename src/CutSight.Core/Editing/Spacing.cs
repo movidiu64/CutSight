@@ -8,7 +8,7 @@ public static class Spacing
 {
     private const RegexOptions Options = RegexOptions.IgnoreCase | RegexOptions.CultureInvariant;
     // Atomic groups: a line that is not only words is given up at once.
-    private static readonly Regex Words = new(@"^(?<skip>\s*/\d?)?(?>\s*(?<word>(?:,\s*)?[A-Z]\s*(?:[-+]\s*)?(?:\d+(?:\.\d*)?|\.\d+)))+\s*(?<end>[*;]?)\s*$", Options);
+    private static readonly Regex Words = new(@"^(?<skip>(?:\s*/\d?)+)?(?>\s*(?<word>(?:,\s*)?[A-Z]\s*(?:[-+]\s*)?(?:\d+(?:\.\d*)?|\.\d+)))+\s*(?<end>[*;]?)\s*$", Options);
     private static readonly Regex Blanks = new(@"\s+", Options);
 
     /// <param name="blanks">A blank between the words; otherwise they stand one against the other, which takes less memory.</param>

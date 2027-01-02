@@ -181,8 +181,30 @@ public class BridgeServerTests
             await first.ConnectAsync((int)Timeout.TotalMilliseconds);
         }
 
-        await using var again = new NamedPipeClientStream(".", name, PipeDirection.InOut, PipeOptions.Asynchronous);
-        await again.ConnectAsync((int)Timeout.TotalMilliseconds);
-        await second.Task.WaitAsync(Timeout);
+        // On Linux the pipe is a socket, where the next editor may still reach the old one while it goes: then it asks again, as the plugin does.
+        for (var end = DateTime.UtcNow + Timeout; !second.Task.IsCompleted; )
+        {
+            Assert.True(DateTime.UtcNow < end, "the second editor got no link");
+            await using var again = new NamedPipeClientStream(".", name, PipeDirection.InOut, PipeOptions.Asynchronous);
+            await again.ConnectAsync((int)Timeout.TotalMilliseconds);
+            await Task.WhenAny(second.Task, Task.Delay(1000));
+        }
+    }
+
+    [Fact]
+    public async Task The_link_ends_when_the_editor_does_not_read()
+    {
+        string name = "CutSight.Test." + Guid.NewGuid().ToString("N");
+        var server = new BridgeServer(name);
+        var connected = new TaskCompletionSource();
+        server.ConnectionChanged += on => { if (on) connected.TrySetResult(); };
+        server.Start();
+        using var editor = new System.IO.Pipes.NamedPipeClientStream(".", name, System.IO.Pipes.PipeDirection.InOut, System.IO.Pipes.PipeOptions.Asynchronous);
+        await editor.ConnectAsync(5000);
+        await connected.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        var send = server.SendAsync(new EditMessage("a", new string('x', 4_000_000), 1));
+        await server.DisposeAsync().AsTask().WaitAsync(TimeSpan.FromSeconds(10));
+        Assert.False(await send.WaitAsync(TimeSpan.FromSeconds(5)));
+        Assert.False(await server.SendAsync(new GotoMessage(1)));
     }
 }

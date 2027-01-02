@@ -56,13 +56,13 @@ public sealed class ToolModel
     /// </summary>
     private static (PlaneFrame Axis, Vec3 On) FindAxis(StlMesh mesh)
     {
-        var faces = new List<(Vec3 At, Vec3 Normal, double Area)>(mesh.Triangles.Count);
+        var faces = new List<((Vec3 A, Vec3 B, Vec3 C) Triangle, Vec3 Normal, double Area)>(mesh.Triangles.Count);
         foreach (var (a, b, c) in mesh.Triangles)
         {
             var normal = Cross(b - a, c - a);
             double twice = normal.Length;
             if (twice > 1e-12)
-                faces.Add(((a + b + c) * (1.0 / 3), normal * (1 / twice), twice / 2));
+                faces.Add(((a, b, c), normal * (1 / twice), twice / 2));
         }
         if (faces.Count == 0)
             throw new ToolModelException("There is no shape in the model.");
@@ -85,7 +85,7 @@ public sealed class ToolModel
             var x = Cross(across, direction);
             x *= 1 / x.Length;
             var y = Cross(direction, x);
-            var squares = faces.Select(f => (X: Dot(f.At, x), Y: Dot(f.At, y), Nx: Dot(f.Normal, x), Ny: Dot(f.Normal, y), f.Area)).Where(f => f.Nx * f.Nx + f.Ny * f.Ny > 0.01).ToList();
+            var squares = faces.Select(f => (At: MiddleAcross(f.Triangle, direction), f.Normal, f.Area)).Select(f => (X: Dot(f.At, x), Y: Dot(f.At, y), Nx: Dot(f.Normal, x), Ny: Dot(f.Normal, y), f.Area)).Where(f => f.Nx * f.Nx + f.Ny * f.Ny > 0.01).ToList();
             double cx = (Dot(mesh.Bounds.Min, x) + Dot(mesh.Bounds.Max, x)) / 2, cy = (Dot(mesh.Bounds.Min, y) + Dot(mesh.Bounds.Max, y)) / 2;
             double Off((double X, double Y, double Nx, double Ny, double Area) f) => (f.Nx * (f.Y - cy) - f.Ny * (f.X - cx)) / Math.Sqrt(f.Nx * f.Nx + f.Ny * f.Ny);
             // Least squares, again and again with less of what is far off: flutes and flats do not count in the end.
@@ -121,6 +121,20 @@ public sealed class ToolModel
         }
     }
 
+    /// <summary>
+    /// A place on the middle line of the flat piece that a triangle is half of: a round surface is drawn with flat pieces, and only from their
+    /// middle lines do the squares meet the axis. The side that goes straight across the axis is as wide as the piece. Without one, the middle of the triangle.
+    /// </summary>
+    private static Vec3 MiddleAcross((Vec3 A, Vec3 B, Vec3 C) t, Vec3 axis)
+    {
+        foreach (var (a, b) in new[] { (t.A, t.B), (t.B, t.C), (t.C, t.A) })
+        {
+            if ((b - a).Length is > 1e-9 and var length && Math.Abs(Dot(b - a, axis)) < 1e-4 * length)
+                return (a + b) * 0.5;
+        }
+        return (t.A + t.B + t.C) * (1.0 / 3);
+    }
+
     /// <summary>The axis to a thousandth: the corners of the triangles at one height and one distance lie on a circle round it.</summary>
     private static void Centre(StlMesh mesh, Vec3 x, Vec3 y, Vec3 z, ref double cx, ref double cy)
     {
@@ -152,7 +166,7 @@ public sealed class ToolModel
     }
 
     /// <summary>The directions in which the model lies: that of its length, and those across.</summary>
-    private static IEnumerable<Vec3> Lies(List<(Vec3 At, Vec3 Normal, double Area)> faces, double whole)
+    private static IEnumerable<Vec3> Lies(List<((Vec3 A, Vec3 B, Vec3 C) Triangle, Vec3 Normal, double Area)> faces, double whole)
     {
         // The squares to a round body are all across its axis but those of its ends: the direction with the least of them.
         double[,] m = new double[3, 3];
@@ -224,7 +238,7 @@ public sealed class ToolModel
             double twice = normal.Length, side = Math.Sqrt(normal.X * normal.X + normal.Y * normal.Y);
             if (twice < 1e-12)
                 continue;
-            var at = (a + b + c) * (1.0 / 3);
+            var at = MiddleAcross((a, b, c), new(0, 0, 1));
             bool round = side < 1e-3 * twice || Math.Abs(normal.X * at.Y - normal.Y * at.X) / side < near;
             // A long triangle counts in all the bands it goes through.
             int first = BandOf(Math.Min(a.Z, Math.Min(b.Z, c.Z))), last = BandOf(Math.Max(a.Z, Math.Max(b.Z, c.Z)));

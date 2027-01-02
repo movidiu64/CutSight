@@ -193,4 +193,24 @@ public sealed class SettingsTests : IDisposable
         Assert.Contains("0.2", view.SetupCard.WireText.Text);
         window.Close();
     }
+
+    [Fact]
+    public void Value_of_another_version_leaves_the_other_settings_as_they_are()
+    {
+        var settings = ViewerSettings.Read("""
+            { "Language": "ro", "ColourMode": "Depth", "MillSpeed": 28, "TextWidth": "wide",
+              "StockByFile": { "/A.NC": { "Source": "Block", "Size": [0, 0, -5, 10, 10, 0] }, "/B.NC": { "Source": "Cast" } } }
+            """);
+        Assert.Equal(("ro", 28, 460), (settings.Language, settings.MillSpeed, settings.TextWidth));
+        Assert.Equal(new ViewerSettings().ColourMode, settings.ColourMode);
+        Assert.Equal(["/A.NC"], settings.StockByFile!.Keys);
+        Assert.Throws<System.Text.Json.JsonException>(() => ViewerSettings.Read("{ \"Language\": "));
+    }
+
+    [Fact]
+    public void Tool_table_with_an_empty_entry_is_read()
+    {
+        Assert.Empty(ToolTable.In("[ null ]"));
+        Assert.Equal(7, Assert.Single(ToolTable.In("""[ null, { "Number": 7, "Diameter": 8 } ]""")).Number);
+    }
 }

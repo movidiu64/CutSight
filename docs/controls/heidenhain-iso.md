@@ -55,12 +55,13 @@ Klartext: HEIDENHAIN TNC 640 User's Manual, HEIDENHAIN Conversational Programmin
 | G70 / G71 | Inch / mm, at the start | Simulated | ✅ |
 | G72 | Scaling, factor F | Simulated about the datum | ✅ |
 | G73 | Rotation, angle H, in the working plane (p. 287 of the iTNC 530 Cycle Programming manual, NC software 340 49x-07) | Simulated about the datum | ✅ |
-| G79 | Cycle call | Simulated | ✅ |
+| G79 | Cycle call; with G00 / G01 and X Y Z at that position, as CYCL CALL POS below | Simulated | ✅ |
 | G80 | Tilted working plane (cycle 19): G80 A B C tilts, G80 alone resets (9/2016 manual, p. 753, 757) | Simulated like CYCL DEF 19 below; with a mirror on there is a warning, because the control does not turn the plane round then (p. 459) | ⚠️ |
 | G83 P01–P05 | Older cycle 1, pecking: P01 set-up clearance, P02 depth, P03 peck, P04 dwell, P05 feed | Simulated from where the tool is at the call; out at rapid after each peck, back to 0.6 mm above the last depth, over 30 mm deep a 50th of the depth, 7 mm at most (TNC 410 manual p. 125; not confirmed for the TNC 640) | 🔸 |
 | G84 / G86 | Older cycles: tapping with a floating holder, thread cutting | Not simulated | ❌ |
 | G56, G57, G58, G59, G74, G75, G76, G77, G78 | Cycles of older controls: grooves, pockets, SL cycles I | Not simulated | ❌ |
 | G85 P01–P03 | Older cycle 17, rigid tapping: P03 the pitch | Simulated, feed = S × pitch, out at feed | 🔸 |
+| F | Feed: mm/min in programs in mm, 1/10 inch/min in programs in inches (9/2016 manual) | Read so, the feeds of the cycles (Q206, Q207 …) too; that these count in the same unit is assumed. After M136 inches per revolution | ⚠️ |
 | G90 / G91 | Absolute / incremental | Simulated, also for I / J | ✅ |
 | G98 | Label: `G98 L n`; `G98 L0` ends a subprogram (p. 236–239) | Simulated | ✅ |
 | G99 | Tool definition T L R | Simulated (radius) | ✅ |
@@ -115,8 +116,10 @@ Klartext: HEIDENHAIN TNC 640 User's Manual, HEIDENHAIN Conversational Programmin
 | FL, FC, FLT, FCT, FPOL | Free contour programming (FK): end points, LEN, AN / IAN, R, CCX / CCY, CCPR / CCPA, CCA, CLSD, points P1–P3 on and PD + D beside the contour, relative data (RX, RY, RPR, RPA, RAN, PAR + DP, RCC…) (Klartext manual 3/2014, 6.6) | Simulated: the contour is worked out from all the blocks together when the program comes to it, with the Q parameters and the start point it has then | ✅ |
 | FSELECT | Picks one of several contours that fit the data, by a number the control gives them | The number is not used: the simplest contour is drawn, with a warning where there was a choice | ⚠️ |
 | LBL, CALL LBL, REP | Labels by number or name; REP repeats the section, without it a subprogram | Simulated | ✅ |
-| TOOL CALL / TOOL DEF | Tool by number or name, S, F | Simulated; the name is read as the tool's comment (`"D8 BALL MILL"`); the oversize DR gets a message | ✅ |
-| CYCL DEF 2xx, CYCL CALL, CYCL CALL POS, M99 | Cycles as in the G table, called at the position / at the given one | Simulated for the same cycles | ✅ |
+| TOOL CALL / TOOL DEF | Tool by number or name, S, F | Simulated; the name is read as the tool's comment (`"D8 BALL MILL"`), the number may be a Q parameter. T12.1 (a step of the tool table) is read as T12, a name in QS leaves the call out, both with a message | ✅ |
+| DL, DR, DR2 | In a tool call: an allowance added to the length, the radius and the corner radius of the tool (9/2016, p. 203) | Not simulated: a message where one is not 0 | ❌ |
+| CYCL DEF 2xx, CYCL CALL, M99 | Cycles as in the G table, called where the tool is | Simulated for the same cycles | ✅ |
+| CYCL CALL POS | The cycle at a position: from above the surface (Q203) first in the plane, then in the tool axis; from below it first up to the clearance height. Z is one more datum shift for that call (Cycle Programming 10/2017, p. 61–62) | Simulated. Assumed: F holds for the way there only, and the start point of cycles 232 and 254 counts from the position, with a note. An SL contour is shifted in Z only, with a message when X or Y is not 0 | ✅ |
 | CYCL DEF 14, 20–25, 275 | SL cycles: contour, contour data, pilot drilling, rough-out, finishing, contour train, trochoidal slot | Simulated, see G37, G120–G125 and G275 | ✅ |
 | SEL CONTOUR, DECLARE CONTOUR, QC formula | A program with the subcontours, each one a program of its own, and the formula that puts them together: `&`, `\|`, `^`, `\` and brackets (Cycle Programming 3/2014, 9.1) | Simulated with the files next to the program, for cycles 21–24. A subcontour is read with the Q parameters it is declared with; different operators without brackets are read from left to right, with a warning. Opened on its own, the program shows the outline its formula gives, and a subcontour its path | ✅ |
 | CONTOUR DEF | Up to 9 pockets (P) and islands (I), from the deepest pocket on (9.2) | Simulated with files or labels (LBL, of newer software; not yet checked against its manual) | ✅ |
@@ -140,7 +143,7 @@ Klartext: HEIDENHAIN TNC 640 User's Manual, HEIDENHAIN Conversational Programmin
 | M00 / M01 / M02 / M30 | Stop, optional stop, end | Simulated | ✅ |
 | M03 / M04 / M05, M08 / M09, M13 / M14 | Spindle, coolant | Accepted; a cut with the spindle stopped gets a warning | ✅ |
 | M06 | Tool change | Simulated | ✅ |
-| M89 | Free M function or modal cycle call, by machine parameter (9/2016 manual, p. 718, 751) | Simulated as the modal cycle call, until M99 | ⚠️ |
+| M89 | Free M function or modal cycle call, by machine parameter (9/2016 manual, p. 718, 751); ends with M99 or with a new machining cycle (Cycle Programming 10/2017, p. 61–62) | Simulated as the modal cycle call, until M99 or the next cycle | ⚠️ |
 | M91 / M92 | Coordinates from the machine datum / a machine point, this block only; incremental from the last M91 position (p. 217–218) | Z as a move home, X / Y left out | ⚠️ |
 | M97 | Small contour steps (this block): goes over the crossing of the offsets, outside the corner too (9/2016, p. 396) | Simulated | ✅ |
 | M98 | Open contour corners (this block): both sides of an inside corner are cut to their end (9/2016, p. 397) | Simulated: on to beside the end of the block, then straight to the end of the next one, with a message; the manual shows that only in a picture | ⚠️ |
@@ -186,6 +189,6 @@ Klartext: HEIDENHAIN TNC 640 User's Manual, HEIDENHAIN Conversational Programmin
 
 | Item | On the control | CutSight | Status |
 |---|---|---|---|
-| Subprogram | After M2 / M30, `G98 L n` … `G98 L0`, called with `L n,0` (p. 237) | Simulated | ✅ |
+| Subprogram | After M2 / M30, `G98 L n` … `G98 L0`, called with `L n,0` (p. 237); nested up to 19 levels (9/2016, p. 319) | Simulated; an error for a deeper call, which is left out | ✅ |
 | Section repeat | `G98 L n` … `L n,m`: runs m + 1 times (p. 239) | Simulated | ✅ |
-| Program call | `%name` (.I), or `%:PGM:` name and `%<>%`: runs from where the tool is and returns; Q parameters and coordinate changes stay in force (p. 317–318 of the 9/2016 manual) | Simulated for ISO files next to the program; its moves are shown on the line of the call. A Klartext file (.H) is left out with a message | ✅ |
+| Program call | `%name` (.I), or `%:PGM:` name and `%<>%`: runs from where the tool is and returns; Q parameters and coordinate changes stay in force; up to 19 levels (p. 317–319 of the 9/2016 manual) | Simulated for ISO files next to the program; its moves are shown on the line of the call. A Klartext file (.H) is left out with a message | ✅ |

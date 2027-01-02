@@ -1,4 +1,5 @@
 using CutSight.Core.Editing;
+using CutSight.Core.GCode;
 using CutSight.Core.Machining;
 using CutSight.Core.Parts;
 using CutSight.Core.Setup;
@@ -43,8 +44,8 @@ public partial class ViewerControl
     /// <summary>How a program is read that comes before the one shown: as if it were opened. Called in the background.</summary>
     private ProgramReading ReadingOf(string path, CancellationToken cancel)
     {
-        var (options, kept, whole) = Dispatcher.UIThread.Invoke(() => (OptionsWithoutCam(path, cancel), _settings.StockByFile?.GetValueOrDefault(ControlChoice.Key(path)),
-            _settings.WholeBlankFiles?.Contains(ControlChoice.Key(path)) == true), DispatcherPriority.Send, cancel);
+        var (options, kept, whole, fixture) = Dispatcher.UIThread.Invoke(() => (OptionsWithoutCam(path, cancel), _settings.StockByFile?.GetValueOrDefault(ControlChoice.Key(path)),
+            _settings.WholeBlankFiles?.Contains(ControlChoice.Key(path)) == true, _settings.FixtureByFile?.GetValueOrDefault(ControlChoice.Key(path))), DispatcherPriority.Send, cancel);
         var cam = CamJob.Beside(path) is { } folder ? CamJob.Load(folder) : null;
         return new(cam?.Apply(options) ?? options, toolpath =>
         {
@@ -55,7 +56,44 @@ public partial class ViewerControl
             if (kept is { OfLathe: false })
                 return ((kept.Source == StockSource.Mesh ? ModelStock(kept.Model) : SimpleStock(kept)) ?? throw new IOException(T("the stock that was set for it in Setup cannot be read")), false);
             return whole && StockBox.Automatic(toolpath, true) is { } blank ? (blank, StockBox.FromProgram(toolpath) is null) : ProgramReading.Own(toolpath);
-        });
+        })
+        {
+            Held = (toolpath, stock) =>
+            {
+                if (toolpath.Settings?.SetsFixture == true)
+                    return PartHold.Own(toolpath);
+                if (cam?.At(toolpath.WorkPlaces.GetValueOrDefault(cam.WorkCode)) is { Fixture: { } made } placed)
+                    return new(SimpleFixture.None, placed.Stock is { } its && stock is not null ? FixtureFit.Follow(made, its, stock) : made);
+                var shape = FixtureModel(fixture?.Stl);
+                return new(OnMill(fixture), shape, shape is null && !string.IsNullOrEmpty(fixture?.Stl));
+            },
+        };
+    }
+
+    /// <summary>The model that was read last for the fixture of a program before: those are read again with every change of the settings.</summary>
+    private (string Path, DateTime Written, StlMesh? Mesh)? _heldBefore;
+
+    private StlMesh? FixtureModel(string? path)
+    {
+        if (string.IsNullOrEmpty(path))
+            return null;
+        var written = WrittenAt(path);
+        lock (_partPrograms)
+        {
+            if (_heldBefore is { } kept && kept.Path == path && kept.Written == written)
+                return kept.Mesh;
+            StlMesh? mesh = null;
+            try
+            {
+                mesh = ModelFile.Load(path);
+            }
+            catch (Exception ex) when (IsReadError(ex))
+            {
+                Log.Error("while reading the fixture of a program before", ex);
+            }
+            _heldBefore = (path, written, mesh);
+            return mesh;
+        }
     }
 
     private static StockBox? ModelStock(string? model)
@@ -129,6 +167,61 @@ public partial class ViewerControl
 
     private string? PartProblem(PartPlace? place) => place is null ? T("Choose the program that the part comes from.")
         : PartText(place, false) is null ? T($"A comment cannot carry the name \"{place.File}\". Give that file a name without brackets, quotes and semicolons.") : null;
+
+    // ---------------------------------------------------------------- what the programs before run into by themselves
+
+    /// <summary>What was found for the program shown; null until it is known.</summary>
+    private IReadOnlyList<EarlierContacts>? _before;
+    private IReadOnlyList<Diagnostic> _beforeMessages = [];
+
+    /// <summary>The check that was started last, for which program before. While only this one is edited it stays good, and goes on.</summary>
+    private (EarlierProgram Program, Task<IReadOnlyList<EarlierContacts>> Found, CancellationTokenSource Cancel)? _beforeCheck;
+
+    private bool BeforeIsPending => _before is null && StockCheck.IsChecked == true && _toolpath.Settings?.Before is { Problem: null };
+
+    /// <summary>With a program that is read anew: what is known of those before it still holds as long as they are the same.</summary>
+    private void FollowBefore()
+    {
+        (_before, _beforeMessages) = (null, []);
+        if (_beforeCheck is not { } check)
+            return;
+        if (!ReferenceEquals(check.Program, _toolpath.Settings?.Before) || StockCheck.IsChecked != true)
+        {
+            check.Cancel.Cancel();
+            _beforeCheck = null;
+        }
+        else if (check.Found.IsCompletedSuccessfully)
+        {
+            TakeBefore(check.Found.Result);
+        }
+    }
+
+    private void TakeBefore(IReadOnlyList<EarlierContacts> found) => (_before, _beforeMessages) = (found, [.. EarlierCheck.Tell(_toolpath, found)]);
+
+    /// <summary>Checks the programs before, once the one shown is done: they take as long as if each of them were opened.</summary>
+    private async void CheckBefore()
+    {
+        var toolpath = _toolpath;
+        if (!BeforeIsPending || toolpath.Settings?.Before is not { } program)
+            return;
+        if (_beforeCheck is not { } check)
+        {
+            var cancel = new CancellationTokenSource();
+            _beforeCheck = check = (program, Task.Run(() => EarlierCheck.Run(toolpath, cancel.Token)), cancel);
+        }
+        try
+        {
+            var found = await check.Found;
+            if (!ReferenceEquals(toolpath, _toolpath) || !BeforeIsPending || check.Cancel.IsCancellationRequested)
+                return;
+            TakeBefore(found);
+            TidyMemory();
+            ShowMessages();
+        }
+        catch (OperationCanceledException)
+        {
+        }
+    }
 
     // ---------------------------------------------------------------- when a program before it changes
 

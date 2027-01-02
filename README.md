@@ -87,7 +87,7 @@ CutSight speaks English and Romanian. It follows the language of the system; **S
 - ✏️ **Editing tools**: number the lines or remove the numbers (jumps follow), spaces between words, arcs R ↔ I J K, G90 ↔ G91, mm ↔ inch, feeds and speeds by percent, shift of the origin, mirror, rotate and scale. The changes are shown first, the path is checked move by move, and one Undo takes them back.
 - 🎬 **Tool simulation**: a 3D tool and holder run along the path at a chosen speed; step move by move, scrub the whole program on a bar that shows its operations, and let the Notepad++ caret follow the tool. Holders of your own (`D32 L50 D50 L30`), checked against stock and fixture, with every hit in red on the path, the clamp, the tool and the time bar; a double click on an operation shows only its path.
 - 🧱 **Setup**: stock, fixture and zero points in three steps beside the 3D view. Click where you took the zero, pull the arrows, put a clamp on an edge. What the tool would run into is said at once, with a button that moves the clamp to where it is free.
-- 🔁 **Several clampings**: a program starts from the part that the one before it leaves, turned to the side that is up now. One line in the program says so, `(CUTSIGHT STOCK FROM OP1 UP BACK)`; the programs of the part are listed together, and a change in one goes through to the next.
+- 🔁 **Several clampings**: a program starts from the part that the one before it leaves, turned to the side that is up now. One line in the program says so, `(CUTSIGHT STOCK FROM OP1 UP BACK)`; a collision of an earlier program is told in the later ones too, the programs of the part are listed together, and a change in one goes through to the next.
 - ⌨️ **Viewer keys**: Space play/pause, ← → step, Home/End, Esc stop, F fit, 1–4 views, + / − speed, C path colours (motion, feed, tool), M stock (material removal), D measure, F8 next error, I fold the information panel, O fold the operations panel, F1 help.
 - ❔ **Help** in the viewer (button on the bar, or F1): the `CUTSIGHT` comments for milling, turning or wire with an example of each, to copy or put into the program, then a chapter for each with all it takes, and the mouse and the keys.
 - 🧭 **3D backplot**: rapids dashed, feed moves and arcs in their own colours, orbit/pan/zoom, standard views, fit.
@@ -129,11 +129,11 @@ How far each control is checked. Every code is listed, with its source, in [docs
 | [MAHO / Philips 432](docs/controls/philips-432.md) | **94 %** | 91 % | 42 | 6 | 0 | 0 | 5 |
 | [Haas lathes (NGC)](docs/controls/haas-lathe.md) | **94 %** | 83 % | 70 | 10 | 0 | 0 | 16 |
 | [LinuxCNC](docs/controls/linuxcnc.md) | **92 %** | 87 % | 44 | 9 | 0 | 0 | 8 |
-| [HEIDENHAIN TNC 640, ISO and Klartext](docs/controls/heidenhain-iso.md) | **90 %** | 89 % | 106 | 25 | 3 | 0 | 17 |
-| [Haas mills (NGC)](docs/controls/haas-mill.md) | **89 %** | 85 % | 59 | 12 | 2 | 1 | 13 |
+| [HEIDENHAIN TNC 640, ISO and Klartext](docs/controls/heidenhain-iso.md) | **89 %** | 88 % | 107 | 26 | 3 | 0 | 18 |
+| [Haas mills (NGC)](docs/controls/haas-mill.md) | **89 %** | 85 % | 60 | 12 | 2 | 1 | 13 |
 | [Fanuc lathes (0i-F)](docs/controls/fanuc-lathe.md) | **88 %** | 86 % | 55 | 13 | 5 | 0 | 12 |
-| [Fanuc 0i-F / 31i-B milling](docs/controls/fanuc-mill.md) | **86 %** | 73 % | 49 | 17 | 3 | 0 | 25 |
-| [Sodick wire EDM, LN2W](docs/controls/sodick-wire.md) | **80 %** | 92 % | 25 | 6 | 0 | 4 | 3 |
+| [Fanuc 0i-F / 31i-B milling](docs/controls/fanuc-mill.md) | **86 %** | 74 % | 53 | 17 | 3 | 0 | 25 |
+| [Sodick wire EDM, LN2W](docs/controls/sodick-wire.md) | **79 %** | 92 % | 24 | 7 | 0 | 4 | 3 |
 | [Charmilles Robofil wire EDM, ISO](docs/controls/charmilles-wire.md) | **73 %** | 92 % | 14 | 4 | 0 | 4 | 2 |
 | [Fanuc wire EDM (ROBOCUT)](docs/controls/fanuc-wire.md) | **62 %** | 93 % | 8 | 0 | 0 | 5 | 1 |
 

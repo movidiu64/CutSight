@@ -88,8 +88,8 @@ public sealed partial class Interpreter
         }
         s.InfoOnce("hh-face", line, "G232 / G233 (face milling): the surface, the depths and how far the tool goes over the edges are as programmed. That the passes are spread evenly and the first one cuts as wide as the others is assumed: the manual does not say where they are.");
 
-        double millFeed = CycleLength(s, 207) > 0 ? CycleLength(s, 207) : s.Feed;
-        double finishFeed = CycleLength(s, 385) > 0 ? CycleLength(s, 385) : millFeed;
+        double millFeed = CycleFeed(s, 207) > 0 ? CycleFeed(s, 207) : s.Feed;
+        double finishFeed = CycleFeed(s, 385) > 0 ? CycleFeed(s, 385) : millFeed;
         var saved = (s.Compensation, s.Feed);
         s.Compensation = CutterCompensation.Off;
         s.Feed = millFeed;

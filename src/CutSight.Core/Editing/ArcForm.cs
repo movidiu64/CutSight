@@ -77,7 +77,7 @@ public static class ArcForm
             wrong.RemoveWhere(l => l >= after.Length || after[l] == before[l]);
             if (wrong.Count == 0)
             {
-                LocalText? difference = PathCheck.Same(path, ProgramEdit.Read(after, options));
+                LocalText? difference = PathCheck.Same(path, ProgramEdit.Read(after, options)) ?? ProgramEdit.CheckSkipped(before, after, path, options, options, PathCheck.Same);
                 return difference is null ? ProgramEdit.Between(program, before, after, notes)
                     : ProgramEdit.Refuse(program, $"The program would not run the same path ({difference}): nothing is changed.");
             }

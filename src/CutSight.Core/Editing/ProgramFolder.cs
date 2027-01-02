@@ -71,7 +71,7 @@ public static class ProgramFolder
     {
         try
         {
-            return Find(program, names) is { } file ? (File.ReadAllText(file), Path.GetFileName(file)) : null;
+            return Find(program, names) is { } file ? (ProgramFile.Read(File.ReadAllBytes(file)).Text, Path.GetFileName(file)) : null;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
@@ -80,7 +80,9 @@ public static class ProgramFolder
     }
 
     /// <summary>A subprogram by its number: O2001, O2001.nc, 2001.nc…</summary>
-    public static (string Text, string Name)? Subprogram(string program, int number) => Read(program, $"O{number:0000}", $"O{number}", $"{number:0000}", $"{number}");
+    public static (string Text, string Name)? Subprogram(string program, int number) => Read(program, NamesOf(number));
+
+    internal static string[] NamesOf(int number) => [$"O{number:0000}", $"O{number}", $"{number:0000}", $"{number}"];
 
     public static bool Same(string a, string b) => string.Equals(Path.GetFullPath(a), Path.GetFullPath(b), StringComparison.OrdinalIgnoreCase);
 

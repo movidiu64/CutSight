@@ -41,11 +41,11 @@ row does not exist on the control: it is an error in the program, and its block 
 | G74 | Reverse tap (p. 353) | Simulated | ✅ |
 | G76 | Fine boring; Q or I / J shift before retracting (p. 353) | Simulated, the shift not shown | ⚠️ |
 | G77 | Back bore (p. 355) | Simulated (as Fanuc G87) | ✅ |
-| G80–G86, G89 | Canned cycles (G83: Q, or I / J / K — not both) (p. 357–366) | Simulated; G83 feeds again from 0.5 mm above the last depth, not Setting 22 | ✅ |
+| G80–G86, G89 | Canned cycles (G83: Q, or I / J / K — not both); P of G82 and G89 is a pause at the bottom (p. 357–366) | Simulated, the pause in the time; G83 feeds again from 0.5 mm above the last depth, not Setting 22. With G41 / G42 on, the holes are where they are programmed, as on Fanuc: an assumption, with a note | ✅ |
 | G87, G88 | Boring with a retract by hand; not in the 2025 list any more | Read as Fanuc's G87 / G88 | ❔ |
 | G90 / G91 | Absolute / incremental (p. 367) | Simulated | ✅ |
 | G92 | Work coordinate shift (p. 367) | Simulated | ✅ |
-| G93 / G94 / G95 | Inverse time / per minute / per revolution (p. 368) | Simulated: G95 times the spindle speed S, G93 from each move's length | ✅ |
+| G93 / G94 / G95 | Inverse time / per minute / per revolution; G93 needs F in every cutting block (p. 368; 2025 manual 7.1.50) | Simulated: G95 times the spindle speed S, G93 from each move's length. A cutting block in G93 without F is an error | ✅ |
 | G98 / G99 | Cycle return level (p. 369–370) | Simulated | ✅ |
 | G100 / G101 | Mirror off / on (p. 371) | Simulated; together with G68 the whole figure is mirrored, so it turns the other way, as on Fanuc (an assumption, with a note) | ✅ |
 | G103 | Limit block buffering (p. 372) | Accepted | ✅ |
@@ -108,7 +108,13 @@ row does not exist on the control: it is an error in the program, and its block 
 | M96 | Jump to block P if an input is off (p. 426) | Not simulated: the program goes on with the next block | ❌ |
 | M97 | Local subprogram (P = N number, L repeats) (p. 427) | Simulated | ✅ |
 | M98 | Subprogram (P = O number, 5 digits too) (p. 428) | Simulated | ✅ |
-| M99 | Return, or loop; M99 P back to N… (p. 429) | Simulated | ✅ |
+| M99 | Return, or loop; M99 P back to N…, in the main program on at N (p. 429) | Simulated; M99 that would repeat the main program without an end ends the simulation | ✅ |
 | M109 | Question to the operator, the answer goes into a variable (2025 manual p. 454) | Not simulated: the variable stays empty | ❌ |
 | M199 | Part or pallet load, or end of the program (2025 manual p. 462) | Simulated as the end, as M30 | ✅ |
 | M300 | Sequence of a robot or loader (2025 manual p. 462) | Not simulated | ❌ |
+
+## Other rules
+
+| Item | On the control | CutSight | Status |
+|---|---|---|---|
+| Optional block skip: / | With the switch on the control leaves out what follows the slash in its line, also in the middle of it (2025 manual) | Run as with the switch off, with a note | ✅ |

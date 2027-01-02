@@ -157,7 +157,8 @@ public class CharmillesPlanesTests
     public void A_taper_mode_ends_the_twist()
     {
         var tp = Run("G92X0.Y0.W0.H20.R20.", "G32X2.", "G01X10.Y0.", "G29", "G01X20.Y0.A2.", "G01X30.Y0.", "M02");
-        NoProblems(tp);
+        // The angle in the same cut is read, but on the other face that cut keeps the shape of the twist: that is told.
+        Assert.Contains("the two together are not simulated", Assert.Single(tp.Diagnostics, d => d.Severity != DiagnosticSeverity.Info).Message);
         At(12, 0, Cut(tp)[0].Other!.End);
         At(20, 0, Cut(tp)[1].Other!.End);
         Assert.NotEqual(0, Cut(tp)[2].Taper);

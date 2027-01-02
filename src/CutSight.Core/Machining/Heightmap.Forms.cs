@@ -15,17 +15,21 @@ public sealed partial class Heightmap
     /// <summary>A level piece of the way of an upright tool that also cuts under material.</summary>
     /// <param name="z">Its lower end.</param>
     /// <param name="rise">How much higher the tip is at the other end of the piece.</param>
-    private CutResult CutLevelUnder(double ax, double ay, double bx, double by, double z, double rise, in ToolProfile tool, byte operation)
+    /// <param name="highest">As high as the tip comes on the whole piece: what the head passed there, it has opened, in however many parts it is cut.</param>
+    private CutResult CutLevelUnder(double ax, double ay, double bx, double by, double z, double rise, double highest, in ToolProfile tool, byte operation)
     {
         if (z >= Top)
             return default;
         var form = tool.Form!;
         double holder = 0, shank = 0;
-        foreach (var (radius, bottom) in OnlyCuts ? [] : tool.Holder)
-            holder = Math.Max(holder, Above(ax, ay, bx, by, radius, z + bottom));
+        foreach (var piece in OnlyCuts ? [] : tool.Holder)
+            holder = Math.Max(holder, Above(ax, ay, bx, by, piece, z, rise));
         // On its way down the neck is where the cutter has been just before; a shank thicker than that has to find room by itself.
-        foreach (var (radius, bottom) in OnlyCuts ? [] : form.Shank)
-            shank = Math.Max(shank, Above(ax, ay, bx, by, radius, z + (radius < form.Radius ? rise : 0) + bottom));
+        foreach (var piece in OnlyCuts ? [] : form.Shank)
+            shank = Math.Max(shank, piece.Radius < form.Radius ? Above(ax, ay, bx, by, piece, z + rise) : Above(ax, ay, bx, by, piece, z, rise));
+
+        if (_besideLow is not null && !OnlyCuts)
+            MeetBeside(new Vec3(ax, ay, z), new Vec3(bx, by, z + rise), tool); // it takes that away too
 
         double r = tool.Radius, ux = bx - ax, uy = by - ay, len2 = ux * ux + uy * uy, inverse = len2 > 0 ? 1 / len2 : 0, deepest = 0;
         var (i0, j0, i1, j1) = CellsIn((Math.Min(ax, bx), Math.Min(ay, by), Math.Max(ax, bx), Math.Max(ay, by)), r);
@@ -49,7 +53,7 @@ public sealed partial class Heightmap
                 int first = form.FirstAt(d);
                 if (first == form.Slabs.Length || (float)(z + FormProfile.LowestAt(form.Slabs[first], d)) >= _height[c])
                     continue;
-                double taken = TakeOut(c, stretches[..form.HeightsAt(d, first, stretches)], z, z + rise, z + rise + form.Flutes, operation);
+                double taken = TakeOut(c, stretches[..form.HeightsAt(d, first, stretches)], z, z + rise, highest + form.Flutes, operation);
                 if (taken <= 0)
                     continue;
                 deepest = Math.Max(deepest, taken);
@@ -100,10 +104,10 @@ public sealed partial class Heightmap
     private CutResult CutTiltedForm(Vec3 from, Vec3 to, PlaneFrame frame, in ToolProfile tool, byte operation, double? rise)
     {
         double holder = 0, shank = 0;
-        foreach (var (radius, bottom) in OnlyCuts ? [] : tool.Holder)
-            holder = Math.Max(holder, Meets(TiltedSweep.Cylinder(from, to, frame, radius, bottom)));
-        foreach (var (radius, bottom) in OnlyCuts ? [] : tool.Shank)
-            shank = Math.Max(shank, Meets(TiltedSweep.Cylinder(from, to, frame, radius, bottom)));
+        foreach (var piece in OnlyCuts ? [] : tool.Holder)
+            holder = Meets(from, to, frame, piece, holder);
+        foreach (var piece in OnlyCuts ? [] : tool.Shank)
+            shank = Meets(from, to, frame, piece, shank);
 
         _layers ??= new LayerGrid(Nx, Ny);
         var form = tool.Form!;

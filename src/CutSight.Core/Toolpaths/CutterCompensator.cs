@@ -49,6 +49,9 @@ internal static partial class CutterCompensator
     /// <summary>LinuxCNC: a corner that turns by less than this (radians) is none, and one this close to a full reversal is an outside one.</summary>
     private const double LinuxCncCorner = 0.05;
 
+    /// <summary>A wire whose lean changes: a corner that turns by less than this (the sine) is none.</summary>
+    private const double SideCorner = 0.05;
+
     /// <param name="directionCheck">
     /// The control checks the direction of every offset move (Fanuc, Haas: PS0041 even for a reversal
     /// of a hair); a corner joined as tangent because of rounding then gets a warning.
@@ -77,8 +80,21 @@ internal static partial class CutterCompensator
             var run = new List<Move>(end - first);
             for (int k = first; k < end; k++)
                 run.Add(ToXy(moves[k] with { Index = k - first, SourceIndex = -1 }));
-            foreach (var m in ApplyInPlane(run, diagnostics, straightOutsideCorners, directionCheck, linuxCnc))
+            // Where the offset of the plane before has left the tool, when this run goes on from there.
+            Vec3? from = first > 0 && output.Count > 0 && ReferenceEquals(moves[first - 1].Tilt, tilt) && Vec3.Distance(moves[first - 1].End, moves[first].Start) < PointTolerance
+                && Vec3.Distance(output[^1].End, moves[first].Start) > PointTolerance ? output[^1].End : null;
+            foreach (var moved in ApplyInPlane(run, diagnostics, straightOutsideCorners, directionCheck, linuxCnc))
             {
+                var m = moved;
+                if (from is { } left)
+                {
+                    left = ToXy(moves[first] with { Start = left }).Start;
+                    if (m.IsArc)
+                        output.Add(FromXy(Connector(m, left, m.Start), plane) with { Index = output.Count, SourceIndex = first });
+                    else
+                        m = m with { Start = left };
+                    from = null;
+                }
                 int source = first + (m.SourceIndex >= 0 ? m.SourceIndex : m.Index);
                 output.Add(FromXy(m, plane) with { Index = output.Count, SourceIndex = source });
             }
@@ -121,6 +137,7 @@ internal static partial class CutterCompensator
         var output = new List<Move>(moves.Count + 16);
         var center = moves[0].Start;
         bool active = false;
+        double last = 0; // the radius of the last compensated move
 
         int source = 0;
         void Emit(Move m) => output.Add(m with { Index = output.Count, SourceIndex = source });
@@ -133,8 +150,14 @@ internal static partial class CutterCompensator
             {
                 if (active && m.IsArc && PlanarLength(m) >= Eps)
                 {
+                    diagnostics.Add(new Diagnostic(m.Line, DiagnosticSeverity.Error, linuxCnc
+                        ? "An arc right after G40: LinuxCNC stops with an error, cutter compensation ends on a straight move (G0 / G1). The tool jumps onto the programmed arc."
+                        : "Cutter compensation must be cancelled on a straight move (G0/G1), not on an arc (Fanuc alarm PS0034); the tool jumps onto the programmed arc."));
+                }
+                else if (active && linuxCnc && PlanarLength(m) is var way && way >= Eps && way < 2 * last - Eps)
+                {
                     diagnostics.Add(new Diagnostic(m.Line, DiagnosticSeverity.Error,
-                        "Cutter compensation must be cancelled on a straight move (G0/G1), not on an arc (Fanuc alarm PS0034); the tool jumps onto the programmed arc."));
+                        $"The move after G40 is {way:0.###} mm long, less than the cutter diameter {2 * last:0.###}: LinuxCNC stops with an error."));
                 }
                 // Comp off (or cancelled by this move): continue from where the tool really is.
                 if (m.IsArc && !Near(center, m.Start))
@@ -149,7 +172,7 @@ internal static partial class CutterCompensator
             }
 
             int side = Side(m);
-            double r = m.CompensationRadius;
+            double r = last = m.CompensationRadius;
 
             if (PlanarLength(m) < Eps)
             {
@@ -245,7 +268,26 @@ internal static partial class CutterCompensator
                     reference -= tEnd * r;
                 }
 
-                if ((m.Corner == CompensationCorner.Open && inside)
+                if (m.Corner == CompensationCorner.Lean)
+                {
+                    // Two sides that lean differently meet where their lines cross. Straight on, the next side goes from this lean to its own.
+                    bool turns = Math.Abs(cross) > SideCorner;
+                    if (turns && Intersect(Offset(m, side * r), Offset(n, Side(n) * n.CompensationRadius), reference) is V2 meeting)
+                    {
+                        segmentEnd = afterCorner = new Vec3(meeting.X, meeting.Y, m.End.Z);
+                    }
+                    else if (!turns && Dot(tEnd, tStart) > 0)
+                    {
+                        segmentEnd = afterCorner = aEnd;
+                    }
+                    else
+                    {
+                        segmentEnd = aEnd;
+                        afterCorner = bStart;
+                        corner = [Connector(m, aEnd, bStart)];
+                    }
+                }
+                else if ((m.Corner == CompensationCorner.Open && inside)
                     || (hair && Dot(tEnd, tStart) > 0 && Side(n) == side)
                     || Distance2D(aEnd, bStart) < PointTolerance
                     || (Side(n) == side && Distance2D(aEnd, bStart) < Math.Min(TangentTolerance, 0.1 * Math.Max(r, n.CompensationRadius))))
@@ -274,8 +316,9 @@ internal static partial class CutterCompensator
                     else
                     {
                         // Fanuc: alarm (no intersection). The tool would cut into one side or the other.
-                        diagnostics.Add(new Diagnostic(m.Line, DiagnosticSeverity.Error,
-                            "Cutter compensation: the offset moves do not meet at this corner (Fanuc alarm PS0033); the tool does not fit here."));
+                        diagnostics.Add(new Diagnostic(m.Line, DiagnosticSeverity.Error, linuxCnc
+                            ? "Cutter compensation: the offset moves do not meet at this corner (LinuxCNC stops with an error); the tool does not fit here."
+                            : "Cutter compensation: the offset moves do not meet at this corner (Fanuc alarm PS0033); the tool does not fit here."));
                         segmentEnd = aEnd;
                         afterCorner = bStart;
                         corner = [Connector(m, aEnd, bStart)];
@@ -388,6 +431,10 @@ internal static partial class CutterCompensator
         double along = Dot(programmed.Normalized, offset);
         return along < 0 && -along <= MeetTolerance;
     }
+
+    /// <summary>Whether a message of <see cref="Apply"/> says that an offset move does not fit, and not how compensation starts or ends.</summary>
+    internal static bool SaysNoFit(Diagnostic d) =>
+        d.Message.StartsWith("Cutter compensation interference:", StringComparison.Ordinal) || d.Message.Contains("do not meet at this corner", StringComparison.Ordinal);
 
     private static bool IsCompensated(Move m) =>
         m.Compensation != CutterCompensation.Off && m.CompensationRadius > 0 && (!m.IsArc || m.Plane == Plane.XY);

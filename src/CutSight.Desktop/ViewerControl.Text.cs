@@ -52,6 +52,9 @@ public partial class ViewerControl
             if (text.Unsaved)
                 LeaveNotepad();
         };
+        text.Renamed += KeepUnder;
+        if (_bridge is null) // in Notepad++ a "new 1" is still there the next day, here it is another one
+            KeepUnder(text.Tab.Name, null, false);
         text.Use(_settings);
         text.SettingsChanged += () =>
         {
@@ -62,6 +65,16 @@ public partial class ViewerControl
         text.Wished += TakeWish;
         PutTextBesideView(text);
         ShowTextItems();
+    }
+
+    /// <summary>What is kept for a program goes along when it gets another name, and is forgotten with one that has no file.</summary>
+    private void KeepUnder(string from, string? to, bool keep)
+    {
+        _toolTable.Rename(from, to, keep);
+        if (!_settings.Rename(from, to, keep))
+            return;
+        _saveTimer.Stop();
+        _saveTimer.Start();
     }
 
     /// <summary>
@@ -312,13 +325,25 @@ public partial class ViewerControl
     /// <summary>Asks what to do with changes that are not saved, before the window closes. False: it stays.</summary>
     internal async Task<bool> MayLeaveText()
     {
-        foreach (var tab in _own?.Tabs.Where(t => t.Unsaved).ToList() ?? [])
+        if (_asksToLeave)
+            return false; // the question is there already, and its answer counts for the one who asked first
+        _asksToLeave = true;
+        try
         {
-            if (!await MayLeaveText(tab))
-                return false;
+            foreach (var tab in _own?.Tabs.Where(t => t.Unsaved).ToList() ?? [])
+            {
+                if (!await MayLeaveText(tab))
+                    return false;
+            }
+            return true;
         }
-        return true;
+        finally
+        {
+            _asksToLeave = false;
+        }
     }
+
+    private bool _asksToLeave;
 
     private async Task<bool> MayLeaveText(CodeTab tab)
     {
@@ -339,16 +364,16 @@ public partial class ViewerControl
 
     /// <summary>
     /// The window is in front again: a program that was written anew meanwhile, by a post-processor or another editor, is read again.
-    /// Changes made here are given up only after a yes, and Undo has them still.
+    /// Changes made here are given up only after a yes, and Undo has them still. So is the program in front when a subprogram was written anew.
     /// </summary>
     internal async Task LookAtFiles()
     {
-        if (_looksAtFiles || !OwnTextInUse)
+        if (_looksAtFiles)
             return;
         _looksAtFiles = true;
         try
         {
-            foreach (var tab in _own!.Tabs.ToList())
+            foreach (var tab in OwnTextInUse ? _own!.Tabs.ToList() : [])
             {
                 ProgramFile? file;
                 try
@@ -370,6 +395,20 @@ public partial class ViewerControl
         {
             _looksAtFiles = false;
         }
+        await LookAtSubprograms();
+    }
+
+    private async Task LookAtSubprograms()
+    {
+        // Looked for beside the window: the folder may be on a slow drive.
+        if (_parseCancel is not null || _subprograms is not { } files || await Task.Run(files.Changed) is not { } name || !ReferenceEquals(files, _subprograms))
+            return;
+        _subprograms = null; // asked for once; the program that is read now has its own
+        Reload();
+        while (_parseCancel is not null)
+            await Task.Delay(30);
+        SelectionStatus.Text = T($"{name} was changed by another program and read again.");
+        ToolTip.SetTip(SelectionStatus, null);
     }
 
     // ---------------------------------------------------------------- what the text shows of the program

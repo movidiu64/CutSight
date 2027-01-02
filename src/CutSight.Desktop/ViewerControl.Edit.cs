@@ -140,7 +140,7 @@ public partial class ViewerControl
             var original = source is not null && File.Exists(source) ? ProgramFile.Read(File.ReadAllBytes(source)) : null;
             // The file as it is now, if it is still the program shown; otherwise what is shown.
             var form = original is not null && original.Text == edit.Source ? original : ProgramFile.Read([]);
-            File.WriteAllBytes(file, form.Write(edit.Apply()));
+            ProgramFile.WriteWhole(file, form.Write(edit.Apply()));
             return file;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)

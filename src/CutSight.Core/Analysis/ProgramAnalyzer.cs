@@ -40,8 +40,8 @@ public static class ProgramAnalyzer
     private static readonly Regex Code = new(@"(?<![A-Z])([GM])\s*0*(\d+(?:\.\d+)?)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
     private static readonly Regex Target = new(@"(?:(?<![A-Z])(?:M\s*0*9[789]|G\s*150)(?![\d.])[^P]*P\s*(\d+)|\bGOTO\s*(\d+))", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
     private static readonly Regex LabelEnd = new(@"\bG\s*0*98\s*L\s*0(?!\d)|^\s*(?:\d+\s+)?LBL\s+0(?!\d)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
-    private static readonly Regex Sequence = new(@"^\s*/?\s*N\s*(\d+)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
-    private static readonly Regex ProgramStart = new(@"^\s*/?\s*(?:O\s*\d+|:\s*\d+|<|%\s*[^\s%]|N\s*\d+\s*%)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+    private static readonly Regex Sequence = new(@"^\s*(?:/\d?\s*)*N\s*(\d+)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+    private static readonly Regex ProgramStart = new(@"^\s*(?:/\d?\s*)*(?:O\s*\d+|:\s*\d+|<|%\s*[^\s%]|N\s*\d+\s*%)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
     private static readonly Regex Label = new(@"\bG\s*0*98\s*L\s*[1-9]|^\s*(?:\d+\s+)?(?:LBL\s*(?:[1-9]|"")|END\s+PGM\b)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
 
     private const int MaxCrossingMoves = 20_000;
@@ -84,7 +84,8 @@ public static class ProgramAnalyzer
         foreach (var m in toolpath.ProgrammedMoves)
         {
             // (Moves that end where they start are not kept by the interpreter, so there are none here.)
-            if (!m.IsRapid && m.Length < options.ShortMove && m.Axes is not { Turns: true }) // the tool may turn about its tip
+            if (!m.IsRapid && m.Length < options.ShortMove && m.Axes is not { Turns: true } // the tool may turn about its tip
+                && !(m.Other is { } other && other.On(m).Length >= options.ShortMove)) // the wire may only lean
             {
                 AddLine(shortMoves, m.Line);
             }
@@ -216,12 +217,133 @@ public static class ProgramAnalyzer
                         continue; // neighbours share an end point
                     if (!Cross(segments[s].A, segments[s].B, segments[t].A, segments[t].B))
                         continue;
-                    if (found is not (int fs, int ft) || t < ft || (t == ft && s < fs))
+                    if ((found is not (int fs, int ft) || t < ft || (t == ft && s < fs)) && GoesAcross(contour, segments[s].Move, segments[t].Move, Meeting(s, t)))
                         found = (s, t);
                 }
             }
         }
         return found is (int u, int v) ? (contour[segments[u].Move], contour[segments[v].Move]) : null;
+
+        Vec3 Meeting(int s, int t)
+        {
+            var ((a, b, _), (c, d, _)) = (segments[s], segments[t]);
+            double denominator = (b.X - a.X) * (d.Y - c.Y) - (b.Y - a.Y) * (d.X - c.X);
+            double along = ((c.X - a.X) * (d.Y - c.Y) - (c.Y - a.Y) * (d.X - c.X)) / denominator;
+            return new Vec3(a.X + along * (b.X - a.X), a.Y + along * (b.Y - a.Y), 0);
+        }
+    }
+
+    /// <summary>Two lines that stay within this of each other only touch, mm.</summary>
+    private const double Touching = 0.01;
+
+    /// <summary>How long a stretch on which one line goes over to the other side of another may be, mm. Where they run beside each other for longer, the contour is cut a little past its start.</summary>
+    private const double Across = 0.15;
+
+    /// <summary>
+    /// Whether the later move of a contour really goes over the earlier one where their lines meet. A contour that is cut a little past its start
+    /// runs on its first move for a while, a hair to one side or the other, and then leaves.
+    /// </summary>
+    private static bool GoesAcross(List<Move> contour, int earlier, int later, Vec3 meeting)
+    {
+        // Never so far along the contour that one line would be held against itself.
+        double loop = 0;
+        for (int k = earlier + 1; k < later; k++)
+            loop += PlanarLength(contour[k]);
+        loop += (1 - PlaceOn(contour[earlier], meeting)) * PlanarLength(contour[earlier]) + PlaceOn(contour[later], meeting) * PlanarLength(contour[later]);
+        double most = Math.Min(20, loop / 3);
+        if (Leaves(-1) is not var (wayBack, before, sideBefore) || Leaves(1) is not var (wayOn, after, sideAfter) || sideBefore == sideAfter)
+            return false;
+        return wayBack + wayOn <= Across || (before && after);
+
+        // Along the later move from where they meet, and on: where it is off the earlier line, on which side, and whether both are still on the same two moves.
+        (double Way, bool SameMoves, int Side)? Leaves(int direction)
+        {
+            int move = later;
+            double at = PlaceOn(contour[later], meeting) * PlanarLength(contour[later]), way = 0;
+            for (double step = Touching / 4; way < most; step *= 1.1)
+            {
+                way += step;
+                at += direction * step;
+                while (at < 0 || at > PlanarLength(contour[move]))
+                {
+                    at -= direction > 0 ? PlanarLength(contour[move]) : 0;
+                    move += direction;
+                    if (move <= earlier || move >= contour.Count)
+                        return null; // it ends here
+                    at += direction < 0 ? PlanarLength(contour[move]) : 0;
+                }
+                var point = PointOn(contour[move], at / PlanarLength(contour[move]));
+                var (distance, side, nearest) = Beside(point, way);
+                bool same = move == later && nearest == earlier;
+                if (distance > Touching)
+                    return (way, same, side);
+                if (way > Across && !same)
+                    return null; // the two run beside each other
+            }
+            return null;
+        }
+
+        // How far a point is from the earlier line, near the place where they meet, and on which side of it.
+        (double Distance, int Side, int Move) Beside(Vec3 point, double way)
+        {
+            (double Distance, int Side, int Move) best = (double.MaxValue, 0, earlier);
+            double reach = Math.Min(2 * way + 2 * Touching, most);
+            double back = PlaceOn(contour[earlier], meeting) * PlanarLength(contour[earlier]), on = PlanarLength(contour[earlier]) - back;
+            Look(earlier);
+            for (int k = earlier - 1; k >= 0 && back < reach; back += PlanarLength(contour[k--]))
+                Look(k);
+            for (int k = earlier + 1; k < later && on < reach; on += PlanarLength(contour[k++]))
+                Look(k);
+            return best;
+
+            void Look(int k)
+            {
+                double place = PlaceOn(contour[k], point);
+                var nearest = PointOn(contour[k], place);
+                double distance = Distance2D(nearest, point);
+                if (distance > best.Distance + 1e-9)
+                    return;
+                var (x, y) = Heading(contour[k], place);
+                // At a corner of the line both of its sides count.
+                if (place >= 1 && k + 1 < later && Heading(contour[k + 1], 0) is var (nx, ny))
+                    (x, y) = (x + nx, y + ny);
+                else if (place <= 0 && k > 0 && Heading(contour[k - 1], 1) is var (px, py))
+                    (x, y) = (x + px, y + py);
+                best = (distance, Math.Sign(x * (point.Y - nearest.Y) - y * (point.X - nearest.X)), k);
+            }
+        }
+    }
+
+    private static Vec3 PointOn(Move m, double place) => m.IsArc ? ArcMath.PointAt(m, place) : Vec3.Lerp(m.Start, m.End, place);
+
+    /// <summary>Where on a move (0 to 1) it is nearest to a point, in the plane.</summary>
+    private static double PlaceOn(Move m, Vec3 p)
+    {
+        if (!m.IsArc)
+        {
+            double dx = m.End.X - m.Start.X, dy = m.End.Y - m.Start.Y, square = dx * dx + dy * dy;
+            return square < 1e-18 ? 0 : Math.Clamp(((p.X - m.Start.X) * dx + (p.Y - m.Start.Y) * dy) / square, 0, 1);
+        }
+        double sweep = ArcMath.Sweep(m);
+        double turned = Math.Atan2(p.Y - m.Center.Y, p.X - m.Center.X) - Math.Atan2(m.Start.Y - m.Center.Y, m.Start.X - m.Center.X);
+        turned *= Math.Sign(sweep);
+        turned -= 2 * Math.PI * Math.Floor(turned / (2 * Math.PI));
+        double size = Math.Abs(sweep);
+        return turned <= size ? turned / size : turned - size < 2 * Math.PI - turned ? 1 : 0;
+    }
+
+    /// <summary>The direction of a move at a place on it (0 to 1), in the plane.</summary>
+    private static (double X, double Y) Heading(Move m, double place)
+    {
+        if (!m.IsArc)
+        {
+            double length = Math.Max(Distance2D(m.Start, m.End), 1e-12);
+            return ((m.End.X - m.Start.X) / length, (m.End.Y - m.Start.Y) / length);
+        }
+        var at = ArcMath.PointAt(m, place);
+        double x = at.X - m.Center.X, y = at.Y - m.Center.Y, radius = Math.Max(Math.Sqrt(x * x + y * y), 1e-12);
+        int turn = ArcMath.Sweep(m) > 0 ? 1 : -1;
+        return (-turn * y / radius, turn * x / radius);
     }
 
     /// <summary>Proper crossing of two segments (touching at an end does not count).</summary>

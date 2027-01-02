@@ -20,7 +20,7 @@ public static class DistanceForm
     private static readonly Regex Jump = new(@"(?<![A-Z])(?:M\s*0*9[78](?!\d)|M\s*99\s*P|GOTO|WHILE|G\s*6[56](?![\d.]))", Options);
     private static readonly Regex End = new(@"(?<![A-Z])M\s*0*(?:2|30|99)(?!\d)", Options);
     private static readonly Regex ToolChange = new(@"(?<![A-Z])(?:M\s*0*6(?!\d))", Options);
-    private static readonly Regex Head = new(@"^\s*(?:/\d?\s*)?(?:N\s*\d+\s*)?", Options);
+    private static readonly Regex Head = new(@"^\s*(?:/\d?\s*)*(?:N\s*\d+\s*)?", Options);
 
     /// <summary>After these the place of the tool in the program is not the one written before.</summary>
     private static readonly string[] Moved = ["92", "52", "10", "15", "16", "50", "51", "50.1", "51.1",
@@ -51,11 +51,14 @@ public static class DistanceForm
         string[] after = [.. before];
         var notes = new List<EditNote>();
         var at = new Dictionary<char, decimal?> { ['X'] = null, ['Y'] = null, ['Z'] = null };
-        // As it is in the source, and as it is in the changed program.
-        bool absolute = true, written = true, cycle = false;
+        // As it is in the source, and as it is in the changed program; null where that hangs on the skip switch.
+        bool absolute = true, cycle = false;
+        bool? written = true;
+        var optional = ProgramEdit.Optional(before, path.Dialect, false);
         for (int i = 0; i < before.Length; i++)
         {
             string code = ProgramEdit.Code(before[i], false);
+            bool mayBeSkipped = optional?[i] == true;
             if (Jump.IsMatch(code))
                 return ProgramEdit.Refuse(program, $"Line {i + 1} calls a subprogram or jumps: such a program is not changed.");
             var g = Code.Matches(code).Select(m => m.Groups["number"].Value.TrimStart('0') is { Length: > 0 } n ? n : "0").ToHashSet();
@@ -87,7 +90,7 @@ public static class DistanceForm
                 {
                     if (wanted)
                         after[i] = ModeWord.Replace(before[i], "G90", 1, ModeWord.Match(code).Index);
-                    written = wanted || absolute;
+                    written = mayBeSkipped ? null : wanted || absolute;
                 }
                 continue;
             }
@@ -138,10 +141,18 @@ public static class DistanceForm
                 bool tight = Regex.IsMatch(code[head..], @"[\d.][A-Z]", Options);
                 after[i] = after[i][..head] + word + (tight ? "" : " ") + after[i][head..];
             }
-            written = mode;
+            if (!mayBeSkipped)
+            {
+                written = mode;
+                continue;
+            }
+            // The next line has to be right with this one and without it.
+            written = stands.Success || mode != written ? null : written;
+            foreach (var m in words)
+                at[Axis(m)] = null;
         }
         // The proof: the changed program runs the same path.
-        return PathCheck.Same(path, ProgramEdit.Read(after, options)) is { } difference
+        return (PathCheck.Same(path, ProgramEdit.Read(after, options)) ?? ProgramEdit.CheckSkipped(before, after, path, options, options, PathCheck.Same)) is { } difference
             ? ProgramEdit.Refuse(program, $"The program would not run the same path ({difference}): nothing is changed.")
             : ProgramEdit.Between(program, before, after, notes);
 

@@ -25,7 +25,7 @@ public enum CollisionKind
 /// <param name="Depth">How deep into the material, mm (the most of that tool on that line).</param>
 /// <param name="Tool">Tool number.</param>
 /// <param name="IfEachAxis">Not on the straight line, only if the axes of the machine run each at its own rapid speed (<see cref="RapidShape.NotKnown"/>).</param>
-/// <param name="Assumed">With a size that is not given, only a common one: a shank on a lathe (<see cref="TurnedStock.AssumedPartsOf"/>), the nose of the spindle on a mill.</param>
+/// <param name="Assumed">With a size that is not given, only a common one: a shank on a lathe (<see cref="TurnedStock.AssumedPartsOf"/>) or what of a threading insert is above its tooth, the nose of the spindle on a mill.</param>
 public readonly record struct Collision(int MoveIndex, int Line, CollisionKind Kind, double Depth, int Tool, bool IfEachAxis = false, bool Assumed = false)
 {
     /// <summary>
@@ -257,6 +257,7 @@ public sealed class MaterialSimulation
             hits.Add(new MoveHit(index, kind, depth, ifEachAxis, assumed));
         }
 
+        Heightmap? tried = null; // the stock that a wire without power goes through: nothing is taken from the real one
         for (int i = start; i < toolpath.Moves.Count; i++)
         {
             if ((i & 63) == 0)
@@ -267,8 +268,11 @@ public sealed class MaterialSimulation
                 SavedStates.Thin(saved, s => s, ref every);
             }
             var move = toolpath.Moves[i];
+            if (move.WithoutPower)
+                Report(i, CollisionKind.Rapid, WireTaperCut.InTheWay(tried ??= map.Clone(), toolpath, i));
             if (move.NotCutting)
                 continue;
+            tried = null;
             // The other way the rapid may take, against the material as it is before the move.
             var other = toolpath.OtherRapid(i) is { } pieces ? map.Probe(pieces, toolpath.ToolFor(move)) : default;
             foreach (var way in toolpath.OtherRapid(i) ?? [])
@@ -335,7 +339,7 @@ public sealed class MaterialSimulation
         {
             var a = before.Moves[i];
             var b = after.Moves[i];
-            if (a.Kind != b.Kind || a.Start != b.Start || a.End != b.End || a.NotCutting != b.NotCutting || a.Frame != b.Frame
+            if (a.Kind != b.Kind || a.Start != b.Start || a.End != b.End || a.NotCutting != b.NotCutting || a.WithoutPower != b.WithoutPower || a.Frame != b.Frame
                 || (a.IsArc && (a.Center != b.Center || a.Plane != b.Plane)) || a.Taper != b.Taper
                 || ((before.TaperPath ?? after.TaperPath) is not null && !SameOther(i))
                 || beforeOperations[i] != afterOperations[i] || before.ToolFor(a) != after.ToolFor(b))

@@ -79,7 +79,18 @@ public partial class RandomProgramTests
                 var definition = path.ToolFor(move);
                 var parts = TurnedStock.PartsOf(definition);
                 bool turns = definition.Turning is null;
-                double Told(CollisionKind kind) => run.Collisions.Where(c => c.Line == move.Line && c.Kind == kind && !c.IfEachAxis).Select(c => c.Depth).DefaultIfEmpty(0).Max();
+                // What is cut off all through the bar is gone for the next tool.
+                if (move.Index > 0 && path.Moves[move.Index - 1].Tool != move.Tool)
+                {
+                    bool gone = run.Simulation.Gone.TryGetValue(move.Index, out double cut);
+                    if (gone && !sheet.IsCutThrough(cut, 1))
+                        wrong ??= $"line {move.Line + 1}: a part is said to be cut off at Z{Text(cut)}, and is not";
+                    if (!gone && sheet.IsCutThrough(double.NaN, 3))
+                        wrong ??= $"line {move.Line + 1}: a part is cut off, and stays";
+                    if (gone)
+                        sheet.DropRightOf(cut);
+                }
+                double Told(CollisionKind kind) => run.Collisions.Where(c => c.Line == move.Line && c.Kind == kind && c is { IfEachAxis: false, Assumed: false }).Select(c => c.Depth).DefaultIfEmpty(0).Max();
                 void Compare(string what, double told, Sheet of, IEnumerable<IReadOnlyList<TurnPoint>> shapes, bool both, double squares)
                 {
                     var all = shapes.ToList();
@@ -168,6 +179,26 @@ public partial class RandomProgramTests
             _solid[i, j] = false;
             return false;
         });
+
+        /// <summary>Whether nothing is left across the bar at a Z (or, without one, anywhere between two pieces) in so many rows of squares.</summary>
+        public bool IsCutThrough(double z, int rows)
+        {
+            bool Empty(int i) => i >= 0 && i < _solid.GetLength(0) && !Enumerable.Range(0, _solid.GetLength(1)).Any(j => _solid[i, j]);
+            int length = _solid.GetLength(0);
+            if (!double.IsNaN(z))
+                return Enumerable.Range((int)((z - _z) / _size) - 1, 4).Any(Empty);
+            int first = Enumerable.Range(0, length).FirstOrDefault(i => !Empty(i), length), last = Enumerable.Range(0, length).LastOrDefault(i => !Empty(i), -1);
+            return Enumerable.Range(first, Math.Max(last - first, 0)).Any(i => Enumerable.Range(i, rows).All(Empty));
+        }
+
+        public void DropRightOf(double z)
+        {
+            for (int i = Math.Max((int)((z - _z) / _size), 0); i < _solid.GetLength(0); i++)
+            {
+                for (int j = 0; j < _solid.GetLength(1); j++)
+                    _solid[i, j] = false;
+            }
+        }
 
         /// <summary>Whether a square lies in the shape somewhere along the move, by at least so much from its edges.</summary>
         public bool Meets(Move move, IReadOnlyList<TurnPoint> shape, double inside, bool both) => Look(move, shape, inside, both, (_, _) => true);

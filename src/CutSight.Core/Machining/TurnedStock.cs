@@ -237,6 +237,13 @@ public sealed class TurnedStock
         return taken;
     }
 
+    /// <summary>Where a part lies free, with a cut through all of the bar between it and the chuck; null when everything is in one piece.</summary>
+    internal double? FreePart()
+    {
+        int held = Array.FindIndex(_rings, r => r.Length > 0), cut = held < 0 ? -1 : Array.FindIndex(_rings, held, r => r.Length == 0);
+        return cut >= 0 && Array.FindIndex(_rings, cut, r => r.Length > 0) >= 0 ? ZOf(cut) : null;
+    }
+
     /// <summary>Takes away what is left of a place: it stays in the main spindle when the second one takes the part.</summary>
     internal void DropLeftOf(double z)
     {

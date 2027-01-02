@@ -28,6 +28,9 @@ internal enum CompensationCorner
 
     /// <summary>M98: inside a corner that is open, on to beside the end of the move.</summary>
     Open,
+
+    /// <summary>A wire on the other face of the part, where its lean changes at the corner: where the two sides meet, inside and outside alike.</summary>
+    Lean,
 }
 
 /// <summary>Where a move of the tool-centre path comes from.</summary>
@@ -100,6 +103,15 @@ public sealed record Move(
 
     /// <summary>Wire: the program gives no feed here and none is known for the condition; the feed is an estimate.</summary>
     internal bool EstimatedFeed { get; init; }
+
+    /// <summary>Wire: taper is on with an angle of 0, so this is an upright side of a contour whose other sides lean.</summary>
+    internal bool UprightSide { get; init; }
+
+    /// <summary>
+    /// Wire: threaded, but without EDM power (Sodick M06). It does not cut (<see cref="NotCutting"/>), so it has to stay clear of the stock and of
+    /// what holds it, as on a rapid.
+    /// </summary>
+    public bool WithoutPower { get; init; }
 
     /// <summary>A lathe: what the move has besides the rest (surface speed, feed per revolution, thread); null on other machines.</summary>
     public TurningMotion? Turning { get; init; }

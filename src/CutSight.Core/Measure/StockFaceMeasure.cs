@@ -146,8 +146,15 @@ public static class StockFaceMeasure
         var (u, v) = face.Across;
         if (level && normal.Z < 0)
             v *= -1;
+        // The pocket round it, clear of a round at the floor.
+        const double over = 0.01;
+        (Vec3 Way, LocalText Label, (Vec3? A, Vec3? B, bool Material) Low)[] round = !level || normal.Z < 0 ? []
+            : [.. new (Vec3 Way, LocalText Label)[] { (new(1, 0, 0), "Pocket along X"), (new(0, 1, 0), "Pocket along Y") }
+                .Select(w => (w.Way, w.Label, probe.Extent(pick.Point + new Vec3(0, 0, over), w.Way.X, w.Way.Y)))];
+        // A wall too thin to be drawn divides it: its outline goes on behind that, and its sizes would be those of both parts.
+        bool isDivided = Array.Exists(round, r => !r.Low.Material && (IsWellInside(face, r.Low.A, probe.Map.Cell) || IsWellInside(face, r.Low.B, probe.Map.Cell)));
         var points = face.Loops.SelectMany(l => l.Points).Select(p => p - face.Model.Centre).ToList();
-        if (points.Count > 2)
+        if (points.Count > 2 && !isDivided)
         {
             var straight = Box(face, u, v);
             var (turned, tu, tv) = Smallest(points, u, v);
@@ -176,16 +183,15 @@ public static class StockFaceMeasure
         if (probe.Highest - pick.Point.Z is > 1e-3 and var deep)
             values.Add(new("Depth from the top", deep));
 
-        // The pocket round it halfway up its walls, clear of a round at the floor.
-        const double over = 0.01;
-        foreach (var (way, label) in new (Vec3, LocalText)[] { (new(1, 0, 0), "Pocket along X"), (new(0, 1, 0), "Pocket along Y") })
+        // Halfway up its walls.
+        var sizes = values.ToList();
+        foreach (var (way, label, low) in round)
         {
-            var low = probe.Extent(pick.Point + new Vec3(0, 0, over), way.X, way.Y);
             if (low.Material || low.A is not { } a || low.B is not { } b)
                 continue; // open on a side
-            double up = Math.Min(probe.SurfaceAt(a.X - way.X * 0.05, a.Y - way.Y * 0.05) ?? probe.Highest, probe.SurfaceAt(b.X + way.X * 0.05, b.Y + way.Y * 0.05) ?? probe.Highest);
+            double up = Math.Min(probe.TopOfWall(a, -way.X, -way.Y) ?? probe.Highest, probe.TopOfWall(b, way.X, way.Y) ?? probe.Highest);
             var middle = probe.Extent(pick.Point with { Z = pick.Point.Z + (up - pick.Point.Z) / 2 }, way.X, way.Y);
-            if (!middle.Material && middle.A is { } from && middle.B is { } to && !values.Any(x => Math.Abs(x.Value - Vec3.Distance(from, to)) < 0.002))
+            if (!middle.Material && middle.A is { } from && middle.B is { } to && !sizes.Exists(x => Math.Abs(x.Value - Vec3.Distance(from, to)) < 0.002))
             {
                 values.Add(new(label, Vec3.Distance(from, to)));
                 dimensions.Add(Line(from, to));
@@ -193,11 +199,34 @@ public static class StockFaceMeasure
         }
     }
 
+    /// <summary>Whether a place is over a level face, some cells from all of its edges.</summary>
+    private static bool IsWellInside(StockFace face, Vec3? place, double cell)
+    {
+        if (place is not { } p)
+            return false;
+        bool inside = false;
+        foreach (var points in face.Loops.Select(l => l.Points))
+        {
+            for (int k = 0; k < points.Count; k++)
+            {
+                var (a, b) = (points[k] with { Z = p.Z }, points[(k + 1) % points.Count] with { Z = p.Z });
+                var way = b - a;
+                if (Vec3.Distance(p, a + way * Math.Clamp(Vec3.Dot(p - a, way) / Math.Max(Vec3.Dot(way, way), 1e-20), 0, 1)) < 3 * cell)
+                    return false;
+                if (a.Y > p.Y != b.Y > p.Y && p.X < a.X + way.X * (p.Y - a.Y) / way.Y)
+                    inside = !inside;
+            }
+        }
+        return inside;
+    }
+
     /// <summary>The free space in front of a surface and the material behind it, square to it.</summary>
     private static void Beside(StockPick pick, StockProbe probe, List<MeasureValue> values, List<Dimension> dimensions)
     {
         double off = Math.Max(0.002, 2 * pick.Face.Deviation);
-        var (p, way) = (pick.Point, pick.Face.Normal);
+        var way = pick.Face.Normal;
+        if (OnFace() is not { } p)
+            return;
         if (probe.Next(p + way * off, way) is { } wall)
         {
             values.Add(new("Gap in front", Vec3.Distance(p, wall)));
@@ -207,6 +236,23 @@ public static class StockFaceMeasure
         {
             values.Add(new(way.Z > 0.9999 ? "Material under it" : "Material behind", Vec3.Distance(p, back)));
             dimensions.Add(Line(p, back));
+        }
+
+        // Picked at its edge, the place can lie a hair beside the face, over what is lower there. Null where the face is not found close by either.
+        Vec3? OnFace()
+        {
+            var (u, v) = FaceFit.Across(way);
+            foreach (double aside in new[] { 0, 0.01, 0.03, 0.1 })
+            {
+                for (int k = 0; k < (aside > 0 ? 8 : 1); k++)
+                {
+                    var (sin, cos) = Math.SinCos(k * Math.PI / 4);
+                    var at = pick.Point + (u * cos + v * sin) * aside;
+                    if (probe.IsMaterial(at - way * off) && !probe.IsMaterial(at + way * off))
+                        return at;
+                }
+            }
+            return null;
         }
     }
 

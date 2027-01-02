@@ -81,9 +81,22 @@ public sealed class TurnedSimulation
         }
     }
 
-    /// <summary>The second spindle goes away with the part that was cut off: what is left of the cut is a piece of its own.</summary>
+    /// <summary>Where a part that was cut off is gone before the next tool comes: the first move of that tool, and the Z where it was cut.</summary>
+    public IReadOnlyDictionary<int, double> Gone => _gone;
+
+    private readonly Dictionary<int, double> _gone = [];
+
+    /// <summary>
+    /// The second spindle goes away with the part that was cut off: what is left of the cut is a piece of its own. Without one the part falls
+    /// down, and is gone for the next tool.
+    /// </summary>
     private void Separate(int move, double fraction)
     {
+        if (fraction == 0 && _toolpath.Stages.Count == 0 && move > 0 && _toolpath.Moves[move].Tool != _toolpath.Moves[move - 1].Tool && Current.FreePart() is double free)
+        {
+            Current.DropRightOf(free);
+            _gone[move] = free;
+        }
         if (fraction != 0 || _toolpath.Stages.Count == 0 || _toolpath.Stages.LastOrDefault(s => s.FromMove == move) is not { CutAt: double at })
             return;
         if (_rest is null)
@@ -195,6 +208,9 @@ public sealed class TurnedSimulation
             var tool = toolpath.ToolFor(move);
             if (toolpath.Stages.Count > 0)
                 Apart(i, move, tool);
+            else
+                simulation.Separate(i, 0);
+            simulation._version = stock.Version;
             if (move.Driven is not null)
             {
                 Driven(i, move, tool);
@@ -208,14 +224,18 @@ public sealed class TurnedSimulation
             var cutters = parts.Where(p => p.Part == ToolPart.Cutter).Select(p => p.Shape).ToList();
             if (checks && move.IsRapid)
             {
-                double depth = cutters.Max(shape => Contacts(stock, i, move, shape, ToolPart.Cutter, turns));
+                var material = BesideThread(i) ?? stock;
+                double depth = cutters.Max(shape => Contacts(material, i, move, shape, ToolPart.Cutter, turns));
                 if (depth > 0)
                 {
-                    Report(i, move, CollisionKind.Rapid, depth);
+                    // How wide a threading insert is above its tooth is only assumed.
+                    bool assumed = tool.Turning is { Kind: TurningToolKind.Thread } thread && !Sweeps(move, TurningOutline.Tooth(thread, toFlankEnds: false), 0, 1)
+                        .Any(s => material.Probe(s, MaterialSimulation.CollisionTolerance, turns).Depth >= MaterialSimulation.CollisionTolerance);
+                    Report(i, move, CollisionKind.Rapid, depth, assumed: assumed);
                     other = null; // the move is wrong anyway
                 }
                 else if (other is not null)
-                    OtherWay(stock, i, move, other, cutters, ToolPart.Cutter, turns);
+                    OtherWay(material, i, move, other, cutters, ToolPart.Cutter, turns);
             }
             if (checks && turns)
                 Behind();
@@ -225,8 +245,18 @@ public sealed class TurnedSimulation
             // The insert goes ahead of its shank: against what it leaves.
             if (checks && !turns)
                 Behind();
+            if (checks && tool.Turning is { Insert: not null } known && TurningOutline.IsBar(known))
+                InBore(known);
             if (cuts[i] && !move.IsRapid && Rub(move, tool) is { } rub)
                 rubs.Add(new TurningRub(i, move.Line, move.Tool, rub.Way, rub.Allowed));
+
+            // What of an insert is beyond the axis cuts nothing, but it has to go into the hole as well.
+            void InBore(TurningTool insert)
+            {
+                double depth = cutters.Max(shape => Contacts(stock, i, move, shape, ToolPart.Cutter, both: true, slack: TurnedStock.AssumedTolerance));
+                if (depth > 0)
+                    Report(i, move, CollisionKind.Shank, depth, assumed: insert.Holder is null);
+            }
 
             void Behind()
             {
@@ -247,7 +277,21 @@ public sealed class TurnedSimulation
                 }
             }
         }
+        // One pass of a thread may touch only with a width that is assumed, and the next one surely: then the line is surely wrong.
+        collisions.RemoveAll(c => c is { Kind: CollisionKind.Rapid, Assumed: true } && collisions.Exists(s => s.Kind == c.Kind && !s.Assumed && s.Line == c.Line && s.Tool == c.Tool));
         return new TurnedRun(toolpath, bar, stock, simulation, cuts, collisions, contacts, rubs, [.. beside]);
+
+        // Where a thread ends the tool stands in its own groove, at any angle of the part: the stock has the groove only where the part is turned as it is drawn.
+        TurnedStock? BesideThread(int index)
+        {
+            if (index == 0 || toolpath.Moves[index - 1] is not { Turning.IsThread: true } cut || cut.Tool != toolpath.Moves[index].Tool)
+                return null;
+            var tool = toolpath.ToolFor(cut);
+            var beside = stock.Clone();
+            foreach (var shape in tool.Turning is { Kind: TurningToolKind.Thread } thread ? [TurningOutline.Tooth(thread, toFlankEnds: true)] : TurnedStock.CuttersOf(tool))
+                beside.Cut(TurnedStock.Sweep(shape, cut.End, cut.End), index - 1, tool.Turning is null);
+            return beside;
+        }
 
         static CollisionKind KindOf(ToolPart part) => part switch { ToolPart.Cutter => CollisionKind.Rapid, ToolPart.Shank => CollisionKind.Shank, _ => CollisionKind.Holder };
 

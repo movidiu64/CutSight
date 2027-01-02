@@ -12,45 +12,46 @@ namespace CutSight.Core.Toolpaths;
 /// </summary>
 public static class WireTaper
 {
-    public static IReadOnlyList<Move>? OtherFace(IReadOnlyList<Move> wirePath, double tableToProgram, double tableToNext)
+    /// <summary>An upright side between leaning ones is offset by this much, mm: nothing, but it has corners with them as any other side.</summary>
+    private const double Upright = 1e-7;
+
+    /// <param name="misfits">Gets a message for every place where the path does not fit on the other face: a corner that closes up there.</param>
+    public static IReadOnlyList<Move>? OtherFace(IReadOnlyList<Move> wirePath, double tableToProgram, double tableToNext, List<Diagnostic>? misfits = null)
     {
         double height = tableToNext - tableToProgram;
         if (Math.Abs(height) < 1e-9 || !wirePath.Any(m => m.Taper != 0))
             return null;
-        // The wire's way round an outside corner, when the lean goes to the other side by more than its radius: nothing
-        // is left of it there, and offset it would run backwards. The moves beside it meet where their offsets cross.
-        var kept = Enumerable.Range(0, wirePath.Count).Where(i => !ClosesUp(wirePath[i], height)).ToList();
-        var all = wirePath;
-        if (kept.Count < all.Count)
-            wirePath = kept.ConvertAll(i => all[i]);
 
         // The offset as a compensation (left = positive) on the wire-centre path, worked out by
-        // the same code as G41 / G42; its own diagnostics are not the program's.
-        var leaning = new List<Move>(wirePath.Count);
+        // the same code as G41 / G42.
+        var all = new List<Move>(wirePath.Count);
         foreach (var m in wirePath)
         {
             double left = height * Math.Tan(m.Taper * Math.PI / 180);
-            leaning.Add(m with
+            all.Add(m with
             {
-                Index = leaning.Count,
+                Index = all.Count,
                 SourceIndex = -1,
                 Source = MoveSource.Program,
                 Compensation = Math.Abs(left) < 1e-9 ? CutterCompensation.Off : left > 0 ? CutterCompensation.Left : CutterCompensation.Right,
                 CompensationRadius = Math.Abs(left),
             });
         }
-        // The taper sets in on the straight move before the first tapered one (as the wire
-        // offset does on its lead-in), so the lean starts on the approach. The way back of the pass before is none:
-        // there the wire comes upright again.
-        for (int i = 0; i + 1 < leaning.Count; i++)
+        UprightSides(wirePath, all);
+
+        // The wire's way round an outside corner, when the lean goes to the other side by more than its radius: nothing
+        // is left of it there, and offset it would run backwards. The moves beside it meet where their offsets cross.
+        var kept = Enumerable.Range(0, all.Count).Where(i => TurnsCorner(wirePath, all, i) || !ClosesUp(wirePath[i], height)).ToList();
+        var leaning = kept.Count == all.Count ? all : kept.Select((i, k) => all[i] with { Index = k }).ToList();
+
+        var found = new List<Diagnostic>();
+        IReadOnlyList<Move>? offset = WithSameRadius(leaning, i => wirePath[kept[i]].Source == MoveSource.CornerArc, found);
+        if (offset is null)
         {
-            var next = leaning[i + 1];
-            if (leaning[i].Compensation == CutterCompensation.Off && !leaning[i].IsArc && !leaning[i].NotCutting
-                && next.Compensation != CutterCompensation.Off
-                && !(i > 0 && wirePath[i - 1].Taper != 0 && wirePath[i - 1].Compensation != CutterCompensation.Off && wirePath[i].Compensation == CutterCompensation.Off))
-                leaning[i] = leaning[i] with { Compensation = next.Compensation, CompensationRadius = next.CompensationRadius };
+            found.Clear();
+            offset = CutterCompensator.Apply(WithLeanCorners(leaning), found);
         }
-        var offset = WithSameRadius(leaning) ?? CutterCompensator.Apply(leaning, new List<Diagnostic>());
+        misfits?.AddRange(found.Where(CutterCompensator.SaysNoFit));
 
         var result = new List<Move>(offset.Count);
         foreach (var m in offset)
@@ -66,6 +67,94 @@ public static class WireTaper
         }
         return result;
     }
+
+    /// <summary>
+    /// The moves without a lean. The taper sets in on the straight move into the contour (as the wire offset does on its
+    /// lead-in), so the lean starts on the approach. Inside the contour an upright side is a side as the others, with nothing to offset.
+    /// The way back after G40 or G50 is none: there the wire comes upright again.
+    /// </summary>
+    private static void UprightSides(IReadOnlyList<Move> path, List<Move> leaning)
+    {
+        bool inContour = false;
+        Move? last = null; // the last one that leans, in this contour
+        int looked = 0;
+        Move? next = null;
+        for (int i = 0; i < path.Count; i++)
+        {
+            var m = path[i];
+            if (m.NotCutting || m.IsRapid)
+                (inContour, last) = (false, null);
+            if (m.NotCutting)
+                continue;
+            if (leaning[i].Compensation != CutterCompensation.Off)
+            {
+                (inContour, last) = (true, leaning[i]);
+                continue;
+            }
+            bool offset = m.Compensation != CutterCompensation.Off;
+            if (inContour && !offset && !m.UprightSide)
+            {
+                (inContour, last) = (false, null); // the way back
+                continue;
+            }
+            bool first = !inContour;
+            inContour = !m.IsRapid && (offset || m.UprightSide);
+            var following = Following(i);
+            if (following is null && !(m.UprightSide && last is not null))
+                continue;
+            bool leansNext = following is not null && ReferenceEquals(following, leaning[i + 1]);
+            if (m.IsArc && first)
+                continue; // the lean cannot set in on an arc
+            if (leansNext && last is null && (first || (!offset && StraightOn(m, path[i + 1]))))
+                leaning[i] = leaning[i] with { Compensation = following!.Compensation, CompensationRadius = following.CompensationRadius };
+            else if (inContour)
+                leaning[i] = leaning[i] with { Compensation = (following ?? last)!.Compensation, CompensationRadius = Upright };
+        }
+
+        // The next one that leans, in the same contour. What was found holds for all the moves up to it.
+        Move? Following(int from)
+        {
+            if (from >= looked)
+                next = Look(from);
+            return next;
+        }
+
+        Move? Look(int from)
+        {
+            looked = path.Count;
+            for (int k = from + 1; k < path.Count && !path[k].NotCutting && !path[k].IsRapid; k++)
+            {
+                looked = k;
+                if (path[k].Taper != 0)
+                    return leaning[k];
+                if (path[k].Compensation == CutterCompensation.Off && !path[k].UprightSide && path[from].Compensation != CutterCompensation.Off)
+                    return null;
+            }
+            return null;
+        }
+
+        static bool StraightOn(Move a, Move b)
+        {
+            if (b.IsArc || !Direction(a, out double ux, out double uy) || !Direction(b, out double vx, out double vy))
+                return false;
+            return Math.Abs(ux * vy - uy * vx) < 0.05 && ux * vx + uy * vy > 0;
+        }
+    }
+
+    /// <summary>How far a move is offset to the left.</summary>
+    private static double LeftOf(Move m) => m.Compensation == CutterCompensation.Left ? m.CompensationRadius : m.Compensation == CutterCompensation.Right ? -m.CompensationRadius : 0;
+
+    private static bool LeanDiffers(Move a, Move b) =>
+        a.Compensation != CutterCompensation.Off && b.Compensation != CutterCompensation.Off && Math.Abs(LeftOf(a) - LeftOf(b)) > 1e-9;
+
+    /// <summary>The corners where two sides lean differently are where the sides meet.</summary>
+    private static List<Move> WithLeanCorners(List<Move> moves) =>
+        [.. moves.Select((m, i) => i + 1 < moves.Count && LeanDiffers(m, moves[i + 1]) ? m with { Corner = CompensationCorner.Lean } : m)];
+
+    /// <summary>The wire's way round a sharp corner of the part whose two sides lean differently: it keeps its radius and goes along with the corner.</summary>
+    private static bool TurnsCorner(IReadOnlyList<Move> path, List<Move> leaning, int i) =>
+        path[i].Source == MoveSource.CornerArc && i > 0 && i + 1 < leaning.Count && LeanDiffers(leaning[i - 1], leaning[i + 1])
+        && RoundAt(leaning[i - 1], leaning[i], leaning[i + 1]) is not null;
 
     /// <summary>Whether a move goes round an outside corner that is a sharp inside one on the other face.</summary>
     private static bool ClosesUp(Move m, double height)
@@ -84,9 +173,11 @@ public static class WireTaper
     /// The offset path when some corners keep their radius: those are taken out first, so that the straight moves are
     /// offset from corner to corner, and put back where they touch both. Null when there are none, or one does not fit.
     /// </summary>
-    private static List<Move>? WithSameRadius(List<Move> moves)
+    /// <param name="isCorner">Whether a move is the wire's way round a sharp corner of the part.</param>
+    private static List<Move>? WithSameRadius(List<Move> moves, Func<int, bool> isCorner, List<Diagnostic> found)
     {
-        if (!moves.Any(m => m.SameRadius))
+        bool Keeps(int i) => i > 0 && i + 1 < moves.Count && (moves[i].SameRadius || (isCorner(i) && LeanDiffers(moves[i - 1], moves[i + 1])));
+        if (!Enumerable.Range(0, moves.Count).Any(Keeps))
             return null;
         var sharp = new List<Move>(moves.Count);
         var original = new List<int>(moves.Count);
@@ -95,7 +186,7 @@ public static class WireTaper
         for (int i = 0; i < moves.Count; i++)
         {
             var m = moves[i];
-            if (corner is null && i > 0 && i + 1 < moves.Count && RoundAt(moves[i - 1], m, moves[i + 1]) is var (point, shift))
+            if (corner is null && Keeps(i) && RoundAt(moves[i - 1], m, moves[i + 1]) is var (point, shift))
             {
                 rounds.Add(new Round(sharp.Count - 1, i, shift));
                 sharp[^1] = sharp[^1] with { End = point };
@@ -109,7 +200,7 @@ public static class WireTaper
         if (rounds.Count == 0)
             return null;
 
-        var offset = CutterCompensator.Apply(sharp, new List<Diagnostic>());
+        var offset = CutterCompensator.Apply(WithLeanCorners(sharp), found);
         var result = new List<Move>(offset.Count + rounds.Count);
         int k = 0, next = 0;
         while (k < offset.Count)
@@ -157,13 +248,12 @@ public static class WireTaper
 
     /// <summary>
     /// The sharp corner a rounding arc stands in, and how far the arc moves when both sides are offset; null when the
-    /// arc is no such corner (it is not tangent to two straight moves, or the two lean differently).
+    /// arc is no such corner (it is not tangent to two straight moves).
     /// </summary>
     private static (Vec3 Point, Vec3 Shift)? RoundAt(Move before, Move arc, Move after)
     {
-        if (!arc.SameRadius || !arc.IsArc || before.IsArc || after.IsArc || before.IsRapid || after.IsRapid
-            || arc.Compensation == CutterCompensation.Off || before.Compensation != arc.Compensation || after.Compensation != arc.Compensation
-            || Math.Abs(before.CompensationRadius - arc.CompensationRadius) > 1e-9 || Math.Abs(after.CompensationRadius - arc.CompensationRadius) > 1e-9)
+        if (!arc.IsArc || before.IsArc || after.IsArc || before.IsRapid || after.IsRapid
+            || before.Compensation == CutterCompensation.Off || after.Compensation == CutterCompensation.Off)
             return null;
         if (!Direction(before, out double ux, out double uy) || !Direction(after, out double vx, out double vy))
             return null;
@@ -175,11 +265,10 @@ public static class WireTaper
             || Math.Abs((arc.End.X - arc.Center.X) * vx + (arc.End.Y - arc.Center.Y) * vy) > tolerance)
             return null;
         double toCorner = radius * Math.Abs(cross) / (1 + dot); // R·tan(turn / 2)
-        double left = arc.Compensation == CutterCompensation.Left ? arc.CompensationRadius : -arc.CompensationRadius;
-        // The shift s that moves both sides by "left": s·n = left for both left normals.
-        double k = left / (1 + dot);
+        // The shift s that moves each side by its own offset to the left: s·n = left for both left normals.
+        double a = LeftOf(before), b = LeftOf(after);
         return (new Vec3(arc.Start.X + ux * toCorner, arc.Start.Y + uy * toCorner, arc.Start.Z),
-            new Vec3(-(uy + vy) * k, (ux + vx) * k, 0));
+            new Vec3((a * vx - b * ux) / cross, (a * vy - b * uy) / cross, 0));
     }
 
     private static bool Direction(Move m, out double x, out double y)

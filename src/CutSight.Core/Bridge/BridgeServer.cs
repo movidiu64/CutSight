@@ -18,7 +18,7 @@ public sealed class BridgeServer : IAsyncDisposable
     private Task? _loop;
     private volatile bool _connected;
 
-    private bool _disposed;
+    private volatile bool _disposed;
 
     public BridgeServer(string pipeName) => _pipeName = pipeName;
 
@@ -44,6 +44,8 @@ public sealed class BridgeServer : IAsyncDisposable
 
     public async Task<bool> SendAsync(BridgeMessage message)
     {
+        if (_disposed)
+            return false;
         string line = BridgeProtocol.Serialize(message);
         await _writeLock.WaitAsync().ConfigureAwait(false);
         try
@@ -54,7 +56,7 @@ public sealed class BridgeServer : IAsyncDisposable
             await _writer.FlushAsync().ConfigureAwait(false);
             return true;
         }
-        catch (Exception ex) when (ex is IOException or ObjectDisposedException)
+        catch (Exception ex) when (ex is IOException or InvalidOperationException or OperationCanceledException)
         {
             return false;
         }
@@ -66,6 +68,9 @@ public sealed class BridgeServer : IAsyncDisposable
 
     /// <summary>How long to wait before trying again when another viewer has the link.</summary>
     public static TimeSpan RetryDelay { get; set; } = TimeSpan.FromSeconds(3);
+
+    /// <summary>How long a message on its way may still take when the link ends.</summary>
+    private static readonly TimeSpan Patience = TimeSpan.FromSeconds(1);
 
     private async Task RunAsync(CancellationToken ct)
     {
@@ -145,14 +150,19 @@ public sealed class BridgeServer : IAsyncDisposable
                 }
                 finally
                 {
-                    await _writeLock.WaitAsync(CancellationToken.None).ConfigureAwait(false);
+                    if (!await _writeLock.WaitAsync(Patience, CancellationToken.None).ConfigureAwait(false))
+                    {
+                        // The editor does not read, so what is being written never ends by itself; without the pipe it does.
+                        await pipe.DisposeAsync().ConfigureAwait(false);
+                        await _writeLock.WaitAsync(CancellationToken.None).ConfigureAwait(false);
+                    }
                     _writer = null;
                     _writeLock.Release();
                     try
                     {
                         await writer.DisposeAsync().ConfigureAwait(false);
                     }
-                    catch (Exception ex) when (ex is IOException or ObjectDisposedException)
+                    catch (Exception ex) when (ex is IOException or InvalidOperationException or OperationCanceledException)
                     {
                     }
                     _connected = false;
@@ -191,7 +201,6 @@ public sealed class BridgeServer : IAsyncDisposable
             {
             }
         }
-        _cts.Dispose();
-        _writeLock.Dispose();
+        _cts.Dispose(); // not the lock: a message may still be waiting for it
     }
 }

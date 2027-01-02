@@ -14,6 +14,7 @@ public sealed partial class Interpreter
     /// </summary>
     private static bool? Decided(Expr condition, int line, State s, bool alarm = false)
     {
+        s.Asked++;
         bool holds = Truth(s.EvalMarked(condition));
         if (!s.UncertainRead)
             return holds;

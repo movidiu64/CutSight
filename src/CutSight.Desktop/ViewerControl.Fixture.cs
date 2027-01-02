@@ -51,8 +51,10 @@ public partial class ViewerControl
     }
 
     /// <summary>The vise and the clamps set in the viewer: for this program on a mill, for every program on a lathe, whose chuck stays.</summary>
-    private SimpleFixture OwnFixture => _toolpath.IsTurning ? SimpleFixture.None with { Chuck = _settings.Chuck, Tailstock = _settings.Tailstock, SecondChuck = _toolpath.Stages.Count > 0 ? _settings.SecondChuck : null } : new(KeptFixture?.Vise,
-        [.. (KeptFixture?.Clamps ?? []).Where(c => c is { Length: 6 }).Select(c => new StockBox(new Vec3(c[0], c[1], c[2]), new Vec3(c[3], c[4], c[5]))).Where(c => c.IsValid)]) { Chuck = KeptFixture?.Chuck };
+    private SimpleFixture OwnFixture => _toolpath.IsTurning ? SimpleFixture.None with { Chuck = _settings.Chuck, Tailstock = _settings.Tailstock, SecondChuck = _toolpath.Stages.Count > 0 ? _settings.SecondChuck : null } : OnMill(KeptFixture);
+
+    private static SimpleFixture OnMill(FixtureOfFile? kept) => new(kept?.Vise,
+        [.. (kept?.Clamps ?? []).Where(c => c is { Length: 6 }).Select(c => new StockBox(new Vec3(c[0], c[1], c[2]), new Vec3(c[3], c[4], c[5]))).Where(c => c.IsValid)]) { Chuck = kept?.Chuck };
 
     private bool FixtureFromProgram => _toolpath.Settings?.SetsFixture == true;
 

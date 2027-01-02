@@ -35,6 +35,7 @@ public sealed partial class Heightmap
     private bool[]? _outside; // cells with no material at all (round stock, pieces taken out); null for a whole block
     private float[]? _floor;  // lowest material of a cell when above the bottom (a tapered wire wall); null: all on the bottom
     private float[]? _gapLow, _gapHigh; // a leaning wire's kerf through a column: no material between them; null: none (a column with several has layers)
+    private float[]? _besideLow, _besideHigh; // see LeaveBeside
     private bool[]? _kerf;    // cells a leaning wire went through at the program plane: pieces part there
     private ushort[]? _openedBy; // see OpenedBy
     private byte[]? _wireBy;  // the operation of the leaning wire that cut the column, for the faces inside it
@@ -58,7 +59,7 @@ public sealed partial class Heightmap
                 CutEarlier(part);
                 return Save(null);
             }).Content;
-            (_height, _cutBy, _outside, _floor, _gapLow, _gapHigh, _kerf, _wireBy, _openedBy, _layers, PiecesOut) = content;
+            (_height, _cutBy, _outside, _floor, _gapLow, _gapHigh, _besideLow, _besideHigh, _kerf, _wireBy, _openedBy, _layers, PiecesOut) = content;
             MarkAllDirty();
             return;
         }
@@ -117,6 +118,7 @@ public sealed partial class Heightmap
         _floor = other._floor is null ? null : (float[])other._floor.Clone();
         _gapLow = other._gapLow is null ? null : (float[])other._gapLow.Clone();
         _gapHigh = other._gapHigh is null ? null : (float[])other._gapHigh.Clone();
+        (_besideLow, _besideHigh) = ((float[]?)other._besideLow?.Clone(), (float[]?)other._besideHigh?.Clone());
         _kerf = other._kerf is null ? null : (bool[])other._kerf.Clone();
         _wireBy = (byte[]?)other._wireBy?.Clone();
         _openedBy = (ushort[]?)other._openedBy?.Clone();
@@ -232,17 +234,17 @@ public sealed partial class Heightmap
 
     /// <summary>About how much memory the grid takes (heights, marks, the outline of a round or mesh stock, layers).</summary>
     public long Bytes => (long)Nx * Ny * (sizeof(float) + sizeof(byte) + (_outside is null ? 0 : sizeof(bool))
-        + (_floor is null ? 0 : sizeof(float)) + (_gapLow is null ? 0 : 2 * sizeof(float)) + (_kerf is null ? 0 : sizeof(bool)) + (_wireBy is null ? 0 : sizeof(byte)) + (_openedBy is null ? 0 : sizeof(ushort)))
+        + (_floor is null ? 0 : sizeof(float)) + (_gapLow is null ? 0 : 2 * sizeof(float)) + (_besideLow is null ? 0 : 2 * sizeof(float)) + (_kerf is null ? 0 : sizeof(bool)) + (_wireBy is null ? 0 : sizeof(byte)) + (_openedBy is null ? 0 : sizeof(ushort)))
         + (_layers?.Bytes ?? 0);
 
     /// <summary>All that a state of the stock consists of.</summary>
-    internal readonly record struct Content(float[] Height, byte[] CutBy, bool[]? Outside, float[]? Floor, float[]? GapLow, float[]? GapHigh,
+    internal readonly record struct Content(float[] Height, byte[] CutBy, bool[]? Outside, float[]? Floor, float[]? GapLow, float[]? GapHigh, float[]? BesideLow, float[]? BesideHigh,
         bool[]? Kerf, byte[]? WireBy, ushort[]? OpenedBy, LayerGrid? Layers, bool PiecesOut);
 
     /// <summary>The state it is in, to be kept.</summary>
     /// <param name="before">The one kept before it, with which it shares what is the same.</param>
     internal StockState Save(StockState? before) =>
-        new(new Content(_height, _cutBy, _outside, _floor, _gapLow, _gapHigh, _kerf, _wireBy, _openedBy, _layers, PiecesOut), Nx, before);
+        new(new Content(_height, _cutBy, _outside, _floor, _gapLow, _gapHigh, _besideLow, _besideHigh, _kerf, _wireBy, _openedBy, _layers, PiecesOut), Nx, before);
 
     /// <summary>A grid in a state that was kept of one with the same stock and number of cells.</summary>
     internal Heightmap(StockBox stock, int maxCellsPerSide, StockState state)
@@ -250,7 +252,7 @@ public sealed partial class Heightmap
         (Stock, Cell) = (stock, StockGrid.CellSize(stock, maxCellsPerSide));
         (Nx, Ny) = Columns(stock, Cell);
         var content = state.Content;
-        (_height, _cutBy, _outside, _floor, _gapLow, _gapHigh, _kerf, _wireBy, _openedBy, _layers, PiecesOut) = content;
+        (_height, _cutBy, _outside, _floor, _gapLow, _gapHigh, _besideLow, _besideHigh, _kerf, _wireBy, _openedBy, _layers, PiecesOut) = content;
         MarkAllDirty();
     }
 
@@ -266,6 +268,7 @@ public sealed partial class Heightmap
         _floor = other._floor is null ? null : (float[])other._floor.Clone();
         _gapLow = other._gapLow is null ? null : (float[])other._gapLow.Clone();
         _gapHigh = other._gapHigh is null ? null : (float[])other._gapHigh.Clone();
+        (_besideLow, _besideHigh) = ((float[]?)other._besideLow?.Clone(), (float[]?)other._besideHigh?.Clone());
         _kerf = other._kerf is null ? null : (bool[])other._kerf.Clone();
         _wireBy = (byte[]?)other._wireBy?.Clone();
         _openedBy = (ushort[]?)other._openedBy?.Clone();
@@ -734,7 +737,7 @@ public sealed partial class Heightmap
         var (i0, j0, i1, j1) = !upright ? (0, 0, Nx - 1, Ny - 1)
             : CellsIn((bounds.Min.X, bounds.Min.Y, bounds.Max.X, bounds.Max.Y), new ToolProfile(tool.AtLeast(0.71 * Cell)).Radius + Cell);
         int width = Math.Max(0, i1 - i0 + 1), rows = width == 0 ? 0 : Math.Max(0, j1 - j0 + 1);
-        var kept = (Heights: Keep(_height), CutBy: Keep(_cutBy), OpenedBy: Keep(_openedBy), GapLow: Keep(_gapLow), GapHigh: Keep(_gapHigh), Layers: rows == 0 ? null : _layers?.Keep(j0, rows), Dirty);
+        var kept = (Heights: Keep(_height), CutBy: Keep(_cutBy), OpenedBy: Keep(_openedBy), GapLow: Keep(_gapLow), GapHigh: Keep(_gapHigh), BesideLow: Keep(_besideLow), BesideHigh: Keep(_besideHigh), Layers: rows == 0 ? null : _layers?.Keep(j0, rows), Dirty);
 
         var result = default(CutResult);
         foreach (var move in moves)
@@ -746,6 +749,9 @@ public sealed partial class Heightmap
         else PutBack(kept.OpenedBy, _openedBy);
         PutBack(kept.GapLow, _gapLow);
         PutBack(kept.GapHigh, _gapHigh);
+        if (kept.BesideLow is null) _besideLow = _besideHigh = null;
+        PutBack(kept.BesideLow, _besideLow);
+        PutBack(kept.BesideHigh, _besideHigh);
         if (kept.Layers is not null)
             _layers!.PutBack(kept.Layers, j0);
         else if (rows > 0)
@@ -1008,7 +1014,7 @@ public sealed partial class Heightmap
             (p, q) = (p + axis * (Math.Min(way, 0) - Height(p)), q + axis * (Math.Min(way, 0) - Height(q)));
         // What a tool leaves over it has an upper end too: that one is not moved.
         var up = thinner.Form.CutsUnder ? default : axis * Hair;
-        return CutStep(p + up, q + up, frame, thinner, operation, rise);
+        return CutStep(p + up, q + up, frame, thinner, operation, rise, Math.Max(a.Z, b.Z));
     }
 
     /// <summary>
@@ -1025,9 +1031,10 @@ public sealed partial class Heightmap
     }
 
     /// <param name="rise">How much higher than the lower end the tool also was, when the two ends do not tell.</param>
-    private CutResult CutStep(Vec3 a, Vec3 b, PlaneFrame? frame, in ToolProfile tool, byte operation, double? rise = null) =>
+    /// <param name="highest">The height of the tip at the higher end of the whole step, when this is a part of it.</param>
+    private CutResult CutStep(Vec3 a, Vec3 b, PlaneFrame? frame, in ToolProfile tool, byte operation, double? rise = null, double? highest = null) =>
         frame is { } tilted ? CutTilted(a, b, tilted, tool, operation, rise)
-        : tool.Form is { CutsUnder: true } ? CutLevelUnder(a.X, a.Y, b.X, b.Y, Math.Min(a.Z, b.Z), rise ?? Math.Abs(b.Z - a.Z), tool, operation)
+        : tool.Form is { CutsUnder: true } ? CutLevelUnder(a.X, a.Y, b.X, b.Y, Math.Min(a.Z, b.Z), rise ?? Math.Abs(b.Z - a.Z), highest ?? Math.Max(a.Z, b.Z), tool, operation)
         : CutUpright(a, b, tool, operation);
 
     internal static IEnumerable<Vec3> Polyline(Move move, double fraction, double from = 0, double chord = 0.002)
@@ -1057,7 +1064,7 @@ public sealed partial class Heightmap
             for (int k = 1; k <= steps; k++)
             {
                 var b = Vec3.Lerp(from, point, (double)k / steps);
-                most = Math.Max(most, move.Frame is { } frame ? Meets(TiltedSweep.Cylinder(a, b, frame, radius, bottom)) : Above(a.X, a.Y, b.X, b.Y, radius, Math.Min(a.Z, b.Z) + bottom));
+                most = Math.Max(most, move.Frame is { } frame ? Meets(TiltedSweep.Cylinder(a, b, frame, radius, bottom)) : Above(a.X, a.Y, b.X, b.Y, OutlinePiece.From(radius, bottom), Math.Min(a.Z, b.Z)));
                 a = b;
             }
             from = point;
@@ -1066,13 +1073,15 @@ public sealed partial class Heightmap
     }
 
     /// <summary>
-    /// Highest material above <paramref name="level"/> within <paramref name="radius"/> of a
-    /// level segment (0 if none). Used for the holder, before the tool cuts.
+    /// How far material stands over the lower side of a piece of an upright tool on a level way (0 if none), before the tool cuts.
     /// </summary>
-    private double Above(double ax, double ay, double bx, double by, double radius, double level)
+    /// <param name="tip">The height of the tip, and <paramref name="rise"/> how much higher it also was.</param>
+    private double Above(double ax, double ay, double bx, double by, in OutlinePiece piece, double tip, double rise = 0)
     {
+        double level = tip + piece.Bottom, radius = piece.Radius;
         if (level >= Top)
             return 0;
+        bool widens = piece.RadiusTop > piece.RadiusBottom;
         int i0 = Math.Max(0, (int)Math.Floor((Math.Min(ax, bx) - radius - Stock.Min.X) / Cell));
         int i1 = Math.Min(Nx - 1, (int)Math.Floor((Math.Max(ax, bx) + radius - Stock.Min.X) / Cell));
         int j0 = Math.Max(0, (int)Math.Floor((Math.Min(ay, by) - radius - Stock.Min.Y) / Cell));
@@ -1090,11 +1099,78 @@ public sealed partial class Heightmap
                 double px = CellX(i) - ax;
                 double t = len2 > 0 ? Math.Clamp((px * ux + py * uy) / len2, 0, 1) : 0;
                 double ex = px - t * ux, ey = py - t * uy;
-                if (ex * ex + ey * ey <= r2)
-                    highest = Math.Max(highest, _height[c] - level);
+                double d2 = ex * ex + ey * ey;
+                if (d2 > r2)
+                    continue;
+                double from = widens ? level + piece.RiseAt(Math.Sqrt(d2)) : level;
+                if (Listed(c) is { IsEmpty: false } layers && !double.IsInfinity(piece.End))
+                {
+                    // Under and over what stands there, too.
+                    double to = tip + rise + piece.EndAt(Math.Sqrt(d2));
+                    foreach (var layer in layers)
+                    {
+                        if (layer.Low < to && layer.High > from)
+                            highest = Math.Max(highest, Math.Min(layer.High, to) - from);
+                    }
+                    continue;
+                }
+                highest = Math.Max(highest, _height[c] - from);
             }
         }
         return highest;
+    }
+
+    /// <summary>
+    /// Keeps what a tool with a neck leaves standing over its flutes, beside the neck. The stock has it no more, as if the flutes went on up, but
+    /// the neck runs into it when the tool goes on to that side, in however short pieces.
+    /// </summary>
+    private void LeaveBeside(int c, float low, float high)
+    {
+        _besideLow ??= new float[_height.Length];
+        _besideHigh ??= new float[_height.Length];
+        bool more = _besideHigh[c] > _besideLow[c];
+        (_besideLow[c], _besideHigh[c]) = (more ? Math.Min(low, _besideLow[c]) : low, more ? Math.Max(high, _besideHigh[c]) : high);
+    }
+
+    /// <summary>
+    /// What was left beside a neck (<see cref="LeaveBeside"/>), on a step of an upright tool: its flutes take what they reach, and its shank runs into the
+    /// rest. Returns how far that stands over the flutes.
+    /// </summary>
+    private double MeetBeside(Vec3 a, Vec3 b, in ToolProfile tool)
+    {
+        double r = tool.Radius, z = Math.Min(a.Z, b.Z), reached = Math.Max(a.Z, b.Z) + tool.FluteLength, most = 0;
+        double shank = Math.Min(r, tool.ShankRadius) - RapidSideTolerance, shank2 = shank > 0 ? shank * shank : -1;
+        double ux = b.X - a.X, uy = b.Y - a.Y, len2 = ux * ux + uy * uy, inverse = len2 > 0 ? 1 / len2 : 0;
+        var (i0, j0, i1, j1) = CellsIn((Math.Min(a.X, b.X), Math.Min(a.Y, b.Y), Math.Max(a.X, b.X), Math.Max(a.Y, b.Y)), r);
+        var xs = CellXs;
+        for (int j = j0; j <= j1; j++)
+        {
+            double py = CellY(j) - a.Y;
+            for (int c = j * Nx + i0; c <= j * Nx + i1; c++)
+            {
+                ref float low = ref _besideLow![c];
+                ref float high = ref _besideHigh![c];
+                if (high <= low || high <= z)
+                    continue;
+                double px = xs[c - j * Nx] - a.X, t = Math.Clamp((px * ux + py * uy) * inverse, 0, 1), ex = px - t * ux, ey = py - t * uy, d2 = ex * ex + ey * ey;
+                if (d2 > r * r)
+                    continue;
+                if (d2 <= shank2 && high > reached)
+                {
+                    most = Math.Max(most, high - z - tool.FluteLength);
+                    low = high;
+                }
+                else if (z + tool.HeightAt(Math.Sqrt(d2)) is var under && under <= low)
+                {
+                    low = Math.Max(low, (float)reached);
+                }
+                else if (reached >= high)
+                {
+                    high = Math.Min(high, (float)under);
+                }
+            }
+        }
+        return most;
     }
 
     /// <summary>A step of an upright tool that cuts from above. The shank and the holder are taken level, at its lower end.</summary>
@@ -1105,13 +1181,19 @@ public sealed partial class Heightmap
             return default;
         // The holder first, against the material as it is before this cut.
         double holder = 0;
-        foreach (var (radius, bottom) in OnlyCuts ? [] : tool.Holder)
-            holder = Math.Max(holder, Above(ax, ay, bx, by, radius, z + bottom));
+        double way = Math.Abs(b.Z - a.Z);
+        foreach (var piece in OnlyCuts ? [] : tool.Holder)
+            holder = Math.Max(holder, Above(ax, ay, bx, by, piece, z, way));
         double shankLevel = z + tool.FluteLength;
         double r = tool.Radius;
-        double shank = !OnlyCuts && tool.ShankRadius > r + 1e-6 ? Above(ax, ay, bx, by, tool.ShankRadius, shankLevel) : 0;
-        foreach (var (radius, bottom) in OnlyCuts ? [] : tool.Shank)
-            shank = Math.Max(shank, Above(ax, ay, bx, by, radius, z + bottom));
+        // Beside a neck there is room: what the flutes reach on their way down is no longer there when it comes.
+        bool necked = !OnlyCuts && tool.Form is null && !tool.IsWire && tool.ShankRadius < r - RapidSideTolerance;
+        double reached = necked ? Math.Max(a.Z, b.Z) + tool.FluteLength : shankLevel;
+        double shank = !OnlyCuts && tool.ShankRadius > r + 1e-6 ? Above(ax, ay, bx, by, OutlinePiece.From(tool.ShankRadius, tool.FluteLength), z) : 0;
+        foreach (var piece in OnlyCuts ? [] : tool.Shank)
+            shank = Math.Max(shank, Above(ax, ay, bx, by, piece, z, way));
+        if (_besideLow is not null && !OnlyCuts && !tool.IsWire)
+            shank = Math.Max(shank, MeetBeside(a, b, tool));
         double shank2 = (tool.ShankRadius + 1e-6) * (tool.ShankRadius + 1e-6);
         int i0 = Math.Max(0, (int)Math.Floor((Math.Min(ax, bx) - r - Stock.Min.X) / Cell));
         int i1 = Math.Min(Nx - 1, (int)Math.Floor((Math.Max(ax, bx) + r - Stock.Min.X) / Cell));
@@ -1170,19 +1252,22 @@ public sealed partial class Heightmap
                 }
                 if (h >= _height[c])
                     continue;
+                if (_height[c] > reached)
+                {
+                    if (d2 <= shank2)
+                        shank = Math.Max(shank, _height[c] - shankLevel);
+                    else if (necked)
+                        LeaveBeside(c, Math.Max((float)reached, h), _height[c]);
+                }
                 if (!Listed(c).IsEmpty)
                 {
                     // Under a tilted cut: the layers above the tool's end go, and the top may drop to the one below.
-                    if (_height[c] > shankLevel && d2 <= shank2)
-                        shank = Math.Max(shank, _height[c] - shankLevel);
                     deepest = Math.Max(deepest, _height[c] - h);
                     RemoveLayers(c, h, float.PositiveInfinity, operation, out _, out _);
                     if (i < first) first = i;
                     last = i;
                     continue;
                 }
-                if (_height[c] > shankLevel && d2 <= shank2)
-                    shank = Math.Max(shank, _height[c] - shankLevel);
                 deepest = Math.Max(deepest, _height[c] - h);
                 _height[c] = h;
                 _cutBy[c] = operation;

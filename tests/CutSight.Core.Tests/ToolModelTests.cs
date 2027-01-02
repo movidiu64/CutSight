@@ -107,6 +107,39 @@ public class ToolModelTests
         Same("D0/15 L34.363 R18 D15 L3 D15/25 L8 D25 L49.637", tool.Form!);
     }
 
+    [Theory]
+    [InlineData(18)]
+    [InlineData(24)]
+    [InlineData(36)]
+    [InlineData(60)]
+    [InlineData(120)]
+    public void A_coarse_model_turns_too(int around)
+    {
+        // As CAD writes an STL with its usual settings: flat pieces, two long triangles each.
+        foreach (var outline in new (double R, double Z)[][] { [(0, 0), (25, 0), (25, 50), (0, 50)], [(0, 0), (5, 0), (5, 70), (0, 70)], TSlot, [(0, 0), (6, 6), (6, 20), (10, 25), (10, 60), (0, 60)] })
+        {
+            var triangles = new List<(Vec3, Vec3, Vec3)>();
+            for (int k = 1; k < outline.Length; k++)
+            {
+                for (int i = 0; i < around; i++)
+                {
+                    var (a, b, c, d) = (At(outline[k - 1], i), At(outline[k - 1], i + 1), At(outline[k], i + 1), At(outline[k], i));
+                    if (outline[k - 1].R > 0) triangles.Add((a, b, c));
+                    if (outline[k].R > 0) triangles.Add((a, c, d));
+                }
+            }
+            var tool = ToolModel.Of(new StlMesh(triangles)).Tool(false, out _);
+            Assert.Equal(2 * outline.Max(p => p.R), tool.Form!.Steps.Max(s => Math.Max(s.Diameter, s.UpperDiameter)), 0.01);
+            Assert.Equal(outline[^1].Z, tool.Form.Length, 0.01);
+
+            Vec3 At((double R, double Z) p, int i)
+            {
+                var (sin, cos) = Math.SinCos(2 * Math.PI * i / around);
+                return Leaning(new Vec3(p.R * cos, p.R * sin, p.Z));
+            }
+        }
+    }
+
     [Fact]
     public void Turned_over_it_has_its_tip_at_the_other_end()
     {

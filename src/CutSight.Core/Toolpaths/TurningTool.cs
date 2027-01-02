@@ -20,11 +20,14 @@ public enum TurningToolKind
 /// <param name="Tip">Direction of the imaginary tip, 0–9 as on the control: 3 outside, 2 inside, both towards the chuck.</param>
 /// <param name="Angle">Corner angle of the insert (80 for C, 55 for D …); 360 for a round one, the thread angle for a threading insert.</param>
 /// <param name="Width">Width of a grooving blade.</param>
-/// <param name="Edge">Length of the cutting edge.</param>
+/// <param name="Edge">Length of the cutting edge; of a threading insert its size, 16 for 16ER.</param>
 public sealed record TurningTool(TurningToolKind Kind, double? NoseRadius = null, int? Tip = null, double? Angle = null, double? Width = null, double? Edge = null)
 {
     /// <summary>The whole tool is turned over along Z: see <see cref="ToolDefinition.TurnedOver"/>.</summary>
     internal bool Backward { get; init; }
+
+    /// <summary>The longest lead that the program cuts with a threading tool, mm; 0 when it cuts none.</summary>
+    internal double ThreadLead { get; init; }
 
     private const RegexOptions Options = RegexOptions.IgnoreCase | RegexOptions.CultureInvariant;
 
@@ -33,6 +36,7 @@ public sealed record TurningTool(TurningToolKind Kind, double? NoseRadius = null
     private static readonly Regex CornerDegrees = new(@"(\d+(?:\.\d*)?)\s*(?:°|DEG\b|GRD\b|GRADE\b)", Options);
     private static readonly Regex GrooveWords = new(@"GROOV|\bPARTING|\bPART\s*-?\s*OFF|\bCUT\s*-?\s*OFF|\bCANEL|\bCANAL|\bDEBIT|\bRETEZ|\bRETE[ZȚŢT]", Options);
     private static readonly Regex ThreadWords = new(@"THREAD|\bFILET|\b(?:11|16|22|27)\s*(?:ER|IR|EL|IL|NR)\b", Options);
+    private static readonly Regex ThreadSize = new(@"\b(11|16|22|27)\s*(?:ER|IR|EL|IL|NR)\b", Options);
     private static readonly Regex InsertWords = new(@"\bINSERT|\bPLACU|\bPLĂCU|\bTURNING\s+TOOL|\bCUTIT|\bCUȚIT|\b(?:OD|ID)\s+(?:ROUGH|FINISH|TURN)|\bBORING\s*BAR", Options);
     private static readonly Regex InsideWords = new(@"\bID\b|\bBOR(?:E|ING)|\bINSIDE|\bINTERNAL|\bINTERIOR|\bINT\b|\bINT\.|\bALEZ|\b(?:11|16|22|27)\s*(?:IR|IL|NR)\b", Options);
     private static readonly Regex FaceWord = new(@"\bFACE\b|\bFACING|\bFRONTAL", Options);
@@ -110,7 +114,7 @@ public sealed record TurningTool(TurningToolKind Kind, double? NoseRadius = null
             return new TurningTool(TurningToolKind.Groove, Number(Nose, comment) * scale, tip, Width: width is > 0 ? width : null) { Inside = inside, Face = FaceWord.IsMatch(comment) };
         }
         if (ThreadWords.IsMatch(comment))
-            return new TurningTool(TurningToolKind.Thread, Number(Nose, comment) * scale, tip, Number(CornerDegrees, comment)) { Inside = inside };
+            return new TurningTool(TurningToolKind.Thread, Number(Nose, comment) * scale, tip, Number(CornerDegrees, comment), Edge: Number(ThreadSize, comment)) { Inside = inside };
         if (tip is not null || InsertWords.IsMatch(comment))
             return new TurningTool(TurningToolKind.Insert, Number(Nose, comment) * scale, tip ?? guessedTip, Number(CornerDegrees, comment)) { Inside = inside };
         return null;
@@ -161,6 +165,8 @@ public sealed record TurningTool(TurningToolKind Kind, double? NoseRadius = null
             words.Add(Code);
         else
             words.Add(Kind switch { TurningToolKind.Groove => "GROOVE", TurningToolKind.Thread => "THREAD", _ => "INSERT" });
+        if (Kind == TurningToolKind.Thread && Edge is double size)
+            words.Add(FormattableString.Invariant($"{size:0}{(Inside ? "IR" : "ER")}"));
         if (Holder is not null)
             words.Add(Holder.ToString());
         if (Approach is double approach)

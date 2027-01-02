@@ -145,7 +145,7 @@ public partial class ViewerControl
                 return false;
             }
             string text = edit.Apply();
-            File.WriteAllBytes(path, file.Write(text));
+            ProgramFile.WriteWhole(path, file.Write(text));
             Load(text, path);
             Say(T($"Written as CUTSIGHT comments in {Path.GetFileName(path)}."));
             return true;

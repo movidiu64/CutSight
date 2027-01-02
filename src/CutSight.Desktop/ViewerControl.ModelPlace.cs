@@ -150,7 +150,7 @@ public partial class ViewerControl
             ShowModelPlace();
             return;
         }
-        PlaceModel(fit?.Place ?? now, fit is null ? (NoteState.Warning, T("The model fits nowhere on what this program cuts. Put it there by its points."))
+        PlaceModel(fit?.Place ?? now, fit is null ? (NoteState.Warning, T("The model fits nowhere on what this program cuts. It may be in another unit, or of another part. Or put it there by its points."))
             : fit.IsOnlyOne ? (NoteState.Good, T("Found where it fits best. Look at the numbers below: a zero that is wrong in the program shows only there, not in the colours."))
             : (NoteState.Warning, T("It fits as well with another side up, or turned: check both. And look at the numbers below: a zero that is wrong in the program shows only there, not in the colours.")));
     }

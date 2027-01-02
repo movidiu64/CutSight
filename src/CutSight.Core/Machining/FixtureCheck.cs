@@ -82,7 +82,7 @@ public static class FixtureCheck
         foreach (var move in toolpath.Moves)
         {
             cancel.ThrowIfCancellationRequested();
-            if (move.NotCutting)
+            if (move is { NotCutting: true, WithoutPower: false })
                 continue;
             if (toolpath.IsWireEdm)
             {

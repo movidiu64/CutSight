@@ -31,7 +31,7 @@ public sealed partial class Interpreter
     /// <summary>A feed of a cycle: FMAX is a rapid; 0 is the feed <paramref name="missing"/>, as on the control; not given at all, a rapid.</summary>
     private static void CycleMove(Vec3 to, int number, double missing, int line, State s)
     {
-        double feed = GivenLength(s, number) ?? HeidenhainIsoReader.MaxFeed;
+        double feed = s.HhCycleGiven.Contains(number) ? CycleFeed(s, number) : HeidenhainIsoReader.MaxFeed;
         if (feed >= HeidenhainIsoReader.MaxFeed)
         {
             AddLinear(MoveKind.Rapid, to, line, s);
@@ -49,8 +49,8 @@ public sealed partial class Interpreter
         double clearance = Math.Abs(CycleLength(s, 200)), bottom = surface + depth;
         double high = surface + Math.Max(clearance, Math.Abs(CycleLength(s, 204)));
         double savedFeed = s.Feed;
-        if (CycleLength(s, 206) > 0)
-            s.Feed = CycleLength(s, 206);
+        if (CycleFeed(s, 206) > 0)
+            s.Feed = CycleFeed(s, 206);
         RequireFeed(line, s);
         double feed = s.Feed;
         Vec3 At(double z) => new(s.Position.X, s.Position.Y, z);
@@ -182,7 +182,7 @@ public sealed partial class Interpreter
         }
         s.WarnOnce("hh-204", line, "G204 (back boring): the way of the bar is drawn, also to the side by Q251. The tool is drawn as a round one, so what it cuts on its way through the hole is not true.");
         double savedFeed = s.Feed;
-        double feed = CycleLength(s, 254) > 0 ? CycleLength(s, 254) : s.Feed;
+        double feed = CycleFeed(s, 254) > 0 ? CycleFeed(s, 254) : s.Feed;
         s.Feed = feed;
         RequireFeed(line, s);
         var centre = s.Position;

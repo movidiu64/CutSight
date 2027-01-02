@@ -12,7 +12,7 @@ internal sealed class StockState
     private readonly Pieces<float> _height;
     private readonly Pieces<byte> _cutBy;
     private readonly Pieces<bool>? _outside, _kerf;
-    private readonly Pieces<float>? _floor, _gapLow, _gapHigh;
+    private readonly Pieces<float>? _floor, _gapLow, _gapHigh, _besideLow, _besideHigh;
     private readonly Pieces<byte>? _wireBy;
     private readonly Pieces<ushort>? _openedBy;
     private readonly LayerGrid.Saved? _layers;
@@ -27,6 +27,8 @@ internal sealed class StockState
         _floor = Of(of.Floor, before?._floor);
         _gapLow = Of(of.GapLow, before?._gapLow);
         _gapHigh = Of(of.GapHigh, before?._gapHigh);
+        _besideLow = Of(of.BesideLow, before?._besideLow);
+        _besideHigh = Of(of.BesideHigh, before?._besideHigh);
         _wireBy = Of(of.WireBy, before?._wireBy);
         _openedBy = Of(of.OpenedBy, before?._openedBy);
         _layers = of.Layers is null ? null : new(of.Layers, before?._layers);
@@ -36,12 +38,13 @@ internal sealed class StockState
     }
 
     public Heightmap.Content Content => new(_height.Whole(), _cutBy.Whole(), _outside?.Whole(), _floor?.Whole(), _gapLow?.Whole(), _gapHigh?.Whole(),
-        _kerf?.Whole(), _wireBy?.Whole(), _openedBy?.Whole(), _layers?.Grid(), _piecesOut);
+        _besideLow?.Whole(), _besideHigh?.Whole(), _kerf?.Whole(), _wireBy?.Whole(), _openedBy?.Whole(), _layers?.Grid(), _piecesOut);
 
     /// <summary>The memory it takes beside another state, usually the one before it.</summary>
     public long BytesBeside(StockState? other) => _height.BytesBeside(other?._height) + _cutBy.BytesBeside(other?._cutBy)
         + (_outside?.BytesBeside(other?._outside) ?? 0) + (_kerf?.BytesBeside(other?._kerf) ?? 0) + (_floor?.BytesBeside(other?._floor) ?? 0)
-        + (_gapLow?.BytesBeside(other?._gapLow) ?? 0) + (_gapHigh?.BytesBeside(other?._gapHigh) ?? 0) + (_wireBy?.BytesBeside(other?._wireBy) ?? 0)
+        + (_gapLow?.BytesBeside(other?._gapLow) ?? 0) + (_gapHigh?.BytesBeside(other?._gapHigh) ?? 0)
+        + (_besideLow?.BytesBeside(other?._besideLow) ?? 0) + (_besideHigh?.BytesBeside(other?._besideHigh) ?? 0) + (_wireBy?.BytesBeside(other?._wireBy) ?? 0)
         + (_openedBy?.BytesBeside(other?._openedBy) ?? 0) + (_layers?.BytesBeside(other?._layers) ?? 0);
 
     /// <summary>One value for each cell, row by row.</summary>
