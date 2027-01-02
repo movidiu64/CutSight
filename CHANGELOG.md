@@ -5,6 +5,9 @@ a new major version may need changes on your side, minor versions add features, 
 
 ## [Unreleased]
 
+### Fixed
+- **After the export of a large part, the memory that it took is given back.** CutSight could stay at several gigabytes until another program was opened.
+
 ## [0.12.0] - 2027-01-02
 
 ### Added
