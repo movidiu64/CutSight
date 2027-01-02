@@ -6,7 +6,8 @@ namespace CutSight.Core.GCode;
 /// <summary>
 /// A probing move (G31, LinuxCNC G38) stops at the part, and where that is is only known on the machine. It is drawn to its programmed
 /// end without cutting, so the way back from there is through material that the probe never went into: as far as the
-/// probing began, going back along it is no contact.
+/// probing began, going back along it is no contact. On the way in, what is above the tip is checked like on any other move, as far as the
+/// probe can go (<see cref="Move.Probes"/>).
 /// </summary>
 public sealed partial class Interpreter
 {
@@ -31,8 +32,11 @@ public sealed partial class Interpreter
         }
 
         /// <summary>A probing move. A second touch further along the same line makes the way longer.</summary>
-        public void AddProbing(Vec3 target, int line)
+        /// <param name="away">LinuxCNC G38.4 and G38.5: it goes until the probe lets go.</param>
+        public void AddProbing(Vec3 target, int line, bool away = false)
         {
+            // Back out of the move before, the way is as clear as it was going in.
+            bool back = away && AfterProbe;
             var (start, end) = (Shown(Position), Shown(target));
             var (from, onPart) = (start, Axes is null ? start : OnPart());
             if (AfterProbe && _probed is { } way && FromLine(end, way.From, way.To) < OnProbeWay && Vec3.Dot(end - way.From, way.To - way.From) > 0
@@ -40,7 +44,10 @@ public sealed partial class Interpreter
                 (from, onPart) = (way.From, way.FromOnPart);
             bool before = Probing;
             Probing = true;
+            int first = Moves.Count;
             AddStraight(MoveKind.Linear, target, line);
+            for (int i = first; i < Moves.Count && !back; i++)
+                Moves[i] = Moves[i] with { Probes = true };
             Probing = before;
             _probed = (from, end, onPart, Moves.Count, Tilt);
         }

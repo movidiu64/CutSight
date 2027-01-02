@@ -211,6 +211,11 @@ public sealed class TurnedSimulation
             else
                 simulation.Separate(i, 0);
             simulation._version = stock.Version;
+            if (move.Probes)
+            {
+                Probe(i, move, tool);
+                continue;
+            }
             if (move.Driven is not null)
             {
                 Driven(i, move, tool);
@@ -291,6 +296,46 @@ public sealed class TurnedSimulation
             foreach (var shape in tool.Turning is { Kind: TurningToolKind.Thread } thread ? [TurningOutline.Tooth(thread, toFlankEnds: true)] : TurnedStock.CuttersOf(tool))
                 beside.Cut(TurnedStock.Sweep(shape, cut.End, cut.End), index - 1, tool.Turning is null);
             return beside;
+        }
+
+        // What is above the tip of a probe against the part, until the tip touches it.
+        void Probe(int index, Move move, ToolDefinition tool)
+        {
+            simulation.AdvanceTo(index, 1);
+            const double slack = MaterialSimulation.CollisionTolerance;
+            var parts = TurnedStock.PartsOf(tool);
+            int count = ProbeCheck.PiecesOf(move);
+            var deepest = new SortedDictionary<ToolPart, double>();
+            var places = new List<(double At, ToolPart? Part)>();
+            for (int k = 0; k < count; k++)
+            {
+                double from = (double)k / count, to = (k + 1.0) / count;
+                if (Meets(ToolPart.Cutter) > 0)
+                    break;
+                double shank = Meets(ToolPart.Shank), holder = Meets(ToolPart.Holder);
+                deepest[ToolPart.Shank] = Math.Max(deepest.GetValueOrDefault(ToolPart.Shank), shank);
+                deepest[ToolPart.Holder] = Math.Max(deepest.GetValueOrDefault(ToolPart.Holder), holder);
+                places.Add(((from + to) / 2, holder > 0 ? ToolPart.Holder : shank > 0 ? ToolPart.Shank : null));
+
+                double Meets(ToolPart part)
+                {
+                    double depth = 0;
+                    if (move.Driven is not null)
+                        depth = part == ToolPart.Shank || tool.Turning is not null ? 0 : stock.ProbeMill(move, part == ToolPart.Cutter ? MilledVoid.CutterOf(tool) : MilledVoid.HolderOf(tool), from, to, slack);
+                    else
+                    {
+                        foreach (var swept in parts.Where(p => p.Part == part).SelectMany(p => Sweeps(move, p.Shape, from, to)))
+                            depth = Math.Max(depth, stock.Probe(swept, slack, part != ToolPart.Cutter || tool.Turning is null).Depth);
+                    }
+                    return depth < slack ? 0 : depth;
+                }
+            }
+            foreach (var (part, depth) in deepest)
+            {
+                if (depth > 0)
+                    Report(index, move, KindOf(part), depth);
+            }
+            contacts.AddRange(Contact.Along(index, places));
         }
 
         static CollisionKind KindOf(ToolPart part) => part switch { ToolPart.Cutter => CollisionKind.Rapid, ToolPart.Shank => CollisionKind.Shank, _ => CollisionKind.Holder };

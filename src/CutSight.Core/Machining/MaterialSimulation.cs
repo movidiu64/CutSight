@@ -298,6 +298,12 @@ public sealed class MaterialSimulation
             var move = toolpath.Moves[i];
             if (move.WithoutPower)
                 Report(i, CollisionKind.Rapid, WireTaperCut.InTheWay(tried ??= map.Clone(), toolpath, i));
+            if (move.Probes)
+            {
+                var (shank, holder) = ProbeCheck.InStock(map, history, toolpath, i, null);
+                Report(i, CollisionKind.Shank, shank);
+                Report(i, CollisionKind.Holder, holder);
+            }
             if (move.NotCutting)
                 continue;
             tried = null;
@@ -367,7 +373,7 @@ public sealed class MaterialSimulation
         {
             var a = before.Moves[i];
             var b = after.Moves[i];
-            if (a.Kind != b.Kind || a.Start != b.Start || a.End != b.End || a.NotCutting != b.NotCutting || a.WithoutPower != b.WithoutPower || a.Frame != b.Frame
+            if (a.Kind != b.Kind || a.Start != b.Start || a.End != b.End || a.NotCutting != b.NotCutting || a.Probes != b.Probes || a.WithoutPower != b.WithoutPower || a.Frame != b.Frame
                 || (a.IsArc && (a.Center != b.Center || a.Plane != b.Plane)) || a.Taper != b.Taper
                 || ((before.TaperPath ?? after.TaperPath) is not null && !SameOther(i))
                 || beforeOperations[i] != afterOperations[i] || before.ToolFor(a) != after.ToolFor(b))
@@ -490,6 +496,14 @@ public sealed class StockRun : EarlierRun
                     cancel.ThrowIfCancellationRequested();
                 if (!Toolpath.Moves[at].NotCutting)
                     WireTaperCut.Cut(map, Toolpath, at, Operations[at]);
+            }
+
+            if (move.Probes)
+            {
+                var along = new List<(double At, ToolPart? Part)>();
+                ProbeCheck.InStock(map, history, Toolpath, index, along);
+                contacts.AddRange(Contact.Along(index, along));
+                continue;
             }
 
             var tool = Toolpath.ToolFor(move);

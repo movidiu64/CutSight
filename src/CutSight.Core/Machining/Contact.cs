@@ -16,6 +16,9 @@ public sealed record Contact(int MoveIndex, double From, double To, ToolPart Par
 {
     public bool IfEachAxis => Way is not null;
 
+    /// <summary>On a probing move, where the probe may have stopped before (<see cref="FixtureHit.IfProbeGoesOn"/>).</summary>
+    public bool IfProbeGoesOn { get; init; }
+
     /// <summary>Puts places along a whole move, in order, together to stretches; each place stands for half the way to its neighbours.</summary>
     /// <param name="places">How far along the move, and what of the tool stands in something there (null: it is clear).</param>
     internal static IEnumerable<Contact> Along(int moveIndex, IReadOnlyList<(double At, ToolPart? Part)> places)

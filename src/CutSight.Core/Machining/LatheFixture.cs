@@ -191,7 +191,7 @@ public static class LatheFixtureCheck
         var hits = new List<FixtureHit>();
         var contacts = new List<Contact>();
         var met = new HashSet<int>();
-        var known = new Dictionary<(int, int, bool, bool, bool, bool), int>();
+        var known = new Dictionary<(int, int, bool, bool, bool, bool, bool), int>();
         // Below the axis too: a drill and the bar of a boring tool reach over it.
         var solids = pieces.SelectMany((p, k) => new[] { (Outline: p.Outline, k, p.Of), (p.Outline.Select(q => q with { R = -q.R }).Reverse().ToList(), k, p.Of) }).ToList();
         SpindleStage? stage = null;
@@ -202,7 +202,7 @@ public static class LatheFixtureCheck
             var move = toolpath.Moves[i];
             stage = toolpath.StageAt(i);
             // Once the part is in the second spindle, the tools of the main one still have to get past both chucks.
-            if (move.Carried || (move.NotCutting && move.Slides <= 0 && !(stage is { Taken: true } && move.Second is null)))
+            if (move.Carried || (move.NotCutting && !move.Probes && move.Slides <= 0 && !(stage is { Taken: true } && move.Second is null)))
                 continue;
             (before, after) = (toolpath.PlacesAt(i, 0), toolpath.PlacesAt(i, 1));
             bool noTail = toolpath.ModeOf(move) is { TailstockBack: true };
@@ -220,6 +220,8 @@ public static class LatheFixtureCheck
 
         bool Look(int i, Move move, IReadOnlyList<(IReadOnlyList<TurnPoint> Shape, ToolPart Part)> parts, bool noTail, bool assumed)
         {
+            if (move.Probes)
+                return Probe(i, move, parts, noTail, assumed);
             var (depth, part, struck) = Deepest(move, parts, 0, 1, noTail, met, assumed);
             if (depth > 0)
             {
@@ -244,10 +246,37 @@ public static class LatheFixtureCheck
             return any;
         }
 
+        // What is above the tip of a probe, until the tip touches the chuck or the tailstock.
+        bool Probe(int i, Move move, IReadOnlyList<(IReadOnlyList<TurnPoint> Shape, ToolPart Part)> parts, bool noTail, bool assumed)
+        {
+            var tip = TurnedStock.PartsOf(toolpath.ToolFor(move)).Where(p => p.Part == ToolPart.Cutter).ToList();
+            var above = parts.Where(p => p.Part != ToolPart.Cutter).ToList();
+            int count = ProbeCheck.PiecesOf(move);
+            double mayStop = ProbeCheck.MayStop(move, bar, 0);
+            var places = new List<(double At, ToolPart? Part)>();
+            FixtureHit? worst = null;
+            for (int k = 0; k < count; k++)
+            {
+                double from = (double)k / count, to = (k + 1.0) / count;
+                if (Deepest(move, tip, from, to, noTail, null, false).Depth > 0)
+                    break;
+                bool goesOn = from >= mayStop;
+                var (depth, part, struck) = Deepest(move, above, from, to, noTail, goesOn ? null : met, assumed);
+                places.Add(((from + to) / 2, depth > 0 ? part : null));
+                if (depth > 0 && (worst is null || (goesOn == worst.IfProbeGoesOn && depth > worst.Depth)))
+                    worst = new FixtureHit(i, move.Line, move.Tool, depth, part, Tailstock: struck == LatheFixture.Part.Tailstock, SecondChuck: struck == LatheFixture.Part.SecondChuck, Assumed: assumed, IfProbeGoesOn: goesOn);
+            }
+            if (worst is null)
+                return false;
+            Report(worst);
+            contacts.AddRange(Contact.Along(i, places).Select(c => c with { IfProbeGoesOn = worst.IfProbeGoesOn }));
+            return true;
+        }
+
         // A cycle has many moves on its line: the deepest one stands for them.
         void Report(FixtureHit hit)
         {
-            var key = (hit.Line, hit.Tool, hit.Tailstock, hit.SecondChuck, hit.IfEachAxis, hit.Assumed);
+            var key = (hit.Line, hit.Tool, hit.Tailstock, hit.SecondChuck, hit.IfEachAxis, hit.Assumed, hit.IfProbeGoesOn);
             if (known.TryAdd(key, hits.Count))
                 hits.Add(hit);
             else if (known[key] is var same && hit.Depth > hits[same].Depth)

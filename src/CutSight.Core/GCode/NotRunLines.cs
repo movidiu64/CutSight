@@ -34,6 +34,12 @@ public sealed partial class Interpreter
 
     private void SayNotRun(string[] lines, State s)
     {
+        if (_dialect.LinuxCnc)
+        {
+            if (_notRun?.Where(i => i < lines.Length && UnitsCode.IsMatch(CodeOf(lines[i]))).DefaultIfEmpty(-1).Min() is int units and >= 0)
+                s.InfoOnce("not-run", units, "The program does not come to this line: the units set here do not count.");
+            return;
+        }
         if (_notRun is { Count: > 0 } not && not.Where(i => i < lines.Length && SetsForAll.IsMatch(CodeOf(lines[i]))).DefaultIfEmpty(-1).Min() is var first and >= 0)
             s.InfoOnce("not-run", first, "The program does not come to this line (it stands after its end or in another program, and nothing calls it): what is set here for the whole program, such as units, heights and offsets, does not count.");
     }

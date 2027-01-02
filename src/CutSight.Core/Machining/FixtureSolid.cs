@@ -302,7 +302,9 @@ internal sealed class ToolReach
     private readonly List<ProfilePoint> _profile;
     private readonly List<Ring> _rings = []; // a little less wide than the tool: what only touches it is outside
 
-    public ToolReach(ToolDefinition tool, bool nose)
+    /// <param name="nose">With the nose of the spindle.</param>
+    /// <param name="tip">Only the cutter (true), or only what is above it (false).</param>
+    public ToolReach(ToolDefinition tool, bool nose, bool? tip = null)
     {
         _profile = [.. tool.Profile(24).OrderBy(p => p.Z)];
         if (nose && tool.Nose is var (radius, bottom))
@@ -319,6 +321,8 @@ internal sealed class ToolReach
             _rings.Add(new Ring(Math.Max(0, reached - side), Math.Max(0, b.Radius - side), low, b.Z, b.Part));
             reached = b.Radius;
         }
+        if (tip is bool only)
+            _rings.RemoveAll(r => r.Part == ToolPart.Cutter != only);
     }
 
     public double MaxRadius { get; }

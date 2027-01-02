@@ -93,6 +93,8 @@ public partial class ViewerControl
         };
         if (h.Assumed)
             message = $"{message} That is with a holder of a common size, as it is drawn: the tool does not say its own (SH25, or the code of the holder, in its comment).";
+        if (h.IfProbeGoesOn)
+            return new Diagnostic(h.Line, DiagnosticSeverity.Warning, OnlyIfProbeGoesOn(message), DiagnosticKind.Check);
         if (h is { Assumed: true, IfEachAxis: false })
             return new Diagnostic(h.Line, DiagnosticSeverity.Warning, message, DiagnosticKind.Check);
         return h.IfEachAxis ? new Diagnostic(h.Line, DiagnosticSeverity.Warning, h.Chuck ? OnlyIfEachAxis(message) : OnlyIfXAndZ(message), DiagnosticKind.Check) : new Diagnostic(h.Line, DiagnosticSeverity.Error, message, DiagnosticKind.Check);

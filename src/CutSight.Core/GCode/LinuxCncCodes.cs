@@ -383,10 +383,11 @@ public sealed partial class Interpreter
                 LinuxCncTables(words, line, s);
                 break;
             case 281 or 301:
-                p.Stored[code - 1] = s.Transform.Apply(s.Position) + s.Shift;
+                p.Store(code - 1, s.Transform.Apply(s.Position) + s.Shift);
                 break;
             case 520:
-                // G52 and G92 use the same offsets.
+                // G52 and G92 use the same offsets, and #5210 is 1 after both, also when they are 0 (2.9.4, convert_axis_offsets).
+                p.Set(5210, 1);
                 s.Reframe(() => p.StoredG92 = s.G92Shift = new Vec3(Axis('X', s.G92Shift.X), Axis('Y', s.G92Shift.Y), Axis('Z', s.G92Shift.Z)));
                 break;
             case 920:
@@ -396,17 +397,20 @@ public sealed partial class Interpreter
                     s.Error(line, "G92 needs at least one axis: LinuxCNC stops with an error.");
                     break;
                 }
+                p.Set(5210, 1);
                 // The tool gets the coordinates of the block; an axis that is not given keeps its offset (2.9.4, convert_axis_offsets).
                 var at = s.Position;
                 s.Reframe(() => p.StoredG92 = s.G92Shift += new Vec3(at.X - Axis('X', at.X), at.Y - Axis('Y', at.Y), at.Z - Axis('Z', at.Z)));
                 break;
             }
             case 921 or 922:
+                p.Set(5210, 0);
                 s.Reframe(() => s.G92Shift = Vec3.Zero);
                 if (code == 921)
                     p.StoredG92 = Vec3.Zero;
                 break;
             case 923:
+                p.Set(5210, 1);
                 s.Reframe(() => s.G92Shift = p.StoredG92);
                 break;
         }
@@ -416,12 +420,28 @@ public sealed partial class Interpreter
     private void LinuxCncTables(Dictionary<char, Word> words, int line, State s)
     {
         var p = s.LinuxCnc!;
-        if (!words.TryGetValue('L', out var l) || !words.TryGetValue('P', out var number))
+        if (words.TryGetValue('L', out var l) && l.Value == 0)
+        {
+            s.InfoOnce("lcnc-g10-l0", line, "G10 L0 reads the tool table of the machine again, which is not known here: nothing changes.");
+            return;
+        }
+        if (l.Letter == 0 || !words.TryGetValue('P', out var number))
         {
             s.Error(line, "G10 needs L and P.");
             return;
         }
         int kind = (int)Math.Round(l.Value), n = (int)Math.Round(number.Value);
+        // Its page asks for whole numbers. The interpreter of 2.9.4 lets a P from .5 up pass and cuts it off: P1.5 changes G54.
+        if (!IsWhole(l.Value) || !IsWhole(number.Value))
+        {
+            s.Error(line, "G10: L and P must be whole numbers; the block is left out.");
+            return;
+        }
+        if (kind is 2 or 20 && (words.ContainsKey('I') || words.ContainsKey('J')))
+        {
+            s.Error(line, $"G10 L{kind} with I or J: LinuxCNC stops with an error; the block is left out.");
+            return;
+        }
         if (kind is 1 or 10 or 11)
         {
             if (n < 1)
@@ -441,13 +461,13 @@ public sealed partial class Interpreter
             return;
         }
         int code = n == 0 ? s.WorkCode : LinuxCncState.CoordinateSystem(n);
+        if (s.Compensation != CutterCompensation.Off && code == s.WorkCode)
+            LinuxCncNotCompensated(100, line, s);
         double activeRotation = p.Rotations.GetValueOrDefault(s.WorkCode); // before a new R of this block
         s.Reframe(() =>
         {
             if (words.TryGetValue('R', out var turn))
             {
-                if (s.Compensation != CutterCompensation.Off)
-                    s.Warning(line, "The coordinate system is turned while cutter compensation is on.");
                 p.Rotations[code] = turn.Value;
             }
             var old = s.WorkTable.GetValueOrDefault(code);
@@ -484,7 +504,7 @@ public sealed partial class Interpreter
             AddLinear(MoveKind.Rapid, Target(words, s), line, s);
         else
             x = y = z = true;
-        if (s.LinuxCnc!.Stored.TryGetValue(code, out var stored))
+        if (s.LinuxCnc!.StoredPlace(code, line) is { } stored)
         {
             var home = s.ToProgram(stored - s.Shift);
             AddLinear(MoveKind.Rapid, new Vec3(x ? home.X : s.Position.X, y ? home.Y : s.Position.Y, z ? home.Z : s.Position.Z), line, s);
@@ -581,14 +601,19 @@ public sealed partial class Interpreter
         }
         if (IsLinuxCncProbe(code))
         {
+            if (s.FeedMode == FeedPerRevolution)
+            {
+                s.Error(line, $"{FormatG(code)} with feed per turn (G95): LinuxCNC stops with an error; the move is left out.");
+                return;
+            }
             if (s.Compensation != CutterCompensation.Off)
                 LinuxCncNotCompensated(code, line, s);
-            if (end.ApproximatelyEquals(start))
+            if (code is 382 or 384 && end.ApproximatelyEquals(start)) // not for the other two (2.9.4, convert_probe)
                 s.Error(line, $"{FormatG(code)} to the point where the tool is: LinuxCNC stops with an error.");
             RequireFeed(line, s);
             s.InfoOnce("lcnc-probe", line, "Probing (G38): where the probe touches is not known; the move is drawn to its programmed end, without cutting, and #5061 to #5063 get that point.");
             if (!end.ApproximatelyEquals(s.Position))
-                s.AddProbing(end, line);
+                s.AddProbing(end, line, away: code is 384 or 385);
             s.Position = end;
             p.Set(5061, end.X / p.Unit);
             p.Set(5062, end.Y / p.Unit);

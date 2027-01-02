@@ -266,7 +266,7 @@ public sealed class SetupReview
         // The number of the tool that hits it deepest, or null.
         int? Check(StlMesh piece, LocalText name, SetupRepair? repair)
         {
-            int? tool = Report(FixtureCheck.Run(_path, piece, cancel), name, repair);
+            int? tool = Report(FixtureCheck.Run(_path, piece, cancel, Draft.Stock), name, repair);
             triangles += piece.Triangles.Count;
             return tool;
         }
@@ -276,21 +276,21 @@ public sealed class SetupReview
             struck.UnionWith(run.Struck.Select(t => t + triangles));
             if (run.Hits.FirstOrDefault(h => h is { IfEachAxis: false, Assumed: true }) is { } spindle && _path.ToolFor(_path.Moves[spindle.MoveIndex]).Nose is var (wide, _))
                 notes.Add(new(NoteState.Warning, $"T{spindle.Tool}: the spindle would run into {name}", $"line {spindle.Line + 1}, with a nose of Ø{N(2 * wide)}, as is usual.", spindle.Line));
-            foreach (var hit in run.Hits.Where(h => h is { IfEachAxis: false, Assumed: false }).GroupBy(h => h.Tool).Select(g => g.MaxBy(h => h.Depth)!).Take(3))
+            foreach (var hit in run.Hits.Where(h => h.IsCertain).GroupBy(h => h.Tool).Select(g => g.MaxBy(h => h.Depth)!).Take(3))
             {
                 var move = _path.Moves[hit.MoveIndex];
                 notes.Add(new(NoteState.Error, $"T{hit.Tool} runs into {name}", Where(move), hit.Line, repair));
                 hits.Add(new($"T{hit.Tool} runs into {name}", Place(run, hit, move)));
                 repair = null; // one button is enough
             }
-            return run.Hits.Where(h => h is { IfEachAxis: false, Assumed: false }).MaxBy(h => h.Depth)?.Tool;
+            return run.Hits.Where(h => h.IsCertain).MaxBy(h => h.Depth)?.Tool;
         }
     }
 
     private LocalText Where(Move move)
     {
         double z = Math.Min(move.Start.Z, move.End.Z);
-        return move.IsRapid ? (LocalText)$"line {move.Line + 1}, with a rapid, at Z{N(z)}" : $"line {move.Line + 1}, cutting, at Z{N(z)}";
+        return move.Probes ? (LocalText)$"line {move.Line + 1}, probing, at Z{N(z)}" : move.IsRapid ? (LocalText)$"line {move.Line + 1}, with a rapid, at Z{N(z)}" : $"line {move.Line + 1}, cutting, at Z{N(z)}";
     }
 
     private static Vec3 Place(FixtureRun run, FixtureHit hit, Move move) =>
@@ -322,7 +322,7 @@ public sealed class SetupReview
         var longer = StockEdit.MoveFace(stock, 0, chuck.AtRight, chuck.AtRight ? Math.Max(stock.Max.X, face + hold) : Math.Min(stock.Min.X, face - hold));
         return Draft.WithStock(Kind(stock), longer) with { Chuck = chuck with { Face = face } };
 
-        bool Hit(double way) => TableChuck.Run(_path, chuck with { Face = chuck.Face + out_ * way }, stock, cancel).Hits.Any(h => h is { IfEachAxis: false, Assumed: false });
+        bool Hit(double way) => TableChuck.Run(_path, chuck with { Face = chuck.Face + out_ * way }, stock, cancel).Hits.Any(h => h.IsCertain);
     }
 
     /// <summary>The jaws as high as they can be with room under the tools.</summary>
@@ -343,7 +343,7 @@ public sealed class SetupReview
         double top = Math.Floor((low - Clear) * 2) / 2;
         return Draft with { Vise = vise with { Top = top > stock.Min.Z + StockEdit.Least ? top : low } };
 
-        bool Hit(double top) => new SimpleFixture(vise with { Top = top }, []).Mesh(stock) is { } mesh && FixtureCheck.Run(_path, mesh, cancel).Hits.Any(h => !h.Assumed);
+        bool Hit(double top) => new SimpleFixture(vise with { Top = top }, []).Mesh(stock) is { } mesh && FixtureCheck.Run(_path, mesh, cancel, stock).Hits.Any(h => !h.Assumed);
     }
 
     /// <summary>The nearest place along the sides of the stock where no tool comes near the clamp.</summary>
@@ -367,7 +367,7 @@ public sealed class SetupReview
                 cancel.ThrowIfCancellationRequested();
                 var item = ClampItem.Of(place, stock);
                 var bounds = item.Bounds;
-                if (others.Exists(o => Meets(o, bounds)) || new SimpleFixture(null, item.Pieces).Mesh(null) is not { } mesh || FixtureCheck.Run(_path, mesh, cancel).Hits.Count > 0)
+                if (others.Exists(o => Meets(o, bounds)) || new SimpleFixture(null, item.Pieces).Mesh(null) is not { } mesh || FixtureCheck.Run(_path, mesh, cancel, stock).Hits.Count > 0)
                     continue;
                 if (FixtureClearance.Find(_path, mesh, cancel).Any(p => p.Distance < Clear))
                     continue;
@@ -390,7 +390,7 @@ public sealed class SetupReview
         var notes = new List<SetupNote>();
         var run = LatheFixtureCheck.Run(_path, fixture, bar, cancel);
         Struck = run.Struck;
-        var sure = run.Hits.Where(h => h is { IfEachAxis: false, Assumed: false }).ToList();
+        var sure = run.Hits.Where(h => h.IsCertain).ToList();
         var hits = new List<SetupHit>();
         if (sure.Where(h => !h.Tailstock && !h.SecondChuck).ToList() is { Count: > 0 } inChuck)
         {
@@ -475,7 +475,7 @@ public sealed class SetupReview
         var longer = StockEdit.MoveFace(bar, 2, false, Math.Min(bar.Min.Z, face - hold));
         return Draft.WithStock(StockSource.Round, longer) with { Chuck = chuck with { Face = face } };
 
-        bool Hit(double at) => LatheFixtureCheck.Run(_path, SimpleFixture.None with { Chuck = chuck with { Face = at } }, bar, cancel).Hits.Any(h => h is { IfEachAxis: false, Assumed: false });
+        bool Hit(double at) => LatheFixtureCheck.Run(_path, SimpleFixture.None with { Chuck = chuck with { Face = at } }, bar, cancel).Hits.Any(h => h.IsCertain);
     }
 
     /// <summary>The jaws of the second spindle further back on the part, until the tools are free of them; null when that leaves nothing to hold.</summary>
@@ -484,7 +484,7 @@ public sealed class SetupReview
         var (chuck, bar) = (Draft.SecondChuck!, Draft.Stock!);
         for (double face = Math.Floor(chuck.Face + 1); face < bar.Max.Z - 3; face++)
         {
-            if (!LatheFixtureCheck.Run(_path, SimpleFixture.None with { SecondChuck = chuck with { Face = face } }, bar, cancel).Hits.Any(h => h is { IfEachAxis: false, Assumed: false }))
+            if (!LatheFixtureCheck.Run(_path, SimpleFixture.None with { SecondChuck = chuck with { Face = face } }, bar, cancel).Hits.Any(h => h.IsCertain))
                 return Draft with { SecondChuck = chuck with { Face = Math.Min(face + Clear, bar.Max.Z - 3) } };
         }
         return null;

@@ -248,6 +248,8 @@ public partial class ViewerControl
                 ToolPart.Shank => (LocalText)$"T{h.Tool}: the shank runs into the fixture, {h.Depth:0.##} mm deep.",
                 _ => (LocalText)$"T{h.Tool}: the holder runs into the fixture, {h.Depth:0.##} mm deep.",
             };
+            if (h.IfProbeGoesOn)
+                return new Diagnostic(h.Line, DiagnosticSeverity.Warning, OnlyIfProbeGoesOn(message), DiagnosticKind.Check);
             return h.IfEachAxis ? new Diagnostic(h.Line, DiagnosticSeverity.Warning, OnlyIfEachAxis(message), DiagnosticKind.Check)
                 : new Diagnostic(h.Line, h.Assumed ? DiagnosticSeverity.Warning : DiagnosticSeverity.Error, message, DiagnosticKind.Check);
         }
